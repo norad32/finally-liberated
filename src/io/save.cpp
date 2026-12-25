@@ -6,6 +6,7 @@
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
 #include "io/save/battle_header.hpp"
+#include "io/save/company_header.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
@@ -53,7 +54,6 @@ constexpr unsigned extensionMask = 0x1e00U;
 constexpr unsigned spent = 0x80U;
 constexpr unsigned detachmentState = 0x200080U;
 constexpr unsigned parkedDetachment = 0x200000U;
-constexpr unsigned customRoster = 18U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -667,34 +667,25 @@ void writeCompanyDetachments(const Session * session,
                              int side,
                              Writer * writer,
                              const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
-                             int i)
+                             int company)
 {
-    int detachmentCount = 0;
-    int heading = 0;
+    std::array<int, map_limits::detachmentSlots> indices{};
+    size_t count = 0;
 
-    for (int j = 0; j < board::detachmentSlots; j++)
+    for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if ((cards.at(j) == nullptr) || std::cmp_not_equal(session->detachmentCompany.at(side).at(j), i))
+        if ((cards.at(i) != nullptr) && std::cmp_equal(session->detachmentCompany.at(side).at(i), company))
         {
-            continue;
+            indices.at(count++) = i;
         }
-
-        detachmentCount++;
-        heading = session->anchors.at(side).at(j).facing;
     }
 
-    put32(writer, detachmentCount);
-    put32(writer, i);
-    append(writer, nullptr, slot_rules::rosterPadding);
-    put32(writer, heading);
-    append(writer, nullptr, slot_rules::companyPadding);
+    const auto detachments = std::span{indices}.first(count);
+    save_io::writeCompanyHeader(*writer, *session, side, company, detachments);
 
-    for (int j = 0; j < board::detachmentSlots; j++)
+    for (const int detachment : detachments)
     {
-        if ((cards.at(j) != nullptr) && std::cmp_equal(session->detachmentCompany.at(side).at(j), i))
-        {
-            writeBattleDetachment(writer, session, side, j, cards.at(j));
-        }
+        writeBattleDetachment(writer, session, side, detachment, cards.at(detachment));
     }
 }
 
@@ -1614,12 +1605,6 @@ void readEnemyStrength(int side, Session * s, int & strength)
     }
 }
 
-bool checkCompanyHeader(Reader * reader, unsigned detachmentCount, unsigned heading)
-{
-    return (heading <= slot_rules::lastHeading) && ((detachmentCount != 0U) || (heading == 0U)) && (dword(reader) == 0U) &&
-           (dword(reader) == 0U) && (dword(reader) == 0U) && (word(reader) == 0U);
-}
-
 struct DeploymentTotals
 {
     std::array<int, map_limits::detachmentSlots> indices{};
@@ -1632,24 +1617,14 @@ struct DeploymentTotals
 bool readCompany(Game * game, Reader * reader, int side, bool computer, unsigned i, unsigned compact, DeploymentTotals & totals)
 {
     Session * s = &game->session;
-    const unsigned detachmentCount = dword(reader);
-    const unsigned index = dword(reader);
-    const unsigned openingDetachments = (s->flags & match_flag::opening) != 0 ? 4 : 3;
-    const unsigned presetDetachments = i != 0U ? 0 : openingDetachments;
+    const auto header = save_io::readCompanyHeader(*reader, *s, i, compact);
 
-    if ((detachmentCount > 4) ||
-        ((s->force_count == 0) && ((s->flags & slot_rules::customRoster) == 0) && (detachmentCount != presetDetachments)) ||
-        ((index != i) && (index != compact)) || (dword(reader) != 0U) || (dword(reader) != 0U))
+    if (!header)
     {
         return false;
     }
 
-    const unsigned heading = dword(reader);
-
-    if (!checkCompanyHeader(reader, detachmentCount, heading))
-    {
-        return false;
-    }
+    const auto [detachmentCount, heading] = *header;
 
     for (unsigned j = 0; j < detachmentCount; j++, totals.detachment++)
     {
