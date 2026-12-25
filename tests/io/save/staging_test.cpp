@@ -1,10 +1,17 @@
+#include "fl/battle.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
+#include "support/battle_files.hpp"
 #include "support/campaign_save.hpp"
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <new>
 #include <string>
 #include <utility>
 
@@ -23,7 +30,172 @@ struct StagedSave : test_support::CampaignSave
     }
 };
 
+struct QuickBattle : test_support::BattleFiles
+{
+    // Version 1090: two human rosters with one company and one detachment each.
+    static constexpr size_t battleOffset = 10815;
+    static constexpr size_t zoomOffset = battleOffset + 40;
+
+    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .speed = 10};
+    UnitType aircraft{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
+    std::array<DetachmentCard, 2> cards{
+        DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
+        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&aircraft}},
+    };
+    std::unique_ptr<Game> game{new (std::nothrow) Game{}};
+
+    QuickBattle()
+    {
+        REQUIRE(game);
+        game->root = root.c_str();
+        game->saves = root.c_str();
+        game->catalog.detachmentCards = cards.data();
+        game->catalog.detachmentCardCount = cards.size();
+        auto & session = game->session;
+        session.flags = match_flag::quickBattle;
+        session.hotseat = true;
+        session.scenario = 0x1100;
+        session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
+        session.side = faction_id::imperial;
+        session.faction = {faction_id::ork, faction_id::imperial};
+        session.enemy_region = 1;
+        session.round = 1;
+        session.zoom = 8;
+        session.battle = std::make_unique<Battle>();
+        session.companies = {1, 1};
+        session.local.front() = &cards.front();
+        session.opponent.front() = &cards.front();
+        session.localDetachmentSlot.front() = 1;
+        session.enemyDetachmentSlot.front() = 1;
+        session.points = session.enemy_points = 100;
+        session.count = 2;
+
+        for (int side = 0; side < 2; side++)
+        {
+            session.roster.at(side).mask = 1;
+            session.roster.at(side).serial.front() = 1;
+            session.baseline.at(side).front() = 100;
+            auto & unit = session.units.at(side);
+            unit.unitType = &type;
+            unit.flags = 3; // Both players see both vehicles on the open map.
+            unit.side = side;
+            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
+            unit.position = {.x = 35, .y = side == 0 ? 60 : 10, .facing = 16};
+            unit.route.goal = unit.position;
+            unit.movement = 10;
+        }
+    }
+
+    void addActiveStrike()
+    {
+        auto & session = game->session;
+        session.local.at(1) = &cards.back();
+        session.localDetachmentSlot.at(1) = 2;
+        session.roster.front().serial.at(1) = 2;
+        session.baseline.front().at(1) = 100;
+        session.detachmentFlags.front().at(1) = 0x200000U;
+        session.points = 200;
+        session.count = 3;
+        auto & flight = session.units.at(2);
+        flight.unitType = &aircraft;
+        flight.detachment = 1;
+        flight.flags = unit_flag::aircraft | 0x400000U;
+        flight.id = UnitId{23};
+        flight.position = {.x = 12, .y = 40, .facing = 18};
+        flight.route.goal = flight.position;
+        flight.altitude = 256;
+        session.selected = 2;
+        session.battle->priorSelection = 0;
+        session.battle->strikeUsed = true;
+        session.battle->sortie = &flight;
+    }
+
+    void saveAndExit() const
+    {
+        REQUIRE(saveSlot(game.get(), 2, "Battle"));
+        endTraining(game.get());
+        handleInput(game.get(), {.type = EventType::KeyboardFocus, .key = 1});
+    }
+
+    [[nodiscard]] std::string resave() const
+    {
+        REQUIRE(saveSlot(game.get(), 1, "Battle"));
+        return read("1.dat");
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemoval", "[io][save][staging][roundtrip]")
+{
+    saveAndExit();
+    auto original = read("2.dat");
+    // Mark the unused campaign data in the session header so rebuilding it from defaults would be visible.
+    original.at(48) = 42;
+    write("2.dat", original);
+    REQUIRE(loadSlot(game.get(), 2));
+    REQUIRE(std::filesystem::remove(root / "2.dat"));
+    const auto restored = resave();
+    CHECK(std::ranges::equal(restored, original));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][aircraft]")
+{
+    addActiveStrike();
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(saveSlot(game.get(), 1, "Flight"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AcceptZoomOutInRestoredBattle", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    handleInput(game.get(), {.type = EventType::Key, .key = 'x'});
+    const auto zoomed = resave();
+    CHECK(zoomed.at(zoomOffset) == 4);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreSavedZoomOverActiveBattle", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    handleInput(game.get(), {.type = EventType::Key, .key = 'x'});
+    const auto zoomed = resave();
+    REQUIRE(zoomed.at(zoomOffset) == 4);
+    REQUIRE(loadSlot(game.get(), 2));
+    const auto restored = resave();
+    CHECK(restored.at(zoomOffset) == 8);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_PreserveActiveBattle_If_SpritePreparationFails", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    handleInput(game.get(), {.type = EventType::Key, .key = 'x'});
+    // Autosave still works without the sprites needed for manual save preflight.
+    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    const auto before = read("0.dat");
+    REQUIRE(before.at(zoomOffset) == 4);
+    REQUIRE(std::filesystem::remove(root / "set.muk"));
+    REQUIRE_FALSE(loadSlot(game.get(), 2));
+    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    const auto after = read("0.dat");
+    CHECK(std::ranges::equal(after, before));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTimedPrompt", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    endPlayerTurn(game.get());
+    REQUIRE(saveSlot(game.get(), 0, "Handover"));
+    REQUIRE(loadSlot(game.get(), 0));
+    pollGame(game.get(), 200);
+    handleInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
+    const auto acknowledged = resave();
+    CHECK(acknowledged.at(battleOffset) == 1);
+}
 
 TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_PreserveActiveBattleAfterFailedRegionalLoad", "[io][save][staging]")
 {
