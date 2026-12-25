@@ -1,8 +1,8 @@
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -22,9 +22,6 @@ constexpr int objectivePoints = 25;
 constexpr unsigned snapFireMask = 0xf0ffU;
 constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
-constexpr int captionBytes = 160;
-constexpr int winnerBytes = 32;
-constexpr int captionPercent = 85;
 constexpr int drawMessage = 10060;
 constexpr int victoryMessage = 10059;
 constexpr unsigned spent = 0x80U;
@@ -139,82 +136,6 @@ void finishUses(Unit * unit)
     unit->snapFireShots = snapFireShots;
 }
 
-bool formatVictoryCaption(Game * game,
-                          Session * session,
-                          std::array<char, turn_rules::captionBytes> & text,
-                          std::array<char, turn_rules::winnerBytes> & name)
-{
-    auto & out = session->caption;
-    size_t used = 0;
-    size_t line = 0;
-    size_t space = 0;
-
-    for (size_t i = 0; text.at(i) != 0; i++)
-    {
-        if (text.at(i) == '~')
-        {
-            continue;
-        }
-
-        if ((text.at(i) == '%') && (text.at(i + 1) == 's'))
-        {
-            if (used + strlen(name.data()) >= sizeof session->caption)
-            {
-                return true;
-            }
-
-            memcpy(&out.at(used), name.data(), strlen(name.data()));
-            used += strlen(name.data());
-            i++;
-        }
-        else
-        {
-            if (used + 1 >= sizeof session->caption)
-            {
-                return true;
-            }
-
-            out.at(used++) = text.at(i);
-        }
-
-        out.at(used) = 0;
-
-        if (text.at(i) == '\n')
-        {
-            line = used;
-        }
-
-        if (text.at(i) == ' ')
-        {
-            space = used;
-        }
-
-        if ((space > line) &&
-            (textWidth(game->font.asFile(), &out.at(line)) > canvas::width * turn_rules::captionPercent / board::percent))
-        {
-            if (used + 1 >= sizeof session->caption)
-            {
-                return true;
-            }
-
-            memmove(&out.at(space + 1), &out.at(space), used - space + 1);
-            out.at(space) = '\n';
-            line = space + 1;
-            used++;
-        }
-    }
-
-    if ((used == 0U) || !layoutPrompt(game, out.data()))
-    {
-        return true;
-    }
-
-    game->answers.front().rect.x = game->prompt.x + ((game->prompt.w - game->answers.front().rect.w) / 2);
-    game->focus = game->pressed = 0;
-    game->screen = Screen::Vanquished;
-    return false;
-}
-
 /* Victory interrupts scoring before the new round is numbered, allowances refreshed or the
    autosave published. */
 bool survivors(Game * game)
@@ -230,8 +151,8 @@ bool survivors(Game * game)
     }
 
     session->review = 1;
-    std::array<char, turn_rules::captionBytes> text{};
-    std::array<char, turn_rules::winnerBytes> name{};
+    battle_view::VictoryText text{};
+    battle_view::WinnerName name{};
     const bool draw = (session->points == 0) && (session->enemy_points == 0);
 
     if (!message(resource(session->messages.asFile(), "MouseMess"),
@@ -261,7 +182,7 @@ bool survivors(Game * game)
         }
     }
 
-    return formatVictoryCaption(game, session, text, name);
+    return !battle_view::showVictory(game, text, name);
 }
 
 } // namespace
@@ -332,7 +253,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
 
         if (session->turn == session->owner)
         {
-            cycleUnit(game, -1);
+            battle_view::cycleSelection(game, -1);
         }
     }
     else
@@ -377,7 +298,7 @@ void changePlayer(Game * game, Session * session, Battle * b)
             std::println(stderr, "Could not write final battle autosave");
         }
 
-        reviewResult(game);
+        battle_view::review(game);
         return;
     }
 
@@ -438,7 +359,7 @@ void advancePlayer(Game * game)
 
     if ((session->turn == session->owner) && !b->no_selection && (b->marker_time >= 0))
     {
-        clearMarker(game);
+        battle_view::clearSelectionMarker(game);
     }
 
     b->marker_time = marker_state::markerAbsent;
@@ -704,7 +625,7 @@ void handOverRound(Game * game, bool withdrawing)
     if (b->skipped_opponent)
     {
         b->pending = field_action::idle;
-        cycleUnit(game, -1);
+        battle_view::cycleSelection(game, -1);
     }
 
     if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
@@ -714,7 +635,7 @@ void handOverRound(Game * game, bool withdrawing)
 
     if (b->skipped_opponent)
     {
-        cycleUnit(game, session->selected);
+        battle_view::cycleSelection(game, session->selected);
     }
 }
 
@@ -759,14 +680,14 @@ void endPlayerTurn(Game * game)
         !session.battle->no_selection &&
         ((session.battle->pending == field_action::idle) || (session.battle->pending == field_action::handover)))
     {
-        cycleUnit(game, session.selected);
+        battle_view::cycleSelection(game, session.selected);
     }
 }
 
 void requestEndTurn(Game * game)
 {
-    Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    const Session * session = &game->session;
+    const Battle * battle = session->battle.get();
 
     if ((session->turn != session->owner) || (battle->pending != 0))
     {
@@ -777,17 +698,9 @@ void requestEndTurn(Game * game)
     {
         endPlayerTurn(game);
     }
-    else if (layoutPrompt(game, (battle->no_selection ? battle->spent_question : battle->end_question).data()))
+    else
     {
-        /* Prompt style 3 registers Right first, but places it on the right. */
-        for (int i = 0; i < 2; i++)
-        {
-            session->battle->arrows.at(i).command = game->answers.at(i).command;
-            session->battle->arrows.at(i).rect = game->answers.at(1 - i).rect;
-        }
-
-        game->focus = game->pressed = 0;
-        game->screen = Screen::EndTurn;
+        battle_view::confirmEndTurn(game);
     }
 }
 
@@ -801,25 +714,5 @@ void playerDialog(Game * game)
         return;
     }
 
-    /* NewPlayer's validated format has a single name and round number. */
-    const char * format = session->battle->player_format.data();
-    const char * round = strstr(format, "%d");
-    const auto commander = session->commander.at(session->turn);
-    const int written = snprintf(session->caption.data(),
-                                 session->caption.size(),
-                                 "%s%.*s%d",
-                                 commander.data(),
-                                 static_cast<int>(round - format - 2),
-                                 &session->battle->player_format.at(2),
-                                 session->round);
-
-    if (written < 0)
-    {
-        session->caption.front() = '\0';
-    }
-
-    game->pressed = 0;
-    game->screen = ((session->hotseat ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
-                       ? Screen::AiTurn
-                       : Screen::HumanTurn;
+    battle_view::announcePlayer(game);
 }

@@ -1,10 +1,11 @@
 #include "battle/flight.hpp"
 #include "battle/impact.hpp"
+#include "battle/sound.hpp"
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -68,9 +69,6 @@ constexpr unsigned thirdBankUsed = 0x10000000U;
 constexpr unsigned moveOrFire = 0x10000U;
 constexpr unsigned fireAndMove = 0x20000U;
 constexpr int slopeHeight = 8;
-constexpr int altitudeScale = 64;
-constexpr int viewColumns = 120;
-constexpr int viewRows = 112;
 constexpr int missileRise = 24;
 constexpr int vortexDelayMs = 80;
 constexpr int barragePauseMs = 10000;
@@ -1167,79 +1165,6 @@ int screenY(const Map * map, Position position)
            ((tile != 0) && (tile < board::firstFlatTile) ? combat_rules::slopeHeight : 0);
 }
 
-namespace
-{
-
-bool inView(const Session * session, const Unit * unit)
-{
-    int x = unit->position.x * board::tilePixels;
-    int y = screenY(&session->map, unit->position) - unit->altitude;
-
-    if (((unit->flags & unit_flag::squad) != 0U) && (unit->route.active || unit->arrived))
-    {
-        x = unit->members.at(4).x;
-        y = unit->members.at(4).y;
-    }
-    else if ((unit->flags & unit_flag::squad) != 0U)
-    {
-        int dx{};
-        int dy{};
-        memberOffset(unit, 4, &dx, &dy);
-        x += dx;
-        y += dy;
-    }
-
-    return (static_cast<unsigned>(x - (board::tilePixels * session->left)) <
-            static_cast<unsigned>(viewport::width) * board::fullZoom / session->zoom) &&
-           (static_cast<unsigned>(y - (board::tilePixels * session->top)) <
-            static_cast<unsigned>(viewport::height) * board::fullZoom / session->zoom);
-}
-
-} // namespace
-
-/* Use sprite pixels to test visibility, but tile coordinates for centering. A short shot
-   can bring both endpoints into view. */
-void followUnit(Game * game, const Unit * unit, bool pair)
-{
-    Session * session = &game->session;
-
-    if ((unit->flags & binary::bit(session->owner)) == 0U)
-    {
-        return;
-    }
-
-    Position position = unit->position;
-    position.y -= unit->altitude / combat_rules::altitudeScale;
-    bool visible = inView(session, unit);
-
-    if (pair && (unit->target >= 0))
-    {
-        const Unit * t = &session->units.at(unit->target);
-        const Position q = t->position;
-        position.y -= t->altitude / board::tilePixels;
-
-        if ((abs(position.x - q.x) < (combat_rules::viewColumns / session->zoom) + 1) &&
-            (abs(position.y - q.y) < combat_rules::viewRows / session->zoom))
-        {
-            visible = visible && inView(session, t);
-            position.x = (position.x + q.x) / 2;
-            position.y = (position.y + q.y) / 2;
-        }
-    }
-
-    if (visible)
-    {
-        return;
-    }
-
-    centerView(session, position.x, position.y);
-    boundView(session);
-    /* Repaint even between consecutive pans. The next terrain pass can expose the intermediate
-       backing pixels. */
-    refreshBacking(game);
-    session->battle->repaint = true;
-}
-
 /* A missed round continues beyond the target. Truncate the intercept before testing the
    edges in left/top/right/bottom order. */
 namespace
@@ -2092,7 +2017,7 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
 
             const bool rotate = dir != board::heading(unitFrame(left));
             left->position.facing = board::standing(dir);
-            followUnit(game, left, true);
+            battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
 
             // Turning in place projects the squad only on a new bearing.
             // Snap Fire and hidden computer orders reposition it directly.
@@ -2114,7 +2039,7 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
         return false;
     }
 
-    weaponSound(game, fired, false);
+    battle_sound::fire(*game, fired);
 
     if (battle->shot_count == battle->volley_start)
     {
@@ -2281,7 +2206,7 @@ bool fireAtCell(Game * game,
         return true;
     }
 
-    followUnit(game, left, true);
+    battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
 
     for (int i = 0; i < session->count; i++)
     {
@@ -2335,7 +2260,7 @@ bool fireAtCell(Game * game,
         }
     }
 
-    weaponSound(game, first, false);
+    battle_sound::fire(*game, first);
 
     return false;
 }
@@ -2406,7 +2331,7 @@ void fireSelected(Game * game, const char * site)
 
     Battle * battle = session->battle.get();
     const Unit * target = &session->units.at(left->target);
-    followUnit(game, left, true);
+    battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
 
     if (!left->route.turning)
     {
@@ -2550,7 +2475,7 @@ void beginCasualty(Game * game, Unit * target)
     Session * session = &game->session;
     Battle * battle = session->battle.get();
 
-    stopMotionSound(game, target);
+    battle_sound::stopMotion(*game, *target);
 
     if (!battle->no_selection && (target == &session->units.at(session->selected)))
     {
@@ -2651,7 +2576,7 @@ void showCasualty(Game * game, Unit * target, int member)
 {
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
-    lossSound(game, target);
+    battle_sound::casualty(*game, *target);
     const int turn = roll(game, member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
     int dx = 0;
     int dy = 0;
@@ -2976,7 +2901,7 @@ void finishCloseCombat(Game * game)
     Battle * battle = session->battle.get();
     Unit * left = &session->units.at(battle->combatant.front());
     Unit * target = &session->units.at(battle->combatant.at(1));
-    followUnit(game, left, true);
+    battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
 
     if (battle->duel.at(1).score != -combat_rules::defeatScore)
     {
@@ -3481,11 +3406,11 @@ void areaHit(Game * game, const Projectile * projectile)
             if (result == impact_result::intercepted)
             {
                 combat_effects::shieldHit(game, unit, projectile->weapon, true);
-                impactSound(game, true);
+                battle_sound::hitShield(*game);
             }
             else if (result == impact_result::stopped)
             {
-                impactSound(game, false);
+                battle_sound::hitArmour(*game);
             }
             else if ((result > 0) && !absorbDamage(game, unit, 1))
             {
@@ -3501,7 +3426,7 @@ void areaHit(Game * game, const Projectile * projectile)
         damageRing(game, x + step_x.at(d), y + step_y.at(binary::parity(x)).at(d), projectile->weapon->penetration / 2, false);
     }
 
-    areaSound(game, projectile->weapon);
+    battle_sound::blast(*game, projectile->weapon);
 }
 
 } // namespace
@@ -3710,7 +3635,7 @@ void warpImpact(Game & game, const Projectile & shot)
 
         if (absorbDamage(&game, &unit, shot.payload))
         {
-            impactSound(&game, false);
+            battle_sound::hitArmour(game);
             return;
         }
     }
@@ -3763,12 +3688,12 @@ void resolveImpact(Game * game, Session * session, const Projectile & p, Unit * 
 {
     if (p.hits == impact_result::intercepted)
     {
-        impactSound(game, true);
+        battle_sound::hitShield(*game);
         combat_effects::shieldHit(game, t, p.weapon, true);
     }
     else if (p.hits == impact_result::stopped)
     {
-        impactSound(game, false);
+        battle_sound::hitArmour(*game);
 
         if (combat_rules::penetrationFactor * p.weapon->penetration / combat_rules::penetrationScale >
             averageArmour(&session->units.at(p.source), t))
@@ -3791,7 +3716,7 @@ void resolveImpact(Game * game, Session * session, const Projectile & p, Unit * 
     }
     else
     {
-        impactSound(game, false);
+        battle_sound::hitArmour(*game);
     }
 }
 
@@ -3804,7 +3729,7 @@ void vortexLoss(Game & game, Unit & unit)
     while (infantry && (survivors(&unit) > 1))
     {
         removeMember(&game, &unit, false);
-        lossSound(&game, &unit);
+        battle_sound::casualty(game, unit);
     }
 
     if (game.observeAttack != nullptr)
@@ -3826,7 +3751,7 @@ void vortexLoss(Game & game, Unit & unit)
     if ((unit.flags & unit_flag::destroyed) == 0U)
     {
         removeMember(&game, &unit, false);
-        lossSound(&game, &unit);
+        battle_sound::casualty(game, unit);
     }
 
     if (!infantry)
@@ -3927,14 +3852,14 @@ void combat_effects::vortexDamage(Game & game, const Pulse & field)
 
             if (result == impact_result::intercepted)
             {
-                impactSound(&game, true);
+                battle_sound::hitShield(game);
                 shieldHit(&game, &unit, field.weapon, true);
             }
             else if (result > 0)
             {
                 if (absorbDamage(&game, &unit, 1))
                 {
-                    impactSound(&game, false);
+                    battle_sound::hitArmour(game);
                 }
                 else
                 {
@@ -3986,7 +3911,7 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
             item.falling_ms = 0;
             battle.pending = !battle.no_selection && (session.selected == index) ? field_action::complete : field_action::pause;
             battle.delay = combat_rules::pauseMs;
-            crashSound(game);
+            battle_sound::crash(game);
             item.burst.cycles = combat_rules::smokeCycles;
             battle.burning++;
             return true;

@@ -1,3 +1,4 @@
+#include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -200,7 +201,7 @@ void withdrawUnits(Game * game)
         }
 
         battle->no_selection = true;
-        stopMotionSound(game, unit);
+        battle_sound::stopMotion(*game, *unit);
         unit->movement = 0;
 
         if (atExit(&session->map, unit->position))

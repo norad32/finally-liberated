@@ -1,3 +1,4 @@
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -767,8 +768,7 @@ void pollPulses(Game * game)
             continue;
         }
 
-        centerView(session, p->center.x, p->center.y);
-        boundView(session);
+        battle_view::center(session, p->center);
         battle->effect_busy = true;
         p->phase = PulsePhase::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
@@ -792,7 +792,6 @@ void pollPulses(Game * game)
     else if (!battle->no_selection)
     {
         const Position pos = session->units.at(session->selected).position;
-        centerView(session, pos.x, pos.y);
-        boundView(session);
+        battle_view::center(session, pos);
     }
 }

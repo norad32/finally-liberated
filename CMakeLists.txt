@@ -81,6 +81,7 @@ target_link_libraries(fl_linux PUBLIC fl_core)
 # Game library
 
 add_library(fl_game STATIC
+    src/audio/battle_sound.cpp
     src/audio/samples.cpp
     src/audio/music.cpp
     src/media/movie.cpp
@@ -143,6 +144,8 @@ add_library(fl_game STATIC
     src/campaign/regions.cpp
     src/campaign/strategic_map.cpp
 
+    src/ui/battle_view.cpp
+    src/ui/campaign_view.cpp
     src/ui/menu.cpp
     src/ui/deployment.cpp
     src/ui/tactical.cpp

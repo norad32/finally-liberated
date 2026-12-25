@@ -1,3 +1,6 @@
+#include "battle/sound.hpp"
+#include "battle/view.hpp"
+#include "campaign/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -43,10 +46,6 @@ constexpr int trainingLeader = 0x414;
 constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
 constexpr int visibleRows = 7;
-constexpr int captionY = 220;
-constexpr int captionShadow = 0x421;
-constexpr int buttonX = 300;
-constexpr int buttonY = 240;
 constexpr unsigned unavailable = 0x380000U;
 constexpr unsigned spentDetachment = 0x80U;
 constexpr int targetPointer = 9;
@@ -680,7 +679,7 @@ bool startSkirmish(Game * game)
             scatterSquadMembers(&session->units.at(i), &game->rng);
         }
 
-        return startBattle(game);
+        return battle_view::start(game);
     }
 
     if (((session->faction.at(1) != faction_id::ork) && (session->faction.at(1) != faction_id::imperial)) ||
@@ -711,7 +710,7 @@ bool startSkirmish(Game * game)
         scatterSquadMembers(&session->units.at(i), &game->rng);
     }
 
-    return startBattle(game);
+    return battle_view::start(game);
 }
 
 bool loadSessionRegions(Game * game)
@@ -808,7 +807,7 @@ bool beginTraining(Game * game)
 
 bool beginCampaign(Game * game)
 {
-    playMovie(game, "video/Scene1.smk");
+    campaign_view::playScene(game, "video/Scene1.smk");
     return beginPreset(game, true);
 }
 
@@ -978,7 +977,7 @@ bool trainingResources(Game * g)
     }
 
     std::array<char, training_rules::captionBytes> text{};
-    bool ok = loadDeployment(g, res.asFile());
+    bool ok = battle_view::loadControls(g, res.asFile());
 
     if (ok && !session->restored)
     {
@@ -1019,25 +1018,7 @@ bool trainingResources(Game * g)
         return false;
     }
 
-    if (!imageLoad(g->root, "tga/batt_1.tga", &session->announcement, true) ||
-        !imageLoad(g->root, "tga/setup.tga", &session->setup, true) ||
-        !imageLoad(g->root, session->side == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga", &session->wallpaper, true))
-    {
-        return false;
-    }
-
-    /* A resumed hotseat game bypasses the editor that would normally
-       retain the first player's dialog background for handovers. */
-    if (session->hotseat && session->restored &&
-        !imageLoad(g->root,
-                   session->faction.front() == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
-                   &session->first_wallpaper,
-                   true))
-    {
-        return false;
-    }
-
-    return loadSprites(g);
+    return battle_view::loadArtwork(g);
 }
 
 void endTraining(Game * game)
@@ -1066,7 +1047,7 @@ void endTraining(Game * game)
         needsHover = true;
     }
 
-    endBattle(game);
+    battle_view::finish(game);
     const int lastPending = s->last_pending;
     s->deploy_timer.cancel();
     s->overview_timer.cancel();
@@ -1106,49 +1087,6 @@ void endTraining(Game * game)
 
     game->notice.front() = 0;
     game->pressed = 0;
-}
-
-void drawTraining(Game * game)
-{
-    Surface * out = &game->surface;
-    Session * session = &game->session;
-
-    if ((game->screen == Screen::Training) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
-    {
-        blit(out, &session->announcement, 0, 0, 0, false);
-        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->caption.data()) / 2);
-        /* Shaded edge pixels overlap, so the clockwise order is visible. */
-        static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
-        static constexpr std::array<int, 4> dy = {{-1, 0, 1, 0}};
-
-        for (int i = 0; i < 4; i++)
-        {
-            paintText(out,
-                      game->font.asFile(),
-                      session->caption.data(),
-                      x + dx.at(i),
-                      training_rules::captionY + dy.at(i),
-                      training_rules::captionShadow);
-        }
-
-        paintText(out, game->font.asFile(), session->caption.data(), x, training_rules::captionY, palette::light);
-        blit(out,
-             &game->answers.front().art,
-             (game->pressed != 0) ? 2 : 1,
-             training_rules::buttonX,
-             training_rules::buttonY,
-             false);
-        return;
-    }
-
-    if (session->battle)
-    {
-        drawBattle(game);
-    }
-    else
-    {
-        drawDeployment(game);
-    }
 }
 
 namespace
@@ -1241,10 +1179,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
         session->battle->hide_hint = true;
         session->battle->await_hover = true;
 
-        if (!panelHover(game))
-        {
-            session->battle->key_hover = 0;
-        }
+        battle_view::resetHoverOutsidePanel(game);
 
         if (session->battle->no_selection)
         {
@@ -1255,8 +1190,8 @@ bool advanceTrainingTurn(Game * game, Session * session)
         session->battle->bank = weapon_bank::selection(session->units.at(session->selected).uses);
         session->battle->range = 0;
         chooseTarget(session, &session->units.at(session->selected), false);
-        selectionSound(game, &session->units.at(session->selected), true);
-        followUnit(game, &session->units.at(session->selected), true);
+        battle_sound::selectForBattle(*game, session->units.at(session->selected));
+        battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
         updateRange(session);
     }
 
@@ -1282,7 +1217,7 @@ void handleTrainingButton(Game * game, Input input, Session * session)
         if (((input.type == EventType::Key) && (input.key == key_code::enter)) ||
             ((input.type == EventType::Up) && (game->pressed != 0) && onButton))
         {
-            clickSound(game);
+            battle_sound::confirm(*game);
 
             if (session->battle)
             {
@@ -1311,11 +1246,8 @@ void handleTrainingButton(Game * game, Input input, Session * session)
 
             game->timers.schedule(session->deploy_timer, session, training_rules::deployTickMs, game->now);
             const Position selected = session->units.at(session->selected).position;
-            selectionSound(game, &session->units.at(session->selected), false);
-            centerView(session, selected.x, selected.y);
-            boundView(session);
-            game->pressed = 0;
-            deploymentInput(game, Input{.type = EventType::Move, .x = game->x, .y = game->y});
+            battle_sound::selectForDeployment(*game, session->units.at(session->selected));
+            battle_view::enterDeployment(game, selected);
         }
 
         if (input.type == EventType::Up)
@@ -1333,7 +1265,7 @@ void trainingInput(Game * game, Input input)
 
     if (game->screen == Screen::Deploy)
     {
-        deploymentInput(game, input);
+        battle_view::handleDeployment(game, input);
         return;
     }
 
@@ -1634,7 +1566,7 @@ void releaseContact(Game * game)
         {
             /* Sequential play restarts at the first eligible local unit. */
             battle->no_selection = true;
-            cycleUnit(game, -1);
+            battle_view::cycleSelection(game, -1);
 
             if (battle->no_selection)
             {
@@ -1665,14 +1597,13 @@ void expireDelay(Game * game)
     if ((battle->pending == field_action::followContact) && (battle->volley_start < battle->shot_count) &&
         (battle->shots.at(battle->volley_start).target >= 0))
     {
-        followUnit(game, &game->session.units.at(battle->shots.at(battle->volley_start).target), false);
+        battle_view::follow(
+            game, &game->session.units.at(battle->shots.at(battle->volley_start).target), battle_view::Framing::UnitOnly);
     }
 
     if (battle->pending == field_action::focusCell)
     {
-        centerView(&game->session, battle->area_focus.x, battle->area_focus.y);
-        boundView(&game->session);
-        refreshBacking(game);
+        battle_view::focus(game, battle->area_focus);
         battle->pending = field_action::pause;
         constexpr int focusDelayMs = 10000;
         battle->delay = focusDelayMs;
@@ -1926,7 +1857,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     if ((battle->pending != 0) && !battle->no_selection && (game->session.selected >= 0) &&
         (game->session.selected < game->session.count))
     {
-        raiseMotionSound(game, &game->session.units.at(game->session.selected));
+        battle_sound::raiseMotion(*game, game->session.units.at(game->session.selected));
     }
 
     if (game->observeTick != nullptr)
@@ -1961,36 +1892,6 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     tickAreas(game, delta);
     tickObjectives(game, delta);
     tickUnits(game, delta);
-}
-
-void idleHover(Game * game)
-{
-    Battle * battle = game->session.battle.get();
-
-    /* An idle hover can pick a disembarking squad during
-       its walk, before the next host presentation. */
-    for (int i = 0; i < game->session.count; i++)
-    {
-        const Unit * f = &game->session.units.at(i);
-
-        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && battle->repaint)
-        {
-            drawSprites(game);
-            break;
-        }
-    }
-
-    battleInput(
-        game,
-        Input{.type = EventType::Move, .key = battle->shifted ? pointer_button::pointerShift : 0, .x = game->x, .y = game->y});
-
-    /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
-    if (battle->route_preview && (battle->pending == 0))
-    {
-        battle->route_preview = battle->refresh_hint = false;
-    }
-
-    battle->combat_hover = false;
 }
 
 void scrollAtEdge(Game & game)
@@ -2042,7 +1943,7 @@ void scrollAtEdge(Game & game)
     const int top = session.top;
     session.left += dx;
     session.top += dy;
-    boundView(&session);
+    battle_view::boundScroll(session);
 
     if (session.battle && ((left != session.left) || (top != session.top)))
     {
@@ -2069,10 +1970,7 @@ bool pollHover(Game * game, uint32_t now)
         {
             if (battle->combat_hover && (battle->pending != 0))
             {
-                if (!panelHover(game))
-                {
-                    battle->key_hover = 0;
-                }
+                battle_view::resetHoverOutsidePanel(game);
 
                 constexpr int busyPointer = 9;
                 game->session.pointer = busyPointer;
@@ -2086,7 +1984,7 @@ bool pollHover(Game * game, uint32_t now)
             }
             else
             {
-                idleHover(game);
+                battle_view::idleHover(game);
             }
         }
 
@@ -2099,7 +1997,6 @@ bool pollHover(Game * game, uint32_t now)
 
 bool pollBattle(Game * game, uint32_t now, bool single)
 {
-    constexpr uint32_t secondMs = 1000;
     const Battle * battle = game->session.battle.get();
     PhaseResult modal = PhaseResult::Continue;
     int32_t elapsed{};
@@ -2108,7 +2005,7 @@ bool pollBattle(Game * game, uint32_t now, bool single)
     {
         if (timer == &battle->music)
         {
-            pollPlaylist(game, static_cast<int>((static_cast<uint32_t>(elapsed) + (secondMs / 2)) / secondMs));
+            battle_sound::advancePlaylist(*game, elapsed);
         }
         else if (timer == &battle->animation)
         {
@@ -2203,7 +2100,7 @@ void tickDeployment(Session & session, int elapsed)
 bool pollTimers(Game * game, uint32_t now, bool single)
 {
     game->now = now;
-    scroll_bar::repeat(*game);
+    battle_view::repeatScroll(*game);
 
     if ((game->screen == Screen::Battle) || game->picker.owners)
     {

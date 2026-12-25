@@ -105,3 +105,15 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveHitOnlyOnce", "[battl
     REQUIRE(events(10) == "critical_hit:1;critical_hit:2;");
     CHECK(events(10).empty());
 }
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_RequestShieldSoundBeforeShieldRoll", "[battle][feedback]")
+{
+    static std::string trace;
+    trace.clear();
+    game->options.effects = 57;
+    game->observeSample = [](const char * site, int, int, int) { trace += std::string{"play:"} + site + ';'; };
+    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
+    launch(intercepted, 10);
+    advanceProjectiles(game.get(), 10);
+    CHECK(trace == "roll:shield_sound:1;play:shield_sound:1;roll:next_seeded:1;roll:shield_hit:1;");
+}

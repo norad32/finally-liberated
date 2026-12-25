@@ -1,3 +1,5 @@
+#include "battle/sound.hpp"
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -947,7 +949,7 @@ bool backtrack(Session * session, Unit * unit, Position * goal)
 
 void stop(Game * game, Unit * unit)
 {
-    stopMotionSound(game, unit);
+    battle_sound::stopMotion(*game, *unit);
     unit->position.facing = board::standing(board::heading(unit->position.facing));
     unit->flags &= ~route_flag::inTransit;
 
@@ -1172,7 +1174,7 @@ bool startDrive(Unit * unit, Game * game, Route * route, const Position & positi
        starts a walking pose. */
     if (animate)
     {
-        motionSound(game, unit);
+        battle_sound::startMotion(*game, *unit);
     }
 
     return true;
@@ -1185,7 +1187,7 @@ bool beginStep(Game * game, Unit * unit)
 
     if (unit == &game->session.units.at(game->session.selected))
     {
-        followUnit(game, unit, false);
+        battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
     }
 
     if (!pursueContact(unit, game, route, position))
@@ -1695,7 +1697,7 @@ bool followComputer(Game * game, Unit * unit)
             /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
             if (unit == &session->units.at(session->selected))
             {
-                followUnit(game, unit, false);
+                battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
             }
 
             stop(game, unit);
@@ -1926,7 +1928,7 @@ bool issueOrder(Game * game, int x, int y)
     if (session->battle->pending != 0)
     {
         session->battle->passengerPanelUnit = 0;
-        clearMarker(game);
+        battle_view::clearSelectionMarker(game);
         session->battle->panel_direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction;
 
         /* The viewport may pan immediately, before the turning SET
@@ -2065,7 +2067,7 @@ bool tickIndependent(int elapsed, Session * session, Unit * unit, Route * r)
 
 void finishDelayedStep(Game * game, Unit * unit)
 {
-    stopMotionSound(game, unit);
+    battle_sound::stopMotion(*game, *unit);
     unit->route.active = false;
     unit->position.facing = board::standing(board::heading(unit->position.facing));
 
@@ -2122,7 +2124,7 @@ bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
         if (r->resume)
         {
             /* A timed pose prevents chaining and stops the loop. The next phase poll starts it again. */
-            stopMotionSound(game, unit);
+            battle_sound::stopMotion(*game, *unit);
             r->active = false;
             return true;
         }
@@ -2140,7 +2142,7 @@ bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
         {
             /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
                new search. */
-            stopMotionSound(game, unit);
+            battle_sound::stopMotion(*game, *unit);
             r->active = false;
             r->resume = true;
             unit->position.facing = board::standing(board::heading(unit->position.facing));
@@ -2324,7 +2326,7 @@ bool resumeRoutes(Game * game, Session * session)
             unit->route.goal = unit->position;
             unit->route.finishing = true;
             session->battle->finishing_step = true;
-            stopMotionSound(game, unit);
+            battle_sound::stopMotion(*game, *unit);
         }
     }
 

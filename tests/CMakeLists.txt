@@ -31,10 +31,13 @@ add_game_tests(platform_tests fl_linux
 )
 
 add_game_tests(game_tests fl_game
+    battle/combat_test.cpp
     battle/flight_test.cpp
     battle/grid_test.cpp
     battle/projectiles_test.cpp
+    battle/training_test.cpp
     battle/weapons_test.cpp
+    battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp
     io/catalog_test.cpp
     io/data_test.cpp
@@ -72,6 +75,8 @@ add_game_tests(game_tests fl_game
     render/sheets_test.cpp
     render/sprites_test.cpp
     render/surface_test.cpp
+    ui/battle_view_test.cpp
+    ui/campaign_view_test.cpp
     ui/deployment_test.cpp
 )
 

@@ -1,0 +1,398 @@
+#include "battle/view.hpp"
+#include "fl/battle.hpp"
+#include "fl/core/input.hpp"
+#include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/render/sprites.hpp"
+#include "fl/surface.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace battle_layout
+{
+
+constexpr int altitudeScale = 64;
+constexpr int viewColumns = 120;
+constexpr int viewRows = 112;
+constexpr int captionY = 220;
+constexpr int captionShadow = 0x421;
+constexpr int buttonX = 300;
+constexpr int buttonY = 240;
+constexpr int captionPercent = 85;
+
+} // namespace battle_layout
+
+namespace
+{
+
+bool inView(const Session * session, const Unit * unit)
+{
+    int x = unit->position.x * board::tilePixels;
+    int y = screenY(&session->map, unit->position) - unit->altitude;
+
+    if (((unit->flags & unit_flag::squad) != 0U) && (unit->route.active || unit->arrived))
+    {
+        x = unit->members.at(4).x;
+        y = unit->members.at(4).y;
+    }
+    else if ((unit->flags & unit_flag::squad) != 0U)
+    {
+        int dx{};
+        int dy{};
+        memberOffset(unit, 4, &dx, &dy);
+        x += dx;
+        y += dy;
+    }
+
+    return (static_cast<unsigned>(x - (board::tilePixels * session->left)) <
+            static_cast<unsigned>(viewport::width) * board::fullZoom / session->zoom) &&
+           (static_cast<unsigned>(y - (board::tilePixels * session->top)) <
+            static_cast<unsigned>(viewport::height) * board::fullZoom / session->zoom);
+}
+
+} // namespace
+
+void followUnit(Game * game, const Unit * unit, bool pair)
+{
+    battle_view::follow(game, unit, pair ? battle_view::Framing::IncludeTarget : battle_view::Framing::UnitOnly);
+}
+
+/* Use sprite pixels to test visibility, but tile coordinates for centering. A short shot
+   can bring both endpoints into view. */
+void battle_view::follow(Game * game, const Unit * unit, Framing framing)
+{
+    Session * session = &game->session;
+
+    if ((unit->flags & binary::bit(session->owner)) == 0U)
+    {
+        return;
+    }
+
+    Position position = unit->position;
+    position.y -= unit->altitude / battle_layout::altitudeScale;
+    bool visible = inView(session, unit);
+
+    if ((framing == Framing::IncludeTarget) && (unit->target >= 0))
+    {
+        const Unit * t = &session->units.at(unit->target);
+        const Position q = t->position;
+        position.y -= t->altitude / board::tilePixels;
+
+        if ((abs(position.x - q.x) < (battle_layout::viewColumns / session->zoom) + 1) &&
+            (abs(position.y - q.y) < battle_layout::viewRows / session->zoom))
+        {
+            visible = visible && inView(session, t);
+            position.x = (position.x + q.x) / 2;
+            position.y = (position.y + q.y) / 2;
+        }
+    }
+
+    if (visible)
+    {
+        return;
+    }
+
+    battle_view::focus(game, position);
+    session->battle->repaint = true;
+}
+
+void drawTraining(Game * game)
+{
+    Surface * out = &game->surface;
+    Session * session = &game->session;
+
+    if ((game->screen == Screen::Training) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    {
+        blit(out, &session->announcement, 0, 0, 0, false);
+        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->caption.data()) / 2);
+        /* Shaded edge pixels overlap, so the clockwise order is visible. */
+        static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
+        static constexpr std::array<int, 4> dy = {{-1, 0, 1, 0}};
+
+        for (int i = 0; i < 4; i++)
+        {
+            paintText(out,
+                      game->font.asFile(),
+                      session->caption.data(),
+                      x + dx.at(i),
+                      battle_layout::captionY + dy.at(i),
+                      battle_layout::captionShadow);
+        }
+
+        paintText(out, game->font.asFile(), session->caption.data(), x, battle_layout::captionY, palette::light);
+        blit(out,
+             &game->answers.front().art,
+             (game->pressed != 0) ? 2 : 1,
+             battle_layout::buttonX,
+             battle_layout::buttonY,
+             false);
+        return;
+    }
+
+    if (session->battle)
+    {
+        drawBattle(game);
+    }
+    else
+    {
+        drawDeployment(game);
+    }
+}
+
+namespace battle_view
+{
+
+bool loadControls(Game * game, File resources)
+{
+    return loadDeployment(game, resources);
+}
+
+bool loadArtwork(Game * g)
+{
+    Session * session = &g->session;
+
+    if (!imageLoad(g->root, "tga/batt_1.tga", &session->announcement, true) ||
+        !imageLoad(g->root, "tga/setup.tga", &session->setup, true) ||
+        !imageLoad(g->root, session->side == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga", &session->wallpaper, true))
+    {
+        return false;
+    }
+
+    /* A resumed hotseat game bypasses the editor that would normally
+       retain the first player's dialog background for handovers. */
+    if (session->hotseat && session->restored &&
+        !imageLoad(g->root,
+                   session->faction.front() == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
+                   &session->first_wallpaper,
+                   true))
+    {
+        return false;
+    }
+
+    return loadSprites(g);
+}
+
+bool start(Game * game)
+{
+    return startBattle(game);
+}
+
+void finish(Game * game)
+{
+    endBattle(game);
+}
+
+void handleDeployment(Game * game, Input input)
+{
+    deploymentInput(game, input);
+}
+
+void enterDeployment(Game * game, Position selected)
+{
+    center(&game->session, selected);
+    game->pressed = 0;
+    deploymentInput(game, Input{.type = EventType::Move, .x = game->x, .y = game->y});
+}
+
+void resetHoverOutsidePanel(Game * game)
+{
+    if (!panelHover(game))
+    {
+        game->session.battle->key_hover = 0;
+    }
+}
+
+void idleHover(Game * game)
+{
+    Battle * battle = game->session.battle.get();
+
+    /* An idle hover can pick a disembarking squad during
+       its walk, before the next host presentation. */
+    for (int i = 0; i < game->session.count; i++)
+    {
+        const Unit * f = &game->session.units.at(i);
+
+        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && battle->repaint)
+        {
+            drawSprites(game);
+            break;
+        }
+    }
+
+    battleInput(
+        game,
+        Input{.type = EventType::Move, .key = battle->shifted ? pointer_button::pointerShift : 0, .x = game->x, .y = game->y});
+
+    /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
+    if (battle->route_preview && (battle->pending == 0))
+    {
+        battle->route_preview = battle->refresh_hint = false;
+    }
+
+    battle->combat_hover = false;
+}
+
+void repeatScroll(Game & game)
+{
+    scroll_bar::repeat(game);
+}
+
+void boundScroll(Session & session)
+{
+    boundView(&session);
+}
+
+void center(Session * session, Position position)
+{
+    centerView(session, position.x, position.y);
+    boundView(session);
+}
+
+void focus(Game * game, Position position)
+{
+    center(&game->session, position);
+    /* Repaint even between consecutive pans. The next terrain pass can expose the intermediate
+       backing pixels. */
+    refreshBacking(game);
+}
+
+void clearSelectionMarker(Game * game)
+{
+    clearMarker(game);
+}
+
+void cycleSelection(Game * game, int previous)
+{
+    cycleUnit(game, previous);
+}
+
+void announcePlayer(Game * game)
+{
+    Session * session = &game->session;
+
+    /* NewPlayer's validated format has a single name and round number. */
+    const char * format = session->battle->player_format.data();
+    const char * round = strstr(format, "%d");
+    const auto commander = session->commander.at(session->turn);
+    const int written = snprintf(session->caption.data(),
+                                 session->caption.size(),
+                                 "%s%.*s%d",
+                                 commander.data(),
+                                 static_cast<int>(round - format - 2),
+                                 &session->battle->player_format.at(2),
+                                 session->round);
+
+    if (written < 0)
+    {
+        session->caption.front() = '\0';
+    }
+
+    game->pressed = 0;
+    game->screen = ((session->hotseat ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
+                       ? Screen::AiTurn
+                       : Screen::HumanTurn;
+}
+
+void confirmEndTurn(Game * game)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if (layoutPrompt(game, (battle->no_selection ? battle->spent_question : battle->end_question).data()))
+    {
+        /* Prompt style 3 registers Right first, but places it on the right. */
+        for (int i = 0; i < 2; i++)
+        {
+            session->battle->arrows.at(i).command = game->answers.at(i).command;
+            session->battle->arrows.at(i).rect = game->answers.at(1 - i).rect;
+        }
+
+        game->focus = game->pressed = 0;
+        game->screen = Screen::EndTurn;
+    }
+}
+
+bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
+{
+    Session * session = &game->session;
+    auto & out = session->caption;
+    size_t used = 0;
+    size_t line = 0;
+    size_t space = 0;
+
+    for (size_t i = 0; text.at(i) != 0; i++)
+    {
+        if (text.at(i) == '~')
+        {
+            continue;
+        }
+
+        if ((text.at(i) == '%') && (text.at(i + 1) == 's'))
+        {
+            if (used + strlen(name.data()) >= sizeof session->caption)
+            {
+                return false;
+            }
+
+            memcpy(&out.at(used), name.data(), strlen(name.data()));
+            used += strlen(name.data());
+            i++;
+        }
+        else
+        {
+            if (used + 1 >= sizeof session->caption)
+            {
+                return false;
+            }
+
+            out.at(used++) = text.at(i);
+        }
+
+        out.at(used) = 0;
+
+        if (text.at(i) == '\n')
+        {
+            line = used;
+        }
+
+        if (text.at(i) == ' ')
+        {
+            space = used;
+        }
+
+        if ((space > line) &&
+            (textWidth(game->font.asFile(), &out.at(line)) > canvas::width * battle_layout::captionPercent / board::percent))
+        {
+            if (used + 1 >= sizeof session->caption)
+            {
+                return false;
+            }
+
+            memmove(&out.at(space + 1), &out.at(space), used - space + 1);
+            out.at(space) = '\n';
+            line = space + 1;
+            used++;
+        }
+    }
+
+    if ((used == 0U) || !layoutPrompt(game, out.data()))
+    {
+        return false;
+    }
+
+    game->answers.front().rect.x = game->prompt.x + ((game->prompt.w - game->answers.front().rect.w) / 2);
+    game->focus = game->pressed = 0;
+    game->screen = Screen::Vanquished;
+    return true;
+}
+
+void review(Game * game)
+{
+    reviewResult(game);
+}
+
+} // namespace battle_view
