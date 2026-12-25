@@ -7,6 +7,7 @@
 #include "fl/text.hpp"
 #include "io/save/battle_header.hpp"
 #include "io/save/company_header.hpp"
+#include "io/save/detachment_header.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
@@ -33,7 +34,6 @@ namespace slot_rules
 {
 
 constexpr int firstRegional = 0x2100;
-constexpr unsigned emptyDetachment = 0x40U;
 constexpr int layerCount = 12;
 constexpr unsigned layerMask = 0xff00U;
 constexpr unsigned channelMask = 31U;
@@ -51,9 +51,6 @@ constexpr unsigned variableSpeed = 0x1000U;
 constexpr int standingMode = 16;
 constexpr unsigned acted = 0x800000U;
 constexpr unsigned extensionMask = 0x1e00U;
-constexpr unsigned spent = 0x80U;
-constexpr unsigned detachmentState = 0x200080U;
-constexpr unsigned parkedDetachment = 0x200000U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -548,106 +545,17 @@ void writeUnit(Writer * writer, const Unit * unit)
     put16(writer, mask);
 }
 
-/* Save up to four distinct unit types in first-occurrence order. The reader consumes one
-   contiguous run per type. */
-struct DetachmentComposition
+save_io::DetachmentContext detachmentContext(const Session * session, int side, int detachment)
 {
-    std::array<const UnitType *, 4> unitTypes;
-    std::array<unsigned, 4> capacity;
-    std::array<unsigned, 4> live;
-};
-
-bool collectUnitTypes(DetachmentComposition * types, const DetachmentCard * card)
-{
-    for (int i = 0; i < card->count; i++)
-    {
-        const UnitType * unitType = card->unitTypes.at(i);
-        int j = 0;
-
-        while ((j < 4) && (types->unitTypes.at(j) != nullptr) && (types->unitTypes.at(j) != unitType))
-        {
-            j++;
-        }
-
-        if ((j == 4) || (unitType == nullptr))
-        {
-            return false;
-        }
-
-        types->unitTypes.at(j) = unitType;
-        types->capacity.at(j)++;
-    }
-
-    return true;
+    return {.side = side, .index = detachment, .experience = detachmentExperience(session, side, detachment)};
 }
 
 void writeBattleDetachment(Writer * writer, const Session * session, int side, int detachment, const DetachmentCard * card)
 {
-    const int slot = (side != 0) ? session->enemyDetachmentSlot.at(detachment) : session->localDetachmentSlot.at(detachment);
-    DetachmentComposition types = {};
-
-    if (!collectUnitTypes(&types, card))
+    if (!save_io::writeDetachmentHeader(*writer, *session, detachmentContext(session, side, detachment), *card))
     {
         writer->failed = true;
         return;
-    }
-
-    int count = 0;
-    int type = 0;
-
-    for (int i = 0; i < session->count; i++)
-    {
-        const Unit * unit = &session->units.at(i);
-
-        if ((unit->side != side) || (unit->detachment != detachment) || unit->detached)
-        {
-            continue;
-        }
-
-        while ((type < 4) && (types.unitTypes.at(type) != unit->unitType))
-        {
-            type++;
-        }
-
-        if ((type == 4) || (++types.live.at(type) > types.capacity.at(type)))
-        {
-            writer->failed = true;
-            return;
-        }
-
-        count++;
-    }
-
-    count += session->vacancies.at(side).at(detachment);
-
-    if ((count > card->count) ||
-        ((count == 0) != ((session->detachmentFlags.at(side).at(detachment) & slot_rules::emptyDetachment) != 0U)))
-    {
-        writer->failed = true;
-        return;
-    }
-
-    put16(writer, board::heading(session->anchors.at(side).at(detachment).facing));
-    put16(writer, count);
-    put16(writer, 1);
-    put16(writer, slot_rules::formationWidth);
-    put32(writer, session->detachmentFlags.at(side).at(detachment));
-    put16(writer, side);
-    put16(writer, slot);
-    put16(writer, 0);
-    put16(writer, session->baseline.at(side).at(detachment));
-    put16(writer, detachmentExperience(session, side, detachment));
-    put16(writer, session->losses.at(side).at(detachment));
-    put16(writer, card->key);
-
-    for (int i = 0; i < 4; i++)
-    {
-        put16(writer, (types.unitTypes.at(i) != nullptr) ? types.unitTypes.at(i)->key : 0);
-    }
-
-    for (int i = 0; i < 4; i++)
-    {
-        put16(writer, types.live.at(i));
     }
 
     for (int i = 0; i < session->count; i++)
@@ -1288,28 +1196,6 @@ bool readUnit(Game * game, Reader * reader, const UnitType * unitType, int side,
     return checkUnitPose(unitType, side, reader, session, unit, frame, kind, turning);
 }
 
-bool checkRosterSlot(int side,
-                     int detachment,
-                     Session * session,
-                     int slot,
-                     const DetachmentCard * card,
-                     std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards)
-{
-    return (card == cards.at(detachment)) &&
-           (((side != 0) ? session->enemyDetachmentSlot.at(detachment) : session->localDetachmentSlot.at(detachment)) == slot);
-}
-
-void tallyUnitType(DetachmentComposition & types, const UnitType * unitType)
-{
-    for (int k = 0; k < 4; k++)
-    {
-        if (types.unitTypes.at(k) == unitType)
-        {
-            types.capacity.at(k)--;
-        }
-    }
-}
-
 bool checkOrders(const Session & session, bool shared, int count, int side, unsigned flags, bool actionable)
 {
     const bool spent = (flags & slot_rules::spent) != 0U;
@@ -1334,38 +1220,13 @@ bool checkOrders(const Session & session, bool shared, int count, int side, unsi
     return !spent || !actionable;
 }
 
-bool checkDetachmentTotals(Game * game,
-                           Reader * reader,
-                           int side,
-                           int detachment,
-                           Session * session,
-                           int count,
-                           uint32_t flags,
-                           DetachmentComposition & types)
+bool readBattleDetachment(Game * game, Reader * reader, int side, int detachment, int rosterIndex, int & lostPoints)
 {
-    for (int i = 0; i < 4; i++)
-    {
-        if (word(reader) != ((types.unitTypes.at(i) != nullptr) ? types.unitTypes.at(i)->key : 0))
-        {
-            return false;
-        }
-    }
+    Session * session = &game->session;
+    const auto context = detachmentContext(session, side, detachment);
+    const auto header = save_io::readDetachmentHeader(*reader, *session, game->catalog, context, rosterIndex);
 
-    int total = 0;
-
-    for (int i = 0; i < 4; i++)
-    {
-        types.live.at(i) = word(reader);
-
-        if (types.live.at(i) > types.capacity.at(i))
-        {
-            return false;
-        }
-
-        total += static_cast<int>(types.live.at(i));
-    }
-
-    if (reader->failed || (total + session->vacancies.at(side).at(detachment) != count))
+    if (!header)
     {
         return false;
     }
@@ -1373,11 +1234,11 @@ bool checkDetachmentTotals(Game * game,
     bool actionable = false;
     int unitSlot = 0;
 
-    for (int i = 0; i < 4; i++)
+    for (const auto & run : header->runs)
     {
-        for (unsigned j = 0; j < types.live.at(i); j++)
+        for (unsigned j = 0; j < run.live; j++)
         {
-            if (!readUnit(game, reader, types.unitTypes.at(i), side, detachment, unitSlot++))
+            if (!readUnit(game, reader, run.type, side, detachment, unitSlot++))
             {
                 return false;
             }
@@ -1391,195 +1252,7 @@ bool checkDetachmentTotals(Game * game,
         }
     }
 
-    return checkOrders(*session, game->shared_turn != 0, count, side, flags, actionable);
-}
-
-bool assignDetachmentSlot(Session * session,
-                          int side,
-                          int detachment,
-                          int rosterIndex,
-                          int slot,
-                          const DetachmentCard * card,
-                          bool computer)
-{
-    auto & cards = (side != 0) ? session->opponent : session->local;
-
-    if (!computer)
-    {
-        if (!checkRosterSlot(side, detachment, session, slot, card, cards))
-        {
-            return false;
-        }
-    }
-    else if ((session->flags & match_flag::quickBattle) == 0)
-    {
-        const Regiment * enemy = &battleRegion(session)->enemy;
-
-        if ((rosterIndex >= enemy->detachmentCount) || std::cmp_not_equal(slot, enemy->slots.at(rosterIndex)) ||
-            (enemy->keys.at(rosterIndex) != card->key) ||
-            (enemy->company.at(rosterIndex) != session->detachmentCompany.at(side).at(detachment)))
-        {
-            return false;
-        }
-    }
-
-    if ((side != 0) && ((session->flags & match_flag::quickBattle) != 0) && (detachment != 0) &&
-        (session->detachmentCompany.at(side).at(detachment - 1) == session->detachmentCompany.at(side).at(detachment)) &&
-        std::cmp_less_equal(slot, session->enemyDetachmentSlot.at(detachment - 1)))
-    {
-        return false;
-    }
-
-    if (side != 0)
-    {
-        session->enemyDetachmentSlot.at(detachment) = slot;
-    }
-    else
-    {
-        session->localDetachmentSlot.at(detachment) = slot;
-    }
-
-    cards.at(detachment) = card;
-
-    return true;
-}
-
-bool checkDeploymentPoints(Session * session,
-                           int side,
-                           int detachment,
-                           const DetachmentCard * card,
-                           bool computer,
-                           DetachmentComposition & types,
-                           int baseline)
-{
-    /* Empty roster slots count toward detachment size, but only deployed units contribute to
-       its suppression baseline. */
-    int points = card->price;
-
-    if (!computer && (session->force_count != 0))
-    {
-        points = 0;
-
-        for (int j = 0; j < card->count; j++)
-        {
-            const UnitType * unitType = card->unitTypes.at(j);
-
-            if ((session->roster.at(side).live.at(detachment) & reg::unitBit(j)) != 0U)
-            {
-                points += unitType->price;
-            }
-            else
-            {
-                tallyUnitType(types, unitType);
-            }
-        }
-
-        session->vacancies.at(side).at(detachment) = card->count - session->roster.at(side).strength.at(detachment);
-    }
-
-    if (baseline != points)
-    {
-        return false;
-    }
-
-    return true;
-}
-
-int missingUnitPoints(const DetachmentComposition & types)
-{
-    int points = 0;
-
-    for (size_t i = 0; i < types.unitTypes.size(); i++)
-    {
-        if (types.unitTypes.at(i) != nullptr)
-        {
-            const int missing = static_cast<int>(types.capacity.at(i) - types.live.at(i));
-            points += missing * types.unitTypes.at(i)->price;
-        }
-    }
-
-    return points;
-}
-
-bool readBattleDetachment(Game * game, Reader * reader, int side, int detachment, int rosterIndex, int & lostPoints)
-{
-    Session * session = &game->session;
-    const int facing = word(reader);
-    const int count = word(reader);
-
-    if ((facing > slot_rules::lastHeading) || (word(reader) != 1) || (word(reader) != slot_rules::formationWidth))
-    {
-        return false;
-    }
-
-    const uint32_t flags = dword(reader);
-
-    if (((flags & ~slot_rules::detachmentState) != ((count == 0) ? slot_rules::emptyDetachment : 0U)) ||
-        std::cmp_not_equal(word(reader), side))
-    {
-        return false;
-    }
-
-    session->detachmentFlags.at(side).at(detachment) = flags;
-    const int slot = word(reader);
-
-    if ((slot < 1) || (slot > 4) || (word(reader) != 0U))
-    {
-        return false;
-    }
-
-    const int baseline = word(reader);
-
-    if (word(reader) != detachmentExperience(session, side, detachment))
-    {
-        return false;
-    }
-
-    session->losses.at(side).at(detachment) = binary::signedWord(reader);
-
-    if (session->losses.at(side).at(detachment) < 0)
-    {
-        return false;
-    }
-
-    const DetachmentCard * card = findDetachmentCard(&game->catalog, word(reader));
-    const bool computer = (side != session->owner) && !session->hotseat;
-
-    if ((card == nullptr) || (card->count == 0) || (count > card->count) || (baseline == 0))
-    {
-        return false;
-    }
-
-    if (!assignDetachmentSlot(session, side, detachment, rosterIndex, slot, card, computer))
-    {
-        return false;
-    }
-
-    const bool strike = ((computer && (session->force_count != 0)) || ((session->flags & match_flag::quickBattle) != 0)) &&
-                        ((card->unitTypes.front()->flags & 0x40f0U) == 0x4090);
-
-    if (((flags & slot_rules::parkedDetachment) != 0U) != strike)
-    {
-        return false;
-    }
-
-    DetachmentComposition types = {};
-
-    if (!collectUnitTypes(&types, card))
-    {
-        return false;
-    }
-
-    if (!checkDeploymentPoints(session, side, detachment, card, computer, types, baseline))
-    {
-        return false;
-    }
-
-    session->baseline.at(side).at(detachment) = static_cast<int16_t>(baseline);
-    // Only the facing is serialized. Unit positions are restored separately.
-    session->anchors.at(side).at(detachment).facing = facing;
-
-    if (!checkDetachmentTotals(game, reader, side, detachment, session, count, flags, types))
+    if (!checkOrders(*session, game->shared_turn != 0, header->count, side, header->flags, actionable))
     {
         return false;
     }
@@ -1588,7 +1261,7 @@ bool readBattleDetachment(Game * game, Reader * reader, int side, int detachment
     // save can already have casualties, including ones without wrecks.
     if ((session->flags & match_flag::quickBattle) != 0)
     {
-        lostPoints += missingUnitPoints(types);
+        lostPoints += header->missingUnitPoints();
     }
 
     return true;

@@ -91,6 +91,7 @@ add_library(fl_game STATIC
     src/io/save.cpp
     src/io/save/battle_header.cpp
     src/io/save/company_header.cpp
+    src/io/save/detachment_header.cpp
     src/io/save/fallen.cpp
     src/io/save/fields.cpp
     src/io/save/header.cpp
