@@ -1,10 +1,11 @@
 #pragma once
 
 #include "fl/battle.hpp"
-#include "fl/battle/effects.hpp" // IWYU pragma: export
-#include "fl/battle/state.hpp"   // IWYU pragma: export
-#include "fl/battle/unit.hpp"    // IWYU pragma: export
-#include "fl/battle/weapons.hpp" // IWYU pragma: export
+#include "fl/battle/effects.hpp"   // IWYU pragma: export
+#include "fl/battle/formation.hpp" // IWYU pragma: export
+#include "fl/battle/state.hpp"     // IWYU pragma: export
+#include "fl/battle/unit.hpp"      // IWYU pragma: export
+#include "fl/battle/weapons.hpp"   // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
@@ -340,18 +341,14 @@ bool spritePage(Game * g, int number, File * out);
 bool cel(Game * g, int number, int index, int dir, Sprite * image);
 void refreshRectangle(Session * s, Position from, Position position);
 void checkStructures(Session * s);
-void makeSquad(Unit * unit, Random * rng);
 bool trainingCards(Session * s, const Catalog * catalog);
-int deploymentCards(const Game * g, const Regiment * enemy, int budget, std::array<int, map_limits::detachmentSlots> & indices);
 void endTraining(Game * game);
 void drawTraining(Game * game);
 void trainingInput(Game * game, Input input);
 bool deployTraining(Session * session);
 void addDetachment(Game * g, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
-void equipUnit(Unit * unit, Random * rng);
 bool deployForce(Session * s, int side);
 int deploymentFacing(int scenario, int side);
-Position playerEdge(const Session * s, int side);
 bool startSkirmish(Game * g);
 void refreshAllowance(Unit * unit, int round, Random * rng);
 bool placeSelected(Session * session, int x, int y, int direction);
@@ -373,7 +370,6 @@ bool disembark(Session * session, const Unit * transport);
 bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);
 bool restorePassengers(Session * s);
 void transferTick(Game * game, Unit * unit, int elapsed);
-int unitFrame(const Unit * unit);
 bool loadWalk(Game * g);
 bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
@@ -413,7 +409,6 @@ bool attackRegion(Game * g, int region);
 void playerDialog(Game * g);
 void scoreObjectives(Session * s, std::array<int, 2> & scores);
 int checkPlayer(Session * s, int side);
-int detachmentExperience(const Session * s, int side, int detachment);
 CloseCombatScore closeCombatRating(const Unit * unit);
 bool inContact(const Unit * a, const Unit * t);
 void chargeTarget(Game * game, Unit * attacker, const Unit * target);

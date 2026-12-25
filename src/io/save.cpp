@@ -5,28 +5,22 @@
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
-#include "io/save/aircraft_pose.hpp"
 #include "io/save/battle_header.hpp"
+#include "io/save/battle_player.hpp"
+#include "io/save/battle_unit.hpp"
 #include "io/save/campaign_forces.hpp"
 #include "io/save/campaign_regions.hpp"
 #include "io/save/campaign_stage.hpp"
-#include "io/save/company_header.hpp"
-#include "io/save/detachment_header.hpp"
-#include "io/save/equipment.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/objectives.hpp"
-#include "io/save/player_header.hpp"
 #include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/selection.hpp"
-#include "io/save/squad_pose.hpp"
-#include "io/save/unit_header.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
-#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstddef>
@@ -36,20 +30,12 @@
 #include <cstring>
 #include <memory>
 #include <new>
-#include <span>
 #include <string_view>
 #include <utility>
 
 namespace slot_rules
 {
 
-constexpr int titan = 7;
-constexpr int heavyVehicle = 6;
-constexpr int aircraft = 9;
-constexpr int launcherKind = 5;
-constexpr int launcherUnit = 3122;
-constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned extensionMask = 0x1e00U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -60,9 +46,6 @@ constexpr int trainingSave = 132;
 constexpr int trainingDifficulty = 50;
 constexpr int pathBytes = 24;
 constexpr int tutorialFlag = 128;
-constexpr int primaryRecoil = 0x20;
-constexpr int secondaryRecoil = 0x40;
-constexpr int contact = 0x100;
 constexpr int temporaryAttempts = 32768;
 
 } // namespace slot_rules
@@ -97,113 +80,12 @@ void writeSessionBody(Writer * writer, const Session * session)
     }
 }
 
-void writeUnit(Writer * writer, const Unit * unit)
-{
-    save_io::writeUnitHeader(*writer, *unit, unitFrame(unit));
-
-    if ((unit->flags & unit_flag::aircraft) != 0U)
-    {
-        save_io::writeAircraftPose(*writer, *unit);
-    }
-
-    if ((unit->flags & unit_flag::shielded) != 0U)
-    {
-        save_io::writeEquipment(*writer, *unit);
-        return;
-    }
-
-    if ((unit->flags & unit_flag::squad) != 0U)
-    {
-        save_io::writeSquadPose(*writer, *unit);
-    }
-}
-
-save_io::DetachmentContext detachmentContext(const Session * session, int side, int detachment)
-{
-    return {.side = side, .index = detachment, .experience = detachmentExperience(session, side, detachment)};
-}
-
-void writeBattleDetachment(Writer * writer, const Session * session, int side, int detachment, const DetachmentCard * card)
-{
-    if (!save_io::writeDetachmentHeader(*writer, *session, detachmentContext(session, side, detachment), *card))
-    {
-        writer->failed = true;
-        return;
-    }
-
-    for (int i = 0; i < session->count; i++)
-    {
-        const Unit * f = &session->units.at(i);
-
-        if ((f->side != side) || (f->detachment != detachment) || f->detached)
-        {
-            continue;
-        }
-
-        writeUnit(writer, f);
-    }
-}
-
-void writeCompanyDetachments(const Session * session,
-                             int side,
-                             Writer * writer,
-                             const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
-                             int company)
-{
-    std::array<int, map_limits::detachmentSlots> indices{};
-    size_t count = 0;
-
-    for (int i = 0; i < board::detachmentSlots; i++)
-    {
-        if ((cards.at(i) != nullptr) && std::cmp_equal(session->detachmentCompany.at(side).at(i), company))
-        {
-            indices.at(count++) = i;
-        }
-    }
-
-    const auto detachments = std::span{indices}.first(count);
-    save_io::writeCompanyHeader(*writer, *session, side, company, detachments);
-
-    for (const int detachment : detachments)
-    {
-        writeBattleDetachment(writer, session, side, detachment, cards.at(detachment));
-    }
-}
-
-void writePlayer(Writer * writer, const Session * session, int side)
-{
-    const bool quick = (session->flags & match_flag::quickBattle) != 0;
-    const bool editable =
-        (quick && ((side == 0) || session->hotseat)) || ((session->force_count != 0) && (side == session->owner));
-    const auto & cards = ((side != 0) ? session->opponent : session->local);
-    save_io::writePlayerHeader(*writer, *session, side, playerEdge(session, side));
-
-    for (int i = 0; i < 4; i++)
-    {
-        if (editable && !session->restored)
-        {
-            if ((session->roster.at(side).mask & binary::bit(i)) == 0U)
-            {
-                continue;
-            }
-        }
-        else if (i >= session->companies.at(side))
-        {
-            break;
-        }
-
-        writeCompanyDetachments(session, side, writer, cards, i);
-    }
-}
-
 void writeBattle(Writer * writer, const Session * session)
 {
     save_io::writeBattleHeader(*writer, *session);
     structure_io::write(*writer, session->map);
     save_io::writeObjectives(*writer, *session, *battleRegion(session));
-    put32(writer, 2);
-    writePlayer(writer, session, 0);
-    writePlayer(writer, session, 1);
+    save_io::writePlayers(*writer, *session);
     save_io::writeSelection(*writer, *session);
 
     if (session->battle->pulse_count == 0)
@@ -226,383 +108,6 @@ void writeBattle(Writer * writer, const Session * session)
     save_io::writeFallen(writer, *session->battle);
 }
 
-unsigned unitExtension(int size, int kind)
-{
-    constexpr unsigned vehicle = 0x400U;
-    constexpr unsigned shieldedVehicle = 0xc00U;
-
-    if (size > 1)
-    {
-        return unit_flag::squad;
-    }
-
-    switch (kind)
-    {
-        case slot_rules::titan:
-            return shieldedVehicle;
-
-        case 4:
-        case slot_rules::heavyVehicle:
-            return vehicle;
-
-        case slot_rules::aircraft:
-            return unit_flag::aircraft;
-
-        default:
-            return 0;
-    }
-}
-
-bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
-{
-    if (((unit->flags & unit_flag::embarked) == 0U) || (kind == 1))
-    {
-        return true;
-    }
-
-    return (kind == slot_rules::launcherKind) &&
-           ((unitType->key == slot_rules::launcherUnit) || (unitType->key == slot_rules::variableMount)) &&
-           (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~slot_rules::thirdShot) == 0) &&
-           (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
-}
-
-bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const save_io::UnitHeader & header)
-{
-    const int frame = header.frame;
-    const int stance = unitFrame(&unit);
-    const bool recoil =
-        (kind == slot_rules::titan) ||
-        ((kind != 1) && ((match.force_count != 0) || (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
-    constexpr unsigned contactPose = 0x100U;
-    constexpr unsigned primaryRecoil = 0x20U;
-    constexpr unsigned secondaryRecoil = 0x40U;
-    const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact = (match.force_count != 0) && ((kind == 2) || (kind == 5)) && (frame == pose(contactPose));
-
-    if ((frame == stance) || header.turning || contact || (unit.transportId && (frame == 0)))
-    {
-        return true;
-    }
-
-    return recoil && ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))));
-}
-
-bool readPoseExtension(Game * game, Reader * reader, Unit * unit, int kind, const save_io::UnitHeader & header)
-{
-    const UnitType * unitType = unit->unitType;
-    const int size = squadSize(unitType);
-    const unsigned extension = unitExtension(size, kind);
-
-    if ((unit->flags & slot_rules::extensionMask) != extension)
-    {
-        return false;
-    }
-
-    /* Hidden expendable launchers stay in their detachment. Refresh their third bank and
-       movement next turn even though they cannot act. */
-    if (!checkSpentLauncher(unitType, unit, kind))
-    {
-        return false;
-    }
-
-    if (size > 1)
-    {
-        makeSquad(unit, &game->rng);
-        unit->digging = header.frame == board::digPose;
-        unit->covered = binary::masked(header.frame, slot_rules::coveredPose) != 0;
-        return save_io::readSquadPose(*reader, *unit, size);
-    }
-
-    if (kind == slot_rules::aircraft)
-    {
-        return save_io::readAircraftPose(*reader, game->session, *unit, header.frame, header.parked);
-    }
-
-    if (extension != 0U)
-    {
-        // Roll capacity even though the saved value replaces it: later draws depend on it.
-        equipUnit(unit, &game->rng);
-        return save_io::readEquipment(*reader, *unit, game->catalog);
-    }
-
-    return (kind == 2) || (kind == slot_rules::launcherKind);
-}
-
-bool readUnit(Game * game, Reader * reader, const UnitType * unitType, int side, int detachment, int unitSlot)
-{
-    Session * session = &game->session;
-
-    if (static_cast<size_t>(session->count) >= session->units.size())
-    {
-        return false;
-    }
-
-    Unit * unit = &session->units.at(session->count);
-    unit->unitType = unitType;
-    unit->target = -1;
-    unit->side = side;
-    unit->detachment = detachment;
-
-    const auto header = save_io::readUnitHeader(*reader, *session, game->catalog, *unit, unitSlot);
-
-    if (!header)
-    {
-        return false;
-    }
-
-    const int kind = unit_type_flag::kind(unitType->flags);
-
-    if (!readPoseExtension(game, reader, unit, kind, *header))
-    {
-        return false;
-    }
-
-    /* Weapon and close-combat poses can outlast the combat callback.
-       The reload places the vehicle in its stationary pose. */
-    if (!checkUnitPose(*session, *unit, kind, *header))
-    {
-        return false;
-    }
-
-    session->count++;
-    return !reader->failed;
-}
-
-bool checkOrders(const Session & session, bool shared, int count, int side, unsigned flags, bool actionable)
-{
-    const bool spent = (flags & slot_rules::spent) != 0U;
-
-    if (count == 0)
-    {
-        return spent;
-    }
-
-    // In shared rounds a finished detachment can have unused allowances,
-    // and either side can have detachments waiting for another activation.
-    if (shared)
-    {
-        return true;
-    }
-
-    if ((side != session.turn) && ((session.round > 1) || (session.turn != 0)))
-    {
-        return spent;
-    }
-
-    return !spent || !actionable;
-}
-
-bool readBattleDetachment(Game * game, Reader * reader, int side, int detachment, int rosterIndex, int & lostPoints)
-{
-    Session * session = &game->session;
-    const auto context = detachmentContext(session, side, detachment);
-    const auto header = save_io::readDetachmentHeader(*reader, *session, game->catalog, context, rosterIndex);
-
-    if (!header)
-    {
-        return false;
-    }
-
-    bool actionable = false;
-    int unitSlot = 0;
-
-    for (const auto & run : header->runs)
-    {
-        for (unsigned j = 0; j < run.live; j++)
-        {
-            if (!readUnit(game, reader, run.type, side, detachment, unitSlot++))
-            {
-                return false;
-            }
-
-            const Unit * unit = &session->units.at(session->count - 1);
-
-            if ((unit->uses != 0) || (unit->movement != 0))
-            {
-                actionable = true;
-            }
-        }
-    }
-
-    if (!checkOrders(*session, game->shared_turn != 0, header->count, side, header->flags, actionable))
-    {
-        return false;
-    }
-
-    // In Quick Battle every purchased unit deploys. A first-turn manual
-    // save can already have casualties, including ones without wrecks.
-    if ((session->flags & match_flag::quickBattle) != 0)
-    {
-        lostPoints += header->missingUnitPoints();
-    }
-
-    return true;
-}
-
-void readEnemyStrength(int side, Session * s, int & strength)
-{
-    if (side != 0)
-    {
-        for (int j = 0; j < board::detachmentSlots; j++)
-        {
-            strength += s->baseline.front().at(j);
-        }
-    }
-}
-
-struct DeploymentTotals
-{
-    std::array<int, map_limits::detachmentSlots> indices{};
-    int deployed{};
-    int detachment{};
-    int points{};
-    int lostPoints{};
-};
-
-bool readCompany(Game * game, Reader * reader, int side, bool computer, unsigned i, unsigned compact, DeploymentTotals & totals)
-{
-    Session * s = &game->session;
-    const auto header = save_io::readCompanyHeader(*reader, *s, i, compact);
-
-    if (!header)
-    {
-        return false;
-    }
-
-    const auto [detachmentCount, heading] = *header;
-
-    for (unsigned j = 0; j < detachmentCount; j++, totals.detachment++)
-    {
-        if (!computer && (s->detachmentCompany.at(side).at(totals.detachment) != i))
-        {
-            return false;
-        }
-
-        s->detachmentCompany.at(side).at(totals.detachment) = compact;
-
-        /* The saved facing belongs to the last detachment. Earlier detachments on a regional strip
-           can face another direction. */
-        if (((totals.deployed != 0) && (totals.detachment >= totals.deployed)) ||
-            !readBattleDetachment(game,
-                                  reader,
-                                  side,
-                                  totals.detachment,
-                                  (totals.deployed != 0) ? totals.indices.at(totals.detachment) : totals.detachment,
-                                  totals.lostPoints) ||
-            ((j + 1 == detachmentCount) && std::cmp_not_equal(s->anchors.at(side).at(totals.detachment).facing, heading)))
-        {
-            return false;
-        }
-
-        totals.points += s->baseline.at(side).at(totals.detachment);
-    }
-
-    return true;
-}
-
-bool readCompanies(Game * game,
-                   Reader * reader,
-                   int side,
-                   bool quick,
-                   bool computer,
-                   unsigned companies,
-                   DeploymentTotals & totals)
-{
-    const Session * s = &game->session;
-    unsigned compact = 0;
-
-    for (unsigned i = 0; i < 4; i++)
-    {
-        if ((quick && ((side == 0) || s->hotseat)) || ((s->force_count != 0) && !computer))
-        {
-            if ((s->roster.at(side).mask & binary::bit(i)) == 0U)
-            {
-                continue;
-            }
-        }
-        else if (i >= companies)
-        {
-            break;
-        }
-
-        if (!readCompany(game, reader, side, computer, i, compact, totals))
-        {
-            return false;
-        }
-
-        compact++;
-    }
-
-    return true;
-}
-
-bool validDeployment(const Session * s, int side, bool computer, const DeploymentTotals & totals, int points)
-{
-    if ((totals.detachment == 0) || ((totals.deployed != 0) && (totals.detachment != totals.deployed)) ||
-        ((totals.detachment < board::detachmentSlots) && !computer &&
-         (((side != 0) ? s->opponent.at(totals.detachment) : s->local.at(totals.detachment)) != nullptr)))
-    {
-        return false;
-    }
-
-    return (points >= 0) && (points <= totals.points) &&
-           ((s->round != 1) || (s->turn != 0) || (points == std::max(0, totals.points - totals.lostPoints)));
-}
-
-bool readPlayer(Game * game, Reader * reader, int side)
-{
-    Session * s = &game->session;
-    const auto header = save_io::readPlayerHeader(*reader, *s, side, playerEdge(s, side));
-
-    if (!header)
-    {
-        return false;
-    }
-
-    const auto [companies, points, quick, computer] = *header;
-
-    /* The battle list is compact. Recreate the original budget decisions
-       from deployed points, not the surviving score in a later round. */
-    DeploymentTotals totals;
-
-    if (computer && (s->force_count != 0))
-    {
-        int strength = 0;
-
-        /* During a counterattack the computer buys first, before
-           the human's detachments contribute to the spending cap. */
-        readEnemyStrength(side, s, strength);
-
-        totals.deployed = deploymentCards(game, &battleRegion(s)->enemy, strength, totals.indices);
-
-        if (totals.deployed == 0)
-        {
-            return false;
-        }
-    }
-
-    if (!readCompanies(game, reader, side, quick, computer, companies, totals))
-    {
-        return false;
-    }
-
-    if (!validDeployment(s, side, computer, totals, points))
-    {
-        return false;
-    }
-
-    if (side != 0)
-    {
-        s->enemy_points = points;
-    }
-    else
-    {
-        s->points = points;
-    }
-
-    return !reader->failed;
-}
-
 bool readBattleEntities(Game * game, Reader * reader, Session * session, unsigned pending, bool quick, Region * region)
 {
     if (!restoreStructures(reader, &session->map) || !save_io::readObjectives(*reader, *session, *region, quick))
@@ -610,8 +115,8 @@ bool readBattleEntities(Game * game, Reader * reader, Session * session, unsigne
         return false;
     }
 
-    if ((dword(reader) != 2) || !readPlayer(game, reader, 0) || !readPlayer(game, reader, 1) || (session->count == 0) ||
-        (session->units.front().side != 0) || !restorePassengers(session))
+    if (!save_io::readPlayers(*reader, *game) || (session->count == 0) || (session->units.front().side != 0) ||
+        !restorePassengers(session))
     {
         return false;
     }
@@ -1061,92 +566,11 @@ bool checkTacticalSave(int slot, const Session * session, bool regional)
     return true;
 }
 
-bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, int kind)
+bool canSaveBattle(const Session & session, int slot)
 {
-    if (kind == slot_rules::aircraft)
-    {
-        const bool eligible = save_io::canSaveAircraft(*session, *unit, regional, slot);
-
-        if (!eligible || ((session->flags & match_flag::quickBattle) != 0))
-        {
-            return eligible;
-        }
-    }
-    else if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != slot_rules::launcherKind) &&
-             (kind != slot_rules::heavyVehicle) && (kind != slot_rules::titan))
-    {
-        return false;
-    }
-
-    if ((kind == slot_rules::titan) && !validMounts(unit))
-    {
-        return false;
-    }
-
-    if ((unit->unitType->key == slot_rules::variableMount) && (unit->replacement == nullptr))
-    {
-        return false;
-    }
-
-    return true;
+    const bool regional = save_io::isRegionalBattle(session);
+    return checkTacticalSave(slot, &session, regional) && save_io::canSaveUnits(session, slot, regional);
 }
-
-bool canSaveBattle(const Game * game, int slot)
-{
-    const Session * session = &game->session;
-    const bool regional = save_io::isRegionalBattle(*session);
-
-    if (!checkTacticalSave(slot, session, regional))
-    {
-        return false;
-    }
-
-    for (int i = 0; i < session->count; i++)
-    {
-        const Unit * unit = &session->units.at(i);
-        /* Do not replace a valid slot with a truncated specialist record while the unit extension
-           cannot be read. */
-        const int kind = unit_type_flag::kind(unit->unitType->flags);
-
-        if (unit->detached)
-        {
-            if (!session->battle->no_selection && (i == session->selected))
-            {
-                return false;
-            }
-
-            continue;
-        }
-
-        if (!checkSaveUnit(slot, session, regional, unit, kind))
-        {
-            return false;
-        }
-
-        /* Long vehicle recoil SETs can outlast combat. Handover saves
-           the firing bank, but restoration resumes the idle facing. */
-        /* A delayed turn can retain the last run across handover.
-           No movement callback is live at this point. */
-        const bool paused = regional && (unit->route.turning || session->restored) && save_io::hasRetainedLeg(*session, *unit);
-
-        if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
-            ((unit->recoil != 0) && (unit->recoil != slot_rules::primaryRecoil) &&
-             (unit->recoil != slot_rules::secondaryRecoil) &&
-             (!regional || (slot != 0) || (unit->recoil != slot_rules::contact) || (session->battle->combatant.at(1) != i))) ||
-            ((unit->recoil != 0) && (kind != slot_rules::titan) &&
-             ((kind == 1) || (!regional && (((session->flags & match_flag::opening) == 0) || (unit->side != 0))))))
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-} // namespace
-
-namespace
-{
 
 void writeSlot(Game * game, const char * title, int slot, const Session * session, Writer & writer)
 {
@@ -1202,7 +626,7 @@ bool saveSlot(Game * game, int slot, const char * title)
             return false;
         }
     }
-    else if (!canSaveBattle(game, slot))
+    else if (!canSaveBattle(*session, slot))
     {
         return false;
     }

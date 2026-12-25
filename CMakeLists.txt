@@ -90,7 +90,10 @@ add_library(fl_game STATIC
     src/io/structures.cpp
     src/io/save.cpp
     src/io/save/aircraft_pose.cpp
+    src/io/save/battle_detachment.cpp
     src/io/save/battle_header.cpp
+    src/io/save/battle_player.cpp
+    src/io/save/battle_unit.cpp
     src/io/save/campaign_forces.cpp
     src/io/save/campaign_regions.cpp
     src/io/save/campaign_stage.cpp
