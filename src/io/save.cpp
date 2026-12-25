@@ -8,6 +8,7 @@
 #include "io/save/battle_header.hpp"
 #include "io/save/company_header.hpp"
 #include "io/save/detachment_header.hpp"
+#include "io/save/equipment.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
@@ -35,10 +36,6 @@ namespace slot_rules
 {
 
 constexpr int firstRegional = 0x2100;
-constexpr int layerCount = 12;
-constexpr unsigned layerMask = 0xff00U;
-constexpr unsigned channelMask = 31U;
-constexpr unsigned driveMask = 0xc000U;
 constexpr unsigned invalidRouteFlags = 0x303200U;
 constexpr int titan = 7;
 constexpr int heavyVehicle = 6;
@@ -425,17 +422,6 @@ void writeSessionBody(Writer * writer, const Session * session)
     writeRegions(writer, session);
 }
 
-int mountedKey(const Unit * unit, int slot)
-{
-    if (std::cmp_greater_equal(slot, unit->unitType->count))
-    {
-        return 0;
-    }
-
-    const auto * weapon = unit->mounted.at(slot);
-    return weapon != nullptr ? weapon->key : -1;
-}
-
 void writeUnit(Writer * writer, const Unit * unit)
 {
     put16(writer, unit->position.x);
@@ -471,31 +457,7 @@ void writeUnit(Writer * writer, const Unit * unit)
 
     if ((unit->flags & unit_flag::shielded) != 0U)
     {
-        put8(writer, unit->capacity);
-        put8(writer, unit->shields_down);
-        put8(writer, unit->damage);
-        put8(writer, unit->equipment_reserved);
-        put16(writer, unit->disabled_slots);
-        put16(writer, unit->marked_slots);
-
-        if ((unit->flags & unit_flag::titan) != 0U)
-        {
-            for (int i = 0; i < slot_rules::mountSlots; i++)
-            {
-                put32(writer, unit->quantity.at(i));
-            }
-
-            for (int i = 0; i < slot_rules::mountSlots; i++)
-            {
-                put32(writer, mountedKey(unit, i));
-            }
-
-            for (int i = 0; i < slot_rules::pageSlots; i++)
-            {
-                put32(writer, unit->pages.at(i));
-            }
-        }
-
+        save_io::writeEquipment(*writer, *unit);
         return;
     }
 
@@ -611,117 +573,6 @@ void writeBattle(Writer * writer, const Session * session)
     }
 
     save_io::writeFallen(writer, *session->battle);
-}
-
-bool readTitanEquipment(Unit * unit, Game * game, Reader * reader, const UnitType * unitType)
-{
-    for (int i = 0; i < slot_rules::mountSlots; i++)
-    {
-        if (dword(reader) != static_cast<unsigned>(unit->quantity.at(i)))
-        {
-            return false;
-        }
-    }
-
-    for (int i = 0; i < slot_rules::mountSlots; i++)
-    {
-        const int key = binary::signedDword(reader);
-
-        if (std::cmp_less(i, unitType->count) && ((unitType->flags & unit_type_flag::configurable) != 0U) &&
-            (unitType->weapons.at(i) == -1))
-        {
-            if (!mountWeapon(&game->catalog, unit, i, key))
-            {
-                return false;
-            }
-        }
-        else if (key != mountedKey(unit, i))
-        {
-            return false;
-        }
-    }
-
-    for (int i = 0; i < slot_rules::pageSlots; i++)
-    {
-        const unsigned page = dword(reader);
-
-        if (page > INT16_MAX)
-        {
-            return false;
-        }
-
-        unit->pages.at(i) = static_cast<int16_t>(page);
-    }
-
-    /* The first active descriptor naming a marked mount supplies its damaged channel. Entry
-       zero describes the smoke anchor. */
-    for (int i = 0; std::cmp_less(i, unitType->count); i++)
-    {
-        if ((unit->marked_slots & binary::bit(i)) == 0U)
-        {
-            continue;
-        }
-
-        for (int j = 1; j < slot_rules::layerCount; j++)
-        {
-            const uint32_t layer = unitType->damage.at(j);
-
-            if (((layer & slot_rules::layerMask) == 0U) || (static_cast<int8_t>(layer >> binary::wordBits) != i))
-            {
-                continue;
-            }
-
-            unit->damaged_channels |= 1U << ((layer >> binary::highByteShift) & slot_rules::channelMask);
-            break;
-        }
-    }
-
-    return !reader->failed && validMounts(unit);
-}
-
-/* Build the unit first (including the capacity roll), then overlay the persisted state.
-   Validate SET page IDs when loading art. */
-bool readEquipment(Game * game, Reader * reader, Unit * unit)
-{
-    const UnitType * unitType = unit->unitType;
-    equipUnit(unit, &game->rng);
-    const int base = binary::signExtend(unitType->capacity);
-    unit->capacity = byte(reader);
-    unit->shields_down = byte(reader);
-    unit->damage = byte(reader);
-    unit->equipment_reserved = byte(reader);
-    unit->disabled_slots = word(reader);
-    unit->marked_slots = word(reader);
-
-    if ((base >= 0 ? base != unit->capacity : (unit->capacity <= -base) || (unit->capacity > slot_rules::mountSlots - base)) ||
-        (unit->shields_down > unit->capacity) || std::cmp_greater_equal(unit->damage, unitType->limit) ||
-        (((unit->marked_slots | unit->disabled_slots) & ~(slot_rules::driveMask | (binary::bit(unitType->count) - 1))) != 0U))
-    {
-        return false;
-    }
-
-    if ((unit->flags & unit_flag::titan) == 0U)
-    {
-        return !reader->failed;
-    }
-
-    /* Uses and Snap Fire shots are four independent nibbles, not scalar totals.
-       An empty bank cannot retain a shot. Bank three never reacts. */
-    const std::array<int, 4> banks = {{0, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
-
-    for (int i = 0; i < 4; i++)
-    {
-        const int uses = weapon_bank::value(unit->uses, i);
-        const int snapFireShots = weapon_bank::value(unit->snapFireShots, i);
-
-        if (((i != 0) && (banks.at(i) == 0) && ((uses != 0) || (snapFireShots != 0))) || (uses > (i == 2 ? 1 : 2)) ||
-            (snapFireShots > (i == 2 ? 0 : 1)))
-        {
-            return false;
-        }
-    }
-
-    return readTitanEquipment(unit, game, reader, unitType);
 }
 
 /* A handover can interrupt the turn into the last leg. The vehicle comes to rest on
@@ -970,7 +821,10 @@ bool readPoseExtension(Game * game,
     }
     else if (extension != 0U)
     {
-        if (!readEquipment(game, reader, unit))
+        // Roll capacity even though the saved value replaces it: later draws depend on it.
+        equipUnit(unit, &game->rng);
+
+        if (!save_io::readEquipment(*reader, *unit, game->catalog))
         {
             return false;
         }
