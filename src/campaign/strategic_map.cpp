@@ -3,6 +3,7 @@
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
+#include "fl/campaign/forces.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -94,87 +95,6 @@ constexpr int middleHeight = 531;
 constexpr int tabKey = 9;
 
 } // namespace strategic_map_rules
-
-/* A newly awarded garrison has a template region byte. Its caller
-   supplies the new location; imported player records are checked on load. */
-bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
-{
-    Regiment army = {};
-    const auto header = reader->remaining();
-    const uint8_t * start = header.data();
-
-    // Removing a company leaves the editor cursor on its vacant slot.
-    if (!readRegiment(reader, &army, catalog) || (army.detachmentCount == 0) ||
-        (storage::at(header, regiment_field::cursor) >= 4) || (storage::at(header, regiment_field::actions) > 1) ||
-        (memchr(start, 0, record_size::titleBytes) == nullptr))
-    {
-        return false;
-    }
-
-    *force = CampaignForce{
-        .source = {.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false},
-        .actions = storage::at(header, regiment_field::actions),
-        .companies = army.companies,
-    };
-    memcpy(force->name.data(), start, sizeof force->name);
-    memcpy(force->labels.data(), army.labels.data(), sizeof force->labels);
-    PlayerRoster * roster = &force->roster;
-    roster->region = storage::at(header, regiment_field::region);
-    roster->current_company = storage::at(header, regiment_field::cursor);
-    roster->mask = storage::at(header, regiment_field::presence);
-
-    for (int slot = 0; slot < 4; slot++)
-    {
-        if ((roster->mask & binary::bit(slot)) == 0U)
-        {
-            continue;
-        }
-
-        const auto record = header.subspan(army.companyOffset.at(slot));
-        auto & original = force->originals.at(slot);
-        original.header = record.front() + 2U + storage::at(record, record.front() + 1U);
-        const auto prefix = record.first(original.header + regiment_field::companyBytes);
-        original.bytes.assign(prefix.begin(), prefix.end());
-    }
-
-    memcpy(roster->current_slot.data(), army.cursor.data(), sizeof army.cursor);
-    memcpy(roster->next_serial.data(), army.next_serial.data(), sizeof army.next_serial);
-    memcpy(roster->tail.data(), army.tail.data(), sizeof army.tail);
-    memcpy(roster->experience.data(), army.experience.data(), sizeof army.experience);
-    memcpy(roster->names.data(), army.names.data(), sizeof army.names);
-    memcpy(roster->serial.data(), army.serial.data(), sizeof army.serial);
-    memcpy(roster->leader.data(), army.leaders.data(), sizeof army.leaders);
-
-    for (int i = 0; i < army.detachmentCount; i++)
-    {
-        const DetachmentCard * card = findDetachmentCard(catalog, army.keys.at(i));
-        const int company = army.company.at(i);
-
-        if ((card == nullptr) || (army.strength.at(i) == 0U) || (army.experience.at(i) > 2) || (army.cursor.at(company) >= 4) ||
-            (army.serial.at(i) == 0U) || (army.serial.at(i) >= army.next_serial.at(company)))
-        {
-            return false;
-        }
-
-        for (int j = 0; j < i; j++)
-        {
-            if (std::cmp_equal(army.company.at(j), company) && (army.serial.at(j) == army.serial.at(i)))
-            {
-                return false;
-            }
-        }
-
-        force->cards.at(i) = card;
-        force->company.at(i) = army.company.at(i);
-        force->slots.at(i) = army.slots.at(i);
-        roster->strength.at(i) = army.strength.at(i);
-        roster->status.at(i) = storage::at(header, army.slot_offset.at(i) + reserve_field::status);
-        roster->understrength.at(i) = storage::at(header, army.slot_offset.at(i) + reserve_field::understrength);
-        roster->live.at(i) = army.live.at(i);
-    }
-
-    return true;
-}
 
 namespace
 {

@@ -45,7 +45,11 @@ add_game_tests(battle_tests fl_battle
     battle/weapons_test.cpp
 )
 
-add_game_tests(campaign_tests fl_campaign campaign/regions_test.cpp)
+add_game_tests(campaign_tests fl_campaign
+    campaign/forces_test.cpp
+    campaign/regions_test.cpp
+)
+
 add_game_tests(render_tests fl_render render/surface_test.cpp)
 add_game_tests(ui_tests fl_ui ui/button_test.cpp)
 

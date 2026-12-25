@@ -2,6 +2,7 @@
 
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
+#include "fl/campaign/forces.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/surface.hpp"
@@ -11,10 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 
-struct CampaignForce;
-struct Catalog;
 struct Game;
-struct Reader;
 struct Session;
 
 namespace game_limits
@@ -72,7 +70,6 @@ struct StrategicMap
 int regionHop(const Session * s, int origin, int goal);
 bool openStrategicMap(Game * g, bool reinforce);
 void resumeStrategicMap(Game * g);
-bool readForce(CampaignForce * force, Reader * r, const Catalog * catalog);
 void selectForce(Session * s, int index);
 void moveCard(Session * s, int dest, int src);
 void finishForce(Session * s);

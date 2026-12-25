@@ -1,6 +1,7 @@
 #include "io/save/campaign_forces.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/campaign/forces.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
