@@ -1,0 +1,172 @@
+# Keyboard shortcuts
+
+Press `Alt+Enter` on any screen to toggle fullscreen.
+
+- **Menus:** [Main menu](#main-menu) · [Movies](#movies) · [Codex](#codex)
+- **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Weapon loadout](#weapon-loadout)
+- **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Battle Map](#battle-map) · [Battle report](#battle-report)
+
+## Main menu
+
+| Key | Action |
+| --- | --- |
+| `C` | Start a campaign |
+| `Q` | Set up a Quick Battle |
+| `T` | Start the tutorial |
+| `L` | Load a game |
+| `E` | Open the Codex |
+| `I` | Replay the intro |
+| `Tab` | Cycle choices |
+| `Enter` | Activate highlighted choice |
+| `X` or `Esc` | Ask to quit |
+
+## Movies
+
+| Key | Action |
+| --- | --- |
+| `Space` or `Esc` | Skip |
+
+## Quick Battle setup
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Choose a map |
+| `Esc` | Go back |
+
+When naming a commander, type the name and use `Backspace` to erase.
+
+## Regiment
+
+| Key | Action |
+| --- | --- |
+| `1` to `4` | Open company slot 1 to 4 |
+| `A` | Add a company in Quick Battle |
+| `B` / `N` | Previous / next campaign regiment |
+| `Enter` | Activate highlighted control |
+| `D` | Finish army |
+| `Esc` | Leave Quick Battle setup, or accept the army in a campaign |
+
+## Company roster
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Previous / next detachment card |
+| `Home` / `End` | First / last detachment card |
+| `B` / `N` | Previous / next company |
+| `1` to `4` | Use detachment slot 1 to 4 |
+| `E` | Inspect in Codex |
+| `R` | Return to regiment |
+| `Enter` | Activate highlighted control |
+| `D` | Finish army |
+
+## Weapon loadout
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Preview previous / next weapon |
+| `Home` / `End` | Preview first / last weapon |
+| `B` / `N` | Previous / next unit |
+| `Enter` | Activate highlighted control |
+| `D` | Finish on last unit |
+
+## Strategic Map
+
+| Key | Action |
+| --- | --- |
+| `B` / `N` | Previous / next regiment |
+| `1` to `4` | Edit company 1 to 4 |
+| `V` | Toggle region colours |
+| `Z` / `X` | Zoom in / out |
+| `H` | Open the Codex |
+| `O` | Open campaign options |
+| `S` / `L` | Save / load |
+| `Q` | End campaign turn |
+| `Esc` | Ask to leave |
+
+## Deployment
+
+| Key | Action |
+| --- | --- |
+| `D` | Cycle formation width |
+| `B` | Embark or disembark |
+| `E` | Toggle cover |
+| `O` | Place a Quick Battle objective |
+| `C` | Centre on unit |
+| `G` | Toggle grid |
+| `+` or `=` | Zoom in |
+| `-` | Zoom out |
+| `H` | Open the Codex |
+| `Q` | Finish deployment |
+| `Esc` or `Backspace` | Ask to leave |
+
+## Battle Map
+
+### Units
+
+| Key | Action |
+| --- | --- |
+| `N` | Next unit |
+| `Space` | Hold position and skip unit |
+| `I` | Toggle formation movement |
+| `U` | Undo movement |
+| `B` | Embark or disembark |
+| `E` | Take cover |
+| `,` / `.` | Lower / raise altitude |
+| Right-click empty terrain | Turn the selected unit |
+
+### Combat
+
+| Key | Action |
+| --- | --- |
+| `1` to `4` | Select weapon bank 1 to 4 |
+| `3` again | Switch to an alternate mount if available |
+| `T` | Cycle targets |
+| `Ctrl` | Fire at selected target |
+| `Shift+click` enemy | Charge into Close Combat |
+| `Shift+click` terrain | Fire an indirect weapon at a location |
+| `A` | Call an air strike |
+
+### View
+
+| Key | Action |
+| --- | --- |
+| `M` | Toggle movement range |
+| `F` | Toggle weapon range |
+| `C` | Centre on unit |
+| `G` | Toggle grid |
+| `P` | Toggle building transparency |
+| `V` | Toggle side panel |
+| `Z` / `X` | Zoom in / out |
+| `H` | Open the Codex |
+| Right-click a unit | Open its Codex entry |
+
+### Game
+
+| Key | Action |
+| --- | --- |
+| `+` or `=` | Speed up animations |
+| `-` | Slow down animations |
+| `S` / `L` | Save / load |
+| `O` or `Esc` | Open battle options |
+| `Q` | Finish the current activation, turn or review |
+| `Backspace` | Ask to leave |
+
+## Codex
+
+| Key | Action |
+| --- | --- |
+| `P` | Show Imperial units |
+| `O` | Show Ork units |
+| `I` | Show infantry and cavalry |
+| `V` | Show vehicles |
+| `S` | Show walkers, Titans and Gargants |
+| `↑` / `↓` | Previous / next unit |
+| `D`, `Enter` or `Esc` | Close |
+
+## Battle report
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Previous / next company |
+| `Home` / `End` | First / last company |
+| `D`, `Enter` or `Esc` | Close |

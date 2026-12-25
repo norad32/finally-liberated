@@ -1,0 +1,70 @@
+name: Linux CI
+
+on:
+    push:
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Linux x86-64 / ${{ matrix.profile }}
+        runs-on: ubuntu-26.04
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                profile: [sanitized, release, components]
+        env:
+            CMAKE_BUILD_PARALLEL_LEVEL: 2
+            CTEST_PARALLEL_LEVEL: 2
+            PROFILE: ${{ matrix.profile }}
+
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install CMake 4.5.2
+              run: bash .github/scripts/install-cmake.sh
+
+            - name: Install game dependencies
+              if: matrix.profile != 'components'
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends \
+                      pkg-config libsdl3-dev libavformat-dev libavcodec-dev libavutil-dev
+
+            - name: Build game
+              if: matrix.profile != 'components'
+              run: |
+                  cmake --preset "$PROFILE"
+                  cmake --build --preset "$PROFILE"
+
+            - name: Run game and component tests
+              if: matrix.profile == 'sanitized'
+              run: ctest --preset "$PROFILE"
+
+            - name: Check release version
+              if: matrix.profile == 'release'
+              run: |
+                  version=$(cut -d ' ' -f 1 version.txt)
+                  actual=$(./build/release/finally-liberated --version)
+                  echo "$actual"
+                  test "$actual" = "Finally Liberated $version"
+
+            - name: Build and test components without SDL or FFmpeg
+              if: matrix.profile == 'components'
+              run: |
+                  cmake --preset debug -B build/components \
+                      -DFL_BUILD_GAME=OFF \
+                      -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE \
+                      -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=TRUE
+                  cmake --build build/components
+                  ctest --test-dir build/components --output-on-failure --no-tests=error

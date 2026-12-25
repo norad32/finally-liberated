@@ -1,0 +1,1954 @@
+#include "fl/render/sprites.hpp"
+#include "fl/battle.hpp"
+#include "fl/buffer.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include "fl/runtime.hpp"
+#include "fl/surface.hpp"
+#include "render/actions.hpp"
+#include "render/sheets.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <ranges>
+#include <span>
+#include <utility>
+
+namespace sprite_art
+{
+
+constexpr int maxChannel = 31;
+constexpr unsigned filterBit = 0x8000U;
+constexpr unsigned sourceRedShift = 10U;
+constexpr unsigned channelMask = 31U;
+constexpr unsigned destinationRedShift = 11U;
+constexpr unsigned sourceGreenShift = 5U;
+constexpr unsigned destinationGreenShift = 6U;
+constexpr int coverageLimit = (2 * canvas::width) + static_cast<int>(game_limits::coverageLookahead);
+constexpr int mapPixels = 2240;
+constexpr unsigned zoomMask = 7U;
+constexpr unsigned occupied = 8U;
+constexpr int tileLift = 8;
+constexpr int smokeDepth = 8;
+constexpr int flashDepth = 8;
+constexpr int targetDepth = 0x100;
+constexpr int departureMs = 450;
+constexpr int objectiveDepth = 32;
+constexpr unsigned sideMask = 0xf0U;
+constexpr unsigned hidden = 0x200U;
+constexpr unsigned enemy = 0x20U;
+constexpr int markerDelayMs = 300;
+constexpr int lastDriveFrame = 7;
+constexpr unsigned closeCombatBit = 0x100U;
+constexpr int mapCells = 70;
+constexpr unsigned suppressMarker = 0x2000U;
+constexpr int markerLift = 10;
+constexpr int overlayDepth = 6;
+
+} // namespace sprite_art
+
+void scatterSquadMembers(Unit * unit, Random * rng)
+{
+    unit->child_cover = unit->covered;
+    memset(unit->next_pose.data(), 0, sizeof unit->next_pose);
+    memset(unit->pose_frame.data(), 0, sizeof unit->pose_frame);
+    memset(unit->pose_delay.data(), 0, sizeof unit->pose_delay);
+
+    if ((unit->flags & unit_flag::squad) == 0U)
+    {
+        return;
+    }
+
+    const int d = binary::masked(unit->position.facing, 3U);
+    const int w = (d != 0) ? 2 : 1;
+    const int h = static_cast<int>(d != 2) + static_cast<int>(d == 0);
+
+    for (int i = 0; i < board::squadMembers; i++)
+    {
+        unit->scatter.at(i).front() = static_cast<int8_t>((drawAt(rng, "jitter_figures:1") % ((2 * w) + 1)) - w);
+        unit->scatter.at(i).at(1) = static_cast<int8_t>((drawAt(rng, "jitter_figures:2") % ((2 * h) + 1)) - h);
+    }
+}
+
+/* Extend the hit interval by four unscaled columns on each side. The pointer may lie
+   between two runs of a squad sprite. Keep this separate from the exact coverage used by
+   modal repaint. */
+const SpritePixel * pickUnit(const Session * session, int x, int y)
+{
+    if ((x < 0) || (x >= session->map.viewWidth()) || (static_cast<unsigned>(y) >= viewport::height))
+    {
+        return nullptr;
+    }
+
+    const SpritePixel * best = nullptr;
+    const int slack = session->zoom / 2;
+
+    for (int col = x - slack; col <= x + slack; col++)
+    {
+        if ((col < 0) || (col >= session->map.viewWidth()))
+        {
+            continue;
+        }
+
+        const SpritePixel * pixel = &session->overlay.at((y * canvas::width) + col);
+
+        if (pixel->pick_depth == 0U)
+        {
+            continue;
+        }
+
+        if ((best == nullptr) || (pixel->pick_depth > best->pick_depth) ||
+            ((pixel->pick_depth == best->pick_depth) && (pixel->owner > best->owner)))
+        {
+            best = pixel;
+        }
+    }
+
+    /* An objective can win the hit test but be filtered out afterward. Do not retry units
+       underneath it. */
+    return (best != nullptr) && (best->owner != 0U) ? best : nullptr;
+}
+
+namespace
+{
+
+unsigned blend(unsigned src, unsigned dest)
+{
+    const unsigned n = src <= 15 ? ((2 * src) + 15) * dest / 45 : src * dest / 15;
+    return n > sprite_art::maxChannel ? sprite_art::maxChannel : n;
+}
+
+} // namespace
+
+uint16_t composite(uint16_t src, uint16_t dst)
+{
+    if (binary::masked(src, sprite_art::filterBit) == 0)
+    {
+        return color565(src);
+    }
+
+    return (blend(binary::masked((src >> sprite_art::sourceRedShift), sprite_art::channelMask),
+                  dst >> sprite_art::destinationRedShift)
+            << sprite_art::destinationRedShift) |
+           (blend(binary::masked((src >> sprite_art::sourceGreenShift), sprite_art::channelMask),
+                  binary::masked((dst >> sprite_art::destinationGreenShift), sprite_art::channelMask))
+            << sprite_art::destinationGreenShift) |
+           blend(binary::masked(src, sprite_art::channelMask), binary::masked(dst, sprite_art::channelMask));
+}
+
+/* Only the nearest filter counts. Blend it with the nearest opaque pixel behind it, never
+   with another filtered result. Store depth plus one to distinguish a zero-depth run from
+   empty space. */
+namespace sprite_code
+{
+
+constexpr int objectiveRun = -32768;
+
+}
+
+namespace
+{
+
+void overlayPixel(SpritePixel * pixel, uint16_t v, int depth, int pickCode, bool visible)
+{
+    const unsigned z = depth > 0 ? static_cast<unsigned>(depth) + 1 : 1;
+
+    /* -1 is decoration, -2 is terrain. Picking a shadow selects its aircraft but requests
+       descent instead of ascent. */
+    if (((pickCode >= 0) || (pickCode <= -3)) && (z >= pixel->pick_depth))
+    {
+        pixel->pick_depth = z;
+        pixel->shadow = (pickCode < 0) && (pickCode != sprite_code::objectiveRun);
+        pixel->owner = pickCode == sprite_code::objectiveRun ? 0 : (pixel->shadow ? -3 - pickCode : pickCode) + 1;
+    }
+
+    if (!visible)
+    {
+        return;
+    }
+
+    if (binary::masked(v, sprite_art::filterBit) != 0)
+    {
+        if (z > pixel->filter_depth)
+        {
+            pixel->filter = v;
+            pixel->filter_depth = z;
+            pixel->filter_first = z > pixel->solid_depth;
+        }
+    }
+    else if (z > pixel->solid_depth)
+    {
+        pixel->solid = v;
+        pixel->solid_depth = z;
+    }
+}
+
+bool markHalfCoverage(int dx, int n, int py, int & px, Battle * battle, int start)
+{
+    const bool odd = (binary::parity(start) != 0) && (static_cast<unsigned>(start) < 2 * canvas::width);
+
+    if ((battle != nullptr) && battle->collecting_runs)
+    {
+        if (odd && (binary::parity(dx) != 0))
+        {
+            battle->odd_starts.at(py).at(start / 2)++;
+        }
+
+        if (battle->projected_spans)
+        {
+            int a = start;
+            int end = a + n;
+
+            a = std::max(a, 0);
+
+            end = std::min(end, sprite_art::coverageLimit);
+
+            if (end > a)
+            {
+                memset(std::span{battle->run_coverage.at(py)}.subspan(a).data(), 1, end - a);
+            }
+        }
+
+        return true;
+    }
+
+    px = binary::floorShift(start + binary::parity(dx), 1);
+
+    if ((battle != nullptr) && odd)
+    {
+        /* Runs are sorted on unscaled X, newest channel first
+
+           for a tie. An odd-phase start delays every equal-X
+           run behind it until the next sampled column. */
+        uint8_t * later = &battle->odd_starts.at(py).at(start / 2);
+
+        if (binary::parity(dx) != 0)
+        {
+            (*later)--;
+        }
+        else if ((*later) != 0U)
+        {
+            px++;
+        }
+    }
+
+    return false;
+}
+
+struct PaintRun
+{
+    int px;
+    int py;
+    int count;
+    int skip;
+    int zoom;
+    int dy;
+    int n;
+    int first;
+    int z;
+    int slope;
+};
+
+void paintBuildingPixel(Game * game, int x, int y, int value, int mode, uint16_t v, uint8_t * depth)
+{
+    if (std::cmp_less(value, *depth))
+    {
+        return;
+    }
+
+    uint16_t * dst = &game->session.color.at((y * canvas::width) + x);
+
+    if (binary::masked(v, sprite_art::filterBit) == 0)
+    {
+        if ((binary::masked(mode, sprite_art::filterBit) != 0) && (binary::parity((x + y)) != 0))
+        {
+            return;
+        }
+
+        *depth = value;
+    }
+
+    const uint16_t color = composite(v, *dst);
+    Battle * battle = game->session.battle.get();
+
+    if ((battle != nullptr) && battle->paintingImpact && (color != *dst))
+    {
+        battle->coveredTerrain.push_back({.x = x, .y = y, .color = *dst});
+    }
+
+    *dst = color;
+}
+
+void paintRun(Game * game, const Sprite & sprite, int pickCode, int mode, std::span<const uint8_t> pixels, const PaintRun & run)
+{
+    const auto & [px, py, count, skip, zoom, dy, n, first, z, slope] = run;
+
+    for (int i = first; i < count; i++)
+    {
+        if (px + i >= (pickCode == -2 ? canvas::width : game->session.map.viewWidth()))
+        {
+            break;
+        }
+
+        int j = (i * board::fullZoom / zoom) + skip;
+
+        if (static_cast<unsigned>(j) >= static_cast<unsigned>(n))
+        {
+            continue;
+        }
+
+        if (sprite.direction < 0)
+        {
+            j = n - 1 - j;
+        }
+
+        const uint16_t v =
+            static_cast<uint16_t>(storage::at(pixels, sizeof(uint16_t) * j) |
+                                  (unsigned{storage::at(pixels, (sizeof(uint16_t) * j) + 1)} << binary::byteBits));
+        uint8_t * depth = &game->session.depth.at((py * canvas::width) + px + i);
+
+        if (pickCode == -2)
+        {
+            paintBuildingPixel(game, px + i, py, z + (slope * ((i - first) * 2 / zoom)), mode, v, depth);
+        }
+        else
+        {
+            /* Pick from projected runs. Buildings occlude the final color, not the unit's hit area. */
+            const bool visible = ((*depth) == 0U) || (sprite.depth - dy >= 2 * *depth);
+            SpritePixel * pixel = &game->session.overlay.at((py * canvas::width) + px + i);
+            overlayPixel(pixel, v, sprite.depth - dy, pickCode, visible);
+        }
+    }
+}
+
+/* Buildings write the backing depth plane. Mobile sprites read it later,
+   and sample half-size runs using the original CEL strip's parity. */
+bool projectRun(const Game * game, const Sprite & sprite, int pickCode, int x, int dx, int offset, PaintRun & run)
+{
+    const int zoom = run.zoom;
+    const int n = run.n;
+    const int left = sprite.direction < 0 ? -dx - n : dx;
+    int & px = run.px;
+    px = binary::floorShift((x + left) * zoom, 3);
+
+    run.count = n * zoom / board::fullZoom;
+
+    if (pickCode == -2)
+    {
+        px = binary::floorShift(x * zoom, 3);
+        const int adjust = static_cast<int>((zoom == 4) && (binary::parity((px + offset)) != 0));
+        px += sprite.direction < 0 ? -binary::floorShift((dx + n) * zoom, 3) : binary::floorShift(dx * zoom, 3);
+        px += adjust;
+    }
+    else if (zoom == 4)
+    {
+        Battle * battle = game->session.battle.get();
+        const int start = x + left;
+
+        if (markHalfCoverage(dx, n, run.py, px, battle, start))
+        {
+            return false;
+        }
+
+        run.skip = (px * 2) - start + static_cast<int>(binary::parity(dx) != binary::parity(start));
+        run.count = binary::floorShift(n - run.skip + 1, 1);
+    }
+
+    return true;
+}
+
+void paint(Game * game, Sprite sprite, int x, int y, int pickCode, int mode, int elevation)
+{
+    const int zoom = game->session.zoom;
+
+    if (pickCode != -2)
+    {
+        const int left = x - sprite.anchor_x;
+        const int top = y - sprite.anchor_y;
+
+        if ((left + sprite.width <= 0) || (top + sprite.height <= 0) || (left >= sprite_art::mapPixels) ||
+            (top >= sprite_art::mapPixels))
+        {
+            return;
+        }
+    }
+
+    const int kind = binary::masked(mode, 0x7fffU);
+    const int slope = static_cast<int>(kind == 1) - static_cast<int>(kind == 2);
+    int base = sprite.depth + (kind == 3 ? 0 : elevation);
+
+    if (kind == 1)
+    {
+        base -= binary::floorShift(sprite.width, 1);
+    }
+
+    Reader reader = sprite.runs;
+
+    while (reader.left != 0U)
+    {
+        const int dx = static_cast<int16_t>(word(&reader));
+        const int dy = static_cast<int16_t>(word(&reader));
+        const int n = word(&reader);
+        const auto pixels = reader.read(n * sizeof(uint16_t));
+
+        if (!pixels)
+        {
+            return;
+        }
+
+        const int py = binary::floorShift((y + dy) * zoom, 3);
+
+        if ((static_cast<unsigned>(py) >= viewport::height) || (binary::masked((dy * zoom), sprite_art::zoomMask) != 0))
+        {
+            continue;
+        }
+
+        if (pickCode != -2)
+        {
+            game->session.active_rows.at(py) = true;
+        }
+
+        const int offset = sprite.direction < 0 ? sprite.width - dx - n : dx;
+        PaintRun run{.py = py, .zoom = zoom, .dy = dy, .n = n, .slope = slope};
+
+        if (!projectRun(game, sprite, pickCode, x, dx, offset, run))
+        {
+            continue;
+        }
+
+        run.first = run.px < 0 ? -run.px : 0;
+        const int z = base - ((kind != 0) ? dy : 1) + (slope * (binary::floorShift(offset, 1) + (run.first * 4 / zoom)));
+        run.z = z < 0 ? 0 : z / 2;
+        paintRun(game, sprite, pickCode, mode, *pixels, run);
+    }
+}
+
+void paintPose(Game * game, const Pose * pose, int x, int y, int pickCode)
+{
+    for (int i = 0; i < pose->count; i++)
+    {
+        Sprite layer = pose->layers.at(i);
+
+        if ((pickCode >= 0) && !sprite_art::unitLayer(game, &game->session.units.at(pickCode), &layer))
+        {
+            continue;
+        }
+
+        paint(game, layer, x + layer.dx, y + layer.dy, pickCode, 0, 0);
+    }
+}
+
+void structureRange(Game * game, int left, int top, int first, int end)
+{
+    const Session * session = &game->session;
+
+    for (int i = end - 1; i >= first; i--)
+    {
+        const Structure * structure = &session->map.objects.at(i);
+        const Cell * cell = mapCell(&session->map, structure->x, structure->y);
+
+        if (cell == nullptr)
+        {
+            continue;
+        }
+
+        const int x = ((structure->x - left - 1) * 32) - structure->origin_x;
+        const int y = ((structure->y - top) * 32) - (binary::parity(structure->x) * 16) -
+                      binary::masked(cell->flags, board::elevationMask) - structure->origin_y;
+        /* Clip whole buildings to the map, not their individual parts. A visible building can
+           extend into the right margin. */
+        const int sx = -binary::floorShift(-x * session->zoom, 3);
+        const int sy = -binary::floorShift(-y * session->zoom, 3);
+
+        if ((sx >= session->map.viewWidth()) || (sy >= viewport::height) ||
+            (sx + (structure->width * session->zoom / board::fullZoom) <= 0) ||
+            (sy + (structure->height * session->zoom / board::fullZoom) <= 0))
+        {
+            continue;
+        }
+
+        Reader reader = structure->parts;
+
+        while (reader.left != 0U)
+        {
+            const int number = word(&reader);
+            const int id = word(&reader);
+            int mode = byte(&reader);
+            const int dir = binary::signExtend(byte(&reader));
+            const int elevation = static_cast<int16_t>(word(&reader));
+            const int px = x + static_cast<int16_t>(word(&reader));
+            const int py = y + static_cast<int16_t>(word(&reader));
+            Sprite sprite{};
+
+            if (binary::masked(structure->flags, sprite_art::occupied) != 0)
+            {
+                constexpr int elevated = 0x8000;
+                mode += elevated;
+            }
+
+            if (cel(game, number, id, dir, &sprite))
+            {
+                paint(game, sprite, px, py, -2, mode, elevation);
+            }
+        }
+    }
+}
+
+void structures(Game * game, int left, int top)
+{
+    std::fill_n(game->session.depth.data(), canvas::width * viewport::height, 0);
+    structureRange(game, left, top, 0, game->session.map.structures);
+}
+
+} // namespace
+
+/* Paint the new crater over the old backing. A second hit blends both craters until the
+   next pan. */
+void paintCrater(Game * game, int index)
+{
+    const Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if (!battle->terrain_dirty && (session->left == battle->backing_left) && (session->top == battle->backing_top) &&
+        (session->zoom == battle->backing_zoom) && (static_cast<int>(battle->backing_grid) == game->options.grid))
+    {
+        // The building painter updates the backing immediately. The display
+        // only flushes the scanline spans crossed by the impact animation.
+        battle->paintingImpact = (battle->blast_count != 0) && (session->zoom == board::fullZoom);
+        structureRange(game, session->left, session->top, index, index + 1);
+        battle->paintingImpact = false;
+    }
+}
+
+void exposeImpact(Battle & battle, const Blast & blast)
+{
+    if (battle.coveredTerrain.empty())
+    {
+        return;
+    }
+
+    const Sprite & sprite = battle.flash.at(blast.frame).layers.front();
+    Reader runs = sprite.runs;
+    const int x = blast.x - (battle.backing_left * board::tilePixels);
+    const int y = blast.y - (battle.backing_top * board::tilePixels);
+
+    while ((runs.left != 0U) && !battle.coveredTerrain.empty())
+    {
+        const int offset = static_cast<int16_t>(word(&runs));
+        const int row = y + static_cast<int16_t>(word(&runs));
+        const int length = word(&runs);
+
+        if (!runs.read(length * sizeof(uint16_t)))
+        {
+            return;
+        }
+
+        const int left = x + (sprite.direction < 0 ? -offset - length : offset);
+        std::erase_if(battle.coveredTerrain,
+                      [left, row, length](const CoveredTerrain & pixel)
+                      { return (pixel.y == row) && (pixel.x >= left) && (pixel.x < left + length); });
+    }
+}
+
+namespace
+{
+
+void marker(Game * game, Position position, const Unit * unit, int frame, int altitude)
+{
+    Session * session = &game->session;
+    const Cell * cell = mapCell(&session->map, position.x, position.y);
+
+    if (cell == nullptr)
+    {
+        return;
+    }
+
+    const int tile = cell->flags >> 7U;
+    int x = (position.x - session->left) * board::tilePixels;
+    int y = ((position.y - session->top) * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::elevationStep : 0) -
+            binary::masked(cell->flags, board::elevationMask);
+
+    if ((tile != 0) && (tile < board::firstFlatTile))
+    {
+        y -= sprite_art::tileLift;
+    }
+
+    const auto * battle = session->battle.get();
+    const bool retained = (battle != nullptr) && (game->shared_turn != 0) && (unit == &session->units.at(session->selected)) &&
+                          ((battle->marker_dx != 0) || (battle->marker_dy != 0));
+
+    if ((battle != nullptr) && ((frame == 2) || retained))
+    {
+        x += session->battle->marker_dx;
+        y += session->battle->marker_dy;
+    }
+
+    const auto & poses =
+        (((unit->side != 0) || (unit->sheet == nullptr)) && session->battle ? unit->art->marker : unit->sheet->marker);
+
+    // The last entry CEL and the following pose look alike, but only the
+    // attached pose has the one-pixel shift. Restored selections and
+    // markers behind a handover card both play the full entry sequence.
+    constexpr int entryDurationMs = 450;
+    const bool entering = (battle != nullptr) && (unit == &session->units.at(session->selected)) &&
+                          (battle->marker_time >= 0) && (battle->marker_time < entryDurationMs);
+    const bool attachedPose =
+        (frame == 2) && !entering && ((battle == nullptr) || (unit == &session->units.at(session->selected)));
+
+    if ((altitude != 0) && attachedPose && (battle != nullptr))
+    {
+        Pose attached = poses.at(frame);
+
+        for (int i = 1; i < attached.count; i++)
+        {
+            attached.layers.at(i).depth += session->battle->marker_dz;
+        }
+
+        paintPose(game, &attached, x - 1, y - altitude, -1);
+    }
+    else
+    {
+        paintPose(game, &poses.at(frame), x - static_cast<int>(attachedPose), y - altitude, -1);
+    }
+}
+
+} // namespace
+
+void memberOffset(const Unit * unit, int k, int * x, int * y)
+{
+    static constexpr std::array<std::array<int, 5>, 8> dx = {
+        {
+            {-16, 0, -8, 8, 16},
+            {-8, 0, -9, -1, 8},
+            {0, 0, -10, -10, 0},
+            {8, 0, -1, -9, -8},
+            {16, 0, 8, -8, -16},
+            {8, 0, 9, 1, -8},
+            {0, 0, 10, 10, 0},
+            {-8, 0, 1, 9, 8},
+        },
+    };
+    static constexpr std::array<std::array<int, 5>, 8> dy = {
+        {
+            {0, 0, 6, 6, 0},
+            {-4, 0, 0, 5, 4},
+            {-8, 0, -4, 4, 8},
+            {-4, 0, -5, 0, 4},
+            {0, 0, -6, -6, 0},
+            {4, 0, 0, -5, -4},
+            {8, 0, 4, -4, -8},
+            {4, 0, 5, 0, -4},
+        },
+    };
+    const int facing = unit->route.inPlace && unit->route.turning ? unit->route.heading : unit->position.facing;
+    const int dir = board::heading((unit->transfer_action != 0) ? unit->transfer_action : facing);
+    const int j = (k + 1) % 5;
+    *x = dx.at(dir).at(j) + unit->scatter.at(k).front();
+    *y = dy.at(dir).at(j) + unit->scatter.at(k).at(1);
+}
+
+namespace
+{
+
+int previewBaseline(const Pose & first, int height)
+{
+    // Measure the whole first pose, including crew and mounts above the hull.
+    int above = 0;
+    int below = 0;
+
+    for (int i = 0; i < first.count; i++)
+    {
+        const auto & layer = first.layers.at(i);
+        const int anchor = layer.anchor_y - (i == 0 ? 0 : layer.dy);
+        above = std::max(above, anchor);
+        below = std::max(below, layer.height - anchor);
+    }
+
+    return above + std::max(0, (height - above - below) / 2);
+}
+
+const Pose * previewFrame(const std::array<Pose, game_limits::previewFrames> & poses, uint32_t elapsed)
+{
+    unsigned duration = 0;
+
+    for (const auto & pose : poses)
+    {
+        if (pose.count == 0)
+        {
+            break;
+        }
+
+        duration += pose.duration;
+    }
+
+    if (duration == 0U)
+    {
+        return &poses.front();
+    }
+
+    elapsed %= duration;
+
+    for (const auto & pose : poses)
+    {
+        if (std::cmp_less(elapsed, pose.duration))
+        {
+            return &pose;
+        }
+
+        elapsed -= pose.duration;
+    }
+
+    return &poses.front();
+}
+
+void previewLayer(storage::Buffer<SpritePixel> & plane, Rect bounds, const Sprite * layer, int x, int y)
+{
+    Reader reader = layer->runs;
+
+    while (reader.left != 0U)
+    {
+        const int dx = static_cast<int16_t>(word(&reader));
+        const int dy = static_cast<int16_t>(word(&reader));
+        const int n = word(&reader);
+        const int py = y + dy;
+
+        for (int i = 0; i < n; i++)
+        {
+            const uint16_t v = word(&reader);
+            const int px = x + (layer->direction < 0 ? -dx - i - 1 : dx + i);
+
+            if ((px >= 0) && (px < bounds.w) && (py >= 0) && (py < bounds.h))
+            {
+                overlayPixel(&plane.at((py * bounds.w) + px), v, layer->depth - dy, -1, true);
+            }
+        }
+    }
+}
+
+uint16_t mergedPixel(const SpritePixel * pixel, uint16_t background)
+{
+    if (pixel->solid_depth != 0U)
+    {
+        background = composite(pixel->solid, background);
+    }
+
+    if ((pixel->filter_depth > pixel->solid_depth) || (pixel->filter_first && (pixel->filter_depth == pixel->solid_depth)))
+    {
+        background = composite(pixel->filter, background);
+    }
+
+    return background;
+}
+
+} // namespace
+
+void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int anchorX, int offsetY, uint32_t now)
+{
+    const auto * unitType = image.unitType;
+    auto & plane = game->setup.plane;
+    std::ranges::fill(plane.view(), SpritePixel{});
+    const int y = offsetY + previewBaseline(image.poses.front().front(), bounds.h);
+    const int children = squadSize(unitType) - 1;
+    const Unit unit = {.position = {.facing = 3}};
+    int ax{};
+    int ay{};
+    memberOffset(&unit, 3, &ax, &ay);
+
+    for (int i = -1; i < children; i++)
+    {
+        int dx = ax;
+        int dy = ay;
+
+        if (i >= 0)
+        {
+            memberOffset(&unit, (i + 4) % board::squadMembers, &dx, &dy);
+        }
+
+        const Pose * pose =
+            previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->type != 0))), now - image.started);
+
+        for (int j = 0; j < pose->count; j++)
+        {
+            const Sprite * layer = &pose->layers.at(j);
+            previewLayer(
+                plane, bounds, layer, anchorX + dx - ax + ((j != 0) ? layer->dx : 0), y + dy - ay + ((j != 0) ? layer->dy : 0));
+        }
+    }
+
+    for (int j = 0; j < bounds.h; j++)
+    {
+        for (int i = 0; i < bounds.w; i++)
+        {
+            game->surface.pixels.at(bounds.y + j).at(bounds.x + i) = mergedPixel(&plane.at((j * bounds.w) + i), 0);
+        }
+    }
+}
+
+namespace
+{
+
+void drawFields(Game * game, const Session * session, const Battle * battle)
+{
+    for (const auto & flash : battle->shields)
+    {
+        if ((flash.bank == ShieldFlash::dragster) && (flash.delay > 0))
+        {
+            const auto & sprite = battle->shieldArt.at(flash.bank).at(flash.frame).layers.front();
+            const auto position = session->units.at(flash.unitIndex).position;
+            const int x = (position.x - session->left) * board::tilePixels;
+            const int y = groundY(&session->map, position) - (session->top * board::tilePixels);
+            paint(game, sprite, x, y, -1, 0, ShieldFlash::depth);
+        }
+    }
+    for (int i = 0; i < battle->pulse_count; i++)
+    {
+        const Pulse * p = &battle->pulses.at(i);
+
+        if ((p->delay == 0) || (p->phase == PulsePhase::Detonate))
+        {
+            continue;
+        }
+
+        if (p->vortex)
+        {
+            int x = p->center.x * board::tilePixels;
+            int y = screenY(&session->map, p->center);
+            constexpr int burstHeight = 8;
+            int depth = p->phase == PulsePhase::Dormant ? 0 : burstHeight;
+
+            if (p->phase == PulsePhase::Drifting)
+            {
+                if (p->drift.frame == 0)
+                {
+                    continue;
+                }
+
+                projectilePosition(&p->drift, p->drift.frame, &x, &y, &depth);
+            }
+
+            const auto & sprite = battle->vortexArt.at(p->action).at(p->frame).layers.front();
+            paint(game, sprite, x - (session->left * board::tilePixels), y - (session->top * board::tilePixels), -1, 0, depth);
+            continue;
+        }
+
+        paintPose(game,
+                  &battle->pulse_art.at(p->action).at(p->frame),
+                  (p->center.x - session->left) * board::tilePixels,
+                  screenY(&session->map, p->center) - (session->top * board::tilePixels),
+                  -1);
+    }
+}
+
+void drawShots(Game * game)
+{
+    const Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if (battle != nullptr)
+    {
+        drawFields(game, session, battle);
+    }
+
+    for (int i = 0; (battle != nullptr) && (i < battle->shot_count + battle->trail_count); i++)
+    {
+        const Projectile * projectile =
+            i < battle->shot_count ? &battle->shots.at(i) : &battle->trails.at(i - battle->shot_count);
+
+        if ((projectile->frame == 0) || (projectile->sheet < 0) || projectile->dropping)
+        {
+            continue;
+        }
+
+        int x{};
+        int y{};
+        int z{};
+        projectilePosition(projectile, projectile->frame, &x, &y, &z);
+        const int frame = (projectile->frame - 1) % battle->missile_length.at(projectile->sheet).at(projectile->angle);
+        Sprite missile = battle->missiles.at(projectile->sheet).at(projectile->angle).at(frame).layers.front();
+        missile.depth += z;
+        paint(game, missile, x - (board::tilePixels * session->left), y - (board::tilePixels * session->top), -1, 0, 0);
+    }
+
+    for (int i = 0; (battle != nullptr) && (i < battle->smoke_count); i++)
+    {
+        const Smoke * puff = &battle->smoke.at(i);
+
+        if (puff->remaining == 0)
+        {
+            continue;
+        }
+
+        Sprite sprite = battle->missiles.at(puff->sheet).at(puff->direction).at(puff->frame).layers.front();
+        sprite.depth += puff->height;
+        paint(game,
+              sprite,
+              puff->x - (board::tilePixels * session->left),
+              puff->y - (board::tilePixels * session->top),
+              -1,
+              0,
+              0);
+    }
+}
+
+void drawBacking(Game * game)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if ((battle == nullptr) || battle->terrain_dirty || (session->left != battle->backing_left) ||
+        (session->top != battle->backing_top) || (session->zoom != battle->backing_zoom) ||
+        (game->options.grid != static_cast<int>(battle->backing_grid)))
+    {
+        if ((battle != nullptr) && (battle->backing_zoom == 0))
+        {
+            /* The map control paints at the origin before centering.
+               Subsequent terrain paints leave off-viewport color intact. */
+            std::ranges::fill(session->color.view(), 0);
+            structures(game, 0, 0);
+            structures(game, 0, 0);
+        }
+
+        for (int y = 0; y < viewport::height; y++)
+        {
+            std::copy_n(game->surface.pixels.at(y).data(),
+                        session->map.viewWidth(),
+                        session->color.view().subspan(static_cast<size_t>(y) * canvas::width).data());
+        }
+
+        structures(game, session->left, session->top);
+
+        if (battle != nullptr)
+        {
+            battle->backing_left = session->left;
+            battle->backing_top = session->top;
+            battle->backing_zoom = session->zoom;
+            battle->backing_grid = (game->options.grid != 0);
+            battle->terrain_dirty = false;
+            battle->coveredTerrain.clear();
+        }
+    }
+}
+
+} // namespace
+
+/* Centering repaints before impact. A casualty can change building marks without
+   repainting the backing until the next pan. */
+void drawBattleTerrain(Game * game)
+{
+    Session * session = &game->session;
+
+    /* Adjacent raised diamonds can leave gaps. Retain the previous terrain there, without
+       mobile sprites or the panel's white background. */
+    if (session->battle->backing_zoom != 0)
+    {
+        for (int y = 0; y < viewport::height; y++)
+        {
+            std::copy_n(session->color.view().subspan(static_cast<size_t>(y) * canvas::width).data(),
+                        session->map.viewWidth(),
+                        game->surface.pixels.at(y).data());
+        }
+    }
+
+    drawTerrain(&game->surface,
+                &session->map,
+                session->left,
+                session->top,
+                session->zoom,
+                game->options.grid != 0,
+                game->font.asFile());
+}
+
+void refreshBacking(Game * game)
+{
+    drawBattleTerrain(game);
+    drawBacking(game);
+}
+
+namespace
+{
+
+void drawCrash(Game * game, const Session * session, const Fallen * item)
+{
+    if (item->crashFrame > 0)
+    {
+        const auto & art = *session->units.at(item->crashingUnit - 1).art->crash;
+        const int direction = board::heading(item->frame);
+        const auto frame = static_cast<size_t>(item->crashFrame - 1) % art.aircraft.front().size();
+        const int x = item->x - (board::tilePixels * session->left);
+        const int top = board::tilePixels * session->top;
+        // The animation tick already applied the SET translation to the anchor.
+        paint(game, art.aircraft.at(direction).at(frame).layers.front(), x, item->y - top, -1, 0, item->crashDepth);
+        paint(game,
+              art.shadow.at(direction).at(frame).layers.front(),
+              x + CrashArt::shadowOffsetX,
+              item->shadowY - top,
+              -1,
+              0,
+              item->shadowDepth);
+    }
+}
+
+void drawBurst(Game * game, const Battle & battle, const VehicleBurst & burst, int x, int y)
+{
+    if ((burst.cycles == 0) || (burst.delay == 0))
+    {
+        return;
+    }
+
+    const bool explosion = burst.frame < sprite_art::effectFrames;
+    Sprite effect = explosion ? battle.explosion.at(burst.frame).layers.front()
+                              : battle.wreck_smoke.at(burst.frame - sprite_art::effectFrames).layers.front();
+    effect.depth += explosion ? sprite_art::smokeDepth : 4;
+    paint(game, effect, x, y, -1, 0, 0);
+}
+
+void drawWreck(Game * game, const Session * session, Battle * battle, const Fallen * item)
+{
+    const std::array<Pose, record_size::directions> * poses = nullptr;
+
+    for (int side = 0; (side < 2) && (poses == nullptr); side++)
+    {
+        for (const auto & art : battle->art.at(side))
+        {
+            if (art.unitType->key != item->key)
+            {
+                continue;
+            }
+
+            if (item->falling_ms > 0)
+            {
+                poses = &art.falling;
+            }
+            else
+            {
+                constexpr unsigned inCover = 0x1000U;
+                poses = binary::masked(item->frame, inCover) != 0 ? &art.covered_loss : &art.destroyed;
+            }
+
+            break;
+        }
+    }
+
+    const int x = item->x - (32 * session->left);
+    const int y = item->y - (32 * session->top);
+
+    /* A casualty creates a new burst rather than changing the projectile's pose. At equal
+       depth the wreck's runs precede that later filter. */
+    if ((poses != nullptr) && item->closeCombatBurst)
+    {
+        paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
+    }
+
+    drawBurst(game, *battle, item->burst, x, y);
+
+    if ((poses != nullptr) && !item->closeCombatBurst)
+    {
+        paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
+    }
+}
+
+void drawFallen(Game * game)
+{
+    const Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if (battle == nullptr)
+    {
+        return;
+    }
+
+    for (const auto & burst : battle->vortexBursts)
+    {
+        drawBurst(game,
+                  *battle,
+                  burst.animation,
+                  burst.x - (board::tilePixels * session->left),
+                  burst.y - (board::tilePixels * session->top));
+    }
+
+    for (int i = 0; i < battle->fallen_count; i++)
+    {
+        const Fallen * item = &battle->fallen.at(i);
+
+        if (item->in_squad)
+        {
+            continue;
+        }
+
+        if (item->crashingUnit != 0)
+        {
+            drawCrash(game, session, item);
+        }
+        else
+        {
+            drawWreck(game, session, battle, item);
+        }
+    }
+}
+
+/* The overview draws a complete four-pixel cell for each segment of the outline,
+   suppressing even a partially covered dot. */
+void overviewDot(Game * game, int x, int y, int color)
+{
+    const Session * session = &game->session;
+
+    if (session->map.fullWidth)
+    {
+        return;
+    }
+
+    const int right = session->left + (120 / session->zoom);
+    const int bottom = session->top + (112 / session->zoom) - 1;
+
+    if ((x >= session->left) && (x <= right) && (y >= session->top) && (y <= bottom) &&
+        ((y == session->top) || (y == bottom) || (x <= session->left + 1) || (x >= right - 1)))
+    {
+        return;
+    }
+
+    const int left = 489 + (x * 2);
+    const int top = 11 + (y * 2) - binary::parity(x);
+
+    if ((top < viewport::mapTop) || (top >= viewport::mapBottom) || (left >= viewport::mapRight) ||
+        (left + 2 <= viewport::mapLeft))
+    {
+        return;
+    }
+
+    fill(&game->surface,
+         Rect{
+             .x = left < viewport::mapLeft ? viewport::mapLeft : left,
+             .y = top,
+             .w = (left < viewport::mapLeft) || (left == viewport::mapRight - 1) ? 1 : 2,
+             .h = 1,
+         },
+         color);
+}
+
+void drawExplosions(Game * game, const Session * session, Battle * battle)
+{
+    for (int i = 0; (battle != nullptr) && (i < battle->blast_count); i++)
+    {
+        const Blast * blast = &battle->blasts.at(i);
+
+        if (blast->remaining == 0)
+        {
+            continue;
+        }
+
+        Pose pose = battle->flash.at(blast->frame);
+        pose.layers.front().depth += sprite_art::flashDepth;
+        paintPose(
+            game, &pose, blast->x - (board::tilePixels * session->left), blast->y - (board::tilePixels * session->top), -1);
+    }
+
+    for (int i = 0; (battle != nullptr) && (i < battle->cloud_count); i++)
+    {
+        const Cloud * cloud = &battle->clouds.at(i);
+
+        if (cloud->delay == 0)
+        {
+            continue;
+        }
+
+        Pose pose = battle->collapse.at(cloud->action).at(cloud->frame);
+        pose.layers.front().depth += cloud->height;
+        paintPose(
+            game, &pose, cloud->x - (board::tilePixels * session->left), cloud->y - (board::tilePixels * session->top), -1);
+    }
+
+    if ((battle != nullptr) && (battle->target_cycles != 0) && (battle->target_delay != 0))
+    {
+        Sprite target = battle->target_marker.at(battle->target_frame).layers.front();
+        target.depth += sprite_art::targetDepth;
+        paint(game,
+              target,
+              battle->target_x - (board::tilePixels * session->left),
+              battle->target_y - (board::tilePixels * session->top),
+              -1,
+              0,
+              0);
+    }
+
+    for (int i = 0; (battle != nullptr) && (i < battle->secondary_count); i++)
+    {
+        const Blast * burst = &battle->secondary.at(i);
+
+        if (burst->frame >= 0)
+        {
+            paintPose(game,
+                      &battle->explosion.at(burst->frame),
+                      burst->x - (board::tilePixels * session->left),
+                      burst->y - (board::tilePixels * session->top),
+                      -1);
+        }
+    }
+}
+
+void drawObjectives(Game * game, Session * session, Battle * battle)
+{
+    if (session->painted && (battle != nullptr))
+    {
+        for (int i = 0; i < session->departures_count; i++)
+        {
+            const int age = session->departures.at(i).age;
+
+            if ((age >= 0) && (age < sprite_art::departureMs))
+            {
+                marker(game,
+                       session->departures.at(i).at,
+                       &session->units.at(session->departures.at(i).unitIndex),
+                       2 - (age / board::stepDelayMs),
+                       0);
+            }
+        }
+    }
+
+    const Region * region = battleRegion(session);
+
+    for (unsigned i = 0; i < region->objective_count; i++)
+    {
+        const int x = static_cast<int32_t>(region->objectives.at(i).front());
+        const int y = static_cast<int32_t>(region->objectives.at(i).at(1));
+
+        if ((battle != nullptr) && session->painted)
+        {
+            const Cell * c = mapCell(&session->map, x, y);
+
+            if (c != nullptr)
+            {
+                int py = ((y - session->top) * board::tilePixels) + ((binary::parity(x) == 0) ? board::elevationStep : 0) -
+                         binary::masked(c->flags, board::elevationMask);
+                const int tile = c->flags >> 7U;
+
+                if ((tile != 0) && (tile < board::firstFlatTile))
+                {
+                    py -= sprite_art::tileLift;
+                }
+
+                const auto & frames = battle->objective.at(session->objective_owner.at(i) + 1);
+                const int index = battle->objective_frame.at(i);
+                Sprite flag = frames.at(index).layers.front();
+                flag.depth += sprite_art::objectiveDepth;
+                paint(game, flag, (x - session->left) * board::tilePixels, py, sprite_code::objectiveRun, 0, 0);
+            }
+        }
+
+        overviewDot(game, x, y, palette::white);
+    }
+}
+
+void drawOverviewColumn(Game * game, const Session * session, int x)
+{
+    for (int y = 0; y < session->map.height - map_limits::rowBias; y++)
+    {
+        const unsigned tags = mapCell(&session->map, x, y)->retained_tags;
+
+        if (((tags & sprite_art::sideMask) != 0U) && ((tags & sprite_art::hidden) == 0U))
+        {
+            overviewDot(game, x, y, ((tags & sprite_art::enemy) != 0U) ? palette::red : palette::blue);
+        }
+    }
+}
+
+void locateLift(Battle * battle, int i, Position & position, const Projectile *& lift)
+{
+    if ((battle != nullptr) && (battle->pushes.at(i).weapon != nullptr))
+    {
+        lift = &battle->pushes.at(i).motion;
+    }
+
+    for (int j = 0; (battle != nullptr) && (j < battle->shot_count); j++)
+    {
+        if (battle->shots.at(j).lift && (battle->shots.at(j).target == i))
+        {
+            lift = &battle->shots.at(j);
+            break;
+        }
+    }
+
+    /* The tile reservation moves at launch. The visible sprite
+       stays at the old marker until the last beam arrives. */
+    if (lift != nullptr)
+    {
+        position = lift->cell;
+    }
+}
+
+void offsetMovingUnit(const Session * session, const Unit * unit, int & x, int & y)
+{
+    if (unit->route.active && !unit->route.turning && (unit->route.frame != 0))
+    {
+        x = unit->members.at(4).x - (session->left * board::tilePixels);
+        y = unit->members.at(4).y - (session->top * board::tilePixels);
+    }
+}
+
+void drawSquadMarker(Game * game,
+                     Session * session,
+                     const Battle * battle,
+                     const Unit *& squadMarker,
+                     const Unit * unit,
+                     Position position,
+                     bool marked)
+{
+    if (marked && (battle != nullptr) && (unit->altitude == 0) && (battle->marker_time >= sprite_art::markerDelayMs))
+    {
+        squadMarker = unit;
+    }
+    else if (marked && (unit->altitude == 0))
+    {
+        const int frame = session->battle ? session->battle->marker_time / 150 : 2;
+        marker(game, position, unit, frame < 2 ? frame : 2, unit->altitude);
+    }
+}
+
+void selectAutomaticPose(const Battle * battle,
+                         const Unit * unit,
+                         int dir,
+                         int k,
+                         const UnitArt * art,
+                         const Pose *& pose,
+                         bool automatic)
+{
+    if (battle == nullptr)
+    {
+        const auto & sequence = unit->sheet->sequence(k, dir, unit->covered);
+        pose = &sequence.at(unit->pose_frame.at(k));
+    }
+    else if (automatic)
+    {
+        pose = unit->digging ? &art->dig.at(unit->pose_frame.at(k)) : &art->still.at(dir);
+    }
+    else
+    {
+        const auto & idle = unit->sheet->leader.idle.at(dir);
+        pose = unit->next_pose.at(k) && (idle.at(1).count != 0) ? &idle.at(1) : &idle.front();
+    }
+}
+
+void selectRecoilPose(const Unit * unit, int dir, const UnitArt * art, const Pose *& pose)
+{
+    const int bank = unit->displayed_recoil == 0x80 ? 2 : static_cast<int>(unit->displayed_recoil == 0x40);
+    const auto & frames = art->recoil.at(bank).at(dir);
+    int left = unit->displayed_time;
+
+    for (int frame = sprite_art::lastDriveFrame; frame >= 0; frame--)
+    {
+        if (frames.at(frame).count == 0)
+        {
+            continue;
+        }
+
+        if (left <= frames.at(frame).duration)
+        {
+            pose = &frames.at(frame);
+            break;
+        }
+
+        left -= frames.at(frame).duration;
+    }
+}
+
+void selectMemberPose(const Unit * unit, int dir, int n, int k, const UnitArt * art, const Pose *& pose)
+{
+    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unit->recoil == 0) &&
+        (k == 4 ? unit->covered : unit->child_cover))
+    {
+        pose = &art->cover.at(dir).at(unit->pose_frame.at(k) % art->cover_frames.at(dir));
+    }
+
+    if ((art != nullptr) && (binary::masked(unit->displayed_recoil, sprite_art::closeCombatBit) != 0))
+    {
+        const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->covered)).at(dir);
+        int cycle = 0;
+
+        for (int h = 0; (h < sprite_art::driveFrames) && (poses.at(h).count != 0); h++)
+        {
+            cycle += poses.at(h).duration + unit->rolls.at(k);
+        }
+
+        if ((cycle != 0) && ((k == 4) || (unit->displayed_time > cycle)))
+        {
+            int left = (unit->displayed_time - 1) % cycle;
+
+            for (int h = sprite_art::lastDriveFrame; h >= 0; h--)
+            {
+                if (poses.at(h).count == 0)
+                {
+                    continue;
+                }
+
+                left -= poses.at(h).duration + unit->rolls.at(k);
+
+                if (left < 0)
+                {
+                    pose = &poses.at(h);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void drawLeaks(Game * game, const Battle & battle, const Pose & pose, int i, int px, int py)
+{
+    for (const HullSmoke & smoke : battle.leaks)
+    {
+        if ((smoke.unitIndex != i) || (smoke.delay == 0))
+        {
+            continue;
+        }
+
+        const Pose & step = smoke.bursting ? battle.collapse.at(2).at(smoke.frame) : battle.hull_smoke.at(smoke.frame);
+        Sprite puff = step.layers.front();
+
+        if (smoke.channel < 0)
+        {
+            puff.depth += smoke.depth;
+            paint(game, puff, px + smoke.dx, py + smoke.dy, -1, 0, 0);
+            continue;
+        }
+
+        for (const auto & layer : std::span{pose.layers}.first(pose.count))
+        {
+            if (std::cmp_equal(layer.ordinary.channel, smoke.channel))
+            {
+                const auto & anchor = layer.damaged.page != 0 ? layer.damaged : layer.ordinary;
+                // Each attachment starts one pixel to the left. The smoke
+                // inherits the burst's offset before its own first refresh.
+                const int offset = smoke.bursting ? 1 : 2;
+                puff.depth += (2 * anchor.z) + 4;
+                paint(game, puff, px + anchor.dx - offset, py + anchor.dy, -1, 0, 0);
+                break;
+            }
+        }
+    }
+}
+
+void drawUnitMarker(Game * game, const Battle * battle, const Unit * unit, Position position, bool marked, int level)
+{
+    if (marked)
+    {
+        const int frame = (battle != nullptr) ? battle->marker_time / 150 : 2;
+        marker(game, position, unit, frame < 2 ? frame : 2, level);
+    }
+}
+
+void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & position)
+{
+    if (!hidden)
+    {
+        const int color = (unit->side != 0) ? 0x7c00 : 31;
+        position = unit->position;
+        overviewDot(game, position.x, position.y, color);
+
+        if (((unit->unitType->flags & unit_type_flag::wide) != 0U) && !unit->unmarked_turn)
+        {
+            const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
+
+            for (int d = 0; d < board::directions; d++)
+            {
+                const int col = position.x + step_x.at(d);
+                const int row = position.y + step_y.at(binary::parity(position.x)).at(d);
+
+                /* The four-pixel cell at column 70 still contributes
+                   its left occupancy pixel at the clipped edge. */
+                if (((mask & binary::bit(d)) != 0U) && (static_cast<unsigned>(col) <= sprite_art::mapCells) &&
+                    (static_cast<unsigned>(row) < sprite_art::mapCells))
+                {
+                    overviewDot(game, col, row, color);
+                }
+            }
+        }
+    }
+}
+
+void drawAreaEffects(Game * game, Session * session, const Battle * battle)
+{
+    for (int i = session->map.areas - 1; (battle != nullptr) && session->painted && (i >= 0); i--)
+    {
+        const Area * area = &session->map.decorations.at(i);
+        const Cell * c = mapCell(&session->map, area->x, area->y);
+
+        if (c == nullptr)
+        {
+            continue;
+        }
+
+        const auto * a = sprite_art::animationFor(*battle, *area);
+
+        if (a == nullptr)
+        {
+            continue;
+        }
+
+        const int x = ((area->x - session->left) * 32) + area->dx - 32;
+        int y = ((area->y - session->top) * board::tilePixels) + area->dy - (binary::parity(area->x) * board::elevationStep) -
+                binary::masked(c->flags, board::elevationMask);
+        const int tile = c->flags >> 7U;
+
+        if ((tile != 0) && (tile < board::firstFlatTile))
+        {
+            y -= sprite_art::tileLift;
+        }
+
+        paintPose(game, &a->poses.at(a->frame), x, y, -1);
+    }
+}
+
+struct MobileView
+{
+    const Unit * unit;
+    const Projectile * lift;
+    Position position;
+    int i;
+    int dir;
+    int n;
+    bool marked;
+};
+
+struct MemberView
+{
+    const UnitArt * art;
+    const Pose * pose{};
+    int k;
+    int px;
+    int py;
+    int ox;
+    int oy;
+};
+
+void positionWalker(const Game * game, const MobileView & mobile, MemberView & view, bool automatic)
+{
+    const Session * session = &game->session;
+    const Battle * battle = session->battle.get();
+    const auto * const unit = mobile.unit;
+    const auto i = mobile.i;
+    const auto dir = mobile.dir;
+    const auto k = view.k;
+    const auto * const art = view.art;
+    auto & px = view.px;
+    auto & py = view.py;
+    auto & pose = view.pose;
+
+    const Member * member = &unit->members.at(k);
+    px = member->x - (session->left * board::tilePixels);
+    py = member->y - (session->top * board::tilePixels);
+
+    if (battle->turn_pending && (i == session->selected) && unit->route.active)
+    {
+        /* The camera repainted the idle squad at its starting positions before the change of
+           direction. */
+        pose = &art->idle.at(art->start.at(dir) + battle->pre_pan_frame.at(k));
+    }
+    else if (member->walking && (member->frame != 0))
+    {
+        pose = &walkingSteps(art, member->action).at(member->frame - 1);
+        px -= pose->layers.front().dx;
+        py -= pose->layers.front().dy;
+    }
+    else if (unit->arrived && !unit->route.active && (unit->pose_delay.at(k) > 0))
+    {
+        const int heading = board::heading(member->action);
+        pose = &art->idle.at(art->start.at(heading) + unit->pose_frame.at(k));
+    }
+    else if (!unit->next_pose.at(k) && !automatic)
+    {
+        pose = unit->sheet->leader.idle.at(board::heading(member->action)).data();
+    }
+}
+
+void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView & view)
+{
+    const Session * session = &game->session;
+    const Battle * battle = session->battle.get();
+    const auto * const unit = mobile.unit;
+    const auto n = mobile.n;
+    const auto dir = mobile.dir;
+    const auto k = view.k;
+    const auto * const art = view.art;
+    auto & px = view.px;
+    auto & py = view.py;
+    auto & pose = view.pose;
+
+    const bool automatic = ((session->flags & match_flag::defense) != 0U) ? unit->side == 0 : unit->side != 0;
+
+    selectAutomaticPose(battle, unit, dir, k, art, pose, automatic);
+
+    if ((battle != nullptr) && automatic && ((n > 1) || ((unit->flags & unit_flag::titan) != 0U)) && !unit->digging &&
+        !unit->arrived && !unit->route.active)
+    {
+        pose = &art->idle.at(art->start.at(dir) + unit->pose_frame.at(k));
+    }
+
+    if ((n > 1) && (unit->arrived || unit->route.active || (unit->transfer_action != 0)))
+    {
+        positionWalker(game, mobile, view, automatic);
+    }
+    else if ((n == 1) && unit->route.active && !unit->route.turning && (unit->route.frame != 0))
+    {
+        const Member * m = &unit->members.at(4);
+        pose = &art->drive.at(unit->route.drive_bank).at(dir).at(unit->route.frame - 1);
+        // The route already advanced the hull. paintPose applies the current SET displacement.
+        px = m->x - (session->left * board::tilePixels) - pose->layers.front().dx;
+        py = m->y - (session->top * board::tilePixels) - pose->layers.front().dy;
+    }
+    else if ((unit->displayed_recoil != 0) && (binary::masked(unit->displayed_recoil, sprite_art::closeCombatBit) == 0))
+    {
+        selectRecoilPose(unit, dir, art, pose);
+    }
+    else if (!automatic && unit->digging)
+    {
+        pose = &art->dig.at(unit->pose_frame.at(k));
+    }
+    else if ((battle != nullptr) && (!automatic || (session->hotseat && (n == 1))) &&
+             ((unit->pose_delay.at(k) > 0) || ((n > 1) && unit->recoil_pending)) && !unit->arrived &&
+             ((unit->flags & sprite_art::suppressMarker) == 0U))
+    {
+        pose = &art->idle.at(art->start.at(dir) + unit->pose_frame.at(k));
+    }
+
+    /* A hidden step can leave the children dug in after the leader switches back to the
+       ordinary idle. */
+    selectMemberPose(unit, dir, n, k, art, pose);
+}
+
+void paintMember(Game * game, const MobileView & mobile, MemberView view)
+{
+    const Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    const auto * const unit = mobile.unit;
+    const auto i = mobile.i;
+    const auto n = mobile.n;
+    const auto * const lift = mobile.lift;
+    const auto dir = mobile.dir;
+    const auto position = mobile.position;
+    const auto marked = mobile.marked;
+    const auto k = view.k;
+    const auto * const art = view.art;
+    auto & px = view.px;
+    auto & py = view.py;
+    auto & pose = view.pose;
+    const auto ox = view.ox;
+    const auto oy = view.oy;
+
+    if ((battle != nullptr) && ((unit->flags & unit_flag::shielded) != 0U))
+    {
+        drawLeaks(game, *battle, *pose, i, px, py);
+
+        for (const auto & flash : battle->shields)
+        {
+            if ((flash.bank != ShieldFlash::dragster) && (flash.unitIndex == i) && (flash.delay > 0))
+            {
+                const auto & sprite = battle->shieldArt.at(flash.bank).at(flash.frame).layers.front();
+                paint(game, sprite, px - 1, py, -1, 0, ShieldFlash::depth);
+            }
+        }
+    }
+
+    int height = 0;
+
+    if ((lift != nullptr) && lift->dropping)
+    {
+        const int frame = lift->drop_frame.at(k);
+        pose = n > 1 ? &art->walk.at(lift->angle).at(frame) : &art->drive.front().at(lift->angle).at(frame);
+        projectilePosition(lift, lift->drop_steps.at(k), &px, &py, &height);
+        px += ox - (board::tilePixels * session->left);
+        py += oy - (board::tilePixels * session->top);
+    }
+
+    if ((lift != nullptr) && (lift->beam_delay != 0) && (k == 4))
+    {
+        Sprite beam = battle->lift_beam.at(static_cast<size_t>((unit->unitType->flags & unit_type_flag::wide) != 0U))
+                          .at(lift->beam_frame)
+                          .layers.front();
+        beam.depth += height + sprite_art::markerLift;
+        paint(game, beam, px, py, -1, 0, 0);
+    }
+
+    if ((lift != nullptr) && lift->dropping)
+    {
+        Pose moving = *pose;
+        moving.layers.front().dx = moving.layers.front().dy = 0;
+        moving.layers.front().depth += height;
+        paintPose(game, &moving, px, py, i);
+    }
+    else if ((unit->flags & unit_flag::aircraft) != 0U)
+    {
+        Pose plane = *pose;
+        const int level = unit->altitude - unit->flight_delta;
+        plane.layers.front().depth += level;
+        paintPose(game, &plane, px, py - level, i);
+        Pose shadow = (battle != nullptr) ? art->shadow.at(dir) : unit->sheet->shadow.at(dir);
+        shadow.layers.front().depth -= sprite_art::overlayDepth;
+        paintPose(game, &shadow, px - 1, py + 3, -3 - i);
+
+        /* The shadow's runs precede the attached marker at tied
+           depth, so its filter can darken the lower arrow. */
+        drawUnitMarker(game, battle, unit, position, marked, level);
+    }
+    else
+    {
+        paintPose(game, pose, px, py, i);
+    }
+}
+
+void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int y)
+{
+    const Session * session = &game->session;
+    const Battle * battle = session->battle.get();
+    const auto * const unit = mobile.unit;
+    const auto n = mobile.n;
+
+    /* The leader is first in the offset table and last in the jitter table. */
+    for (int j = 0; session->painted && (j < n); j++)
+    {
+        const int k = (j + 4) % 5;
+        const UnitArt * art = (battle != nullptr) ? memberArt(unit->art, k) : nullptr;
+
+        /* Reuse the original child sprite. Run addresses break depth ties independently of death
+           order. Restored casualties have separate, later allocations. */
+        if ((battle != nullptr) && (unit->fallen.at(k) != 0))
+        {
+            const Fallen * item = &battle->fallen.at(unit->fallen.at(k) - 1);
+            const auto & loss = binary::masked(item->frame, board::covered) != 0 ? art->covered_loss : art->destroyed;
+            paintPose(game,
+                      &loss.at(board::heading(item->frame)),
+                      item->x - (board::tilePixels * session->left),
+                      item->y - (board::tilePixels * session->top),
+                      -1);
+            continue;
+        }
+
+        if ((hidden && (unit->transfer_action == 0)) || unit->pose_pending || ((n > 1) && (unit->rolls.at(k) == 0U)))
+        {
+            continue;
+        }
+
+        int ox = 0;
+        int oy = 0;
+
+        if (n > 1)
+        {
+            memberOffset(unit, k, &ox, &oy);
+        }
+
+        MemberView view{
+            .art = art,
+            .k = k,
+            .px = x + ox,
+            .py = y + oy,
+            .ox = ox,
+            .oy = oy,
+        };
+        chooseMobilePose(game, mobile, view);
+
+        paintMember(game, mobile, view);
+    }
+}
+
+void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    const Unit * unit = &session->units.at(i);
+
+    const auto & flight = unit->returning;
+
+    if ((battle != nullptr) && (flight.remaining > 0) && (flight.frame > 0))
+    {
+        const int direction = board::heading(unit->recall_frame);
+        const int x = flight.x - (session->left * board::tilePixels);
+        // The trajectory starts at the elevated sprite and ends at ground
+        // Y. Divide each absolute coordinate before subtracting the intercept.
+        const int step = direction == board::west ? -1 : 1;
+        const int edge = flight.x + (step * flight.remaining);
+        const int slope = unit->altitude * step;
+        const int y = flight.ground - (session->top * board::tilePixels) + (slope * flight.x / flight.distance) -
+                      (slope * edge / flight.distance);
+        Pose plane = unit->art->drive.front().at(direction).at(flight.frame - 1);
+        plane.layers.front().dx = 0;
+        plane.layers.front().depth += unit->altitude;
+        paintPose(game, &plane, x, y, -1);
+        Pose shadow = unit->art->shadow.at(direction);
+        shadow.layers.front().depth -= sprite_art::overlayDepth;
+        paintPose(game, &shadow, x - 1, y + unit->altitude + 3, -3 - i);
+    }
+
+    if ((battle == nullptr) && (unit->side != session->owner))
+    {
+        return;
+    }
+
+    const bool hidden = ((unit->flags & 0x300000U) != 0U) ||
+                        ((unit->side != session->owner) && ((unit->flags & binary::bit(session->owner)) == 0U));
+    Position position = unit->position;
+    const Projectile * lift = nullptr;
+
+    locateLift(battle, i, position, lift);
+
+    const Cell * cell = mapCell(&session->map, position.x, position.y);
+
+    if (cell == nullptr)
+    {
+        return;
+    }
+
+    int dir = unit->route.turning ? unit->route.heading : board::heading(position.facing);
+
+    if ((battle != nullptr) && (i == session->selected) && battle->turn_pending)
+    {
+        dir = battle->panel_direction;
+    }
+
+    int x = (position.x - session->left) * board::tilePixels;
+    int y = groundY(&session->map, position) - (session->top * board::tilePixels);
+
+    /* The attached field is visible even when the emitter itself is concealed. Destruction
+       unlinks it. */
+    if ((battle != nullptr) && (unit->unitType->key == sprite_art::fieldUnit) && (battle->field_delay != 0) &&
+        ((unit->flags & unit_flag::inactive) == 0U))
+    {
+        Pose field = battle->field.at(battle->field_frame);
+        field.layers.front().depth += ShieldFlash::depth;
+
+        offsetMovingUnit(session, unit, x, y);
+
+        paintPose(game, &field, x - 1, y, -1);
+    }
+
+    const bool marked =
+        ((unit->flags & 0x300000U) == 0U) && session->painted && (i == session->selected) &&
+        ((battle == nullptr) || ((session->turn == session->owner) && !battle->no_selection &&
+                                 ((battle->pending != field_action::moving) || battle->turn_pending || unit->route.inPlace) &&
+                                 (battle->pending != field_action::handover) && (battle->pending != field_action::withdraw) &&
+                                 (battle->marker_time >= 0)));
+
+    drawSquadMarker(game, session, battle, squadMarker, unit, position, marked);
+
+    const int n = squadSize(unit->unitType);
+
+    drawMembers(game,
+                MobileView{
+                    .unit = unit,
+                    .lift = lift,
+                    .position = position,
+                    .i = i,
+                    .dir = dir,
+                    .n = n,
+                    .marked = marked,
+                },
+                hidden,
+                x,
+                y);
+
+    drawOverviewUnit(game, unit, hidden, position);
+}
+
+void drawMobile(Game * game)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    drawShots(game);
+
+    /* Create the flash before the roof clouds. Frame four and the ground cloud have equal
+       depth (9 + 8 = 17). */
+    drawExplosions(game, session, battle);
+
+    drawObjectives(game, session, battle);
+
+    /* The overview reads terrain occupancy, including tags left behind
+       by a wide gunner that changed facing during Snap Fire. */
+    for (int x = 0; (battle != nullptr) && (x < session->map.width); x++)
+    {
+        drawOverviewColumn(game, session, x);
+    }
+
+    const Unit * squadMarker = nullptr;
+
+    for (int i = 0; i < session->count; i++)
+    {
+        drawMobileUnit(game, i, squadMarker);
+    }
+
+    /* On a depth tie the lower run address wins. A squad's attached arrows use later storage
+       than the live units and aircraft shadow; let their runs win ties before the marker. */
+    if (squadMarker != nullptr)
+    {
+        marker(game, squadMarker->position, squadMarker, 2, 0);
+    }
+
+    drawFallen(game);
+
+    /* Decoration offsets are relative to a 64x32 tile, with the same height adjustment as
+       objective markers. */
+    drawAreaEffects(game, session, battle);
+}
+
+} // namespace
+
+void drawSprites(Game * game)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    std::fill_n(session->overlay.data(), viewport::paddedArea, SpritePixel{});
+    memset(session->active_rows.data(), 0, sizeof session->active_rows);
+    drawBacking(game);
+
+    if ((battle != nullptr) && (session->zoom == 4))
+    {
+        battle->collecting_runs = true;
+
+        if (battle->projected_spans)
+        {
+            memset(battle->run_coverage.data(), 0, sizeof battle->run_coverage);
+        }
+
+        drawMobile(game);
+        battle->collecting_runs = false;
+    }
+
+    drawMobile(game);
+
+    for (int y = 0; y < viewport::height; y++)
+    {
+        for (int x = 0; x < session->map.viewWidth(); x++)
+        {
+            const SpritePixel * pixel = &session->overlay.at((y * canvas::width) + x);
+            uint16_t * dst = &game->surface.pixels.at(y).at(x);
+            *dst = session->color.at((y * canvas::width) + x);
+
+            /* After reprojecting, flush merged run spans rather than the full rectangle. The inclusive
+               source tail rounds down to zero output width at half scale. */
+            if ((battle != nullptr) && (session->zoom == 4) && battle->projected_spans &&
+                (battle->run_coverage.at(y).at(size_t{2} * x) != 0U) &&
+                (memchr(std::span{battle->run_coverage.at(y)}.subspan((size_t{2} * x) + 1).data(),
+                        1,
+                        game_limits::coverageLookahead) == nullptr))
+            {
+                continue;
+            }
+
+            *dst = mergedPixel(pixel, *dst);
+        }
+    }
+
+    if ((battle != nullptr) && !battle->coveredTerrain.empty())
+    {
+        std::erase_if(battle->coveredTerrain,
+                      [session](const CoveredTerrain & pixel)
+                      {
+                          return (pixel.x >= session->map.viewWidth()) ||
+                                 (session->overlay.at((pixel.y * canvas::width) + pixel.x).pick_depth != 0U);
+                      });
+
+        // Newer overlapping writes retain the oldest unexposed color.
+        for (const auto & pixel : std::views::reverse(battle->coveredTerrain))
+        {
+            game->surface.pixels.at(pixel.y).at(pixel.x) = pixel.color;
+        }
+    }
+}

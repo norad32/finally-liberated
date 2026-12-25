@@ -1,0 +1,73 @@
+#include "fl/io/catalog.hpp"
+#include "support/roster_save.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <string_view>
+
+namespace
+{
+
+using std::literals::string_view_literals::operator""sv;
+using test_support::RosterSave;
+
+} // namespace
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_NumberQuickBattleCompaniesByOriginalSlot", "[io][save][roster]")
+{
+    session.roster.front().mask = 8;
+    session.companies.front() = 1;
+    CHECK(savedRoster().substr(4130, 3) == "\0014\0"sv);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UseBothPresetCompanyLabels_If_OpeningBattle", "[io][save][roster]")
+{
+    useOpeningBattle();
+    session.company.front() = {'I', 'I'};
+    session.company.back() = {'R', 'e', 'd'};
+    CHECK(savedRoster().substr(4130, 7) == "\002II\003Red"sv);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasVacancies", "[io][save][roster]")
+{
+    useCampaignForce();
+    const DetachmentCard card{.key = 100, .count = 1};
+    force.cards.front() = &card;
+    force.cards.at(1) = &card;
+    force.slots.front() = 1;
+    force.slots.at(1) = 4;
+    CHECK(savedRoster().substr(4132 + 29, 1) == "\x09"sv);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepNextSerial_If_CampaignCompanyLostDetachments", "[io][save][roster]")
+{
+    useCampaignForce();
+    force.roster.next_serial.front() = 19;
+    CHECK(savedRoster().at(4132 + 63) == 19);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_StartSerialAtOne_If_NewCampaignCompanyIsEmpty", "[io][save][roster]")
+{
+    useCampaignForce();
+    CHECK(savedRoster().at(4132 + 63) == 1);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepImportedLeaderBytesAfterTerminator", "[io][save][roster]")
+{
+    useCampaignForce();
+    auto & original = force.originals.front();
+    original.header = 2;
+    original.bytes.resize(68);
+    original.bytes.at(20) = 0xa1;
+    force.roster.leader.front().at(18) = 5;
+    CHECK(savedRoster().substr(4132 + 18, 1) == "\xa1"sv);
+}
+
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateImportedCursorAfterVariableLengthLabels", "[io][save][roster]")
+{
+    useCampaignForce();
+    auto & original = force.originals.front();
+    original.header = 7;
+    original.bytes = {2, 'I', 'V', 3, 'R', 'e', 'd'};
+    original.bytes.resize(73);
+    force.roster.current_slot.front() = 3;
+    CHECK(savedRoster().at(4137 + 25) == 3);
+}

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Finally Liberated
+Exec=finally-liberated %f
+Icon=finally-liberated
+Categories=Game;StrategyGame;
+Terminal=true

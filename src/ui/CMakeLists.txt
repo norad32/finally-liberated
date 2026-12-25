@@ -1,0 +1,21 @@
+add_fl_library(fl_ui button.cpp quick_state.cpp)
+target_link_libraries(fl_ui PRIVATE fl_render fl_battle fl_io)
+
+if(FL_BUILD_GAME)
+    target_sources(fl_game PRIVATE
+        battle_view.cpp
+        campaign_view.cpp
+        menu.cpp
+        deployment.cpp
+        tactical.cpp
+        result.cpp
+        settings.cpp
+        picker.cpp
+        setup.cpp
+        codex.cpp
+        quick.cpp
+        roster.cpp
+        transfer.cpp
+        armory.cpp
+    )
+endif()

@@ -1,0 +1,156 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+            "PATH": "${workspaceFolder}/.tools/bin:${env:PATH}"
+        },
+        "shell": {
+            "executable": "/bin/bash",
+            "args": ["-o", "pipefail", "-c"]
+        }
+    },
+    "tasks": [
+        {
+            "label": "Build: debug",
+            "type": "shell",
+            "command": "cmake --preset debug && cmake --build --preset debug",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build: sanitized",
+            "type": "shell",
+            "command": "cmake --preset sanitized && cmake --build --preset sanitized",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build: release",
+            "type": "shell",
+            "command": "cmake --preset release && cmake --build --preset release",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build: components",
+            "type": "shell",
+            "command": "cmake --preset debug -B build/components -DFL_BUILD_GAME=OFF -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=TRUE && cmake --build build/components",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build: all",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Build: debug", "Build: sanitized", "Build: release", "Build: components"],
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build executable: debug",
+            "type": "shell",
+            "command": "cmake --preset debug && cmake --build --preset debug --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: sanitized",
+            "type": "shell",
+            "command": "cmake --preset sanitized && cmake --build --preset sanitized --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: release",
+            "type": "shell",
+            "command": "cmake --preset release && cmake --build --preset release --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: all",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Build executable: debug", "Build executable: sanitized", "Build executable: release"],
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build package: AppImage",
+            "type": "shell",
+            "command": "bash packaging/appimage.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build package: pacman",
+            "type": "shell",
+            "command": "bash packaging/arch.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build package: deb",
+            "type": "shell",
+            "command": "bash packaging/deb.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Run tests: debug",
+            "type": "shell",
+            "dependsOn": "Build: debug",
+            "command": "ctest --preset debug",
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run tests: sanitized",
+            "type": "shell",
+            "dependsOn": "Build: sanitized",
+            "command": "ctest --preset sanitized",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run tests: release",
+            "type": "shell",
+            "command": "cmake --preset release -B build/release-tests -DBUILD_TESTING=ON && cmake --build build/release-tests && ctest --test-dir build/release-tests --output-on-failure --no-tests=error",
+            "group": "test",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Run tests: components",
+            "type": "shell",
+            "dependsOn": "Build: components",
+            "command": "ctest --test-dir build/components --output-on-failure --no-tests=error",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run tests: all",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Run tests: debug", "Run tests: sanitized", "Run tests: release", "Run tests: components"],
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "clang-tidy: all files",
+            "type": "shell",
+            "dependsOn": "Build: debug",
+            "command": "run-clang-tidy -p build/debug -j 3 -quiet -use-color=false -exclude-header-filter='(thirdparty|submodule|mock|Mock|/build/debug/)' '^(?!.*/_deps/).*/(src|tests)/'",
+            "problemMatcher": { "base": "$gcc", "fileLocation": "absolute" }
+        },
+        {
+            "label": "clang-format: all files",
+            "type": "shell",
+            "command": "git ls-files -z --cached --others --exclude-standard -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inc' '*.inl' '*.ipp' '*.tpp' | xargs -0 -r clang-format -i --style=file --",
+            "problemMatcher": []
+        },
+        {
+            "label": "cmake-format: all files",
+            "type": "shell",
+            "command": "git ls-files -z --cached --others --exclude-standard -- 'CMakeLists.txt' '*/CMakeLists.txt' '*.cmake' | xargs -0 -r cmake-format -i --",
+            "problemMatcher": []
+        }
+    ]
+}

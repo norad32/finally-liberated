@@ -1,0 +1,10 @@
+#pragma once
+
+namespace app
+{
+
+inline constexpr const char * title = "Finally Liberated";
+inline constexpr const char * version = "@PROJECT_VERSION@";
+inline constexpr const char * menuLabel = "Version @fl_release@";
+
+} // namespace app

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+
+namespace audio::filter
+{
+
+inline constexpr int taps = 64;
+inline constexpr unsigned phases = 128;
+
+// The symmetric impulse has a zero at either end. Store only the first
+// nonzero coefficient through the centre, preserving exact binary32 bits.
+consteval auto makeKernel()
+{
+    constexpr size_t length = size_t{taps} * phases;
+    // clang-format off
+    constexpr std::array<uint32_t, (length / 2) + 1> half = {
+        0U,
+        @filter_words@
+    };
+    // clang-format on
+    std::array<std::array<float, taps>, phases + 1> rows{};
+
+    // The last row is phase zero shifted by one tap for interpolation.
+    for (size_t phase = 0; phase < rows.size(); phase++)
+    {
+        auto & row = rows.at(phase);
+
+        for (size_t tap = 0; tap < row.size(); tap++)
+        {
+            const size_t index = (tap * phases) + phase;
+            row.at(tap) = std::bit_cast<float>(half.at(std::min(index, length - index)));
+        }
+    }
+
+    return rows;
+}
+
+} // namespace audio::filter

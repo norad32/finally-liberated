@@ -1,0 +1,93 @@
+#include "fl/battle.hpp"
+#include "fl/game.hpp"
+#include "fl/session.hpp"
+#include "support/battle_save.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace
+{
+
+using std::literals::string_view_literals::operator""sv;
+
+struct PresetSave : test_support::BattleSave
+{
+    Session & session = game->session;
+
+    PresetSave()
+    {
+        game->root = root.c_str();
+        session.side = faction_id::imperial;
+        session.flags = match_flag::tutorial;
+        session.difficulty = 50;
+    }
+
+    [[nodiscard]] std::string saved() const
+    {
+        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        return read("0.dat");
+    }
+
+    [[nodiscard]] bool reachesEnemyDraw(std::string data) const
+    {
+        // End at the first enemy choice, before any units or map assets are needed.
+        data.resize(2339);
+        data.append(96, '\0');
+        data.push_back(1);
+        write("1.dat", data);
+        static bool observed;
+        observed = false;
+        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        { observed = observed || (std::string_view{site} == "load_region:1"); };
+        REQUIRE_FALSE(loadSlot(game.get(), 1));
+        game->rng.observe = nullptr;
+        return observed;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_PlaceTutorialDifficultyBeforeRegionVersion", "[io][save][session]")
+{
+    CHECK(saved().substr(2331, 8) == "\x32\0\0\0\x10\x04\0\0"sv);
+}
+
+TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_StartQuickBattleWithRosterPresenceInsteadOfDifficulty", "[io][save][session]")
+{
+    session.flags = match_flag::quickBattle;
+    CHECK(saved().substr(2331, 4) == "\x01\0\0\0"sv);
+}
+
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawTutorialEnemyAtNormalDifficulty", "[io][save][session]")
+{
+    CHECK(reachesEnemyDraw(saved()));
+}
+
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectTutorialBeforeEnemyDraw_If_DifficultyIsWrong", "[io][save][session]")
+{
+    session.difficulty = 75;
+    CHECK_FALSE(reachesEnemyDraw(saved()));
+}
+
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawOpeningEnemyAtCampaignDifficulty", "[io][save][session]")
+{
+    session.flags = match_flag::opening;
+    session.difficulty = 75;
+    CHECK(reachesEnemyDraw(saved()));
+}
+
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_BudgetIsNonzero", "[io][save][session]")
+{
+    session.flags = match_flag::opening;
+    session.difficulty = 75;
+    session.budget = 1;
+    CHECK_FALSE(reachesEnemyDraw(saved()));
+}
+
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOrkTutorialBeforeEnemyDraw", "[io][save][session]")
+{
+    session.side = faction_id::ork;
+    CHECK_FALSE(reachesEnemyDraw(saved()));
+}

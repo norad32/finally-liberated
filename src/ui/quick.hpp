@@ -1,0 +1,191 @@
+#pragma once
+
+#include "fl/buffer.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include "fl/surface.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace quick_ui
+{
+
+inline constexpr size_t armoryControls = 7;
+inline constexpr size_t armoryLines = 42;
+inline constexpr size_t armyControls = 9;
+inline constexpr size_t lineBytes = 80;
+inline constexpr size_t mountOptions = 17;
+inline constexpr size_t rosterControls = 15;
+inline constexpr size_t loadoutSlots = map_limits::detachmentSlots * record_size::unitsPerCard;
+inline constexpr int mapList = 1001;
+inline constexpr int back = mapList + 1;
+inline constexpr int continueButton = back + 1;
+inline constexpr int add = 2101;
+inline constexpr int cancel = add + 1;
+inline constexpr int done = 102;
+inline constexpr int slot = 200;
+inline constexpr int leaders = 997;
+inline constexpr int light = 0x738e;
+inline constexpr int paper = 0x421;
+inline constexpr int dim = 0x3da6;
+inline constexpr int highlight = 0x5248;
+
+} // namespace quick_ui
+
+struct Leader
+{
+    std::array<char, record_size::rosterNameBytes> name;
+    int rank;
+    int cost;
+    std::array<uint32_t, 4> type;
+    std::array<uint32_t, 4> category;
+    std::array<const DetachmentCard *, 4> package;
+};
+
+struct Company
+{
+    const Leader * leader;
+    std::array<const DetachmentCard *, 4> cards;
+    std::array<std::array<char, record_size::rosterNameBytes>, 4> names;
+    std::array<uint8_t, 4> serial;
+    uint8_t current;
+    uint8_t assigned;
+};
+
+struct Transfer
+{
+    std::array<OptionControl, 4> controls;
+    Rect bounds;
+    int count;
+    int slot;
+    int focus;
+    int first;
+    int index;
+    bool choosing;
+    bool wholeCompany;
+};
+
+struct Roster
+{
+    std::array<OptionControl, quick_ui::rosterControls> controls;
+    int controls_count;
+    int count;
+    int index;
+    int first;
+    storage::Buffer<const DetachmentCard *> cards;
+    Bitmap background;
+    Bitmap box;
+    Bitmap empty;
+    Bitmap banner;
+    Bitmap points;
+    Reader strings;
+    bool active;
+    bool repaint_list;
+    bool list_selected;
+    bool preview_cleared;
+    storage::Buffer<UnitPreview> previews;
+    std::list<Page> previewPages;
+    int repairDetachment;
+    int repair_price;
+    std::unique_ptr<Setup> parent;
+    std::list<Page> pages;
+    std::list<DeploymentArt> sheets;
+    const UnitType * codex_unit;
+    Transfer transfer;
+};
+
+struct Loadout
+{
+    const UnitType * unitType;
+    std::array<const Weapon *, record_size::weaponSlots> weapons;
+};
+
+struct Armory
+{
+    std::array<Loadout, quick_ui::loadoutSlots> items;
+    int count;
+    int current;
+    int slot;
+    int slots;
+    int index;
+    int choices;
+    int top;
+    int focus;
+    std::array<const Weapon *, quick_ui::mountOptions> options;
+    Rect area;
+    std::array<Rect, record_size::weaponSlots> mounts;
+    std::array<OptionControl, quick_ui::armoryControls> controls;
+    Bitmap portrait;
+    std::array<std::array<char, quick_ui::lineBytes>, quick_ui::armoryLines> lines;
+    int rows;
+    int first;
+    bool from_roster;
+};
+
+struct QuickGame
+{
+    std::array<OptionControl, 4> maps;
+    std::array<OptionControl, quick_ui::armyControls> army;
+    std::array<OptionControl, 3> officers;
+    Rect picker;
+    Rect chooser;
+    std::vector<MapRow> rows;
+    int count;
+    int index;
+    int first;
+    int focus;
+    int player;
+    int region;
+    int slot;
+    Bitmap preview;
+    Bitmap background;
+    Bitmap header;
+    std::array<Bitmap, 4> blank;
+    Bitmap box;
+    Bitmap badges;
+    Asset resources;
+    Asset global;
+    Asset pool;
+    Reader strings;
+    Reader names;
+    storage::Buffer<uint8_t> used;
+    storage::Buffer<Leader> leaders;
+    std::array<Leader, 4> imported;
+    int total;
+    std::array<Company, 4> companies;
+    Roster roster;
+    Armory armory;
+    std::array<char, game_limits::messageBytes> hint;
+    std::array<char, game_limits::messageBytes> prompt;
+};
+
+void center(Game * g, File font, const char * text, int x, int y, int ink);
+void icon(Game * g, Image sheet, uint32_t index, int x, int y);
+void freeRoster(Roster * r);
+void openRoster(Game * g);
+void selectRosterCompany(Game * g, int slot);
+void companyTitle(const Game * g, int slot, char * text, size_t size);
+void drawRoster(Game * g);
+void rosterInput(Game * g, Input in);
+void refreshRoster(Game * g);
+void openTransfer(Game * g, int slot);
+namespace reserve
+{
+
+void openCompany(Game & game, int slot);
+int companyPoints(const Company & company);
+void importLeader(QuickGame & quick, const PlayerRoster & army, int slot);
+
+} // namespace reserve
+void drawTransfer(Game * g);
+void transferInput(Game * g, Input in);
+int insertCard(Game * g, const Company * c, int slot);
+void confirmRepair(Game * g, bool accept);
+int buyCard(Game * g, const DetachmentCard * card);
+void acceptArmy(Game * g);
+void finishArmy(Game * g);
+bool openArmory(Game * g);
+void drawArmory(Game * g);
+void armoryInput(Game * g, Input in);
+void freeArmory(Armory * a);
