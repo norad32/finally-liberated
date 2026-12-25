@@ -10,6 +10,7 @@
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/objectives.hpp"
+#include "io/save/player_header.hpp"
 #include "io/save/selection.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
@@ -52,12 +53,6 @@ constexpr unsigned extensionMask = 0x1e00U;
 constexpr unsigned spent = 0x80U;
 constexpr unsigned detachmentState = 0x200080U;
 constexpr unsigned parkedDetachment = 0x200000U;
-constexpr int factionSum = 3401;
-constexpr int maxBudget = 8000;
-constexpr int minBudget = 500;
-constexpr int computerBudget = 3000;
-constexpr int defaultPoints = 1000;
-constexpr int defaultMap = 800;
 constexpr unsigned customRoster = 18U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
@@ -668,34 +663,6 @@ void writeBattleDetachment(Writer * writer, const Session * session, int side, i
     }
 }
 
-void writePlayerHeader(const Session * session, int side, Writer * writer, bool quick)
-{
-    const Position position = playerEdge(session, side);
-    const int singleBudget = side != 0 ? session->enemy_budget : session->budget;
-    const int budget = session->hotseat ? session->roster.at(side).budget : singleBudget;
-    const std::array<int, 12> fields = {
-        {
-            session->companies.at(side),
-            0,
-            side,
-            position.x,
-            position.y,
-            (side != session->owner) && !session->hotseat ? 2 : 0,
-            0,
-            session->faction.at(side),
-            side,
-            quick ? budget : 1000,
-            quick ? session->scenario : 800,
-            (side != 0) ? session->enemy_points : session->points,
-        },
-    };
-
-    for (int i = 0; i < slot_rules::playerFields; i++)
-    {
-        put32(writer, fields.at(i));
-    }
-}
-
 void writeCompanyDetachments(const Session * session,
                              int side,
                              Writer * writer,
@@ -737,9 +704,7 @@ void writePlayer(Writer * writer, const Session * session, int side)
     const bool editable =
         (quick && ((side == 0) || session->hotseat)) || ((session->force_count != 0) && (side == session->owner));
     const auto & cards = ((side != 0) ? session->opponent : session->local);
-    writePlayerHeader(session, side, writer, quick);
-
-    append(writer, session->commander.at(side).data(), game_limits::commanderBytes);
+    save_io::writePlayerHeader(*writer, *session, side, playerEdge(session, side));
 
     for (int i = 0; i < 4; i++)
     {
@@ -1638,53 +1603,6 @@ bool readBattleDetachment(Game * game, Reader * reader, int side, int detachment
     return true;
 }
 
-bool readPlayerHeader(int side, Reader * reader, Session * s, bool quick, bool computer)
-{
-    s->faction.at(side) = side == (s->hotseat ? 1 : s->owner) ? s->side : slot_rules::factionSum - s->side;
-    const Position position = playerEdge(s, side);
-    const std::array<int, 8> fields = {{0, side, position.x, position.y, computer ? 2 : 0, 0, s->faction.at(side), side}};
-
-    for (int i = 0; i < slot_rules::headerFields; i++)
-    {
-        if (dword(reader) != static_cast<unsigned>(fields.at(i)))
-        {
-            return false;
-        }
-    }
-
-    const int budget = binary::signedDword(reader);
-
-    if (s->hotseat)
-    {
-        if ((static_cast<unsigned>(budget) > slot_rules::maxBudget) || ((side != 0) && (budget != s->budget)))
-        {
-            return false;
-        }
-
-        s->roster.at(side).budget = budget;
-    }
-    else if (quick && (side != 0))
-    {
-        if ((budget < slot_rules::minBudget) || (budget > slot_rules::computerBudget))
-        {
-            return false;
-        }
-
-        s->enemy_budget = budget;
-    }
-    else if (budget != (quick ? s->budget : slot_rules::defaultPoints))
-    {
-        return false;
-    }
-
-    if (dword(reader) != static_cast<unsigned>(quick ? s->scenario : slot_rules::defaultMap))
-    {
-        return false;
-    }
-
-    return true;
-}
-
 void readEnemyStrength(int side, Session * s, int & strength)
 {
     if (side != 0)
@@ -1814,39 +1732,15 @@ bool validDeployment(const Session * s, int side, bool computer, const Deploymen
 bool readPlayer(Game * game, Reader * reader, int side)
 {
     Session * s = &game->session;
-    const bool quick = (s->flags & match_flag::quickBattle) != 0;
-    const bool computer = (side != s->owner) && !s->hotseat;
-    const unsigned companies = dword(reader);
-    unsigned expected = quick || (s->force_count != 0) ? static_cast<unsigned>(s->companies.at(side)) : 1;
+    const auto header = save_io::readPlayerHeader(*reader, *s, side, playerEdge(s, side));
 
-    if (computer)
-    {
-        expected = quick ? companies : battleRegion(s)->enemy.companies;
-    }
-
-    if ((companies == 0U) || (companies > 4) || (companies != expected))
+    if (!header)
     {
         return false;
     }
 
-    s->companies.at(side) = static_cast<int>(companies);
+    const auto [companies, points, quick, computer] = *header;
 
-    /* Quick setup leaves the last human's faction and unspent points
-       in the global session. Each tactical player retains its own. */
-    if (!readPlayerHeader(side, reader, s, quick, computer))
-    {
-        return false;
-    }
-
-    const int points = binary::signedDword(reader);
-    const uint8_t * name = take(reader, game_limits::commanderBytes);
-
-    if ((name == nullptr) || (memchr(name, 0, game_limits::commanderBytes) == nullptr))
-    {
-        return false;
-    }
-
-    memcpy(s->commander.at(side).data(), name, game_limits::commanderBytes);
     /* The battle list is compact. Recreate the original budget decisions
        from deployed points, not the surviving score in a later round. */
     DeploymentTotals totals;

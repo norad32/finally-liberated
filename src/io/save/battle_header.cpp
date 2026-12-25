@@ -78,7 +78,8 @@ bool validTurn(const MatchState & match, unsigned pending, unsigned fields, bool
 
 bool validBattleMap(const Session & session, bool quick, int regionId)
 {
-    const bool march = (session.force_count == 1) && (session.stage == 0U) && ((session.flags & slot_rules::reinforcedFlag) == 0);
+    const bool march =
+        (session.force_count == 1) && (session.stage == 0U) && ((session.flags & slot_rules::reinforcedFlag) == 0);
     const bool offensiveBattle = (session.flags == match_flag::tacticalSave) && (session.stage >= 1) &&
                                  (session.stage <= slot_rules::lastOffensiveStage);
 
