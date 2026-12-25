@@ -98,6 +98,7 @@ add_library(fl_game STATIC
     src/io/save/objectives.cpp
     src/io/save/player_header.cpp
     src/io/save/selection.cpp
+    src/io/save/squad_pose.cpp
 
     src/render/surface.cpp
     src/render/terrain.cpp

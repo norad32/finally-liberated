@@ -14,6 +14,7 @@
 #include "io/save/objectives.hpp"
 #include "io/save/player_header.hpp"
 #include "io/save/selection.hpp"
+#include "io/save/squad_pose.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <algorithm>
@@ -498,51 +499,10 @@ void writeUnit(Writer * writer, const Unit * unit)
         return;
     }
 
-    if ((unit->flags & unit_flag::squad) == 0U)
+    if ((unit->flags & unit_flag::squad) != 0U)
     {
-        return;
+        save_io::writeSquadPose(*writer, *unit);
     }
-
-    /* The save format repeats X jitter in place of Y. */
-    for (int copy = 0; copy < 2; copy++)
-    {
-        for (int i = 0; i < board::squadMembers; i++)
-        {
-            put8(writer, unit->scatter.at(i).front());
-        }
-    }
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        put16(writer, unit->squad_x.at(i));
-    }
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        put16(writer, unit->squad_y.at(i));
-    }
-
-    int live = 1;
-    unsigned mask = 0;
-
-    for (int i = 0; i < 4; i++)
-    {
-        if (unit->rolls.at(i) == 0U)
-        {
-            continue;
-        }
-
-        live++;
-        mask |= weapon_bank::mask(i);
-    }
-
-    put16(writer, live);
-    put16(writer, unit->second_half);
-    put16(writer, unit->squad_pose);
-    put16(writer, unit->squad_flags);
-    put32(writer, unit->transportId ? std::to_underlying(*unit->transportId) + 1 : 0);
-    put16(writer, unit->transportMovementBudget);
-    put16(writer, mask);
 }
 
 save_io::DetachmentContext detachmentContext(const Session * session, int side, int detachment)
@@ -859,75 +819,6 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool readSquadPose(Reader * reader, Unit * unit, int size)
-{
-    if ((size == 2) && (unit->digging || unit->covered))
-    {
-        return false;
-    }
-
-    const auto x = reader->read(game_limits::squadMembers);
-    const auto duplicate = reader->read(game_limits::squadMembers);
-
-    if (!x || !duplicate || !std::ranges::equal(*x, *duplicate))
-    {
-        return false;
-    }
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        unit->scatter.at(i).front() = static_cast<int8_t>(storage::at(*duplicate, i));
-    }
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        unit->squad_x.at(i) = binary::signedWord(reader);
-    }
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        unit->squad_y.at(i) = binary::signedWord(reader);
-    }
-
-    int live = word(reader);
-    unit->second_half = binary::signedWord(reader);
-    unit->squad_pose = binary::signedWord(reader);
-    unit->squad_flags = binary::signedWord(reader);
-
-    if (auto const link = dword(reader))
-    {
-        unit->transportId = UnitId{link - 1};
-    }
-
-    if (!!unit->transportId != ((unit->flags & unit_flag::embarked) != 0U))
-    {
-        return false;
-    }
-
-    unit->transportMovementBudget = binary::signedWord(reader);
-    const unsigned mask = word(reader);
-
-    for (int i = 0; i < 4; i++)
-    {
-        const unsigned nibble = (mask >> weapon_bank::shift(i)) & weapon_bank::nibble;
-
-        if (nibble == 0U)
-        {
-            unit->rolls.at(i) = 0;
-        }
-        else if ((nibble == weapon_bank::nibble) && (i < size - 1))
-        {
-            live--;
-        }
-        else
-        {
-            return false;
-        }
-    }
-
-    return live == 1;
-}
-
 bool readAircraftPose(const Session * session, Unit * unit, int frame, bool parked, unsigned altitude)
 {
     if (parked)
@@ -1059,7 +950,7 @@ bool readPoseExtension(Game * game,
         unit->digging = frame == board::digPose;
         unit->covered = binary::masked(frame, slot_rules::coveredPose) != 0;
 
-        if (!readSquadPose(reader, unit, size))
+        if (!save_io::readSquadPose(*reader, *unit, size))
         {
             return false;
         }
