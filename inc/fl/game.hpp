@@ -10,6 +10,7 @@
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
 #include "fl/data.hpp"
+#include "fl/io/save.hpp"        // IWYU pragma: export
 #include "fl/io/save/fields.hpp" // IWYU pragma: export
 #include "fl/media/movie.hpp"    // IWYU pragma: export
 #include "fl/music.hpp"
@@ -341,7 +342,6 @@ bool spritePage(Game * g, int number, File * out);
 bool cel(Game * g, int number, int index, int dir, Sprite * image);
 void refreshRectangle(Session * s, Position from, Position position);
 void checkStructures(Session * s);
-bool trainingCards(Session * s, const Catalog * catalog);
 void endTraining(Game * game);
 void drawTraining(Game * game);
 void trainingInput(Game * game, Input input);
@@ -529,11 +529,3 @@ void pickerInput(Game * g, Input in);
 void advanceCaret(Picker * picker, uint32_t elapsed);
 void drawPicker(Game * g);
 void freePicker(Picker * p);
-bool loadSlot(Game * g, int slot);
-bool saveSlot(Game * g, int slot, const char * title);
-namespace reserve
-{
-
-[[nodiscard]] bool storeCompany(Session & session, int slot);
-
-} // namespace reserve

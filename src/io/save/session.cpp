@@ -1,0 +1,202 @@
+#include "io/save/session.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/buffer.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/session.hpp"
+#include "io/save/campaign_forces.hpp"
+#include "io/save/campaign_regions.hpp"
+#include "io/save/campaign_stage.hpp"
+#include "io/save/format.hpp"
+#include "io/save/header.hpp"
+#include "io/save/reserves.hpp"
+#include "io/save/roster.hpp"
+#include "io/save/writer.hpp"
+#include <cstring>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+namespace save_io
+{
+
+namespace
+{
+
+namespace reg = regiment_field;
+
+bool readSkirmish(Reader & reader, Session & session, const Catalog & catalog, unsigned scenario)
+{
+    constexpr unsigned quickSave = match_flag::quickBattle | match_flag::tacticalSave;
+    constexpr unsigned firstSkirmish = 0x1000;
+    constexpr unsigned pastSkirmish = 0x3000;
+    constexpr unsigned scenarioMask = 255U;
+    const unsigned edge = scenario >> 8U & 15U;
+
+    if ((session.flags != quickSave) || ((session.side != faction_id::imperial) && (session.side != faction_id::ork)) ||
+        (static_cast<unsigned>(session.budget) > slot_rules::maxBudget) || (scenario < firstSkirmish) ||
+        (scenario >= pastSkirmish) || ((scenario & scenarioMask) != 0U) || (edge < 1) || (edge > 4))
+    {
+        return false;
+    }
+
+    const auto stored = savedPath(session.saved_session);
+    const std::string_view path{stored.data()};
+    constexpr std::string_view directory = "mpp\\";
+    constexpr std::string_view extension = ".MPP";
+
+    if (!path.starts_with(directory) || !path.ends_with(extension))
+    {
+        return false;
+    }
+
+    const auto name = path.substr(directory.size());
+
+    if ((name.size() <= extension.size()) || (name.size() >= session.quick_map.size()) ||
+        (name.find_first_of("/\\:") != std::string_view::npos))
+    {
+        return false;
+    }
+
+    memcpy(session.quick_map.data(), name.data(), name.size() + 1);
+    session.scenario = static_cast<int>(scenario);
+    return readQuickRosters(reader, session, catalog);
+}
+
+bool readPresetRegiment(Reader & reader, Session & session, const Catalog & catalog, bool opening)
+{
+    if (dword(&reader) != 1)
+    {
+        return false;
+    }
+
+    const auto header = reader.remaining();
+    Regiment army{};
+
+    if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount != (opening ? 4 : 3)) ||
+        (storage::at(header, reg::presence) != 1) ||
+        std::cmp_not_equal(storage::at(header, reg::region), session.enemy_region) || !trainingCards(&session, &catalog))
+    {
+        return false;
+    }
+
+    // Resaves reuse the imported bytes, including padding after names.
+    session.saved_army = Reader{.p = header.data(), .left = header.size() - reader.left};
+    auto & roster = session.roster.front();
+    roster.mask = storage::at(header, reg::presence);
+    memcpy(session.report.labels.data(), army.labels.data(), sizeof army.labels);
+    memcpy(roster.leader.front().data(), army.leaders.front().data(), sizeof army.leaders.front());
+    memcpy(roster.names.data(), army.names.data(), sizeof army.names);
+    memcpy(roster.serial.data(), army.serial.data(), sizeof army.serial);
+
+    for (int i = 0; i < army.detachmentCount; i++)
+    {
+        if ((army.keys.at(i) != session.local.at(i)->key) ||
+            std::cmp_not_equal(army.slots.at(i), session.localDetachmentSlot.at(i)) ||
+            std::cmp_not_equal(army.strength.at(i), session.local.at(i)->count))
+        {
+            return false;
+        }
+    }
+
+    return readReserves(reader, session, catalog) && (dword(&reader) == 0U) && !reader.failed;
+}
+
+bool readPreset(Reader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+{
+    constexpr unsigned trainingSave = match_flag::tutorial | match_flag::tacticalSave;
+    constexpr int trainingDifficulty = 50;
+    constexpr int trainingRegion = 39;
+    const bool opening = session.flags == (match_flag::opening | match_flag::tacticalSave);
+
+    if (opening ? ((session.budget != 0) || (session.difficulty != slot_rules::campaignDifficulty))
+                : ((session.flags != trainingSave) || (session.difficulty != trainingDifficulty)))
+    {
+        return false;
+    }
+
+    if ((session.side != faction_id::imperial) || !readRegions(&reader, session.regions, &rng, &catalog))
+    {
+        return false;
+    }
+
+    session.region_count = map_limits::regionCount;
+    session.enemy_region = opening ? 0 : trainingRegion;
+    const Region & region = *battleRegion(&session);
+    const std::string_view map = opening ? "mpp\\INTRO1.MPP" : "mpp\\B_ARID1.MPP";
+
+    if ((scenario != region.scenario) || (region.map.data() != map.substr(4)) ||
+        (savedPath(session.saved_session).data() != map))
+    {
+        return false;
+    }
+
+    session.scenario = static_cast<int>(scenario);
+    return readPresetRegiment(reader, session, catalog, opening);
+}
+
+} // namespace
+
+void writeSessionBody(Writer & writer, const Session & session)
+{
+    if ((session.flags & match_flag::quickBattle) != 0)
+    {
+        writeQuickRosters(writer, session);
+        return;
+    }
+
+    put32(&writer, session.difficulty);
+    writeCampaignRegions(writer, session);
+
+    if (!writer.failed)
+    {
+        writeCampaignForces(writer, session);
+    }
+}
+
+std::optional<Destination>
+readSessionBody(Reader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+{
+    session.restored = true;
+    // Even Quick Battle initializes reserves, despite having no list payload or difficulty field.
+    session.reserves.initialized = true;
+    session.reserve_detachments.initialized = true;
+
+    if ((session.flags & match_flag::quickBattle) != 0)
+    {
+        if (!readSkirmish(reader, session, catalog, scenario))
+        {
+            return std::nullopt;
+        }
+
+        return Destination::Battle;
+    }
+
+    session.difficulty = binary::signedDword(&reader);
+    constexpr unsigned regionalFlags = slot_rules::reinforcedFlag | match_flag::tacticalSave;
+
+    if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenseSave) &&
+        (session.flags != slot_rules::reinforcedDefenseSave))
+    {
+        if (!readPreset(reader, session, rng, catalog, scenario))
+        {
+            return std::nullopt;
+        }
+
+        return Destination::Battle;
+    }
+
+    CampaignLoad load{};
+
+    if (!readCampaignStage(session, scenario, load) || !readCampaignRegions(reader, session, rng, catalog, load) ||
+        !readCampaignForces(reader, session, catalog, load) || (!load.tactical && (reader.left != 0U)))
+    {
+        return std::nullopt;
+    }
+
+    return load.tactical ? Destination::Battle : Destination::StrategicMap;
+}
+
+} // namespace save_io

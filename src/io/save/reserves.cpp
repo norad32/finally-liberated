@@ -1,8 +1,12 @@
 #include "io/save/reserves.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
+#include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
+#include "io/save/roster_company.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
@@ -102,13 +106,6 @@ bool readLooseDetachments(Reader & reader, DetachmentList & loose, const Catalog
 
 } // namespace
 
-void storeTransferredCompany(ReserveList & list, std::span<const uint8_t> packed, uint8_t region)
-{
-    auto & company = appendCompany(list, packed);
-    // The transfer lock belongs to the company header, not its last child.
-    company.bytes.at(company.header + homeOffset) = region;
-}
-
 void writeReserves(Writer & writer, const MatchState & match)
 {
     const auto & companies = match.reserves.records;
@@ -145,3 +142,32 @@ bool readReserves(Reader & reader, MatchState & match, const Catalog & catalog)
 }
 
 } // namespace save_io
+
+bool reserve::storeCompany(Session & session, int slot)
+{
+    if (session.reserves.records.size() >= game_limits::reserveEntries)
+    {
+        return false;
+    }
+
+    namespace reg = regiment_field;
+    constexpr size_t capacity = (2 * record_size::titleBytes) + reg::companyBytes + (4 * reg::detachmentBytes);
+    save_io::Writer writer{capacity};
+    auto & force = session.forces.at(session.force_index);
+    force.cards = session.local;
+    force.company = session.detachmentCompany.front();
+    force.slots = session.localDetachmentSlot;
+    const save_io::RosterSource source{.roster = session.roster.front(), .force = &force};
+    save_io::writeRosterCompanies(writer, session, source, binary::bit(slot));
+
+    if (writer.failed)
+    {
+        return false;
+    }
+
+    const File packed = writer.contents();
+    auto & company = save_io::appendCompany(session.reserves, packed.contents());
+    // The transfer lock belongs to the company header, not its last child.
+    company.bytes.at(company.header + save_io::homeOffset) = session.roster.front().region;
+    return true;
+}

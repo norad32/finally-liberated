@@ -3,6 +3,7 @@
 #include "fl/battle/limits.hpp"
 #include <array>
 
+struct Catalog;
 struct Game;
 struct Position;
 struct Random;
@@ -11,6 +12,7 @@ struct Session;
 struct Unit;
 
 // Initial deployment and save restoration use the same unit setup and formation rules.
+bool trainingCards(Session * session, const Catalog * catalog);
 void makeSquad(Unit * unit, Random * rng);
 void equipUnit(Unit * unit, Random * rng);
 int unitFrame(const Unit * unit);

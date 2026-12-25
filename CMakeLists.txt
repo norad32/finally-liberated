@@ -90,6 +90,7 @@ add_library(fl_game STATIC
     src/io/structures.cpp
     src/io/save.cpp
     src/io/save/aircraft_pose.cpp
+    src/io/save/battle.cpp
     src/io/save/battle_detachment.cpp
     src/io/save/battle_header.cpp
     src/io/save/battle_player.cpp
@@ -110,7 +111,9 @@ add_library(fl_game STATIC
     src/io/save/roster_company.cpp
     src/io/save/roster_detachment.cpp
     src/io/save/selection.cpp
+    src/io/save/session.cpp
     src/io/save/squad_pose.cpp
+    src/io/save/staging.cpp
     src/io/save/unit_header.cpp
 
     src/render/surface.cpp
