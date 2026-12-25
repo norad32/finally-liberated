@@ -5,6 +5,7 @@
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
+#include "io/save/battle_header.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
@@ -45,7 +46,6 @@ constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
 constexpr unsigned parkedMask = 0x202000U;
 constexpr unsigned variableSpeed = 0x1000U;
-constexpr int lastOffensiveStage = 8;
 constexpr int standingMode = 16;
 constexpr unsigned acted = 0x800000U;
 constexpr unsigned extensionMask = 0x1e00U;
@@ -59,13 +59,6 @@ constexpr int computerBudget = 3000;
 constexpr int defaultPoints = 1000;
 constexpr int defaultMap = 800;
 constexpr unsigned customRoster = 18U;
-constexpr int defenseStage = 10;
-constexpr int campaignRounds = 4096;
-constexpr int siegeRounds = 16;
-constexpr int openingRounds = 15;
-constexpr int trainingRounds = 11;
-constexpr int mapChoices = 8;
-constexpr unsigned reinforcedFlag = 16U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -768,27 +761,7 @@ void writePlayer(Writer * writer, const Session * session, int side)
 
 void writeBattle(Writer * writer, const Session * session)
 {
-    const std::array<int, 11> fields = {
-        {
-            session->owner,
-            session->battle->pending,
-            session->action_mode,
-            0,
-            static_cast<int>(weapon_bank::mask(session->battle->bank)),
-            session->round,
-            session->turn,
-            static_cast<int>(session->battle->fields),
-            session->enemy_region,
-            session->review,
-            session->zoom,
-        },
-    };
-
-    for (int i = 0; i < slot_rules::battleFields; i++)
-    {
-        put32(writer, fields.at(i));
-    }
-
+    save_io::writeBattleHeader(*writer, *session);
     structure_io::write(*writer, session->map);
     save_io::writeObjectives(*writer, *session, *battleRegion(session));
     put32(writer, 2);
@@ -1916,99 +1889,6 @@ bool readPlayer(Game * game, Reader * reader, int side)
     return !reader->failed;
 }
 
-/* Points, not elapsed turns, end combat. Allow long offensives but bound imported work:
-   shield repair can roll once per elapsed round per shield. The review is numbered
-   separately on return to side zero. */
-int combatRoundLimit(const Session * session, bool regionalAutosave)
-{
-    if ((session->force_count != 0) && ((session->flags & ~match_flag::tacticalSave) == 0) && (session->stage >= 1) &&
-        (session->stage <= slot_rules::defenseStage))
-    {
-        return slot_rules::campaignRounds;
-    }
-
-    if (regionalAutosave || ((session->force_count == 1) && (session->stage == 0U) &&
-                             ((session->flags == 4) || (session->enemy_region == board::fortress))))
-    {
-        return slot_rules::siegeRounds;
-    }
-
-    return (session->force_count != 0) || ((session->flags & match_flag::opening) != 0) ? slot_rules::openingRounds
-                                                                                        : slot_rules::trainingRounds;
-}
-
-bool checkBattleHeader(const Session * session, unsigned pending, unsigned fields, bool shared)
-{
-    if ((session->saved_bank >= 4) || (session->round < 1) || (static_cast<unsigned>(session->turn) > 1) ||
-        ((session->turn != session->owner) && (pending == 0U) && !session->hotseat) ||
-        (!shared && (session->turn == 0) && (session->round == 1) && (pending != 0U)) || (fields > 1))
-    {
-        return false;
-    }
-
-    // If the other player already passed, a shared round can restart on
-    // the outgoing viewer's side. The new round still shows a player card.
-    const bool sameViewer = shared && (session->round > 1) && (session->turn == 0) && (pending == field_action::handover);
-
-    return !session->hotseat || sameViewer || ((pending == field_action::idle) == (session->turn == session->owner));
-}
-
-bool checkBattleMap(Session * session, bool quick, int regionId)
-{
-    const bool march = (session->force_count == 1) && (session->stage == 0U) && ((session->flags & 16U) == 0);
-    const bool offensiveBattle = (session->flags == 4) && (session->stage >= 1) && (session->stage <= 8);
-
-    if (march || offensiveBattle)
-    {
-        /* Multiple campaign regions use the same MPP. The battle header
-           supplies the region index, independently of the regiment's home. */
-        if ((regionId < 1) || (regionId > board::fortress))
-        {
-            return false;
-        }
-
-        const Region * field = &session->regions.at(regionId);
-        const Region * home = &session->regions.at(session->roster.front().region);
-        int i = 0;
-
-        while ((i < slot_rules::mapChoices) && (home->neighbors.at(i) != regionId))
-        {
-            i++;
-        }
-
-        const auto stored = save_io::savedPath(session->saved_session);
-        const std::string_view path{stored.data()};
-
-        if ((i == slot_rules::mapChoices) || (field->enemy.detachmentCount == 0) ||
-            (offensiveBattle && (field->retained_count != 1)) || std::cmp_not_equal(field->scenario, session->scenario) ||
-            (path.size() < 4) || (path.substr(4) != field->map.data()))
-        {
-            return false;
-        }
-    }
-    else if (quick ? ((regionId < 1) || (regionId > board::fortress)) : regionId != session->enemy_region)
-    {
-        return false;
-    }
-
-    return true;
-}
-
-bool checkBattleReview(const Session * session, unsigned review)
-{
-    if ((review > 1) || ((review != 0U) && !session->hotseat && ((session->turn != session->owner) || (session->round < 2))))
-    {
-        return false;
-    }
-
-    if (session->round > combatRoundLimit(session, false) + static_cast<int>((session->force_count != 0) && (review != 0U)))
-    {
-        return false;
-    }
-
-    return true;
-}
-
 bool readBattleEntities(Game * game, Reader * reader, Session * session, unsigned pending, bool quick, Region * region)
 {
     if (!restoreStructures(reader, &session->map) || !save_io::readObjectives(*reader, *session, *region, quick))
@@ -2093,68 +1973,17 @@ bool checkBattleFields(Session * session, unsigned fields, unsigned pending)
 bool restoreBattle(Game * game, Reader * reader)
 {
     Session * session = &game->session;
-    const unsigned viewer = dword(reader);
+    const auto header = save_io::readBattleHeader(*reader, *session, game->shared_turn != 0);
 
-    if ((viewer > 1) ||
-        (!session->hotseat && (viewer != static_cast<unsigned int>((session->flags & match_flag::defense) != 0))))
+    if (!header)
     {
         return false;
     }
 
-    session->owner = static_cast<int>(viewer);
-    const unsigned pending = dword(reader);
-
-    if ((pending != field_action::idle) && (pending != field_action::withdraw) && (pending != field_action::handover) &&
-        (pending != field_action::turnEffects))
-    {
-        return false;
-    }
-
-    session->action_mode = binary::signedDword(reader);
-
-    if ((static_cast<unsigned>(session->action_mode) > 1) || (dword(reader) != 0U))
-    {
-        return false;
-    }
-
-    const unsigned mask = dword(reader);
-
-    while ((session->saved_bank < 4) && (mask != weapon_bank::mask(session->saved_bank)))
-    {
-        session->saved_bank++;
-    }
-
-    session->round = binary::signedDword(reader);
-    session->turn = binary::signedDword(reader);
-    const unsigned fields = dword(reader);
-
-    if (!checkBattleHeader(session, pending, fields, game->shared_turn != 0))
-    {
-        return false;
-    }
-
-    const bool quick = (session->flags & match_flag::quickBattle) != 0;
-    const int regionId = binary::signedDword(reader);
-
-    if (!checkBattleMap(session, quick, regionId))
-    {
-        return false;
-    }
-
-    session->enemy_region = regionId;
-    const unsigned review = dword(reader);
-
-    if (!checkBattleReview(session, review))
-    {
-        return false;
-    }
-
-    session->review = static_cast<int>(review);
-    session->zoom = binary::signedDword(reader);
+    const auto [pending, fields, quick] = *header;
     Region * region = quick ? &session->skirmish : &session->regions.at(session->enemy_region);
 
-    if (((session->zoom != board::fullZoom) && (session->zoom != 4)) ||
-        !loadMap(game->root, quick ? session->quick_map.data() : region->map.data(), &session->map))
+    if (!loadMap(game->root, quick ? session->quick_map.data() : region->map.data(), &session->map))
     {
         return false;
     }
@@ -3477,7 +3306,7 @@ bool checkTacticalSave(int slot, const Session * session, bool & regional)
 
     if (!session->battle || (session->battle->recorded_count != session->battle->fallen_count) || (session->round < 1) ||
         (session->round >
-         combatRoundLimit(session, regional && (slot == 0)) +
+         save_io::combatRoundLimit(*session, regional && (slot == 0)) +
              static_cast<int>((regional || ((session->flags & match_flag::opening) != 0)) && (session->review != 0))) ||
         (session->battle->shot_count != 0) ||
         ((session->battle->blast_count != 0) && ((session->review == 0) || (slot != 0))) ||
