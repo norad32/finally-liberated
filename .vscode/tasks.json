@@ -47,6 +47,55 @@
             "problemMatcher": []
         },
         {
+            "label": "Build executable: debug",
+            "type": "shell",
+            "command": "cmake --preset debug && cmake --build --preset debug --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: sanitized",
+            "type": "shell",
+            "command": "cmake --preset sanitized && cmake --build --preset sanitized --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: release",
+            "type": "shell",
+            "command": "cmake --preset release && cmake --build --preset release --target finally-liberated",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build executable: all",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Build executable: debug", "Build executable: sanitized", "Build executable: release"],
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build package: AppImage",
+            "type": "shell",
+            "command": "bash packaging/appimage.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build package: pacman",
+            "type": "shell",
+            "command": "bash packaging/arch.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build package: deb",
+            "type": "shell",
+            "command": "bash packaging/deb.sh",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
             "label": "Run tests: debug",
             "type": "shell",
             "dependsOn": "Build: debug",
