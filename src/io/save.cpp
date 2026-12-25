@@ -9,6 +9,7 @@
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/writer.hpp"
+#include "io/structures.hpp"
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -439,27 +440,6 @@ void writeSessionBody(Writer * writer, const Session * session)
     writeRegions(writer, session);
 }
 
-void writeStructures(Writer * writer, const Map * map)
-{
-    put16(writer, map->structures);
-
-    /* Prepending each structure on load reverses the list. */
-    for (int i = map->structures - 1; i >= 0; i--)
-    {
-        const Structure * o = &map->objects.at(i);
-        append(writer, o->name.data(), slot_rules::structureNameBytes);
-        put16(writer, o->x);
-        put16(writer, o->y);
-        put32(writer, o->cost);
-        put32(writer, o->ruin_cost);
-        put32(writer, o->damage);
-        put8(writer, o->flags);
-        put32(writer, o->collapse_set);
-        put32(writer, o->collapse_action);
-        put8(writer, o->resistance);
-    }
-}
-
 int mountedKey(const Unit * unit, int slot)
 {
     if (std::cmp_greater_equal(slot, unit->unitType->count))
@@ -810,7 +790,7 @@ void writeBattle(Writer * writer, const Session * session)
         put32(writer, fields.at(i));
     }
 
-    writeStructures(writer, &session->map);
+    structure_io::write(*writer, session->map);
     const Region * region = battleRegion(session);
     put32(writer, region->objective_count);
 
@@ -3861,13 +3841,10 @@ bool saveSlot(Game * game, int slot, const char * title)
 
         if (file.create(game->saves, number))
         {
-            /* The region slices cannot exceed their source. Include room
-
-               for the fixed tutorial roster and all tactical records. */
+            // Region slices cannot exceed their source. Include room for the tutorial roster and all tactical records.
             constexpr size_t fixedBudget = 32768;
-            constexpr size_t structureBudget = 34;
             constexpr size_t unitBudget = 152;
-            Writer writer{session->region_file.size + fixedBudget + (structureBudget * session->map.structures) +
+            Writer writer{session->region_file.size + fixedBudget + (structure_io::recordBytes * session->map.structures) +
                           (unitBudget * session->count)};
 
             writeSlot(game, title, slot, session, writer);

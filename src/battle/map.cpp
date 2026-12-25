@@ -2,6 +2,7 @@
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/text.hpp"
+#include "io/structures.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -19,8 +20,6 @@ constexpr int tilesPerSet = 128;
 constexpr int tileBytes = 2051;
 constexpr unsigned redGreen = 0x7fe0U;
 constexpr unsigned blue = 31U;
-constexpr int structureBytes = 34;
-constexpr int structureNameBytes = 8;
 constexpr int areaBytes = 35;
 constexpr int lastTerrain = 7;
 constexpr int keyBytes = 13;
@@ -92,40 +91,6 @@ bool tiles(Reader reader, TileSet * set, int slot)
     }
 
     return !reader.failed;
-}
-
-bool structures(Reader * reader, Map * map)
-{
-    map->structures = word(reader);
-
-    if (reader->failed || (static_cast<size_t>(map->structures) > reader->left / map_rules::structureBytes))
-    {
-        return false;
-    }
-
-    map->objects.allocate(map->structures);
-
-    if ((map->structures != 0) && !map->objects)
-    {
-        return false;
-    }
-
-    for (int i = 0; i < map->structures; i++)
-    {
-        Structure * structure = &map->objects.at(i);
-        memcpy(structure->name.data(), take(reader, map_rules::structureNameBytes), map_rules::structureNameBytes);
-        structure->x = binary::signedWord(reader);
-        structure->y = binary::signedWord(reader);
-        structure->cost = dword(reader);
-        structure->ruin_cost = dword(reader);
-        structure->damage = dword(reader);
-        structure->flags = byte(reader);
-        structure->collapse_set = dword(reader);
-        structure->collapse_action = dword(reader);
-        structure->resistance = byte(reader);
-    }
-
-    return !reader->failed;
 }
 
 bool areas(Reader * reader, Map * map)
@@ -519,7 +484,7 @@ bool restoreStructures(Reader * reader, Map * map)
 
     map->objects = {};
 
-    if (!structures(reader, map))
+    if (!structure_io::read(*reader, *map))
     {
         return false;
     }
@@ -689,7 +654,7 @@ bool readMapGrid(Reader & reader, Map * map, const char * root)
         }
     }
 
-    if (reader.failed || !structures(&reader, map) || !buildings(root, map) || !areas(&reader, map))
+    if (reader.failed || !structure_io::read(reader, *map) || !buildings(root, map) || !areas(&reader, map))
     {
         return false;
     }

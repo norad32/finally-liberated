@@ -4,7 +4,6 @@
 namespace slot_rules
 {
 
-inline constexpr int structureNameBytes = 8;
 inline constexpr int routeRuns = 8;
 inline constexpr int mountSlots = 6;
 inline constexpr int pageSlots = 10;
