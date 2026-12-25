@@ -1,0 +1,85 @@
+#include "fl/io/catalog.hpp"
+#include "fl/session.hpp"
+#include "support/roster_save.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <string_view>
+
+namespace
+{
+
+using std::literals::string_view_literals::operator""sv;
+
+struct RosterDetachmentSave : test_support::RosterSave
+{
+    const UnitType type{.key = 102};
+    const DetachmentCard card{.key = 0x1234, .experience = 2, .count = 3, .unitTypes = {&type, &type, &type}};
+
+    RosterDetachmentSave()
+    {
+        useCampaignForce();
+        force.cards.front() = &card;
+        force.slots.front() = 2;
+        force.roster.strength.front() = 2;
+        force.roster.live.front() = 0xa00000U;
+    }
+
+    [[nodiscard]] std::string savedCard() const
+    {
+        // Two empty company labels, or a single digit and an empty label.
+        const auto offset = session.flags == match_flag::quickBattle ? 4199 : 4198;
+        return savedRoster().substr(offset, 35);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_WriteSurvivorMaskHighByteFirst", "[io][save][roster]")
+{
+    CHECK(savedCard().substr(27, 3) == "\xa0\0\0"sv);
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_WriteRosterCardKeyLowByteFirst", "[io][save][roster]")
+{
+    CHECK(savedCard().substr(30, 2) == "\x34\x12"sv);
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepReducedStrengthInCampaignRoster", "[io][save][roster]")
+{
+    CHECK(savedCard().at(26) == 2);
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepRosterNameBytesAfterTerminator", "[io][save][roster]")
+{
+    force.roster.names.front().at(23) = 'Q';
+    CHECK(savedCard().at(25) == 'Q');
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_PreserveDetachmentStatusBytes", "[io][save][roster]")
+{
+    force.roster.status.front() = 1;
+    force.roster.understrength.front() = 2;
+    force.roster.tail.front() = 0xee;
+    CHECK(savedCard().ends_with("\x01\x02\xee"sv));
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_QuickBattle", "[io][save][roster]")
+{
+    session.flags = match_flag::quickBattle;
+    session.force_count = 0;
+    session.roster.front().mask = 1;
+    session.local.front() = &card;
+    session.localDetachmentSlot.front() = 1;
+    session.detachmentFlags.front().front() = 0x40U;
+    CHECK(savedCard().front() == 2);
+}
+
+TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseOneBasedRosterPositionForPresetSerial", "[io][save][roster]")
+{
+    useOpeningBattle();
+    session.force_count = 0;
+    session.companies.front() = 0;
+    session.local.at(2) = &card;
+    session.localDetachmentSlot.at(2) = 1;
+    CHECK(savedCard().at(1) == 3);
+}

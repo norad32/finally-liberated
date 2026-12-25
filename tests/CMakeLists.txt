@@ -30,15 +30,48 @@ add_game_tests(platform_tests fl_linux
     platform/linux/files_test.cpp
 )
 
-target_compile_definitions(platform_tests PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
-
 add_game_tests(game_tests fl_game
+    battle/flight_test.cpp
     battle/grid_test.cpp
+    battle/projectiles_test.cpp
     battle/weapons_test.cpp
     campaign/strategic_map_test.cpp
     io/catalog_test.cpp
     io/data_test.cpp
+    io/save_test.cpp
+    io/save/aircraft_pose_test.cpp
+    io/save/battle_test.cpp
+    io/save/battle_detachment_test.cpp
+    io/save/battle_header_test.cpp
+    io/save/battle_player_test.cpp
+    io/save/battle_unit_test.cpp
+    io/save/campaign_forces_test.cpp
+    io/save/campaign_regions_test.cpp
+    io/save/campaign_stage_test.cpp
+    io/save/company_header_test.cpp
+    io/save/detachment_header_test.cpp
+    io/save/equipment_test.cpp
+    io/save/fallen_test.cpp
+    io/save/fields_test.cpp
+    io/save/header_test.cpp
+    io/save/objectives_test.cpp
+    io/save/player_header_test.cpp
+    io/save/reserves_test.cpp
+    io/save/roster_test.cpp
+    io/save/roster_company_test.cpp
+    io/save/roster_detachment_test.cpp
+    io/save/selection_test.cpp
+    io/save/session_test.cpp
+    io/save/squad_pose_test.cpp
+    io/save/staging_test.cpp
+    io/save/unit_header_test.cpp
+    io/structures_test.cpp
     media/movie_test.cpp
     render/surface_test.cpp
     ui/deployment_test.cpp
 )
+
+foreach(target IN ITEMS platform_tests game_tests)
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(${target} PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
+endforeach()

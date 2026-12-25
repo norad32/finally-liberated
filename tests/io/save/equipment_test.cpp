@@ -1,0 +1,99 @@
+#include "fl/battle/unit.hpp"
+#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "support/battle_save.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+namespace
+{
+
+using std::literals::string_view_literals::operator""sv;
+
+struct EquipmentSave : test_support::BattleSave
+{
+    const Weapon gun{.key = 1070};
+    UnitType type{.key = 101, .weapons = {-2, 1070}, .flags = 0x70U, .count = 2, .weapon = {nullptr, &gun}};
+    const DetachmentCard card{.key = 123, .count = 1, .unitTypes = {&type}};
+    Unit & unit = game->session.units.front();
+
+    EquipmentSave()
+    {
+        auto & session = game->session;
+        session.companies.at(1) = 1;
+        session.opponent.front() = &card;
+        session.enemyDetachmentSlot.front() = 1;
+        session.count = 1;
+        unit.unitType = &type;
+        unit.side = 1;
+        unit.flags = unit_flag::shielded | unit_flag::titan;
+        unit.mounted = type.weapon;
+    }
+
+    [[nodiscard]] std::string savedEquipment() const
+    {
+        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        const auto data = read("0.dat");
+        // One detachment and one unit, followed by selection and empty field and casualty lists.
+        constexpr size_t equipmentStart = 6693 + 42 + 56;
+        constexpr size_t tailBytes = 24;
+        REQUIRE(data.size() >= equipmentStart + tailBytes);
+        return data.substr(equipmentStart, data.size() - equipmentStart - tailBytes);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielded", "[io][save][equipment]")
+{
+    type.flags = 0x60U;
+    unit.flags = unit_flag::shielded;
+    unit.capacity = 4;
+    unit.shields_down = 3;
+    unit.damage = 2;
+    CHECK(savedEquipment() == "\x04\x03\x02\0\0\0\0\0"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte", "[io][save][equipment]")
+{
+    unit.equipment_reserved = 41;
+    CHECK(savedEquipment().at(3) == '\x29');
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSeparate", "[io][save][equipment]")
+{
+    unit.disabled_slots = 0x4001;
+    unit.marked_slots = 0x8002;
+    CHECK(savedEquipment().substr(4, 4) == "\x01\x40\x02\x80"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_SignExtendTitanWeaponQuantities", "[io][save][equipment]")
+{
+    type.first.front() = -2;
+    unit.quantity.front() = -2;
+    CHECK(savedEquipment().substr(8, 4) == "\xfe\xff\xff\xff"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMountedWeaponKey", "[io][save][equipment]")
+{
+    CHECK(savedEquipment().substr(36, 4) == "\x2e\x04\0\0"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMinusOne_If_TitanMountIsEmpty", "[io][save][equipment]")
+{
+    CHECK(savedEquipment().substr(32, 4) == "\xff\xff\xff\xff"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteZero_If_MountIsBeyondDeclaredCount", "[io][save][equipment]")
+{
+    unit.mounted.at(2) = &gun;
+    CHECK(savedEquipment().substr(40, 4) == "\0\0\0\0"sv);
+}
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_StoreLastTitanSpritePageAsDword", "[io][save][equipment]")
+{
+    unit.pages.back() = 0x1234;
+    CHECK(savedEquipment().substr(92) == "\x34\x12\0\0"sv);
+}

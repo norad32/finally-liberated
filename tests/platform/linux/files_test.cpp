@@ -1,0 +1,76 @@
+#include "fl/platform/files.hpp"
+#include "support/private_directory.hpp"
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+using test_support::PrivateDirectory;
+
+TEST_CASE_METHOD(PrivateDirectory, "ReadAsset_Should_ResolveMixedCaseDosPaths", "[platform][files]")
+{
+    std::filesystem::create_directory(root / "DaT");
+    write("DaT/Units.BIN", "unit");
+
+    Asset asset;
+    REQUIRE(readAsset(root.c_str(), "DAT\\units.bin", &asset));
+    CHECK(std::string(asset.contents().begin(), asset.contents().end()) == "unit");
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "ProbeAsset_Should_RejectAmbiguousCaseVariants", "[platform][files]")
+{
+    write("Units.bin", "one");
+    write("UNITS.BIN", "two");
+
+    CHECK_FALSE(probeAsset(root.c_str(), "units.bin"));
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "ProbeAsset_Should_RejectSymbolicLinks", "[platform][files]")
+{
+    write("original", "data");
+    std::filesystem::create_symlink("original", root / "alias");
+
+    CHECK_FALSE(probeAsset(root.c_str(), "alias"));
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_IgnoreValuesOutsideOptionsSection", "[platform][profile]")
+{
+    write("epic.ini", "[Options]\r\nMusicVol=54\r\n[Other]\r\nMusicVol=0\r\n");
+
+    Options options{};
+    REQUIRE(readOptions((root / "epic.ini").c_str(), &options));
+    CHECK(options.music == 54);
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "WriteOptions_Should_PreserveUnrelatedSections", "[platform][profile]")
+{
+    constexpr std::string_view unrelated = "[Other]\n; keep this line\nMusicVol=9\n";
+    write("epic.ini", std::string{"[Options]\nMusicVol=54\n"} + std::string{unrelated});
+
+    const Options options{.music = 17};
+    REQUIRE(writeOptions((root / "epic.ini").c_str(), &options));
+    CHECK(read("epic.ini").ends_with(unrelated));
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplacePreviousSlotContents", "[platform][save]")
+{
+    write("1.dat", "previous");
+    SaveFile save;
+    REQUIRE(save.create(root.c_str(), 7));
+    std::array<uint8_t, 3> bytes{'n', 0, 'w'};
+
+    REQUIRE(save.commit(1, {.bytes = bytes.data(), .size = bytes.size()}));
+    CHECK(read("1.dat") == std::string("n\0w", 3));
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_PreservePreviousSlot_If_SaveIsEmpty", "[platform][save]")
+{
+    write("1.dat", "previous");
+    SaveFile save;
+    REQUIRE(save.create(root.c_str(), 7));
+
+    REQUIRE_FALSE(save.commit(1, {}));
+    CHECK(read("1.dat") == "previous");
+}
