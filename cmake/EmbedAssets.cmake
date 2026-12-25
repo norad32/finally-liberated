@@ -17,11 +17,11 @@ block()
     file(READ "${filter_file}" filter_bytes HEX)
     string(REGEX REPLACE "(..)(..)(..)(..)" "0x\\4\\3\\2\\1U,\n" filter_words "${filter_bytes}")
 
-    configure_file(inc/fl/music_filter.hpp.in generated/fl/music_filter.hpp @ONLY)
+    configure_file(cmake/templates/music_filter.hpp.in generated/fl/music_filter.hpp @ONLY)
 
     file(SIZE "${menu_file}" menu_size)
     file(READ "${menu_file}" menu_hex HEX)
     string(REGEX REPLACE "(..)" "0x\\1," menu_bytes "${menu_hex}")
 
-    configure_file(inc/fl/menu.hpp.in generated/fl/menu.hpp @ONLY)
+    configure_file(cmake/templates/menu.hpp.in generated/fl/menu.hpp @ONLY)
 endblock()

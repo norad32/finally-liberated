@@ -13,23 +13,32 @@ if(catch2_SOURCE_DIR)
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 endif()
 
-add_executable(game_tests
-    battle/grid_test.cpp
-    campaign/strategic_map_test.cpp
+include(Catch)
+
+function(add_game_tests target library)
+    add_executable(${target} ${ARGN})
+    target_link_libraries(${target} PRIVATE ${library} Catch2::Catch2WithMain)
+    catch_discover_tests(${target})
+endfunction()
+
+add_game_tests(core_tests fl_core
     core/runtime_test.cpp
+    core/text_test.cpp
+)
+
+add_game_tests(platform_tests fl_linux
+    platform/linux/files_test.cpp
+)
+
+target_compile_definitions(platform_tests PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
+
+add_game_tests(game_tests fl_game
+    battle/grid_test.cpp
+    battle/weapons_test.cpp
+    campaign/strategic_map_test.cpp
     io/catalog_test.cpp
     io/data_test.cpp
     media/movie_test.cpp
-    platform/linux/files_test.cpp
     render/surface_test.cpp
     ui/deployment_test.cpp
 )
-
-target_link_libraries(game_tests PRIVATE
-    fl_game
-    fl_linux
-    Catch2::Catch2WithMain
-)
-
-include(Catch)
-catch_discover_tests(game_tests)

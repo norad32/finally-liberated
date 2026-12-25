@@ -10,7 +10,7 @@ endif()
 project(finally-liberated VERSION "${fl_version}" LANGUAGES CXX)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.txt)
-configure_file(inc/fl/version.hpp.in generated/fl/version.hpp @ONLY)
+configure_file(cmake/templates/version.hpp.in generated/fl/version.hpp @ONLY)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"
    OR NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64"
@@ -125,7 +125,10 @@ add_library(fl_game STATIC
     src/ui/armory.cpp
 )
 
-target_include_directories(fl_game PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(fl_game PRIVATE
+    src
+    "${CMAKE_CURRENT_BINARY_DIR}/generated"
+)
 
 target_link_libraries(fl_game
     PUBLIC fl_core
