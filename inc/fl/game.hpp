@@ -9,7 +9,8 @@
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
 #include "fl/data.hpp"
-#include "fl/media/movie.hpp" // IWYU pragma: export
+#include "fl/io/save/fields.hpp" // IWYU pragma: export
+#include "fl/media/movie.hpp"    // IWYU pragma: export
 #include "fl/music.hpp"
 #include "fl/render/sprites.hpp" // IWYU pragma: export
 #include "fl/runtime.hpp"
@@ -322,8 +323,6 @@ void startVortex(Game & game, const Projectile & shot);
 void vortexDamage(Game & game, const Pulse & field);
 void markVortex(Map & map, Position center);
 [[nodiscard]] int armFields(Battle & battle, int turn, bool shared);
-[[nodiscard]] Asset saveFields(const Battle & battle);
-[[nodiscard]] bool loadFields(Game * game, Reader * reader, unsigned pending);
 
 } // namespace combat_effects
 

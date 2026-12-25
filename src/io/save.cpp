@@ -2,8 +2,11 @@
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
+#include "io/save/format.hpp"
+#include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -22,24 +25,12 @@ namespace slot_rules
 {
 
 constexpr int firstRegional = 0x2100;
-constexpr int structureNameBytes = 8;
-constexpr int routeRuns = 8;
-constexpr int mountSlots = 6;
-constexpr int pageSlots = 10;
 constexpr unsigned emptyDetachment = 0x40U;
-constexpr int formationWidth = 16;
-constexpr int playerFields = 12;
-constexpr int rosterPadding = 8;
-constexpr int companyPadding = 14;
-constexpr int battleFields = 11;
-constexpr int pulsePage = 988;
-constexpr int vortexPage = 984;
 constexpr int layerCount = 12;
 constexpr unsigned layerMask = 0xff00U;
 constexpr unsigned channelMask = 31U;
 constexpr unsigned driveMask = 0xc000U;
 constexpr unsigned invalidRouteFlags = 0x303200U;
-constexpr int lastHeading = 7;
 constexpr int titan = 7;
 constexpr int heavyVehicle = 6;
 constexpr int aircraft = 9;
@@ -58,7 +49,6 @@ constexpr unsigned spent = 0x80U;
 constexpr unsigned detachmentState = 0x200080U;
 constexpr unsigned parkedDetachment = 0x200000U;
 constexpr int factionSum = 3401;
-constexpr int headerFields = 8;
 constexpr int maxBudget = 8000;
 constexpr int minBudget = 500;
 constexpr int computerBudget = 3000;
@@ -66,9 +56,6 @@ constexpr int defaultPoints = 1000;
 constexpr int defaultMap = 800;
 constexpr unsigned customRoster = 18U;
 constexpr unsigned wreckVariation = 0x1007U;
-constexpr int lastTerrain = 7;
-constexpr int maximumHeight = 15;
-constexpr int pulseWeapon = 1052;
 constexpr int defenseStage = 10;
 constexpr int campaignRounds = 4096;
 constexpr int siegeRounds = 16;
@@ -79,7 +66,6 @@ constexpr unsigned reinforcedFlag = 16U;
 constexpr int objectiveLimit = 16;
 constexpr unsigned withdrawMask = 0x90U;
 constexpr int withdrawState = 0x90;
-constexpr int selectionBytes = 8;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -106,7 +92,6 @@ constexpr int defenseSave = 0x44;
 constexpr int reinforcedDefenseSave = 0x54;
 constexpr int trainingSave = 132;
 constexpr int trainingDifficulty = 50;
-constexpr int sessionHeaderBytes = 16;
 constexpr int reinforcedSave = 20;
 constexpr int pathBytes = 24;
 constexpr int reinforcedDefense = 0x50;
@@ -123,6 +108,7 @@ namespace
 {
 
 namespace reg = regiment_field;
+using save_io::Writer;
 
 namespace save_format
 {
@@ -150,76 +136,6 @@ MapPath savedPath(Reader session)
     }
 
     return text::field<game_limits::campaignPathBytes>(std::span{session.p, session.left}.last(game_limits::campaignPathBytes));
-}
-
-struct Writer
-{
-    Asset storage;
-    std::span<uint8_t> remaining;
-    bool failed{};
-
-    explicit Writer(size_t capacity) noexcept :
-        storage{capacity}, remaining{storage.bytes, storage.size}, failed{storage.bytes == nullptr}
-    {
-    }
-
-    [[nodiscard]] File contents() const noexcept { return {.bytes = storage.bytes, .size = storage.size - remaining.size()}; }
-};
-
-void append(Writer * writer, const void * data, size_t n)
-{
-    if (writer->failed || (n == 0U))
-    {
-        return;
-    }
-
-    if (n > writer->remaining.size())
-    {
-        writer->failed = true;
-        return;
-    }
-
-    const auto field = writer->remaining.first(n);
-
-    if (data != nullptr)
-    {
-        memcpy(field.data(), data, n);
-    }
-    else
-    {
-        std::ranges::fill(field, 0);
-    }
-
-    writer->remaining = writer->remaining.subspan(n);
-}
-
-void put8(Writer * writer, uint8_t v)
-{
-    append(writer, &v, 1);
-}
-
-void put16(Writer * writer, uint16_t v)
-{
-    put8(writer, v);
-    put8(writer, v >> binary::byteBits);
-}
-
-void put32(Writer * writer, uint32_t v)
-{
-    put16(writer, v);
-    put16(writer, v >> binary::wordBits);
-}
-
-void section(Writer * writer, Reader reader)
-{
-    if (reader.failed)
-    {
-        writer->failed = true;
-    }
-    else
-    {
-        append(writer, reader.p, reader.left);
-    }
 }
 
 void writeImportedHeader(Writer * writer, const CampaignForce * force)
@@ -1048,63 +964,6 @@ void writeBattle(Writer * writer, const Session * session)
         put16(writer, item->frame);
     }
 }
-
-} // namespace
-
-Asset combat_effects::saveFields(const Battle & battle)
-{
-    constexpr size_t largestRecord = 230; // Pulsa adds radius and direction to the Vortex layout.
-    Writer output(sizeof(uint32_t) + (largestRecord * static_cast<size_t>(battle.pulse_count)));
-    auto * writer = &output;
-    put32(writer, battle.pulse_count);
-
-    for (const auto & field : std::span{battle.pulses}.first(battle.pulse_count))
-    {
-        const auto * p = &field;
-
-        if (p->phase < PulsePhase::Settling)
-        {
-            writer->failed = true;
-        }
-
-        put32(writer, p->vortex ? slot_rules::vortexPage : slot_rules::pulsePage);
-        put32(writer, p->owner);
-
-        for (int j = 0; std::cmp_less(j, game_limits::pulseCells); j++)
-        {
-            put32(writer, p->snapshot.terrain.at(j));
-        }
-
-        for (int j = 0; std::cmp_less(j, game_limits::pulseCells); j++)
-        {
-            put32(writer, p->snapshot.height.at(j));
-        }
-
-        put32(writer, static_cast<uint32_t>(p->marked));
-        put16(writer, p->center.x);
-        put16(writer, p->center.y);
-        put32(writer, p->state);
-
-        if (!p->vortex)
-        {
-            put32(writer, p->radius);
-            put32(writer, p->direction);
-        }
-
-        put16(writer, p->weapon->key);
-    }
-
-    if (output.failed)
-    {
-        return {};
-    }
-
-    output.storage.size = output.contents().size;
-    return std::move(output.storage);
-}
-
-namespace
-{
 
 bool readTitanEquipment(Unit * unit, Game * game, Reader * reader, const UnitType * unitType)
 {
@@ -2363,134 +2222,6 @@ bool readFallen(Session * session, Reader * reader)
     session->battle->recorded_count = session->battle->fallen_count = static_cast<int>(count);
     return !reader->failed;
 }
-
-bool readSnapshot(Reader * reader, FieldSnapshot & snapshot)
-{
-    for (auto & terrain : snapshot.terrain)
-    {
-        const unsigned value = dword(reader);
-
-        if (value > slot_rules::lastTerrain)
-        {
-            return false;
-        }
-
-        terrain = static_cast<uint8_t>(value);
-    }
-
-    for (auto & height : snapshot.height)
-    {
-        const unsigned value = dword(reader);
-
-        if (value > slot_rules::maximumHeight)
-        {
-            return false;
-        }
-
-        height = static_cast<uint8_t>(value);
-    }
-
-    return !reader->failed;
-}
-
-bool restoreField(Map & map, Pulse & field)
-{
-    // The initial pose on reload must not repeat the impact.
-    field.phase = PulsePhase::Settling;
-
-    if (field.vortex)
-    {
-        constexpr int vortexWeapon = 1069;
-
-        if ((static_cast<unsigned>(field.state) >= board::dieSides) || (field.weapon->key != vortexWeapon))
-        {
-            return false;
-        }
-
-        field.action = 1;
-        combat_effects::markVortex(map, field.center);
-        return true;
-    }
-
-    if ((static_cast<unsigned>(field.state) > 4) || (field.radius != 2) ||
-        (static_cast<unsigned>(field.direction) > slot_rules::lastHeading) || (field.weapon->key != slot_rules::pulseWeapon))
-    {
-        return false;
-    }
-
-    markPulseNeighbors(&map, field.center);
-    return true;
-}
-
-} // namespace
-
-bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
-{
-    Session * session = &game->session;
-    Battle * battle = session->battle.get();
-    const unsigned count = dword(reader);
-
-    if (count > battle->pulses.size())
-    {
-        return false;
-    }
-
-    bool incoming = false;
-
-    for (unsigned i = 0; i < count; i++)
-    {
-        Pulse * p = &battle->pulses.at(i);
-        *p = {};
-
-        const auto page = dword(reader);
-        p->vortex = page == slot_rules::vortexPage;
-
-        if (p->vortex ? (battle->vortexArt.front().front().count == 0)
-                      : ((page != slot_rules::pulsePage) || (battle->pulse_art.front().front().count == 0)))
-        {
-            return false;
-        }
-
-        p->owner = binary::signedDword(reader);
-
-        if (static_cast<unsigned>(p->owner) > 1)
-        {
-            return false;
-        }
-
-        incoming |= (game->shared_turn != 0) || (p->owner == session->turn);
-
-        if (!readSnapshot(reader, p->snapshot) || (dword(reader) != static_cast<unsigned>(!p->vortex)))
-        {
-            return false;
-        }
-
-        p->marked = !p->vortex;
-        p->center.x = word(reader);
-        p->center.y = static_cast<int16_t>(word(reader));
-        p->state = binary::signedDword(reader);
-
-        if (!p->vortex)
-        {
-            p->radius = binary::signedDword(reader);
-            p->direction = binary::signedDword(reader);
-        }
-
-        p->weapon = findWeapon(&game->catalog, word(reader));
-
-        if (reader->failed || (mapCell(&session->map, p->center.x, p->center.y) == nullptr) || (p->weapon == nullptr) ||
-            !restoreField(session->map, *p))
-        {
-            return false;
-        }
-    }
-
-    battle->pulse_count = static_cast<int>(count);
-    return !reader->failed && ((pending != field_action::turnEffects) || incoming);
-}
-
-namespace
-{
 
 /* Points, not elapsed turns, end combat. Allow long offensives but bound imported work:
    shield repair can roll once per elapsed round per shield. The review is numbered
