@@ -10,8 +10,7 @@ CompileFlags:
 
 ---
 If:
-  PathMatch: '(^|.*/)(test/testrunner|test/utilities|\.venv|thirdparty|apps|components|boot_hooks|test/submodules|platform|\.code-quality|build[^/]*)(/.*)?'
-  PathExclude: 'linux64-cpp/platform/.*'
+  PathMatch: 'build/.*'
 Diagnostics:
   Suppress:
     - '*'

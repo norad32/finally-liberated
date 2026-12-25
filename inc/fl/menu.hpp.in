@@ -1,0 +1,10 @@
+#pragma once
+#include <array>
+#include <cstdint>
+
+namespace art
+{
+
+inline constexpr std::array<uint8_t, @menu_size@> menuPng = {@menu_bytes@};
+
+} // namespace art

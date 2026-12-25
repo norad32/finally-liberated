@@ -1,0 +1,351 @@
+#include "fl/battle.hpp"
+#include "fl/data.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
+#include <span>
+#include <utility>
+
+const std::array<int, record_size::directions> step_x = {{0, 1, 2, 1, 0, -1, -2, -1}};
+const std::array<std::array<int, record_size::directions>, 2> step_y = {
+    {{-1, 0, 0, 1, 1, 1, 0, 0}, {-1, -1, 0, 0, 1, 0, 0, -1}},
+};
+
+namespace
+{
+
+constexpr int maxElevation = 7;
+constexpr unsigned fieldBit = 8U;
+constexpr unsigned secondaryMask = 31U;
+constexpr unsigned visibleBit = 128U;
+constexpr int maxWeight = std::numeric_limits<uint8_t>::max();
+
+struct Ray
+{
+    int x;
+    int y;
+    int up;
+    int down;
+    int both;
+    int rise;
+    int fall;
+    int error;
+};
+
+Ray startRay(int x, int y, int tx, int ty)
+{
+    const int rise = ((tx + 1) / 2) - ty - (((x + 1) / 2) - y);
+    const int fall = (tx / 2) + ty - ((x / 2) + y);
+    const int up = rise < 0 ? 5 : 1;
+    const int down = fall < 0 ? 7 : 3;
+    const int both = (up == 1) && (down == 7) ? 0 : (up + down) / 2;
+    return Ray{
+        .x = x,
+        .y = y,
+        .up = up,
+        .down = down,
+        .both = both,
+        .rise = abs(rise),
+        .fall = abs(fall),
+        .error = abs(rise) - abs(fall),
+    };
+}
+
+void advance(Ray * r)
+{
+    const int error = r->error;
+    int dir = r->both;
+
+    if (error != 0)
+    {
+        dir = error > 0 ? r->up : r->down;
+    }
+
+    if (error <= 0)
+    {
+        r->error += 2 * r->rise;
+    }
+
+    if (error >= 0)
+    {
+        r->error -= 2 * r->fall;
+    }
+
+    r->y += step_y.at(binary::parity(r->x)).at(dir);
+    r->x += step_x.at(dir);
+}
+
+int groundHeight(const Cell * cell)
+{
+    return binary::masked(cell->flags >> 4U, maxElevation);
+}
+
+/* Interpolate height at the near edge of the cell. Visibility counts a tied crossing once;
+   fields count both axes. */
+int heightAt(int from, int to, int step, int span)
+{
+    const int delta = ((abs(to - from) * ((2 * step) - 1)) + span) / (2 * span);
+    return from + (from > to ? -delta : delta);
+}
+
+} // namespace
+
+bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
+{
+    /* Canonical direction makes reciprocal shots agree on height ties. */
+    if ((x > tx) || ((x == tx) && (y > ty)))
+    {
+        std::swap(x, tx);
+        std::swap(y, ty);
+        std::swap(z, tz);
+    }
+
+    const Cell * from = mapCell(map, x, y);
+    const Cell * cell = mapCell(map, tx, ty);
+
+    if ((from == nullptr) || (cell == nullptr))
+    {
+        return false;
+    }
+
+    if (from == cell)
+    {
+        return true;
+    }
+
+    z += groundHeight(from);
+    tz += groundHeight(cell);
+    Ray r = startRay(x, y, tx, ty);
+    int span = 0;
+
+    if (z != tz)
+    {
+        Ray count = r;
+
+        while ((count.x != tx) || (count.y != ty))
+        {
+            advance(&count);
+            span++;
+        }
+    }
+
+    for (int step = 1;; step++)
+    {
+        advance(&r);
+
+        if ((r.x == tx) && (r.y == ty))
+        {
+            return true;
+        }
+
+        const Cell * c = mapCell(map, r.x, r.y);
+        const int height = (span != 0) ? heightAt(z, tz, step, span) : z;
+
+        if ((c == nullptr) || (groundHeight(c) + (c->feature >> 4U) > height))
+        {
+            return false;
+        }
+    }
+}
+
+bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int * hitY, bool field)
+{
+    const Cell * from = mapCell(map, x, y);
+    const Cell * cell = mapCell(map, tx, ty);
+
+    if ((from == nullptr) || (cell == nullptr))
+    {
+        return false;
+    }
+
+    Ray r = startRay(x, y, tx, ty);
+
+    if (from == cell)
+    {
+        if (binary::masked(from->feature, fieldBit) == 0)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        const int span = r.rise + r.fall;
+
+        for (int step = 1;; step++)
+        {
+            advance(&r);
+            const Cell * c = mapCell(map, r.x, r.y);
+            const int height = heightAt(groundHeight(from), groundHeight(cell), step, span);
+
+            if ((c == nullptr) || (groundHeight(c) + (c->feature >> 4U) > height))
+            {
+                return false;
+            }
+
+            if ((field ? binary::masked(c->feature, fieldBit) : binary::masked(c->secondary, secondaryMask)) != 0)
+            {
+                break;
+            }
+
+            if (c == cell)
+            {
+                return false;
+            }
+        }
+    }
+
+    *hitX = r.x;
+    *hitY = r.y;
+    return true;
+}
+
+namespace
+{
+
+std::span<uint8_t> sightPlane(const Map & map, uint8_t * seen)
+{
+    return {seen, static_cast<size_t>(map.width) * map.height};
+}
+
+void markVisible(const Map & map, uint8_t * seen, const Ray & ray, int weight)
+{
+    const int index = (ray.x * map.height) + ray.y + map_limits::rowBias;
+    auto & value = sightPlane(map, seen).subspan(index).front();
+
+    if (binary::masked(value, visibleBit) == 0)
+    {
+        // The original tests bit seven before truncation, even if the
+        // sum also carries into the next byte.
+        const unsigned sum = value + static_cast<unsigned>(weight);
+        value = static_cast<uint8_t>(((sum & visibleBit) != 0U) ? maxWeight : sum | visibleBit);
+    }
+}
+
+struct Shadow
+{
+    int height{};
+    int interval{};
+    int change{};
+    int elapsed{};
+
+    bool isAboveTerrain()
+    {
+        if ((interval == 0) || (++elapsed < interval))
+        {
+            return false;
+        }
+
+        height += change;
+        elapsed = 0;
+
+        if (height == 0)
+        {
+            interval = 0;
+        }
+
+        return height > maxElevation;
+    }
+
+    void project(int top, int origin, int distance)
+    {
+        if (top > height)
+        {
+            height = top;
+            elapsed = 0;
+            interval = top == origin ? 0 : distance / abs(top - origin);
+            change = top < origin ? -1 : 1;
+        }
+    }
+};
+
+} // namespace
+
+/* The shadow slope changes only at a newly exposed obstruction. */
+bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * seen)
+{
+    const Cell * start = mapCell(map, x, y);
+
+    if (start == nullptr)
+    {
+        return false;
+    }
+
+    tx = std::clamp(tx, 0, map->width - 1);
+    ty = std::clamp(ty, -map_limits::rowBias, map->height - map_limits::rowBias - 1);
+    Ray r = startRay(x, y, tx, ty);
+    const int origin = groundHeight(start);
+    int ground = origin;
+    Shadow shadow;
+
+    for (int distance = 1;; distance++)
+    {
+        if (skip != 0)
+        {
+            skip--;
+        }
+        else if (shadow.height <= ground)
+        {
+            markVisible(*map, seen, r, weight);
+        }
+
+        if ((r.x == tx) && (r.y == ty))
+        {
+            return true;
+        }
+
+        advance(&r);
+        const Cell * cell = mapCell(map, r.x, r.y);
+
+        if (cell == nullptr)
+        {
+            return false;
+        }
+
+        if (shadow.isAboveTerrain())
+        {
+            return true;
+        }
+
+        ground = groundHeight(cell);
+        shadow.project(ground + (cell->feature >> 4U), origin, distance);
+    }
+}
+
+int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * seen)
+{
+    for (auto & cell : sightPlane(*map, seen))
+    {
+        cell &= visibleBit - 1U;
+    }
+
+    if ((radius < 0) || (radius > maxWeight) || (minimum < 0) || (minimum > maxWeight))
+    {
+        return 0;
+    }
+
+    int row = y - radius;
+    int span = 0;
+
+    // Even a zero radius visits the apex twice and both flanks.
+    for (int i = 0; i < std::max(1, radius); i++)
+    {
+        sightRay(map, x, y, x + span, row, 0, minimum, seen);
+        sightRay(map, x, y, x - span, row, 0, minimum, seen);
+        span += 2;
+        row++;
+    }
+
+    while (span != 0)
+    {
+        sightRay(map, x, y, x + span, row, 0, minimum, seen);
+        sightRay(map, x, y, x - span, row, 0, minimum, seen);
+        row++;
+        span -= 2;
+    }
+
+    sightRay(map, x, y, x, row, 0, minimum, seen);
+    return 4 * (radius - minimum) * (radius + minimum + 1);
+}
