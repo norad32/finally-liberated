@@ -8,6 +8,7 @@
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
+#include "io/save/objectives.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <algorithm>
@@ -64,7 +65,6 @@ constexpr int openingRounds = 15;
 constexpr int trainingRounds = 11;
 constexpr int mapChoices = 8;
 constexpr unsigned reinforcedFlag = 16U;
-constexpr int objectiveLimit = 16;
 constexpr unsigned withdrawMask = 0x90U;
 constexpr int withdrawState = 0x90;
 constexpr int fieldUnit = 3120;
@@ -791,17 +791,7 @@ void writeBattle(Writer * writer, const Session * session)
     }
 
     structure_io::write(*writer, session->map);
-    const Region * region = battleRegion(session);
-    put32(writer, region->objective_count);
-
-    for (int i = static_cast<int>(region->objective_count) - 1; i >= 0; i--)
-    {
-        put32(writer, 0);
-        put32(writer, region->objectives.at(i).front());
-        put32(writer, region->objectives.at(i).at(1));
-        put32(writer, session->objective_owner.at(i));
-    }
-
+    save_io::writeObjectives(*writer, *session, *battleRegion(session));
     put32(writer, 2);
     writePlayer(writer, session, 0);
     writePlayer(writer, session, 1);
@@ -2025,50 +2015,9 @@ bool checkBattleReview(const Session * session, unsigned review)
 
 bool readBattleEntities(Game * game, Reader * reader, Session * session, unsigned pending, bool quick, Region * region)
 {
-    if (!restoreStructures(reader, &session->map))
+    if (!restoreStructures(reader, &session->map) || !save_io::readObjectives(*reader, *session, *region, quick))
     {
         return false;
-    }
-
-    const unsigned objectives = dword(reader);
-
-    if (quick)
-    {
-        if (objectives > slot_rules::objectiveLimit)
-        {
-            return false;
-        }
-
-        region->objective_count = objectives;
-    }
-    else if (objectives != region->objective_count)
-    {
-        return false;
-    }
-
-    /* Each loaded objective is prepended to the active list. The strategic
-       pair order remains in the separate saved region suffix. */
-    for (unsigned i = 0; i < region->objective_count; i++)
-    {
-        if (dword(reader) != 0U)
-        {
-            return false;
-        }
-
-        const unsigned x = dword(reader);
-        const unsigned y = dword(reader);
-        const unsigned owner = dword(reader);
-
-        if (std::cmp_greater_equal(x, session->map.width) ||
-            std::cmp_greater_equal(y, session->map.height - map_limits::rowBias) ||
-            ((owner != UINT32_MAX) && ((!quick && (session->turn == 0) && (session->round == 1)) || (owner > 1))))
-        {
-            return false;
-        }
-
-        session->objective_owner.at(i) = owner == UINT32_MAX ? -1 : static_cast<int>(owner);
-        region->objectives.at(i).front() = x;
-        region->objectives.at(i).at(1) = y;
     }
 
     if ((dword(reader) != 2) || !readPlayer(game, reader, 0) || !readPlayer(game, reader, 1) || (session->count == 0) ||

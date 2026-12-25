@@ -92,6 +92,7 @@ add_library(fl_game STATIC
     src/io/save/fallen.cpp
     src/io/save/fields.cpp
     src/io/save/header.cpp
+    src/io/save/objectives.cpp
 
     src/render/surface.cpp
     src/render/terrain.cpp
