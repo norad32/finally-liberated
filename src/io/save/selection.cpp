@@ -1,0 +1,160 @@
+#include "io/save/selection.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/session.hpp"
+#include "io/save/writer.hpp"
+#include <cstdint>
+#include <utility>
+
+namespace save_io
+{
+
+namespace
+{
+
+bool validWithdrawal(const MatchState & match)
+{
+    constexpr unsigned withdrawMask = 0x90U;
+    bool ready = false;
+
+    for (int i = 0; i < match.count; i++)
+    {
+        const Unit & unit = match.units.at(i);
+
+        if ((unit.flags & withdrawMask) != withdrawMask)
+        {
+            continue;
+        }
+
+        if ((unit.side != match.turn) || (unit.movement != 0) || (unit.snapFireShots != 0) || (unit.uses != 0))
+        {
+            return false;
+        }
+
+        ready = true;
+    }
+
+    return ready;
+}
+
+bool validSelectionSide(const MatchState & match, unsigned pending, int side)
+{
+    // The computer's outgoing selection can survive into the last zero-point
+    // handover. Reviews also allow skipped turns.
+    const bool handover = pending == field_action::handover;
+    const bool terminal = (match.review != 0) || ((match.force_count != 0) && (match.turn != match.owner) &&
+                                                  (((match.turn != 0) ? match.enemy_points : match.points) == 0));
+
+    if (handover && terminal)
+    {
+        return true;
+    }
+
+    return side == (!match.hotseat && handover ? static_cast<int>(match.turn == 0) : match.owner);
+}
+
+} // namespace
+
+void writeSelection(Writer & writer, const MatchState & match)
+{
+    // The file uses one-based unit IDs, not positions in the compacted unit array.
+    const Battle & battle = *match.battle;
+    put32(&writer, battle.no_selection ? 0 : std::to_underlying(match.units.at(match.selected).id) + 1);
+    put32(&writer, 0); // No secondary actor while orders are idle.
+    put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
+    const int prior = battle.priorSelection;
+    put32(&writer, prior < 0 ? 0 : std::to_underlying(match.units.at(prior).id) + 1);
+}
+
+SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pending)
+{
+    const unsigned selected = dword(&reader);
+
+    if ((pending == field_action::withdraw) && (!validWithdrawal(match) || (selected != 0U)))
+    {
+        return SelectionStatus::Invalid;
+    }
+
+    if (selected == 0U)
+    {
+        return SelectionStatus::Empty;
+    }
+
+    for (int i = 0; i < match.count; i++)
+    {
+        const Unit & unit = match.units.at(i);
+
+        if (unit.id != UnitId{selected - 1})
+        {
+            continue;
+        }
+
+        if (unit.transportId || !validSelectionSide(match, pending, unit.side))
+        {
+            return SelectionStatus::Invalid;
+        }
+
+        match.selected = i;
+        return SelectionStatus::Selected;
+    }
+
+    return SelectionStatus::Invalid;
+}
+
+bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
+{
+    const unsigned secondary = dword(&reader);
+    const unsigned used = dword(&reader);
+    const unsigned prior = dword(&reader);
+
+    if (reader.failed || (secondary != 0U) || (used > 1U) || ((prior != 0U) && (used == 0U)))
+    {
+        return false;
+    }
+
+    auto & battle = *match.battle;
+    battle.strikeUsed = used != 0U;
+
+    if ((match.flags & match_flag::quickBattle) == 0)
+    {
+        return !battle.strikeUsed;
+    }
+
+    bool hasAircraft = false;
+
+    for (int i = 0; i < match.count; i++)
+    {
+        const Unit & unit = match.units.at(i);
+
+        if (((unit.flags & unit_flag::aircraft) == 0U) || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U))
+        {
+            if ((prior != 0U) && (unit.id == UnitId{prior - 1}) && (unit.side == match.owner) && !unit.transportId)
+            {
+                battle.priorSelection = i;
+            }
+
+            continue;
+        }
+
+        hasAircraft |= unit.side == match.owner;
+
+        if ((unit.flags & unit_flag::destroyed) != 0U)
+        {
+            continue;
+        }
+
+        if ((selection != SelectionStatus::Selected) || (i != match.selected) || (unit.side != match.owner) || (prior == 0U))
+        {
+            return false;
+        }
+
+        battle.sortie = &match.units.at(i);
+    }
+
+    return (!battle.strikeUsed || hasAircraft) && ((prior != 0U) == (battle.priorSelection >= 0)) &&
+           ((prior != 0U) == (battle.sortie != nullptr));
+}
+
+} // namespace save_io

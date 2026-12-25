@@ -9,6 +9,7 @@
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/objectives.hpp"
+#include "io/save/selection.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <algorithm>
@@ -65,8 +66,6 @@ constexpr int openingRounds = 15;
 constexpr int trainingRounds = 11;
 constexpr int mapChoices = 8;
 constexpr unsigned reinforcedFlag = 16U;
-constexpr unsigned withdrawMask = 0x90U;
-constexpr int withdrawState = 0x90;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
 constexpr int firstSkirmish = 0x1000;
@@ -795,11 +794,8 @@ void writeBattle(Writer * writer, const Session * session)
     put32(writer, 2);
     writePlayer(writer, session, 0);
     writePlayer(writer, session, 1);
-    put32(writer, session->battle->no_selection ? 0 : std::to_underlying(session->units.at(session->selected).id) + 1);
-    put32(writer, 0); // No secondary actor while orders are idle.
-    put32(writer, static_cast<uint32_t>(session->battle->strikeUsed));
-    const int prior = session->battle->priorSelection;
-    put32(writer, prior < 0 ? 0 : std::to_underlying(session->units.at(prior).id) + 1);
+    save_io::writeSelection(*writer, *session);
+
     if (session->battle->pulse_count == 0)
     {
         put32(writer, 0);
@@ -2044,124 +2040,6 @@ bool readBattleEntities(Game * game, Reader * reader, Session * session, unsigne
     return true;
 }
 
-bool restorePending(Session * session, unsigned pending, unsigned selected)
-{
-    if (pending == field_action::withdraw)
-    {
-        bool ready = false;
-
-        for (int i = 0; i < session->count; i++)
-        {
-            const Unit * unit = &session->units.at(i);
-
-            if ((unit->flags & slot_rules::withdrawMask) != slot_rules::withdrawState)
-            {
-                continue;
-            }
-
-            if ((unit->side != session->turn) || (unit->movement != 0) || (unit->snapFireShots != 0) || (unit->uses != 0))
-            {
-                return false;
-            }
-
-            ready = true;
-        }
-
-        if (!ready || (selected != 0U))
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-bool restoreSelection(Session * session, unsigned pending, unsigned review, unsigned selected)
-{
-    if (selected != 0U)
-    {
-        int i = 0;
-
-        while ((i < session->count) && (session->units.at(i).id != UnitId{selected - 1}))
-        {
-            i++;
-        }
-
-        /* Restoring an outgoing computer selection and ending the human
-           turn without selecting a unit can carry it into the computer's
-           final zero-point handover. Reviews also allow skipped turns. */
-        const bool terminal = (review != 0U) || ((session->force_count != 0) && (session->turn != session->owner) &&
-                                                 (((session->turn != 0) ? session->enemy_points : session->points) == 0));
-
-        if ((i == session->count) || session->units.at(i).transportId ||
-            ((!terminal || (pending != field_action::handover)) &&
-             (session->units.at(i).side != (!session->hotseat && (pending == field_action::handover)
-                                                ? static_cast<int>(session->turn == 0)
-                                                : session->owner))))
-        {
-            return false;
-        }
-
-        session->selected = i;
-    }
-
-    return true;
-}
-
-bool restoreStrike(Reader & reader, Session & session, unsigned selected)
-{
-    const unsigned secondary = dword(&reader);
-    const unsigned used = dword(&reader);
-    const unsigned prior = dword(&reader);
-
-    if (reader.failed || (secondary != 0U) || (used > 1U) || ((prior != 0U) && (used == 0U)))
-    {
-        return false;
-    }
-
-    auto & battle = *session.battle;
-    battle.strikeUsed = used != 0U;
-
-    if ((session.flags & match_flag::quickBattle) == 0)
-    {
-        return !battle.strikeUsed;
-    }
-
-    bool hasAircraft = false;
-
-    for (int i = 0; i < session.count; i++)
-    {
-        const Unit & unit = session.units.at(i);
-
-        if (((unit.flags & unit_flag::aircraft) == 0U) || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U))
-        {
-            if ((prior != 0U) && (unit.id == UnitId{prior - 1}) && (unit.side == session.owner) && !unit.transportId)
-            {
-                battle.priorSelection = i;
-            }
-
-            continue;
-        }
-
-        hasAircraft |= unit.side == session.owner;
-
-        if ((unit.flags & unit_flag::destroyed) != 0U)
-        {
-            continue;
-        }
-
-        if ((selected == 0U) || (i != session.selected) || (unit.side != session.owner) || (prior == 0U))
-        {
-            return false;
-        }
-
-        battle.sortie = &session.units.at(i);
-    }
-
-    return (!battle.strikeUsed || hasAircraft) && ((prior != 0U) == (battle.priorSelection >= 0)) &&
-           ((prior != 0U) == (battle.sortie != nullptr));
-}
-
 bool prepareRestoredUnits(Game * game, const Reader * reader, Session * session)
 {
     if (reader->failed || (reader->left < slot_rules::selectionBytes))
@@ -2291,19 +2169,14 @@ bool restoreBattle(Game * game, Reader * reader)
         return false;
     }
 
-    const unsigned selected = dword(reader);
+    const auto selection = save_io::readSelection(*reader, *session, pending);
 
-    if (!restorePending(session, pending, selected))
+    if (selection == save_io::SelectionStatus::Invalid)
     {
         return false;
     }
 
-    if (!restoreSelection(session, pending, review, selected))
-    {
-        return false;
-    }
-
-    if (!trainingResources(game) || !prepareBattle(game) || !restoreStrike(*reader, *session, selected) ||
+    if (!trainingResources(game) || !prepareBattle(game) || !save_io::readStrike(*reader, *session, selection) ||
         !prepareRestoredUnits(game, reader, session) || !combat_effects::loadFields(game, reader, pending) ||
         !save_io::readFallen(session, reader))
     {
@@ -2311,7 +2184,7 @@ bool restoreBattle(Game * game, Reader * reader)
     }
 
     /* A null saved pointer is distinct from the first unit of side zero. */
-    session->battle->no_selection = (selected == 0U);
+    session->battle->no_selection = selection == save_io::SelectionStatus::Empty;
 
     /* Recompute the field flag on entry. The saved flag describes the previous setup, even if
        its last Dragster has since been destroyed. Never animate an attachment for a wreck. */
@@ -3534,6 +3407,7 @@ bool loadSlot(Game * game, int slot)
     game->session = std::move(next->session);
     game->shared_turn = next->shared_turn;
 
+    // The staged sortie pointed into the old unit array before the session move.
     if (game->session.battle && (game->session.battle->priorSelection >= 0))
     {
         game->session.battle->sortie = &game->session.units.at(game->session.selected);
