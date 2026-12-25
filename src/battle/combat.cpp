@@ -1,3 +1,5 @@
+#include "battle/flight.hpp"
+#include "battle/impact.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -69,7 +71,6 @@ constexpr int slopeHeight = 8;
 constexpr int altitudeScale = 64;
 constexpr int viewColumns = 120;
 constexpr int viewRows = 112;
-constexpr int missedBeam = 899;
 constexpr int missileRise = 24;
 constexpr int vortexDelayMs = 80;
 constexpr int barragePauseMs = 10000;
@@ -97,8 +98,6 @@ constexpr int pauseMs = 750;
 constexpr unsigned acted = 0x800000U;
 constexpr unsigned specialClass = 0x80000000U;
 constexpr unsigned unavailable = 0x300010U;
-constexpr int burstSlots = 32;
-constexpr int flashOffset = 10;
 constexpr int infantryKind = 0x30;
 constexpr int smokeCycles = 20;
 constexpr int defeatScore = 10;
@@ -123,10 +122,6 @@ constexpr int redirectDelayMs = 100;
 constexpr int redirectSpread = 11;
 constexpr int impactTries = 7;
 constexpr int shortSpan = 40;
-constexpr int smokeLimit = 64;
-constexpr int effectFrames = 5;
-constexpr int lastSmokeFrame = 11;
-constexpr int impactDelayMs = 200;
 constexpr int penetrationFactor = 15;
 constexpr int penetrationScale = 10;
 
@@ -1331,33 +1326,6 @@ void scatterAim(Game * game, Position * position)
     }
 }
 
-int missileSheet(const Battle * battle, int key)
-{
-    for (int i = 0; (i < missile_art::missileSheets) && (battle->missile_key.at(i) != 0); i++)
-    {
-        if (battle->missile_key.at(i) == key)
-        {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
-void fly(Battle * battle, Projectile * projectile, int angle, int tx, int ty, int span)
-{
-    projectile->dx = tx - projectile->x;
-    projectile->dy = ty - projectile->y;
-    const int major = abs(projectile->dx) > abs(projectile->dy) ? abs(projectile->dx) : abs(projectile->dy);
-    projectile->angle = angle;
-    projectile->sheet = missileSheet(battle, projectile->missed_beam ? combat_rules::missedBeam : projectile->weapon->primary);
-    const int duration = projectile->sheet < 0 ? 0 : battle->missiles.at(projectile->sheet).at(angle).front().duration;
-    projectile->steps = (major / Projectile::flightStep) + 1;
-    projectile->remaining = projectile->delay;
-    battle->pending = field_action::followContact;
-    battle->delay = duration * ((span / Projectile::flightStep) + 1) / 2;
-}
-
 /* Kustom guns roll once for the volley. Each round aims at the marker again, but only a
    successful accuracy roll replaces the previous impact result. Each penetration gets its
    own callback. */
@@ -1425,7 +1393,7 @@ void kustomVolley(Game * game, Unit * left, Unit * target, const Weapon * weapon
 
         span = std::max(abs(ty - p->y), span);
 
-        fly(battle, p, facing, tx, ty, span);
+        flight::fly(battle, p, facing, tx, ty, span);
     }
 
     /* A freestanding Kustom gun kicks back one cell. The
@@ -1588,7 +1556,7 @@ void liftAttack(Game * game, const Unit * left, Unit * t, const Weapon * weapon,
             .first_beam = hit && (i == 0),
             .lift = hit && (i == count - 1),
         };
-        fly(battle, projectile, angle, tx, ty, span);
+        flight::fly(battle, projectile, angle, tx, ty, span);
     }
 }
 
@@ -1603,7 +1571,7 @@ void extendProjectile(Position * cell, const Session * session, Battle * battle,
         extendRay(&session->map, projectile->x, projectile->y, &endX, &endY);
     }
 
-    fly(battle, projectile, projectile->angle, endX, endY, span);
+    flight::fly(battle, projectile, projectile->angle, endX, endY, span);
     projectile->steps =
         ((abs(projectile->dx) > abs(projectile->dy) ? abs(projectile->dx) : abs(projectile->dy)) / Projectile::pulseStep) + 1;
     battle->pending = field_action::focusCell;
@@ -1762,7 +1730,7 @@ void projectVolley(const Session * session,
         extendRay(&session->map, projectile->x, projectile->y, &tx, &ty);
     }
 
-    fly(battle, projectile, angle, tx, ty, span);
+    flight::fly(battle, projectile, angle, tx, ty, span);
 
     if (projectile->redirected)
     {
@@ -1833,7 +1801,7 @@ void launchMissile(Game & game, const Unit & unit, Projectile & shot)
 
     const int pending = battle.pending;
     const int delay = battle.delay;
-    fly(&battle, &shot, angle, x, y, span);
+    flight::fly(&battle, &shot, angle, x, y, span);
     battle.area_focus = end;
     battle.pending = field_action::focusCell;
 
@@ -2841,35 +2809,6 @@ void removeMember(Game * game, Unit * target, bool armed)
     }
 }
 
-/* Event 7 belongs to the first falling frame. Resolve all missile, splash and crater rolls
-   for the tick before advancing the falling unit. */
-void startBlasts(Game * game, Fallen * item)
-{
-    Battle * battle = game->session.battle.get();
-    const Unit * unit = &game->session.units.at(item->blast_owner - 1);
-    const UnitArt * art = unit->art;
-    const Pose * pose = &art->idle.at(art->start.at(board::heading(unitFrame(unit))) + unit->pose_frame.at(4));
-    item->blast_owner = 0;
-
-    for (int i = 1; i < art->channels; i++)
-    {
-        const Sprite * part = &pose->layers.at(i);
-        const int delay = 100 + (drawAt(&game->rng, "death_event:1") % 200);
-
-        if (battle->secondary_count == combat_rules::burstSlots)
-        {
-            continue;
-        }
-
-        battle->secondary.at(battle->secondary_count++) = Blast{
-            .x = item->x + part->dx,
-            .y = item->y + part->dy - combat_rules::flashOffset,
-            .frame = -1,
-            .remaining = delay,
-        };
-    }
-}
-
 void casualty(Game * game, Unit * unit, const char * site)
 {
     if (game->observeAttack != nullptr)
@@ -3114,47 +3053,7 @@ void advanceCloseCombat(Game * game, int elapsed)
     }
 }
 
-/* The victim follows a slower path. Each squad member shares the trajectory but has a
-   separate SET clock. The leader triggers landing. Scatter the squad before removing its
-   children and finally its leader. */
-bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
-{
-    const bool squad = (unit->flags & 0x200U) != 0U;
-
-    for (int i = squad ? 0 : 4; i < board::squadMembers; i++)
-    {
-        if (squad && (unit->rolls.at(i) == 0U))
-        {
-            continue;
-        }
-
-        const UnitArt * art = memberArt(unit->art, i);
-        const auto & poses = squad ? art->walk.at(projectile->angle) : art->drive.front().at(projectile->angle);
-        projectile->drop_delay.at(i) -= elapsed;
-
-        while ((projectile->drop_delay.at(i) <= 0) && (projectile->drop_steps.at(i) < projectile->steps))
-        {
-            int index = (projectile->drop_steps.at(i) != 0) ? projectile->drop_frame.at(i) + 1 : 0;
-
-            if (std::cmp_equal(index, poses.size()) || (poses.at(index).count == 0))
-            {
-                index = 0;
-            }
-
-            projectile->drop_frame.at(i) = index;
-            projectile->drop_steps.at(i)++;
-            projectile->drop_delay.at(i) += poses.at(index).duration + unit->rolls.at(i);
-        }
-    }
-
-    projectile->remaining = projectile->drop_delay.at(4);
-    return projectile->remaining > 0;
-}
-
-namespace
-{
-
-bool dropVictim(Game * game, Projectile * projectile, int elapsed)
+bool combat::dropVictim(Game * game, Projectile * projectile, int elapsed)
 {
     Session * session = &game->session;
     Unit * unit = &session->units.at(projectile->target);
@@ -3232,8 +3131,6 @@ bool dropVictim(Game * game, Projectile * projectile, int elapsed)
 
     return false;
 }
-
-} // namespace
 
 void withdrawLoss(Game * game, Unit * unit)
 {
@@ -3609,53 +3506,6 @@ void areaHit(Game * game, const Projectile * projectile)
 
 } // namespace
 
-/* Advance the major coordinate in fixed steps. The intercept and projected coordinate each
-   truncate separately. */
-void projectilePosition(const Projectile * projectile, int frame, int * x, int * y, int * z)
-{
-    *x = projectile->x;
-    *y = projectile->y;
-    *z = projectile->height;
-
-    if (frame == 0)
-    {
-        return;
-    }
-
-    const bool horizontal = abs(projectile->dx) >= abs(projectile->dy);
-    const int major = horizontal ? projectile->dx : projectile->dy;
-    const int minor = horizontal ? projectile->dy : projectile->dx;
-
-    if (major == 0)
-    {
-        return;
-    }
-
-    const int start = horizontal ? projectile->x : projectile->y;
-    const int end = start + major;
-    constexpr int dropStep = 15;
-    const int travel = projectile->pulsa ? Projectile::pulseStep : Projectile::flightStep;
-    const int defaultStep = projectile->dropping ? dropStep : travel;
-    const int step = projectile->travelStep != 0 ? projectile->travelStep : defaultStep;
-    const int axis = start + ((major < 0 ? -step : step) * frame);
-    const int other = (horizontal ? projectile->y : projectile->x) + minor + (minor * axis / major) - (minor * end / major);
-    *x = horizontal ? axis : other;
-    *y = horizontal ? other : axis;
-    int endZ = projectile->pulsa ? board::elevationStep : board::elevationStep / 2;
-
-    if (projectile->missile != Missile::None)
-    {
-        endZ = projectile->endHeight;
-    }
-    else if (projectile->dropping)
-    {
-        endZ = projectile->pulsa ? 0 : 2 * projectile->height;
-    }
-
-    const int dz = endZ - projectile->height;
-    *z = endZ + (dz * axis / major) - (dz * end / major);
-}
-
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a
    separate scatter die. */
@@ -3736,7 +3586,9 @@ void traceRedirect(Game * game,
     }
 }
 
-void redirectShot(Game * game, Projectile * projectile)
+} // namespace
+
+void combat::redirectShot(Game * game, Projectile * projectile)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
@@ -3797,7 +3649,7 @@ void redirectShot(Game * game, Projectile * projectile)
 
     const int pending = battle->pending;
     const int delay = battle->delay;
-    fly(battle, projectile, dir, tx, ty, span);
+    flight::fly(battle, projectile, dir, tx, ty, span);
 
     if (miss)
     {
@@ -3824,298 +3676,8 @@ void redirectShot(Game * game, Projectile * projectile)
     }
 }
 
-void stepProjectile(Battle * battle, Projectile * projectile, int elapsed)
-{
-    /* Only a nonzero delay consumes elapsed time. The leading Kustom hit starts at zero, so
-       its first visit just enters frame 1. */
-    if (projectile->remaining != 0)
-    {
-        projectile->remaining -= elapsed;
-    }
-
-    if ((projectile->sheet < 0) || (projectile->remaining > 0))
-    {
-        return;
-    }
-
-    const int length = battle->missile_length.at(projectile->sheet).at(projectile->angle);
-    const bool trailDisabled =
-        (projectile->missile != Missile::None) || ((projectile->weapon->flags & 0x4000000fU) == 0x4000000b);
-    const int trail = trailDisabled ? -1 : missileSheet(battle, projectile->weapon->secondary);
-
-    /* A new sprite appears at the preceding position and advances on the following animation
-       tick. */
-    while ((projectile->remaining <= 0) && (projectile->frame < projectile->steps - 1))
-    {
-        const int j = projectile->frame++;
-        projectile->remaining += battle->missiles.at(projectile->sheet).at(projectile->angle).at(j % length).duration;
-
-        if ((trail < 0) || (battle->smoke_count == combat_rules::smokeLimit))
-        {
-            continue;
-        }
-
-        Smoke * puff = &battle->smoke.at(battle->smoke_count++);
-        *puff = Smoke{.direction = projectile->angle, .sheet = trail};
-        projectilePosition(projectile, j, &puff->x, &puff->y, &puff->height);
-    }
-}
-
-/* A vehicle hit leaves a one-shot explosion followed by twenty smoke cycles. Neither
-   effect holds up the battle phase. */
-void tickBurst(Battle & battle, VehicleBurst & burst, int elapsed)
-{
-    if (burst.cycles == 0)
-    {
-        return;
-    }
-
-    if (burst.delay == 0)
-    {
-        burst.delay = (burst.frame != 0) ? battle.wreck_smoke.front().duration : battle.explosion.front().duration;
-    }
-    else
-    {
-        burst.delay -= elapsed;
-    }
-
-    while (burst.delay <= 0)
-    {
-        burst.frame++;
-
-        if (burst.frame == combat_rules::effectFrames)
-        {
-            /* The newly allocated smoke sprite starts next tick. */
-            burst.delay = 0;
-            break;
-        }
-
-        if (burst.frame == combat_rules::lastSmokeFrame)
-        {
-            if ((--burst.cycles) == 0)
-            {
-                battle.burning--;
-                break;
-            }
-
-            burst.frame = combat_rules::effectFrames;
-        }
-
-        const Pose & pose = burst.frame < combat_rules::effectFrames
-                                ? battle.explosion.at(burst.frame)
-                                : battle.wreck_smoke.at(burst.frame - combat_rules::effectFrames);
-        burst.delay += pose.duration;
-    }
-}
-
-void tickWrecks(Battle & battle, int elapsed)
-{
-    for (auto & loss : std::span{battle.fallen}.first(battle.fallen_count))
-    {
-        tickBurst(battle, loss.burst, elapsed);
-    }
-
-    for (auto & burst : battle.vortexBursts)
-    {
-        tickBurst(battle, burst.animation, elapsed);
-    }
-
-    std::erase_if(battle.vortexBursts, [](const VortexBurst & burst) { return burst.animation.cycles == 0; });
-}
-
-} // namespace
-
 namespace
 {
-
-void advanceClouds(int elapsed, Battle * battle, int & visible)
-{
-    for (int i = 0; i < battle->cloud_count; i++)
-    {
-        Cloud cloud = battle->clouds.at(i);
-        const auto & steps = battle->collapse.at(cloud.action);
-
-        if (cloud.delay == 0)
-        {
-            cloud.delay = steps.at(0).duration;
-        }
-        else
-        {
-            cloud.delay -= elapsed;
-        }
-
-        constexpr int collapseFrames = 7;
-
-        while (cloud.delay <= 0)
-        {
-            cloud.frame++;
-
-            if ((cloud.frame >= collapseFrames) || (steps.at(cloud.frame).count == 0))
-            {
-                break;
-            }
-
-            cloud.delay += steps.at(cloud.frame).duration;
-        }
-
-        if ((cloud.frame < collapseFrames) && (steps.at(cloud.frame).count != 0))
-        {
-            battle->clouds.at(visible++) = cloud;
-        }
-    }
-}
-
-void advanceLeaks(int elapsed, Session * session, Battle * battle)
-{
-    for (HullSmoke & puff : battle->leaks)
-    {
-        if ((session->units.at(puff.unitIndex).flags & unit_flag::destroyed) != 0U)
-        {
-            puff.cycles = 0;
-            continue;
-        }
-
-        const auto steps =
-            puff.bursting ? std::span<const Pose>{battle->collapse.at(2)} : std::span<const Pose>{battle->hull_smoke};
-
-        if (puff.delay == 0)
-        {
-            puff.delay = steps.front().duration;
-        }
-        else
-        {
-            puff.delay -= elapsed;
-        }
-
-        while (puff.delay <= 0)
-        {
-            puff.frame++;
-
-            if (std::cmp_greater_equal(puff.frame, steps.size()) || (steps.subspan(puff.frame).front().count == 0))
-            {
-                puff.frame = 0;
-
-                if (puff.bursting)
-                {
-                    // The callback creates a new attached sprite for the next tick.
-                    puff.bursting = false;
-                    puff.delay = 0;
-                    break;
-                }
-
-                if ((--puff.cycles) == 0)
-                {
-                    break;
-                }
-            }
-
-            puff.delay += steps.subspan(puff.frame).front().duration;
-        }
-    }
-
-    std::erase_if(battle->leaks, [](const HullSmoke & puff) { return puff.cycles == 0; });
-}
-
-void advanceSmoke(int elapsed, Battle * battle, int & visible)
-{
-    for (int i = 0; i < battle->smoke_count; i++)
-    {
-        Smoke puff = battle->smoke.at(i);
-        const auto & steps = battle->missiles.at(puff.sheet).at(puff.direction);
-        const int length = battle->missile_length.at(puff.sheet).at(puff.direction);
-
-        if (puff.remaining == 0)
-        {
-            puff.remaining = steps.at(0).duration;
-        }
-        else
-        {
-            puff.remaining -= elapsed;
-        }
-
-        while ((puff.remaining <= 0) && (++puff.frame < length))
-        {
-            puff.remaining += steps.at(puff.frame).duration;
-        }
-
-        if (puff.frame < length)
-        {
-            battle->smoke.at(visible++) = puff;
-        }
-    }
-}
-
-void advanceTrails(int elapsed, Battle * battle, int & visible)
-{
-    for (int i = 0; i < battle->trail_count; i++)
-    {
-        Projectile projectile = battle->trails.at(i);
-        stepProjectile(battle, &projectile, elapsed);
-
-        if (projectile.remaining > 0)
-        {
-            battle->trails.at(visible++) = projectile;
-        }
-    }
-
-    battle->trail_count = visible;
-    visible = 0;
-
-    for (int i = 0; i < battle->secondary_count; i++)
-    {
-        Blast burst = battle->secondary.at(i);
-        burst.remaining -= elapsed;
-
-        while ((burst.remaining <= 0) && (++burst.frame < combat_rules::effectFrames))
-        {
-            burst.remaining += battle->explosion.at(burst.frame).duration;
-        }
-
-        if (burst.frame < combat_rules::effectFrames)
-        {
-            battle->secondary.at(visible++) = burst;
-        }
-    }
-
-    battle->secondary_count = visible;
-    /* Each center flash owns its callback. An active casualty keeps its completion delay even
-       if the flash ends first. */
-    int active = 0;
-
-    for (int i = 0; i < battle->blast_count; i++)
-    {
-        Blast blast = battle->blasts.at(i);
-
-        /* A new sprite advances on the next tick. */
-        if (blast.remaining == 0)
-        {
-            blast.remaining = battle->flash.front().duration;
-            exposeImpact(*battle, blast);
-        }
-        else
-        {
-            blast.remaining -= elapsed;
-        }
-
-        while ((blast.remaining <= 0) && (++blast.frame < combat_rules::effectFrames))
-        {
-            blast.remaining += battle->flash.at(blast.frame).duration;
-            exposeImpact(*battle, blast);
-        }
-
-        if (blast.frame < combat_rules::effectFrames)
-        {
-            battle->blasts.at(active++) = blast;
-        }
-        else if ((battle->pending != field_action::complete) && (battle->pending != field_action::barrage))
-        {
-            battle->pending = field_action::pause;
-            battle->delay = combat_rules::impactDelayMs;
-        }
-    }
-
-    battle->blast_count = active;
-}
 
 void destroyTarget(Game & game, Unit & target, const char * site)
 {
@@ -4195,118 +3757,6 @@ bool barrageImpact(Game & game, Projectile & shot)
     shot.remaining = 1;
     shot.frame = 0;
     return true;
-}
-
-void updateLiftBeam(Session * session, Battle * battle, int first, Projectile & p, int elapsed)
-{
-    /* The first beam attaches to the victim. The last holds the
-       payload until landing, even after the middle beams expire. */
-    if (p.first_beam && (p.remaining <= 0))
-    {
-        for (int j = first; j < battle->shot_count; j++)
-        {
-            if (!battle->shots.at(j).lift || (battle->shots.at(j).target != p.target))
-            {
-                continue;
-            }
-
-            battle->shots.at(j).beam_delay = -1;
-            break;
-        }
-    }
-
-    if (p.beam_delay != 0)
-    {
-        const auto & beam = battle->lift_beam.at(
-            static_cast<size_t>((session->units.at(p.target).unitType->flags & unit_type_flag::wide) != 0U));
-
-        if (p.beam_delay < 0)
-        {
-            p.beam_delay = beam.at(0).duration;
-        }
-        else
-        {
-            p.beam_delay -= elapsed;
-        }
-
-        while (p.beam_delay <= 0)
-        {
-            p.beam_frame = binary::toggleLowBit(p.beam_frame);
-            p.beam_delay += beam.at(p.beam_frame).duration;
-        }
-    }
-}
-
-bool resolveProjectile(Game * game,
-                       int elapsed,
-                       Session * session,
-                       Battle * battle,
-                       int & first,
-                       int & previous,
-                       int i,
-                       Projectile & p)
-{
-    if (!p.dropping)
-    {
-        stepProjectile(battle, &p, elapsed);
-    }
-
-    if (p.redirected && (p.remaining <= 0))
-    {
-        redirectShot(game, &p);
-    }
-
-    updateLiftBeam(session, battle, first, p, elapsed);
-
-    if (p.lift && (p.dropping || (p.remaining <= 0)) && !dropVictim(game, &p, elapsed))
-    {
-        return true;
-    }
-
-    if ((p.remaining <= 0) && (p.missile != Missile::None))
-    {
-        if (p.missile == Missile::Vortex)
-        {
-            combat_effects::startVortex(*game, p);
-            return true;
-        }
-
-        if (p.missile == Missile::Warp)
-        {
-            warpImpact(*game, p);
-            return true;
-        }
-
-        if (!barrageImpact(*game, p))
-        {
-            return true;
-        }
-    }
-
-    if (p.remaining > 0)
-    {
-        if (i < battle->volley_start)
-        {
-            previous++;
-        }
-
-        battle->shots.at(--first) = p;
-        return true;
-    }
-
-    if (p.pulsa)
-    {
-        startPulse(game, &p);
-        return true;
-    }
-
-    if (p.area != 0)
-    {
-        areaHit(game, &p);
-        return true;
-    }
-
-    return false;
 }
 
 void resolveImpact(Game * game, Session * session, const Projectile & p, Unit * t)
@@ -4392,6 +3842,60 @@ void vortexLoss(Game & game, Unit & unit)
 }
 
 } // namespace
+
+bool combat::resolveProjectile(Game & game, Projectile & shot)
+{
+    if (shot.missile == Missile::Vortex)
+    {
+        combat_effects::startVortex(game, shot);
+        return false;
+    }
+
+    if (shot.missile == Missile::Warp)
+    {
+        warpImpact(game, shot);
+        return false;
+    }
+
+    if (shot.missile != Missile::None)
+    {
+        return barrageImpact(game, shot);
+    }
+
+    if (shot.pulsa)
+    {
+        startPulse(&game, &shot);
+        return false;
+    }
+
+    if (shot.area != 0)
+    {
+        areaHit(&game, &shot);
+        return false;
+    }
+
+    if (shot.hits == 0)
+    {
+        return false;
+    }
+
+    auto & session = game.session;
+    auto & target = session.units.at(shot.target);
+    auto & battle = *session.battle;
+
+    if (battle.pending != field_action::complete)
+    {
+        battle.pending = field_action::pause;
+        battle.delay = combat_rules::pauseMs;
+    }
+
+    if ((target.flags & unit_flag::destroyed) == 0U)
+    {
+        resolveImpact(&game, &session, shot, &target);
+    }
+
+    return false;
+}
 
 void combat_effects::vortexDamage(Game & game, const Pulse & field)
 {
@@ -4500,151 +4004,4 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
     }
 
     return false;
-}
-
-namespace
-{
-
-void advanceShields(Battle * battle, int elapsed)
-{
-    std::erase_if(battle->shields,
-                  [battle, elapsed](ShieldFlash & flash)
-                  {
-                      const auto & frames = battle->shieldArt.at(flash.bank);
-
-                      if (flash.delay == 0)
-                      {
-                          flash.delay = frames.front().duration;
-                      }
-                      else
-                      {
-                          flash.delay -= elapsed;
-                      }
-
-                      while (flash.delay <= 0)
-                      {
-                          flash.frame++;
-
-                          if (std::cmp_greater_equal(flash.frame, frames.size()))
-                          {
-                              return true;
-                          }
-
-                          flash.delay += frames.at(flash.frame).duration;
-                      }
-
-                      return false;
-                  });
-}
-
-void advanceVolley(Game * game, int elapsed, Session * session, Battle * battle)
-{
-    /* New sprites go to the front, so the last mount resolves first on simultaneous impacts. A
-       destroyed target is then absent from earlier shots' splash damage. Compact toward the
-       end to preserve launch order between ticks. */
-    int first = battle->shot_count;
-    int previous = 0;
-
-    for (int i = battle->shot_count - 1; i >= 0; i--)
-    {
-        Projectile p = battle->shots.at(i);
-
-        if (resolveProjectile(game, elapsed, session, battle, first, previous, i, p))
-        {
-            continue;
-        }
-
-        if (p.hits == 0)
-        {
-            continue;
-        }
-
-        Unit * t = &session->units.at(p.target);
-
-        if (battle->pending != field_action::complete)
-        {
-            battle->pending = field_action::pause;
-            battle->delay = combat_rules::pauseMs;
-        }
-
-        if ((t->flags & unit_flag::destroyed) != 0U)
-        {
-            continue;
-        }
-
-        resolveImpact(game, session, p, t);
-    }
-
-    battle->shot_count -= first;
-
-    if ((first != 0) && (battle->shot_count != 0))
-    {
-        memmove(battle->shots.data(), &battle->shots.at(first), battle->shot_count * sizeof *battle->shots.data());
-    }
-
-    battle->volley_start = previous;
-}
-
-} // namespace
-
-void advanceProjectiles(Game * game, int elapsed)
-{
-    Session * session = &game->session;
-    Battle * battle = session->battle.get();
-    advanceShields(battle, elapsed);
-
-    if (battle->burning != 0)
-    {
-        tickWrecks(*battle, elapsed);
-    }
-
-    if ((battle->pulse_count != 0) || (battle->push_count != 0))
-    {
-        advancePulses(game, elapsed);
-    }
-
-    int visible = 0;
-    advanceClouds(elapsed, battle, visible);
-    battle->cloud_count = visible;
-    advanceLeaks(elapsed, session, battle);
-    visible = 0;
-    advanceSmoke(elapsed, battle, visible);
-    battle->smoke_count = visible;
-    visible = 0;
-    advanceTrails(elapsed, battle, visible);
-    advanceVolley(game, elapsed, session, battle);
-
-    /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest
-       sprite first, reversing the hit order. */
-    for (int i = battle->fallen_count - 1; i >= 0; i--)
-    {
-        Fallen * item = &battle->fallen.at(i);
-
-        if (item->crashingUnit != 0)
-        {
-            if (combat_effects::advanceCrash(*game, *item, elapsed))
-            {
-                battle->loss_order.at(battle->recorded_count++) = i;
-            }
-
-            continue;
-        }
-
-        if (item->blast_owner != 0)
-        {
-            startBlasts(game, item);
-        }
-
-        if (item->falling_ms <= 0)
-        {
-            continue;
-        }
-
-        item->falling_ms -= elapsed;
-
-        if (item->falling_ms <= 0)
-        {
-            battle->loss_order.at(battle->recorded_count++) = i;
-        }
-    }
 }

@@ -131,6 +131,8 @@ add_library(fl_game STATIC
     src/battle/transport.cpp
     src/battle/turn.cpp
     src/battle/combat.cpp
+    src/battle/flight.cpp
+    src/battle/projectiles.cpp
     src/battle/pulse.cpp
     src/battle/computer.cpp
     src/battle/withdraw.cpp

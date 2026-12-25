@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <memory>
+#include <new>
 #include <string>
 
 namespace
@@ -10,14 +11,15 @@ namespace
 
 struct Volley
 {
-    std::unique_ptr<Game> game = std::make_unique<Game>();
-    Battle & battle = *(game->session.battle = std::make_unique<Battle>());
+    std::unique_ptr<Game> game{new (std::nothrow) Game{}};
     UnitType type{.shield_mode = 4, .limit = 5};
     Weapon weapon{};
     static constexpr int intercepted = -2;
 
     Volley()
     {
+        REQUIRE(game);
+        game->session.battle = std::make_unique<Battle>();
         game->session.count = 1;
         game->session.units.front() = Unit{.unitType = &type, .capacity = 2, .flags = unit_flag::shielded};
         game->rng.counter = 1;
@@ -26,12 +28,23 @@ struct Volley
 
     Projectile & launch(int hits, int delay)
     {
+        auto & battle = *game->session.battle;
         auto & shot = battle.shots.at(battle.shot_count++);
         shot = Projectile{.weapon = &weapon, .remaining = delay, .hits = hits, .sheet = -1};
         return shot;
     }
 
-    std::string events(int elapsed)
+    void launchAnimated(int delay, int steps)
+    {
+        auto & shot = launch(1, delay);
+        shot.sheet = 0;
+        shot.steps = steps;
+        auto & battle = *game->session.battle;
+        battle.missile_length.front().front() = 1;
+        battle.missiles.front().front().front().duration = 10;
+    }
+
+    [[nodiscard]] std::string events(int elapsed) const
     {
         static std::string draws;
         draws.clear();
@@ -66,11 +79,7 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_PreserveHitOrder_If_MiddleSh
 
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_DelayFirstImpact_If_FlightStartsWithoutDelay", "[battle][projectiles]")
 {
-    auto & shot = launch(1, 0);
-    shot.sheet = 0;
-    shot.steps = 2;
-    battle.missile_length.front().front() = 1;
-    battle.missiles.front().front().front().duration = 10;
+    launchAnimated(0, 2);
     REQUIRE(events(100).empty());
     REQUIRE(events(9).empty());
     CHECK(events(1) == "critical_hit:1;critical_hit:2;");
@@ -78,11 +87,7 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_DelayFirstImpact_If_FlightSt
 
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ApplyOverrunToFlight_If_LaunchWasDelayed", "[battle][projectiles]")
 {
-    auto & shot = launch(1, 5);
-    shot.sheet = 0;
-    shot.steps = 3;
-    battle.missile_length.front().front() = 1;
-    battle.missiles.front().front().front().duration = 10;
+    launchAnimated(5, 3);
     REQUIRE(events(24).empty());
     CHECK(events(1) == "critical_hit:1;critical_hit:2;");
 }

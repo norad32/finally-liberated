@@ -1,11 +1,12 @@
 #pragma once
 
 #include "fl/battle.hpp"
-#include "fl/battle/effects.hpp"   // IWYU pragma: export
-#include "fl/battle/formation.hpp" // IWYU pragma: export
-#include "fl/battle/state.hpp"     // IWYU pragma: export
-#include "fl/battle/unit.hpp"      // IWYU pragma: export
-#include "fl/battle/weapons.hpp"   // IWYU pragma: export
+#include "fl/battle/effects.hpp"     // IWYU pragma: export
+#include "fl/battle/formation.hpp"   // IWYU pragma: export
+#include "fl/battle/projectiles.hpp" // IWYU pragma: export
+#include "fl/battle/state.hpp"       // IWYU pragma: export
+#include "fl/battle/unit.hpp"        // IWYU pragma: export
+#include "fl/battle/weapons.hpp"     // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
@@ -400,7 +401,6 @@ void advancePulses(Game * g, int elapsed);
 void pollPulses(Game * g);
 void pulseDamage(Game * g, const Pulse * pulse);
 void landPush(Game * game, Unit * unit, const Push * push);
-bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed);
 int screenY(const Map * map, Position p);
 void reviewResult(Game * g);
 void drawResult(Game * g);
@@ -439,9 +439,7 @@ void chooseTarget(Session * s, Unit * unit, bool cycle);
 void fireSelected(Game * g, const char * site);
 void fireCell(Game * g, Position cell);
 bool snapFire(Game * g, Unit * target);
-void advanceProjectiles(Game * g, int elapsed);
 void rebuildFields(Session * s);
-void projectilePosition(const Projectile * p, int frame, int * x, int * y, int * z);
 void releaseMisses(Battle * b);
 void checkSuppression(Game * g, int side, int detachment);
 void scanVisibility(Session * session, Unit * movingUnit);
