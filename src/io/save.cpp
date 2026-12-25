@@ -7,6 +7,7 @@
 #include "fl/text.hpp"
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
+#include "io/save/header.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
@@ -83,15 +84,11 @@ constexpr int reserveRegion = 37;
 constexpr int mobileGuard = 0x30;
 constexpr int rearRegion = 16;
 constexpr int campaignDifficulty = 75;
-constexpr int reinforced = 16;
 constexpr int firstReinforcement = 5;
 constexpr int mobileAttack = 0x10;
 constexpr unsigned reinforcedMask = 20U;
-constexpr int defenseSave = 0x44;
-constexpr int reinforcedDefenseSave = 0x54;
 constexpr int trainingSave = 132;
 constexpr int trainingDifficulty = 50;
-constexpr int reinforcedSave = 20;
 constexpr int pathBytes = 24;
 constexpr int reinforcedDefense = 0x50;
 constexpr int tutorialFlag = 128;
@@ -112,30 +109,12 @@ using save_io::Writer;
 namespace save_format
 {
 
-constexpr size_t targets = (2 * sizeof(uint32_t)) + game_limits::unlockBytes;
-constexpr size_t targetBytes = 3 + sizeof(uint16_t);
 constexpr size_t scenario = 89;
 constexpr size_t afterScenario = scenario + sizeof(uint16_t);
-constexpr int targetStage = 9;
-constexpr int initialStrength = 100;
 constexpr int regionVersion = 0x410;
-constexpr int saveVersion = 1090;
-constexpr int sessionBytes = 0x8f7;
 constexpr int trainingRegion = 39;
 
 } // namespace save_format
-
-// The final 260 bytes of a session contain the NUL-terminated map path.
-using MapPath = std::array<char, game_limits::campaignPathBytes + 1>;
-MapPath savedPath(Reader session)
-{
-    if (session.left < game_limits::campaignPathBytes)
-    {
-        return {};
-    }
-
-    return text::field<game_limits::campaignPathBytes>(std::span{session.p, session.left}.last(game_limits::campaignPathBytes));
-}
 
 void writeImportedHeader(Writer * writer, const CampaignForce * force)
 {
@@ -338,82 +317,6 @@ void writeRoster(Writer * writer, const Session * session, int side, const Campa
     writeCompanies(writer, session, side, force, army, quick, strategic, present);
 }
 
-void writeSessionHeader(Writer * writer, const Session * session, bool quick)
-{
-    const Region * region = session->strategicMap ? &session->regions.at(session->enemy_region) : battleRegion(session);
-    put32(writer, quick ? session->scenario : region->scenario);
-    put32(writer, session->budget);
-    put32(writer, session->side);
-    put32(writer, session->battle ? session->flags | match_flag::tacticalSave : session->flags);
-
-    if (session->force_count != 0)
-    {
-        put32(writer, session->scenes_seen);
-        put32(writer, session->scenes_requested);
-        append(writer, session->unlocks.data(), sizeof session->unlocks);
-
-        if (session->stage >= save_format::targetStage)
-        {
-            append(writer, session->targets.data(), sizeof session->targets);
-            put16(writer, save_format::initialStrength);
-        }
-        else if (session->saved_session.p != nullptr)
-        {
-            append(writer, session->saved_session.remaining().subspan(save_format::targets).data(), save_format::targetBytes);
-        }
-        else
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                put8(writer, UINT8_MAX);
-            }
-
-            put16(writer, save_format::initialStrength);
-        }
-
-        put8(writer, session->stage);
-        put8(writer, session->stage >= save_format::targetStage ? session->substep : UINT8_MAX);
-        put8(writer, static_cast<uint8_t>(session->victory));
-        put8(writer, static_cast<uint8_t>(session->no_leader));
-        put16(writer, 0);
-        std::array<char, game_limits::campaignPathBytes> path = {};
-
-        if (session->campaign_path.front() != 0)
-        {
-            memcpy(path.data(), session->campaign_path.data(), sizeof path);
-        }
-        else if (session->saved_session.p != nullptr)
-        {
-            memcpy(path.data(), session->saved_session.remaining().last(path.size()).data(), sizeof path);
-        }
-
-        text::write(path, "mpp\\%s", region->map.data());
-        append(writer, path.data(), sizeof path);
-    }
-    else if (session->saved_session.p != nullptr)
-    {
-        section(writer, session->saved_session);
-    }
-    else
-    {
-        append(writer, nullptr, save_format::targets);
-        const int unset = ((session->flags & match_flag::opening) != 0) ? 255 : 0;
-
-        for (int i = 0; i < 3; i++)
-        {
-            put8(writer, unset);
-        }
-
-        put16(writer, save_format::initialStrength);
-        put8(writer, 0);
-        put8(writer, unset);
-        append(writer, nullptr, 4);
-        std::array<char, game_limits::campaignPathBytes> path = {};
-        text::write(path, "mpp\\%s", quick ? session->quick_map.data() : region->map.data());
-        append(writer, path.data(), sizeof path);
-    }
-}
-
 void writeRegions(Writer * writer, const Session * session)
 {
     for (int i = 0; i < map_limits::regionCount; i++)
@@ -510,15 +413,9 @@ void writeRegions(Writer * writer, const Session * session)
     put32(writer, session->force_index);
 }
 
-void writeSession(Writer * writer, const Game * game)
+void writeSessionBody(Writer * writer, const Session * session)
 {
-    const Session * session = &game->session;
-    const bool quick = (session->flags & match_flag::quickBattle) != 0;
-    writeSessionHeader(writer, session, quick);
-
-    put32(writer, game->shared_turn);
-
-    if (quick)
+    if ((session->flags & match_flag::quickBattle) != 0)
     {
         /* Four presence words precede the tactical records. A computer's regional army appears
            only in the tactical records. */
@@ -2113,7 +2010,7 @@ bool checkBattleMap(Session * session, bool quick, int regionId)
             i++;
         }
 
-        const auto stored = savedPath(session->saved_session);
+        const auto stored = save_io::savedPath(session->saved_session);
         const std::string_view path{stored.data()};
 
         if ((i == slot_rules::mapChoices) || (field->enemy.detachmentCount == 0) ||
@@ -2640,7 +2537,7 @@ bool readSkirmish(Game * game, Reader * reader, unsigned scenario)
         return false;
     }
 
-    const auto stored = savedPath(session->saved_session);
+    const auto stored = save_io::savedPath(session->saved_session);
     const std::string_view path{stored.data()};
     constexpr std::string_view directory = "mpp\\";
     constexpr std::string_view extension = ".MPP";
@@ -2807,7 +2704,7 @@ bool readStrategicMapHeader(Session * session, Reader & tail)
         session->targets.at(i) = byte(&tail);
     }
 
-    if (word(&tail) != save_format::initialStrength)
+    if (word(&tail) != slot_rules::initialStrength)
     {
         return false;
     }
@@ -2829,7 +2726,7 @@ bool readStrategicMapHeader(Session * session, Reader & tail)
 
 bool checkCounterStage(const Session * session, bool defended)
 {
-    return (session->stage == save_format::targetStage) && (session->substep == 1) &&
+    return (session->stage == slot_rules::targetStage) && (session->substep == 1) &&
            (session->targets.front() == (defended ? 0 : slot_rules::frontier)) && (session->targets.at(1) == 1) &&
            (session->targets.at(2) == 1);
 }
@@ -2838,7 +2735,7 @@ bool checkDefenseStage(const Session * session, bool defended, bool siege)
 {
     const bool validStage =
         defended ? (session->stage >= slot_rules::defenseStage) && (session->stage <= slot_rules::lastDefenseStage)
-                 : (session->stage == save_format::targetStage) || (siege && (session->stage == slot_rules::defenseStage));
+                 : (session->stage == slot_rules::targetStage) || (siege && (session->stage == slot_rules::defenseStage));
     return validStage && (session->substep == 0U) && (session->targets.front() == (defended ? 0 : slot_rules::frontier)) &&
            (session->targets.at(1) == 1) && (session->targets.at(2) == 1) && ((session->scenes_seen & 2U) != 0U);
 }
@@ -3147,7 +3044,7 @@ bool identifyOffensive(const Session * session, unsigned scenario, const char * 
     /* The first load.victory at the fortress removes its mobile guard. The
        regiment and the last conquered region are still at Konovof. */
     load.capturedTurn = load.siege ? offensiveTurn("CITY_A1A.MPP") : load.fieldTurn - static_cast<int>(load.attacking);
-    load.fightingGuard = load.siege && load.tactical && (session->stage == save_format::targetStage);
+    load.fightingGuard = load.siege && load.tactical && (session->stage == slot_rules::targetStage);
     load.regional = load.siege || (load.fieldTurn != 0);
 
     if (load.regional && !load.attacking && !load.reserve && !load.siege &&
@@ -3452,7 +3349,7 @@ bool readStrategicMap(Game * game, Reader * reader, unsigned scenario)
         return false;
     }
 
-    const auto stored = savedPath(tail);
+    const auto stored = save_io::savedPath(tail);
     const std::string_view path{stored.data()};
 
     if (!path.starts_with("mpp\\") || (path.size() == game_limits::campaignPathBytes))
@@ -3536,7 +3433,7 @@ bool readCampaign(Game * game, Reader * reader, unsigned scenario)
     const std::string_view map = opening ? "mpp\\INTRO1.MPP" : "mpp\\B_ARID1.MPP";
 
     if ((scenario != region->scenario) || (region->map.data() != map.substr(4)) ||
-        (savedPath(session->saved_session).data() != map))
+        (save_io::savedPath(session->saved_session).data() != map))
     {
         return false;
     }
@@ -3589,33 +3486,18 @@ bool readCampaign(Game * game, Reader * reader, unsigned scenario)
 std::unique_ptr<Game> stageSlot(Game * g, File file, bool validating)
 {
     Reader reader = {.p = file.bytes, .left = file.size, .failed = false};
-    take(&reader, record_size::titleBytes);
-    const unsigned version = dword(&reader);
-    const unsigned battleHint = dword(&reader);
-    const unsigned scenario = dword(&reader);
-    const int budget = binary::signedDword(&reader);
-    const int side = binary::signedDword(&reader);
-    const int flags = binary::signedDword(&reader);
+    save_io::SlotHeader header;
+    const auto status = save_io::readSlotHeader(reader, header);
 
-    /* A short read could expose a partial Win32 session. Keep the active battlefield intact if
-       an in-game load fails. */
-    if (!reader.failed && (reader.left < save_format::sessionBytes - slot_rules::sessionHeaderBytes) && !g->session.battle &&
-        !g->session.strategicMap && (version == save_format::saveVersion))
+    // A short Win32 load exposes the prefix at the menu, but never overwrites an active game.
+    if ((status == save_io::HeaderStatus::ShortSession) && !g->session.battle && !g->session.strategicMap)
     {
-        g->session.budget = budget;
-        g->session.side = side;
-        g->session.flags = flags;
+        g->session.budget = header.budget;
+        g->session.side = header.side;
+        g->session.flags = header.flags;
     }
 
-    const uint8_t * tail = take(&reader, save_format::sessionBytes - slot_rules::sessionHeaderBytes);
-
-    const unsigned shared = dword(&reader);
-
-    if ((tail == nullptr) || (version != save_format::saveVersion) || (shared > 1U) || reader.failed ||
-        (((flags == 0) || (flags == slot_rules::reinforced)) && (battleHint != 0U)) ||
-        (((flags == 4) || (flags == slot_rules::reinforcedSave) || (flags == slot_rules::defenseSave) ||
-          (flags == slot_rules::reinforcedDefenseSave)) &&
-         (battleHint != 1)))
+    if (status != save_io::HeaderStatus::Complete)
     {
         return nullptr;
     }
@@ -3631,7 +3513,7 @@ std::unique_ptr<Game> stageSlot(Game * g, File file, bool validating)
     }
 
     next->root = g->root;
-    next->shared_turn = static_cast<int>(shared);
+    next->shared_turn = static_cast<int>(header.sharedTurn);
     next->font = Asset::borrow(g->font.asFile());
     next->x = g->x;
     next->y = g->y;
@@ -3649,18 +3531,17 @@ std::unique_ptr<Game> stageSlot(Game * g, File file, bool validating)
     }
 
     next->session.region_file = Asset::borrow(file);
-    next->session.saved_session =
-        Reader{.p = tail, .left = save_format::sessionBytes - slot_rules::sessionHeaderBytes, .failed = false};
-    next->session.budget = budget;
-    next->session.side = side;
-    next->session.flags = flags;
+    next->session.saved_session = header.savedSession;
+    next->session.budget = header.budget;
+    next->session.side = header.side;
+    next->session.flags = header.flags;
     next->session.resumed_loop = g->session.battle && g->session.restored;
-    next->session.show_hint =
-        !g->session.battle && (binary::masked(flags, 2U) != 0) && ((g->session.region_count != 0) || (g->nextUnitId != 0U));
+    next->session.show_hint = !g->session.battle && (binary::masked(header.flags, 2U) != 0) &&
+                              ((g->session.region_count != 0) || (g->nextUnitId != 0U));
     /* Unlike the campaign, Quick Battle has no difficulty field. */
     next->session.difficulty = g->session.difficulty;
 
-    if (readCampaign(next, &reader, scenario))
+    if (readCampaign(next, &reader, header.scenario))
     {
         return staged;
     }
@@ -3761,7 +3642,7 @@ void checkStrategicSave(const Session * session, bool & regional)
         regional = true;
     }
 
-    if ((session->stage == save_format::targetStage) && (session->owner == 1) &&
+    if ((session->stage == slot_rules::targetStage) && (session->owner == 1) &&
         ((((session->flags & ~match_flag::tacticalSave) == slot_rules::reinforcedDefense) && (session->enemy_region == 0)) ||
          (((session->flags & ~match_flag::tacticalSave) == static_cast<int>(match_flag::defense)) &&
           (session->enemy_region == slot_rules::frontier) && (session->force_count == 3) && (session->force_index == 1))) &&
@@ -3784,7 +3665,7 @@ bool checkTacticalSave(int slot, const Session * session, bool & regional)
 {
     if (((session->flags & ~match_flag::tacticalSave) == 0) && (session->force_count == 3) && (session->force_index == 1) &&
         (session->enemy_region == board::fortress) &&
-        (((session->stage == save_format::targetStage) && (session->regions.at(board::fortress).mobile.p != nullptr)) ||
+        (((session->stage == slot_rules::targetStage) && (session->regions.at(board::fortress).mobile.p != nullptr)) ||
          ((session->stage == slot_rules::defenseStage) && (session->regions.at(board::fortress).mobile.p == nullptr))) &&
         (session->difficulty == slot_rules::campaignDifficulty))
     {
@@ -3915,22 +3796,8 @@ namespace
 
 void writeSlot(Game * game, const char * title, int slot, const Session * session, Writer & writer)
 {
-    if (session->battle && (slot == 0))
-    {
-        /* Copy all 24 bytes, including the adjacent path and NewPlayer resource name after the
-           terminator. */
-        static constexpr auto autosave = std::to_array("AUTOSAVE\0sav\\0.dat\0NewPlayer");
-        append(&writer, autosave.data(), record_size::titleBytes);
-    }
-    else
-    {
-        append(&writer, title, strlen(title));
-        append(&writer, nullptr, record_size::titleBytes - strlen(title));
-    }
-
-    put32(&writer, save_format::saveVersion);
-    put32(&writer, static_cast<uint32_t>(session->battle != nullptr));
-    writeSession(&writer, game);
+    save_io::writeSlotHeader(writer, *session, title, slot, game->shared_turn);
+    writeSessionBody(&writer, session);
 
     if (session->battle)
     {

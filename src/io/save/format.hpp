@@ -19,4 +19,11 @@ inline constexpr int headerFields = 8;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;
 
+inline constexpr int reinforced = 16;
+inline constexpr int defenseSave = 0x44;
+inline constexpr int reinforcedDefenseSave = 0x54;
+inline constexpr int reinforcedSave = 20;
+inline constexpr int targetStage = 9;
+inline constexpr int initialStrength = 100;
+
 } // namespace slot_rules
