@@ -1,4 +1,11 @@
-add_fl_library(fl_battle grid.cpp map.cpp sight.cpp weapons.cpp flight.cpp)
+add_fl_library(fl_battle
+    grid.cpp
+    map.cpp
+    sight.cpp
+    weapons.cpp
+    flight.cpp
+    combat_rules.cpp
+)
 target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
 if(FL_BUILD_GAME)

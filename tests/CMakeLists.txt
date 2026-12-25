@@ -38,6 +38,7 @@ add_game_tests(io_tests fl_io
 )
 
 add_game_tests(battle_tests fl_battle
+    battle/combat_rules_test.cpp
     battle/flight_test.cpp
     battle/grid_test.cpp
     battle/sight_test.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/combat_rules.hpp" // IWYU pragma: export
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -61,12 +62,6 @@ inline constexpr int barrage = handover + 1;
 inline constexpr int firstBank = 15;
 
 } // namespace field_action
-
-struct CloseCombatScore
-{
-    int score;
-    unsigned traits;
-};
 
 struct Battle
 {

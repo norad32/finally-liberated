@@ -1,12 +1,13 @@
 #pragma once
 
 #include "fl/battle.hpp"
-#include "fl/battle/effects.hpp"     // IWYU pragma: export
-#include "fl/battle/formation.hpp"   // IWYU pragma: export
-#include "fl/battle/projectiles.hpp" // IWYU pragma: export
-#include "fl/battle/state.hpp"       // IWYU pragma: export
-#include "fl/battle/unit.hpp"        // IWYU pragma: export
-#include "fl/battle/weapons.hpp"     // IWYU pragma: export
+#include "fl/battle/combat_rules.hpp" // IWYU pragma: export
+#include "fl/battle/effects.hpp"      // IWYU pragma: export
+#include "fl/battle/formation.hpp"    // IWYU pragma: export
+#include "fl/battle/projectiles.hpp"  // IWYU pragma: export
+#include "fl/battle/state.hpp"        // IWYU pragma: export
+#include "fl/battle/unit.hpp"         // IWYU pragma: export
+#include "fl/battle/weapons.hpp"      // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
@@ -389,18 +390,10 @@ bool attackRegion(Game * g, int region);
 void playerDialog(Game * g);
 void scoreObjectives(Session * s, std::array<int, 2> & scores);
 int checkPlayer(Session * s, int side);
-CloseCombatScore closeCombatRating(const Unit * unit);
 bool inContact(const Unit * a, const Unit * t);
 void chargeTarget(Game * game, Unit * attacker, const Unit * target);
 void startCloseCombat(Game * g, Unit * left);
 void advanceCloseCombat(Game * g, int elapsed);
-void resolveCloseCombat(const Unit * left, const Unit * right, Random * rng, std::array<CloseCombatScore, 2> & result);
-int closeCombatValue(const Unit * left, const Unit * right);
-int16_t chargeLoss(int16_t losses, const Unit * unit, int mode);
-int lossPercent(int losses, int baseline);
-int lossPenalty(int percent);
-int coverValue(const Cell * c);
-bool weaponReaches(const Weapon * w, int distance);
 int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);
 bool turnUnit(Unit * unit, int direction, bool moving);
 bool adjustFlight(Session * session, Unit * unit, int change);
