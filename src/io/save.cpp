@@ -5,6 +5,7 @@
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
+#include "io/save/aircraft_pose.hpp"
 #include "io/save/battle_header.hpp"
 #include "io/save/company_header.hpp"
 #include "io/save/detachment_header.hpp"
@@ -75,7 +76,6 @@ constexpr int trainingDifficulty = 50;
 constexpr int pathBytes = 24;
 constexpr int reinforcedDefense = 0x50;
 constexpr int tutorialFlag = 128;
-constexpr unsigned parked = 0x400000U;
 constexpr int primaryRecoil = 0x20;
 constexpr int secondaryRecoil = 0x40;
 constexpr int contact = 0x100;
@@ -452,7 +452,7 @@ void writeUnit(Writer * writer, const Unit * unit)
 
     if ((unit->flags & unit_flag::aircraft) != 0U)
     {
-        put32(writer, unit->altitude);
+        save_io::writeAircraftPose(*writer, *unit);
     }
 
     if ((unit->flags & unit_flag::shielded) != 0U)
@@ -670,43 +670,6 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool readAircraftPose(const Session * session, Unit * unit, int frame, bool parked, unsigned altitude)
-{
-    if (parked)
-    {
-        const unsigned height = unit->flight_floor + 32;
-
-        if (unit->position.y != -2)
-        {
-            return false;
-        }
-
-        const bool quick = (session->flags & match_flag::quickBattle) != 0;
-        const int returning = board::standing(quick && (unit->side == 0) ? board::west : 2);
-
-        if ((frame == returning) && (quick || (session->round >= 2)) && (altitude == board::cruiseAltitude))
-        {
-            unit->recall_frame = frame;
-        }
-        else if (altitude != (height < board::cruiseAltitude ? board::cruiseAltitude : height))
-        {
-            return false;
-        }
-    }
-    else if ((session->flags & match_flag::quickBattle) != 0)
-    {
-        return ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U) && ((unit->flags & slot_rules::parked) != 0U) &&
-               (altitude > 0U) && (altitude <= board::cruiseAltitude) && ((altitude % board::elevationStep) == 0U);
-    }
-    else if (((session->flags & match_flag::opening) == 0) || (altitude == 0U) || (altitude >= board::cruiseAltitude) ||
-             ((altitude % board::elevationStep) != 0U))
-    {
-        return false;
-    }
-
-    return true;
-}
-
 bool checkUnitPose(const UnitType * unitType,
                    int side,
                    const Reader * reader,
@@ -808,16 +771,7 @@ bool readPoseExtension(Game * game,
     }
     else if (kind == slot_rules::aircraft)
     {
-        const unsigned altitude = dword(reader);
-        unit->flight_floor =
-            binary::masked(mapCell(&session->map, unit->position.x, unit->position.y)->feature, board::heightMask);
-
-        if (!readAircraftPose(session, unit, frame, parked, altitude))
-        {
-            return false;
-        }
-
-        unit->altitude = static_cast<int>(altitude);
+        return save_io::readAircraftPose(*reader, *session, *unit, frame, parked);
     }
     else if (extension != 0U)
     {
@@ -888,10 +842,7 @@ bool readUnit(Game * game, Reader * reader, const UnitType * unitType, int side,
     unit->id = UnitId{dword(reader)};
     unit->engagements = word(reader);
     const int kind = unit_type_flag::kind(unitType->flags);
-    const bool strike =
-        (kind == slot_rules::aircraft) && ((unitType->flags & unit_type_flag::strikeCraft) != 0U) &&
-        (((session->flags & match_flag::quickBattle) != 0) || ((side != session->owner) && (session->force_count != 0)));
-    const bool parked = strike && ((unit->flags & 0x600000U) == 0x600000);
+    const bool parked = save_io::isParkedAircraft(*session, *unit);
 
     if (!validateUnitLocation(session, reader, unit, side, detachment, unitSlot, parked))
     {
@@ -2623,18 +2574,17 @@ bool checkTacticalSave(int slot, const Session * session, bool & regional)
 
 bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, int kind)
 {
-    if ((kind == slot_rules::aircraft) && ((session->flags & match_flag::quickBattle) != 0))
+    if (kind == slot_rules::aircraft)
     {
-        const bool parked = (unit->flags & unit_flag::destroyed) != 0U;
-        return ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U) && ((unit->flags & slot_rules::parked) != 0U) &&
-               (parked ? ((unit->position.x == 0) && (unit->position.y == -2)) : session->battle->sortie == unit);
-    }
+        const bool eligible = save_io::canSaveAircraft(*session, *unit, regional, slot);
 
-    if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != slot_rules::launcherKind) &&
-        (kind != slot_rules::heavyVehicle) && (kind != slot_rules::titan) &&
-        ((kind != slot_rules::aircraft) ||
-         (((session->flags & match_flag::opening) == 0) && (!regional || ((unit->flags & slot_rules::parked) == 0U) ||
-                                                            ((slot != 0) && ((unit->flags & unit_flag::destroyed) == 0U))))))
+        if (!eligible || ((session->flags & match_flag::quickBattle) != 0))
+        {
+            return eligible;
+        }
+    }
+    else if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != slot_rules::launcherKind) &&
+             (kind != slot_rules::heavyVehicle) && (kind != slot_rules::titan))
     {
         return false;
     }
