@@ -61,11 +61,26 @@ endif()
 
 include(cmake/EmbedAssets.cmake)
 
+# Shared runtime and text services
+
+add_library(fl_core STATIC
+    src/core/runtime.cpp
+    src/core/text.cpp
+)
+
+target_include_directories(fl_core PUBLIC inc)
+target_link_libraries(fl_core PUBLIC fl_build)
+
+# Linux platform services
+
+add_library(fl_linux STATIC src/platform/linux/files.cpp)
+
+target_compile_definitions(fl_linux PRIVATE _POSIX_C_SOURCE=200809L)
+target_link_libraries(fl_linux PUBLIC fl_core)
+
 # Game library
 
 add_library(fl_game STATIC
-    src/core/runtime.cpp
-
     src/audio/samples.cpp
     src/audio/music.cpp
     src/media/movie.cpp
@@ -110,14 +125,11 @@ add_library(fl_game STATIC
     src/ui/armory.cpp
 )
 
-target_include_directories(fl_game
-    PUBLIC inc
-    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated"
-)
+target_include_directories(fl_game PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 target_link_libraries(fl_game
-    PUBLIC fl_build
-    PRIVATE PkgConfig::FFmpeg m
+    PUBLIC fl_core
+    PRIVATE fl_linux PkgConfig::FFmpeg m
 )
 
 # Only explicit fused operations may change rounding in the audio mixer.
@@ -128,14 +140,6 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS -ffp-contract=off
 )
 
-# Linux platform services
-
-add_library(fl_linux STATIC src/platform/linux/files.cpp)
-
-target_include_directories(fl_linux PUBLIC inc)
-target_compile_definitions(fl_linux PRIVATE _POSIX_C_SOURCE=200809L)
-target_link_libraries(fl_linux PUBLIC fl_build)
-
 # Desktop player
 
 add_executable(finally-liberated src/app/main.cpp)
@@ -144,7 +148,6 @@ target_include_directories(finally-liberated PRIVATE "${CMAKE_CURRENT_BINARY_DIR
 
 target_link_libraries(finally-liberated PRIVATE
     fl_game
-    fl_linux
     SDL3::SDL3
 )
 

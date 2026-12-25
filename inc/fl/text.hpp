@@ -7,6 +7,8 @@
 #include <cstring>
 #include <span>
 
+int compareText(const char * left, const char * right);
+
 namespace text
 {
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/buffer.hpp"
+#include "fl/text.hpp" // IWYU pragma: export
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -393,4 +394,3 @@ Reader archiveMember(File archive, const char * key);
 bool message(Reader table, int id, char * out, size_t capacity);
 bool loadCatalog(const char * root, CatalogStorage * catalog);
 const Weapon * findWeapon(const Catalog * catalog, int key);
-int compareText(const char * left, const char * right);
