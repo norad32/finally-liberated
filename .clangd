@@ -1,0 +1,26 @@
+Diagnostics:
+  ClangTidy:
+    FastCheckFilter: Loose
+  UnusedIncludes: Strict
+CompileFlags:
+  BuiltinHeaders: QueryDriver
+  Remove:
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+
+---
+If:
+  PathMatch: '(^|.*/)(test/testrunner|test/utilities|\.venv|thirdparty|apps|components|boot_hooks|test/submodules|platform|\.code-quality|build[^/]*)(/.*)?'
+  PathExclude: 'linux64-cpp/platform/.*'
+Diagnostics:
+  Suppress:
+    - '*'
+    - fatal_too_many_errors
+  ClangTidy:
+    Remove:
+      - '*'
+  UnusedIncludes: None
+CompileFlags:
+  Add: [-ferror-limit=0]
+Index:
+  Background: Skip

@@ -1,0 +1,68 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-derived-method-shadowing-base-method,
+  -bugprone-easily-swappable-parameters,
+  cert-*,
+  cppcoreguidelines-*,
+  -cppcoreguidelines-pro-type-static-cast-downcast,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-avoid-goto,
+  misc-*,
+  -misc-non-private-member-variables-in-classes,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  performance-*,
+  portability-*,
+  -portability-avoid-pragma-once,
+  -portability-template-virtual-member-function,
+  readability-*,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  google-build-using-namespace,
+  google-explicit-constructor
+
+# Files and warnings
+WarningsAsErrors: >
+  *,
+  -portability-template-virtual-member-function
+HeaderFilterRegex: ".*"
+ExcludeHeaderFilterRegex: ".*(thirdparty|submodule|mock|Mock).*"
+FormatStyle: file
+ExtraArgsBefore:
+  - -Wno-unknown-warning-option
+
+CheckOptions:
+  cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
+  modernize-deprecated-headers.CheckHeaderFile: true
+  modernize-use-override.IgnoreDestructors: "0"
+  modernize-use-auto.MinTypeNameLength: "99" # Discourage auto except for complex types
+  misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
+  misc-unused-parameters.StrictMode: 1
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.ClassIgnoredRegexp: "^[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)+$"
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.StructIgnoredRegexp: "^[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)+$"
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.FunctionIgnoredRegexp: "^(PrintTo|[a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)+|[A-Z][a-zA-Z0-9]*_Should_[A-Z][a-zA-Z0-9]*(_If_[A-Z][a-zA-Z0-9]*)?)$"
+  readability-identifier-naming.MemberCase: camelBack
+  readability-identifier-naming.MemberIgnoredRegexp: "^([a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)+|[A-Z][A-Z0-9]*_[a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)*)$"
+  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.MethodIgnoredRegexp: "^([a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)+|[A-Z][A-Z0-9]*_[a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)*|[A-Z][a-zA-Z0-9]*_Should_[A-Z][a-zA-Z0-9]*(_If_[A-Z][a-zA-Z0-9]*)?)$"
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.PrivateMemberSuffix: "_"
+  readability-identifier-naming.PrivateMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberIgnoredRegexp: "^[a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)+_$"
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.VariableIgnoredRegexp: "^([a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)+|[A-Z][A-Z0-9]*_[a-z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)*)$"
+  readability-identifier-naming.GlobalConstantCase: camelBack
+  readability-identifier-naming.GlobalConstantIgnoredRegexp: "^[a-z][a-zA-Z0-9]*_[a-zA-Z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)*$"
+  readability-braces-around-statements.ShortStatementLines: 0
