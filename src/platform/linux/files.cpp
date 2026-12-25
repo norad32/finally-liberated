@@ -1,6 +1,7 @@
 #include "fl/platform/files.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/platform/music.hpp"
 #include "fl/text.hpp"
 #include <algorithm>
 #include <array>
@@ -345,6 +346,33 @@ void closeMusic(int fd)
     close(fd);
 }
 
+namespace platform
+{
+
+MusicFile::MusicFile(const char * root, int track) : handle_(openMusic(root, track))
+{
+}
+
+MusicFile::~MusicFile()
+{
+    if (isOpen())
+    {
+        closeMusic(handle_);
+    }
+}
+
+bool MusicFile::isOpen() const
+{
+    return handle_ >= 0;
+}
+
+size_t MusicFile::read(std::span<audio::PcmFrame> frames) const
+{
+    return isOpen() ? readMusic(handle_, frames) : 0;
+}
+
+} // namespace platform
+
 int countTracks(const char * root)
 {
     const int fd = openAsset(root, "music", true);
@@ -582,16 +610,21 @@ SaveFile::~SaveFile()
 
 bool SaveFile::create(const char * root, int number)
 {
+    return tryCreate(root, number) == CreateResult::Created;
+}
+
+SaveFile::CreateResult SaveFile::tryCreate(const char * root, int number)
+{
     if ((root == nullptr) || (directory_ >= 0))
     {
-        return false;
+        return CreateResult::Failed;
     }
 
     directory_ = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
 
     if (directory_ < 0)
     {
-        return false;
+        return CreateResult::Failed;
     }
 
     text::write(name_, "%05d.TMP", number);
@@ -602,10 +635,10 @@ bool SaveFile::create(const char * root, int number)
         const int error = errno;
         close(std::exchange(directory_, -1));
         errno = error;
-        return false;
+        return error == EEXIST ? CreateResult::NameInUse : CreateResult::Failed;
     }
 
-    return true;
+    return CreateResult::Created;
 }
 
 bool SaveFile::commit(int slot, File contents)

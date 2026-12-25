@@ -14,7 +14,6 @@
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <array>
-#include <cerrno>
 #include <cstddef>
 #include <cstring>
 #include <utility>
@@ -79,12 +78,14 @@ bool saveSlot(Game * game, int slot, const char * title)
     {
         const int number = drawAt(&game->rng, "temporary_save:1");
 
-        if (file.create(game->saves, number))
+        const auto result = file.tryCreate(game->saves, number);
+
+        if (result == SaveFile::CreateResult::Created)
         {
             return writeSlot(file, *game, slot, title);
         }
 
-        if (errno != EEXIST)
+        if (result != SaveFile::CreateResult::NameInUse)
         {
             break;
         }

@@ -1,4 +1,5 @@
 #include "fl/platform/files.hpp"
+#include "fl/platform/music.hpp"
 #include "support/private_directory.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -8,6 +9,39 @@
 #include <string_view>
 
 using test_support::PrivateDirectory;
+
+TEST_CASE_METHOD(PrivateDirectory, "IsOpen_Should_RejectMusicEndingInPartialStereoFrame", "[platform][music]")
+{
+    std::filesystem::create_directory(root / "music");
+    write("music/1.mus", "123456");
+    const platform::MusicFile track{root.c_str(), 1};
+    CHECK_FALSE(track.isOpen());
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "Read_Should_ResumeMusicAtNextStereoFrame", "[platform][music]")
+{
+    std::filesystem::create_directory(root / "music");
+    write("music/1.mus", std::string_view{"\x01\0\x02\0\x03\0\x04\0", 8});
+    const platform::MusicFile track{root.c_str(), 1};
+    REQUIRE(track.isOpen());
+    std::array<audio::PcmFrame, 1> frame{};
+    REQUIRE(track.read(frame) == 1);
+    REQUIRE(track.read(frame) == 1);
+    CHECK(frame.front() == audio::PcmFrame{3, 4});
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "TryCreate_Should_ReportCollision_If_TemporaryNameIsOccupied", "[platform][save]")
+{
+    write("00007.TMP", "occupied");
+    SaveFile save;
+    CHECK(save.tryCreate(root.c_str(), 7) == SaveFile::CreateResult::NameInUse);
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "TryCreate_Should_ReportFailure_If_SaveDirectoryIsMissing", "[platform][save]")
+{
+    SaveFile save;
+    CHECK(save.tryCreate((root / "missing").c_str(), 7) == SaveFile::CreateResult::Failed);
+}
 
 TEST_CASE_METHOD(PrivateDirectory, "ReadAsset_Should_ResolveMixedCaseDosPaths", "[platform][files]")
 {

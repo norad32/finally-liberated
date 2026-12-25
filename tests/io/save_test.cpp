@@ -69,6 +69,17 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_LeaveOccupiedTemporaryFileIntact",
     CHECK(read("00000.TMP") == "occupied");
 }
 
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_StopAfterFirstDraw_If_SaveDirectoryIsMissing", "[io][save][slot]")
+{
+    const auto missing = root / "missing";
+    game->saves = missing.c_str();
+    static int draws;
+    draws = 0;
+    game->rng.observe = [](const char *, uint32_t, uint32_t, int) { draws++; };
+    REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK(draws == 1);
+}
+
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_RejectEmptyTitleBeforeDrawingTemporaryName", "[io][save][slot]")
 {
     static bool observed;

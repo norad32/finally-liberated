@@ -1,8 +1,8 @@
 #include "fl/music.hpp"
 #include "audio/resampler.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/music_filter.hpp"
+#include "fl/platform/music.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -32,22 +32,16 @@ using audio::filter::taps;
 
 struct Music
 {
-    Music(const char * root, int track, int volume) : descriptor_(openMusic(root, track)) { setLevel(volume); }
+    Music(const char * root, int track, int volume) : file_(root, track) { setLevel(volume); }
 
     Music(const Music &) = delete;
     Music & operator=(const Music &) = delete;
     Music(Music &&) = delete;
     Music & operator=(Music &&) = delete;
 
-    ~Music()
-    {
-        if (isOpen())
-        {
-            closeMusic(descriptor_);
-        }
-    }
+    ~Music() = default;
 
-    [[nodiscard]] bool isOpen() const { return descriptor_ >= 0; }
+    [[nodiscard]] bool isOpen() const { return file_.isOpen(); }
     void setLevel(int level);
     void beginBlock(unsigned frames) { clock_.beginBlock(frames); }
     [[nodiscard]] bool render(StereoOutput output);
@@ -55,7 +49,7 @@ struct Music
 private:
     void refill();
 
-    const int descriptor_;
+    platform::MusicFile file_;
     float gain_{};
 
     audio::filter::Clock clock_{inputRate_Hz};
@@ -77,7 +71,7 @@ void Music::refill()
     memcpy(buffer.data(), history.data(), history.size_bytes());
     start_ = end_;
     const auto input = buffer.subspan<taps>();
-    const size_t count = readMusic(descriptor_, input);
+    const size_t count = file_.read(input);
     end_ += static_cast<int64_t>(count);
     exhausted_ = count < input.size();
 

@@ -2,6 +2,34 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+
+using std::literals::string_view_literals::operator""sv;
+
+// A single MUK member at byte 77. All thirteen name bytes are occupied.
+constexpr auto archive = "MUK file (C) Holistic Design 1997\x1a\0\0\0\0\0\0"
+                         "\x01\0\x64\0\0\0\0\0\0\0\0\0\0\0\0\0"
+                         "ABCDEFGHI.BIN\x4d\0\0\0\x01\0\0\0\x2a"sv;
+static_assert(archive.size() == 78);
+
+} // namespace
+
+TEST_CASE("ArchiveMember_Should_MatchMixedCaseName_If_FieldHasNoTerminator", "[io][data]")
+{
+    std::vector<uint8_t> bytes(archive.begin(), archive.end());
+    auto member = archiveMember({.bytes = bytes.data(), .size = bytes.size()}, "Abcdefghi.bin");
+    CHECK(byte(&member) == 42);
+}
+
+TEST_CASE("ArchiveMember_Should_RejectShorterKeyWithMatchingPrefix", "[io][data]")
+{
+    std::vector<uint8_t> bytes(archive.begin(), archive.end());
+    CHECK(archiveMember({.bytes = bytes.data(), .size = bytes.size()}, "ABCDEFGHI").failed);
+}
 
 TEST_CASE("Dword_Should_DecodeLittleEndianValues", "[io][data]")
 {

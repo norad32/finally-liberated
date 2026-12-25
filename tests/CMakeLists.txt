@@ -28,9 +28,9 @@ add_game_tests(core_tests fl_core
     core/text_test.cpp
 )
 
-add_game_tests(platform_tests fl_linux
-    platform/linux/files_test.cpp
-)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_game_tests(platform_tests fl_platform platform/linux/files_test.cpp)
+endif()
 
 add_game_tests(io_tests fl_io
     io/catalog_test.cpp

@@ -1,11 +1,12 @@
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <span>
-#include <strings.h>
 
 const uint8_t * take(Reader * reader, size_t count)
 {
@@ -45,6 +46,27 @@ uint32_t dword(Reader * reader)
 namespace
 {
 
+// A full-width MUK name need not have a terminator. Compare at most the field width.
+[[nodiscard]] bool matchesMember(std::span<const uint8_t> name, const char * key)
+{
+    for (const auto value : name)
+    {
+        if (std::tolower(value) != std::tolower(static_cast<unsigned char>(*key)))
+        {
+            return false;
+        }
+
+        if (value == 0)
+        {
+            return true;
+        }
+
+        key = std::next(key);
+    }
+
+    return true;
+}
+
 [[nodiscard]] Reader slice(File file, size_t offset, size_t size)
 {
     if ((offset > file.size) || (size > (file.size - offset)))
@@ -81,13 +103,11 @@ Reader archiveMember(File archive, const char * key)
 
     for (size_t i = 0; i < count; i++)
     {
-        std::array<char, nameBytes> name{};
-        const auto field = directory.read(name.size());
-        memcpy(name.data(), field->data(), name.size());
+        const auto field = directory.read(nameBytes);
         const size_t offset = dword(&directory);
         const size_t length = dword(&directory);
 
-        if (strncasecmp(name.data(), key, name.size()) == 0)
+        if (matchesMember(*field, key))
         {
             return (offset < firstMember) ? Reader{.failed = true} : slice(archive, offset, length);
         }

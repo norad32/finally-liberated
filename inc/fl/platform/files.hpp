@@ -2,6 +2,7 @@
 
 #include "fl/io/asset.hpp" // IWYU pragma: export
 #include "fl/io/record_size.hpp"
+#include "fl/platform/music.hpp" // IWYU pragma: export
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,12 +40,20 @@ class SaveFile
     std::array<char, record_size::temporaryNameBytes> name_{};
 
 public:
+    enum class CreateResult : uint8_t
+    {
+        Created,
+        NameInUse,
+        Failed,
+    };
+
     SaveFile() = default;
     SaveFile(const SaveFile &) = delete;
     SaveFile & operator=(const SaveFile &) = delete;
     SaveFile(SaveFile &&) = delete;
     SaveFile & operator=(SaveFile &&) = delete;
     ~SaveFile();
+    [[nodiscard]] CreateResult tryCreate(const char * root, int number);
     [[nodiscard]] bool create(const char * root, int number);
     [[nodiscard]] bool commit(int slot, File contents);
 };
@@ -59,15 +68,9 @@ struct MapRow
 
 bool listMaps(const char * root, std::vector<MapRow> & rows);
 
-namespace audio
-{
-
-using PcmFrame = std::array<int16_t, 2>;
-static_assert(sizeof(PcmFrame) == 2 * sizeof(int16_t));
-
-} // namespace audio
-
 int countTracks(const char * root);
+
+// Compatibility for descriptor-based callers. New playback code owns a platform::MusicFile.
 int openMusic(const char * root, int track);
 size_t readMusic(int fd, std::span<audio::PcmFrame> pcm);
 void closeMusic(int fd);
