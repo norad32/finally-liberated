@@ -3,8 +3,7 @@
 <img src="docs/images/logo.png" alt="Finally Liberated" width="720">
 <br><br>
 
-A C++23 source port of *Final Liberation: Warhammer Epic 40,000* (1997)<br>
-that plays your original game data without Wine.
+A C++23 source port of *Final Liberation: Warhammer Epic 40,000* (1997)<br>.
 
 [![Linux CI](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/ci.yml?style=flat-square&logo=githubactions&logoColor=white&label=Linux%20CI&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/ci.yml)
 [![Workflow checks](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/workflows.yml?style=flat-square&logo=githubactions&logoColor=white&label=Workflow%20checks&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/workflows.yml)
