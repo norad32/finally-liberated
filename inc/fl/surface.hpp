@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/io/asset.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>

@@ -4,6 +4,7 @@
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
+#include "fl/ui/button.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>

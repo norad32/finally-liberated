@@ -17,6 +17,13 @@ namespace board
 
 } // namespace board
 
+struct Position
+{
+    int32_t x;
+    int32_t y;
+    int32_t facing;
+};
+
 int staggeredDistance(int x, int y, int tx, int ty);
 int tileDirection(int x, int y, int tx, int ty, int fallback);
 

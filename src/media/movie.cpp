@@ -1,5 +1,6 @@
 /* Modal Smacker playback. Keep filenames, the asset reader and the host
    event pump outside the demuxer. Only the supplied file is accessible. */
+#include "fl/media/movie.hpp"
 #include "audio/movie_filter.hpp"
 #include "audio/resampler.hpp"
 #include "fl/buffer.hpp"

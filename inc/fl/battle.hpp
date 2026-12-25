@@ -1,6 +1,7 @@
 #pragma once
 
-#include "fl/battle/grid.hpp" // IWYU pragma: export
+#include "fl/battle/grid.hpp"   // IWYU pragma: export
+#include "fl/battle/limits.hpp" // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -8,22 +9,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-
-namespace map_limits
-{
-
-inline constexpr size_t detachmentSlots = 16;
-inline constexpr size_t leaderBytes = 57;
-inline constexpr size_t maxColumns = 128;
-inline constexpr size_t objectiveSlots = 16;
-inline constexpr size_t regionTextBytes = 25;
-inline constexpr size_t rewardSlots = 30;
-inline constexpr size_t structureNameBytes = 9;
-inline constexpr int mapSlots = 14;
-inline constexpr int rowBias = 4;
-inline constexpr int regionCount = 40;
-
-} // namespace map_limits
 
 namespace board
 {
@@ -66,10 +51,6 @@ inline constexpr int elevationStep = 16;
 
     return bank == 2 ? halfStep : 0;
 }
-inline constexpr int directions = static_cast<int>(record_size::directions);
-inline constexpr int detachmentSlots = static_cast<int>(map_limits::detachmentSlots);
-inline constexpr int unitsPerCard = static_cast<int>(record_size::unitsPerCard);
-inline constexpr int squadMembers = 5;
 inline constexpr unsigned heightMask = 0xf0U;
 
 [[nodiscard]] constexpr int opposite(int heading) noexcept
@@ -187,13 +168,6 @@ namespace board
 }
 
 } // namespace board
-
-struct Position
-{
-    int32_t x;
-    int32_t y;
-    int32_t facing;
-};
 
 // Packed version-1090 fields shared with the regional scenario files.
 // A company has two variable-length labels before its fixed record.

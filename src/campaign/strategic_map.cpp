@@ -1,3 +1,4 @@
+#include "fl/campaign/strategic_map.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"

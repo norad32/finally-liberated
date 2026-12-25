@@ -1,7 +1,10 @@
+#include "fl/battle/weapons.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
-#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/session.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
