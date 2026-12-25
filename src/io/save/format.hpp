@@ -14,6 +14,7 @@ inline constexpr int rosterPadding = 8;
 inline constexpr int companyPadding = 14;
 inline constexpr int battleFields = 11;
 inline constexpr int lastHeading = 7;
+inline constexpr unsigned coveredPose = 0x1000U;
 inline constexpr int headerFields = 8;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;

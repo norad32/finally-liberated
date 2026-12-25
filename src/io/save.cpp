@@ -5,6 +5,7 @@
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
+#include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
@@ -44,7 +45,6 @@ constexpr int lastOffensiveStage = 8;
 constexpr int standingMode = 16;
 constexpr unsigned acted = 0x800000U;
 constexpr unsigned extensionMask = 0x1e00U;
-constexpr unsigned coveredPose = 0x1000U;
 constexpr unsigned spent = 0x80U;
 constexpr unsigned detachmentState = 0x200080U;
 constexpr unsigned parkedDetachment = 0x200000U;
@@ -55,7 +55,6 @@ constexpr int computerBudget = 3000;
 constexpr int defaultPoints = 1000;
 constexpr int defaultMap = 800;
 constexpr unsigned customRoster = 18U;
-constexpr unsigned wreckVariation = 0x1007U;
 constexpr int defenseStage = 10;
 constexpr int campaignRounds = 4096;
 constexpr int siegeRounds = 16;
@@ -951,18 +950,7 @@ void writeBattle(Writer * writer, const Session * session)
         append(writer, fieldsData.bytes, fieldsData.size);
     }
 
-    put32(writer, session->battle->recorded_count);
-
-    for (int i = 0; i < session->battle->recorded_count; i++)
-    {
-        const Fallen * item = &session->battle->fallen.at(session->battle->loss_order.at(i));
-        put16(writer, item->cell.x);
-        put16(writer, item->cell.y);
-        put16(writer, item->x);
-        put16(writer, item->y);
-        put32(writer, item->key);
-        put16(writer, item->frame);
-    }
+    save_io::writeFallen(writer, *session->battle);
 }
 
 bool readTitanEquipment(Unit * unit, Game * game, Reader * reader, const UnitType * unitType)
@@ -2065,164 +2053,6 @@ bool readPlayer(Game * game, Reader * reader, int side)
     return !reader->failed;
 }
 
-struct Casualty
-{
-    const UnitType * unitType;
-    int missing;
-    int absent;
-};
-
-void countRosterLosses(Session * session,
-                       std::array<Casualty, 2 * map_limits::detachmentSlots * 4> & ledger,
-                       int & unitTypeCount,
-                       int side)
-{
-    for (int j = 0; j < board::detachmentSlots; j++)
-    {
-        const DetachmentCard * card = (side != 0) ? session->opponent.at(j) : session->local.at(j);
-
-        if (card == nullptr)
-        {
-            continue;
-        }
-
-        for (int i = 0; i < card->count; i++)
-        {
-            /* Empty positions at deployment cannot produce wrecks. */
-            if ((side == session->owner) && (session->force_count != 0) &&
-                ((session->roster.at(side).live.at(j) & reg::unitBit(i)) == 0U))
-            {
-                continue;
-            }
-
-            const UnitType * u = card->unitTypes.at(i);
-            int k = 0;
-
-            while ((k < unitTypeCount) && (ledger.at(k).unitType != u))
-            {
-                k++;
-            }
-
-            if (k == unitTypeCount)
-            {
-                ledger.at(unitTypeCount++).unitType = u;
-            }
-
-            ledger.at(k).absent++;
-            ledger.at(k).missing += squadSize(u);
-        }
-    }
-}
-
-void subtractSurvivors(Session * session, std::array<Casualty, 2 * map_limits::detachmentSlots * 4> & ledger, int unitTypeCount)
-{
-    for (int i = 0; i < session->count; i++)
-    {
-        const Unit * unit = &session->units.at(i);
-
-        for (int k = 0; k < unitTypeCount; k++)
-        {
-            if (ledger.at(k).unitType != unit->unitType)
-            {
-                continue;
-            }
-
-            ledger.at(k).absent--;
-            ledger.at(k).missing--;
-
-            if ((unit->flags & unit_flag::squad) != 0U)
-            {
-                for (int j = 0; j < 4; j++)
-                {
-                    ledger.at(k).missing -= static_cast<int>(!(unit->rolls.at(j) == 0U));
-                }
-            }
-        }
-    }
-}
-
-/* The battle list follows the effects, in insertion order. Reconcile by unit key, since
-   the two Ork infantry detachments use the same sheet. Each missing unit accounts for at
-   most its original squad size. */
-bool readFallen(Session * session, Reader * reader)
-{
-    constexpr size_t fallenBytes = 14;
-    const unsigned count = dword(reader);
-
-    if (reader->failed || (count > session->battle->fallen.size()) || (reader->left != fallenBytes * count))
-    {
-        return false;
-    }
-
-    std::array<Casualty, 2 * map_limits::detachmentSlots * 4> ledger = {};
-    int unitTypeCount = 0;
-
-    for (int side = 0; side < 2; side++)
-    {
-        countRosterLosses(session, ledger, unitTypeCount, side);
-    }
-
-    subtractSurvivors(session, ledger, unitTypeCount);
-
-    for (unsigned i = 0; i < count; i++)
-    {
-        Fallen * item = &session->battle->fallen.at(i);
-        session->battle->loss_order.at(i) = i;
-        item->cell.x = word(reader);
-        item->cell.y = static_cast<int16_t>(word(reader));
-        item->x = word(reader);
-        item->y = static_cast<int16_t>(word(reader));
-        item->key = binary::signedDword(reader);
-        item->frame = word(reader);
-
-        if ((mapCell(&session->map, item->cell.x, item->cell.y) == nullptr) ||
-            (binary::masked(item->frame, ~slot_rules::wreckVariation) != board::wreck) ||
-            (item->x >= session->map.width * board::tilePixels) || (item->y < -map_limits::rowBias * board::tilePixels) ||
-            (item->y >= session->map.height * board::tilePixels))
-        {
-            return false;
-        }
-
-        int k = 0;
-
-        while ((k < unitTypeCount) && (ledger.at(k).unitType->key != item->key))
-        {
-            k++;
-        }
-
-        if ((k == unitTypeCount) || (--ledger.at(k).missing < 0))
-        {
-            return false;
-        }
-
-        const UnitType * unitType = ledger.at(k).unitType;
-
-        if (((unitType->flags & unit_type_flag::kindMask) != unit_type_flag::infantry) &&
-            (binary::masked(item->frame, slot_rules::coveredPose) != 0))
-        {
-            return false;
-        }
-
-        markWreck(&session->map, unitType, item->cell, item->frame);
-    }
-
-    /* A unit that reaches the map edge leaves no wreck. Its surviving members are removed
-       without entries in the fallen list. Every missing member of a squad still on the map
-       must be recorded. */
-    for (int k = 0; k < unitTypeCount; k++)
-    {
-        const int size = squadSize(ledger.at(k).unitType);
-
-        if (ledger.at(k).missing > ledger.at(k).absent * size)
-        {
-            return false;
-        }
-    }
-
-    session->battle->recorded_count = session->battle->fallen_count = static_cast<int>(count);
-    return !reader->failed;
-}
-
 /* Points, not elapsed turns, end combat. Allow long offensives but bound imported work:
    shield repair can roll once per elapsed round per shield. The review is numbered
    separately on return to side zero. */
@@ -2649,7 +2479,7 @@ bool restoreBattle(Game * game, Reader * reader)
 
     if (!trainingResources(game) || !prepareBattle(game) || !restoreStrike(*reader, *session, selected) ||
         !prepareRestoredUnits(game, reader, session) || !combat_effects::loadFields(game, reader, pending) ||
-        !readFallen(session, reader))
+        !save_io::readFallen(session, reader))
     {
         return false;
     }

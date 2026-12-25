@@ -66,6 +66,22 @@ inline constexpr unsigned heightMask = 0xf0U;
 
 } // namespace board
 
+/* Mounted pairs share the five-slot squad layout with infantry, but allocate only the
+   first child and the leader. */
+inline int squadSize(const UnitType * unitType)
+{
+    constexpr unsigned mountedPair = 8;
+    constexpr unsigned kindMask = 15U;
+    const unsigned kind = (unitType->flags >> 4U) & kindMask;
+
+    if (kind == 1)
+    {
+        return board::squadMembers;
+    }
+
+    return ((kind == 3) || (kind == mountedPair)) ? 2 : 1;
+}
+
 namespace faction_id
 {
 

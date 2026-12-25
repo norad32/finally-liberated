@@ -1,0 +1,214 @@
+#include "io/save/fallen.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/session.hpp"
+#include "io/save/format.hpp"
+#include "io/save/writer.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace save_io
+{
+
+void writeFallen(Writer * writer, const Battle & battle)
+{
+    put32(writer, battle.recorded_count);
+
+    for (int i = 0; i < battle.recorded_count; i++)
+    {
+        const Fallen & item = battle.fallen.at(battle.loss_order.at(i));
+        put16(writer, item.cell.x);
+        put16(writer, item.cell.y);
+        put16(writer, item.x);
+        put16(writer, item.y);
+        put32(writer, item.key);
+        put16(writer, item.frame);
+    }
+}
+
+namespace
+{
+
+struct Casualty
+{
+    const UnitType * unitType;
+    int missing;
+    int absent;
+};
+
+using LossLedger = std::array<Casualty, 2 * map_limits::detachmentSlots * 4>;
+
+void countRosterLosses(const Session * session, LossLedger & ledger, int & unitTypeCount, int side)
+{
+    for (int j = 0; j < board::detachmentSlots; j++)
+    {
+        const DetachmentCard * card = (side != 0) ? session->opponent.at(j) : session->local.at(j);
+
+        if (card == nullptr)
+        {
+            continue;
+        }
+
+        for (int i = 0; i < card->count; i++)
+        {
+            /* Empty positions at deployment cannot produce wrecks. */
+            if ((side == session->owner) && (session->force_count != 0) &&
+                ((session->roster.at(side).live.at(j) & regiment_field::unitBit(i)) == 0U))
+            {
+                continue;
+            }
+
+            const UnitType * unitType = card->unitTypes.at(i);
+            int k = 0;
+
+            while ((k < unitTypeCount) && (ledger.at(k).unitType != unitType))
+            {
+                k++;
+            }
+
+            if (k == unitTypeCount)
+            {
+                ledger.at(unitTypeCount++).unitType = unitType;
+            }
+
+            ledger.at(k).absent++;
+            ledger.at(k).missing += squadSize(unitType);
+        }
+    }
+}
+
+void subtractSurvivors(const Session * session, LossLedger & ledger, int unitTypeCount)
+{
+    for (int i = 0; i < session->count; i++)
+    {
+        const Unit * unit = &session->units.at(i);
+
+        for (int k = 0; k < unitTypeCount; k++)
+        {
+            if (ledger.at(k).unitType != unit->unitType)
+            {
+                continue;
+            }
+
+            ledger.at(k).absent--;
+            ledger.at(k).missing--;
+
+            if ((unit->flags & unit_flag::squad) != 0U)
+            {
+                for (int j = 0; j < 4; j++)
+                {
+                    ledger.at(k).missing -= static_cast<int>(!(unit->rolls.at(j) == 0U));
+                }
+            }
+        }
+    }
+}
+
+void readLoss(Reader * reader, Fallen & item)
+{
+    item.cell.x = word(reader);
+    item.cell.y = static_cast<int16_t>(word(reader));
+    item.x = word(reader);
+    item.y = static_cast<int16_t>(word(reader));
+    item.key = binary::signedDword(reader);
+    item.frame = word(reader);
+}
+
+const UnitType * accountLoss(const Session * session, const Fallen & item, LossLedger & ledger, int unitTypeCount)
+{
+    constexpr unsigned wreckVariation = 0x1007U;
+
+    if ((mapCell(&session->map, item.cell.x, item.cell.y) == nullptr) ||
+        (binary::masked(item.frame, ~wreckVariation) != board::wreck) || (item.x >= session->map.width * board::tilePixels) ||
+        (item.y < -map_limits::rowBias * board::tilePixels) || (item.y >= session->map.height * board::tilePixels))
+    {
+        return nullptr;
+    }
+
+    int k = 0;
+
+    while ((k < unitTypeCount) && (ledger.at(k).unitType->key != item.key))
+    {
+        k++;
+    }
+
+    if ((k == unitTypeCount) || (--ledger.at(k).missing < 0))
+    {
+        return nullptr;
+    }
+
+    const UnitType * unitType = ledger.at(k).unitType;
+
+    if (((unitType->flags & unit_type_flag::kindMask) != unit_type_flag::infantry) &&
+        (binary::masked(item.frame, slot_rules::coveredPose) != 0))
+    {
+        return nullptr;
+    }
+
+    return unitType;
+}
+
+} // namespace
+
+/* The battle list follows the effects, in insertion order. Reconcile by unit key, since
+   the two Ork infantry detachments use the same sheet. Each missing unit accounts for at
+   most its original squad size. */
+bool readFallen(Session * session, Reader * reader)
+{
+    constexpr size_t fallenBytes = 14;
+    const unsigned count = dword(reader);
+
+    if (reader->failed || (count > session->battle->fallen.size()) || (reader->left != fallenBytes * count))
+    {
+        return false;
+    }
+
+    LossLedger ledger = {};
+    int unitTypeCount = 0;
+
+    for (int side = 0; side < 2; side++)
+    {
+        countRosterLosses(session, ledger, unitTypeCount, side);
+    }
+
+    subtractSurvivors(session, ledger, unitTypeCount);
+
+    for (unsigned i = 0; i < count; i++)
+    {
+        Fallen & item = session->battle->fallen.at(i);
+        session->battle->loss_order.at(i) = i;
+        readLoss(reader, item);
+        const UnitType * unitType = accountLoss(session, item, ledger, unitTypeCount);
+
+        if (unitType == nullptr)
+        {
+            return false;
+        }
+
+        markWreck(&session->map, unitType, item.cell, item.frame);
+    }
+
+    /* A unit that reaches the map edge leaves no wreck. Its surviving members are removed
+       without entries in the fallen list. Every missing member of a squad still on the map
+       must be recorded. */
+    for (int k = 0; k < unitTypeCount; k++)
+    {
+        const int size = squadSize(ledger.at(k).unitType);
+
+        if (ledger.at(k).missing > ledger.at(k).absent * size)
+        {
+            return false;
+        }
+    }
+
+    session->battle->recorded_count = session->battle->fallen_count = static_cast<int>(count);
+    return !reader->failed;
+}
+
+} // namespace save_io
