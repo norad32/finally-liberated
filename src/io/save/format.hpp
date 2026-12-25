@@ -29,5 +29,11 @@ inline constexpr int reinforcedDefenseSave = 0x54;
 inline constexpr int reinforcedSave = 20;
 inline constexpr int targetStage = 9;
 inline constexpr int initialStrength = 100;
+inline constexpr int regionLimit = 36;
+inline constexpr int frontier = 34;
+inline constexpr int frontierScenario = 811;
+inline constexpr int defenseScenario = 0x2300;
+inline constexpr int campaignDifficulty = 75;
+inline constexpr int firstReinforcement = 5;
 
 } // namespace slot_rules
