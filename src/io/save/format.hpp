@@ -5,6 +5,7 @@ namespace slot_rules
 {
 
 inline constexpr int routeRuns = 8;
+inline constexpr int variableMount = 1106;
 inline constexpr int mountSlots = 6;
 inline constexpr int pageSlots = 10;
 inline constexpr int formationWidth = 16;

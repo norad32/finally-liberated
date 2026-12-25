@@ -17,6 +17,7 @@
 #include "io/save/player_header.hpp"
 #include "io/save/selection.hpp"
 #include "io/save/squad_pose.hpp"
+#include "io/save/unit_header.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <algorithm>
@@ -37,18 +38,12 @@ namespace slot_rules
 {
 
 constexpr int firstRegional = 0x2100;
-constexpr unsigned invalidRouteFlags = 0x303200U;
 constexpr int titan = 7;
 constexpr int heavyVehicle = 6;
 constexpr int aircraft = 9;
-constexpr int variableMount = 1106;
 constexpr int launcherKind = 5;
 constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned parkedMask = 0x202000U;
-constexpr unsigned variableSpeed = 0x1000U;
-constexpr int standingMode = 16;
-constexpr unsigned acted = 0x800000U;
 constexpr unsigned extensionMask = 0x1e00U;
 constexpr int fieldUnit = 3120;
 constexpr int quickSave = 6;
@@ -424,31 +419,7 @@ void writeSessionBody(Writer * writer, const Session * session)
 
 void writeUnit(Writer * writer, const Unit * unit)
 {
-    put16(writer, unit->position.x);
-    put16(writer, unit->position.y);
-    put32(writer, unit->flags);
-    put16(writer, unit->movement);
-    put16(writer, unit->uses);
-    put16(writer, unit->snapFireShots);
-    put16(writer, unit->position.facing);
-    put16(writer, unit->formation_x);
-    put16(writer, unit->formation_y);
-    put16(writer, unit->route.goal.x);
-    put16(writer, unit->route.goal.y);
-    put32(writer, unit->route.count);
-
-    for (int i = 0; i < slot_rules::routeRuns; i++)
-    {
-        put8(writer, unit->route.runs.at(i).length);
-        put8(writer, unit->route.runs.at(i).direction);
-    }
-
-    put32(writer, (unit->replacement != nullptr) ? unit->replacement->key : 0);
-    put16(writer, unitFrame(unit));
-    put32(writer, std::to_underlying(unit->id));
-    /* During battle the saved position fraction counts prior Close Combat engagements until
-       the unit's next refresh. */
-    put16(writer, unit->engagements);
+    save_io::writeUnitHeader(*writer, *unit, unitFrame(unit));
 
     if ((unit->flags & unit_flag::aircraft) != 0U)
     {
@@ -575,44 +546,6 @@ void writeBattle(Writer * writer, const Session * session)
     save_io::writeFallen(writer, *session->battle);
 }
 
-/* A handover can interrupt the turn into the last leg. The vehicle comes to rest on
-   reload, but the run survives until a new order replaces it. Validate the remaining leg
-   even though there is no movement callback to resume. */
-bool retainedLeg(const Session * session, const Unit * unit)
-{
-    const Route * route = &unit->route;
-
-    if ((session->force_count == 0) || (session->stage == 0U) || (route->count != 1) ||
-        ((unit->flags & slot_rules::invalidRouteFlags) != 0U))
-    {
-        return false;
-    }
-
-    const Run run = route->runs.front();
-
-    if ((run.length == 0U) || (run.direction > slot_rules::lastHeading))
-    {
-        return false;
-    }
-
-    int x = unit->position.x;
-    int y = unit->position.y;
-
-    for (int i = 0; std::cmp_less(i, run.length); i++)
-    {
-        y += step_y.at(binary::parity(x)).at(run.direction);
-        x += step_x.at(run.direction);
-
-        if (mapCell(&session->map, x, y) == nullptr)
-        {
-            return false;
-        }
-    }
-
-    return (x == route->goal.x) && (y == route->goal.y);
-}
-
-/* Unused run bytes remain opaque even after arrival. */
 unsigned unitExtension(int size, int kind)
 {
     constexpr unsigned vehicle = 0x400U;
@@ -640,23 +573,6 @@ unsigned unitExtension(int size, int kind)
     }
 }
 
-bool readReplacement(Game * game, const UnitType * unitType, Unit * unit, unsigned replacement)
-{
-    if (unitType->key == slot_rules::variableMount)
-    {
-        if ((replacement > INT16_MAX) || !mountWeapon(&game->catalog, unit, 1, static_cast<int>(replacement)))
-        {
-            return false;
-        }
-    }
-    else if (replacement != 0U)
-    {
-        return false;
-    }
-
-    return true;
-}
-
 bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
 {
     if (((unit->flags & unit_flag::embarked) == 0U) || (kind == 1))
@@ -670,86 +586,37 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool checkUnitPose(const UnitType * unitType,
-                   int side,
-                   const Reader * reader,
-                   Session * session,
-                   const Unit * unit,
-                   int frame,
-                   int kind,
-                   bool turning)
+bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const save_io::UnitHeader & header)
 {
-    const int stance = unitFrame(unit);
+    const int frame = header.frame;
+    const int stance = unitFrame(&unit);
     const bool recoil =
-        (kind == 7) ||
-        ((kind != 1) && ((session->force_count != 0) || (((session->flags & match_flag::opening) != 0) && (side == 0))));
+        (kind == slot_rules::titan) ||
+        ((kind != 1) && ((match.force_count != 0) || (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
     constexpr unsigned contactPose = 0x100U;
     constexpr unsigned primaryRecoil = 0x20U;
     constexpr unsigned secondaryRecoil = 0x40U;
     const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact = (session->force_count != 0) && ((kind == 2) || (kind == 5)) && (frame == pose(contactPose));
+    const bool contact = (match.force_count != 0) && ((kind == 2) || (kind == 5)) && (frame == pose(contactPose));
 
-    if ((frame != stance) && !turning && !contact && (!unit->transportId || (frame != 0)) &&
-        (!recoil || ((frame != pose(primaryRecoil)) && ((unitType->split == 0) || (frame != pose(secondaryRecoil))))))
+    if ((frame == stance) || header.turning || contact || (unit.transportId && (frame == 0)))
     {
-        return false;
+        return true;
     }
 
-    session->count++;
-    return !reader->failed;
+    return recoil && ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))));
 }
 
-bool validateUnitLocation(const Session * session,
-                          const Reader * reader,
-                          const Unit * unit,
-                          int side,
-                          int detachment,
-                          int unitSlot,
-                          bool parked)
+bool readPoseExtension(Game * game, Reader * reader, Unit * unit, int kind, const save_io::UnitHeader & header)
 {
     const UnitType * unitType = unit->unitType;
-    const auto & strip = battleRegion(session)->enemy.strips.at(detachment);
-    const bool unused = (side != session->owner) && (session->force_count != 0) && (session->round == 1) && (unitSlot > 0) &&
-                        (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) && (strip.at(unitSlot).facing == 0);
+    const int size = squadSize(unitType);
+    const unsigned extension = unitExtension(size, kind);
 
-    if ((unit->position.y < 0) && (!(parked || unused) || (unit->position.x != 0) || (unit->position.y != -2) ||
-                                   (unit->route.goal.x != 0) || (unit->route.goal.y != -2)))
+    if ((unit->flags & slot_rules::extensionMask) != extension)
     {
         return false;
     }
-
-    if ((unit->engagements > board::detachmentSlots * board::unitsPerCard) || reader->failed ||
-        (unit->id == UnitId{UINT32_MAX}) || (mapCell(&session->map, unit->route.goal.x, unit->route.goal.y) == nullptr) ||
-        (mapCell(&session->map, unit->position.x, unit->position.y) == nullptr) ||
-        ((unit->flags & slot_rules::parkedMask) != (parked ? unit_flag::destroyed : 0U)) ||
-        (unit->movement >
-         (unitType->speed * 2) + (((unitType->flags & slot_rules::variableSpeed) != 0U) ? board::dieSides : 0)))
-    {
-        return false;
-    }
-
-    for (int i = 0; i < session->count; i++)
-    {
-        if (unit->id == session->units.at(i).id)
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-bool readPoseExtension(Game * game,
-                       Reader * reader,
-                       Unit * unit,
-                       int frame,
-                       int kind,
-                       int size,
-                       unsigned extension,
-                       bool parked)
-{
-    const Session * session = &game->session;
-    const UnitType * unitType = unit->unitType;
 
     /* Hidden expendable launchers stay in their detachment. Refresh their third bank and
        movement next turn even though they cannot act. */
@@ -761,41 +628,31 @@ bool readPoseExtension(Game * game,
     if (size > 1)
     {
         makeSquad(unit, &game->rng);
-        unit->digging = frame == board::digPose;
-        unit->covered = binary::masked(frame, slot_rules::coveredPose) != 0;
+        unit->digging = header.frame == board::digPose;
+        unit->covered = binary::masked(header.frame, slot_rules::coveredPose) != 0;
+        return save_io::readSquadPose(*reader, *unit, size);
+    }
 
-        if (!save_io::readSquadPose(*reader, *unit, size))
-        {
-            return false;
-        }
-    }
-    else if (kind == slot_rules::aircraft)
+    if (kind == slot_rules::aircraft)
     {
-        return save_io::readAircraftPose(*reader, *session, *unit, frame, parked);
+        return save_io::readAircraftPose(*reader, game->session, *unit, header.frame, header.parked);
     }
-    else if (extension != 0U)
+
+    if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
         equipUnit(unit, &game->rng);
-
-        if (!save_io::readEquipment(*reader, *unit, game->catalog))
-        {
-            return false;
-        }
-    }
-    else if ((kind != 2) && (kind != slot_rules::launcherKind))
-    {
-        return false;
+        return save_io::readEquipment(*reader, *unit, game->catalog);
     }
 
-    return true;
+    return (kind == 2) || (kind == slot_rules::launcherKind);
 }
 
 bool readUnit(Game * game, Reader * reader, const UnitType * unitType, int side, int detachment, int unitSlot)
 {
     Session * session = &game->session;
 
-    if (static_cast<size_t>(session->count) >= sizeof session->units / sizeof *session->units.data())
+    if (static_cast<size_t>(session->count) >= session->units.size())
     {
         return false;
     }
@@ -805,91 +662,30 @@ bool readUnit(Game * game, Reader * reader, const UnitType * unitType, int side,
     unit->target = -1;
     unit->side = side;
     unit->detachment = detachment;
-    unit->position.x = static_cast<int16_t>(word(reader));
-    unit->position.y = static_cast<int16_t>(word(reader));
-    unit->flags = dword(reader);
-    unit->movement = word(reader);
-    unit->uses = word(reader);
-    unit->snapFireShots = word(reader);
-    unit->position.facing = word(reader);
-    unit->formation_x = binary::signedWord(reader);
-    unit->formation_y = binary::signedWord(reader);
-    unit->route.goal.x = static_cast<int16_t>(word(reader));
-    unit->route.goal.y = static_cast<int16_t>(word(reader));
-    const unsigned runs = dword(reader);
 
-    if (runs > 1)
+    const auto header = save_io::readUnitHeader(*reader, *session, game->catalog, *unit, unitSlot);
+
+    if (!header)
     {
         return false;
     }
 
-    unit->route.count = static_cast<int>(runs);
-
-    for (int i = 0; i < slot_rules::routeRuns; i++)
-    {
-        unit->route.runs.at(i).length = byte(reader);
-        unit->route.runs.at(i).direction = byte(reader);
-    }
-
-    const unsigned replacement = dword(reader);
-
-    if (!readReplacement(game, unitType, unit, replacement))
-    {
-        return false;
-    }
-
-    const int frame = word(reader);
-    unit->id = UnitId{dword(reader)};
-    unit->engagements = word(reader);
     const int kind = unit_type_flag::kind(unitType->flags);
-    const bool parked = save_io::isParkedAircraft(*session, *unit);
 
-    if (!validateUnitLocation(session, reader, unit, side, detachment, unitSlot, parked))
-    {
-        return false;
-    }
-
-    /* A vehicle can exhaust its budget while turning or finish a run
-       on its exact destination. The moving mode survives the handover
-       even though the run list is empty and the pose is idle. */
-    const int mode = board::withHeading(unit->position.facing, 0);
-    const int size = squadSize(unitType);
-    const bool arrived = (session->force_count != 0) && (unit->route.goal.x == unit->position.x) &&
-                         (unit->route.goal.y == unit->position.y) && (frame == board::heading(unit->position.facing));
-    const bool turning = (runs != 0U) && (mode == 0x30);
-
-    if ((runs != 0U) && !retainedLeg(session, unit))
-    {
-        return false;
-    }
-
-    if (turning &&
-        ((frame >= board::directions) || (unit->route.runs.front().direction != board::heading(unit->position.facing))))
-    {
-        return false;
-    }
-
-    if ((mode != slot_rules::standingMode) &&
-        ((mode != board::advancing) || (size != 1) || (((unit->flags & slot_rules::acted) == 0U) && !arrived && !turning)))
-    {
-        return false;
-    }
-
-    const unsigned extension = unitExtension(size, kind);
-
-    if ((unit->flags & slot_rules::extensionMask) != extension)
-    {
-        return false;
-    }
-
-    if (!readPoseExtension(game, reader, unit, frame, kind, size, extension, parked))
+    if (!readPoseExtension(game, reader, unit, kind, *header))
     {
         return false;
     }
 
     /* Weapon and close-combat poses can outlast the combat callback.
        The reload places the vehicle in its stationary pose. */
-    return checkUnitPose(unitType, side, reader, session, unit, frame, kind, turning);
+    if (!checkUnitPose(*session, *unit, kind, *header))
+    {
+        return false;
+    }
+
+    session->count++;
+    return !reader->failed;
 }
 
 bool checkOrders(const Session & session, bool shared, int count, int side, unsigned flags, bool actionable)
@@ -2642,7 +2438,7 @@ bool canSaveBattle(const Game * game, int slot)
            the firing bank, but restoration resumes the idle facing. */
         /* A delayed turn can retain the last run across handover.
            No movement callback is live at this point. */
-        const bool paused = regional && (unit->route.turning || session->restored) && retainedLeg(session, unit);
+        const bool paused = regional && (unit->route.turning || session->restored) && save_io::hasRetainedLeg(*session, *unit);
 
         if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
             ((unit->recoil != 0) && (unit->recoil != slot_rules::primaryRecoil) &&
