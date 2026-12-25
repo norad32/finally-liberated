@@ -188,13 +188,13 @@ bool presetRoster(Game * game)
 
     Reader reader = {.p = file.bytes, .left = file.size, .failed = false};
     const size_t count = dword(&reader);
-    storage::Buffer<uint8_t> used;
 
-    if ((count != 0U) && (count * record_size::detachmentLeaderBytes == reader.left))
+    if ((count == 0U) || (count * record_size::detachmentLeaderBytes != reader.left))
     {
-        used.allocate(count);
+        return false;
     }
 
+    storage::Buffer<uint8_t> used(count);
     const bool ok = static_cast<bool>(used);
 
     for (int i = 0; ok && (i < 4) && (session->local.at(i) != nullptr); i++)
