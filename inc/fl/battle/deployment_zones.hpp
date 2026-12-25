@@ -1,0 +1,32 @@
+#pragma once
+
+#include "fl/surface.hpp"
+#include <array>
+#include <cstddef>
+#include <span>
+
+struct DeploymentZone
+{
+    Rect area;
+    int facing;
+    int percentLimit; // Largest share of the army's points allowed inside.
+};
+
+struct DeploymentZones
+{
+    static constexpr size_t capacity = 3;
+
+    std::array<DeploymentZone, capacity> entries{};
+    size_t count{};
+
+    [[nodiscard]] std::span<const DeploymentZone> active() const noexcept { return std::span{entries}.first(count); }
+
+    // The first matching zone decides the facing of a unit placed there.
+    [[nodiscard]] const DeploymentZone * find(int x, int y) const noexcept;
+
+    [[nodiscard]] bool contains(int x, int y) const noexcept { return find(x, y) != nullptr; }
+};
+
+// Side zero attacks. The army's own map edge always comes first.
+[[nodiscard]] DeploymentZones deploymentZones(int scenario, int side);
+[[nodiscard]] int deploymentFacing(int scenario, int side);

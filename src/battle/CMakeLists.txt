@@ -2,6 +2,7 @@ add_fl_library(fl_battle
     grid.cpp
     map.cpp
     geometry.cpp
+    deployment_zones.cpp
     sight.cpp
     weapons.cpp
     flight.cpp

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle.hpp"
+#include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/state.hpp"
@@ -149,7 +150,6 @@ struct MatchState
     int scenario{};
     int enemy_region{};
     int enemy_budget{};
-    int zone_facing{};
     std::array<std::array<uint8_t, map_limits::detachmentSlots>, 4> detachmentCompany{};
     std::array<uint8_t, map_limits::detachmentSlots> enemyDetachmentSlot{};
     std::array<char, record_size::mapPathBytes> quick_map{};
@@ -170,7 +170,7 @@ struct MatchState
     int left{};
     int top{};
     int zoom{};
-    Rect zone{};
+    DeploymentZones zones{};
     int selected{};
     int direction{};
     int formation_width{};

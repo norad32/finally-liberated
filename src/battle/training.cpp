@@ -2,6 +2,7 @@
 #include "battle/view.hpp"
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/deployment_zones.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -636,16 +637,14 @@ bool trainingForces(Game * game, const Regiment * enemy)
        grid. */
     if (binary::masked(battleRegion(session)->mobile_kind, regiment_field::mobile) != 0)
     {
-        const Rect zone = session->zone;
-        const int facing = session->zone_facing;
+        const DeploymentZones zones = session->zones;
 
         if (!deployForce(session, 1))
         {
             return false;
         }
 
-        session->zone = zone;
-        session->zone_facing = facing;
+        session->zones = zones;
     }
 
     return true;
