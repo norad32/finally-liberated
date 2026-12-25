@@ -1,0 +1,20 @@
+pkgname=finally-liberated
+pkgver=$(cut -d ' ' -f 1 "$startdir/../version.txt")
+pkgrel=1
+pkgdesc="Turn-based strategy game (requires original game data)"
+arch=('x86_64')
+url="https://github.com/norad32/finally-liberated"
+license=('Apache-2.0')
+depends=('glibc' 'gcc-libs' 'sdl3>=3.4' 'ffmpeg' 'libavformat.so' 'libavcodec.so' 'libavutil.so')
+options=('!debug' '!lto')
+
+build() {
+    cd "$startdir/.."
+    cmake --preset release -B "$srcdir/game"
+    cmake --build "$srcdir/game"
+}
+
+package() {
+    cmake --install "$srcdir/game" --prefix "$pkgdir/usr"
+    install -Dm644 "$startdir"/../{LICENSE,NOTICE} -t "$pkgdir/usr/share/licenses/$pkgname"
+}
