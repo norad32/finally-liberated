@@ -1,0 +1,71 @@
+#include "fl/game.hpp"
+#include "support/sprite_files.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <vector>
+
+namespace
+{
+
+struct Deployment : test_support::SpriteFiles
+{
+    Deployment()
+    {
+        game->session.count = 1;
+        game->session.units.front().unitType = &type;
+    }
+
+    void directions(uint32_t count, int16_t duration = 10) const
+    {
+        std::vector<test_support::Action> idle;
+        idle.reserve(count);
+
+        for (uint32_t i = 0; i < count; i++)
+        {
+            idle.push_back({.key = i, .steps = {{.duration = duration}}});
+        }
+
+        write("set.muk",
+              test_support::archive({
+                  {"set0001.bin", test_support::actionSet(idle)},
+                  {"set0893.bin", test_support::actionSet({{.key = 0, .steps = {{}}}})},
+              }));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_LoadAllFacingsFromOneSheet", "[render][sheets]")
+{
+    directions(8);
+    CHECK(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RejectIncompleteDirectionalSet", "[render][sheets]")
+{
+    directions(7);
+    CHECK_FALSE(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RejectZeroDurationIdleFrame", "[render][sheets]")
+{
+    directions(8, 0);
+    CHECK_FALSE(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_SkipOtherSide_If_StartingHotseatDeployment", "[render][sheets]")
+{
+    game->session.hotseat = true;
+    game->session.units.front().side = 1;
+    directions(7);
+    CHECK(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RequireOtherSide_If_RestoringHotseat", "[render][sheets]")
+{
+    game->session.hotseat = true;
+    game->session.restored = true;
+    game->session.units.front().side = 1;
+    directions(7);
+    CHECK_FALSE(loadSprites(game.get()));
+}

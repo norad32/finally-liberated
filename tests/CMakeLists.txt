@@ -67,6 +67,10 @@ add_game_tests(game_tests fl_game
     io/save/unit_header_test.cpp
     io/structures_test.cpp
     media/movie_test.cpp
+    render/actions_test.cpp
+    render/cel_test.cpp
+    render/sheets_test.cpp
+    render/sprites_test.cpp
     render/surface_test.cpp
     ui/deployment_test.cpp
 )

@@ -3,12 +3,20 @@
 #include "fl/battle.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/runtime.hpp"
+#include "fl/surface.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+
+struct Battle;
+struct Blast;
+struct Game;
+struct Session;
 
 namespace game_limits
 {
@@ -16,6 +24,7 @@ namespace game_limits
 inline constexpr size_t areaFrames = 16;
 inline constexpr size_t idleBanks = 9;
 inline constexpr size_t poseLayers = 8;
+inline constexpr size_t previewFrames = 32;
 inline constexpr size_t walkFrames = 8;
 inline constexpr size_t idleFrames = 8;
 
@@ -58,6 +67,13 @@ struct Pose
     std::array<Sprite, game_limits::poseLayers> layers;
     int count;
     int duration;
+};
+
+struct UnitPreview
+{
+    const UnitType * unitType{};
+    uint32_t started{};
+    std::array<std::array<Pose, game_limits::previewFrames>, 2> poses{};
 };
 
 /* Areas with the same initial SET start together when the map loads. */
@@ -185,3 +201,27 @@ struct SpritePixel
     bool filter_first;
     bool shadow;
 };
+
+// Files and decoded runs borrow the session's page storage until freePages.
+bool spritePage(Game * game, int number, File * out);
+bool cel(Game * game, int number, int index, int dir, Sprite * image);
+void freePages(Session * session);
+bool loadSprites(Game * game);
+bool loadWalk(Game * game);
+
+void scatterSquadMembers(Unit * unit, Random * rng);
+void memberOffset(const Unit * unit, int k, int * x, int * y);
+const SpritePixel * pickUnit(const Session * session, int x, int y);
+void refreshBacking(Game * game);
+void drawBattleTerrain(Game * game);
+void paintCrater(Game * game, int index);
+void exposeImpact(Battle & battle, const Blast & blast);
+void drawSprites(Game * game);
+
+namespace art
+{
+
+void loadPreview(Game * game, UnitPreview & image, const UnitType * unitType);
+void drawPreview(Game * game, const UnitPreview & image, Rect bounds, int anchorX, int offsetY, uint32_t now);
+
+} // namespace art

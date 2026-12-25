@@ -118,6 +118,9 @@ add_library(fl_game STATIC
 
     src/render/surface.cpp
     src/render/terrain.cpp
+    src/render/cel.cpp
+    src/render/actions.cpp
+    src/render/sheets.cpp
     src/render/sprites.cpp
 
     src/battle/grid.cpp

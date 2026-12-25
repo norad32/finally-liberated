@@ -33,7 +33,6 @@ namespace game_limits
 
 inline constexpr size_t menuButtons = 7;
 inline constexpr size_t playlistLength = 9;
-inline constexpr size_t previewFrames = 32;
 inline constexpr size_t setupControls = 42;
 inline constexpr size_t setupHintBytes = 160;
 
@@ -108,13 +107,6 @@ struct Picker
     Bitmap scroll;
     Bitmap wallpaper;
     std::array<Button, 2> buttons;
-};
-
-struct UnitPreview
-{
-    const UnitType * unitType{};
-    uint32_t started{};
-    std::array<std::array<Pose, game_limits::previewFrames>, 2> poses{};
 };
 
 struct Setup
@@ -339,8 +331,6 @@ bool loadSessionRegions(Game * g);
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool trainingResources(Game * g);
-bool spritePage(Game * g, int number, File * out);
-bool cel(Game * g, int number, int index, int dir, Sprite * image);
 void refreshRectangle(Session * s, Position from, Position position);
 void checkStructures(Session * s);
 void endTraining(Game * game);
@@ -354,15 +344,7 @@ bool startSkirmish(Game * g);
 void refreshAllowance(Unit * unit, int round, Random * rng);
 bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
-bool loadSprites(Game * game);
-void refreshBacking(Game * game);
-void drawBattleTerrain(Game * game);
-void paintCrater(Game * game, int index);
-void exposeImpact(Battle & battle, const Blast & blast);
-void drawSprites(Game * game);
 void clearMarker(Game * game);
-void scatterSquadMembers(Unit * unit, Random * rng);
-void memberOffset(const Unit * unit, int k, int * x, int * y);
 int groundY(const Map * map, Position p);
 void startWalk(const Session * session, Unit * unit, Random * rng, bool second, int bank);
 bool walkTick(Unit * unit, int elapsed);
@@ -371,7 +353,6 @@ bool disembark(Session * session, const Unit * transport);
 bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);
 bool restorePassengers(Session * s);
 void transferTick(Game * game, Unit * unit, int elapsed);
-bool loadWalk(Game * g);
 bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
 void deploymentInput(Game * game, Input input);
@@ -384,7 +365,6 @@ bool startBattle(Game * game);
 bool prepareBattle(Game * game);
 void enterBattle(Game * game);
 bool fieldHover(const Game * game);
-const SpritePixel * pickUnit(const Session * s, int x, int y);
 bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
@@ -507,15 +487,6 @@ void drawCodex(Game * g);
 void weaponStats(Game * g, const Weapon * w, int qty, int accuracy, int x, int y);
 void codexSelect(Game * g, int id);
 void selectCodexIndex(Game & game, int index);
-namespace art
-{
-
-void loadPreview(Game * game, UnitPreview & image, const UnitType * unitType);
-void drawPreview(Game * game, const UnitPreview & image, Rect bounds, int anchorX, int offsetY, uint32_t now);
-
-} // namespace art
-
-void freePages(Session * s);
 void drawSlotPanel(Game * game);
 void openSettings(Game * game);
 void drawSettings(Game * game);
