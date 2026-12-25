@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/grid.hpp" // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -18,7 +19,6 @@ inline constexpr size_t objectiveSlots = 16;
 inline constexpr size_t regionTextBytes = 25;
 inline constexpr size_t rewardSlots = 30;
 inline constexpr size_t structureNameBytes = 9;
-inline constexpr int routeCapacity = 15000;
 inline constexpr int mapSlots = 14;
 inline constexpr int rowBias = 4;
 inline constexpr int regionCount = 40;
@@ -67,7 +67,6 @@ inline constexpr int elevationStep = 16;
     return bank == 2 ? halfStep : 0;
 }
 inline constexpr int directions = static_cast<int>(record_size::directions);
-[[nodiscard]] int pointDirection(int dx, int dy);
 inline constexpr int detachmentSlots = static_cast<int>(map_limits::detachmentSlots);
 inline constexpr int unitsPerCard = static_cast<int>(record_size::unitsPerCard);
 inline constexpr int squadMembers = 5;
@@ -93,27 +92,6 @@ inline constexpr int imperial = 1700;
 inline constexpr int ork = 1701;
 
 } // namespace faction_id
-
-struct RouteNode
-{
-    uint8_t priority;
-    uint8_t cost;
-    uint8_t estimate;
-    uint8_t x;
-    uint8_t y;
-};
-
-struct RouteHeap
-{
-    int count;
-    // The original heap uses one-based slots.
-    std::array<RouteNode, map_limits::routeCapacity + 1> nodes;
-};
-
-int staggeredDistance(int x, int y, int tx, int ty);
-int tileDirection(int x, int y, int tx, int ty, int fallback);
-bool pushRoute(RouteHeap * heap, RouteNode node);
-bool popRoute(RouteHeap * heap, RouteNode * out);
 
 struct TileSet
 {

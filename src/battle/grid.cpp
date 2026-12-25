@@ -1,4 +1,4 @@
-#include "fl/battle.hpp"
+#include "fl/battle/grid.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
