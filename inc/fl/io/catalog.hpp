@@ -147,3 +147,4 @@ struct CatalogStorage : Catalog
 
 bool loadCatalog(const char * root, CatalogStorage * catalog);
 const Weapon * findWeapon(const Catalog * catalog, int key);
+const DetachmentCard * findDetachmentCard(const Catalog * catalog, int key);

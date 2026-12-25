@@ -37,3 +37,17 @@ TEST_CASE("FindWeapon_Should_RejectKey_If_NarrowingWouldAliasAnExistingWeapon", 
 
     CHECK(findWeapon(&catalog, 65537) == nullptr);
 }
+
+TEST_CASE("FindDetachmentCard_Should_ReturnFirstMatchInFileOrder_If_KeysRepeat", "[io][catalog]")
+{
+    std::array<DetachmentCard, 3> cards{{{.key = 90}, {.key = 17}, {.key = 17}}};
+    const Catalog catalog{.detachmentCards = cards.data(), .detachmentCardCount = cards.size()};
+    CHECK(findDetachmentCard(&catalog, 17) == &cards.at(1));
+}
+
+TEST_CASE("FindDetachmentCard_Should_IgnoreCardsBeyondCatalogCount", "[io][catalog]")
+{
+    std::array<DetachmentCard, 2> cards{{{.key = 17}, {.key = 90}}};
+    const Catalog catalog{.detachmentCards = cards.data(), .detachmentCardCount = 1};
+    CHECK(findDetachmentCard(&catalog, 90) == nullptr);
+}

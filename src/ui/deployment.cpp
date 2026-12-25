@@ -1,5 +1,4 @@
 #include "fl/battle.hpp"
-#include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
@@ -362,30 +361,6 @@ void drawList(Game * game)
 }
 
 } // namespace
-
-int buttonAt(const Button * buttons, int count, int x, int y)
-{
-    for (int i = count - 1; i >= 0; i--)
-    {
-        const Button * button = &storage::at(std::span{buttons, static_cast<size_t>(count)}, i);
-        const int dx = x - button->rect.x;
-        const int dy = y - button->rect.y;
-
-        if ((dx < 0) || (dy < 0) || (dx >= button->rect.w) || (dy >= button->rect.h))
-        {
-            continue;
-        }
-
-        constexpr unsigned transparent = 32U;
-
-        if (binary::masked(storage::at(button->art.view(), (dy * button->rect.w) + dx), transparent) == 0)
-        {
-            return button->command;
-        }
-    }
-
-    return 0;
-}
 
 void drawHint(Game * game)
 {

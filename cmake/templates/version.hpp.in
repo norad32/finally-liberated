@@ -3,8 +3,8 @@
 namespace app
 {
 
-inline constexpr char title[] = "Finally Liberated";
-inline constexpr char version[] = "@PROJECT_VERSION@";
-inline constexpr char versionLabel[] = "Version @PROJECT_VERSION@";
+inline constexpr const char * title = "Finally Liberated";
+inline constexpr const char * version = "@PROJECT_VERSION@";
+inline constexpr const char * menuLabel = "Version @fl_release@";
 
 } // namespace app

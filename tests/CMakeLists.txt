@@ -17,6 +17,8 @@ include(Catch)
 
 function(add_game_tests target library)
     add_executable(${target} ${ARGN})
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(${target} PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(${target} PRIVATE ${library} Catch2::Catch2WithMain)
     catch_discover_tests(${target})
 endfunction()
@@ -30,17 +32,40 @@ add_game_tests(platform_tests fl_linux
     platform/linux/files_test.cpp
 )
 
-add_game_tests(game_tests fl_game
-    battle/combat_test.cpp
-    battle/flight_test.cpp
-    battle/grid_test.cpp
-    battle/projectiles_test.cpp
-    battle/training_test.cpp
-    battle/weapons_test.cpp
-    battle/withdraw_test.cpp
-    campaign/strategic_map_test.cpp
+add_game_tests(io_tests fl_io
     io/catalog_test.cpp
     io/data_test.cpp
+)
+
+add_game_tests(battle_tests fl_battle
+    battle/flight_test.cpp
+    battle/grid_test.cpp
+    battle/weapons_test.cpp
+)
+
+add_game_tests(campaign_tests fl_campaign campaign/regions_test.cpp)
+add_game_tests(render_tests fl_render render/surface_test.cpp)
+add_game_tests(ui_tests fl_ui ui/button_test.cpp)
+
+# Game fixtures destroy their Quick Battle and audio state even without a device.
+add_game_tests(component_tests fl_audio
+    audio/samples_test.cpp
+    render/cel_test.cpp
+    render/sheets_test.cpp
+)
+target_link_libraries(component_tests PRIVATE fl_ui fl_render)
+
+if(NOT FL_BUILD_GAME)
+    return()
+endif()
+
+add_game_tests(media_tests fl_media media/movie_test.cpp)
+
+add_game_tests(game_tests fl_game
+    battle/combat_test.cpp
+    battle/projectiles_test.cpp
+    battle/training_test.cpp
+    battle/withdraw_test.cpp
     io/save_test.cpp
     io/save/aircraft_pose_test.cpp
     io/save/battle_test.cpp
@@ -69,18 +94,8 @@ add_game_tests(game_tests fl_game
     io/save/staging_test.cpp
     io/save/unit_header_test.cpp
     io/structures_test.cpp
-    media/movie_test.cpp
     render/actions_test.cpp
-    render/cel_test.cpp
-    render/sheets_test.cpp
     render/sprites_test.cpp
-    render/surface_test.cpp
     ui/battle_view_test.cpp
     ui/campaign_view_test.cpp
-    ui/deployment_test.cpp
 )
-
-foreach(target IN ITEMS platform_tests game_tests)
-    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_compile_definitions(${target} PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
-endforeach()

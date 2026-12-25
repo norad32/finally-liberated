@@ -21,6 +21,19 @@ const Weapon * findWeapon(const Catalog * catalog, int key)
     return found != entries.end() && (found->key == key) ? &*found : nullptr;
 }
 
+const DetachmentCard * findDetachmentCard(const Catalog * catalog, int key)
+{
+    for (const auto & item : std::span{catalog->detachmentCards, catalog->detachmentCardCount})
+    {
+        if (item.key == key)
+        {
+            return &item;
+        }
+    }
+
+    return nullptr;
+}
+
 namespace
 {
 

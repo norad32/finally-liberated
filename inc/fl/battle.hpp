@@ -299,7 +299,6 @@ struct Region
     uint8_t retained_count;
 };
 
-const DetachmentCard * findDetachmentCard(const Catalog * c, int key);
 bool readRegions(Reader * r, std::array<Region, map_limits::regionCount> & regions, Random * rng, const Catalog * catalog);
 bool readRegiment(Reader * r, Regiment * dest, const Catalog * catalog);
 bool readRegionalCompany(Reader * r, Regiment * dest, int index, const uint8_t * army, const Catalog * catalog);

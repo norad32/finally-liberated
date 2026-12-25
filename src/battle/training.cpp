@@ -54,19 +54,6 @@ constexpr int deployTickMs = 10;
 
 } // namespace training_rules
 
-const DetachmentCard * findDetachmentCard(const Catalog * catalog, int key)
-{
-    for (const auto & item : std::span{catalog->detachmentCards, catalog->detachmentCardCount})
-    {
-        if (item.key == key)
-        {
-            return &item;
-        }
-    }
-
-    return nullptr;
-}
-
 /* After fifty misses scan in file order, then broaden the faction mask. Recycle the pool
    once before using the fallback. */
 std::array<char, record_size::rosterNameBytes>

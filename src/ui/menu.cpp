@@ -6,11 +6,10 @@
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/version.hpp"
+#include "ui/button_art.hpp"
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <print>
@@ -21,8 +20,6 @@ namespace menu_layout
 {
 
 constexpr int buttonCount = 7;
-constexpr int controlTailBytes = 14;
-constexpr int tacticalPrefixBytes = 8;
 constexpr int versionMessage = 107;
 constexpr int border = 6;
 constexpr int bothBorders = 12;
@@ -56,62 +53,6 @@ constexpr int yes = 13;
 constexpr int no = 14;
 
 } // namespace menu_id
-
-namespace
-{
-
-bool loadButton(Button * button, const char * root, const char * name)
-{
-    return imageLoad(root, name, &button->art, false) && (button->art.width == button->rect.w) &&
-           (button->art.height == button->rect.h) && (button->art.frames >= 3);
-}
-
-} // namespace
-
-bool readButton(Button * button, const char * root, Reader * dialog)
-{
-    return readTacticalButton(button, root, dialog, false);
-}
-
-bool readTacticalButton(Button * button, const char * root, Reader * dialog, bool ork)
-{
-    if (dword(dialog) != menu_layout::buttonCount)
-    {
-        return false;
-    }
-
-    button->command = binary::signedDword(dialog);
-    button->rect.x = binary::signedDword(dialog);
-    button->rect.y = binary::signedDword(dialog);
-    button->rect.w = binary::signedDword(dialog);
-    button->rect.h = binary::signedDword(dialog);
-
-    if ((static_cast<unsigned>(button->rect.x) >= canvas::width) || (static_cast<unsigned>(button->rect.y) >= canvas::height) ||
-        (static_cast<unsigned>(button->rect.w) > canvas::width) || (static_cast<unsigned>(button->rect.h) > canvas::height))
-    {
-        return false;
-    }
-
-    take(dialog, menu_layout::controlTailBytes);
-    const size_t len = word(dialog);
-    const uint8_t * name = take(dialog, len);
-    std::array<char, game_limits::messageBytes> path{};
-
-    if ((name == nullptr) || (len == 0U) || (len >= sizeof path))
-    {
-        return false;
-    }
-
-    memcpy(path.data(), name, len);
-    path.at(len) = 0;
-
-    if (ork && (strncmp(path.data(), "bin\\tac_", menu_layout::tacticalPrefixBytes) == 0))
-    {
-        memcpy(&path.at(4), "tco", 3);
-    }
-
-    return loadButton(button, root, path.data());
-}
 
 namespace
 {
@@ -347,7 +288,8 @@ bool loadInterface(Game * game, const char * root)
            imageLoad(root, "bin/orkbrdrh.img", &game->ork_horizontal, false) &&
            imageLoad(root, "bin/orkbrdrv.img", &game->ork_vertical, false) &&
            imageLoad(root, "bin/impbrdrv.img", &game->vertical, false) && layoutPrompt(game, game->question.data()) &&
-           loadButton(game->answers.data(), root, "bin/done.img") && loadButton(&game->answers.at(1), root, "bin/cancel.img");
+           ui::loadButton(game->answers.data(), root, "bin/done.img") &&
+           ui::loadButton(&game->answers.at(1), root, "bin/cancel.img");
 }
 
 void startPlaylist(Game * game)
@@ -678,8 +620,8 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
 
     if (desktop || (game->hover != -2))
     {
-        const char * version = desktop ? app::versionLabel : game->referenceVersion.data();
-        const char * hint = game->hover < 0 ? version : game->buttons.at(game->hover).hint.data();
+        const char * label = desktop ? app::menuLabel : game->referenceVersion.data();
+        const char * hint = game->hover < 0 ? label : game->buttons.at(game->hover).hint.data();
         fill(surface,
              Rect{
                  .x = menu_layout::hintLeft,

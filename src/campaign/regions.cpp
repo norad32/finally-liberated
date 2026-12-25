@@ -1,7 +1,9 @@
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
+#include "fl/campaign/strategic_map.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
+#include "fl/session.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -309,4 +311,65 @@ bool readRegions(Reader * reader, std::array<Region, map_limits::regionCount> & 
     }
 
     return ok;
+}
+
+/* Scan each distance layer in region order. Slot zero was preloaded before the loop, so
+   the last of the eight links is unused. */
+int regionHop(const Session * session, int origin, int goal)
+{
+    // The last three slots in the region table are outside the movement graph.
+    constexpr int regionCount = 37;
+    constexpr int usableLinks = 7;
+    const auto isRegion = [](int index) { return (index >= 0) && (index < regionCount); };
+
+    if (!isRegion(origin) || !isRegion(goal) || (goal == origin))
+    {
+        return -1;
+    }
+
+    std::array<int, regionCount> distance{};
+    std::array<int, regionCount> parent{};
+    distance.fill(regionCount);
+    distance.at(origin) = 0;
+
+    for (int depth = 0; (depth < regionCount) && (distance.at(goal) == regionCount); depth++)
+    {
+        for (int i = 0; i < regionCount; i++)
+        {
+            if (distance.at(i) != depth)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < usableLinks; j++)
+            {
+                const int next = binary::signExtend(session->regions.at(i).neighbors.at(j));
+
+                if (!isRegion(next))
+                {
+                    break;
+                }
+
+                if (distance.at(next) != regionCount)
+                {
+                    continue;
+                }
+
+                distance.at(next) = depth + 1;
+                parent.at(next) = i;
+            }
+        }
+    }
+
+    if (distance.at(goal) == regionCount)
+    {
+        return -1;
+    }
+
+    while (parent.at(goal) != origin)
+    {
+        goal = parent.at(goal);
+    }
+
+    return goal;
 }
