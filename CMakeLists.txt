@@ -99,6 +99,10 @@ add_library(fl_game STATIC
     src/io/save/header.cpp
     src/io/save/objectives.cpp
     src/io/save/player_header.cpp
+    src/io/save/reserves.cpp
+    src/io/save/roster.cpp
+    src/io/save/roster_company.cpp
+    src/io/save/roster_detachment.cpp
     src/io/save/selection.cpp
     src/io/save/squad_pose.cpp
     src/io/save/unit_header.cpp

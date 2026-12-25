@@ -15,6 +15,9 @@
 #include "io/save/header.hpp"
 #include "io/save/objectives.hpp"
 #include "io/save/player_header.hpp"
+#include "io/save/reserves.hpp"
+#include "io/save/roster.hpp"
+#include "io/save/roster_company.hpp"
 #include "io/save/selection.hpp"
 #include "io/save/squad_pose.hpp"
 #include "io/save/unit_header.hpp"
@@ -94,207 +97,6 @@ constexpr int trainingRegion = 39;
 
 } // namespace save_format
 
-void writeImportedHeader(Writer * writer, const CampaignForce * force)
-{
-    Reader reader = force->source;
-    const PlayerRoster * army = &force->roster;
-    const auto base = reader.read(reg::bytes);
-
-    if (!base)
-    {
-        writer->failed = true;
-        return;
-    }
-
-    append(writer, base->data(), reg::cursor);
-    put8(writer, army->current_company);
-    put8(writer, force->companies);
-    append(writer, base->subspan(reg::count + 1).data(), reg::presence - reg::count - 1);
-    put8(writer, army->mask);
-    put8(writer, storage::at(*base, reg::presence + 1));
-    put8(writer, army->region);
-    put8(writer, force->actions);
-    append(writer, base->subspan(reg::grid).data(), reg::gridBytes);
-}
-
-void writeCompanyNames(const Session * session, const CampaignForce * force, Writer * writer, int company)
-{
-    for (int i = 0; i < 2; i++)
-    {
-        const char * label = ((force != nullptr) ? force->labels.at(company).at(i) : session->company.at(i)).data();
-        const size_t len = strlen(label);
-        put8(writer, len);
-        append(writer, label, len);
-    }
-}
-
-void countCompanySlots(int side,
-                       const Session * session,
-                       const CampaignForce * force,
-                       const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
-                       const std::array<unsigned char, map_limits::detachmentSlots> & companies,
-                       int company,
-                       unsigned int & mask,
-                       unsigned int & detachmentCount)
-{
-    for (int i = 0; i < board::detachmentSlots; i++)
-    {
-        if ((cards.at(i) == nullptr) || std::cmp_not_equal(companies.at(i), company))
-        {
-            continue;
-        }
-
-        const int activeSlot = side != 0 ? session->enemyDetachmentSlot.at(i) : session->localDetachmentSlot.at(i);
-        const int slot = force != nullptr ? force->slots.at(i) : activeSlot;
-        mask |= binary::bit(slot - 1);
-        detachmentCount++;
-    }
-}
-
-void writeDetachments(Writer * writer,
-                      const PlayerRoster * army,
-                      const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
-                      const std::array<unsigned char, map_limits::detachmentSlots> & companies,
-                      bool quick,
-                      bool strategic,
-                      int company)
-{
-    for (int i = 0; i < board::detachmentSlots; i++)
-    {
-        const DetachmentCard * card = cards.at(i);
-
-        if ((card == nullptr) || std::cmp_not_equal(companies.at(i), company))
-        {
-            continue;
-        }
-
-        const int startingExperience = quick ? card->experience : 1;
-        put8(writer, strategic ? army->experience.at(i) : startingExperience);
-        put8(writer, quick || strategic ? army->serial.at(i) : i + 1);
-        append(writer, army->names.at(i).data(), record_size::titleBytes);
-        put8(writer, strategic ? army->strength.at(i) : card->count);
-        const unsigned live = strategic ? army->live.at(i) : reg::liveUnits(card->count);
-        put8(writer, live >> binary::wordBits);
-        put8(writer, live >> binary::byteBits);
-        put8(writer, live);
-        put16(writer, card->key);
-        put8(writer, army->status.at(i));
-        put8(writer, army->understrength.at(i));
-        put8(writer, army->tail.at(i));
-    }
-}
-
-void writeCompanies(Writer * writer,
-                    const Session * session,
-                    int side,
-                    const CampaignForce * force,
-                    const PlayerRoster * army,
-                    bool quick,
-                    bool strategic,
-                    unsigned present)
-{
-    const auto & sideCards = side != 0 ? session->opponent : session->local;
-    const auto & cards = force != nullptr ? force->cards : sideCards;
-    const auto & companies = force != nullptr ? force->company : session->detachmentCompany.at(side);
-
-    for (int company = 0; company < 4; company++)
-    {
-        if ((present & binary::bit(company)) == 0U)
-        {
-            continue;
-        }
-
-        const auto & leader = quick || strategic ? army->leader.at(company) : session->company_leader;
-        unsigned mask = 0;
-        unsigned detachmentCount = 0;
-        countCompanySlots(side, session, force, cards, companies, company, mask, detachmentCount);
-
-        if ((force != nullptr) && !force->originals.at(company).bytes.empty())
-        {
-            // Imported padding follows the company, not its previous slot.
-            const auto & original = force->originals.at(company);
-            auto header = original.bytes;
-            header.at(original.header + reg::cursor) = army->current_slot.at(company);
-            header.at(original.header + reg::count) = static_cast<uint8_t>(detachmentCount);
-            header.at(original.header + reg::companyMask) = static_cast<uint8_t>(mask);
-            header.at(original.header + reg::serial) = army->next_serial.at(company);
-            append(writer, header.data(), original.header + reg::companyBytes);
-            writeDetachments(writer, army, cards, companies, quick, strategic, company);
-            continue;
-        }
-
-        if (quick)
-        {
-            put8(writer, 1);
-            put8(writer, '1' + company);
-            put8(writer, 0);
-        }
-        else
-        {
-            writeCompanyNames(session, force, writer, company);
-        }
-
-        append(writer, leader.data(), reg::cursor);
-        put8(writer, quick || strategic ? army->current_slot.at(company) : 3);
-        put8(writer, detachmentCount);
-        put32(writer, mask << binary::wordBits);
-        append(writer, std::span{leader}.subspan(reg::cursor).data(), reg::leaderTailBytes);
-        put8(writer, strategic && (army->next_serial.at(company) != 0U) ? army->next_serial.at(company) : detachmentCount + 1);
-        put8(writer, 0);
-        put8(writer, -1);
-
-        writeDetachments(writer, army, cards, companies, quick, strategic, company);
-    }
-}
-
-/* A strategic slot and its tactical list index need not coincide. The strategic grid is
-   empty even after deployment. */
-void writeRoster(Writer * writer, const Session * session, int side, const CampaignForce * force)
-{
-    const Reader sideSource = side != 0 ? session->second_army : session->saved_army;
-    const Reader source = force != nullptr ? force->source : sideSource;
-    const PlayerRoster * army = force != nullptr ? &force->roster : &session->roster.at(side);
-
-    if (source.p != nullptr)
-    {
-        if (force != nullptr)
-        {
-            writeImportedHeader(writer, force);
-            writeCompanies(writer, session, side, force, army, false, true, army->mask);
-        }
-        else
-        {
-            section(writer, source);
-        }
-
-        return;
-    }
-
-    const bool quick = (session->flags & match_flag::quickBattle) != 0;
-    const bool strategic = force != nullptr;
-    const int activeCompanies = quick ? session->companies.at(side) : 1;
-    const int count = force != nullptr ? force->companies : activeCompanies;
-    const unsigned present = quick || strategic ? army->mask : 1;
-    append(writer, ((force != nullptr) ? force->name : session->regiment).data(), record_size::titleBytes);
-    put8(writer, 0);
-    put8(writer, quick || strategic ? army->current_company : 0);
-    put8(writer, count);
-    put8(writer, 1);
-    put32(writer, present << binary::wordBits);
-    put8(writer, quick || strategic ? army->region : session->enemy_region);
-    put8(writer, (force != nullptr) ? force->actions : 1);
-
-    for (int i = 0; i < board::detachmentSlots * board::unitsPerCard; i++)
-    {
-        put32(writer, 0);
-        put32(writer, -2);
-        put32(writer, 0);
-        put32(writer, 0);
-    }
-
-    writeCompanies(writer, session, side, force, army, quick, strategic, present);
-}
-
 void writeRegions(Writer * writer, const Session * session)
 {
     for (int i = 0; i < map_limits::regionCount; i++)
@@ -366,28 +168,8 @@ void writeRegions(Writer * writer, const Session * session)
         section(writer, r->suffix);
     }
 
-    put32(writer, (session->force_count != 0) ? session->force_count : 1);
-
-    if (session->force_count == 0)
-    {
-        writeRoster(writer, session, 0, nullptr);
-    }
-
-    for (int i = 0; i < session->force_count; i++)
-    {
-        writeRoster(writer, session, 0, &session->forces.at(i));
-    }
-
-    put32(writer, session->reserves.records.size());
-
-    for (const auto & company : session->reserves.records)
-    {
-        append(writer, company.bytes.data(), company.bytes.size());
-    }
-
-    put32(writer, session->reserve_detachments.count);
-    append(
-        writer, session->reserve_detachments.records.data(), game_limits::detachmentBytes * session->reserve_detachments.count);
+    save_io::writeCampaignRosters(*writer, *session);
+    save_io::writeReserves(*writer, *session);
     put32(writer, session->force_index);
 }
 
@@ -395,19 +177,7 @@ void writeSessionBody(Writer * writer, const Session * session)
 {
     if ((session->flags & match_flag::quickBattle) != 0)
     {
-        /* Four presence words precede the tactical records. A computer's regional army appears
-           only in the tactical records. */
-        for (int side = 0; side < 4; side++)
-        {
-            const bool human = (side == 0) || ((side == 1) && session->hotseat);
-            put32(writer, static_cast<uint32_t>(human));
-
-            if (human)
-            {
-                writeRoster(writer, session, side, nullptr);
-            }
-        }
-
+        save_io::writeQuickRosters(*writer, *session);
         return;
     }
 
@@ -1054,141 +824,6 @@ bool restoreBattle(Game * game, Reader * reader)
     return checkBattleFields(session, fields, pending);
 }
 
-/* These are independent of the regiments on the map. Check every nested member before
-   retaining the original packed record for resave. */
-bool readReserves(Game * game, Reader * reader)
-{
-    Session * session = &game->session;
-    ReserveList * list = &session->reserves;
-    const unsigned count = dword(reader);
-
-    if (reader->failed || (count > game_limits::reserveEntries))
-    {
-        return false;
-    }
-
-    for (unsigned j = 0; j < count; j++)
-    {
-        const uint8_t * start = reader->p;
-        Regiment reserve{};
-
-        if (!readRegionalCompany(reader, &reserve, 0, start, &game->catalog) || (reserve.cursor.front() >= 4) ||
-            (reserve.next_serial.front() == 0U))
-        {
-            return false;
-        }
-
-        std::array<bool, UINT8_MAX + 1> seen{};
-
-        for (int i = 0; i < reserve.detachmentCount; i++)
-        {
-            const auto serial = reserve.serial.at(i);
-
-            if (seen.at(serial) || (serial == 0) || (serial >= reserve.next_serial.front()) || (reserve.strength.at(i) == 0) ||
-                (reserve.experience.at(i) > 2))
-            {
-                return false;
-            }
-
-            seen.at(serial) = true;
-        }
-
-        auto & company = list->records.emplace_back();
-        company.bytes.assign(start, reader->p);
-        company.header = company.bytes.front() + 2U + company.bytes.at(company.bytes.front() + 1U);
-        const auto home = company.bytes.at(company.header + reg::companyBytes - 1);
-
-        if ((home != UINT8_MAX) && (home >= map_limits::regionCount))
-        {
-            return false;
-        }
-    }
-
-    DetachmentList * loose = &session->reserve_detachments;
-    loose->count = dword(reader);
-
-    if (reader->failed || (loose->count > sizeof loose->records / sizeof *loose->records.data()))
-    {
-        return false;
-    }
-
-    for (unsigned j = 0; j < loose->count; j++)
-    {
-        const auto item = reader->remaining();
-
-        if (!readDetachment(reader, nullptr, 0, 0, nullptr, &game->catalog) || (item.front() > 2) ||
-            (storage::at(item, reserve_field::strength) == 0U))
-        {
-            return false;
-        }
-
-        memcpy(loose->records.at(j).data(), item.data(), reg::detachmentBytes);
-    }
-
-    return true;
-}
-
-bool readHuman(Game * game, Reader * reader, int side)
-{
-    Session * session = &game->session;
-    PlayerRoster * roster = &session->roster.at(side);
-    const auto header = reader->remaining();
-    const uint8_t * start = header.data();
-    Regiment army = {};
-
-    if (!readRegiment(reader, &army, &game->catalog) || (army.detachmentCount == 0) ||
-        (storage::at(header, reg::cursor) >= 4) ||
-        ((storage::at(header, reg::presence) & binary::bit(storage::at(header, reg::cursor))) == 0))
-    {
-        return false;
-    }
-
-    Reader * packed = (side != 0) ? &session->second_army : &session->saved_army;
-    *packed = Reader{.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false};
-    session->companies.at(side) = army.companies;
-    roster->mask = storage::at(header, reg::presence);
-
-    if (side == 0)
-    {
-        memcpy(session->report.labels.data(), army.labels.data(), sizeof session->report.labels);
-    }
-
-    for (int i = 0; i < 4; i++)
-    {
-        memcpy(roster->leader.at(i).data(), army.leaders.at(i).data(), record_size::titleBytes);
-    }
-
-    for (int i = 0; i < army.detachmentCount; i++)
-    {
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, army.keys.at(i));
-
-        if ((card == nullptr) || (card->count == 0) || std::cmp_not_equal(card->count, army.strength.at(i)))
-        {
-            return false;
-        }
-
-        ((side != 0) ? session->opponent : session->local).at(i) = card;
-
-        if (side != 0)
-        {
-            session->enemyDetachmentSlot.at(i) = army.slots.at(i);
-        }
-        else
-        {
-            session->localDetachmentSlot.at(i) = army.slots.at(i);
-        }
-
-        session->detachmentCompany.at(side).at(i) = army.company.at(i);
-        roster->serial.at(i) = army.serial.at(i);
-        memcpy(roster->names.at(i).data(), army.names.at(i).data(), sizeof roster->names.at(i));
-    }
-
-    return true;
-}
-
-/* Quick Battle has four independent roster presence words in place of the region table and
-   reserves. A computer has only the tactical list. Retain each human's packed record,
-   including its grid. */
 bool readSkirmish(Game * game, Reader * reader, unsigned scenario)
 {
     Session * session = &game->session;
@@ -1223,29 +858,7 @@ bool readSkirmish(Game * game, Reader * reader, unsigned scenario)
     memcpy(session->quick_map.data(), name.data(), name.size() + 1);
     session->scenario = static_cast<int>(scenario);
 
-    if ((dword(reader) != 1) || !readHuman(game, reader, 0))
-    {
-        return false;
-    }
-
-    const unsigned second = dword(reader);
-
-    if ((second > 1) || ((second != 0U) && !readHuman(game, reader, 1)))
-    {
-        return false;
-    }
-
-    session->hotseat = (second != 0U);
-
-    for (int i = 2; i < 4; i++)
-    {
-        if (dword(reader) != 0U)
-        {
-            return false;
-        }
-    }
-
-    return !reader->failed && restoreBattle(game, reader);
+    return save_io::readQuickRosters(*reader, *session, game->catalog) && restoreBattle(game, reader);
 }
 
 /* Regional saves use the previous battlefield's name even after changing
@@ -1967,7 +1580,7 @@ bool selectCampaignForce(Game * game, Reader * reader, const CampaignLoad & load
 {
     Session * session = &game->session;
 
-    if (!readReserves(game, reader))
+    if (!save_io::readReserves(*reader, *session, game->catalog))
     {
         return false;
     }
@@ -2138,7 +1751,7 @@ bool readCampaign(Game * game, Reader * reader, unsigned scenario)
         }
     }
 
-    if (!readReserves(game, reader) || (dword(reader) != 0U) || reader->failed)
+    if (!save_io::readReserves(*reader, *session, game->catalog) || (dword(reader) != 0U) || reader->failed)
     {
         return false;
     }
@@ -2231,18 +1844,16 @@ bool reserve::storeCompany(Session & session, int slot)
     force.cards = session.local;
     force.company = session.detachmentCompany.front();
     force.slots = session.localDetachmentSlot;
-    writeCompanies(&writer, &session, 0, &force, &session.roster.front(), false, true, binary::bit(slot));
+    const save_io::RosterSource source{.roster = session.roster.front(), .force = &force};
+    save_io::writeRosterCompanies(writer, session, source, binary::bit(slot));
 
     if (writer.failed)
     {
         return false;
     }
 
-    const File data = writer.contents();
-    auto & company = session.reserves.records.emplace_back();
-    company.bytes.assign_range(data.contents());
-    company.header = company.bytes.front() + 2U + company.bytes.at(company.bytes.front() + 1U);
-    company.bytes.at(company.header + reg::companyBytes - 1) = session.roster.front().region;
+    const File packed = writer.contents();
+    save_io::storeTransferredCompany(session.reserves, packed.contents(), session.roster.front().region);
     return true;
 }
 
