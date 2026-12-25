@@ -19,8 +19,6 @@ constexpr int climbing = 0x800;
 namespace
 {
 
-constexpr int halfTile = board::tilePixels / 2;
-constexpr int quarterTile = halfTile / 2;
 int approach(int dx, int dy, int pose, int * x, int * y)
 {
     static constexpr std::array<int, record_size::directions> vx = {{0, 2, 4, 2, 0, -2, -4, -2}};
@@ -103,26 +101,6 @@ void nextRun(Member * member, int facing, int pose, bool firstLeader)
     }
 }
 
-} // namespace
-
-int groundY(const Map * map, Position position)
-{
-    const Cell * cell = mapCell(map, position.x, position.y);
-    int y = (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? halfTile : 0) -
-            binary::masked(cell->flags, board::elevationMask);
-    const int slope = cell->flags >> 7U;
-
-    if ((slope != 0) && (slope < board::firstFlatTile) && (map->sets.at(binary::masked(cell->flags, board::setMask)).kind != 0))
-    {
-        y -= quarterTile;
-    }
-
-    return y;
-}
-
-namespace
-{
-
 void captureSquadPositions(const Session & session, Unit & unit)
 {
     const int x = unit.position.x * board::tilePixels;
@@ -190,18 +168,18 @@ void startWalk(const Session * session, Unit * unit, Random * rng, bool second, 
         centered =
             (binary::parity(d) != 0) && (((left->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
                                          ((right->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
-        x += (q.x - position.x) * halfTile;
-        y += ((q.y - position.y) * halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * quarterTile);
+        x += (q.x - position.x) * board::halfTile;
+        y += ((q.y - position.y) * board::halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * board::quarterTile);
 
         /* Only the midpoint follows the slope. Keep the destination at the projected tile center
            even on an inclined walking bank. */
         if (bank == 1)
         {
-            y -= quarterTile;
+            y -= board::quarterTile;
         }
         else if (bank == 2)
         {
-            y += quarterTile;
+            y += board::quarterTile;
         }
     }
 

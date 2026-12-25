@@ -60,7 +60,6 @@ constexpr unsigned criticalTable = 0x100U;
 constexpr unsigned thirdBankUsed = 0x10000000U;
 constexpr unsigned moveOrFire = 0x10000U;
 constexpr unsigned fireAndMove = 0x20000U;
-constexpr int slopeHeight = 8;
 constexpr int missileRise = 24;
 constexpr int vortexDelayMs = 80;
 constexpr int barragePauseMs = 10000;
@@ -966,22 +965,8 @@ void spendWeapon(Unit * unit, int bank, bool isSnapFire)
     }
 }
 
-} // namespace
-
-int screenY(const Map * map, Position position)
-{
-    const Cell * cell = mapCell(map, position.x, position.y);
-    const int tile = cell->flags >> 7U;
-    return (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::elevationStep : 0) -
-           binary::masked(cell->flags, board::elevationMask) -
-           ((tile != 0) && (tile < board::firstFlatTile) ? combat_rules::slopeHeight : 0);
-}
-
 /* A missed round continues beyond the target. Truncate the intercept before testing the
    edges in left/top/right/bottom order. */
-namespace
-{
-
 void extendRay(const Map * map, int x, int y, int * tx, int * ty)
 {
     const int dx = *tx - x;

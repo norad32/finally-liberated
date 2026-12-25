@@ -40,6 +40,7 @@ add_game_tests(io_tests fl_io
 add_game_tests(battle_tests fl_battle
     battle/combat_rules_test.cpp
     battle/flight_test.cpp
+    battle/geometry_test.cpp
     battle/grid_test.cpp
     battle/sight_test.cpp
     battle/weapons_test.cpp
@@ -57,8 +58,10 @@ add_game_tests(ui_tests fl_ui ui/button_test.cpp)
 add_game_tests(component_tests fl_audio
     audio/music_test.cpp
     audio/samples_test.cpp
+    render/actions_test.cpp
     render/cel_test.cpp
     render/sheets_test.cpp
+    render/sprites_test.cpp
 )
 target_link_libraries(component_tests PRIVATE fl_ui fl_render)
 
@@ -103,8 +106,6 @@ add_game_tests(game_tests fl_game
     io/save/staging_test.cpp
     io/save/unit_header_test.cpp
     io/structures_test.cpp
-    render/actions_test.cpp
-    render/sprites_test.cpp
     ui/battle_view_test.cpp
     ui/campaign_view_test.cpp
 )

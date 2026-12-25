@@ -28,6 +28,8 @@ inline constexpr int diagonalCrossing = 8;
     return static_cast<int>((static_cast<unsigned>(pose) & ~directionMask) | static_cast<unsigned>(direction));
 }
 inline constexpr int tilePixels = 32;
+inline constexpr int halfTile = tilePixels / 2;
+inline constexpr int quarterTile = halfTile / 2;
 inline constexpr int tileArea = tilePixels * tilePixels;
 inline constexpr int fullZoom = 8;
 inline constexpr int west = 6;
@@ -314,6 +316,9 @@ void markObjects(Map * map);
 bool coverAllowed(const Map * map, int x, int y);
 void freeMap(Map * map);
 const Cell * mapCell(const Map * map, int x, int y);
+// Both return unscaled map pixels. Only ground placement checks the terrain set kind on slopes.
+[[nodiscard]] int groundY(const Map * map, Position position);
+[[nodiscard]] int screenY(const Map * map, Position position);
 extern const std::array<int, record_size::directions> step_x;
 extern const std::array<std::array<int, record_size::directions>, 2> step_y;
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
