@@ -1,9 +1,11 @@
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
+#include "fl/render/sprites.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -44,7 +46,61 @@ struct EquipmentSave : test_support::BattleSave
     }
 };
 
+struct ImpactSave : EquipmentSave
+{
+    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+
+    ImpactSave()
+    {
+        type.flags = 0x60U;
+        type.limit = 5;
+        unit.flags = unit_flag::shielded;
+        unit.art = art.get();
+        unit.damage = 2;
+        game->screen = Screen::Battle;
+        auto & battle = *game->session.battle;
+        battle.speed = 1;
+        battle.reacting = true;
+        battle.hull_smoke.front().duration = 100;
+        battle.shieldArt.front().front().duration = 100;
+        game->timers.schedule(battle.animation, &battle, 10, 0);
+    }
+
+    void resolveShot(int hits) const
+    {
+        auto & battle = *game->session.battle;
+        battle.shot_count = 1;
+        battle.shots.front() = {.weapon = &gun, .remaining = 10, .hits = hits, .sheet = -1};
+        advanceProjectiles(game.get(), 10);
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetratingHit", "[battle][combat][save]")
+{
+    resolveShot(1);
+    REQUIRE(pollOnce(game.get(), 750));
+    CHECK(savedEquipment().at(2) == 3);
+}
+
+TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
+{
+    constexpr int intercepted = -2;
+    unit.capacity = 4;
+    unit.shields_down = 1;
+    resolveShot(intercepted);
+    REQUIRE(pollOnce(game.get(), 750));
+    CHECK(savedEquipment().substr(1, 2) == "\x02\x02"sv);
+}
+
+TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", "[battle][combat][save]")
+{
+    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    resolveShot(1);
+    REQUIRE(pollOnce(game.get(), 749));
+    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+}
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielded", "[io][save][equipment]")
 {

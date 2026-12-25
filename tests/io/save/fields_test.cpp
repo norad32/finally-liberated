@@ -102,6 +102,37 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[i
     CHECK(std::ranges::equal(bytes.contents(), vortexRecord));
 }
 
+TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapshotsOnResave", "[io][save][roundtrip]")
+{
+    std::array<Weapon, 2> weapons{Weapon{.key = 1052}, vortex};
+    game->catalog.weapons = weapons.data();
+    game->catalog.weapon_count = weapons.size();
+    game->session.battle->pulse_art.front().front().count = 1;
+    const auto original = std::make_unique<Battle>();
+    original->pulse_count = 2;
+    auto & field = original->pulses.front();
+    field.weapon = &weapons.front();
+    field.center = {.x = 3, .y = -1};
+    field.owner = 1;
+    field.radius = 2;
+    field.direction = 6;
+    field.marked = true;
+    field.snapshot.height.back() = 5;
+    field.phase = PulsePhase::Dormant;
+    auto & second = original->pulses.at(1);
+    second.weapon = &weapons.back();
+    second.center = {.x = 6, .y = 1};
+    second.vortex = true;
+    second.snapshot.terrain.front() = 3;
+    second.phase = PulsePhase::Dormant;
+
+    const auto saved = combat_effects::saveFields(*original);
+    REQUIRE(saved.size == 456);
+    REQUIRE(load(saved.contents()));
+    const auto restored = combat_effects::saveFields(*game->session.battle);
+    CHECK(std::ranges::equal(restored.contents(), saved.contents()));
+}
+
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_RejectRecord_If_WeaponKeyIsTruncated", "[io][save][fields]")
 {
     CHECK_FALSE(load(std::span{vortexRecord}.first(vortexRecord.size() - 1)));

@@ -1,0 +1,66 @@
+#include "fl/battle.hpp"
+#include <catch2/catch_test_macros.hpp>
+
+namespace
+{
+
+// Three eastward steps, with the first intervening tile on a low ridge.
+struct Ridge
+{
+    Map map{};
+
+    Ridge()
+    {
+        map.width = 9;
+        map.height = 8;
+        map.cells.allocate(72);
+        REQUIRE(map.cells);
+        obstacle().flags = 0x10;
+    }
+
+    Cell & obstacle() { return map.cells.at((4 * map.height) + map_limits::rowBias); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Ridge, "LineOfSight_Should_ClearRidge_If_ShotGrazesCrest", "[battle][sight]")
+{
+    CHECK(lineOfSight(&map, 2, 0, 1, 8, 0, 1));
+}
+
+TEST_CASE_METHOD(Ridge, "LineOfSight_Should_BeBlocked_If_FeatureRaisesRidgeAboveShot", "[battle][sight]")
+{
+    obstacle().feature = 0x10;
+    CHECK_FALSE(lineOfSight(&map, 2, 0, 1, 8, 0, 1));
+}
+
+TEST_CASE_METHOD(Ridge, "LineOfSight_Should_AllowReciprocalShot_If_RisingShotClearsOnHeightTie", "[battle][sight]")
+{
+    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 0x30;
+    REQUIRE(lineOfSight(&map, 2, 0, 1, 8, 0, 4));
+    CHECK(lineOfSight(&map, 8, 0, 4, 2, 0, 1));
+}
+
+TEST_CASE_METHOD(Ridge, "LineOfSight_Should_IgnoreFeatureOnTargetTile", "[battle][sight]")
+{
+    obstacle().feature = 0xf0;
+    CHECK(lineOfSight(&map, 2, 0, 1, 4, 0, 1));
+}
+
+TEST_CASE_METHOD(Ridge, "TraceField_Should_StopAtFirstFieldAlongRay", "[battle][sight]")
+{
+    obstacle() = Cell{.feature = 8};
+    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
+    int x = 0;
+    int y = 0;
+    REQUIRE(traceField(&map, 2, 0, 8, 0, &x, &y, true));
+    CHECK(x == 4);
+}
+
+TEST_CASE_METHOD(Ridge, "TraceField_Should_IgnoreFieldBehindRidge", "[battle][sight]")
+{
+    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
+    int x = 0;
+    int y = 0;
+    CHECK_FALSE(traceField(&map, 2, 0, 8, 0, &x, &y, true));
+}

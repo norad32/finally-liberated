@@ -1,10 +1,29 @@
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "support/battle_feedback.hpp"
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
 namespace
 {
+
+struct Shields : test_support::BattleFeedback
+{
+    Weapon gun{};
+
+    Shields()
+    {
+        auto & target = game->session.units.front();
+        target.capacity = 2;
+        target.flags = unit_flag::shielded;
+    }
+
+    bool intercept(bool apply = true)
+    {
+        return combat_effects::shieldHit(game.get(), &game->session.units.front(), &gun, apply);
+    }
+};
 
 struct Crash : test_support::BattleFeedback
 {
@@ -19,6 +38,56 @@ struct Crash : test_support::BattleFeedback
 };
 
 } // namespace
+
+TEST_CASE_METHOD(Shields, "ShieldHit_Should_LeaveLastShieldAvailable_If_PreviewingHit", "[battle][combat]")
+{
+    REQUIRE(intercept());
+    REQUIRE(intercept(false));
+    CHECK(intercept());
+}
+
+TEST_CASE_METHOD(Shields, "ShieldHit_Should_LetNextShotThrough_If_BothShieldsWereSpent", "[battle][combat]")
+{
+    REQUIRE(intercept());
+    REQUIRE(intercept());
+    CHECK_FALSE(intercept());
+}
+
+TEST_CASE_METHOD(Shields, "ShieldHit_Should_DropAllShields_If_HitByWeapon1026", "[battle][combat]")
+{
+    gun.key = 1026;
+    REQUIRE(intercept());
+    CHECK_FALSE(intercept(false));
+}
+
+TEST_CASE("CloseCombatRating_Should_ReduceInfantryStrengthForMissingMembers", "[battle][combat]")
+{
+    const UnitType infantry{.flags = unit_type_flag::infantry, .closeAssaultFactor = 5};
+    const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .rolls = {1, 0, 1, 0}};
+    CHECK(closeCombatRating(&squad).score == 3);
+}
+
+TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "[battle][combat]")
+{
+    const UnitType infantry{.closeAssaultFactor = 5};
+    const Unit attacker{.unitType = &infantry};
+    const Unit defender{.unitType = &infantry, .engagements = 1};
+    std::array<CloseCombatScore, 2> estimate{};
+    resolveCloseCombat(&attacker, &defender, nullptr, estimate);
+    CHECK(estimate.front().score - estimate.back().score == 4);
+}
+
+TEST_CASE("WeaponReaches_Should_RejectPulsaShotInsideMinimumRange", "[battle][combat]")
+{
+    const Weapon pulsa{.key = 1052, .flags = 0x20, .range = 32};
+    CHECK_FALSE(weaponReaches(&pulsa, 11));
+}
+
+TEST_CASE("WeaponReaches_Should_AllowPulsaShotAtMinimumRange", "[battle][combat]")
+{
+    const Weapon pulsa{.key = 1052, .flags = 0x20, .range = 32};
+    CHECK(weaponReaches(&pulsa, 12));
+}
 
 TEST_CASE_METHOD(Crash, "AdvanceCrash_Should_PlayExplosionAtTouchdown", "[battle][feedback]")
 {

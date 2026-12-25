@@ -40,6 +40,7 @@ add_game_tests(io_tests fl_io
 add_game_tests(battle_tests fl_battle
     battle/flight_test.cpp
     battle/grid_test.cpp
+    battle/sight_test.cpp
     battle/weapons_test.cpp
 )
 
@@ -49,6 +50,7 @@ add_game_tests(ui_tests fl_ui ui/button_test.cpp)
 
 # Game fixtures destroy their Quick Battle and audio state even without a device.
 add_game_tests(component_tests fl_audio
+    audio/music_test.cpp
     audio/samples_test.cpp
     render/cel_test.cpp
     render/sheets_test.cpp
@@ -64,8 +66,10 @@ add_game_tests(media_tests fl_media media/movie_test.cpp)
 add_game_tests(game_tests fl_game
     battle/combat_test.cpp
     battle/projectiles_test.cpp
+    battle/routes_test.cpp
     battle/training_test.cpp
     battle/withdraw_test.cpp
+    campaign/strategic_map_test.cpp
     io/save_test.cpp
     io/save/aircraft_pose_test.cpp
     io/save/battle_test.cpp

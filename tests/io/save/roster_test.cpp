@@ -1,9 +1,13 @@
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "support/roster_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -11,7 +15,64 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 using test_support::RosterSave;
 
+struct VeteranForce : RosterSave
+{
+    const UnitType type{.key = 102};
+    DetachmentCard card{.key = 11017, .count = 3, .unitTypes = {&type, &type, &type}};
+    std::vector<uint8_t> bytes;
+
+    VeteranForce()
+    {
+        useCampaignForce();
+        game->catalog.detachmentCards = &card;
+        game->catalog.detachmentCardCount = 1;
+        force.name = {'F', 'o', 'x'};
+        force.actions = 1;
+        force.roster.region = 8;
+        force.labels.front().front() = {'I', 'V'};
+        force.labels.front().back() = {'R', 'e', 'd'};
+        force.cards.front() = &card;
+        force.slots.front() = 3;
+        force.roster.serial.front() = 5;
+        force.roster.next_serial.front() = 9;
+        force.roster.experience.front() = 2;
+        force.roster.strength.front() = 2;
+        force.roster.live.front() = 0xa00000U;
+    }
+
+    void restore(CampaignForce & destination)
+    {
+        // Imported regiments borrow the original name and deployment grid.
+        const auto saved = savedRoster();
+        bytes.assign(saved.begin(), saved.end());
+        Reader reader{.p = bytes.data(), .left = bytes.size()};
+        REQUIRE(readForce(&destination, &reader, &game->catalog));
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(VeteranForce, "ReadForce_Should_RestoreNonAdjacentSurvivorsFromSavedRegiment", "[io][save][roundtrip]")
+{
+    CampaignForce restored{};
+    restore(restored);
+    CHECK(restored.roster.live.front() == 0xa00000U);
+}
+
+TEST_CASE_METHOD(VeteranForce, "ReadForce_Should_RestoreVacantSlotsBeforeSurvivingDetachment", "[io][save][roundtrip]")
+{
+    CampaignForce restored{};
+    restore(restored);
+    CHECK(restored.slots.front() == 3);
+}
+
+TEST_CASE_METHOD(VeteranForce, "SaveSlot_Should_ReproduceCampaignSaveAfterReimportingRegiment", "[io][save][roundtrip]")
+{
+    restore(force);
+    const auto original = read("0.dat");
+    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    CHECK(read("0.dat") == original);
+}
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepCompanyGapsInRegimentMask", "[io][save][roster]")
 {

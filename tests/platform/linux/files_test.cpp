@@ -54,6 +54,17 @@ TEST_CASE_METHOD(PrivateDirectory, "WriteOptions_Should_PreserveUnrelatedSection
     CHECK(read("epic.ini").ends_with(unrelated));
 }
 
+TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_RestoreIndependentAudioLevelsAfterSaving", "[platform][profile][audio]")
+{
+    write("epic.ini", "[Options]\nMusicVol=54\n");
+    const auto path = root / "epic.ini";
+    const Options levels{.music = 0, .effects = 73, .voices = 39};
+    REQUIRE(writeOptions(path.c_str(), &levels));
+    Options restored{.music = 100};
+    REQUIRE(readOptions(path.c_str(), &restored));
+    CHECK(std::array{restored.music, restored.effects, restored.voices} == std::array{0, 73, 39});
+}
+
 TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplacePreviousSlotContents", "[platform][save]")
 {
     write("1.dat", "previous");
