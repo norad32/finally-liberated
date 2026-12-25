@@ -1,0 +1,25 @@
+Diagnostics:
+  ClangTidy:
+    FastCheckFilter: Loose
+  UnusedIncludes: Strict
+CompileFlags:
+  BuiltinHeaders: QueryDriver
+  Remove:
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+
+---
+If:
+  PathMatch: 'build/.*'
+Diagnostics:
+  Suppress:
+    - '*'
+    - fatal_too_many_errors
+  ClangTidy:
+    Remove:
+      - '*'
+  UnusedIncludes: None
+CompileFlags:
+  Add: [-ferror-limit=0]
+Index:
+  Background: Skip

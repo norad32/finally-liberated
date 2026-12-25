@@ -1,0 +1,273 @@
+#include "io/save/campaign_stage.hpp"
+#include "fl/battle.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/session.hpp"
+#include "io/save/format.hpp"
+#include "io/save/header.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
+#include <utility>
+
+namespace save_io
+{
+
+namespace
+{
+
+constexpr int lastDefenseStage = 17;
+constexpr int reinforcedDefense = 0x50;
+
+int offensiveTurn(const char * map)
+{
+    for (size_t i = 1; i < offensive.size(); i++)
+    {
+        if (strcmp(map, offensive.at(i).map) == 0)
+        {
+            return static_cast<int>(i);
+        }
+    }
+
+    return 0;
+}
+
+bool readStrategicMapHeader(Session & session, Reader & tail)
+{
+    session.scenes_requested = dword(&tail);
+    const auto flags = tail.read(session.unlocks.size());
+
+    if (!flags)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < 3; i++)
+    {
+        session.targets.at(i) = byte(&tail);
+    }
+
+    if (word(&tail) != slot_rules::initialStrength)
+    {
+        return false;
+    }
+
+    for (const auto flag : *flags)
+    {
+        if (flag > 1)
+        {
+            return false;
+        }
+    }
+
+    memcpy(session.unlocks.data(), flags->data(), flags->size());
+    session.stage = byte(&tail);
+    session.substep = byte(&tail);
+
+    return tail.left == game_limits::campaignPathBytes + sizeof(uint32_t);
+}
+
+bool checkCounterStage(const Session & session, bool defended)
+{
+    return (session.stage == slot_rules::targetStage) && (session.substep == 1) &&
+           (session.targets.front() == (defended ? 0 : slot_rules::frontier)) && (session.targets.at(1) == 1) &&
+           (session.targets.at(2) == 1);
+}
+
+bool checkDefenseStage(const Session & session, bool defended, bool siege)
+{
+    const bool validStage =
+        defended ? (session.stage >= slot_rules::defenseStage) && (session.stage <= lastDefenseStage)
+                 : (session.stage == slot_rules::targetStage) || (siege && (session.stage == slot_rules::defenseStage));
+    return validStage && (session.substep == 0U) && (session.targets.front() == (defended ? 0 : slot_rules::frontier)) &&
+           (session.targets.at(1) == 1) && (session.targets.at(2) == 1) && ((session.scenes_seen & 2U) != 0U);
+}
+
+bool identifyCampaign(const Session & session, unsigned scenario, const char * map, CampaignLoad & load)
+{
+    load.counter = (session.flags & match_flag::defense) != 0;
+    load.defended = ((session.flags == 0) || (session.flags == slot_rules::reinforcedDefenseSave)) &&
+                    (scenario == slot_rules::defenseScenario) && (strcmp(map, "INTRO1.MPP") == 0);
+    load.march = ((session.flags & ~match_flag::tacticalSave) == 0) && (session.stage == 0U) && (session.budget == 0) &&
+                 (session.scenes_seen == 3) && (session.scenes_requested == 0U) && (session.substep == UINT8_MAX);
+    load.captured = !load.march && !load.defended && ((session.flags & slot_rules::reinforcedFlag) == 0);
+    load.reserve = ((session.flags == 0) || (session.flags == slot_rules::defenseSave)) &&
+                   (scenario == slot_rules::defenseScenario) && (strcmp(map, "CITY_A1A.MPP") == 0);
+
+    if (load.counter && !load.defended && !load.reserve)
+    {
+        return false;
+    }
+
+    load.siege = !load.march && ((session.flags & ~match_flag::tacticalSave) == 0) && (scenario == slot_rules::defaultMap) &&
+                 (strcmp(map, "ORKHULK1.MPP") == 0);
+
+    return true;
+}
+
+bool identifyOffensive(const Session & session, unsigned scenario, const char * map, CampaignLoad & load)
+{
+    // The stage identifies prior conquests; the tactical header identifies
+    // the target. Stavok and Saratov, for example, both use FARM01.MPP.
+    load.attacking = (session.flags == match_flag::tacticalSave) && !load.march && !load.siege;
+
+    if (load.attacking && ((session.stage < 1) || (session.stage > slot_rules::lastOffensiveStage)))
+    {
+        return false;
+    }
+
+    load.fieldTurn = load.attacking ? session.stage : 0;
+
+    if (!load.attacking && load.captured && !load.siege)
+    {
+        load.fieldTurn = offensiveTurn(map);
+    }
+
+    /* The first victory at the fortress removes its mobile guard. The
+       regiment and the last conquered region are still at Konovof. */
+    load.capturedTurn = load.siege ? offensiveTurn("CITY_A1A.MPP") : load.fieldTurn - static_cast<int>(load.attacking);
+    load.fightingGuard = load.siege && load.tactical && (session.stage == slot_rules::targetStage);
+    load.regional = load.siege || (load.fieldTurn != 0);
+
+    if (load.regional && !load.attacking && !load.reserve && !load.siege &&
+        (scenario != (offensive.at(load.fieldTurn).region == slot_rules::frontier
+                          ? static_cast<unsigned>(slot_rules::frontierScenario)
+                          : static_cast<unsigned>(slot_rules::defaultMap))))
+    {
+        return false;
+    }
+
+    load.arid = load.capturedTurn == 1;
+
+    return true;
+}
+
+bool checkCampaignStage(const Session & session, unsigned scenario, const CampaignLoad & load)
+{
+    if ((session.difficulty != slot_rules::campaignDifficulty) || (session.side != faction_id::imperial) ||
+        (session.budget < 0))
+    {
+        return false;
+    }
+
+    if (load.counter)
+    {
+        return checkCounterStage(session, load.defended);
+    }
+
+    if (load.defended || load.reserve || load.siege)
+    {
+        return checkDefenseStage(session, load.defended, load.siege);
+    }
+
+    if (load.regional)
+    {
+        if (std::cmp_less(session.stage, load.capturedTurn) || (session.stage > load.capturedTurn + 1))
+        {
+            return false;
+        }
+    }
+    else if (!(load.march && load.tactical))
+    {
+        const bool extended = (session.flags == slot_rules::reinforced) || (load.captured && !load.tactical);
+        if ((scenario != slot_rules::frontierScenario) || (session.stage > (extended ? slot_rules::lastOffensiveStage : 1)))
+        {
+            return false;
+        }
+    }
+
+    return session.substep == UINT8_MAX;
+}
+
+bool readOutcome(Reader & tail, CampaignLoad & load)
+{
+    load.victory = byte(&tail);
+    load.noLeader = byte(&tail);
+
+    if ((load.victory > 1) || (load.noLeader > 1) || (word(&tail) != 0U) || (load.attacking && (load.victory == 0U)))
+    {
+        return false;
+    }
+
+    if (load.arid)
+    {
+        return load.noLeader == load.victory;
+    }
+
+    const bool missingLeader = (load.capturedTurn == slot_rules::firstReinforcement) || (load.siege && !load.fightingGuard);
+    return (load.victory != 0U) && (load.noLeader == static_cast<unsigned>(missingLeader));
+}
+
+} // namespace
+
+bool readCampaignStage(Session & session, unsigned scenario, CampaignLoad & load)
+{
+    load.scenario = scenario;
+    load.tactical = (session.flags & match_flag::tacticalSave) != 0;
+    Reader tail = session.saved_session;
+    session.scenes_seen = dword(&tail);
+
+    if (!readStrategicMapHeader(session, tail))
+    {
+        return false;
+    }
+
+    load.path = savedPath(tail);
+    const std::string_view path{load.path.data()};
+
+    if (!path.starts_with("mpp\\") || (path.size() == game_limits::campaignPathBytes))
+    {
+        return false;
+    }
+
+    /* CITY_A1A and the opening maps share scenario 811. Identify the
+       offensive by its saved filename, then check the region's scenario. */
+    const char * map = path.substr(4).data();
+
+    return identifyCampaign(session, scenario, map, load) && identifyOffensive(session, scenario, map, load) &&
+           checkCampaignStage(session, scenario, load) && readOutcome(tail, load);
+}
+
+bool isRegionalBattle(const Session & session)
+{
+    if (session.difficulty != slot_rules::campaignDifficulty)
+    {
+        return false;
+    }
+
+    const auto flags = session.flags & ~match_flag::tacticalSave;
+
+    if (flags == slot_rules::reinforced)
+    {
+        return (session.enemy_region == 1) && (session.stage <= 1) && (session.companies.front() > 0) &&
+               (strcmp(battleRegion(&session)->map.data(), "STARPORT.MPP") == 0);
+    }
+
+    if (flags != 0U)
+    {
+        const bool home = (flags == reinforcedDefense) && (session.enemy_region == 0);
+        const bool frontier = (flags == match_flag::defense) && (session.enemy_region == slot_rules::frontier) &&
+                              (session.force_count == 3) && (session.force_index == 1);
+        return (session.stage == slot_rules::targetStage) && (session.owner == 1) && (home || frontier) &&
+               (session.scenario == slot_rules::defenseScenario) && (battleRegion(&session)->mobile.p != nullptr);
+    }
+
+    if (session.stage == 0U)
+    {
+        return (session.force_count == 1) && (session.scenes_seen == 3) && (session.companies.front() > 0);
+    }
+
+    if (session.stage <= slot_rules::lastOffensiveStage)
+    {
+        const int count = session.stage >= slot_rules::firstReinforcement ? 3 : 2;
+        return (session.force_count == count) && (session.forces.at(session.force_index).actions == 0) &&
+               (battleRegion(&session)->retained_count == 1);
+    }
+
+    // The mobile guard is fought first, the fortress garrison one stage later.
+    const bool guard = session.regions.at(board::fortress).mobile.p != nullptr;
+    return (session.force_count == 3) && (session.force_index == 1) && (session.enemy_region == board::fortress) &&
+           std::cmp_equal(session.stage, guard ? slot_rules::targetStage : slot_rules::defenseStage);
+}
+
+} // namespace save_io

@@ -1,0 +1,824 @@
+#include "fl/battle.hpp"
+#include "fl/buffer.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include "fl/runtime.hpp"
+#include "fl/surface.hpp"
+#include "fl/text.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <span>
+#include <utility>
+
+namespace result_layout
+{
+
+constexpr int titleMessage = 112;
+constexpr int rankBytes = 32;
+constexpr int imperialRank = 2000;
+constexpr int orkRank = 2010;
+constexpr int rankLimit = 8;
+constexpr int dialogPrefix = 12;
+constexpr int controlCount = 6;
+constexpr int listControl = 997;
+constexpr int dialogTail = 30;
+constexpr int accept = 102;
+constexpr int headingMessage = 113;
+constexpr int labelMessage = 114;
+constexpr int bannerWidth = 339;
+constexpr int bannerHeight = 141;
+constexpr int loserFrame = 5;
+constexpr int listInset = 20;
+constexpr int listRight = 302;
+constexpr int selectedShade = 0x9ce7;
+constexpr int rowShade = 0x8421;
+constexpr int headerBand = 40;
+constexpr int selectedHeader = 0xc800;
+constexpr int headerShade = 0xb000;
+constexpr int rowHeight = 200;
+constexpr int rowWidth = 282;
+constexpr int rightEdge = 301;
+constexpr int captionBytes = 96;
+constexpr int rowCenter = 161;
+constexpr int lineGap = 5;
+constexpr int detailOffset = 20;
+constexpr int headerHeight = 45;
+constexpr int unitX = 30;
+constexpr int secondLine = 10;
+constexpr int detailX = 35;
+constexpr int unitPitch = 36;
+constexpr int listWidth = 300;
+constexpr int listHeight = 400;
+constexpr Rect bar = {.x = 303, .y = 21, .w = 16, .h = 398};
+constexpr int scrollRight = 320;
+constexpr int listBottom = 420;
+constexpr int summaryX = 340;
+constexpr int summaryY = 120;
+constexpr int firstCompanyY = 130;
+constexpr int companyX = 360;
+constexpr int scoreX = 380;
+constexpr int titleTop = 40;
+constexpr int scoreBytes = 16;
+constexpr int rightScore = 580;
+constexpr int bannerLeft = 321;
+constexpr int bannerY = 170;
+constexpr int titleCenter = 170;
+constexpr int unitTop = 65;
+constexpr int detailTop = 85;
+constexpr unsigned reinforced = 16U;
+constexpr int defenseStage = 10;
+
+} // namespace result_layout
+
+/* A new detachment starts at its purchased experience. Only survivors still at rank one
+   after attrition make a promotion draw. */
+namespace
+{
+
+void reviewDetachment(Game * game,
+                      Session * session,
+                      const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
+                      int detachment)
+{
+    PlayerRoster * army = &session->roster.at(session->owner);
+    int alive = 0;
+    const int count = (session->force_count != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
+    unsigned live = 0;
+
+    for (int i = 0; i < session->count; i++)
+    {
+        const Unit * unit = &session->units.at(i);
+
+        if ((unit->side != session->owner) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
+        {
+            continue;
+        }
+
+        alive++;
+
+        /* Fill the first unclaimed occurrence of the unit type even on a mixed detachment card. */
+        for (int j = 0; j < cards.at(detachment)->count; j++)
+        {
+            const unsigned bit = regiment_field::unitBit(j);
+
+            if (((live & bit) != 0U) || (cards.at(detachment)->unitTypes.at(j)->key != unit->unitType->key))
+            {
+                continue;
+            }
+
+            live |= bit;
+            break;
+        }
+    }
+
+    if (session->force_count != 0)
+    {
+        army->strength.at(detachment) = alive;
+        army->live.at(detachment) = live;
+    }
+
+    session->report.lost.at(detachment) = count - alive;
+    int rank = ((session->flags & match_flag::quickBattle) != 0) ? cards.at(detachment)->experience
+                                                                 : detachmentExperience(session, session->owner, detachment);
+
+    if ((alive <= count / 2) && (rank != 0))
+    {
+        rank--;
+    }
+
+    if (alive == 0)
+    {
+        rank = 0;
+    }
+    else if ((rank == 0) || ((rank < 2) && (binary::masked(drawAt(&game->rng, "review_roster:1"), 3U) == 0)))
+    {
+        rank++;
+    }
+
+    session->report.rank.at(detachment) = rank;
+}
+
+void reviewRoster(Game * game)
+{
+    Session * session = &game->session;
+    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+
+    for (int detachment = 0; (detachment < board::detachmentSlots) && (cards.at(detachment) != nullptr); detachment++)
+    {
+        reviewDetachment(game, session, cards, detachment);
+    }
+}
+
+bool won(const Session * session)
+{
+    return ((session->owner != 0) ? session->enemy_points : session->points) > 0;
+}
+
+void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
+{
+    if (ok && (session->awarded_army.p != nullptr))
+    {
+        ok = message(
+            text, result_layout::titleMessage, session->report.reward_title.data(), sizeof session->report.reward_title);
+        Asset strings;
+
+        if (!readAsset(game->root, "globstr.res", &strings))
+        {
+            ok = false;
+        }
+        else
+        {
+            const Reader ranks = resource(strings.asFile(), "Strings");
+
+            for (int i = 0; ok && (i < 4); i++)
+            {
+                constexpr size_t rewardMask = 30;
+
+                if ((storage::at(std::span{session->awarded_army.p, session->awarded_army.left}, rewardMask) &
+                     binary::bit(i)) == 0U)
+                {
+                    continue;
+                }
+
+                const auto & leader = session->report.reward.leaders.at(i);
+                const int level = leader.at(record_size::titleBytes);
+                std::array<char, result_layout::rankBytes> rank{};
+                ok = message(
+                    ranks,
+                    ((leader.at(record_size::titleBytes + 3) != 0U) ? result_layout::imperialRank : result_layout::orkRank) +
+                        (level >= result_layout::rankLimit ? 4 : level / 2),
+                    rank.data(),
+                    sizeof rank);
+
+                if (ok)
+                {
+                    text::write(session->report.reward_leader.at(i),
+                                "%s %.24s",
+                                rank.data(),
+                                text::field<record_size::titleBytes>(leader).data());
+                }
+            }
+
+            strings = {};
+        }
+    }
+}
+
+bool resultAssets(Game * game)
+{
+    Session * session = &game->session;
+    Asset res;
+
+    if (!readAsset(game->root, "spmarine.res", &res))
+    {
+        return false;
+    }
+
+    Reader dialog = resource(res.asFile(), "Vic_Def");
+    const Reader text = resource(res.asFile(), "VICStr");
+    std::array<char, game_limits::labelBytes> label{};
+    take(&dialog, result_layout::dialogPrefix);
+    const auto controlCount = dword(&dialog);
+    bool ok = (controlCount == result_layout::controlCount) && (dword(&dialog) == result_layout::listControl) &&
+              (take(&dialog, result_layout::dialogTail) != nullptr) && readButton(&session->report.done, game->root, &dialog) &&
+              (session->report.done.command == result_layout::accept) &&
+              message(text, result_layout::headingMessage, session->report.title.data(), sizeof session->report.title) &&
+              message(text, result_layout::labelMessage, label.data(), sizeof label);
+
+    loadRewardLabels(game, session, text, ok);
+
+    res = {};
+    const char * number = ok ? strstr(label.data(), "%d") : nullptr;
+
+    if (number == nullptr)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < 2; i++)
+    {
+        text::write(session->report.players.at(i),
+                    "%.*s%d%s",
+                    static_cast<int>(number - label.data()),
+                    label.data(),
+                    i + 1,
+                    &label.at(static_cast<size_t>(number - label.data()) + 2));
+    }
+
+    const int faction = session->faction.at(won(session) ? session->owner : static_cast<int>(session->owner == 0));
+
+    if (!imageLoad(game->root,
+                   faction == faction_id::imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga",
+                   &session->report.background,
+                   true))
+    {
+        return false;
+    }
+
+    if (!won(session) && (!imageLoad(game->root, "bin/defeat.img", &session->report.banner, false) ||
+                          (session->report.banner.width != result_layout::bannerWidth) ||
+                          (session->report.banner.height != result_layout::bannerHeight)))
+    {
+        return false;
+    }
+
+    return true;
+}
+
+void prepareReport(Session * session)
+{
+    if (((session->flags & match_flag::quickBattle) != 0) ||
+        ((((session->flags & match_flag::opening) != 0) || (session->force_count != 0)) && won(session)))
+    {
+        if (((session->flags & match_flag::opening) != 0) && !session->restored)
+        {
+            session->roster.front().mask = 1;
+            memcpy(session->report.labels.front().data(), session->company.data(), sizeof session->company);
+            memcpy(session->roster.front().leader.front().data(), session->company_leader.data(), record_size::titleBytes);
+
+            for (int i = 0; i < 4; i++)
+            {
+                session->roster.front().serial.at(i) = i + 1;
+            }
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if ((session->roster.at(session->owner).mask & binary::bit(i)) != 0U)
+            {
+                session->report.rows.at(session->report.count++) = i;
+            }
+        }
+
+        while (session->report.count < 2)
+        {
+            session->report.rows.at(session->report.count++) = -1;
+        }
+    }
+}
+
+void showReport(Game * game, int viewer)
+{
+    Session * session = &game->session;
+    session->owner = viewer;
+    session->report.selected = session->report.first = session->report.count = 0;
+    session->victory = won(session);
+
+    if ((session->force_count != 0) && session->victory)
+    {
+        session->no_leader = true;
+
+        for (int i = 0; i < session->count; i++)
+        {
+            const Unit * unit = &session->units.at(i);
+
+            if ((unit->side != 0) && (unit->detachment == 0) && ((unit->flags & unit_flag::destroyed) == 0U))
+            {
+                session->no_leader = false;
+            }
+        }
+    }
+
+    if (((session->force_count != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
+    {
+        endTraining(game);
+        game->hover = -1;
+        strcpy(game->notice.data(), "Cannot load battle report.");
+        return;
+    }
+
+    reviewRoster(game);
+
+    prepareReport(session);
+
+    session->report.track = (won(session) ? 3 : result_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
+    startTrack(game, session->report.track);
+    game->pressed = game->focus = 0;
+    game->screen = Screen::Result;
+}
+
+} // namespace
+
+void reviewResult(Game * game)
+{
+    endBattle(game);
+    game->session.turn = 0;
+    showReport(game, ((game->session.flags & match_flag::defense) != 0) ? 1 : 0);
+}
+
+namespace
+{
+
+void outline(Surface * out, File font, int x, int y, const char * text, int ink)
+{
+    static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
+    static constexpr std::array<int, 4> dy = {{-1, 0, 1, 0}};
+
+    for (int i = 0; i < 4; i++)
+    {
+        paintText(out, font, text, x + dx.at(i), y + dy.at(i), palette::paper);
+    }
+
+    paintText(out, font, text, x, y, ink);
+}
+
+void label(Game * game, int x, int y, const char * text, int ink)
+{
+    outline(&game->surface, game->font.asFile(), x, y, text, ink);
+}
+
+void shadeCompanyRow(int y, bool selected, Surface * out, int j)
+{
+    for (int i = result_layout::listInset; i < result_layout::listRight; i++)
+    {
+        uint16_t * p = &out->pixels.at(j).at(i);
+        *p = composite(selected ? result_layout::selectedShade : result_layout::rowShade, *p);
+
+        if (j < y + result_layout::headerBand)
+        {
+            *p = composite(selected ? result_layout::selectedHeader : result_layout::headerShade, *p);
+        }
+    }
+}
+
+/* Each row is tinted against the original background, including the empty row added when
+   only one company took part. */
+void companyRow(Game * game, int company, int y, bool selected)
+{
+    Surface * out = &game->surface;
+    Session * session = &game->session;
+
+    for (int j = y; j < y + result_layout::rowHeight; j++)
+    {
+        shadeCompanyRow(y, selected, out, j);
+    }
+
+    fill(out, Rect{.x = result_layout::listInset, .y = y, .w = result_layout::rowWidth, .h = 1}, palette::highlight);
+    fill(out, Rect{.x = result_layout::listInset, .y = y, .w = 1, .h = result_layout::rowHeight}, palette::highlight);
+    fill(out, Rect{.x = result_layout::rightEdge, .y = y, .w = 1, .h = result_layout::rowHeight}, palette::dim);
+
+    if (company < 0)
+    {
+        return;
+    }
+
+    /* Halve the unconverted 555 white using the display's 565 masks before converting the text
+       colour. */
+    const int ink = selected ? palette::light : palette::half(palette::white);
+    const PlayerRoster * army = &session->roster.at(session->owner);
+    const auto name = text::field<record_size::titleBytes>(army->leader.at(company));
+    std::array<char, result_layout::captionBytes> text{};
+    text::write(text, "%s", name.data());
+    label(game,
+          result_layout::rowCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+          y + result_layout::lineGap,
+          text.data(),
+          ink);
+    const int number = (session->restored && !session->hotseat) || (session->force_count != 0)
+                           ? static_cast<int>(strtol(session->report.labels.at(company).front().data(), nullptr, 10))
+                           : company + 1;
+    text::write(text, "Company %d    %s", number, session->report.labels.at(company).at(1).data());
+    label(game,
+          result_layout::rowCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+          y + result_layout::detailOffset,
+          text.data(),
+          ink);
+    y += result_layout::headerHeight;
+    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+
+    for (int i = 0; (i < board::detachmentSlots) && (cards.at(i) != nullptr); i++)
+    {
+        if (std::cmp_not_equal(session->detachmentCompany.at(session->owner).at(i), company))
+        {
+            continue;
+        }
+
+        text::write(text, "Detachment %d", static_cast<int8_t>(army->serial.at(i)));
+        outline(out, session->small_font.asFile(), result_layout::unitX, y, text.data(), ink);
+        outline(out,
+                session->small_font.asFile(),
+                result_layout::unitX,
+                y + result_layout::secondLine,
+                army->names.at(i).data(),
+                ink);
+        const int lost = session->report.lost.at(i);
+
+        if (lost != 0)
+        {
+            text::write(text, "Lost %d unit%s - %s.", lost, lost == 1 ? "" : "s", cards.at(i)->name.data());
+        }
+        else
+        {
+            strcpy(text.data(), "Sustained no losses.");
+        }
+
+        outline(out,
+                session->small_font.asFile(),
+                result_layout::detailX,
+                y + result_layout::detailOffset,
+                text.data(),
+                selected ? palette::white : ink);
+        y += result_layout::unitPitch;
+    }
+}
+
+void companyList(Game * game)
+{
+    Session * session = &game->session;
+    Surface * out = &game->surface;
+    bevel(out,
+          Rect{
+              .x = result_layout::listInset,
+              .y = result_layout::listInset,
+              .w = result_layout::listWidth,
+              .h = result_layout::listHeight,
+          },
+          1,
+          true);
+
+    for (int row = 0; row < 2; row++)
+    {
+        const int index = session->report.first + row;
+        companyRow(game,
+                   session->report.rows.at(index),
+                   result_layout::listInset + (row * result_layout::rowHeight),
+                   index == session->report.selected);
+    }
+
+    bevel(out, result_layout::bar, 1, true);
+    fill(out, result_layout::bar, palette::paper);
+    scroll_bar::draw(*game, session->scroll, result_layout::bar, session->report.selected, session->report.count, true);
+}
+
+void selectReportRow(Game & game, int index)
+{
+    auto & report = game.session.report;
+
+    if ((index >= 0) && (index < report.count))
+    {
+        report.selected = index;
+        report.first = std::clamp(report.first, index - 1, index);
+    }
+}
+
+void selectCompany(Game & game, Input input)
+{
+    const auto * session = &game.session;
+    int index = session->report.selected;
+
+    if (input.type == EventType::Key)
+    {
+        if (input.key == key_code::keyUp)
+        {
+            index--;
+        }
+
+        if (input.key == key_code::keyDown)
+        {
+            index++;
+        }
+
+        if (input.key == key_code::keyHome)
+        {
+            index = 0;
+        }
+
+        if (input.key == key_code::keyEnd)
+        {
+            index = session->report.count - 1;
+        }
+    }
+    else if ((input.type == EventType::Down) && (input.x >= result_layout::listInset) &&
+             (input.x < result_layout::scrollRight) && (input.y >= result_layout::listInset) &&
+             (input.y < result_layout::listBottom))
+    {
+        if (input.x < result_layout::listRight)
+        {
+            index = session->report.first + ((input.y - result_layout::listInset) / result_layout::rowHeight);
+        }
+        else
+        {
+            game.x = input.x;
+            game.y = input.y;
+            scroll_bar::press(game, result_layout::bar, index, session->report.count, 2, selectReportRow);
+            return;
+        }
+    }
+
+    selectReportRow(game, index);
+}
+
+} // namespace
+
+namespace
+{
+
+void drawReportDetails(Game * game, Session * session)
+{
+    const int line = art::fontHeight(game->font);
+    label(game, result_layout::summaryX, result_layout::summaryY, session->report.reward_title.data(), palette::red);
+    const Regiment * reward = &session->report.reward;
+    int y = result_layout::firstCompanyY + line;
+
+    for (int company = 0; company < 4; company++)
+    {
+        constexpr size_t rewardMask = 30;
+
+        if ((storage::at(session->awarded_army.remaining(), rewardMask) & binary::bit(company)) == 0U)
+        {
+            continue;
+        }
+
+        label(game, result_layout::summaryX, y, session->report.reward_leader.at(company).data(), palette::red);
+        y += line + result_layout::lineGap;
+
+        for (int i = 0; i < reward->detachmentCount; i++)
+        {
+            if (std::cmp_not_equal(reward->company.at(i), company))
+            {
+                continue;
+            }
+
+            const DetachmentCard * card = findDetachmentCard(&game->catalog, reward->keys.at(i));
+
+            if (card != nullptr)
+            {
+                label(game, result_layout::companyX, y, card->name.data(), palette::red);
+            }
+
+            y += line;
+        }
+    }
+}
+
+} // namespace
+
+void drawResult(Game * game)
+{
+    Session * session = &game->session;
+    Surface * out = &game->surface;
+    blit(out, &session->report.background, 0, 0, 0, false);
+
+    if (session->report.count != 0)
+    {
+        companyList(game);
+    }
+
+    label(game, result_layout::scoreX, result_layout::titleTop, session->report.title.data(), palette::bevelCorner);
+
+    for (int i = 0; i < 2; i++)
+    {
+        std::array<char, result_layout::scoreBytes> score{};
+        const int y = 60 + (i * 15);
+        const int ink = (i != 0) ? 0x7c00 : 31;
+        label(game, result_layout::scoreX, y, session->report.players.at(i).data(), ink);
+        text::write(score, "%d", (i != 0) ? session->enemy_points : session->points);
+        label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
+    }
+
+    if (!won(session))
+    {
+        for (int y = 0; y < result_layout::bannerHeight; y++)
+        {
+            for (int x = result_layout::bannerLeft; x < canvas::width; x++)
+            {
+                constexpr int bannerLeft = 310;
+                const auto & banner = session->report.banner;
+                const unsigned v = storage::at(banner.view(), (y * banner.width) + x - bannerLeft);
+                const uint16_t src = ((v & 0xffc0U) >> 1U) | (v & 31U) | ((v & 32U) << 10U);
+                uint16_t * dst = &out->pixels.at(result_layout::bannerY + y).at(x);
+                *dst = composite(src, *dst);
+            }
+        }
+    }
+    else if (session->awarded_army.p != nullptr)
+    {
+        drawReportDetails(game, session);
+    }
+    else if (session->report.count == 0)
+    {
+        std::array<char, result_layout::captionBytes> text{};
+        text::write(text, "Company %s    %s", session->company.front().data(), session->company.at(1).data());
+        label(game,
+              result_layout::titleCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+              result_layout::titleTop,
+              text.data(),
+              palette::light);
+
+        for (int i = 0; (i < 4) && (session->local.at(i) != nullptr); i++)
+        {
+            text::write(text, "Detachment %d: %s", i + 1, session->roster.front().names.at(i).data());
+            paintText(out,
+                      session->small_font.asFile(),
+                      text.data(),
+                      result_layout::unitX,
+                      result_layout::unitTop + (i * result_layout::unitPitch),
+                      palette::light);
+            text::write(text, "Lost %d units - %s.", session->report.lost.at(i), session->local.at(i)->name.data());
+            paintText(out,
+                      session->small_font.asFile(),
+                      text.data(),
+                      result_layout::detailX,
+                      result_layout::detailTop + (i * result_layout::unitPitch),
+                      palette::white);
+        }
+    }
+
+    Button * done = &session->report.done;
+    blit(out,
+         &done->art,
+         (game->pressed != 0) ? 2 : static_cast<int>(session->report.count == 0),
+         done->rect.x,
+         done->rect.y,
+         false);
+}
+
+namespace
+{
+
+void handleReportPointer(Game * game, Input input, const Rect & rect, bool & dismiss)
+{
+    if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
+    {
+        game->x = input.x;
+        game->y = input.y;
+        const bool hit =
+            (input.x >= rect.x) && (input.x < rect.x + rect.w) && (input.y >= rect.y) && (input.y < rect.y + rect.h);
+
+        if (input.type == EventType::Down)
+        {
+            game->pressed = static_cast<int>(hit);
+        }
+
+        if (input.type == EventType::Up)
+        {
+            dismiss = hit && (game->pressed != 0);
+            game->pressed = 0;
+        }
+    }
+}
+
+bool finishReport(Game * game, Input input, Session * session)
+{
+    if ((input.type != EventType::Quit) && (session->force_count != 0) && won(session))
+    {
+        finishForce(session);
+        requestedScenes(game, true);
+
+        if ((session->flags & result_layout::reinforced) != 0)
+        {
+            if ((session->scenes_seen & 2U) == 0U)
+            {
+                playMovie(game, "video/Scene2b.smk");
+            }
+
+            session->scenes_seen |= 3U;
+            session->flags &= ~result_layout::reinforced;
+        }
+
+        /* Defeating only the mobile guard leaves the fortress in enemy hands. */
+        if ((session->enemy_region == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
+        {
+            playMovie(game, session->no_leader ? "video/Scene17.smk" : "video/Scene16.smk");
+        }
+        else if ((((session->flags & match_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
+        {
+            return true;
+        }
+    }
+
+    if ((input.type != EventType::Quit) && (session->force_count != 0) && !won(session))
+    {
+        /* Reserve order and other units' actions survive the return to the map. */
+        session->force_count--;
+        const auto remaining = std::span{session->forces}.first(session->force_count + 1).subspan(session->force_index);
+        std::ranges::move(remaining.subspan(1), remaining.begin());
+        remaining.back() = {};
+
+        if (session->force_count != 0)
+        {
+            selectForce(session, 0);
+
+            if (openStrategicMap(game, false))
+            {
+                return true;
+            }
+        }
+        else if (session->stage < result_layout::defenseStage)
+        {
+            playMovie(game, "video/Scene18.smk");
+        }
+    }
+
+    return false;
+}
+
+} // namespace
+
+void resultInput(Game * game, Input input)
+{
+    if (game->session.report.count != 0)
+    {
+        selectCompany(*game, input);
+    }
+
+    const Rect rect = game->session.report.done.rect;
+    bool dismiss = (input.type == EventType::Quit) ||
+                   ((input.type == EventType::Key) &&
+                    ((input.key == 'd') || (input.key == key_code::escape) || (input.key == key_code::enter)));
+
+    handleReportPointer(game, input, rect, dismiss);
+
+    if (dismiss)
+    {
+        if (input.type != EventType::Quit)
+        {
+            clickSound(game);
+        }
+
+        Session * session = &game->session;
+
+        if ((input.type != EventType::Quit) && ((session->flags & match_flag::opening) != 0) && won(session))
+        {
+            if ((session->scenes_seen & 1U) == 0U)
+            {
+                playMovie(game, "video/Scene2a.smk");
+            }
+
+            if (openStrategicMap(game, true))
+            {
+                return;
+            }
+        }
+
+        if (finishReport(game, input, session))
+        {
+            return;
+        }
+
+        if (session->hotseat && (session->owner == 0) && (input.type != EventType::Quit))
+        {
+            session->report.done.art = {};
+            session->report.background = {};
+            session->report.banner = {};
+            session->report = {};
+            showReport(game, 1);
+            return;
+        }
+
+        const bool quick = (game->session.flags & match_flag::quickBattle) != 0;
+        endTraining(game);
+
+        /* After Quick Battle, the first vacant slot follows the human and computer players. */
+        if (quick)
+        {
+            game->session.owner = 2;
+        }
+
+        game->hover = -1;
+    }
+}
