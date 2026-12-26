@@ -405,7 +405,7 @@ void startCloseCombat(Game * g, Unit * left);
 void advanceCloseCombat(Game * g, int elapsed);
 int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);
 bool turnUnit(Unit * unit, int direction, bool moving);
-bool adjustFlight(Session * session, Unit * unit, int change);
+bool adjustFlight(Game * game, Unit * unit, int change);
 int targetValue(Game * g, const Unit * a, const Unit * t, int slot);
 void aiOrder(Game * g);
 void seekCover(Session * session, Unit * unit);

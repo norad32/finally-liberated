@@ -332,7 +332,7 @@ bool routes::beginStep(Game * game, Unit * unit)
             route->active = true;
             route->frame = 0;
 
-            if (adjustFlight(&game->session, unit, obstacle + step_rules::flightClearance - unit->altitude))
+            if (adjustFlight(game, unit, obstacle + step_rules::flightClearance - unit->altitude))
             {
                 return true;
             }

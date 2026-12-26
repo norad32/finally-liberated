@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <vector>
 
 namespace
 {
@@ -47,12 +48,12 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportOneShot_If_UnitFiresTwoWeapo
     CHECK(std::ranges::count(events, Event{battle_event::ShotFired{.unitIndex = 0, .weapon = &gun}}) == 1);
 }
 
-TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportNothing_If_NoEnemyIsInRange", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportMissingTarget_If_NoEnemyIsInRange", "[battle][firing]")
 {
     gun.range = 2;
     recordEvents();
     fire();
-    CHECK(events.empty());
+    CHECK(events == std::vector<Event>{battle_event::TargetMissing{}});
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")

@@ -5,6 +5,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
+#include "fl/battle_view/markers.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
 #include <cstddef>
@@ -35,6 +36,7 @@ struct Skirmish : BattleFeedback
     {
         battle_effects::listen(*game);
         battle_camera::listen(*game);
+        battle_markers::listen(*game);
         session->map.width = size;
         session->map.height = size;
         session->map.cells.allocate(size_t{size} * size);

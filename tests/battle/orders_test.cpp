@@ -4,6 +4,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "support/patrol.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -108,20 +109,36 @@ TEST_CASE_METHOD(Orders, "AdjustFlight_Should_ChangeAltitude", "[battle][orders]
 {
     shooter->flags |= unit_flag::aircraft;
     shooter->altitude = 2 * board::elevationStep;
-    CHECK(adjustFlight(session, shooter, board::elevationStep));
+    CHECK(adjustFlight(game.get(), shooter, board::elevationStep));
     CHECK(shooter->altitude == 3 * board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithAircraft", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 2 * board::elevationStep;
+    REQUIRE(adjustFlight(game.get(), shooter, board::elevationStep));
+    CHECK(session->battleView->marker_dz == board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
+{
+    REQUIRE(advance());
+    session->battleView->refresh_hint = false;
+    undoOrder(game.get());
+    CHECK(session->battleView->refresh_hint);
 }
 
 TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_AircraftWouldTouchGround", "[battle][orders]")
 {
     shooter->flags |= unit_flag::aircraft;
     shooter->altitude = board::elevationStep;
-    CHECK_FALSE(adjustFlight(session, shooter, -board::elevationStep));
+    CHECK_FALSE(adjustFlight(game.get(), shooter, -board::elevationStep));
 }
 
 TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
 {
-    CHECK_FALSE(adjustFlight(session, shooter, board::elevationStep));
+    CHECK_FALSE(adjustFlight(game.get(), shooter, board::elevationStep));
 }
 
 TEST_CASE_METHOD(test_support::Assault, "ChargeTarget_Should_KeepLastPath", "[battle][orders]")

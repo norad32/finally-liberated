@@ -5,6 +5,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -70,12 +71,6 @@ void scoreObjectives(Session * session, std::array<int, 2> & scores)
             {
                 owner = -1;
             }
-        }
-
-        if (session->battle && (session->objective_owner.at(i) != owner))
-        {
-            session->battleView->objective_frame.at(i) = 0;
-            session->battleView->objective_delay.at(i) = 0;
         }
 
         session->objective_owner.at(i) = owner;
@@ -182,11 +177,6 @@ bool hasOrders(const Session & session, int side)
     }
 
     return false;
-}
-
-void rememberScores(Session & session)
-{
-    std::ranges::transform(session.armies, session.battleView->displayed_score.begin(), &Army::points);
 }
 
 // An army pays for the objectives that its enemies hold.
@@ -548,7 +538,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
     if (next != session->turn)
     {
         // Keep the outgoing scores on the field until the handover card.
-        rememberScores(*session);
+        game->events(battle_event::ScoresSettled{});
         session->turn = next;
         battle->pending = field_action::handover;
     }
@@ -586,9 +576,18 @@ bool scoreTurn(Game * game)
 {
     Session * session = &game->session;
     // The result dialog covers the old panel until the next refresh.
-    rememberScores(*session);
+    game->events(battle_event::ScoresSettled{});
     std::array<int, 2> scores = {};
+    const auto owners = session->objective_owner;
     scoreObjectives(session, scores);
+
+    for (size_t i = 0; i < owners.size(); i++)
+    {
+        if (owners.at(i) != session->objective_owner.at(i))
+        {
+            game->events(battle_event::ObjectiveTaken{.objective = static_cast<int>(i)});
+        }
+    }
 
     for (int side = 0; (session->review == 0) && (side < session->army_count); side++)
     {

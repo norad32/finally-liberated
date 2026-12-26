@@ -153,6 +153,96 @@ struct TerrainChanged
     bool operator==(const TerrainChanged &) const = default;
 };
 
+struct ChargeOrdered
+{
+    int unitIndex{};
+    bool operator==(const ChargeOrdered &) const = default;
+};
+
+struct MovePlanned
+{
+    int unitIndex{};
+    bool operator==(const MovePlanned &) const = default;
+};
+
+struct MoveOrdered
+{
+    int direction{};
+    bool operator==(const MoveOrdered &) const = default;
+};
+
+struct MoveUndone
+{
+    int unitIndex{};
+    Position from;
+    bool operator==(const MoveUndone & other) const
+    {
+        return (unitIndex == other.unitIndex) && (from.x == other.from.x) && (from.y == other.from.y);
+    }
+};
+
+struct AltitudeChanged
+{
+    int unitIndex{};
+    int change{};
+    bool operator==(const AltitudeChanged &) const = default;
+};
+
+struct SquadTurned
+{
+    int dx{};
+    int dy{};
+    bool operator==(const SquadTurned &) const = default;
+};
+
+struct StepFinished
+{
+    int unitIndex{};
+    bool operator==(const StepFinished &) const = default;
+};
+
+struct TurnedInPlace
+{
+    bool operator==(const TurnedInPlace &) const = default;
+};
+
+struct AttackStarted
+{
+    int unitIndex{};
+    bool operator==(const AttackStarted &) const = default;
+};
+
+struct AttackPending
+{
+    bool operator==(const AttackPending &) const = default;
+};
+
+struct TargetMissing
+{
+    bool operator==(const TargetMissing &) const = default;
+};
+
+struct PanelChanged
+{
+    bool operator==(const PanelChanged &) const = default;
+};
+
+struct OrdersChanged
+{
+    bool operator==(const OrdersChanged &) const = default;
+};
+
+struct ObjectiveTaken
+{
+    int objective{};
+    bool operator==(const ObjectiveTaken &) const = default;
+};
+
+struct ScoresSettled
+{
+    bool operator==(const ScoresSettled &) const = default;
+};
+
 } // namespace battle_event
 
 using Event = std::variant<battle_event::MotionStarted,
@@ -176,7 +266,22 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::BlastSpread,
                            battle_event::UnitActed,
                            battle_event::CellActed,
-                           battle_event::TerrainChanged>;
+                           battle_event::TerrainChanged,
+                           battle_event::ChargeOrdered,
+                           battle_event::MovePlanned,
+                           battle_event::MoveOrdered,
+                           battle_event::MoveUndone,
+                           battle_event::AltitudeChanged,
+                           battle_event::SquadTurned,
+                           battle_event::StepFinished,
+                           battle_event::TurnedInPlace,
+                           battle_event::AttackStarted,
+                           battle_event::AttackPending,
+                           battle_event::TargetMissing,
+                           battle_event::PanelChanged,
+                           battle_event::OrdersChanged,
+                           battle_event::ObjectiveTaken,
+                           battle_event::ScoresSettled>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;

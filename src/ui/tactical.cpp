@@ -2474,9 +2474,8 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     if ((unitIndex == session->selected) && (session->review == 0) &&
         ((session->units.at(unitIndex).flags & unit_flag::aircraft) != 0U))
     {
-        adjustFlight(session,
-                     &session->units.at(unitIndex),
-                     picked->shadow ? -tactical_layout::heightStep : tactical_layout::heightStep);
+        adjustFlight(
+            game, &session->units.at(unitIndex), picked->shadow ? -tactical_layout::heightStep : tactical_layout::heightStep);
     }
     else if ((session->units.at(unitIndex).side != session->owner) && (session->review == 0) && (session->pointer == 3))
     {
@@ -2576,11 +2575,13 @@ void selectWeaponBank(Input input, Session * session, Battle * battle)
     }
 }
 
-void changeAltitude(Input input, Session * session, const Battle * battle)
+void changeAltitude(Game * game, Input input, const Battle * battle)
 {
+    Session * session = &game->session;
+
     if ((battle->pending == 0) && (session->review == 0) && !battle->no_selection)
     {
-        adjustFlight(session,
+        adjustFlight(game,
                      &session->units.at(session->selected),
                      (input.key == ',') || (input.key == '<') ? -tactical_layout::heightStep : tactical_layout::heightStep);
     }
@@ -2667,7 +2668,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
         case '<':
         case '.':
         case '>':
-            changeAltitude(input, session, battle);
+            changeAltitude(game, input, battle);
 
             break;
 

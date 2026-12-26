@@ -2,20 +2,12 @@
 #include "battle/route_search.hpp"
 #include "battle/step.hpp"
 #include "battle/travel_cost.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <cstring>
 #include <utility>
-
-namespace order_rules
-{
-
-constexpr int markerHoldMs = 300;
-
-} // namespace order_rules
 
 void chargeTarget(Game * game, Unit * attacker, const Unit * target)
 {
@@ -26,8 +18,7 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
     const auto runs = attacker->route.runs;
     attacker->route = Route{.goal = attacker->position, .charging = true};
     attacker->route.runs = runs;
-    session->battleView->panel_direction = board::heading(attacker->position.facing);
-    session->battleView->charge_origin = attacker->position;
+    game->events(battle_event::ChargeOrdered{.unitIndex = session->unitIndex(attacker)});
     attacker->position.facing = board::withHeading(board::charging, board::heading(attacker->position.facing));
     session->action_mode = 1;
     session->moveInFormation = false;
@@ -219,9 +210,7 @@ bool issueOrder(Game * game, int x, int y)
     }
 
     const int direction = lead->route.turning ? lead->route.heading : board::heading(lead->position.facing);
-    /* A pan can repaint the old channels before the new formation scatters and its animation
-       clocks reset. */
-    memcpy(session->battleView->pre_pan_frame.data(), session->viewOf(*lead).pose_frame.data(), sizeof(UnitView::pose_frame));
+    game->events(battle_event::MovePlanned{.unitIndex = session->selected});
     bool failedSearch = false;
     lead->route.goal = Position{.x = x, .y = y, .facing = lead->position.facing};
 
@@ -268,9 +257,8 @@ bool issueOrder(Game * game, int x, int y)
 
     if (session->battle->pending != 0)
     {
-        session->battleView->passengerPanelUnit = 0;
-        battle_view::clearSelectionMarker(game);
-        session->battleView->panel_direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction;
+        game->events(
+            battle_event::MoveOrdered{.direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */
@@ -278,8 +266,6 @@ bool issueOrder(Game * game, int x, int y)
         {
             session->battle->turn_pending = true;
         }
-
-        session->battleView->marker_dx = session->battleView->marker_dy = session->battleView->marker_dz = 0;
     }
 
     return session->battle->pending != 0;
@@ -287,8 +273,9 @@ bool issueOrder(Game * game, int x, int y)
 
 /* The logical height changes immediately. Both channels retain the original height until
    the first SET step. */
-bool adjustFlight(Session * session, Unit * unit, int change)
+bool adjustFlight(Game * game, Unit * unit, int change)
 {
+    Session * session = &game->session;
     const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
     const int goal = unit->altitude + change;
 
@@ -302,24 +289,10 @@ bool adjustFlight(Session * session, Unit * unit, int change)
     unit->flight_start = unit->altitude;
     unit->flight_floor = binary::masked(cell->feature, board::heightMask);
 
-    /* The marker stays at its original center until attachment records the offset from the
-       aircraft's new anchor. */
-    if (!unit->route.active && (session->battle->marker_time < order_rules::markerHoldMs))
-    {
-        session->battleView->marker_dy += change - (change > 0 ? 1 : -1);
-    }
-
-    /* Apply the parent's altitude change to every loaded channel, including the secondary
-       marker arrows. */
-    if (!unit->route.active)
-    {
-        session->battleView->marker_dz += change;
-    }
-
     unit->flight_delta = change;
     unit->flight_delay = 0;
     unit->altitude = goal;
-    session->battleView->panel_direction = board::heading(unit->position.facing);
+    game->events(battle_event::AltitudeChanged{.unitIndex = session->unitIndex(unit), .change = change});
     session->battle->pending = field_action::moving;
     return true;
 }
@@ -347,22 +320,11 @@ void undoOrder(Game * game)
         routes::stop(game, unit);
         scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
 
-        if ((unit == lead) && unit->arrived && (session->battle->marker_time >= marker_state::markerDurationMs))
-        {
-            /* The follow marker is attached relative to the leader's
-               rounded pixel anchor, not relative to the cell. */
-            int dx{};
-            int dy{};
-            memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
-            session->battleView->marker_dx += dx - (unit->members.at(4).x - (old.x * board::tilePixels));
-            session->battleView->marker_dy += dy - (unit->members.at(4).y - (old.y * board::tilePixels) -
-                                                    ((binary::parity(old.x) == 0) ? board::elevationStep : 0));
-        }
+        game->events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 
         unit->arrived = unit->reserved = unit->stripped = false;
-        session->viewOf(*unit).pose_pending = true;
     }
 
-    session->battleView->refresh_hint = true;
+    game->events(battle_event::OrdersChanged{});
     refreshSelection(session);
 }

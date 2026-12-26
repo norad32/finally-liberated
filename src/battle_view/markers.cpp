@@ -1,0 +1,160 @@
+#include "fl/battle_view/markers.hpp"
+#include "battle/geometry.hpp"
+#include "battle/view.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/game.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/render/sprites.hpp"
+#include "fl/ui/battle_view.hpp"
+#include "fl/ui/unit_view.hpp"
+#include <algorithm>
+#include <variant>
+
+namespace
+{
+
+template <typename Unseen>
+void mark(const Game & /*game*/, const Unseen & /*event*/)
+{
+}
+
+void mark(const Game & game, const battle_event::ChargeOrdered & event)
+{
+    const Position from = game.session.units.at(event.unitIndex).position;
+    game.session.battleView->panel_direction = board::heading(from.facing);
+    game.session.battleView->charge_origin = from;
+}
+
+// The view may pan and show the old poses before the new order resets them.
+void mark(const Game & game, const battle_event::MovePlanned & event)
+{
+    game.session.battleView->pre_pan_frame = game.session.unitViews.at(event.unitIndex).pose_frame;
+}
+
+void mark(Game & game, const battle_event::MoveOrdered & event)
+{
+    BattleView & view = *game.session.battleView;
+    battle_view::clearSelectionMarker(&game);
+    view.passengerPanelUnit = 0;
+    view.panel_direction = event.direction;
+    view.marker_dx = view.marker_dy = view.marker_dz = 0;
+}
+
+void mark(Game & game, const battle_event::MoveUndone & event)
+{
+    Session & session = game.session;
+    const Unit & unit = session.units.at(event.unitIndex);
+    UnitView & unitView = session.viewOf(unit);
+
+    if ((event.unitIndex == session.selected) && unit.arrived &&
+        (session.battle->marker_time >= marker_state::markerDurationMs))
+    {
+        /* The follow marker is attached relative to the leader's
+           rounded pixel anchor, not relative to the cell. */
+        int dx{};
+        int dy{};
+        memberOffset(unit, unitView, 4, &dx, &dy);
+        const Member & leader = unit.members.at(4);
+        const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;
+        session.battleView->marker_dx += dx - (leader.x - (event.from.x * board::tilePixels));
+        session.battleView->marker_dy += dy - (leader.y - (event.from.y * board::tilePixels) - stagger);
+    }
+
+    unitView.pose_pending = true;
+}
+
+void mark(const Game & game, const battle_event::AltitudeChanged & event)
+{
+    constexpr int holdMs = 300;
+    BattleView & view = *game.session.battleView;
+    const Unit & unit = game.session.units.at(event.unitIndex);
+    view.panel_direction = board::heading(unit.position.facing);
+
+    if (unit.route.active)
+    {
+        return;
+    }
+
+    /* The marker stays at its original center until attachment records the offset from the
+       aircraft's new anchor. */
+    if (game.session.battle->marker_time < holdMs)
+    {
+        view.marker_dy += event.change - (event.change > 0 ? 1 : -1);
+    }
+
+    view.marker_dz += event.change;
+}
+
+void mark(const Game & game, const battle_event::SquadTurned & event)
+{
+    if (game.session.battle->marker_time >= marker_state::markerDurationMs)
+    {
+        game.session.battleView->marker_dx += event.dx;
+        game.session.battleView->marker_dy += event.dy;
+    }
+}
+
+void mark(const Game & game, const battle_event::StepFinished & event)
+{
+    const Map & map = game.session.map;
+    const Unit & unit = game.session.units.at(event.unitIndex);
+    const Position next = unit.route.next;
+    game.session.battleView->marker_dx = (unit.position.x - next.x) * board::tilePixels;
+    game.session.battleView->marker_dy = groundY(&map, unit.position) - groundY(&map, next);
+}
+
+void mark(const Game & game, const battle_event::TurnedInPlace & /*event*/)
+{
+    game.session.battleView->projected_spans = false;
+}
+
+void mark(const Game & game, const battle_event::AttackStarted & event)
+{
+    const Unit & unit = game.session.units.at(event.unitIndex);
+
+    if (!unit.route.turning)
+    {
+        game.session.battleView->panel_direction = board::heading(unitFrame(&unit));
+    }
+}
+
+void mark(const Game & game, const battle_event::AttackPending & /*event*/)
+{
+    game.session.battleView->combat_hover = true;
+}
+
+void mark(const Game & game, const battle_event::TargetMissing & /*event*/)
+{
+    game.session.battleView->await_hover = true;
+}
+
+void mark(const Game & game, const battle_event::PanelChanged & /*event*/)
+{
+    game.session.battleView->repaint = true;
+}
+
+void mark(const Game & game, const battle_event::OrdersChanged & /*event*/)
+{
+    game.session.battleView->refresh_hint = true;
+}
+
+void mark(const Game & game, const battle_event::ObjectiveTaken & event)
+{
+    game.session.battleView->objective_frame.at(event.objective) = 0;
+    game.session.battleView->objective_delay.at(event.objective) = 0;
+}
+
+void mark(const Game & game, const battle_event::ScoresSettled & /*event*/)
+{
+    std::ranges::transform(game.session.armies, game.session.battleView->displayed_score.begin(), &Army::points);
+}
+
+} // namespace
+
+void battle_markers::listen(Game & game)
+{
+    game.events.add([&game](const Event & event)
+                    { std::visit([&game](const auto & occurred) { mark(game, occurred); }, event); });
+}

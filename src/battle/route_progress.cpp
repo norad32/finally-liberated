@@ -5,7 +5,6 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/battle_view.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstddef>
@@ -103,23 +102,19 @@ void finishDelayedStep(const Game * game, Unit * unit)
 }
 
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
-void advanceSquadTurn(const Battle & battle, BattleView & view, Unit & unit, UnitView & unitView, int elapsed)
+void advanceSquadTurn(Game & game, Unit & unit, int elapsed)
 {
     const auto & leader = unit.members.at(4);
     const int x = leader.x;
     const int y = leader.y;
 
-    if (walkTick(&unit, unitView, elapsed))
+    if (walkTick(&unit, game.session.viewOf(unit), elapsed))
     {
         unit.arrived = true;
         unit.route.active = false;
     }
 
-    if (battle.marker_time >= marker_state::markerDurationMs)
-    {
-        view.marker_dx += leader.x - x;
-        view.marker_dy += leader.y - y;
-    }
+    game.events(battle_event::SquadTurned{.dx = leader.x - x, .dy = leader.y - y});
 }
 
 bool advanceTravel(Game * game, Unit * unit, int elapsed)
@@ -214,7 +209,7 @@ void advanceRoutes(Game * game, int elapsed)
 
         if (r->inPlace)
         {
-            advanceSquadTurn(*session->battle, *session->battleView, *unit, session->viewOf(*unit), elapsed);
+            advanceSquadTurn(*game, *unit, elapsed);
             continue;
         }
 
@@ -406,19 +401,18 @@ void finishRoutePoll(Game * game)
 
         if (unit.route.finishing)
         {
-            session->battleView->marker_dx = (unit.position.x - unit.route.next.x) * board::tilePixels;
-            session->battleView->marker_dy = groundY(&session->map, unit.position) - groundY(&session->map, unit.route.next);
+            game->events(battle_event::StepFinished{.unitIndex = session->selected});
         }
     }
 
     if (unit.route.inPlace)
     {
-        session->battleView->projected_spans = false;
+        game->events(battle_event::TurnedInPlace{});
         unit.route.inPlace = false;
     }
 
     unit.flight_delay = 0;
-    session->battleView->refresh_hint = true;
+    game->events(battle_event::OrdersChanged{});
     refreshSelection(session);
 }
 
