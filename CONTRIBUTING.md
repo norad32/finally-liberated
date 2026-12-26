@@ -15,7 +15,8 @@
 2. Read the [architecture overview](docs/architecture.md) to find the right library.
 3. Add a [test](docs/testing.md) for the behaviour you change.
 4. Run `clang-format` on the files you changed, then build and [run the tests](docs/testing.md#run-the-tests) with `debug` and `sanitized`.
-5. Open a pull request that covers one topic and explains how you tested it.
+5. Add changes that players notice to `Unreleased` in the [changelog](CHANGELOG.md).
+6. Open a pull request that covers one topic and explains how you tested it.
 
 ### Style
 

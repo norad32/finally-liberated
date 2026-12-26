@@ -80,6 +80,7 @@ sanitizer presets, and VS Code tasks.
 | [Game modes](docs/game-modes.md) | [Testing](docs/testing.md) |
 | [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Architecture](docs/architecture.md) |
 | [Unit stats](docs/unit-stats.md) | [Releasing](docs/releasing.md) |
+| [Changelog](CHANGELOG.md) | |
 
 ## Contributing
 
