@@ -99,7 +99,7 @@ bool combat::dropVictim(Game & game, Projectile * projectile, int elapsed)
             combat::collapse(game, structure);
         }
 
-        combat::thinSquad(game, unit, true);
+        combat::thinSquad(game, unit);
     }
 
     Battle & battle = *session.battle;
@@ -119,10 +119,7 @@ bool combat::dropVictim(Game & game, Projectile * projectile, int elapsed)
         Unit * crushed = &session.units.at(projectile->collision);
         combat::impactLoss(game, crushed, "lifta_land:2");
 
-        while ((crushed->flags & unit_flag::destroyed) == 0U)
-        {
-            combat::removeMember(game, crushed, true);
-        }
+        combat::removeAllMembers(game, crushed, true);
     }
 
     return false;
@@ -309,12 +306,6 @@ void combat::redirectShot(Game & game, Projectile * projectile)
 namespace
 {
 
-void destroyTarget(Game & game, Unit & target, const char * site)
-{
-    combat::thinSquad(game, &target, true);
-    combat::impactLoss(game, &target, site);
-}
-
 void warpImpact(Game & game, const Projectile & shot)
 {
     if (shot.target < 0)
@@ -341,7 +332,8 @@ void warpImpact(Game & game, const Projectile & shot)
         }
     }
 
-    destroyTarget(game, unit, "missile_flight:1");
+    combat::thinSquad(game, &unit);
+    combat::impactLoss(game, &unit, "missile_flight:1");
 }
 
 bool barrageImpact(Game & game, Projectile & shot)

@@ -314,9 +314,17 @@ void combat::removeMember(Game & game, Unit * target, bool armed)
     }
 }
 
-void combat::thinSquad(Game & game, Unit * target, bool armed)
+void combat::thinSquad(Game & game, Unit * target)
 {
     while (((target->flags & unit_flag::squad) != 0U) && (combat_rules::survivors(target) > 1))
+    {
+        combat::removeMember(game, target, true);
+    }
+}
+
+void combat::removeAllMembers(Game & game, Unit * target, bool armed)
+{
+    while ((target->flags & unit_flag::destroyed) == 0U)
     {
         combat::removeMember(game, target, armed);
     }
@@ -355,10 +363,7 @@ void withdrawLoss(Game * game, Unit * unit)
         game->observeAttack("withdraw_actors:1", std::to_underlying(unit->id), unit->uses);
     }
 
-    while ((unit->flags & unit_flag::destroyed) == 0U)
-    {
-        combat::removeMember(*game, unit, false);
-    }
+    combat::removeAllMembers(*game, unit, false);
 }
 
 bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)

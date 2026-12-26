@@ -139,12 +139,9 @@ struct Area
     uint8_t y;
     uint8_t dx;
     uint8_t dy;
-    std::array<uint8_t, 3> attributes;
     uint32_t image;
     std::array<uint32_t, 3> actions;
     uint32_t terrain;
-    uint32_t field28;
-    uint32_t enabled;
 };
 
 struct Map

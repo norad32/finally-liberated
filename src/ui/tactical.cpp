@@ -1,3 +1,4 @@
+#include "battle/turn.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
@@ -69,7 +70,6 @@ constexpr int terrainCost = 8;
 constexpr int boardingHint = 0x272c;
 constexpr int mapCommand = 1020;
 constexpr int shootHint = 3011;
-constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
 constexpr int mapMs = 250;
 constexpr int phaseMs = 200;
 constexpr int animationMs = 10;
@@ -907,39 +907,6 @@ bool startBattle(Game * game)
     enterBattle(game);
     return true;
 }
-
-namespace
-{
-
-/* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
-   selection the search starts at the head. */
-int eligibleUnit(const Session * session, int previous, bool shared)
-{
-    int i = previous;
-
-    for (int n = 0; n < session->count; n++)
-    {
-        i = (i + 1) % session->count;
-        const Unit * unit = &session->units.at(i);
-
-        if (shared &&
-            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U) ||
-             ((session->action_mode == 1) && (previous >= 0) && (unit->detachment != session->units.at(previous).detachment))))
-        {
-            continue;
-        }
-
-        if ((unit->side == session->owner) && ((unit->flags & tactical_layout::offTheMap) == 0U) &&
-            ((unit->movement != 0) || (unit->uses != 0)))
-        {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
-} // namespace
 
 namespace
 {

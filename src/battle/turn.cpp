@@ -1,3 +1,4 @@
+#include "battle/turn.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
@@ -181,6 +182,34 @@ bool survivors(Game * game)
 }
 
 } // namespace
+
+/* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
+   selection the search starts at the head. */
+int eligibleUnit(const Session * session, int previous, bool shared)
+{
+    int i = previous;
+
+    for (int n = 0; n < session->count; n++)
+    {
+        i = (i + 1) % session->count;
+        const Unit * unit = &session->units.at(i);
+
+        if (shared &&
+            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U) ||
+             ((session->action_mode == 1) && (previous >= 0) && (unit->detachment != session->units.at(previous).detachment))))
+        {
+            continue;
+        }
+
+        if ((unit->side == session->owner) && ((unit->flags & (unit_flag::inactive | unit_flag::cargo)) == 0U) &&
+            ((unit->movement != 0) || (unit->uses != 0)))
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
 
 namespace
 {
@@ -463,6 +492,14 @@ int combat_effects::armFields(Battle & battle, int turn, bool shared)
 namespace
 {
 
+void autosave(Game * game)
+{
+    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
+    {
+        std::println(stderr, "Could not write autosave");
+    }
+}
+
 void handOverRound(Game * game, bool withdrawing)
 {
     Session * session = &game->session;
@@ -511,10 +548,7 @@ void handOverRound(Game * game, bool withdrawing)
         battle_view::cycleSelection(game, -1);
     }
 
-    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-    {
-        std::println(stderr, "Could not write battle autosave");
-    }
+    autosave(game);
 
     if (cycle)
     {
@@ -580,10 +614,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
 
     game->screen = Screen::Battle;
 
-    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-    {
-        std::println(stderr, "Could not write activation autosave");
-    }
+    autosave(game);
 
     return true;
 }
@@ -620,10 +651,7 @@ void closeReview(Game * game)
     game->session.review = 2;
     game->session.battle->pending = field_action::handover;
 
-    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-    {
-        std::println(stderr, "Could not write final battle autosave");
-    }
+    autosave(game);
 
     battle_view::review(game);
 }

@@ -4,9 +4,6 @@
 #include <cstdint>
 #include <cstdlib>
 
-/* The last passenger to embark disembarks first. Keep the order on the passengers so
-   moving a staged Session does not invalidate links, and loading sparse unit IDs needs no
-   pointer fixup. */
 namespace
 {
 
@@ -15,6 +12,7 @@ constexpr int approachDivisor = 6;
 constexpr int approachSteps = approachDivisor - 1;
 constexpr int percentScale = 100;
 constexpr unsigned useMask = 15U;
+
 namespace transport_error
 {
 
@@ -25,6 +23,10 @@ constexpr int exhausted = 0x272b;
 constexpr int airborne = 0x2741;
 
 } // namespace transport_error
+
+/* The last passenger to embark disembarks first. Keep the order on the passengers so
+   moving a staged Session does not invalidate links, and loading sparse unit IDs needs no
+   pointer fixup. */
 Unit * lastPassenger(Session * session, const Unit * transport)
 {
     Unit * last = nullptr;
@@ -97,12 +99,12 @@ bool restorePassengers(Session * session)
     return true;
 }
 
-/* Shorten the line by truncating each sixth first. The five parallel trajectories share a
-   displacement but have their own SET frame delays. The leader alone owns the completion
-   event. */
 namespace
 {
 
+/* Shorten the line by truncating each sixth first. The five parallel trajectories share a
+   displacement but have their own SET frame delays. The leader alone owns the completion
+   event. */
 void transfer(const Session * session, Unit * unit, const Unit * transport, int direction)
 {
     const bool boarding = unit->transportId.has_value();

@@ -151,10 +151,7 @@ bool closeCombatLoss(Game & game, Unit * unit, int margin, unsigned traits)
         battle->fallen.at(before).closeCombatBurst = true;
     }
 
-    while ((unit->flags & unit_flag::destroyed) == 0U)
-    {
-        combat::removeMember(game, unit, true);
-    }
+    combat::removeAllMembers(game, unit, true);
 
     return true;
 }

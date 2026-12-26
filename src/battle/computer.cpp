@@ -1,3 +1,4 @@
+#include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/data.hpp"
@@ -17,17 +18,9 @@ constexpr int maximumRating = 100;
 constexpr int retryLimit = 150;
 constexpr int positionTrials = 152;
 constexpr int edgeTrials = 36;
-constexpr int blockedCost = 254;
 constexpr int initialDistance = 99;
 constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
-constexpr int neighborRadius = 8;
-constexpr int positionWeight = 50;
-constexpr int nearbyBonus = 7;
-constexpr int objectiveRadius = 5;
-constexpr int outerRadius = 15;
 constexpr unsigned influenceMask = 127U;
-constexpr int inwardWeight = 8;
-constexpr int terrainBonus = 25;
 constexpr int terrainMargin = 314;
 constexpr int rejectedScore = 999;
 constexpr int deploymentThreshold = 12;
@@ -400,7 +393,7 @@ Unit * launchAircraft(Game * game)
                 position.y = axis;
             }
 
-            if (placementCost(session, unit, position.x, position.y, true) < computer_rules::blockedCost)
+            if (placementCost(session, unit, position.x, position.y, true) < placement_rules::blockedCost)
             {
                 position.facing = board::standing(hostile(*session, unit->side, 0) ? board::west : 2);
                 unit->flags &= ~unit_flag::destroyed;
@@ -497,39 +490,9 @@ void objectiveGoal(Session * session, Unit * unit)
     }
 }
 
-void scoreNeighbors(const Session * session, Position position, const Unit * unit, int & score)
+void scoreSurroundings(const Session * session, Position position, const Unit * unit, int & score)
 {
-    int nearby = 0;
-
-    for (int i = session->count - 1; i >= 0; i--)
-    {
-        const Unit * other = &session->units.at(i);
-
-        if ((other == unit) || (other->side != unit->side) || (other->position.y < 0) ||
-            ((other->flags & computer_rules::outOfAction) != 0U))
-        {
-            continue;
-        }
-
-        const int d = distance(position, other->position);
-
-        if (d > computer_rules::neighborRadius)
-        {
-            continue;
-        }
-
-        if (d <= 1)
-        {
-            score -= computer_rules::positionWeight;
-        }
-        else if (nearby < 3)
-        {
-            score += computer_rules::nearbyBonus;
-        }
-
-        nearby++;
-    }
-
+    score += spacingScore(*session, *unit, position, computer_rules::outOfAction);
     const Region * region = battleRegion(session);
 
     for (unsigned i = 0; i < region->objective_count; i++)
@@ -539,9 +502,9 @@ void scoreNeighbors(const Session * session, Position position, const Unit * uni
                                         static_cast<int32_t>(region->objectives.at(i).front()),
                                         static_cast<int32_t>(region->objectives.at(i).at(1)));
 
-        if (d <= computer_rules::objectiveRadius)
+        if (d <= placement_rules::objectiveRadius)
         {
-            score += computer_rules::positionWeight;
+            score += placement_rules::positionWeight;
         }
 
         if (session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial)
@@ -549,23 +512,28 @@ void scoreNeighbors(const Session * session, Position position, const Unit * uni
             continue;
         }
 
-        if (d <= computer_rules::defaultScore)
+        if (d <= placement_rules::middleRadius)
         {
-            score += computer_rules::positionWeight;
+            score += placement_rules::positionWeight;
         }
 
-        if (d <= computer_rules::outerRadius)
+        if (d <= placement_rules::outerRadius)
         {
-            score += computer_rules::positionWeight;
+            score += placement_rules::positionWeight;
         }
     }
 }
 
 /* The pruning thresholds precede the progress bonus. Adjacent allies consume one of the
    same three slots as the spacing bonus. */
-int scoreTile(const Session * session, const Unit * unit, Position position, int radius, int minimum, int threshold)
+int scoreTile(const Session * session,
+              Battle * battle,
+              const Unit * unit,
+              Position position,
+              int radius,
+              int minimum,
+              int threshold)
 {
-    Battle * battle = session->battle.get();
     const Map * map = &session->map;
     const int idx = cellIndex(*map, position.x, position.y);
     int score = -computer_rules::defaultScore *
@@ -578,14 +546,14 @@ int scoreTile(const Session * session, const Unit * unit, Position position, int
     {
         const Position edge = playerEdge(session, unit->side);
         const int inward = 21 - abs((edge.x == 35 ? position.y : position.x) - 35);
-        score = inward > 0 ? inward * computer_rules::inwardWeight : 0;
+        score = inward > 0 ? inward * placement_rules::inwardWeight : 0;
     }
 
     const int terrain = board::terrainKind(map->cells.at(idx).terrain);
 
     if ((terrain == 1) || (terrain == 3) || (terrain == board::openTerrain))
     {
-        score += computer_rules::terrainBonus;
+        score += placement_rules::terrainBonus;
     }
 
     if (score + computer_rules::terrainMargin < threshold)
@@ -593,7 +561,7 @@ int scoreTile(const Session * session, const Unit * unit, Position position, int
         return -computer_rules::rejectedScore;
     }
 
-    scoreNeighbors(session, position, unit, score);
+    scoreSurroundings(session, position, unit, score);
 
     if (deployment && (score < computer_rules::deploymentThreshold))
     {
@@ -643,7 +611,7 @@ void rankMove(Game * game, Unit * unit)
     Position best = unit->position;
     const Position goal = unit->route.goal;
     const int remaining = distance(best, goal);
-    int high = scoreTile(session, unit, best, radius, minimum, -computer_rules::initialScore);
+    int high = scoreTile(session, battle, unit, best, radius, minimum, -computer_rules::initialScore);
     findRoute(session, unit, best.x, best.y, true, false);
 
     for (int y = -map_limits::rowBias; y < session->map.height - map_limits::rowBias; y++)
@@ -659,7 +627,7 @@ void rankMove(Game * game, Unit * unit)
             }
 
             serviceEvents(game);
-            int score = scoreTile(session, unit, position, radius, minimum, high);
+            int score = scoreTile(session, battle, unit, position, radius, minimum, high);
 
             if (remaining != 0)
             {

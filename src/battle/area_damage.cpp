@@ -149,10 +149,7 @@ void crushOccupants(Game & game, const Structure * structure)
                 game.observeAttack("collapse_hits:1", std::to_underlying(unit->id), unit->uses);
             }
 
-            while ((unit->flags & unit_flag::destroyed) == 0U)
-            {
-                combat::removeMember(game, unit, true);
-            }
+            combat::removeAllMembers(game, unit, true);
 
             break;
         }
@@ -381,7 +378,7 @@ void landPush(Game * game, Unit * unit, const Push * push)
         }
         else if (!outer && (!final || ((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)))
         {
-            combat::thinSquad(*game, unit, true);
+            combat::thinSquad(*game, unit);
             combat::casualty(*game, unit, "land_push:3");
             return;
         }

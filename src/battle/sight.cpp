@@ -225,6 +225,7 @@ void markVisible(const Map & map, uint8_t * seen, const Ray & ray, int weight)
     }
 }
 
+// The slope changes only at a newly exposed obstruction.
 struct Shadow
 {
     int height{};
@@ -264,7 +265,6 @@ struct Shadow
 
 } // namespace
 
-/* The shadow slope changes only at a newly exposed obstruction. */
 bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * seen)
 {
     const Cell * start = mapCell(map, x, y);

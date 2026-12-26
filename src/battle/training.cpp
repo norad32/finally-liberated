@@ -1,5 +1,6 @@
 #include "battle/firing.hpp"
 #include "battle/sound.hpp"
+#include "battle/turn.hpp"
 #include "battle/view.hpp"
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
@@ -44,7 +45,6 @@ constexpr int trainingLeader = 0x414;
 constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
 constexpr int visibleRows = 7;
-constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
 constexpr int targetPointer = 9;
 constexpr int mapTickMs = 250;
 constexpr int deployTickMs = 10;
@@ -1086,23 +1086,12 @@ bool advanceTrainingTurn(Game * game, Session * session)
         session->owner = session->turn;
 
         restoreOccupancy(*session);
-        session->battle->no_selection = true;
+        const int first = eligibleUnit(session, -1, game->shared_turn != 0);
+        session->battle->no_selection = first < 0;
 
-        for (int i = 0; i < session->count; i++)
+        if (first >= 0)
         {
-            const Unit * candidate = &session->units.at(i);
-
-            if ((candidate->side != session->owner) || ((candidate->flags & training_rules::offTheMap) != 0U) ||
-                ((game->shared_turn != 0) && ((session->armies.at(candidate->side).detachmentFlags.at(candidate->detachment) &
-                                               detachment_flag::spent) != 0U)) ||
-                ((candidate->movement == 0) && (candidate->uses == 0)))
-            {
-                continue;
-            }
-
-            session->selected = i;
-            session->battle->no_selection = false;
-            break;
+            session->selected = first;
         }
 
         if (keepMarker && !session->battle->no_selection)
@@ -1593,10 +1582,8 @@ void tickMarkers(Game * game, int delta)
     }
 }
 
-void tickTarget(const Game * game, int delta)
+void tickTarget(Battle * battle, int delta)
 {
-    Battle * battle = game->session.battle.get();
-
     if (battle->target_cycles != 0)
     {
         if (battle->target_delay != 0)
@@ -1627,10 +1614,8 @@ void tickTarget(const Game * game, int delta)
     }
 }
 
-void tickAreas(const Game * game, int delta)
+void tickAreas(Battle * battle, int delta)
 {
-    Battle * battle = game->session.battle.get();
-
     if (battle->fields)
     {
         if (battle->field_delay == 0)
@@ -1825,8 +1810,8 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     tickMarkers(game, delta);
-    tickTarget(game, delta);
-    tickAreas(game, delta);
+    tickTarget(game->session.battle.get(), delta);
+    tickAreas(game->session.battle.get(), delta);
     tickObjectives(game, delta);
     tickUnits(game, delta);
 }

@@ -65,11 +65,11 @@ Position boundaryCell(const Session * session, Position goal)
     return goal;
 }
 
-/* Each failed search shifts the wildcard axis in the same randomly
-   chosen direction, even after the last of six attempts. */
 namespace
 {
 
+/* Each failed search shifts the wildcard axis in the same randomly
+   chosen direction, even after the last of six attempts. */
 Position exitGoal(Game * game, Unit * unit)
 {
     Session * session = &game->session;

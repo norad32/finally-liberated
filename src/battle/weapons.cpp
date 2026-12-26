@@ -357,12 +357,12 @@ storage::Buffer<uint8_t> createSight(int width, int height)
     return storage::Buffer<uint8_t>{static_cast<size_t>(width) * height};
 }
 
-/* Unlike the sparse deployment fan, the AI scans every perimeter column,
-   including both copies of the apex. The weighted scan omits indirect-only
-   mounts. Targeting includes them, and leaves the visited bit set. */
 namespace
 {
 
+/* Unlike the sparse deployment fan, the AI scans every perimeter column,
+   including both copies of the apex. The weighted scan omits indirect-only
+   mounts. Targeting includes them, and leaves the visited bit set. */
 void denseSight(const Map * map, const Unit * unit, Position position, bool weighted, uint8_t * field)
 {
     int radius = 0;
@@ -490,11 +490,11 @@ void accumulateUnitSight(const Map * map, const Unit * units, int count, uint8_t
     }
 }
 
-/* Use compact tactical company indices even for a sparse Quick Battle roster. A lone
-   company D becomes the first company. Empty headers count. */
 namespace
 {
 
+/* Use compact tactical company indices even for a sparse Quick Battle roster. A lone
+   company D becomes the first company. Empty headers count. */
 int firstCompany(const Session * session, int side)
 {
     if (((session->flags & match_flag::quickBattle) != 0) && !session->restored && isHuman(*session, side))
@@ -597,10 +597,10 @@ int fieldPressure(const Session * session, int viewer, const uint8_t * field)
     return sum;
 }
 
-/* The third bank selects just one of a pair of mounts. */
 namespace
 {
 
+/* The third bank selects just one of a pair of mounts. */
 bool limits(const Unit * unit, int bank, WeaponProfile * profile)
 {
     const UnitType * unitType = unit->unitType;

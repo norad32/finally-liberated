@@ -241,11 +241,11 @@ void retainFootprint(Session * session, Unit * unit, int direction)
     unit->unmarked_turn = true;
 }
 
-/* Project the other units for a formation search without mutating the
-   live map. During execution their in-flight steps reserve both cells. */
 namespace
 {
 
+/* Project the other units for a formation search without mutating the
+   live map. During execution their in-flight steps reserve both cells. */
 enum class Occupancy : uint8_t
 {
     Ignore,
@@ -601,8 +601,6 @@ void encodeRoute(const Session * session, Unit * unit, bool project)
     }
 }
 
-/* Cost one at the goal, reverse search for a path, forward flood for the range display.
-   The queued coordinates are signed bytes. */
 namespace
 {
 
@@ -727,6 +725,8 @@ bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool fi
     return false;
 }
 
+/* Cost one at the goal, reverse search for a path, forward flood for the range display.
+   The queued coordinates are signed bytes. */
 int search(Session * session, Unit * unit, int tx, int ty, bool field, Occupancy mode)
 {
     const Map * map = &session->map;
@@ -996,11 +996,11 @@ bool turnUnit(Unit * unit, int d, bool moving)
     return true;
 }
 
-/* The departure and arrival halves use their own tile's slope. A level crossing can still
-   pass over a half-level lip. */
 namespace
 {
 
+/* The departure and arrival halves use their own tile's slope. A level crossing can still
+   pass over a half-level lip. */
 int stepBank(const Map * map, Position from, Position position, bool second)
 {
     const Cell * left = mapCell(map, from.x, from.y);
@@ -1088,8 +1088,11 @@ bool reachedContact(Game * game, Unit * unit)
     return true;
 }
 
-bool pursueContact(Unit * unit, Game * game, Route * route, const Position & position)
+bool pursueContact(Game * game, Unit * unit)
 {
+    Route * route = &unit->route;
+    const Position position = unit->position;
+
     if (route->charging && (route->count == 0))
     {
         if ((unit->movement == 0) || !pursue(&game->session, unit))
@@ -1109,8 +1112,10 @@ bool pursueContact(Unit * unit, Game * game, Route * route, const Position & pos
     return true;
 }
 
-bool startDrive(Unit * unit, Game * game, Route * route, const Position & position, int d, bool animate)
+bool startDrive(Game * game, Unit * unit, int d, bool animate)
 {
+    Route * route = &unit->route;
+    const Position position = unit->position;
     const int cost = stepCost(&game->session, unit, position.x, position.y, d, true);
 
     if ((cost > unit->movement) || (cost >= route_flag::blocked))
@@ -1199,7 +1204,7 @@ bool beginStep(Game * game, Unit * unit)
         battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
     }
 
-    if (!pursueContact(unit, game, route, position))
+    if (!pursueContact(game, unit))
     {
         return false;
     }
@@ -1248,7 +1253,7 @@ bool beginStep(Game * game, Unit * unit)
         }
     }
 
-    if (!startDrive(unit, game, route, position, d, animate))
+    if (!startDrive(game, unit, d, animate))
     {
         return false;
     }
@@ -1338,11 +1343,11 @@ bool continueTurn(Game * game, Unit * unit)
     return false;
 }
 
-/* Check the pixel target before each frame. Preserve overshoot within the pose but reset
-   the delay at the midpoint. */
 namespace
 {
 
+/* Check the pixel target before each frame. Preserve overshoot within the pose but reset
+   the delay at the midpoint. */
 bool driveTick(Unit * unit, int elapsed)
 {
     Route * route = &unit->route;
@@ -1432,9 +1437,9 @@ bool obstructed(const Map * map, Position position)
     return false;
 }
 
-bool markStructure(Session * session, bool all, int fromX, int toX, Map * map, int i)
+bool markStructure(Session * session, Structure * structure, int fromX, int toX, bool all)
 {
-    Structure * structure = &map->objects.at(i);
+    const Map * map = &session->map;
     Reader reader = structure->footprint;
     bool relevant = all;
     bool occupied = session->battle->markAllStructures;
@@ -1490,7 +1495,7 @@ bool markStructures(Session * session, int fromX, int toX, bool all)
 
     for (int i = 0; i < map->structures; i++)
     {
-        changed |= markStructure(session, all, fromX, toX, map, i);
+        changed |= markStructure(session, &map->objects.at(i), fromX, toX, all);
     }
 
     return changed;
@@ -1506,14 +1511,12 @@ void checkStructures(Session * session)
 void refreshStructures(Session * session, Position from, Position position)
 {
     if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
-        markStructures(session, from.x, position.x, false) && session->battle)
+        markStructures(session, from.x, position.x, false))
     {
         session->battle->map_stale = true;
     }
 }
 
-/* Check for overlap after clearing the old footprint but before updating coordinates. An
-   uncleared spoke resolves to the mover itself and restores the original anchor. */
 namespace
 {
 
@@ -1556,6 +1559,8 @@ void clearFootprint(Session * session, const Unit * unit)
     }
 }
 
+/* Check for overlap after clearing the old footprint but before updating coordinates. An
+   uncleared spoke resolves to the mover itself and restores the original anchor. */
 void midpoint(Session * session, Unit * unit)
 {
     Route * route = &unit->route;
@@ -1828,13 +1833,13 @@ void startWithdrawal(Game * game, Unit * unit, Position goal)
 namespace
 {
 
-bool orderUnit(Game * game, Session * session, const Unit * lead, bool & failedSearch, int i)
+void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
 {
-    Unit * f = &session->units.at(i);
+    Session * session = &game->session;
 
     if (((f->flags & unit_flag::inactive) != 0U) || ((f != lead) && (!session->moveInFormation || !sameDetachment(f, lead))))
     {
-        return true;
+        return;
     }
 
     const Position goal = f->route.goal;
@@ -1867,7 +1872,7 @@ bool orderUnit(Game * game, Session * session, const Unit * lead, bool & failedS
             failedSearch = true;
         }
 
-        return true;
+        return;
     }
 
     const Undo prior = {
@@ -1894,8 +1899,6 @@ bool orderUnit(Game * game, Session * session, const Unit * lead, bool & failedS
         f->undo = prior;
         session->battle->pending = field_action::moving;
     }
-
-    return false;
 }
 
 } // namespace
@@ -1945,10 +1948,7 @@ bool issueOrder(Game * game, int x, int y)
 
     for (int i = 0; i < session->count; i++)
     {
-        if (orderUnit(game, session, lead, failedSearch, i))
-        {
-            continue;
-        }
+        orderUnit(game, lead, &session->units.at(i), failedSearch);
     }
 
     /* A failed search returns zero, unlike a spent route (-1). The next phase poll reattaches
@@ -2046,8 +2046,10 @@ void flightTick(Unit * unit, int elapsed)
 namespace
 {
 
-bool tickIndependent(int elapsed, Session * session, Unit * unit, Route * r)
+bool tickIndependent(Session * session, Unit * unit, int elapsed)
 {
+    Route * r = &unit->route;
+
     if (r->independent && (!r->active || r->turning))
     {
         /* No slow phase poll remains to advance the turn. The SET
@@ -2134,8 +2136,10 @@ void advanceSquadTurn(Battle & battle, Unit & unit, int elapsed)
     }
 }
 
-bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
+bool advanceTravel(Game * game, Unit * unit, int elapsed)
 {
+    Route * r = &unit->route;
+
     if ((unit->flags & unit_flag::squad) != 0U)
     {
         if (!walkTick(unit, elapsed))
@@ -2215,9 +2219,9 @@ void advanceRoutes(Game * game, int elapsed)
     for (int i = session->count - 1; i >= 0; i--)
     {
         Unit * unit = &session->units.at(i);
-        Route * r = &unit->route;
+        const Route * r = &unit->route;
 
-        if (tickIndependent(elapsed, session, unit, r))
+        if (tickIndependent(session, unit, elapsed))
         {
             continue;
         }
@@ -2228,7 +2232,7 @@ void advanceRoutes(Game * game, int elapsed)
             continue;
         }
 
-        if (advanceTravel(game, elapsed, unit, r))
+        if (advanceTravel(game, unit, elapsed))
         {
             continue;
         }
@@ -2255,11 +2259,11 @@ void advanceRoutes(Game * game, int elapsed)
     }
 }
 
-/* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
-   next SET step for sprites whose action and coordinates did not change. */
 namespace
 {
 
+/* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
+   next SET step for sprites whose action and coordinates did not change. */
 void snapDestination(Unit * unit, Random * rng)
 {
     std::array<int, board::squadMembers> next = {};
@@ -2312,8 +2316,10 @@ bool isWaitingAtMidpoint(const Unit & unit)
            (unit.members.at(4).wait != 0);
 }
 
-bool resumeRoutes(Game * game, Session * session)
+bool resumeRoutes(Game * game)
 {
+    Session * session = &game->session;
+
     for (int i = 0; i < session->count; i++)
     {
         Unit * unit = &session->units.at(i);
@@ -2372,8 +2378,10 @@ bool resumeRoutes(Game * game, Session * session)
     return false;
 }
 
-void finishRoutePoll(Game * game, Session * session)
+void finishRoutePoll(Game * game)
 {
+    Session * session = &game->session;
+
     if (session->turn != session->owner)
     {
         Unit * f = &session->units.at(session->selected);
@@ -2467,7 +2475,7 @@ void pollRoutes(Game * game)
         return;
     }
 
-    if (resumeRoutes(game, session))
+    if (resumeRoutes(game))
     {
         return;
     }
@@ -2479,7 +2487,7 @@ void pollRoutes(Game * game)
         rebuildFields(session);
     }
 
-    finishRoutePoll(game, session);
+    finishRoutePoll(game);
 }
 
 void undoOrder(Game * game)

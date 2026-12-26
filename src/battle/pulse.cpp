@@ -175,11 +175,11 @@ void launchPulsa(Game * game, Unit * unit, Projectile * projectile)
     projectile->delay = pulse_rules::delayMs;
 }
 
-/* Overlapping fields keep the earlier snapshot for any cell already marked. Store just the
-   two affected terrain components. */
 namespace
 {
 
+/* Overlapping fields keep the earlier snapshot for any cell already marked. Store just the
+   two affected terrain components. */
 void snapshot(Map * map, Position position, FieldSnapshot & saved, bool save)
 {
     for (int i = 0; std::cmp_less(i, game_limits::pulseCells); i++)

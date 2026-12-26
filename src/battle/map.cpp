@@ -22,6 +22,7 @@ constexpr int tileBytes = 2051;
 constexpr unsigned redGreen = 0x7fe0U;
 constexpr unsigned blue = 31U;
 constexpr int areaBytes = 35;
+constexpr int unusedAreaBytes = 11;
 constexpr int lastTerrain = board::fieldTerrain;
 constexpr int keyBytes = 13;
 constexpr int tagBytes = 40;
@@ -123,13 +124,7 @@ bool areas(Reader * reader, Map * map)
         }
 
         area->terrain = dword(reader);
-        area->field28 = dword(reader);
-        area->enabled = dword(reader);
-
-        for (int j = 0; j < 3; j++)
-        {
-            area->attributes.at(j) = byte(reader);
-        }
+        take(reader, map_rules::unusedAreaBytes);
 
         /* Decorations follow building footprints. UINT32_MAX preserves the previous movement cost. */
         if (area->terrain != UINT32_MAX)
@@ -265,10 +260,10 @@ bool coverAllowed(const Map * map, int x, int y)
            (board::terrainKind(cell->terrain) != board::openTerrain);
 }
 
-/* The most recently installed footprint wins an overlap. */
 namespace
 {
 
+/* The most recently installed footprint wins an overlap. */
 Structure * structureAt(Map * map, int x, int y, bool damageable)
 {
     for (int i = map->structures - 1; i >= 0; i--)

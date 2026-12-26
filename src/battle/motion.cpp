@@ -14,11 +14,11 @@ constexpr int climbing = 0x800;
 
 } // namespace motion_rules
 
-/* Choose a straight run, rounding each component independently. Diagonals count twice in
-   the error comparison, not in the travel. */
 namespace
 {
 
+/* Choose a straight run, rounding each component independently. Diagonals count twice in
+   the error comparison, not in the travel. */
 int approach(int dx, int dy, int pose, int * x, int * y)
 {
     static constexpr std::array<int, record_size::directions> vx = {{0, 2, 4, 2, 0, -2, -4, -2}};
@@ -278,12 +278,12 @@ int unitFrame(const Unit * unit)
     return board::heading(unit->position.facing);
 }
 
-/* A new run consumes its first SET frame immediately. Re-entering the callback does not
-   charge the same elapsed time twice. */
 namespace
 {
 
-bool advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, Member * member)
+/* A new run consumes its first SET frame immediately. Re-entering the callback does not
+   charge the same elapsed time twice. */
+void advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, Member * member)
 {
     if ((member->x == member->end_x) && (member->y == member->end_y))
     {
@@ -327,7 +327,7 @@ bool advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, M
             unit->pose_frame.at(i) = frame;
         }
 
-        return true;
+        return;
     }
 
     const auto & steps = walkingSteps(art, member->action);
@@ -337,8 +337,6 @@ bool advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, M
     member->x += step->layers.front().dx;
     member->y += step->layers.front().dy;
     member->delay += step->duration + unit->rolls.at(i);
-
-    return false;
 }
 
 void advanceMember(Unit * unit, int i, int elapsed, bool ready)
@@ -353,16 +351,10 @@ void advanceMember(Unit * unit, int i, int elapsed, bool ready)
 
     while (member->walking && (member->delay <= 0))
     {
-        if (advanceWalkingMember(unit, i, ready, art, member))
-        {
-            continue;
-        }
+        advanceWalkingMember(unit, i, ready, art, member);
     }
 }
 
-/* Clamp the delay before subtracting elapsed time from the pose duration. With a long idle
-   frame, the expiry tick installs a second step and the completion callback waits until
-   the next tick. */
 void advancePollPose(Unit * unit)
 {
     const int dir = board::heading(unit->position.facing);
@@ -410,6 +402,9 @@ bool walkTick(Unit * unit, int elapsed)
     {
         if (leader->wait > 0)
         {
+            /* Clamp the delay before subtracting elapsed time from the pose duration. With a long idle
+               frame, the expiry tick installs a second step and the completion callback waits until
+               the next tick. */
             leader->wait -= elapsed;
 
             if (leader->wait <= 0)
