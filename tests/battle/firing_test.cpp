@@ -1,0 +1,173 @@
+#include "fl/battle.hpp"
+#include "fl/game.hpp"
+#include "support/skirmish.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+
+namespace
+{
+
+struct Firing : test_support::Skirmish
+{
+    Firing()
+    {
+        session->pointer = 0;
+        battle->settings = {};
+        shooter->target = 1;
+        shooter->movement = 6;
+        shooter->position.facing = board::standing(4);
+        type.speed = 4;
+        foe.armour.front() = {10, 10, 10, 10, 10};
+    }
+
+    void fire() { fireSelected(game.get(), "test"); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_LaunchOneShotPerWeapon", "[battle][firing]")
+{
+    fire();
+    CHECK(battle->shot_count == 1);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")
+{
+    fire();
+    CHECK(shooter->uses == 0);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_KeepMovement_If_UnitMayMoveAndFire", "[battle][firing]")
+{
+    fire();
+    CHECK(shooter->movement == 6);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_EndMovement_If_UnitMovesOrFires", "[battle][firing]")
+{
+    shooter->flags |= 0x10000U;
+    fire();
+    CHECK(shooter->movement == 0);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_CostMovement_If_UnitFiresAndMoves", "[battle][firing]")
+{
+    shooter->flags |= 0x20000U;
+    fire();
+    CHECK(shooter->movement == 2);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_DoNothing_If_NoEnemyIsInRange", "[battle][firing]")
+{
+    gun.range = 2;
+    fire();
+    CHECK(battle->shot_count == 0);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_WaitForTurn_If_VehicleFacesAway", "[battle][firing]")
+{
+    shooter->position.facing = board::standing(0);
+    fire();
+    CHECK((battle->turn_pending && (battle->shot_count == 0)));
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendWholeDetachment_If_WeaponNeedsGroupFire", "[battle][firing]")
+{
+    gun.flags = 0x40U;
+    Unit & mate = add(type, 0, {.x = 6, .y = 10});
+    mate.uses = 1;
+    fire();
+    CHECK(mate.uses == 0);
+}
+
+TEST_CASE_METHOD(Firing, "FireCell_Should_LaunchBarrageAtTile", "[battle][firing]")
+{
+    gun.flags = 0x20000000U;
+    fireCell(game.get(), {.x = 10, .y = 14});
+    CHECK(battle->shot_count == 1);
+}
+
+TEST_CASE_METHOD(Firing, "FireCell_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
+{
+    fireCell(game.get(), {.x = 10, .y = 14});
+    CHECK(battle->shot_count == 0);
+}
+
+TEST_CASE_METHOD(Firing, "SnapFire_Should_ReactToEnemyThatActed", "[battle][firing]")
+{
+    target->flags |= 0x800000U;
+    shooter->snapFireShots = 1;
+    CHECK(snapFire(game.get(), target));
+}
+
+TEST_CASE_METHOD(Firing, "SnapFire_Should_StaySilent_If_EnemyDidNothing", "[battle][firing]")
+{
+    shooter->snapFireShots = 1;
+    CHECK_FALSE(snapFire(game.get(), target));
+}
+
+TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][firing]")
+{
+    battle->shot_count = 2;
+    battle->shots.at(1).hits = 1;
+    releaseMisses(battle);
+    CHECK(battle->shot_count == 1);
+}
+
+TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firing]")
+{
+    battle->shot_count = 2;
+    battle->shots.at(1).hits = 1;
+    releaseMisses(battle);
+    CHECK(battle->trail_count == 1);
+}
+
+namespace
+{
+
+struct MissileLaunch : Firing
+{
+    Projectile & launch(uint32_t kind)
+    {
+        constexpr uint32_t special = 0x80000000U;
+        gun.flags = special | kind;
+        fire();
+        REQUIRE(battle->shot_count == 1);
+        return battle->shots.front();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchBarrageThatHopsSeveralTimes", "[battle][firing]")
+{
+    const Projectile & shot = launch(1);
+    CHECK(((shot.missile == Missile::Barrage) && (shot.payload >= 3) && (shot.payload <= 6)));
+}
+
+TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchWarpMissileAtTarget", "[battle][firing]")
+{
+    const Projectile & shot = launch(2);
+    CHECK(((shot.missile == Missile::Warp) && (shot.target == 1)));
+}
+
+TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[battle][firing]")
+{
+    CHECK((launch(4).missile == Missile::Vortex));
+}
+
+TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")
+{
+    launch(2);
+    CHECK((battle->pending == field_action::focusCell));
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][firing]")
+{
+    type.count = 2;
+    type.weapon.at(1) = &gun;
+    type.first.at(1) = 1;
+    shooter->disabled_slots = 1;
+    fire();
+    CHECK(battle->shot_count == 1);
+}

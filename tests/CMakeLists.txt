@@ -76,11 +76,18 @@ endif()
 add_game_tests(media_tests fl_media media/movie_test.cpp)
 
 add_game_tests(game_tests fl_game
+    battle/area_damage_test.cpp
+    battle/casualties_test.cpp
+    battle/close_combat_test.cpp
     battle/combat_test.cpp
     battle/deploy_test.cpp
+    battle/firing_test.cpp
+    battle/impact_test.cpp
+    battle/morale_test.cpp
     battle/projectiles_test.cpp
     battle/routes_test.cpp
     battle/motion_test.cpp
+    battle/targeting_test.cpp
     battle/training_test.cpp
     battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp
