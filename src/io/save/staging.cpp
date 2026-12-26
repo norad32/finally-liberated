@@ -55,7 +55,7 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
 void discardStage(Game & staged)
 {
     staged.session.region_file = {};
-    endTraining(&staged);
+    endSession(&staged);
 }
 
 std::unique_ptr<Game> stageSlot(Game & game, File file, bool validating)
@@ -135,7 +135,7 @@ bool restoreSlot(Game & game, Asset file)
     }
 
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
-    endTraining(&game);
+    endSession(&game);
     next->session.region_file = std::move(file);
     game.session = std::move(next->session);
     game.shared_turn = next->shared_turn;

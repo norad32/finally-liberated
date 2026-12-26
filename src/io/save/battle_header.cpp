@@ -40,7 +40,7 @@ int combatRoundLimit(const MatchState & match, bool regionalAutosave)
     constexpr int campaignRounds = 4096;
     constexpr int siegeRounds = 16;
     constexpr int openingRounds = 15;
-    constexpr int trainingRounds = 11;
+    constexpr int tutorialRounds = 11;
 
     if ((match.force_count != 0) && ((match.flags & ~match_flag::tacticalSave) == 0) && (match.stage >= 1) &&
         (match.stage <= slot_rules::defenseStage))
@@ -54,7 +54,7 @@ int combatRoundLimit(const MatchState & match, bool regionalAutosave)
         return siegeRounds;
     }
 
-    return (match.force_count != 0) || ((match.flags & match_flag::opening) != 0) ? openingRounds : trainingRounds;
+    return (match.force_count != 0) || ((match.flags & match_flag::opening) != 0) ? openingRounds : tutorialRounds;
 }
 
 namespace

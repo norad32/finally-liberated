@@ -43,7 +43,7 @@ enum class Screen : uint8_t
 {
     Menu,
     Confirm,
-    Training,
+    Briefing,
     Deploy,
     Leave,
     Battle,
@@ -328,18 +328,17 @@ struct Shutdown
     }
 };
 using Application = std::unique_ptr<Game, Shutdown>;
-bool beginTraining(Game * game);
+bool beginTutorial(Game * game);
 bool beginCampaign(Game * game);
 bool loadSessionRegions(Game * g);
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
-bool trainingResources(Game * g);
+bool loadSessionResources(Game * g);
 void refreshStructures(Session * s, Position from, Position position);
 void checkStructures(Session * s);
-void endTraining(Game * game);
-void drawTraining(Game * game);
-void trainingInput(Game * game, Input input);
-bool deployTraining(Session * session);
+void endSession(Game * game);
+void drawSession(Game * game);
+void announcementInput(Game * game, Input input);
 void addDetachment(Game * g, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
 // With a random stream, squads scatter as they are placed. Armies that are ready to act also
 // roll their movement.

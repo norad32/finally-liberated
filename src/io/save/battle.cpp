@@ -188,7 +188,7 @@ bool restoreBattle(Reader & reader, Game & game)
 
     const auto selection = readSelection(reader, session, header->pending);
 
-    if ((selection == SelectionStatus::Invalid) || !trainingResources(&game) || !prepareBattle(&game) ||
+    if ((selection == SelectionStatus::Invalid) || !loadSessionResources(&game) || !prepareBattle(&game) ||
         !readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
         !combat_effects::loadFields(&game, &reader, header->pending) || !readFallen(&session, &reader))
     {

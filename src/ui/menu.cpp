@@ -36,7 +36,7 @@ constexpr int footerHeight = 60;
 constexpr int hintLeft = 15;
 constexpr int hintTop = 456;
 constexpr int hintWidth = 450;
-constexpr int trainingMessage = 10050;
+constexpr int tutorialMessage = 10050;
 constexpr int load = 2098;
 constexpr int intro = 104;
 constexpr int campaign = 100;
@@ -348,7 +348,7 @@ void freeGame(Game * game)
 
     freePicker(&game->picker);
     game->screen = Screen::Closed;
-    endTraining(game);
+    endSession(game);
     stopTrack(game);
     closeSamples(game);
 }
@@ -506,9 +506,9 @@ void drawPrompt(Game * game, const char * text)
 namespace
 {
 
-void drawTrainingScreen(Game * game, Surface * surface, bool picker)
+void drawSessionScreen(Game * game, Surface * surface, bool picker)
 {
-    drawTraining(game);
+    drawSession(game);
 
     if ((game->screen == Screen::Settings) || (picker && (game->picker.parent == Screen::Settings)))
     {
@@ -672,13 +672,13 @@ void drawGame(Game * game)
         drawResult(game);
         blit(surface, &game->pointer, 0, game->x, game->y, true);
     }
-    else if ((game->screen == Screen::Training) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
+    else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
              (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) || (game->screen == Screen::Settings) ||
              (game->screen == Screen::EndTurn) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn) ||
              (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
-        drawTrainingScreen(game, surface, picker);
+        drawSessionScreen(game, surface, picker);
     }
     else if (game->screen == Screen::SoundError)
     {
@@ -742,9 +742,9 @@ void activateMainMenu(Game * game, int command)
     }
     else if (command == menu_layout::tutorial)
     {
-        if (!beginTraining(game))
+        if (!beginTutorial(game))
         {
-            endTraining(game);
+            endSession(game);
             game->hover = -1;
             strcpy(game->notice.data(), "Cannot load tutorial data.");
         }
@@ -753,7 +753,7 @@ void activateMainMenu(Game * game, int command)
     {
         if (game->screen == Screen::Leave)
         {
-            endTraining(game);
+            endSession(game);
         }
         else
         {
@@ -799,7 +799,7 @@ void activate(Game * game, int command)
         }
 
         message(resource(game->session.messages.asFile(), "MouseMess"),
-                menu_layout::trainingMessage,
+                menu_layout::tutorialMessage,
                 game->notice.data(),
                 sizeof game->notice);
         game->screen = Screen::Battle;
@@ -871,10 +871,10 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if ((game->screen == Screen::Training) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiTurn) ||
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiTurn) ||
         (game->screen == Screen::HumanTurn))
     {
-        trainingInput(game, input);
+        announcementInput(game, input);
         return true;
     }
 

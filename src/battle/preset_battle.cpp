@@ -17,12 +17,12 @@ namespace preset_rules
 
 constexpr int initialDifficulty = 50;
 constexpr int openingBudget = 1200;
-constexpr int trainingRegion = 39;
+constexpr int tutorialRegion = 39;
 constexpr int lastCoordinate = 127;
 
 } // namespace preset_rules
 
-bool trainingCards(Session * session, const Catalog * catalog)
+bool presetCards(Session * session, const Catalog * catalog)
 {
     /* Only the opening campaign gets the second detachment card. */
     static constexpr std::array<int, 4> preset = {{0x2b8e, 0x2b8c, 0x2b82, 0x2b80}};
@@ -56,7 +56,7 @@ bool presetRoster(Game * game)
 {
     Session * session = &game->session;
 
-    if (!trainingCards(session, &game->catalog))
+    if (!presetCards(session, &game->catalog))
     {
         return false;
     }
@@ -129,7 +129,7 @@ bool beginPreset(Game * game, bool opening)
     session->budget = opening ? 0 : preset_rules::openingBudget;
     session->side = faction_id::imperial;
     session->flags = (opening ? match_flag::opening : match_flag::tutorial) | match_flag::deployment;
-    session->enemy_region = opening ? 0 : preset_rules::trainingRegion;
+    session->enemy_region = opening ? 0 : preset_rules::tutorialRegion;
     session->zoom = board::fullZoom;
 
     if (!loadSessionRegions(game))
@@ -155,12 +155,12 @@ bool beginPreset(Game * game, bool opening)
         }
     }
 
-    if (!loadMap(game->root, region->map.data(), &session->map) || !presetRoster(game) || !trainingForces(game, &region->enemy))
+    if (!loadMap(game->root, region->map.data(), &session->map) || !presetRoster(game) || !deployArmies(game, &region->enemy))
     {
         return false;
     }
 
-    if (!trainingResources(game))
+    if (!loadSessionResources(game))
     {
         return false;
     }
@@ -170,13 +170,13 @@ bool beginPreset(Game * game, bool opening)
         session->units.at(i).id = UnitId{game->nextUnitId++};
     }
 
-    game->screen = Screen::Training;
+    game->screen = Screen::Briefing;
     return true;
 }
 
 } // namespace
 
-bool beginTraining(Game * game)
+bool beginTutorial(Game * game)
 {
     return beginPreset(game, false);
 }

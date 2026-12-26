@@ -108,12 +108,12 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
     session->battle->repaint = true;
 }
 
-void drawTraining(Game * game)
+void drawSession(Game * game)
 {
     Surface * out = &game->surface;
     Session * session = &game->session;
 
-    if ((game->screen == Screen::Training) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
     {
         blit(out, &session->announcement, 0, 0, 0, false);
         const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->caption.data()) / 2);

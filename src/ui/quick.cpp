@@ -1265,7 +1265,7 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
 
     if (!ok)
     {
-        endTraining(game);
+        endSession(game);
         strcpy(game->notice.data(), "Cannot prepare the selected army for deployment.");
         return;
     }
@@ -1282,7 +1282,7 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
         session->units.at(i).id = UnitId{game->nextUnitId++};
     }
 
-    game->screen = Screen::Training;
+    game->screen = Screen::Briefing;
 }
 
 } // namespace

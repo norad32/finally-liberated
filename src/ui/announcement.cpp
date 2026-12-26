@@ -21,11 +21,11 @@ constexpr int deployTickMs = 10;
 namespace
 {
 
-bool handleTrainingExit(Game * game, Input input)
+bool handleExit(Game * game, Input input)
 {
     if ((input.type == EventType::Quit) || ((input.type == EventType::Key) && (input.key == key_code::escape)))
     {
-        endTraining(game);
+        endSession(game);
 
         if (input.type == EventType::Quit)
         {
@@ -52,7 +52,7 @@ void restoreOccupancy(Session & session)
     }
 }
 
-bool advanceTrainingTurn(Game * game, Session * session)
+bool beginPlayerTurn(Game * game, Session * session)
 {
     if (isHuman(*session, session->turn))
     {
@@ -116,9 +116,9 @@ bool advanceTrainingTurn(Game * game, Session * session)
     return false;
 }
 
-void handleTrainingButton(Game * game, Input input, Session * session)
+void handleButton(Game * game, Input input, Session * session)
 {
-    if ((game->screen == Screen::Training) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
     {
         const bool onButton = (game->x >= 300) && (game->x < 340) && (game->y >= 240) && (game->y < 280);
 
@@ -140,7 +140,7 @@ void handleTrainingButton(Game * game, Input input, Session * session)
                 session->battle->repaint = true;
                 game->screen = Screen::Battle;
 
-                if (advanceTrainingTurn(game, session))
+                if (beginPlayerTurn(game, session))
                 {
                     return;
                 }
@@ -172,7 +172,7 @@ void handleTrainingButton(Game * game, Input input, Session * session)
 
 } // namespace
 
-void trainingInput(Game * game, Input input)
+void announcementInput(Game * game, Input input)
 {
     Session * session = &game->session;
 
@@ -182,7 +182,7 @@ void trainingInput(Game * game, Input input)
         return;
     }
 
-    if (handleTrainingExit(game, input))
+    if (handleExit(game, input))
     {
         return;
     }
@@ -193,5 +193,5 @@ void trainingInput(Game * game, Input input)
         game->y = input.y;
     }
 
-    handleTrainingButton(game, input, session);
+    handleButton(game, input, session);
 }

@@ -224,7 +224,7 @@ int score(const Session * session, const Unit * sample, int x, int y, int radius
 
 } // namespace
 
-/* The undamaged ground units in training have up to four banks. The third is a single-use
+/* The undamaged ground units in the tutorial have up to four banks. The third is a single-use
    mount and never allows Snap Fire. */
 void refreshAllowance(Unit * unit, int round, Random * rng)
 {
@@ -415,11 +415,6 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
 }
 
 } // namespace
-
-bool deployTraining(Session * session)
-{
-    return deployForce(session, 0);
-}
 
 Position playerEdge(const Session * session, int side)
 {

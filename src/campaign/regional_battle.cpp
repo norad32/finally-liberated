@@ -100,7 +100,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
         }
     }
 
-    ok = ok && trainingForces(next, &field->enemy) && trainingResources(next);
+    ok = ok && deployArmies(next, &field->enemy) && loadSessionResources(next);
 
     if (ok)
     {
@@ -112,7 +112,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
             session->strategicMap->actions--;
         }
 
-        endTraining(game);
+        endSession(game);
 
         for (int i = 0; i < session->count; i++)
         {
@@ -121,11 +121,11 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
         game->session = std::move(*session);
         game->rng = next->rng;
-        game->screen = Screen::Training;
+        game->screen = Screen::Briefing;
     }
     else
     {
-        endTraining(next);
+        endSession(next);
     }
 
     return ok;

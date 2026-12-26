@@ -1188,7 +1188,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
         {
             session->flags |= match_flag::defense;
             campaign_view::playScene(game, "video/Scene18.smk");
-            endTraining(game);
+            endSession(game);
             return;
         }
     }
@@ -1426,7 +1426,7 @@ void handleOrdersPrompt(Game * game, Input input, const StrategicMap * strategic
     else if (accept && (game->screen == Screen::StrategicMapExit))
     {
         game->pointer_moved = false;
-        endTraining(game);
+        endSession(game);
     }
     else if (accept)
     {
@@ -1756,7 +1756,7 @@ void handleStrategicMapInput(Game * game, Input input)
 
     if (input.type == EventType::Quit)
     {
-        endTraining(game);
+        endSession(game);
         return;
     }
 

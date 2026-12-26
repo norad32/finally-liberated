@@ -291,7 +291,7 @@ void closeSetup(Game * game)
 
     if (deployed)
     {
-        endTraining(game);
+        endSession(game);
     }
 
     game->pressed = game->focus = 0;
@@ -844,7 +844,7 @@ void acceptCampaign(Game * game)
 
     if ((game->screen != Screen::StrategicMap) && !beginCampaign(game))
     {
-        endTraining(game);
+        endSession(game);
         game->hover = -1;
         strcpy(game->notice.data(), "Cannot load campaign data.");
     }

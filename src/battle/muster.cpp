@@ -130,7 +130,7 @@ bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
 
 } // namespace
 
-bool trainingForces(Game * game, const Regiment * enemy)
+bool deployArmies(Game * game, const Regiment * enemy)
 {
     Session * session = &game->session;
 
@@ -186,7 +186,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
         addDetachment(game, 0, session->armies.front().cards.at(i), i, nullptr);
     }
 
-    if (!deployTraining(session))
+    if (!deployForce(session, 0))
     {
         return false;
     }

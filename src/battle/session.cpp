@@ -9,21 +9,20 @@
 #include <cstdio>
 #include <cstring>
 
-namespace training_rules
+namespace briefing_rules
 {
 
 constexpr int captionBytes = 80;
 constexpr int openingRegiment = 0x3f3;
-constexpr int trainingRegiment = 0x411;
+constexpr int tutorialRegiment = 0x411;
 constexpr int openingLeader = 0x3f6;
-constexpr int trainingLeader = 0x414;
+constexpr int tutorialLeader = 0x414;
 constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
-constexpr int visibleRows = 7;
 
-} // namespace training_rules
+} // namespace briefing_rules
 
-bool trainingResources(Game * g)
+bool loadSessionResources(Game * g)
 {
     Session * session = &g->session;
     Asset res;
@@ -33,7 +32,7 @@ bool trainingResources(Game * g)
         return false;
     }
 
-    std::array<char, training_rules::captionBytes> text{};
+    std::array<char, briefing_rules::captionBytes> text{};
     bool ok = battle_view::loadControls(g, res.asFile());
 
     if (ok && !session->restored)
@@ -42,19 +41,19 @@ bool trainingResources(Game * g)
         const bool opening = (session->flags & match_flag::opening) != 0;
         ok = ((session->force_count != 0) ||
               (message(names,
-                       opening ? training_rules::openingRegiment : training_rules::trainingRegiment,
+                       opening ? briefing_rules::openingRegiment : briefing_rules::tutorialRegiment,
                        session->regiment.data(),
                        sizeof session->regiment) &&
                message(names,
-                       opening ? training_rules::openingLeader : training_rules::trainingLeader,
+                       opening ? briefing_rules::openingLeader : briefing_rules::tutorialLeader,
                        session->company.at(1).data(),
                        sizeof session->company.at(1)))) &&
              message(names,
-                     training_rules::enemyLeader,
+                     briefing_rules::enemyLeader,
                      session->armies.at(session->owner).commander.data(),
                      sizeof session->armies.front().commander) &&
              message(names,
-                     training_rules::enemyRegiment,
+                     briefing_rules::enemyRegiment,
                      session->armies.at(nextArmy(*session, session->owner)).commander.data(),
                      sizeof session->armies.at(1).commander) &&
              message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
@@ -78,7 +77,7 @@ bool trainingResources(Game * g)
     return battle_view::loadArtwork(g);
 }
 
-void endTraining(Game * game)
+void endSession(Game * game)
 {
     Session * s = &game->session;
     /* Leaving deployment releases the heap-backed resources. The last
@@ -128,7 +127,9 @@ void endTraining(Game * game)
 
     if (binary::masked(flags, match_flag::quickBattle) != 0)
     {
-        for (int i = 0; i < training_rules::visibleRows; i++)
+        constexpr int visibleRows = 7;
+
+        for (int i = 0; i < visibleRows; i++)
         {
             const Rect rect = game->buttons.at(i).rect;
 

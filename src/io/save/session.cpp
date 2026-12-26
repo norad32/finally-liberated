@@ -1,5 +1,6 @@
 #include "io/save/session.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
@@ -77,7 +78,7 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
 
     if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount != (opening ? 4 : 3)) ||
         (storage::at(header, reg::presence) != 1) ||
-        std::cmp_not_equal(storage::at(header, reg::region), session.enemy_region) || !trainingCards(&session, &catalog))
+        std::cmp_not_equal(storage::at(header, reg::region), session.enemy_region) || !presetCards(&session, &catalog))
     {
         return false;
     }
@@ -106,13 +107,13 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
 
 bool readPreset(Reader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
 {
-    constexpr unsigned trainingSave = match_flag::tutorial | match_flag::tacticalSave;
-    constexpr int trainingDifficulty = 50;
-    constexpr int trainingRegion = 39;
+    constexpr unsigned tutorialSave = match_flag::tutorial | match_flag::tacticalSave;
+    constexpr int tutorialDifficulty = 50;
+    constexpr int tutorialRegion = 39;
     const bool opening = session.flags == (match_flag::opening | match_flag::tacticalSave);
 
     if (opening ? ((session.budget != 0) || (session.difficulty != slot_rules::campaignDifficulty))
-                : ((session.flags != trainingSave) || (session.difficulty != trainingDifficulty)))
+                : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
     {
         return false;
     }
@@ -123,7 +124,7 @@ bool readPreset(Reader & reader, Session & session, Random & rng, const Catalog 
     }
 
     session.region_count = map_limits::regionCount;
-    session.enemy_region = opening ? 0 : trainingRegion;
+    session.enemy_region = opening ? 0 : tutorialRegion;
     const Region & region = *battleRegion(&session);
     const std::string_view map = opening ? "mpp\\INTRO1.MPP" : "mpp\\B_ARID1.MPP";
 

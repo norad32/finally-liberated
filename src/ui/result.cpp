@@ -325,7 +325,7 @@ void showReport(Game * game, int viewer)
 
     if (((session->force_count != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
     {
-        endTraining(game);
+        endSession(game);
         game->hover = -1;
         strcpy(game->notice.data(), "Cannot load battle report.");
         return;
@@ -815,7 +815,7 @@ void resultInput(Game * game, Input input)
 
         const bool quick = (game->session.flags & match_flag::quickBattle) != 0;
         const int armies = session->army_count;
-        endTraining(game);
+        endSession(game);
 
         // The original leaves the first vacant slot selected.
         if (quick)

@@ -37,9 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Original saves of large battles with Titans can be loaded. ([#26](https://github.com/norad32/finally-liberated/issues/26))
 - A unit dropped by a lifting beam kills the whole squad it lands on. ([#27](https://github.com/norad32/finally-liberated/issues/27))
 - Pressing the handle of a slider or scroll bar centres it under the pointer. ([#28](https://github.com/norad32/finally-liberated/issues/28))
-- A charge that stops short of its target no longer continues with the next order.
-- Original saves load even if a charge failed or a squad was turning when the game was saved.
-- Quick Battle: autosave no longer fails while a vehicle is firing.
+- A charge that stops short of its target no longer continues with the next order. ([#109](https://github.com/norad32/finally-liberated/issues/109))
+- Original saves load even if a charge failed or a squad was turning when the game was saved. ([#110](https://github.com/norad32/finally-liberated/issues/110))
+- Quick Battle: autosave no longer fails while a vehicle is firing. ([#111](https://github.com/norad32/finally-liberated/issues/111))
 
 ## [0.1.0] - 2026-12-25
 

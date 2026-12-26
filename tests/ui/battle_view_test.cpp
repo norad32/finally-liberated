@@ -16,7 +16,7 @@ struct Briefing
     Briefing()
     {
         REQUIRE(game);
-        game->screen = Screen::Training;
+        game->screen = Screen::Briefing;
         auto & button = game->answers.front().art;
         button.width = 1;
         button.height = 1;
@@ -59,18 +59,18 @@ struct Battlefield
 
 } // namespace
 
-TEST_CASE_METHOD(Briefing, "DrawTraining_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
+TEST_CASE_METHOD(Briefing, "DrawSession_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
 {
-    trainingInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
-    drawTraining(game.get());
+    announcementInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
+    drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x5678);
 }
 
-TEST_CASE_METHOD(Briefing, "DrawTraining_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
+TEST_CASE_METHOD(Briefing, "DrawSession_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
 {
-    trainingInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
-    trainingInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
-    drawTraining(game.get());
+    announcementInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
+    announcementInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
+    drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x1234);
 }
 

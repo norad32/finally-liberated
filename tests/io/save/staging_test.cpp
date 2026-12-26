@@ -118,7 +118,7 @@ struct QuickBattle : test_support::BattleFiles
     void saveAndExit() const
     {
         REQUIRE(saveSlot(game.get(), 2, "Battle"));
-        endTraining(game.get());
+        endSession(game.get());
         handleInput(game.get(), {.type = EventType::KeyboardFocus, .key = 1});
     }
 

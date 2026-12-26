@@ -729,7 +729,7 @@ void finishDeployment(Game * game)
     else if (!prepareArmies(*game, session.owner + 1))
     {
         closeSetup(game);
-        endTraining(game);
+        endSession(game);
         game->hover = -1;
         strcpy(game->notice.data(), "Cannot prepare the next army or its battle resources.");
     }
