@@ -347,7 +347,7 @@ void reviewResult(Game * game)
 {
     endBattle(game);
     game->session.turn = 0;
-    showReport(game, ((game->session.flags & match_flag::defense) != 0) ? 1 : 0);
+    showReport(game, game->session.hotseat ? 0 : game->session.owner);
 }
 
 namespace

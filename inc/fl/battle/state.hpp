@@ -125,6 +125,8 @@ struct Battle
     bool zoom_changed{};
     bool projected_spans{};
     bool terrain_dirty{};
+    bool map_stale{};
+    bool redraw_due{};
     bool paintingImpact{};
     std::vector<CoveredTerrain> coveredTerrain;
     std::array<std::array<uint8_t, (2 * game_limits::fieldWidth) + game_limits::coverageLookahead>, game_limits::fieldHeight>

@@ -20,7 +20,7 @@ constexpr int minimumComputerBudget = 500;
 
 bool isComputer(const MatchState & match, int side)
 {
-    return (side != match.owner) && !match.hotseat;
+    return !isHuman(match, side);
 }
 
 // The same eight words identify the player on disk and validate the
@@ -47,7 +47,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
         return true;
     }
 
-    if (quick && (side != 0))
+    if (quick && isComputer(match, side))
     {
         if ((budget < minimumComputerBudget) || (budget > slot_rules::computerBudget))
         {
@@ -66,7 +66,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge)
 {
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
-    const int singleBudget = side != 0 ? match.enemy_budget : match.budget;
+    const int singleBudget = isComputer(match, side) ? match.enemy_budget : match.budget;
     const int budget = match.hotseat ? match.roster.at(side).budget : singleBudget;
     put32(&writer, match.companies.at(side));
 

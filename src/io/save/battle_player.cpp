@@ -56,8 +56,7 @@ void writeCompanyDetachments(Writer & writer, const Session & session, int side,
 void writePlayer(Writer & writer, const Session & session, int side)
 {
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
-    const bool editable =
-        (quick && ((side == 0) || session.hotseat)) || ((session.force_count != 0) && (side == session.owner));
+    const bool editable = (quick && isHuman(session, side)) || ((session.force_count != 0) && (side == session.owner));
     writePlayerHeader(writer, session, side, playerEdge(&session, side));
 
     // Loading compacts the tactical companies, not the original roster.
@@ -137,7 +136,7 @@ bool readCompany(Reader & reader,
 bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & header, DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse = (header.quick && ((side == 0) || session.hotseat)) || ((session.force_count != 0) && !header.computer);
+    const bool sparse = (header.quick && isHuman(session, side)) || ((session.force_count != 0) && !header.computer);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)

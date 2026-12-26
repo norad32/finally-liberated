@@ -849,6 +849,18 @@ void acceptCampaign(Game * game)
     }
 }
 
+const char * playerProblem(const Setup & setup)
+{
+    constexpr int empty = 2;
+
+    if ((setup.side.at(2) != empty) || (setup.side.at(3) != empty))
+    {
+        return "Three and four armies are not supported yet.";
+    }
+
+    return (setup.computer.front() != 0) && (setup.computer.at(1) != 0) ? "Choose at least one human player." : nullptr;
+}
+
 void chooseMatchOption(Game * game, Setup * setup, int id)
 {
     if ((id >= setup_id::side) && (id < setup_id::side + 4))
@@ -874,7 +886,11 @@ void chooseMatchOption(Game * game, Setup * setup, int id)
     }
     else if ((id == setup_id::accept) && (game->screen == Screen::Quick))
     {
-        if (!openMaps(game))
+        if (const char * problem = playerProblem(*setup); problem != nullptr)
+        {
+            strcpy(setup->hint.data(), problem);
+        }
+        else if (!openMaps(game))
         {
             strcpy(setup->hint.data(), "Cannot open map list.");
         }

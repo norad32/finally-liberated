@@ -14,7 +14,9 @@ the version each one reports and stores them as workflow artifacts.
 
 ## Publish
 
-1. Update `version.txt` and commit it.
+1. Update `version.txt`. In the [changelog](../CHANGELOG.md), rename
+   `Unreleased` to the new version and date, add an empty `Unreleased`
+   section above it and update the links at the bottom. Commit both files.
 2. Wait for [Linux CI](../.github/workflows/ci.yml) to pass.
 3. Push a tag with the same number and a `v` prefix:
 

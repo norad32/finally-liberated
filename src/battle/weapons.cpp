@@ -509,8 +509,7 @@ namespace
 
 int firstCompany(const Session * session, int side)
 {
-    if (((session->flags & match_flag::quickBattle) != 0) && !session->restored &&
-        ((side == 0) || ((side == 1) && session->hotseat)))
+    if (((session->flags & match_flag::quickBattle) != 0) && !session->restored && isHuman(*session, side))
     {
         for (int i = 0; i < 4; i++)
         {

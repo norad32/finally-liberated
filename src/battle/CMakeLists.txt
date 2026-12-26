@@ -12,16 +12,26 @@ target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
 if(FL_BUILD_GAME)
     target_sources(fl_game PRIVATE
+        area_damage.cpp
+        casualties.cpp
+        close_combat.cpp
+        computer.cpp
+        damage.cpp
         deploy.cpp
-        training.cpp
-        routes.cpp
+        firing.cpp
+        force_field.cpp
+        impact.cpp
+        morale.cpp
         motion.cpp
-        transport.cpp
-        turn.cpp
-        combat.cpp
         projectiles.cpp
         pulse.cpp
-        computer.cpp
+        routes.cpp
+        special_attacks.cpp
+        targeting.cpp
+        training.cpp
+        transport.cpp
+        turn.cpp
+        volley.cpp
         withdraw.cpp
     )
 endif()

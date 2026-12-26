@@ -1,0 +1,627 @@
+#include "battle/combat_rules.hpp"
+#include "battle/sound.hpp"
+#include "battle/targeting.hpp"
+#include "battle/view.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/combat_rules.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include <algorithm>
+#include <span>
+#include <utility>
+
+namespace combat_rules
+{
+
+constexpr unsigned thirdBankUsed = 0x10000000U;
+constexpr unsigned moveOrFire = 0x10000U;
+constexpr unsigned fireAndMove = 0x20000U;
+constexpr int beamLength = 8;
+constexpr unsigned antiAir = 0x10U;
+constexpr unsigned groupFire = 0x40U;
+constexpr unsigned outOfAction = unit_flag::inactive | retreating;
+
+} // namespace combat_rules
+
+namespace
+{
+
+void spendWeapon(Unit * unit, int bank, bool isSnapFire)
+{
+    const int cost = weapon_bank::cost(bank);
+    unit->flags &= ~binary::bit(static_cast<int>(binary::highByteShift) + bank);
+
+    if (bank == 2)
+    {
+        unit->flags |= combat_rules::thirdBankUsed;
+    }
+
+    if (isSnapFire)
+    {
+        unit->snapFireShots -= cost;
+        return;
+    }
+
+    const bool last = weapon_bank::value(unit->uses, bank) == 1;
+    unit->uses -= cost;
+
+    if ((unit->flags & unit_flag::aircraft) != 0U)
+    {
+        return;
+    }
+
+    if ((bank == 2) || (last && ((unit->flags & combat_rules::moveOrFire) != 0U)))
+    {
+        unit->movement = 0;
+    }
+    else if ((unit->flags & combat_rules::fireAndMove) != 0U)
+    {
+        unit->movement -= unit->unitType->speed;
+
+        unit->movement = std::max(unit->movement, 0);
+
+        unit->flags &= ~combat_rules::fireAndMove;
+    }
+}
+
+} // namespace
+
+/* A miss can still be visible beyond the target when contact ends.
+   Keep its sprite independent of the next gunner's attack. */
+void releaseMisses(Battle * battle)
+{
+    int active = 0;
+
+    for (int i = 0; i < battle->shot_count; i++)
+    {
+        const Projectile projectile = battle->shots.at(i);
+
+        if ((projectile.hits != 0) || (projectile.area != 0) || projectile.lift || projectile.pulsa ||
+            (projectile.missile != Missile::None))
+        {
+            battle->shots.at(active++) = projectile;
+        }
+        else if (battle->trail_count < combat_rules::trailLimit)
+        {
+            battle->trails.at(battle->trail_count++) = projectile;
+        }
+    }
+
+    battle->shot_count = active;
+}
+
+namespace
+{
+
+void recoil(Unit * unit, int bank)
+{
+    if (bank >= 3)
+    {
+        return;
+    }
+
+    const auto & pose = recoilPoses(*unit, *unit->art, bank).at(board::heading(unit->position.facing));
+
+    if (pose.front().count == 0)
+    {
+        return;
+    }
+
+    unit->recoil_time = 0;
+    int length = 0;
+
+    while ((length < combat_rules::beamLength) && (pose.at(length).count != 0))
+    {
+        unit->recoil_time += pose.at(length++).duration;
+    }
+
+    if (unit->recoil_time <= 0)
+    {
+        return;
+    }
+
+    unit->recoil_pending = true;
+    constexpr int recoilBit = 5;
+    unit->recoil = static_cast<int>(binary::bit(recoilBit + bank));
+
+    if ((unit->flags & unit_flag::squad) == 0U)
+    {
+        unit->pose_delay.at(4) = -unit->recoil_time;
+    }
+    else
+    {
+        for (int i = 0; i < board::squadMembers; i++)
+        {
+            unit->pose_delay.at(i) = -unit->recoil_time - (length * unit->rolls.at(i));
+        }
+
+        unit->recoil_time += length * unit->rolls.at(4);
+    }
+}
+
+/* Anti-air mounts share a running distance. Each halves the distance inherited by later
+   mounts, even on a miss. */
+bool mountReaches(const Weapon * weapon, const Unit * unit, int * range)
+{
+    if ((unit->unitType->flags & combat_rules::singleShot) != 0U)
+    {
+        if ((weapon->flags & combat_rules::antiAir) != 0U)
+        {
+            *range /= 2;
+        }
+        else if (*range > combat_rules::shortRange)
+        {
+            return false;
+        }
+    }
+
+    return weaponReaches(weapon, *range);
+}
+
+int shotLimit(const Unit & unit, const WeaponProfile & profile)
+{
+    int shots = 0;
+
+    for (int i = profile.first; i < profile.end; i++)
+    {
+        const Weapon * weapon = unitWeapon(&unit, i);
+        const unsigned effect = (weapon != nullptr) ? weapon->flags & combat_rules::effectMask : 0;
+        shots += (effect == combat_rules::beamEffect) || (effect == combat_rules::burstEffect) ? combat_rules::burstLimit : 1;
+    }
+
+    return shots;
+}
+
+void observeVolley(const Game & game, const Unit & unit, bool isSnapFire)
+{
+    const Session & session = game.session;
+
+    if ((game.observeAttack != nullptr) && (isSnapFire || (!session.hotseat && (unit.side != session.owner))))
+    {
+        game.observeAttack(isSnapFire ? "reserve_fire:1" : "computer_order:1", std::to_underlying(unit.id), unit.uses);
+    }
+}
+
+void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
+{
+    Session & session = game.session;
+    const Position from = unit.position;
+    const int direction = tileDirection(from.x, from.y, target.position.x, target.position.y, board::heading(from.facing));
+
+    if (isSnapFire)
+    {
+        retainFootprint(&session, &unit, direction);
+    }
+
+    const bool rotate = direction != board::heading(unitFrame(&unit));
+    unit.position.facing = board::standing(direction);
+    battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
+
+    // Turning in place projects the squad only on a new bearing.
+    // Snap Fire and hidden computer orders reposition it directly.
+    if (rotate || isSnapFire || (session.turn != session.owner))
+    {
+        unit.arrived = false;
+        scatterSquadMembers(&unit, &game.rng);
+    }
+}
+
+bool hasRoom(const Battle & battle, int shots)
+{
+    return std::cmp_less_equal(battle.shot_count + shots, battle.shots.size());
+}
+
+void cancelUndo(Session & session)
+{
+    for (Unit & unit : std::span{session.units}.first(session.count))
+    {
+        unit.undo.valid = false;
+    }
+}
+
+void spendDetachmentUses(const Unit * left, Session * session, const Weapon & weapon)
+{
+    if ((weapon.flags & combat_rules::groupFire) == 0U)
+    {
+        return;
+    }
+
+    for (int j = 0; j < session->count; j++)
+    {
+        Unit * other = &session->units.at(j);
+
+        if ((other->side == left->side) && (other->detachment == left->detachment) && !other->detached)
+        {
+            other->uses = 0;
+        }
+    }
+}
+
+void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
+{
+    recoil(&unit, bank);
+
+    if (!isSnapFire)
+    {
+        weaponProfile(&unit, &session.battle->bank);
+    }
+
+    unit.flags |= combat_rules::acted;
+    session.action_mode = 1;
+}
+
+} // namespace
+
+bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+
+    if ((t->flags & unit_flag::inactive) != 0U)
+    {
+        return false;
+    }
+
+    /* A trailing blast can release contact while a later salvo is still
+       in flight. Keep its impacts live, but restart the launch delays
+       and camera tracking for the reacting gunner. */
+    if ((battle->pending == field_action::idle) || isSnapFire)
+    {
+        releaseMisses(battle);
+    }
+
+    const WeaponProfile profile = weaponProfile(left, &bank);
+
+    if (!hasRoom(*battle, shotLimit(*left, profile)))
+    {
+        return false;
+    }
+
+    battle->volley_start = battle->shot_count;
+    observeVolley(*game, *left, isSnapFire);
+
+    int range = combat::separation(left, t);
+    const Weapon * fired = nullptr;
+    const int previous = isSnapFire ? session->unitIndex(t) : left->target;
+    left->target = session->unitIndex(t);
+
+    for (int i = profile.first; i < profile.end; i++)
+    {
+        const Weapon * weapon = unitWeapon(left, i);
+
+        if ((weapon == nullptr) || ((left->disabled_slots & binary::bit(i)) != 0U) || !mountReaches(weapon, t, &range))
+        {
+            continue;
+        }
+
+        if (fired == nullptr)
+        {
+            fired = weapon;
+            faceTarget(*game, *left, *t, isSnapFire);
+            spendWeapon(left, bank, isSnapFire);
+        }
+
+        spendDetachmentUses(left, session, *weapon);
+        combat_effects::launch(game, left, t, i, previous, nullptr);
+    }
+
+    if (fired == nullptr)
+    {
+        return false;
+    }
+
+    battle_sound::fire(*game, fired);
+
+    if (battle->shot_count == battle->volley_start)
+    {
+        battle->pending = field_action::pause;
+        battle->delay = combat_rules::pauseMs;
+    }
+
+    finishFiring(*session, *left, bank, isSnapFire);
+    battle->reacting = isSnapFire;
+    battle->combat_hover |= session->turn == session->owner;
+    return true;
+}
+
+namespace
+{
+
+bool canFireAtCell(const Weapon & weapon)
+{
+    // Cell-capable launchers (Pulsa) are not ordinary area weapons.
+    return ((weapon.flags & combat_rules::classMask) == combat_rules::indirectClass) ||
+           ((weapon.flags & combat_rules::pulseMask) == combat_rules::pulseEffect);
+}
+
+bool canFire(const Unit & unit, int slot, int distance)
+{
+    return ((unit.disabled_slots & binary::bit(slot)) == 0U) && weaponReaches(unitWeapon(&unit, slot), distance);
+}
+
+int mountEnd(const Unit & unit, const WeaponProfile & profile)
+{
+    int end = profile.first;
+
+    while ((end < profile.end) && (((unit.disabled_slots & binary::bit(end)) != 0U) || (unitWeapon(&unit, end) != nullptr)))
+    {
+        end++;
+    }
+
+    return end;
+}
+
+// Returns zero if any weapon in range needs a unit as its target.
+int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int distance)
+{
+    int count = 0;
+
+    for (int i = profile.first; i < mountEnd(unit, profile); i++)
+    {
+        if (!canFire(unit, i, distance))
+        {
+            continue;
+        }
+
+        if (!canFireAtCell(*unitWeapon(&unit, i)))
+        {
+            return 0;
+        }
+
+        count++;
+    }
+
+    return count;
+}
+
+// Returns true once the unit has fired. It may have to turn first.
+bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
+{
+    Session & session = game.session;
+    Battle & battle = *session.battle;
+    const Position from = unit.position;
+    const int distance = staggeredDistance(from.x, from.y, cell.x, cell.y);
+    const int count = countCellWeapons(unit, profile, distance);
+
+    if (count == 0)
+    {
+        return false;
+    }
+
+    releaseMisses(&battle);
+
+    if (!hasRoom(battle, count))
+    {
+        return false;
+    }
+
+    battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
+    cancelUndo(session);
+    battle.area_focus = cell;
+    battle.combat_hover = true;
+
+    if (!unit.route.turning)
+    {
+        battle.panel_direction = board::heading(unitFrame(&unit));
+    }
+
+    const int direction = tileDirection(from.x, from.y, cell.x, cell.y, board::heading(unitFrame(&unit)));
+
+    if (((unit.flags & unit_flag::squad) == 0U) && turnUnit(&unit, direction, false))
+    {
+        battle.pending = static_cast<int>(weapon_bank::mask(bank));
+        battle.turn_pending = battle.cell_order = true;
+        return false;
+    }
+
+    battle.volley_start = battle.shot_count;
+    spendWeapon(&unit, bank, false);
+    const Weapon * first = nullptr;
+
+    for (int i = profile.first; i < mountEnd(unit, profile); i++)
+    {
+        if (!canFire(unit, i, distance))
+        {
+            continue;
+        }
+
+        const Weapon * weapon = unitWeapon(&unit, i);
+        first = first == nullptr ? weapon : first;
+        spendDetachmentUses(&unit, &session, *weapon);
+        combat_effects::launch(&game, &unit, nullptr, i, -1, &battle.area_focus);
+    }
+
+    battle_sound::fire(game, first);
+    return true;
+}
+
+} // namespace
+
+/* A cell order turns before spending the first eligible mount. The camera follows the
+   gunner and later the scattered impact point. */
+void fireCell(Game * game, Position cell)
+{
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    battle->cell_order = false;
+
+    if ((battle->pending != 0) || battle->no_selection || (session->review != 0) || (session->turn != session->owner) ||
+        (mapCell(&session->map, cell.x, cell.y) == nullptr))
+    {
+        return;
+    }
+
+    Unit * left = &session->units.at(session->selected);
+    int bank = battle->bank;
+    const WeaponProfile profile = weaponProfile(left, &bank);
+
+    if (!profile.indirect || (bank != battle->bank) || (left->side != session->owner))
+    {
+        return;
+    }
+
+    if (fireAtCell(*game, *left, cell, bank, profile))
+    {
+        finishFiring(*session, *left, bank, false);
+    }
+}
+
+void fireSelected(Game * game, const char * site)
+{
+    Session * session = &game->session;
+    Unit * left = &session->units.at(session->selected);
+
+    if ((left->side != session->owner) || (session->turn != session->owner) || (session->review != 0) ||
+        (session->battle->pending != 0))
+    {
+        return;
+    }
+
+    if ((left->uses != 0) || (left->target < 0) || ((session->units.at(left->target).flags & unit_flag::destroyed) != 0U))
+    {
+        chooseTarget(session, left, false);
+    }
+
+    if (game->observeAttack != nullptr)
+    {
+        game->observeAttack(site, std::to_underlying(left->id), left->uses);
+    }
+
+    if ((left->target < 0) || (left->uses == 0))
+    {
+        session->battle->await_hover = true;
+        return;
+    }
+
+    Battle * battle = session->battle.get();
+    const Unit * target = &session->units.at(left->target);
+    battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
+
+    if (!left->route.turning)
+    {
+        battle->panel_direction = board::heading(unitFrame(left));
+    }
+
+    const int direction = tileDirection(
+        left->position.x, left->position.y, target->position.x, target->position.y, board::heading(unitFrame(left)));
+
+    if (((left->flags & unit_flag::squad) == 0U) && turnUnit(left, direction, false))
+    {
+        /* A turn consumes no ammunition. The slow phase timer retries
+           the attack with the same weapon bank after each octant. */
+        battle->pending = static_cast<int>(weapon_bank::mask(battle->bank));
+        battle->combat_hover = true;
+        battle->turn_pending = true;
+        return;
+    }
+
+    battle->repaint = true;
+
+    if (fireBank(game, left, &session->units.at(left->target), session->battle->bank, false))
+    {
+        cancelUndo(*session);
+    }
+}
+
+namespace
+{
+
+struct Reaction
+{
+    Unit * unit{};
+    int value{};
+    int bank{4};
+};
+
+void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reaction & best)
+{
+    // Every bank inherits the distance that anti-air mounts have halved.
+    int range = combat::separation(&attacker, &target);
+
+    for (int bank = 0; bank < 4; bank++)
+    {
+        if ((bank == 2) || (weapon_bank::value(attacker.snapFireShots, bank) == 0))
+        {
+            continue;
+        }
+
+        int index = bank;
+        const WeaponProfile profile = weaponProfile(&attacker, &index);
+        int value = 0;
+
+        for (int i = profile.first; i < profile.end; i++)
+        {
+            const Weapon * weapon = unitWeapon(&attacker, i);
+
+            if ((weapon == nullptr) ||
+                (((weapon->flags & combat_rules::classMask) == combat_rules::indirectClass) && (target.altitude > 1)) ||
+                (((weapon->flags & combat_rules::specialClass) != 0U) && (target.altitude != 0)))
+            {
+                continue;
+            }
+
+            if (mountReaches(weapon, &target, &range))
+            {
+                value += targetValue(&game, &attacker, &target, i);
+            }
+        }
+
+        if ((value > best.value) || ((value == best.value) && (index > best.bank)))
+        {
+            best = {.unit = &attacker, .value = value, .bank = index};
+        }
+    }
+}
+
+} // namespace
+
+bool snapFire(Game * game, Unit * target)
+{
+    if (((target->flags & combat_rules::outOfAction) != 0U) || ((target->flags & combat_rules::acted) == 0U))
+    {
+        return false;
+    }
+
+    target->flags &= ~combat_rules::acted;
+    Session * session = &game->session;
+    Reaction best;
+
+    for (int i = 0; i < session->count; i++)
+    {
+        Unit * attacker = &session->units.at(i);
+
+        if ((session->faction.at(attacker->side) == session->faction.at(target->side)) || (attacker->snapFireShots == 0) ||
+            ((attacker->flags & unit_flag::inactive) != 0U))
+        {
+            continue;
+        }
+
+        if (!lineOfSight(&session->map,
+                         target->position.x,
+                         target->position.y,
+                         target->altitude / board::elevationStep,
+                         attacker->position.x,
+                         attacker->position.y,
+                         attacker->altitude / board::elevationStep))
+        {
+            continue;
+        }
+
+        rateSnapFireBanks(*game, *target, *attacker, best);
+    }
+
+    if ((best.unit == nullptr) || !fireBank(game, best.unit, target, best.bank, true))
+    {
+        return false;
+    }
+
+    /* A reaction interrupts movement before the usual route-completion
+       callback. The player can no longer roll the move back. */
+    if (session->turn == session->owner)
+    {
+        cancelUndo(*session);
+        session->battle->marker_time = marker_state::markerAbsent;
+    }
+
+    return true;
+}

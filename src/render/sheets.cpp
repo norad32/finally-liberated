@@ -51,6 +51,8 @@ constexpr int digFrames = 9;
 constexpr int coveredLoss = 0x1400;
 constexpr int closeCombatAction = 0x100;
 constexpr int coveredCloseCombat = 0x1100;
+constexpr int coveredPrimaryRecoil = 0x1020;
+constexpr int coveredSecondaryRecoil = 0x1040;
 constexpr int lastFacing = 7;
 constexpr int uphillDrive = 0x2008;
 constexpr int downhillDrive = 0x4008;
@@ -214,7 +216,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    const bool needsMarker = (side != 0) || ((game->session.flags & match_flag::defense) != 0);
+    const bool needsMarker = (side != 0) || !isHuman(game->session, side);
 
     if (needsMarker && (!actions(game, set, key, 0, board::directions, art->still, 1) ||
                         !actions(game, set, markerSheet(unitType->key), markerBank(unitType->voice), 1, art->marker, 3)))
@@ -222,25 +224,28 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    // Computer vehicles can fire in view, including Snap Fire during a human turn.
-    if ((side == 0) || game->session.hotseat || (game->session.force_count != 0) || (squadSize(unitType) == 1))
+    if (!actions(game, set, key, sprite_art::primaryRecoil, board::directions, art->recoil.front()))
     {
-        if (!actions(game, set, key, sprite_art::primaryRecoil, board::directions, art->recoil.front()))
-        {
-            return false;
-        }
+        return false;
+    }
 
-        if ((unitType->split != 0) &&
-            !actions(game, set, key, sprite_art::secondaryRecoil, board::directions, art->recoil.at(1)))
-        {
-            return false;
-        }
+    if ((unitType->split != 0) && !actions(game, set, key, sprite_art::secondaryRecoil, board::directions, art->recoil.at(1)))
+    {
+        return false;
+    }
 
-        if (((unitType->key == sprite_art::pulsa) || (unitType->key == sprite_art::deathstrike)) &&
-            !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
-        {
-            return false;
-        }
+    if (((unitType->key == sprite_art::pulsa) || (unitType->key == sprite_art::deathstrike)) &&
+        !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
+    {
+        return false;
+    }
+
+    if ((squadSize(unitType) == board::squadMembers) &&
+        (!actions(game, set, key, sprite_art::coveredPrimaryRecoil, board::directions, art->coveredRecoil.front()) ||
+         ((unitType->split != 0) &&
+          !actions(game, set, key, sprite_art::coveredSecondaryRecoil, board::directions, art->coveredRecoil.at(1)))))
+    {
+        return false;
     }
 
     return true;
