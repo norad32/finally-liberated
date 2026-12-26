@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
@@ -821,6 +822,8 @@ void loadBeamArt(Game * game, const Asset & set, bool & ok)
         {
             ok = false;
         }
+
+        game->session.battle->timing.liftBeam.at(size) = frameTimes(frames);
     }
 }
 
@@ -1146,6 +1149,7 @@ bool loadWalk(Game * game)
     }
 
     loadBlastArt(*session->battleView, ok);
+    session->battle->timing.blast = frameTimes(view.flash);
 
     loadUnitArt(game, session, set, ok);
 

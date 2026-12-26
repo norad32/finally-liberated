@@ -39,12 +39,12 @@ void beginCasualty(Game & game, const Unit * target)
     }
 }
 
-void combatFieldLoss(Session & session, const Unit & target)
+void combatFieldLoss(Game & game, const Unit & target)
 {
     // The deflection footprint disappears immediately, while the detached
     // field plays its final sequence at the wreck.
-    rebuildFields(&session);
-    session.battle->shields.push_back(ShieldFlash{.unitIndex = session.unitIndex(&target), .bank = ShieldFlash::dragster});
+    rebuildFields(&game.session);
+    game.events(battle_event::FieldLost{.unitIndex = game.session.unitIndex(&target)});
 }
 
 void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
@@ -58,7 +58,7 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
 
     if (target->unitType->key == unit_key::dragster)
     {
-        combatFieldLoss(*session, *target);
+        combatFieldLoss(game, *target);
     }
 
     target->route = Route{};
@@ -219,7 +219,8 @@ void showCasualty(Game & game, Unit * target, int member)
 
     if (!item->in_squad && (target->timing->channels > 1))
     {
-        item->blast_owner = 1 + session->unitIndex(target);
+        game.events(
+            battle_event::VehicleWrecked{.unitIndex = session->unitIndex(target), .fallenIndex = battle->fallen_count - 1});
     }
 }
 
@@ -344,15 +345,14 @@ void combat::casualty(Game & game, Unit * unit, const char * site)
 
 void combat::impactLoss(Game & game, Unit * unit, const char * site)
 {
-    Battle * battle = game.session.battle.get();
+    const Battle * battle = game.session.battle.get();
     const int before = battle->fallen_count;
     combat::casualty(game, unit, site);
 
     if ((battle->fallen_count > before) && ((unit->flags & (unit_flag::squad | unit_flag::aircraft)) == 0U) &&
         ((unit->unitType->flags & unit_type_flag::kindMask) != unit_type_flag::mounted))
     {
-        battle->fallen.at(before).burst.cycles = combat_rules::smokeCycles;
-        battle->burning++;
+        game.events(battle_event::WreckIgnited{.fallenIndex = before});
     }
 }
 
@@ -368,10 +368,11 @@ void withdrawLoss(Game * game, Unit * unit)
     combat::removeAllMembers(*game, unit, false);
 }
 
-bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
+bool combat_effects::advanceCrash(Game & game, int fallenIndex, int elapsed)
 {
     auto & session = game.session;
     auto & battle = *session.battle;
+    Fallen & item = battle.fallen.at(fallenIndex);
     const int index = item.crashingUnit - 1;
     const auto & unit = session.units.at(index);
     const auto & steps = unit.timing->crash.at(board::heading(item.frame));
@@ -390,8 +391,7 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
             battle.pending = !battle.no_selection && (session.selected == index) ? field_action::complete : field_action::pause;
             battle.delay = combat_rules::pauseMs;
             game.events(battle_event::UnitCrashed{.unitIndex = index});
-            item.burst.cycles = combat_rules::smokeCycles;
-            battle.burning++;
+            game.events(battle_event::WreckIgnited{.fallenIndex = fallenIndex});
             return true;
         }
 

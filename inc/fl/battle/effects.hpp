@@ -98,22 +98,9 @@ namespace missile_art
 
 inline constexpr int missileSheets = 32;
 inline constexpr int missileFrames = 5;
+inline constexpr int blastFrames = 5;
 
 } // namespace missile_art
-
-struct VehicleBurst
-{
-    int frame{};
-    int delay{};
-    int cycles{};
-};
-
-struct VortexBurst
-{
-    int x{};
-    int y{};
-    VehicleBurst animation;
-};
 
 struct Fallen
 {
@@ -124,9 +111,7 @@ struct Fallen
     Position cell;
     bool in_squad;
     bool closeCombatBurst;
-    VehicleBurst burst;
     int falling_ms;
-    int blast_owner;
     int crashingUnit; // One-based until touchdown; zero for persisted wrecks.
     int crashFrame;
     int crashSteps;
@@ -135,57 +120,12 @@ struct Fallen
     int shadowDepth;
 };
 
-struct ShieldFlash
-{
-    static constexpr int depth = 20;
-    static constexpr size_t frames = 6;
-    static constexpr int dragster = 2;
-    int unitIndex;
-    int bank;
-    int frame;
-    int delay;
-};
-
 struct Blast
 {
     int x;
     int y;
     int frame;
     int remaining;
-};
-
-struct Cloud
-{
-    int x;
-    int y;
-    int height;
-    int action;
-    int frame;
-    int delay;
-};
-
-struct Smoke
-{
-    int x;
-    int y;
-    int height;
-    int direction;
-    int frame;
-    int remaining;
-    int sheet;
-};
-
-struct HullSmoke
-{
-    int unitIndex{};
-    int dx{};
-    int dy{};
-    int depth{};
-    int frame{};
-    int delay{};
-    int cycles{};
-    int channel{-1};
-    bool bursting{};
 };
 
 enum class PulsePhase : uint8_t

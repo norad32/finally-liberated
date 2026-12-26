@@ -3,6 +3,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
 #include <cstddef>
@@ -31,6 +32,7 @@ struct Skirmish : BattleFeedback
 
     Skirmish()
     {
+        battle_effects::listen(*game);
         session->map.width = size;
         session->map.height = size;
         session->map.cells.allocate(size_t{size} * size);
@@ -57,7 +59,7 @@ struct Skirmish : BattleFeedback
 
     void recordEvents()
     {
-        game->events = [this](const Event & event) { events.push_back(event); };
+        game->events.add([this](const Event & event) { events.push_back(event); });
     }
 
     Unit & add(const UnitType & unitType, int side, Position position)

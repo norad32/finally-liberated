@@ -96,22 +96,25 @@ namespace
 struct Crash : test_support::BattleFeedback
 {
     UnitTiming timing;
-    Fallen aircraft{.falling_ms = 20, .crashingUnit = 1};
 
-    Crash() { game->session.units.front().timing = &timing; }
+    Crash()
+    {
+        game->session.units.front().timing = &timing;
+        game->session.battle->fallen.front() = Fallen{.falling_ms = 20, .crashingUnit = 1};
+    }
 };
 
 } // namespace
 
 TEST_CASE_METHOD(Crash, "AdvanceCrash_Should_PlayExplosionAtTouchdown", "[battle][feedback]")
 {
-    REQUIRE(combat_effects::advanceCrash(*game, aircraft, 20));
+    REQUIRE(combat_effects::advanceCrash(*game, 0, 20));
     REQUIRE(samples.size() == 1);
     CHECK(samples.front() == test_support::Sample{.site = "death_sound:1", .key = 3029, .volume = 57, .pan = 64});
 }
 
 TEST_CASE_METHOD(Crash, "AdvanceCrash_Should_StaySilentBeforeTouchdown", "[battle][feedback]")
 {
-    REQUIRE_FALSE(combat_effects::advanceCrash(*game, aircraft, 19));
+    REQUIRE_FALSE(combat_effects::advanceCrash(*game, 0, 19));
     CHECK(samples.empty());
 }

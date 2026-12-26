@@ -13,15 +13,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <vector>
 
 namespace game_limits
 {
 
 inline constexpr size_t blastSlots = 32;
-inline constexpr size_t cloudSlots = 256;
 inline constexpr size_t projectileSlots = 32;
-inline constexpr size_t smokeSlots = 64;
 inline constexpr size_t maxFallen = maxUnits * squadMembers;
 
 } // namespace game_limits
@@ -92,18 +89,8 @@ struct Battle
     std::array<uint16_t, game_limits::maxFallen> loss_order{};
     int fallen_count{};
     int recorded_count{};
-    std::vector<ShieldFlash> shields;
-    std::array<Cloud, game_limits::cloudSlots> clouds{};
-    int cloud_count{};
-    std::vector<HullSmoke> leaks;
-    int burning{};
-    std::vector<VortexBurst> vortexBursts;
     std::array<Blast, game_limits::blastSlots> blasts{};
     int blast_count{};
-    std::array<Blast, game_limits::projectileSlots> secondary{};
-    int secondary_count{};
-    std::array<Smoke, game_limits::smokeSlots> smoke{};
-    int smoke_count{};
     int lastUnitIndex{};
     int last_movement{};
     int last_uses{};

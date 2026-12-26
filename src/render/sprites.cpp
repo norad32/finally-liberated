@@ -1,6 +1,7 @@
 #include "fl/render/sprites.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -803,7 +804,7 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
 {
     BattleView & view = *session->battleView;
 
-    for (const auto & flash : battle->shields)
+    for (const auto & flash : view.effects.shields)
     {
         if ((flash.bank == ShieldFlash::dragster) && (flash.delay > 0))
         {
@@ -885,24 +886,17 @@ void drawShots(Game * game)
         paint(game, missile, x - (board::tilePixels * session->left), y - (board::tilePixels * session->top), -1, 0, 0);
     }
 
-    for (int i = 0; (battle != nullptr) && (i < battle->smoke_count); i++)
+    for (const Smoke & puff : view.effects.smoke)
     {
-        const Smoke * puff = &battle->smoke.at(i);
-
-        if (puff->remaining == 0)
+        if (puff.remaining == 0)
         {
             continue;
         }
 
-        Sprite sprite = view.missiles.at(puff->sheet).at(puff->direction).at(puff->frame).layers.front();
-        sprite.depth += puff->height;
-        paint(game,
-              sprite,
-              puff->x - (board::tilePixels * session->left),
-              puff->y - (board::tilePixels * session->top),
-              -1,
-              0,
-              0);
+        Sprite sprite = view.missiles.at(puff.sheet).at(puff.direction).at(puff.frame).layers.front();
+        sprite.depth += puff.height;
+        paint(
+            game, sprite, puff.x - (board::tilePixels * session->left), puff.y - (board::tilePixels * session->top), -1, 0, 0);
     }
 }
 
@@ -1005,6 +999,12 @@ void drawCrash(Game * game, const Session * session, const Fallen * item)
     }
 }
 
+const VehicleBurst * fireAt(const BattleEffects & effects, int fallenIndex)
+{
+    const auto fire = std::ranges::find(effects.wreckFires, fallenIndex, &WreckFire::fallenIndex);
+    return (fire != effects.wreckFires.end()) ? &fire->animation : nullptr;
+}
+
 void drawBurst(Game * game, const VehicleBurst & burst, int x, int y)
 {
     BattleView & view = *game->session.battleView;
@@ -1058,7 +1058,12 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
         paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
     }
 
-    drawBurst(game, item->burst, x, y);
+    const auto index = static_cast<int>(item - session->battle->fallen.data());
+
+    if (const VehicleBurst * fire = fireAt(session->battleView->effects, index); fire != nullptr)
+    {
+        drawBurst(game, *fire, x, y);
+    }
 
     if ((poses != nullptr) && !item->closeCombatBurst)
     {
@@ -1076,7 +1081,7 @@ void drawFallen(Game * game)
         return;
     }
 
-    for (const auto & burst : battle->vortexBursts)
+    for (const auto & burst : session->battleView->effects.vortexBursts)
     {
         drawBurst(
             game, burst.animation, burst.x - (board::tilePixels * session->left), burst.y - (board::tilePixels * session->top));
@@ -1160,19 +1165,16 @@ void drawExplosions(Game * game, const Session * session, Battle * battle)
             game, &pose, blast->x - (board::tilePixels * session->left), blast->y - (board::tilePixels * session->top), -1);
     }
 
-    for (int i = 0; (battle != nullptr) && (i < battle->cloud_count); i++)
+    for (const Cloud & cloud : view.effects.dust)
     {
-        const Cloud * cloud = &battle->clouds.at(i);
-
-        if (cloud->delay == 0)
+        if (cloud.delay == 0)
         {
             continue;
         }
 
-        Pose pose = view.collapse.at(cloud->action).at(cloud->frame);
-        pose.layers.front().depth += cloud->height;
-        paintPose(
-            game, &pose, cloud->x - (board::tilePixels * session->left), cloud->y - (board::tilePixels * session->top), -1);
+        Pose pose = view.collapse.at(cloud.action).at(cloud.frame);
+        pose.layers.front().depth += cloud.height;
+        paintPose(game, &pose, cloud.x - (board::tilePixels * session->left), cloud.y - (board::tilePixels * session->top), -1);
     }
 
     if ((battle != nullptr) && (view.target_cycles != 0) && (view.target_delay != 0))
@@ -1188,16 +1190,14 @@ void drawExplosions(Game * game, const Session * session, Battle * battle)
               0);
     }
 
-    for (int i = 0; (battle != nullptr) && (i < battle->secondary_count); i++)
+    for (const Blast & burst : view.effects.explosions)
     {
-        const Blast * burst = &battle->secondary.at(i);
-
-        if (burst->frame >= 0)
+        if (burst.frame >= 0)
         {
             paintPose(game,
-                      &view.explosion.at(burst->frame),
-                      burst->x - (board::tilePixels * session->left),
-                      burst->y - (board::tilePixels * session->top),
+                      &view.explosion.at(burst.frame),
+                      burst.x - (board::tilePixels * session->left),
+                      burst.y - (board::tilePixels * session->top),
                       -1);
         }
     }
@@ -1420,11 +1420,11 @@ void selectMemberPose(const Unit * unit,
     }
 }
 
-void drawLeaks(Game * game, const Battle & battle, const Pose & pose, int i, int px, int py)
+void drawLeaks(Game * game, const Pose & pose, int i, int px, int py)
 {
     BattleView & view = *game->session.battleView;
 
-    for (const HullSmoke & smoke : battle.leaks)
+    for (const HullSmoke & smoke : view.effects.hullSmoke)
     {
         if ((smoke.unitIndex != i) || (smoke.delay == 0))
         {
@@ -1665,9 +1665,9 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
 
     if ((battle != nullptr) && ((unit->flags & unit_flag::shielded) != 0U))
     {
-        drawLeaks(game, *battle, *pose, i, px, py);
+        drawLeaks(game, *pose, i, px, py);
 
-        for (const auto & flash : battle->shields)
+        for (const auto & flash : session->battleView->effects.shields)
         {
             if ((flash.bank != ShieldFlash::dragster) && (flash.unitIndex == i) && (flash.delay > 0))
             {

@@ -3,6 +3,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/surface.hpp"
@@ -109,6 +110,7 @@ struct BattleView
     std::array<Pose, game_limits::effectFrames> target_marker{};
     std::array<std::array<Pose, game_limits::pulseFrames>, game_limits::pulseSheets> pulse_art{};
     std::array<std::array<Pose, game_limits::pulseFrames>, 3> vortexArt{};
+    BattleEffects effects;
     std::array<Pose, game_limits::effectFrames> flash{};
     std::array<std::array<Pose, ShieldFlash::frames>, 3> shieldArt{};
     std::array<Pose, game_limits::effectFrames> explosion{};

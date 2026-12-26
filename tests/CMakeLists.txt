@@ -104,6 +104,7 @@ add_game_tests(game_tests fl_game
     battle/travel_cost_test.cpp
     battle/turn_test.cpp
     battle/withdraw_test.cpp
+    battle_view/effects_test.cpp
     campaign/strategic_map_test.cpp
     io/save_test.cpp
     io/save/aircraft_pose_test.cpp

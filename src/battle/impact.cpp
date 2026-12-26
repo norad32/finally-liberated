@@ -504,13 +504,7 @@ void vortexLoss(Game & game, Unit & unit)
 
     if (!infantry)
     {
-        auto & battle = *game.session.battle;
-        battle.vortexBursts.push_back(VortexBurst{
-            .x = unit.position.x * board::tilePixels,
-            .y = screenY(&game.session.map, unit.position),
-            .animation = {.cycles = combat_rules::smokeCycles},
-        });
-        battle.burning++;
+        game.events(battle_event::VehicleSwallowed{.unitIndex = game.session.unitIndex(&unit)});
     }
 }
 

@@ -1,5 +1,4 @@
 #include "battle/damage.hpp"
-#include "battle/combat_rules.hpp"
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
 #include "battle/targeting.hpp"
@@ -26,9 +25,6 @@ constexpr int specialGun = 1026;
 constexpr int mountCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
 constexpr int channels = 8;
-constexpr int leakCycles = 100;
-constexpr int smokeSpread = 9;
-constexpr int smokeBias = 5;
 
 } // namespace
 
@@ -170,10 +166,7 @@ bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, 
     {
         int16_t * loss = &game->session.armies.at(unit->side).losses.at(unit->detachment);
         *loss = chargeLoss(*loss, unit, 1);
-        // The sheet's thousands digit selects the flash, independently of regeneration.
-        constexpr int orkBank = 3;
-        const int bank = ((unit->unitType->key / 1000) % 10 == orkBank) ? 1 : 0;
-        game->session.battle->shields.push_back(ShieldFlash{.unitIndex = game->session.unitIndex(unit), .bank = bank});
+        game->events(battle_event::ShieldHeld{.unitIndex = game->session.unitIndex(unit)});
     }
 
     return true;
@@ -218,20 +211,14 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
 namespace
 {
 
-void damageChannel(Session & session, Unit & target, unsigned channel)
+void damageChannel(const Game & game, Unit & target, unsigned channel)
 {
     target.damaged_channels |= binary::bit(channel);
-    // A permanent critical has its own attached burst, independent of the
-    // longer smoke plume at the original point of impact.
-    session.battle->leaks.push_back(HullSmoke{
-        .unitIndex = session.unitIndex(&target),
-        .cycles = combat_rules::smokeCycles,
-        .channel = static_cast<int>(channel),
-        .bursting = true,
-    });
+    game.events(
+        battle_event::PartDestroyed{.unitIndex = game.session.unitIndex(&target), .channel = static_cast<int>(channel)});
 }
 
-void disableWeapon(Session & session, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsigned channel)
 {
     if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
     {
@@ -260,13 +247,13 @@ void disableWeapon(Session & session, Unit & target, int mount, bool permanent, 
         return;
     }
 
-    damageChannel(session, target, channel);
+    damageChannel(game, target, channel);
     // Refresh the damaged channel with the next idle step, preserving
     // the time left on the current one.
     const int dir = board::heading(target.position.facing);
     const int length = target.timing->idleCount.at(dir);
 
-    UnitView & unitView = session.viewOf(target);
+    UnitView & unitView = game.session.viewOf(target);
 
     if ((unitView.pose_delay.at(4) > 0) && (length > 1))
     {
@@ -274,7 +261,7 @@ void disableWeapon(Session & session, Unit & target, int mount, bool permanent, 
     }
 }
 
-bool resolveCritical(Session & session, Dice dice, Unit * target)
+bool resolveCritical(Game & game, Dice dice, Unit * target)
 {
     int index = 1 + (dice.roll("critical_hit:2") % board::dieSides);
     index += dice.roll("critical_hit:3") % board::dieSides;
@@ -292,7 +279,7 @@ bool resolveCritical(Session & session, Dice dice, Unit * target)
 
                 if ((mount != 0) && (channel < channels))
                 {
-                    damageChannel(session, *target, channel);
+                    damageChannel(game, *target, channel);
                 }
             }
 
@@ -300,7 +287,7 @@ bool resolveCritical(Session & session, Dice dice, Unit * target)
             break;
 
         case 2:
-            disableWeapon(session, *target, mount, permanent, channel);
+            disableWeapon(game, *target, mount, permanent, channel);
             break;
 
         case 3:
@@ -326,20 +313,6 @@ bool resolveCritical(Session & session, Dice dice, Unit * target)
     return true;
 }
 
-void addSmoke(Session & session, CosmeticRandom random, const Unit & target)
-{
-    const unsigned offset = target.unitType->damage.front();
-    HullSmoke smoke = {
-        .unitIndex = session.unitIndex(&target),
-        .depth = static_cast<int>(offset >> binary::highByteShift),
-        .cycles = leakCycles,
-    };
-    smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (random.draw("critical_hit:1") % smokeSpread) - 4;
-    /* The one-pixel offset forces a refresh of the first channel. */
-    smoke.dx = static_cast<int8_t>(offset >> binary::byteBits) + (random.draw("critical_hit:2") % smokeSpread) - smokeBias;
-    session.battle->leaks.push_back(smoke);
-}
-
 } // namespace
 
 bool combat::absorbDamage(Game & game, Unit * target, int damage)
@@ -358,13 +331,13 @@ bool combat::absorbDamage(Game & game, Unit * target, int damage)
 
     if (damage != 0)
     {
-        addSmoke(game.session, CosmeticRandom{game.rng}, *target);
+        game.events(battle_event::HullDamaged{.unitIndex = game.session.unitIndex(target)});
     }
 
     const Dice dice{game.rng};
 
     if (((target->unitType->flags & unit_type_flag::criticalTable) != 0U) &&
-        ((dice.roll("critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(game.session, dice, target))
+        ((dice.roll("critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(game, dice, target))
     {
         return false;
     }

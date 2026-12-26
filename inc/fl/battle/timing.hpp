@@ -75,7 +75,7 @@ struct UnitTiming
     std::array<int, idleBanks> idleCount{};
     Directions cover{};
     FrameTimes<idleBanks> dig{};
-    int channels{}; // Separately drawn parts of a vehicle.
+    int channels{};                      // Separately drawn parts of a vehicle.
     std::unique_ptr<UnitTiming> members; // Null if they move like their leader.
 };
 
@@ -112,4 +112,6 @@ struct BattleTiming
     static constexpr size_t fieldSheets = 6;
     std::array<FrameTimes<fieldFrames>, fieldSheets> pulse{};
     std::array<FrameTimes<fieldFrames>, 3> vortex{};
+    FrameTimes<missile_art::blastFrames> blast{};
+    std::array<FrameTimes<2>, 2> liftBeam{}; // For small and wide units.
 };

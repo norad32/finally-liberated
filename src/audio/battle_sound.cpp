@@ -1,5 +1,6 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <cstdint>
 #include <variant>
 
@@ -8,6 +9,11 @@ namespace battle_sound
 
 namespace
 {
+
+template <typename Silent>
+void play(Game & /*game*/, const Silent & /*event*/)
+{
+}
 
 void play(Game & game, const battle_event::MotionStarted & event)
 {
@@ -49,6 +55,14 @@ void play(Game & game, const battle_event::UnitCrashed & /*event*/)
     combat_effects::crashSound(game);
 }
 
+// The original picks a sample here but never plays it.
+void play(Game & game, const battle_event::OccupantsCrushed & /*event*/)
+{
+    const CosmeticRandom random{game.rng};
+    random.draw("collapse:1");
+    random.draw("dispatch_sample:1");
+}
+
 } // namespace
 
 void confirm(Game & game)
@@ -73,7 +87,8 @@ void raiseMotion(Game & game, const Unit & unit)
 
 void listen(Game & game)
 {
-    game.events = [&game](const Event & event) { std::visit([&game](const auto & occurred) { play(game, occurred); }, event); };
+    game.events.add([&game](const Event & event)
+                    { std::visit([&game](const auto & occurred) { play(game, occurred); }, event); });
 }
 
 void advancePlaylist(Game & game, int32_t elapsed)

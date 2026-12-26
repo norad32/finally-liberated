@@ -1,4 +1,5 @@
 #include "fl/audio/battle_sound.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -27,6 +28,7 @@ struct Volley
         game->rng.counter = 1;
         game->options.effects = 0;
         battle_sound::listen(*game);
+        battle_effects::listen(*game);
     }
 
     Projectile & launch(combat::ImpactResult result, int delay)

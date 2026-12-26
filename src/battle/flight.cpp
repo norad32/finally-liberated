@@ -1,6 +1,7 @@
 #include "battle/flight.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
@@ -8,7 +9,6 @@
 #include "fl/io/catalog.hpp"
 #include "fl/render/sprites.hpp"
 #include <cstdlib>
-#include <utility>
 
 namespace
 {
@@ -127,7 +127,7 @@ void flight::fly(Battle & battle, Projectile * projectile, int angle, int tx, in
     battle.delay = duration * ((span / Projectile::flightStep) + 1) / 2;
 }
 
-void flight::stepProjectile(Battle & battle, Projectile * projectile, int elapsed)
+void flight::stepProjectile(const Battle & battle, const EventSink & events, Projectile * projectile, int elapsed)
 {
     /* Only a nonzero delay consumes elapsed time. The leading Kustom hit starts at zero, so
        its first visit just enters frame 1. */
@@ -153,13 +153,11 @@ void flight::stepProjectile(Battle & battle, Projectile * projectile, int elapse
         const int j = projectile->frame++;
         projectile->remaining += times.ms.at(j % times.count);
 
-        if ((trail < 0) || std::cmp_equal(battle.smoke_count, battle.smoke.size()))
+        if (trail >= 0)
         {
-            continue;
+            battle_event::SmokeTrailed puff{.sheet = trail, .direction = projectile->angle};
+            projectilePosition(projectile, j, &puff.x, &puff.y, &puff.height);
+            events(puff);
         }
-
-        Smoke * puff = &battle.smoke.at(battle.smoke_count++);
-        *puff = Smoke{.direction = projectile->angle, .sheet = trail};
-        projectilePosition(projectile, j, &puff->x, &puff->y, &puff->height);
     }
 }

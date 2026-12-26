@@ -224,7 +224,7 @@ struct Game
     bool extra_clock_env;
     uint32_t now;
     uint32_t hover_tick;
-    EventSink events = [](const Event &) {};
+    EventSink events;
     void (*observeTick)(uint32_t time, int elapsed);
     void (*observeRoute)(const char * site, uint32_t unitId, int x, int y);
     void (*observeAttack)(const char * site, uint32_t unitId, int uses);
@@ -299,7 +299,7 @@ namespace combat_effects
 
 void crashSound(Game & game);
 void beginCrash(Game & game, Unit & unit, Fallen & item);
-bool advanceCrash(Game & game, Fallen & item, int elapsed);
+bool advanceCrash(Game & game, int fallenIndex, int elapsed);
 bool shieldHit(Game * game, Unit * unit, const Weapon * weapon, bool apply);
 void repairExtended(Game * game, Unit * unit);
 void launch(Game * game, Unit * left, Unit * target, int slot, int previous, Position * cell);

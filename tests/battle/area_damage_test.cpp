@@ -142,5 +142,7 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_V
 {
     recordEvents();
     land({.state = finalPulse});
-    CHECK(events == std::vector<Event>{battle_event::MotionStopped{.unitIndex = 1}, battle_event::MemberLost{.unitIndex = 1}});
+    CHECK(events == std::vector<Event>{battle_event::MotionStopped{.unitIndex = 1},
+                                       battle_event::MemberLost{.unitIndex = 1},
+                                       battle_event::WreckIgnited{.fallenIndex = 0}});
 }

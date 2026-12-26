@@ -4,6 +4,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -395,11 +396,9 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     if ((battle->pulse_count != 0) || (battle->push_count != 0) || (battle->shot_count != 0) || (battle->blast_count != 0) ||
-        (battle->trail_count != 0) || (battle->smoke_count != 0) || (battle->cloud_count != 0) ||
-        (battle->secondary_count != 0) || (battle->burning != 0) || !battle->leaks.empty() || !battle->shields.empty() ||
-        (battle->recorded_count < battle->fallen_count))
+        (battle->trail_count != 0) || (battle->recorded_count < battle->fallen_count) || view.effects.active())
     {
-        advanceProjectiles(game, delta);
+        battle_effects::advance(*game, delta);
 
         if ((battle->shot_count == 0) && (battle->blast_count == 0) && (battle->pending == field_action::waitUnit))
         {

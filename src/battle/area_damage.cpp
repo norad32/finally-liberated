@@ -9,16 +9,12 @@
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
-#include <algorithm>
-#include <cstdint>
 #include <cstring>
 #include <utility>
 
 namespace
 {
 
-constexpr int cellBytes = 6;
-constexpr int collapsePage = 999;
 constexpr unsigned sideMask = 0xf000000U;
 constexpr int holeSuffixBytes = 5;
 constexpr int powerScale = 10;
@@ -31,94 +27,9 @@ constexpr int areaScale = 10;
 namespace
 {
 
-struct Column
-{
-    int top;
-    int bottom{};
-    int high{1};
-};
-
-Column measureColumn(const Structure & structure, int x, int mapHeight)
-{
-    Column column{.top = mapHeight};
-    Reader cells = structure.footprint;
-
-    while (cells.left != 0U)
-    {
-        const int col = structure.x + static_cast<int16_t>(word(&cells));
-        const int y = structure.y + static_cast<int16_t>(word(&cells));
-        const int height = static_cast<int16_t>(word(&cells)) / 2;
-        word(&cells);
-
-        if (col == x)
-        {
-            column.top = std::min(column.top, y);
-            column.bottom = std::max(column.bottom, y);
-            column.high = std::max(column.high, height);
-        }
-    }
-
-    return column;
-}
-
-/* Project one cloud at each roof cell, then fill the front of the column down to ground
-   level. Even a gap gets a base cloud. */
-void placeClouds(const Session & session, const Structure & structure)
-{
-    Battle & battle = *session.battle;
-    int left = session.map.width;
-    int right = -1;
-    Reader cells = structure.footprint;
-
-    while (cells.left != 0U)
-    {
-        const int x = structure.x + static_cast<int16_t>(word(&cells));
-        take(&cells, cellBytes);
-        left = std::min(x, left);
-        right = std::max(x, right);
-    }
-
-    left = std::max(left, 0);
-    right = std::min(right, session.map.width - 1);
-
-    for (int x = left; x <= right; x++)
-    {
-        const auto [top, bottom, high] = measureColumn(structure, x, session.map.height);
-        const int shift = static_cast<int>((binary::parity(structure.x) == 0) && (binary::parity(x) != 0));
-        const int roof = bottom >= top ? bottom - top + 1 : 0;
-
-        for (int i = 0; i < roof + high; i++)
-        {
-            const int y = bottom + shift - (i < roof ? i : 0);
-            const int rise = board::tilePixels * (i < roof ? high : high - 1 - (i - roof));
-
-            if (mapCell(&session.map, x, y) == nullptr)
-            {
-                continue;
-            }
-
-            if (std::cmp_equal(battle.cloud_count, battle.clouds.size()))
-            {
-                return;
-            }
-
-            const combat::Point point = combat::tilePoint(session.map, {.x = x, .y = y, .facing = 0});
-            battle.clouds.at(battle.cloud_count++) = Cloud{
-                .x = point.x,
-                .y = point.y - rise,
-                .height = rise,
-                .action = static_cast<int>(structure.collapse_action),
-            };
-        }
-    }
-}
-
 void crushOccupants(Game & game, const Structure * structure)
 {
-    if ((structure->collapse_set == collapsePage) && (structure->collapse_action < game_limits::collapseStages))
-    {
-        placeClouds(game.session, *structure);
-    }
+    game.events(battle_event::StructureCollapsed{.structure = structure});
 
     if ((structure->cost != board::blockedTerrain) && (structure->cost != board::buildingTerrain))
     {
@@ -154,11 +65,7 @@ void crushOccupants(Game & game, const Structure * structure)
         }
     }
 
-    /* Even at zero effects volume, choose and request a sample. Both draws share the runtime
-       RNG. */
-    const CosmeticRandom random{game.rng};
-    random.draw("collapse:1");
-    random.draw("dispatch_sample:1");
+    game.events(battle_event::OccupantsCrushed{});
 }
 
 } // namespace
