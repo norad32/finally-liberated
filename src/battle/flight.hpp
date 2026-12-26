@@ -1,12 +1,12 @@
 #pragma once
 
-struct Battle;
+struct Session;
 struct Projectile;
 
 namespace flight
 {
 
-void fly(Battle * battle, Projectile * projectile, int angle, int tx, int ty, int span);
-void stepProjectile(Battle * battle, Projectile * projectile, int elapsed);
+void fly(const Session & session, Projectile * projectile, int angle, int tx, int ty, int span);
+void stepProjectile(const Session & session, Projectile * projectile, int elapsed);
 
 } // namespace flight

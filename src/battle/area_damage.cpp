@@ -9,6 +9,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -166,7 +167,7 @@ void crushOccupants(Game & game, const Structure * structure)
 void combat::collapse(Game & game, Structure * structure)
 {
     crushOccupants(game, structure);
-    game.session.battle->terrain_dirty |= damageObject(&game.session.map, structure);
+    game.session.battleView->terrain_dirty |= damageObject(&game.session.map, structure);
 }
 
 namespace

@@ -84,18 +84,18 @@ bool beginPlayerTurn(Game * game, Session * session)
             // after autosaving. It attaches at its offset from the new unit.
             const auto from = session->units.at(previous).position;
             const auto to = session->units.at(session->selected).position;
-            session->battle->marker_dx = (from.x - to.x) * board::tilePixels;
-            session->battle->marker_dy = groundY(&session->map, from) - groundY(&session->map, to);
+            session->battleView->marker_dx = (from.x - to.x) * board::tilePixels;
+            session->battleView->marker_dy = groundY(&session->map, from) - groundY(&session->map, to);
         }
         else
         {
             session->battle->marker_time = -1;
-            session->battle->marker_dx = session->battle->marker_dy = session->battle->marker_dz = 0;
+            session->battleView->marker_dx = session->battleView->marker_dy = session->battleView->marker_dz = 0;
         }
 
         session->pointer = announcement_rules::targetPointer;
-        session->battle->hide_hint = true;
-        session->battle->await_hover = true;
+        session->battleView->hide_hint = true;
+        session->battleView->await_hover = true;
 
         battle_view::resetHoverOutsidePanel(game);
 
@@ -137,7 +137,7 @@ void handleButton(Game * game, Input input, Session * session)
                 game->hover_tick = game->now;
                 game->pressed = 0;
                 session->battle->pending = field_action::idle;
-                session->battle->repaint = true;
+                session->battleView->repaint = true;
                 game->screen = Screen::Battle;
 
                 if (beginPlayerTurn(game, session))

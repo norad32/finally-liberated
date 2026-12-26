@@ -285,7 +285,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
 
     const int pending = battle.pending;
     const int delay = battle.delay;
-    flight::fly(&battle, &shot, direction, to.x, to.y, span);
+    flight::fly(session, &shot, direction, to.x, to.y, span);
 
     if (miss)
     {

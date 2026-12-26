@@ -426,8 +426,8 @@ void closePicker(Game * game)
 
     if (game->screen == Screen::Battle)
     {
-        game->session.battle->repaint = true;
-        game->session.battle->hide_hint = true;
+        game->session.battleView->repaint = true;
+        game->session.battleView->hide_hint = true;
         game->notice.front() = 0;
     }
 }

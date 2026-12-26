@@ -6,6 +6,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -103,6 +104,7 @@ PhaseResult dispatchPhase(Game * game)
 void releaseContact(Game * game)
 {
     Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
     releaseMisses(battle);
     const bool complete = battle->pending == field_action::complete;
 
@@ -112,7 +114,7 @@ void releaseContact(Game * game)
            marker. */
         battle->marker_time = marker_state::markerAbsent;
         battle->route_preview = true;
-        battle->refresh_hint = true;
+        view.refresh_hint = true;
 
         /* Existing drive callbacks continue chaining
            until the next turn needs a phase poll. */
@@ -123,7 +125,7 @@ void releaseContact(Game * game)
             if (r->active && !r->turning)
             {
                 r->independent = battle->finishing_step = true;
-                battle->await_hover = true;
+                view.await_hover = true;
             }
         }
     }
@@ -152,7 +154,7 @@ void releaseContact(Game * game)
             }
             else
             {
-                battle->refresh_hint = true;
+                view.refresh_hint = true;
             }
         }
     }
@@ -206,7 +208,8 @@ bool pollHover(Game * game, uint32_t now)
 {
     constexpr uint32_t elapsedMask = 0x7fffffffU;
     constexpr uint32_t hoverIntervalMs = 32;
-    Battle * battle = game->session.battle.get();
+    const Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
     /* After more than 32 ms of idle time, synthesize a hover. Nested event pumps continue on
        hover. */
@@ -215,21 +218,21 @@ bool pollHover(Game * game, uint32_t now)
         game->hover_tick = now;
 
         if ((game->screen == Screen::Battle) && (game->session.turn == game->session.owner) &&
-            (battle->await_hover || battle->combat_hover || battle->rejectedOrderHint))
+            (view.await_hover || view.combat_hover || view.rejectedOrderHint))
         {
-            if (battle->combat_hover && (battle->pending != 0))
+            if (view.combat_hover && (battle->pending != 0))
             {
                 battle_view::resetHoverOutsidePanel(game);
 
                 constexpr int busyPointer = 9;
                 game->session.pointer = busyPointer;
             }
-            else if (battle->combat_hover && battle->repaint)
+            else if (view.combat_hover && view.repaint)
             {
                 /* A stepped clock can pan and finish the whole shot
                    before presentation. Pick from the new viewport. */
-                battle->refresh_hint = true;
-                battle->combat_hover = battle->await_hover = false;
+                view.refresh_hint = true;
+                view.combat_hover = view.await_hover = false;
             }
             else
             {

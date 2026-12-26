@@ -350,7 +350,7 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
 
     finishFiring(*session, *left, bank, isSnapFire);
     battle->reacting = isSnapFire;
-    battle->combat_hover |= session->turn == session->owner;
+    session->battleView->combat_hover |= session->turn == session->owner;
     return true;
 }
 
@@ -409,6 +409,7 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
 {
     Session & session = game.session;
     Battle & battle = *session.battle;
+    BattleView & view = *session.battleView;
     const Position from = unit.position;
     const int distance = staggeredDistance(from.x, from.y, cell.x, cell.y);
     const int count = countCellWeapons(unit, profile, distance);
@@ -428,11 +429,11 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
     battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
     cancelUndo(session);
     battle.area_focus = cell;
-    battle.combat_hover = true;
+    view.combat_hover = true;
 
     if (!unit.route.turning)
     {
-        battle.panel_direction = board::heading(unitFrame(&unit));
+        view.panel_direction = board::heading(unitFrame(&unit));
     }
 
     const int direction = tileDirection(from.x, from.y, cell.x, cell.y, board::heading(unitFrame(&unit)));
@@ -519,17 +520,18 @@ void fireSelected(Game * game, const char * site)
 
     if ((left->target < 0) || (left->uses == 0))
     {
-        session->battle->await_hover = true;
+        session->battleView->await_hover = true;
         return;
     }
 
     Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
     const Unit * target = &session->units.at(left->target);
     battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
 
     if (!left->route.turning)
     {
-        battle->panel_direction = board::heading(unitFrame(left));
+        view.panel_direction = board::heading(unitFrame(left));
     }
 
     const int direction = tileDirection(
@@ -540,12 +542,12 @@ void fireSelected(Game * game, const char * site)
         /* A turn consumes no ammunition. The slow phase timer retries
            the attack with the same weapon bank after each octant. */
         battle->pending = static_cast<int>(weapon_bank::mask(battle->bank));
-        battle->combat_hover = true;
+        view.combat_hover = true;
         battle->turn_pending = true;
         return;
     }
 
-    battle->repaint = true;
+    view.repaint = true;
 
     if (fireBank(game, left, &session->units.at(left->target), session->battle->bank, false))
     {

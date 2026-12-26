@@ -5,6 +5,7 @@
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -351,6 +352,7 @@ void updateRange(Session * session)
 {
     Map * map = &session->map;
     Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
     Unit * unit = &session->units.at(session->selected);
     bool dirty = battle->range != 0;
 
@@ -392,7 +394,7 @@ void updateRange(Session * session)
 
     if (dirty)
     {
-        battle->terrain_dirty = battle->repaint = true;
+        view.terrain_dirty = view.repaint = true;
     }
 }
 
@@ -400,7 +402,7 @@ void updateRange(Session * session)
 void refreshSelection(Session * session)
 {
     updateRange(session);
-    session->battle->redraw_due |= session->battle->map_stale;
+    session->battleView->redraw_due |= session->battleView->map_stale;
 }
 
 bool routes::backtrack(Session * session, Unit * unit, Position * goal)

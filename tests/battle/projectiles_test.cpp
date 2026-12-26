@@ -41,9 +41,9 @@ struct Volley
         auto & shot = launch(penetrated, delay);
         shot.sheet = 0;
         shot.steps = steps;
-        auto & battle = *game->session.battle;
-        battle.missile_length.front().front() = 1;
-        battle.missiles.front().front().front().duration = 10;
+        auto & view = *game->session.battleView;
+        view.missile_length.front().front() = 1;
+        view.missiles.front().front().front().duration = 10;
     }
 
     [[nodiscard]] std::string events(int elapsed) const

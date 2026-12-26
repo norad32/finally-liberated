@@ -22,7 +22,7 @@ struct Fields : test_support::Skirmish
     {
         foe.flags = unit_type_flag::launcher;
 
-        for (auto & frames : battle->pulse_art)
+        for (auto & frames : session->battleView->pulse_art)
         {
             frames.front() = Pose{.count = 1, .duration = frameMs};
         }

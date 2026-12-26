@@ -6,6 +6,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <cstddef>
 #include <cstring>
 #include <span>
@@ -50,7 +51,7 @@ void startBlasts(Session & session, CosmeticRandom random, Fallen * item)
 
 /* A vehicle hit leaves a one-shot explosion followed by twenty smoke cycles. Neither
    effect holds up the battle phase. */
-void tickBurst(Battle & battle, VehicleBurst & burst, int elapsed)
+void tickBurst(Battle & battle, const BattleView & view, VehicleBurst & burst, int elapsed)
 {
     if (burst.cycles == 0)
     {
@@ -59,7 +60,7 @@ void tickBurst(Battle & battle, VehicleBurst & burst, int elapsed)
 
     if (burst.delay == 0)
     {
-        burst.delay = (burst.frame != 0) ? battle.wreck_smoke.front().duration : battle.explosion.front().duration;
+        burst.delay = (burst.frame != 0) ? view.wreck_smoke.front().duration : view.explosion.front().duration;
     }
     else
     {
@@ -89,34 +90,34 @@ void tickBurst(Battle & battle, VehicleBurst & burst, int elapsed)
         }
 
         const Pose & pose =
-            burst.frame < effectFrames ? battle.explosion.at(burst.frame) : battle.wreck_smoke.at(burst.frame - effectFrames);
+            burst.frame < effectFrames ? view.explosion.at(burst.frame) : view.wreck_smoke.at(burst.frame - effectFrames);
         burst.delay += pose.duration;
     }
 }
 
-void tickWrecks(Battle & battle, int elapsed)
+void tickWrecks(Battle & battle, const BattleView & view, int elapsed)
 {
     for (auto & loss : std::span{battle.fallen}.first(battle.fallen_count))
     {
-        tickBurst(battle, loss.burst, elapsed);
+        tickBurst(battle, view, loss.burst, elapsed);
     }
 
     for (auto & burst : battle.vortexBursts)
     {
-        tickBurst(battle, burst.animation, elapsed);
+        tickBurst(battle, view, burst.animation, elapsed);
     }
 
     std::erase_if(battle.vortexBursts, [](const VortexBurst & burst) { return burst.animation.cycles == 0; });
 }
 
-void advanceClouds(int elapsed, Battle * battle)
+void advanceClouds(int elapsed, Battle * battle, const BattleView & view)
 {
     int visible = 0;
 
     for (int i = 0; i < battle->cloud_count; i++)
     {
         Cloud cloud = battle->clouds.at(i);
-        const auto & steps = battle->collapse.at(cloud.action);
+        const auto & steps = view.collapse.at(cloud.action);
 
         if (cloud.delay == 0)
         {
@@ -152,6 +153,8 @@ void advanceClouds(int elapsed, Battle * battle)
 
 void advanceLeaks(int elapsed, Session * session, Battle * battle)
 {
+    BattleView & view = *session->battleView;
+
     for (HullSmoke & puff : battle->leaks)
     {
         if ((session->units.at(puff.unitIndex).flags & unit_flag::destroyed) != 0U)
@@ -160,8 +163,7 @@ void advanceLeaks(int elapsed, Session * session, Battle * battle)
             continue;
         }
 
-        const auto steps =
-            puff.bursting ? std::span<const Pose>{battle->collapse.at(2)} : std::span<const Pose>{battle->hull_smoke};
+        const auto steps = puff.bursting ? std::span<const Pose>{view.collapse.at(2)} : std::span<const Pose>{view.hull_smoke};
 
         if (puff.delay == 0)
         {
@@ -201,15 +203,15 @@ void advanceLeaks(int elapsed, Session * session, Battle * battle)
     std::erase_if(battle->leaks, [](const HullSmoke & puff) { return puff.cycles == 0; });
 }
 
-void advanceSmoke(int elapsed, Battle * battle)
+void advanceSmoke(int elapsed, Battle * battle, const BattleView & view)
 {
     int visible = 0;
 
     for (int i = 0; i < battle->smoke_count; i++)
     {
         Smoke puff = battle->smoke.at(i);
-        const auto & steps = battle->missiles.at(puff.sheet).at(puff.direction);
-        const int length = battle->missile_length.at(puff.sheet).at(puff.direction);
+        const auto & steps = view.missiles.at(puff.sheet).at(puff.direction);
+        const int length = view.missile_length.at(puff.sheet).at(puff.direction);
 
         if (puff.remaining == 0)
         {
@@ -234,14 +236,15 @@ void advanceSmoke(int elapsed, Battle * battle)
     battle->smoke_count = visible;
 }
 
-void advanceTrails(int elapsed, Battle * battle)
+void advanceTrails(int elapsed, const Session & session)
 {
+    Battle * battle = session.battle.get();
     int visible = 0;
 
     for (int i = 0; i < battle->trail_count; i++)
     {
         Projectile projectile = battle->trails.at(i);
-        flight::stepProjectile(battle, &projectile, elapsed);
+        flight::stepProjectile(session, &projectile, elapsed);
 
         if (projectile.remaining > 0)
         {
@@ -252,7 +255,7 @@ void advanceTrails(int elapsed, Battle * battle)
     battle->trail_count = visible;
 }
 
-void advanceSecondaryBlasts(int elapsed, Battle * battle)
+void advanceSecondaryBlasts(int elapsed, Battle * battle, const BattleView & view)
 {
     int visible = 0;
 
@@ -263,7 +266,7 @@ void advanceSecondaryBlasts(int elapsed, Battle * battle)
 
         while ((burst.remaining <= 0) && (++burst.frame < effectFrames))
         {
-            burst.remaining += battle->explosion.at(burst.frame).duration;
+            burst.remaining += view.explosion.at(burst.frame).duration;
         }
 
         if (burst.frame < effectFrames)
@@ -278,6 +281,7 @@ void advanceSecondaryBlasts(int elapsed, Battle * battle)
 void advanceFlashes(int elapsed, Session & session)
 {
     Battle * battle = session.battle.get();
+    BattleView & view = *session.battleView;
 
     /* Each center flash owns its callback. An active casualty keeps its completion delay even
        if the flash ends first. */
@@ -290,7 +294,7 @@ void advanceFlashes(int elapsed, Session & session)
         /* A new sprite advances on the next tick. */
         if (blast.remaining == 0)
         {
-            blast.remaining = battle->flash.front().duration;
+            blast.remaining = view.flash.front().duration;
             exposeImpact(session, blast);
         }
         else
@@ -300,7 +304,7 @@ void advanceFlashes(int elapsed, Session & session)
 
         while ((blast.remaining <= 0) && (++blast.frame < effectFrames))
         {
-            blast.remaining += battle->flash.at(blast.frame).duration;
+            blast.remaining += view.flash.at(blast.frame).duration;
             exposeImpact(session, blast);
         }
 
@@ -338,7 +342,7 @@ void updateLiftBeam(Session * session, Battle * battle, int first, Projectile & 
 
     if (p.beam_delay != 0)
     {
-        const auto & beam = battle->lift_beam.at(
+        const auto & beam = session->battleView->lift_beam.at(
             static_cast<size_t>((session->units.at(p.target).unitType->flags & unit_type_flag::wide) != 0U));
 
         if (p.beam_delay < 0)
@@ -358,12 +362,12 @@ void updateLiftBeam(Session * session, Battle * battle, int first, Projectile & 
     }
 }
 
-void advanceShields(Battle * battle, int elapsed)
+void advanceShields(Battle * battle, const BattleView & view, int elapsed)
 {
     std::erase_if(battle->shields,
-                  [battle, elapsed](ShieldFlash & flash)
+                  [&view, elapsed](ShieldFlash & flash)
                   {
-                      const auto & frames = battle->shieldArt.at(flash.bank);
+                      const auto & frames = view.shieldArt.at(flash.bank);
 
                       if (flash.delay == 0)
                       {
@@ -397,7 +401,7 @@ bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
 
     if (!shot.dropping)
     {
-        flight::stepProjectile(&battle, &shot, elapsed);
+        flight::stepProjectile(session, &shot, elapsed);
     }
 
     if (shot.redirected && (shot.remaining <= 0))
@@ -461,11 +465,12 @@ void advanceProjectiles(Game * game, int elapsed)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
-    advanceShields(battle, elapsed);
+    const BattleView & view = *session->battleView;
+    advanceShields(battle, view, elapsed);
 
     if (battle->burning != 0)
     {
-        tickWrecks(*battle, elapsed);
+        tickWrecks(*battle, view, elapsed);
     }
 
     if ((battle->pulse_count != 0) || (battle->push_count != 0))
@@ -473,11 +478,11 @@ void advanceProjectiles(Game * game, int elapsed)
         advancePulses(game, elapsed);
     }
 
-    advanceClouds(elapsed, battle);
+    advanceClouds(elapsed, battle, view);
     advanceLeaks(elapsed, session, battle);
-    advanceSmoke(elapsed, battle);
-    advanceTrails(elapsed, battle);
-    advanceSecondaryBlasts(elapsed, battle);
+    advanceSmoke(elapsed, battle, view);
+    advanceTrails(elapsed, *session);
+    advanceSecondaryBlasts(elapsed, battle, view);
     advanceFlashes(elapsed, game->session);
     advanceVolley(game, elapsed, battle);
 

@@ -7,14 +7,10 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
-#include "fl/io/record_size.hpp"
-#include "fl/render/sprites.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <list>
 #include <optional>
 #include <vector>
 
@@ -23,14 +19,8 @@ namespace game_limits
 
 inline constexpr size_t blastSlots = 32;
 inline constexpr size_t cloudSlots = 256;
-inline constexpr size_t collapseStages = 7;
-inline constexpr size_t effectFrames = 5;
-inline constexpr size_t objectiveFrames = 20;
 inline constexpr size_t projectileSlots = 32;
-inline constexpr size_t pulseFrames = 24;
-inline constexpr size_t pulseSheets = 6;
 inline constexpr size_t smokeSlots = 64;
-inline constexpr size_t wreckFrames = 6;
 inline constexpr size_t maxFallen = maxUnits * squadMembers;
 
 } // namespace game_limits
@@ -58,7 +48,6 @@ inline constexpr int firstBank = 15;
 
 struct Battle
 {
-    std::array<int, game_limits::armySlots> displayed_score{};
     int review_movement{};
     int review_uses{};
     int review_losses{};
@@ -66,43 +55,12 @@ struct Battle
     int range{};
     int bank{};
     int marker_time{};
-    int marker_dx{};
-    int marker_dy{};
-    int marker_dz{};
-    Position charge_origin{};
-    int panel_direction{};
-    int key_hover{};
     int local_direction{};
-    bool combat_hover{};
     bool turn_pending{};
     bool local_undo{};
-    bool markAllStructures{};
-    std::array<int, game_limits::squadMembers> pre_pan_frame{};
     bool cell_order{};
     bool fields{};
     Position area_focus{};
-    int passengerPanelUnit{};
-    std::array<int, map_limits::objectiveSlots> objective_frame{};
-    std::array<int, map_limits::objectiveSlots> objective_delay{};
-    std::list<AreaAnimation> areas;
-    std::array<std::array<Pose, game_limits::objectiveFrames>, 3> objective{};
-    std::array<Pose, 2> field{};
-    int field_frame{};
-    int field_delay{};
-    std::array<Pose, game_limits::effectFrames> target_marker{};
-    int target_frame{};
-    int target_delay{};
-    int target_cycles{};
-    bool zoom_changed{};
-    bool projected_spans{};
-    bool terrain_dirty{};
-    bool map_stale{};
-    bool redraw_due{};
-    bool repaint{};
-    bool refresh_hint{};
-    bool hide_hint{};
-    bool await_hover{};
-    bool rejectedOrderHint{};
     bool finishing_step{};
     Timer phase;
     Timer animation;
@@ -116,8 +74,6 @@ struct Battle
     int pressure{};
     std::array<Projectile, game_limits::projectileSlots> shots{};
     std::array<Projectile, game_limits::projectileSlots> trails{};
-    std::array<std::array<Pose, game_limits::pulseFrames>, game_limits::pulseSheets> pulse_art{};
-    std::array<std::array<Pose, game_limits::pulseFrames>, 3> vortexArt{};
     std::array<Pulse, game_limits::maxUnits> pulses{};
     std::array<Push, game_limits::maxUnits> pushes{};
     int pulse_count{};
@@ -137,16 +93,9 @@ struct Battle
     std::array<uint16_t, game_limits::maxFallen> loss_order{};
     int fallen_count{};
     int recorded_count{};
-    std::array<Pose, game_limits::effectFrames> flash{};
-    std::array<std::array<Pose, ShieldFlash::frames>, 3> shieldArt{};
     std::vector<ShieldFlash> shields;
-    std::array<Pose, game_limits::effectFrames> explosion{};
-    std::array<Pose, game_limits::wreckFrames> wreck_smoke{};
-    std::array<std::array<Pose, game_limits::collapseStages>, game_limits::collapseStages> collapse{};
     std::array<Cloud, game_limits::cloudSlots> clouds{};
     int cloud_count{};
-    std::array<Pose, game_limits::effectFrames> hull_smoke{};
-    std::array<std::array<Pose, 2>, 2> lift_beam{};
     std::vector<HullSmoke> leaks;
     int burning{};
     std::vector<VortexBurst> vortexBursts;
@@ -154,12 +103,8 @@ struct Battle
     int blast_count{};
     std::array<Blast, game_limits::projectileSlots> secondary{};
     int secondary_count{};
-    std::array<std::array<std::array<Pose, missile_art::missileFrames>, record_size::directions>, missile_art::missileSheets>
-        missiles{};
     std::array<Smoke, game_limits::smokeSlots> smoke{};
     int smoke_count{};
-    std::array<int, missile_art::missileSheets> missile_key{};
-    std::array<std::array<int, record_size::directions>, missile_art::missileSheets> missile_length{};
     int lastUnitIndex{};
     int last_movement{};
     int last_uses{};

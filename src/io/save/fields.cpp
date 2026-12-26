@@ -7,6 +7,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "io/save/format.hpp"
 #include "io/save/writer.hpp"
 #include <cstddef>
@@ -141,6 +142,7 @@ bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
     const unsigned count = dword(reader);
 
     if (count > battle->pulses.size())
@@ -158,8 +160,8 @@ bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
         const auto page = dword(reader);
         p->vortex = page == slot_rules::vortexPage;
 
-        if (p->vortex ? (battle->vortexArt.front().front().count == 0)
-                      : ((page != slot_rules::pulsePage) || (battle->pulse_art.front().front().count == 0)))
+        if (p->vortex ? (view.vortexArt.front().front().count == 0)
+                      : ((page != slot_rules::pulsePage) || (view.pulse_art.front().front().count == 0)))
         {
             return false;
         }

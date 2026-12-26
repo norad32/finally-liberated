@@ -61,8 +61,8 @@ struct ImpactSave : EquipmentSave
         auto & battle = *game->session.battle;
         battle.speed = 1;
         battle.reacting = true;
-        battle.hull_smoke.front().duration = 100;
-        battle.shieldArt.front().front().duration = 100;
+        game->session.battleView->hull_smoke.front().duration = 100;
+        game->session.battleView->shieldArt.front().front().duration = 100;
         game->timers.schedule(battle.animation, &battle, 10, 0);
     }
 

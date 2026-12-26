@@ -42,7 +42,7 @@ bool markStructure(Session * session, Structure * structure, int fromX, int toX,
     const Map * map = &session->map;
     Reader reader = structure->footprint;
     bool relevant = all;
-    bool occupied = session->battle->markAllStructures;
+    bool occupied = session->battleView->markAllStructures;
 
     while (reader.left != 0U)
     {
@@ -105,7 +105,7 @@ bool markStructures(Session * session, int fromX, int toX, bool all)
 
 void checkStructures(Session * session)
 {
-    session->battle->terrain_dirty |= markStructures(session, 0, 0, true);
+    session->battleView->terrain_dirty |= markStructures(session, 0, 0, true);
 }
 
 void refreshStructures(Session * session, Position from, Position position)
@@ -113,6 +113,6 @@ void refreshStructures(Session * session, Position from, Position position)
     if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
         markStructures(session, from.x, position.x, false))
     {
-        session->battle->map_stale = true;
+        session->battleView->map_stale = true;
     }
 }

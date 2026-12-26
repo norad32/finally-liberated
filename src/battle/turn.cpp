@@ -74,8 +74,8 @@ void scoreObjectives(Session * session, std::array<int, 2> & scores)
 
         if (session->battle && (session->objective_owner.at(i) != owner))
         {
-            session->battle->objective_frame.at(i) = 0;
-            session->battle->objective_delay.at(i) = 0;
+            session->battleView->objective_frame.at(i) = 0;
+            session->battleView->objective_delay.at(i) = 0;
         }
 
         session->objective_owner.at(i) = owner;
@@ -186,7 +186,7 @@ bool hasOrders(const Session & session, int side)
 
 void rememberScores(Session & session)
 {
-    std::ranges::transform(session.armies, session.battle->displayed_score.begin(), &Army::points);
+    std::ranges::transform(session.armies, session.battleView->displayed_score.begin(), &Army::points);
 }
 
 // An army pays for the objectives that its enemies hold.
@@ -458,6 +458,7 @@ void handOverRound(Game * game, bool withdrawing)
 {
     Session * session = &game->session;
     Battle * b = session->battle.get();
+    BattleView & view = *session->battleView;
     b->pending = withdrawing ? field_action::withdraw : field_action::handover;
 
     if (combat_effects::armFields(*b, session->turn, game->shared_turn != 0) != 0)
@@ -482,8 +483,8 @@ void handOverRound(Game * game, bool withdrawing)
             session->pointer = turn_rules::blockedPointer;
         }
 
-        b->hide_hint = true;
-        b->key_hover = 0;
+        view.hide_hint = true;
+        view.key_hover = 0;
     }
 
     game->screen = Screen::Battle;
@@ -687,7 +688,7 @@ void advancePlayer(Game * game)
 
         if (unit->route.turning && (unit->route.count != 0) && !unit->route.active && unit->undo.valid)
         {
-            b->local_direction = b->panel_direction;
+            b->local_direction = session->battleView->panel_direction;
         }
 
         b->local_undo = session->units.at(session->selected).undo.valid;

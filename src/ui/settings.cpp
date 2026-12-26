@@ -383,7 +383,7 @@ void activate(Game * game, int id)
 
         if (id == settings_id::grid)
         {
-            game->session.battle->repaint = true;
+            game->session.battleView->repaint = true;
         }
     }
 }

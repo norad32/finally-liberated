@@ -56,7 +56,7 @@ void map_input::scrollAtEdge(Game & game)
     if (session.battle && ((left != session.left) || (top != session.top)))
     {
         session.battleView->picked = false;
-        session.battle->repaint = true;
-        session.battle->await_hover = true;
+        session.battleView->repaint = true;
+        session.battleView->await_hover = true;
     }
 }

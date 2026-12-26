@@ -1,6 +1,9 @@
 #pragma once
 
+#include "fl/battle/effects.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/io/record_size.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/surface.hpp"
 #include "fl/ui/button.hpp"
@@ -14,6 +17,12 @@
 namespace game_limits
 {
 
+inline constexpr size_t collapseStages = 7;
+inline constexpr size_t effectFrames = 5;
+inline constexpr size_t objectiveFrames = 20;
+inline constexpr size_t pulseFrames = 24;
+inline constexpr size_t pulseSheets = 6;
+inline constexpr size_t wreckFrames = 6;
 inline constexpr size_t coverageLookahead = 10;
 inline constexpr size_t orderBytes = 256;
 inline constexpr size_t panelButtons = 26;
@@ -66,4 +75,49 @@ struct BattleView
     std::array<std::array<uint8_t, game_limits::fieldWidth>, game_limits::fieldHeight> odd_starts{};
     std::array<std::list<UnitArt>, game_limits::armySlots> art;
     int music_delay{};
+    std::array<int, game_limits::armySlots> displayed_score{};
+    int marker_dx{};
+    int marker_dy{};
+    int marker_dz{};
+    Position charge_origin{};
+    int panel_direction{};
+    int key_hover{};
+    bool combat_hover{};
+    bool markAllStructures{};
+    std::array<int, game_limits::squadMembers> pre_pan_frame{};
+    int passengerPanelUnit{};
+    std::array<int, map_limits::objectiveSlots> objective_frame{};
+    std::array<int, map_limits::objectiveSlots> objective_delay{};
+    int field_frame{};
+    int field_delay{};
+    int target_frame{};
+    int target_delay{};
+    int target_cycles{};
+    bool zoom_changed{};
+    bool projected_spans{};
+    bool terrain_dirty{};
+    bool map_stale{};
+    bool redraw_due{};
+    bool repaint{};
+    bool refresh_hint{};
+    bool hide_hint{};
+    bool await_hover{};
+    bool rejectedOrderHint{};
+    std::list<AreaAnimation> areas;
+    std::array<std::array<Pose, game_limits::objectiveFrames>, 3> objective{};
+    std::array<Pose, 2> field{};
+    std::array<Pose, game_limits::effectFrames> target_marker{};
+    std::array<std::array<Pose, game_limits::pulseFrames>, game_limits::pulseSheets> pulse_art{};
+    std::array<std::array<Pose, game_limits::pulseFrames>, 3> vortexArt{};
+    std::array<Pose, game_limits::effectFrames> flash{};
+    std::array<std::array<Pose, ShieldFlash::frames>, 3> shieldArt{};
+    std::array<Pose, game_limits::effectFrames> explosion{};
+    std::array<Pose, game_limits::wreckFrames> wreck_smoke{};
+    std::array<std::array<Pose, game_limits::collapseStages>, game_limits::collapseStages> collapse{};
+    std::array<Pose, game_limits::effectFrames> hull_smoke{};
+    std::array<std::array<Pose, 2>, 2> lift_beam{};
+    std::array<std::array<std::array<Pose, missile_art::missileFrames>, record_size::directions>, missile_art::missileSheets>
+        missiles{};
+    std::array<int, missile_art::missileSheets> missile_key{};
+    std::array<std::array<int, record_size::directions>, missile_art::missileSheets> missile_length{};
 };

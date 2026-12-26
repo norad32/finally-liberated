@@ -5,6 +5,7 @@
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -156,7 +157,9 @@ void tickPose(Unit * unit, int elapsed)
 
 void tickMarkers(Game * game, int delta)
 {
-    Battle * battle = game->session.battle.get();
+    const Session * s = &game->session;
+    Battle * battle = s->battle.get();
+    BattleView & view = *s->battleView;
 
     if (game->session.painted && (delta > 0) && (battle->marker_time != marker_state::markerAbsent) &&
         (battle->marker_time < marker_state::markerDurationMs))
@@ -164,14 +167,13 @@ void tickMarkers(Game * game, int delta)
         battle->marker_time += delta;
         /* Keep the entering marker during pursuit. On completion it attaches at the unit's current
            pixel position, before this tick's drive step. */
-        const Session * s = &game->session;
         const Unit * left = &s->units.at(s->selected);
 
         if ((battle->marker_time >= marker_state::markerDurationMs) && (s->turn == s->owner) && left->route.charging &&
             left->route.active && !left->route.turning && ((left->flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
         {
-            battle->marker_dx = (battle->charge_origin.x * board::tilePixels) - left->members.at(4).x;
-            battle->marker_dy = groundY(&s->map, battle->charge_origin) - left->members.at(4).y;
+            view.marker_dx = (view.charge_origin.x * board::tilePixels) - left->members.at(4).x;
+            view.marker_dy = groundY(&s->map, view.charge_origin) - left->members.at(4).y;
         }
     }
 
@@ -192,59 +194,59 @@ void tickMarkers(Game * game, int delta)
     }
 }
 
-void tickTarget(Battle * battle, int delta)
+void tickTarget(BattleView & view, int delta)
 {
-    if (battle->target_cycles != 0)
+    if (view.target_cycles != 0)
     {
-        if (battle->target_delay != 0)
+        if (view.target_delay != 0)
         {
-            battle->target_delay -= delta;
+            view.target_delay -= delta;
         }
         else
         {
-            battle->target_delay = battle->target_marker.front().duration;
+            view.target_delay = view.target_marker.front().duration;
         }
 
-        while (battle->target_delay <= 0)
+        while (view.target_delay <= 0)
         {
-            battle->target_frame++;
+            view.target_frame++;
 
-            if (std::cmp_equal(battle->target_frame, game_limits::effectFrames))
+            if (std::cmp_equal(view.target_frame, game_limits::effectFrames))
             {
-                battle->target_frame = 0;
+                view.target_frame = 0;
 
-                if ((--battle->target_cycles) == 0)
+                if ((--view.target_cycles) == 0)
                 {
                     break;
                 }
             }
 
-            battle->target_delay += battle->target_marker.at(battle->target_frame).duration;
+            view.target_delay += view.target_marker.at(view.target_frame).duration;
         }
     }
 }
 
-void tickAreas(Battle * battle, int delta)
+void tickAreas(const Battle & battle, BattleView & view, int delta)
 {
-    if (battle->fields)
+    if (battle.fields)
     {
-        if (battle->field_delay == 0)
+        if (view.field_delay == 0)
         {
-            battle->field_delay = battle->field.front().duration;
+            view.field_delay = view.field.front().duration;
         }
         else
         {
-            battle->field_delay -= delta;
+            view.field_delay -= delta;
         }
 
-        while (battle->field_delay <= 0)
+        while (view.field_delay <= 0)
         {
-            battle->field_frame = 1 - battle->field_frame;
-            battle->field_delay += battle->field.at(battle->field_frame).duration;
+            view.field_frame = 1 - view.field_frame;
+            view.field_delay += view.field.at(view.field_frame).duration;
         }
     }
 
-    for (auto & a : battle->areas)
+    for (auto & a : view.areas)
     {
         if (a.delay == 0)
         {
@@ -265,27 +267,26 @@ void tickAreas(Battle * battle, int delta)
 
 void tickObjectives(Game * game, int delta)
 {
-    Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
     constexpr int unownedFrames = static_cast<int>(game_limits::objectiveFrames);
 
     for (unsigned i = 0; i < battleRegion(&game->session)->objective_count; i++)
     {
         const int action = game->session.objective_owner.at(i) + 1;
 
-        if (battle->objective_delay.at(i) == 0)
+        if (view.objective_delay.at(i) == 0)
         {
-            battle->objective_delay.at(i) = battle->objective.at(action).front().duration;
+            view.objective_delay.at(i) = view.objective.at(action).front().duration;
         }
         else
         {
-            battle->objective_delay.at(i) -= delta;
+            view.objective_delay.at(i) -= delta;
         }
 
-        while (battle->objective_delay.at(i) <= 0)
+        while (view.objective_delay.at(i) <= 0)
         {
-            battle->objective_frame.at(i) =
-                (battle->objective_frame.at(i) + 1) % ((action != 0) ? unownedFrames / 2 : unownedFrames);
-            battle->objective_delay.at(i) += battle->objective.at(action).at(battle->objective_frame.at(i)).duration;
+            view.objective_frame.at(i) = (view.objective_frame.at(i) + 1) % ((action != 0) ? unownedFrames / 2 : unownedFrames);
+            view.objective_delay.at(i) += view.objective.at(action).at(view.objective_frame.at(i)).duration;
         }
     }
 }
@@ -313,17 +314,18 @@ void tickReturnFlight(Unit & unit, int elapsed)
 
 void tickUnits(Game * game, int delta)
 {
-    Battle * battle = game->session.battle.get();
+    const Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
-    if (battle->zoom_changed)
+    if (view.zoom_changed)
     {
-        battle->projected_spans = game->session.zoom == 4;
-        battle->key_hover = 0;
-        battle->zoom_changed = false;
+        view.projected_spans = game->session.zoom == 4;
+        view.key_hover = 0;
+        view.zoom_changed = false;
     }
 
     game->session.painted = true;
-    battle->repaint = true;
+    view.repaint = true;
 
     if (((battle->pending == field_action::moving) || (battle->pending == field_action::withdraw) || battle->finishing_step) &&
         (delta > 0))
@@ -372,6 +374,7 @@ void tickUnits(Game * game, int delta)
 void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
 {
     Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
     const int delta = static_cast<int>((battle->speed + 1U) * static_cast<uint32_t>(elapsed)) / 2;
 
     const bool waiting = battle->delay > 0;
@@ -405,7 +408,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     battle->turn_pending = false;
-    battle->terrain_dirty |= std::exchange(battle->redraw_due, false);
+    view.terrain_dirty |= std::exchange(view.redraw_due, false);
 
     if ((battle->pose_time.front() != 0) || (battle->pose_time.at(1) != 0))
     {
@@ -428,8 +431,8 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     tickMarkers(game, delta);
-    tickTarget(game->session.battle.get(), delta);
-    tickAreas(game->session.battle.get(), delta);
+    tickTarget(*game->session.battleView, delta);
+    tickAreas(*game->session.battle, *game->session.battleView, delta);
     tickObjectives(game, delta);
     tickUnits(game, delta);
 }

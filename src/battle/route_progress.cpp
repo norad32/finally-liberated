@@ -5,6 +5,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -102,7 +103,7 @@ void finishDelayedStep(Game * game, Unit * unit)
 }
 
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
-void advanceSquadTurn(Battle & battle, Unit & unit, int elapsed)
+void advanceSquadTurn(const Battle & battle, BattleView & view, Unit & unit, int elapsed)
 {
     const auto & leader = unit.members.at(4);
     const int x = leader.x;
@@ -116,8 +117,8 @@ void advanceSquadTurn(Battle & battle, Unit & unit, int elapsed)
 
     if (battle.marker_time >= marker_state::markerDurationMs)
     {
-        battle.marker_dx += leader.x - x;
-        battle.marker_dy += leader.y - y;
+        view.marker_dx += leader.x - x;
+        view.marker_dy += leader.y - y;
     }
 }
 
@@ -213,7 +214,7 @@ void advanceRoutes(Game * game, int elapsed)
 
         if (r->inPlace)
         {
-            advanceSquadTurn(*session->battle, *unit, elapsed);
+            advanceSquadTurn(*session->battle, *session->battleView, *unit, elapsed);
             continue;
         }
 
@@ -405,19 +406,19 @@ void finishRoutePoll(Game * game)
 
         if (unit.route.finishing)
         {
-            session->battle->marker_dx = (unit.position.x - unit.route.next.x) * board::tilePixels;
-            session->battle->marker_dy = groundY(&session->map, unit.position) - groundY(&session->map, unit.route.next);
+            session->battleView->marker_dx = (unit.position.x - unit.route.next.x) * board::tilePixels;
+            session->battleView->marker_dy = groundY(&session->map, unit.position) - groundY(&session->map, unit.route.next);
         }
     }
 
     if (unit.route.inPlace)
     {
-        session->battle->projected_spans = false;
+        session->battleView->projected_spans = false;
         unit.route.inPlace = false;
     }
 
     unit.flight_delay = 0;
-    session->battle->refresh_hint = true;
+    session->battleView->refresh_hint = true;
     refreshSelection(session);
 }
 

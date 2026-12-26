@@ -111,7 +111,7 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
     }
 
     battle_view::focus(game, position);
-    session->battle->repaint = true;
+    session->battleView->repaint = true;
 }
 
 void drawSession(Game * game)
@@ -219,13 +219,14 @@ void resetHoverOutsidePanel(Game * game)
 {
     if (!panelHover(game))
     {
-        game->session.battle->key_hover = 0;
+        game->session.battleView->key_hover = 0;
     }
 }
 
 void idleHover(Game * game)
 {
     Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
     /* An idle hover can pick a disembarking squad during
        its walk, before the next host presentation. */
@@ -233,7 +234,7 @@ void idleHover(Game * game)
     {
         const Unit * f = &game->session.units.at(i);
 
-        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && battle->repaint)
+        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && view.repaint)
         {
             drawSprites(game);
             break;
@@ -251,10 +252,10 @@ void idleHover(Game * game)
     /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
     if (battle->route_preview && (battle->pending == 0))
     {
-        battle->route_preview = battle->refresh_hint = false;
+        battle->route_preview = view.refresh_hint = false;
     }
 
-    battle->combat_hover = false;
+    view.combat_hover = false;
 }
 
 void repeatScroll(Game & game)

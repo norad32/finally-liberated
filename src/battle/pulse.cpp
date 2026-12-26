@@ -541,7 +541,7 @@ void resolveVortex(Game & game, Pulse & field)
 
 void tickDrift(Game & game, Pulse & field, int elapsed)
 {
-    const auto & frames = game.session.battle->vortexArt.at(field.action);
+    const auto & frames = game.session.battleView->vortexArt.at(field.action);
     field.delay -= elapsed;
 
     while (field.delay <= 0)
@@ -560,7 +560,7 @@ void tickDrift(Game & game, Pulse & field, int elapsed)
 
 bool tickPulse(Game * game, Pulse * p, int elapsed)
 {
-    Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
     if (p->phase == PulsePhase::Detonate)
     {
@@ -573,7 +573,7 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
         return true;
     }
 
-    const auto & frames = p->vortex ? battle->vortexArt.at(p->action) : battle->pulse_art.at(p->action);
+    const auto & frames = p->vortex ? view.vortexArt.at(p->action) : view.pulse_art.at(p->action);
 
     if (p->delay == 0)
     {
@@ -754,7 +754,7 @@ void pollPulses(Game * game)
         p->phase = PulsePhase::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
            clears the delay but retains the next SET step. Vortex changes altitude. */
-        const auto & frames = battle->pulse_art.front();
+        const auto & frames = session->battleView->pulse_art.front();
         const int next = p->frame + 1;
         const bool resume = !p->vortex && (p->action == 0) && (p->delay != 0) && std::cmp_less(next, frames.size()) &&
                             (frames.at(next).count != 0);

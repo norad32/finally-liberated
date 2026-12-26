@@ -101,7 +101,7 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
             .height = mount.at(2),
         };
         shot.land(result);
-        flight::fly(&battle, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
+        flight::fly(session, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
     }
 
     // The shots start above the old cell even after a freestanding gun kicks back.
@@ -238,6 +238,6 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
             .first_beam = hit && (i == 0),
             .lift = hit && (i == beams - 1),
         };
-        flight::fly(&battle, &shot, angle, aim.x, aim.y, combat::longestSide(from, aim));
+        flight::fly(session, &shot, angle, aim.x, aim.y, combat::longestSide(from, aim));
     }
 }

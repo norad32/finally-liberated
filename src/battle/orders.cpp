@@ -25,8 +25,8 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
     const auto runs = attacker->route.runs;
     attacker->route = Route{.goal = attacker->position, .charging = true};
     attacker->route.runs = runs;
-    session->battle->panel_direction = board::heading(attacker->position.facing);
-    session->battle->charge_origin = attacker->position;
+    session->battleView->panel_direction = board::heading(attacker->position.facing);
+    session->battleView->charge_origin = attacker->position;
     attacker->position.facing = board::withHeading(board::charging, board::heading(attacker->position.facing));
     session->action_mode = 1;
     session->moveInFormation = false;
@@ -220,7 +220,7 @@ bool issueOrder(Game * game, int x, int y)
     const int direction = lead->route.turning ? lead->route.heading : board::heading(lead->position.facing);
     /* A pan can repaint the old channels before the new formation scatters and its animation
        clocks reset. */
-    memcpy(session->battle->pre_pan_frame.data(), lead->pose_frame.data(), sizeof lead->pose_frame);
+    memcpy(session->battleView->pre_pan_frame.data(), lead->pose_frame.data(), sizeof lead->pose_frame);
     bool failedSearch = false;
     lead->route.goal = Position{.x = x, .y = y, .facing = lead->position.facing};
 
@@ -267,9 +267,9 @@ bool issueOrder(Game * game, int x, int y)
 
     if (session->battle->pending != 0)
     {
-        session->battle->passengerPanelUnit = 0;
+        session->battleView->passengerPanelUnit = 0;
         battle_view::clearSelectionMarker(game);
-        session->battle->panel_direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction;
+        session->battleView->panel_direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction;
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */
@@ -278,7 +278,7 @@ bool issueOrder(Game * game, int x, int y)
             session->battle->turn_pending = true;
         }
 
-        session->battle->marker_dx = session->battle->marker_dy = session->battle->marker_dz = 0;
+        session->battleView->marker_dx = session->battleView->marker_dy = session->battleView->marker_dz = 0;
     }
 
     return session->battle->pending != 0;
@@ -305,20 +305,20 @@ bool adjustFlight(Session * session, Unit * unit, int change)
        aircraft's new anchor. */
     if (!unit->route.active && (session->battle->marker_time < order_rules::markerHoldMs))
     {
-        session->battle->marker_dy += change - (change > 0 ? 1 : -1);
+        session->battleView->marker_dy += change - (change > 0 ? 1 : -1);
     }
 
     /* Apply the parent's altitude change to every loaded channel, including the secondary
        marker arrows. */
     if (!unit->route.active)
     {
-        session->battle->marker_dz += change;
+        session->battleView->marker_dz += change;
     }
 
     unit->flight_delta = change;
     unit->flight_delay = 0;
     unit->altitude = goal;
-    session->battle->panel_direction = board::heading(unit->position.facing);
+    session->battleView->panel_direction = board::heading(unit->position.facing);
     session->battle->pending = field_action::moving;
     return true;
 }
@@ -353,15 +353,15 @@ void undoOrder(Game * game)
             int dx{};
             int dy{};
             memberOffset(unit, 4, &dx, &dy);
-            session->battle->marker_dx += dx - (unit->members.at(4).x - (old.x * board::tilePixels));
-            session->battle->marker_dy += dy - (unit->members.at(4).y - (old.y * board::tilePixels) -
-                                                ((binary::parity(old.x) == 0) ? board::elevationStep : 0));
+            session->battleView->marker_dx += dx - (unit->members.at(4).x - (old.x * board::tilePixels));
+            session->battleView->marker_dy += dy - (unit->members.at(4).y - (old.y * board::tilePixels) -
+                                                    ((binary::parity(old.x) == 0) ? board::elevationStep : 0));
         }
 
         unit->arrived = unit->reserved = unit->stripped = false;
         unit->pose_pending = true;
     }
 
-    session->battle->refresh_hint = true;
+    session->battleView->refresh_hint = true;
     refreshSelection(session);
 }

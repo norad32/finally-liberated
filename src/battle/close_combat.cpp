@@ -235,6 +235,6 @@ void advanceCloseCombat(Game * game, int elapsed)
     if ((battle->pose_time.front() == 0) && (battle->pose_time.at(1) == 0) && (battle->pending == field_action::fighting))
     {
         battle->pending = field_action::idle;
-        battle->refresh_hint = true;
+        session->battleView->refresh_hint = true;
     }
 }

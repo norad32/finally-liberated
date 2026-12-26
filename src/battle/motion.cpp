@@ -130,7 +130,7 @@ void map_input::turnSelected(Session & session, int direction)
     const int heading = board::heading(unitFrame(&unit));
     unit.position.facing = board::withHeading(unit.position.facing, direction);
     unit.route = Route{.heading = heading, .goal = unit.position, .turning = true, .inPlace = true};
-    session.battle->panel_direction = direction;
+    session.battleView->panel_direction = direction;
     session.battle->pending = field_action::moving;
 }
 
