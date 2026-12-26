@@ -89,6 +89,7 @@ add_game_tests(game_tests fl_game
     battle/deploy_test.cpp
     battle/firing_test.cpp
     battle/impact_test.cpp
+    battle/loop_test.cpp
     battle/morale_test.cpp
     battle/occupancy_test.cpp
     battle/orders_test.cpp

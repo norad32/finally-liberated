@@ -7,6 +7,7 @@
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <array>
+#include <bit>
 #include <cstdint>
 
 namespace
@@ -335,11 +336,53 @@ bool pollTimers(Game * game, uint32_t now, bool single)
     return timer != nullptr;
 }
 
+bool isBattleRunning(const Game & game)
+{
+    return game.session.battle && ((game.screen == Screen::Battle) || game.picker.owners) &&
+           game.session.battle->animation.isScheduled();
+}
+
+// After a long stutter, the battle continues later instead of rushing through the missed time.
+void limitBacklog(Battle & battle, uint32_t now)
+{
+    constexpr uint32_t maxBacklogMs = 250;
+    const uint32_t backlog = now - battle.animation.start();
+
+    if (backlog > maxBacklogMs)
+    {
+        const uint32_t dropped = backlog - maxBacklogMs;
+        battle.animation.postpone(dropped);
+        battle.phase.postpone(dropped);
+        battle.last_effect += dropped;
+    }
+}
+
 } // namespace
 
+/* A battle advances in equal steps. Shots that land in the same step resolve in a fixed order,
+   so with longer steps a stutter would change the result. */
 void pollGame(Game * game, uint32_t now)
 {
-    pollTimers(game, now, false);
+    if (!isBattleRunning(*game))
+    {
+        pollTimers(game, now, false);
+        return;
+    }
+
+    limitBacklog(*game->session.battle, now);
+
+    while (isBattleRunning(*game))
+    {
+        const Timer & animation = game->session.battle->animation;
+        const uint32_t next = animation.start() + static_cast<uint32_t>(animation.period());
+
+        if (std::bit_cast<int32_t>(now - next) < 0)
+        {
+            return;
+        }
+
+        pollTimers(game, next, false);
+    }
 }
 
 /* With the foreground clock gate held open, each callback advances time.

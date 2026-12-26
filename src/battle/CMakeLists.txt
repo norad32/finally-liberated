@@ -7,6 +7,7 @@ add_fl_library(fl_battle
     geometry.cpp
     deployment_zones.cpp
     sight.cpp
+    state_hash.cpp
     threat.cpp
     weapons.cpp
     flight.cpp

@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shield and armour hits are heard when a Pulsa Rokkit field throws a unit. ([#101](https://github.com/norad32/finally-liberated/issues/101))
 - The explosive Gutbuster reaches two tiles instead of one. ([#113](https://github.com/norad32/finally-liberated/issues/113))
 - The view follows every shot that a Dragster deflects. ([#114](https://github.com/norad32/finally-liberated/issues/114))
+- A stutter or an open window no longer changes the result of an attack. ([#117](https://github.com/norad32/finally-liberated/issues/117), original)
 
 ## [0.1.0] - 2026-12-25
 

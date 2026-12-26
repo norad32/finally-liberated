@@ -9,9 +9,9 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_StartRecoilWithoutSpen
     shooter->recoil = 0x20;
     shooter->recoil_time = 500;
     shooter->recoil_pending = true;
-    pollGame(game.get(), 100);
+    pollGame(game.get(), 10);
     CHECK(shooter->recoil_time == 500);
-    pollGame(game.get(), 200);
+    pollGame(game.get(), 20);
     CHECK(shooter->recoil_time < 500);
 }
 

@@ -1,0 +1,144 @@
+#include "fl/battle/state_hash.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/runtime.hpp"
+#include "fl/session.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <ranges>
+#include <span>
+#include <type_traits>
+#include <utility>
+
+namespace
+{
+
+// 64-bit FNV-1a over whole values. Structs have padding and pointers, so list their fields.
+class Hash
+{
+    uint64_t value_{0xcbf29ce484222325U};
+
+public:
+    template <typename... Values>
+    void add(const Values &... values)
+    {
+        (addOne(values), ...);
+    }
+
+    [[nodiscard]] uint64_t value() const { return value_; }
+
+private:
+    template <typename Value>
+    void addOne(const Value & value)
+    {
+        if constexpr (std::ranges::range<Value>)
+        {
+            for (const auto & item : value)
+            {
+                addOne(item);
+            }
+        }
+        else if constexpr (std::is_enum_v<Value>)
+        {
+            addOne(std::to_underlying(value));
+        }
+        else
+        {
+            static_assert(std::is_integral_v<Value>);
+            constexpr uint64_t prime = 0x100000001b3U;
+            value_ = (value_ ^ static_cast<uint64_t>(value)) * prime;
+        }
+    }
+};
+
+int keyOf(const Weapon * weapon)
+{
+    return weapon == nullptr ? 0 : weapon->key;
+}
+
+void addPosition(Hash & hash, Position position)
+{
+    hash.add(position.x, position.y, position.facing);
+}
+
+void addUnit(Hash & hash, const Unit & unit)
+{
+    hash.add(unit.id, unit.unitType->key, unit.side, unit.detachment, unit.flags, unit.altitude, unit.flight_floor);
+    addPosition(hash, unit.position);
+    hash.add(unit.movement, unit.uses, unit.snapFireShots, unit.engagements, unit.target);
+    hash.add(unit.disabled_slots, unit.marked_slots, unit.damaged_channels, unit.capacity, unit.shields_down, unit.damage);
+    hash.add(keyOf(unit.replacement), unit.quantity, unit.rolls, unit.covered, unit.digging, unit.detached, unit.unplaced);
+
+    for (const Weapon * weapon : unit.mounted)
+    {
+        hash.add(keyOf(weapon));
+    }
+
+    hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementBudget);
+    hash.add(unit.undo.valid, unit.route.active, unit.route.charging, unit.route.count);
+}
+
+void addArmy(Hash & hash, const Army & army)
+{
+    hash.add(army.points, army.detachmentFlags, army.vacancies, army.baseline, army.losses);
+}
+
+void addMap(Hash & hash, const Map & map)
+{
+    for (const Cell & cell : map.cells.view())
+    {
+        hash.add(cell.terrain, cell.feature, cell.crossings, cell.objective, cell.reserved, cell.sealed);
+    }
+
+    for (const Structure & structure : map.objects.view().first(static_cast<size_t>(map.structures)))
+    {
+        hash.add(structure.x, structure.y, structure.cost, structure.damage, structure.resistance);
+    }
+}
+
+void addShots(Hash & hash, const Battle & battle)
+{
+    for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shot_count)))
+    {
+        hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, shot.payload);
+        addPosition(hash, shot.cell);
+    }
+
+    for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulse_count)))
+    {
+        hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.phase);
+        addPosition(hash, pulse.center);
+    }
+}
+
+} // namespace
+
+uint64_t stateHash(const Session & session, const Random & rng)
+{
+    Hash hash;
+    hash.add(rng.counter, session.turn, session.round, session.review, session.action_mode, session.objective_owner);
+
+    for (const Army & army : std::span{session.armies}.first(static_cast<size_t>(session.army_count)))
+    {
+        addArmy(hash, army);
+    }
+
+    for (const Unit & unit : std::span{session.units}.first(static_cast<size_t>(session.count)))
+    {
+        addUnit(hash, unit);
+    }
+
+    addMap(hash, session.map);
+
+    if (session.battle)
+    {
+        hash.add(session.battle->pending);
+        addShots(hash, *session.battle);
+    }
+
+    return hash.value();
+}

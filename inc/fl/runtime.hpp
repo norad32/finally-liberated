@@ -24,6 +24,8 @@ class Timer
 public:
     [[nodiscard]] void * owner() const noexcept { return owner_; }
     [[nodiscard]] uint32_t start() const noexcept { return start_; }
+    [[nodiscard]] int32_t period() const noexcept { return period_; }
+    [[nodiscard]] bool isScheduled() const noexcept { return queue_ != nullptr; }
     Timer() = default;
     Timer(const Timer &) = delete;
     Timer & operator=(const Timer &) = delete;
@@ -31,6 +33,7 @@ public:
     Timer & operator=(Timer && other) noexcept;
     ~Timer() { cancel(); }
     void cancel() noexcept;
+    void postpone(uint32_t ms) noexcept { start_ += ms; }
 };
 
 class TimerQueue

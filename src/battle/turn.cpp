@@ -463,7 +463,7 @@ void handOverRound(Game * game, bool withdrawing)
     if (combat_effects::armFields(*b, session->turn, game->shared_turn != 0) != 0)
     {
         b->pending = field_action::turnEffects;
-        b->last_effect = game->now - turn_rules::effectOffsetMs;
+        b->last_effect = b->animation.start() - turn_rules::effectOffsetMs;
         b->withdraw_after_effects = withdrawing;
     }
 
