@@ -47,6 +47,15 @@ struct MotionSteps
     int count{};
 };
 
+struct CrashStep
+{
+    int ms{};
+    int dy{};
+    int depth{};
+    int shadowDy{};
+    int shadowDepth{};
+};
+
 struct UnitTiming
 {
     static constexpr size_t actionFrames = 8;
@@ -58,8 +67,9 @@ struct UnitTiming
     std::array<Directions, 2> closeCombat{}; // The second one is for units in cover.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
-    std::array<Motion, 3> drive{};                                             // Level, uphill and downhill
-    std::array<std::array<MotionStep, record_size::directions>, 2> altitude{}; // Up and down
+    std::array<Motion, 3> drive{};                                                    // Level, uphill and downhill
+    std::array<std::array<MotionStep, record_size::directions>, 2> altitude{};        // Up and down
+    std::array<std::array<CrashStep, actionFrames>, record_size::directions> crash{}; // One round per altitude level.
     std::array<MotionStep, idleBanks * actionFrames> idle{};
     std::array<int, idleBanks> idleStart{};
     std::array<int, idleBanks> idleCount{};
@@ -95,4 +105,8 @@ struct BattleTiming
 {
     std::array<MissileTiming, missile_art::missileSheets> missiles{};
     std::list<UnitTiming> units;
+    static constexpr size_t fieldFrames = 24;
+    static constexpr size_t fieldSheets = 6;
+    std::array<FrameTimes<fieldFrames>, fieldSheets> pulse{};
+    std::array<FrameTimes<fieldFrames>, 3> vortex{};
 };

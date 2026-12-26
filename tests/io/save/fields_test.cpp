@@ -47,7 +47,7 @@ struct FieldLoad
         game->catalog.weapon_count = 1;
         auto & session = game->session;
         session.battle = std::make_unique<Battle>();
-        session.battleView->vortexArt.front().front().count = 1;
+        session.battle->timing.vortex.front().count = 1;
         session.map.width = 8;
         session.map.height = 8;
         session.map.cells.allocate(64);
@@ -107,7 +107,7 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     std::array<Weapon, 2> weapons{Weapon{.key = 1052}, vortex};
     game->catalog.weapons = weapons.data();
     game->catalog.weapon_count = weapons.size();
-    game->session.battleView->pulse_art.front().front().count = 1;
+    game->session.battle->timing.pulse.front().count = 1;
     const auto original = std::make_unique<Battle>();
     original->pulse_count = 2;
     auto & field = original->pulses.front();

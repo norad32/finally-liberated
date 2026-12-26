@@ -22,10 +22,7 @@ struct Fields : test_support::Skirmish
     {
         foe.flags = unit_type_flag::launcher;
 
-        for (auto & frames : session->battleView->pulse_art)
-        {
-            frames.front() = Pose{.count = 1, .duration = frameMs};
-        }
+        battle->timing.pulse.fill({.ms = {frameMs}, .count = 1});
 
         for (Cell & cell : session->map.cells.view())
         {

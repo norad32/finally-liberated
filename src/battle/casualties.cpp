@@ -4,6 +4,7 @@
 #include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -131,7 +132,7 @@ void combat_effects::beginCrash(Game & game, Unit & unit, Fallen & item)
     item.crashDepth = unit.altitude;
     item.y -= unit.altitude - unit.flight_delta;
     item.shadowY = item.y + unit.altitude + 3;
-    item.crashSteps = (unit.altitude / board::elevationStep) * static_cast<int>(unit.art->crash->aircraft.front().size());
+    item.crashSteps = (unit.altitude / board::elevationStep) * static_cast<int>(UnitTiming::actionFrames);
     item.shadowDepth = shadowDepth;
     item.crashFrame = 0;
     item.falling_ms = 0;
@@ -374,10 +375,7 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
     auto & battle = *session.battle;
     const int index = item.crashingUnit - 1;
     const auto & unit = session.units.at(index);
-    const auto & art = *unit.art->crash;
-    const auto direction = board::heading(item.frame);
-    const auto & frames = art.aircraft.at(direction);
-    const auto & shadows = art.shadow.at(direction);
+    const auto & steps = unit.timing->crash.at(board::heading(item.frame));
 
     if (item.falling_ms != 0)
     {
@@ -398,14 +396,12 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
             return true;
         }
 
-        const auto frame = static_cast<size_t>(item.crashFrame) % frames.size();
-        const auto & pose = frames.at(frame);
-        const auto & step = pose.layers.front().ordinary;
+        const CrashStep & step = steps.at(static_cast<size_t>(item.crashFrame) % steps.size());
         item.y += step.dy;
-        item.crashDepth += step.z;
-        item.shadowY += step.dy + shadows.at(frame).layers.front().ordinary.dy;
-        item.shadowDepth += step.z + shadows.at(frame).layers.front().ordinary.z;
-        item.falling_ms += pose.duration;
+        item.crashDepth += step.depth;
+        item.shadowY += step.dy + step.shadowDy;
+        item.shadowDepth += step.depth + step.shadowDepth;
+        item.falling_ms += step.ms;
         item.crashFrame++;
     }
 

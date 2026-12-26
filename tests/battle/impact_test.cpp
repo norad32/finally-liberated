@@ -109,13 +109,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_DestroyTitan_If_HullIsSpent"
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_CrashAircraft_If_Destroyed", "[battle][impact]")
 {
-    art->crash = std::make_unique<CrashArt>();
-
-    for (auto & poses : art->crash->aircraft)
-    {
-        std::ranges::fill(poses, Pose{.duration = 10});
-    }
-
+    std::ranges::for_each(timing->crash, [](auto & steps) { steps.fill({.ms = 10}); });
     target->flags |= unit_flag::aircraft;
     target->altitude = 64;
     hit();

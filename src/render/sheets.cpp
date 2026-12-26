@@ -736,6 +736,19 @@ bool loadFieldArt(Game * game, const Asset & set, bool & ok, const Unit * unit)
     return false;
 }
 
+template <size_t Frames>
+FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
+{
+    FrameTimes<Frames> times;
+
+    while (std::cmp_less(times.count, Frames) && (poses.at(times.count).count != 0))
+    {
+        times.ms.at(times.count) = poses.at(times.count).duration;
+        times.count++;
+    }
+
+    return times;
+}
 bool loadVortexArt(Game * game, const Asset & set)
 {
     constexpr int vortexPage = 984;
@@ -758,6 +771,8 @@ bool loadVortexArt(Game * game, const Asset & set)
             }
         }
     }
+
+    std::ranges::transform(art, game->session.battle->timing.vortex.begin(), frameTimes<game_limits::pulseFrames>);
     return true;
 }
 
@@ -788,13 +803,9 @@ void loadPulseArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
 
         for (int k = 0; ok && (k < sprite_art::pulseSheets); k++)
         {
-            for (int n = 0; (n < sprite_art::pulseFrames) && (view.pulse_art.at(k).at(n).count != 0); n++)
-            {
-                if (view.pulse_art.at(k).at(n).duration <= 0)
-                {
-                    ok = false;
-                }
-            }
+            auto & times = game->session.battle->timing.pulse.at(k);
+            times = frameTimes(view.pulse_art.at(k));
+            ok = std::ranges::all_of(std::span{times.ms}.first(times.count), [](int ms) { return ms > 0; });
         }
     }
 }
@@ -811,20 +822,6 @@ void loadBeamArt(Game * game, const Asset & set, bool & ok)
             ok = false;
         }
     }
-}
-
-template <size_t Frames>
-FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
-{
-    FrameTimes<Frames> times;
-
-    while (std::cmp_less(times.count, Frames) && (poses.at(times.count).count != 0))
-    {
-        times.ms.at(times.count) = poses.at(times.count).duration;
-        times.count++;
-    }
-
-    return times;
 }
 
 UnitTiming::Directions directionTimes(const UnitArt::Directions & directions)
@@ -854,6 +851,13 @@ UnitTiming::Motion motionOf(const UnitArt::Directions & directions)
     return motion;
 }
 
+CrashStep crashStep(const Pose & aircraft, const Pose & shadow)
+{
+    const ChannelStep & step = aircraft.layers.front().ordinary;
+    const ChannelStep & offset = shadow.layers.front().ordinary;
+    return {.ms = aircraft.duration, .dy = step.dy, .depth = step.z, .shadowDy = offset.dy, .shadowDepth = offset.z};
+}
+
 UnitTiming unitTiming(const UnitArt & art)
 {
     UnitTiming times{.unitType = art.unitType, .walk = motionOf(art.walk), .idleStart = art.start, .idleCount = art.frames};
@@ -866,6 +870,11 @@ UnitTiming unitTiming(const UnitArt & art)
     for (size_t down = 0; down < art.flight.size(); down++)
     {
         std::ranges::transform(art.flight.at(down), times.altitude.at(down).begin(), motionStep);
+    }
+
+    for (size_t d = 0; art.crash && (d < art.crash->aircraft.size()); d++)
+    {
+        std::ranges::transform(art.crash->aircraft.at(d), art.crash->shadow.at(d), times.crash.at(d).begin(), crashStep);
     }
 
     return times;

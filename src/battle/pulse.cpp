@@ -1,5 +1,6 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -541,7 +542,7 @@ void resolveVortex(Game & game, Pulse & field)
 
 void tickDrift(Game & game, Pulse & field, int elapsed)
 {
-    const auto & frames = game.session.battleView->vortexArt.at(field.action);
+    const auto & times = game.session.battle->timing.vortex.at(field.action);
     field.delay -= elapsed;
 
     while (field.delay <= 0)
@@ -554,13 +555,13 @@ void tickDrift(Game & game, Pulse & field, int elapsed)
 
         constexpr int driftFrames = 10;
         field.frame = field.drift.frame++ % driftFrames;
-        field.delay += frames.at(field.frame).duration;
+        field.delay += times.ms.at(field.frame);
     }
 }
 
 bool tickPulse(Game * game, Pulse * p, int elapsed)
 {
-    BattleView & view = *game->session.battleView;
+    const BattleTiming & timing = game->session.battle->timing;
 
     if (p->phase == PulsePhase::Detonate)
     {
@@ -573,11 +574,11 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
         return true;
     }
 
-    const auto & frames = p->vortex ? view.vortexArt.at(p->action) : view.pulse_art.at(p->action);
+    const auto & times = p->vortex ? timing.vortex.at(p->action) : timing.pulse.at(p->action);
 
     if (p->delay == 0)
     {
-        p->delay = frames.at(p->frame).duration;
+        p->delay = times.ms.at(p->frame);
     }
     else
     {
@@ -588,9 +589,9 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
     {
         p->frame++;
 
-        if (std::cmp_less(p->frame, frames.size()) && (frames.at(p->frame).count != 0))
+        if (p->frame < times.count)
         {
-            p->delay += frames.at(p->frame).duration;
+            p->delay += times.ms.at(p->frame);
             continue;
         }
 
@@ -599,7 +600,7 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
         /* Only the initial transition to continuous playback resets the step clock. */
         if ((p->phase == PulsePhase::Dormant) || (p->phase == PulsePhase::Armed))
         {
-            p->delay += frames.front().duration;
+            p->delay += times.ms.front();
             continue;
         }
 
@@ -635,7 +636,7 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
         else
         {
             p->phase = PulsePhase::Dormant;
-            p->delay = frames.front().duration;
+            p->delay = times.ms.front();
         }
 
         break;
@@ -754,10 +755,8 @@ void pollPulses(Game * game)
         p->phase = PulsePhase::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
            clears the delay but retains the next SET step. Vortex changes altitude. */
-        const auto & frames = session->battleView->pulse_art.front();
         const int next = p->frame + 1;
-        const bool resume = !p->vortex && (p->action == 0) && (p->delay != 0) && std::cmp_less(next, frames.size()) &&
-                            (frames.at(next).count != 0);
+        const bool resume = !p->vortex && (p->action == 0) && (p->delay != 0) && (next < battle->timing.pulse.front().count);
         p->frame = resume ? next : 0;
         p->delay = 0;
         p->action = static_cast<int>(p->vortex);

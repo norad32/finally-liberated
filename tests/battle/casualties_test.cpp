@@ -1,4 +1,5 @@
 #include "fl/battle/effects.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -94,14 +95,10 @@ namespace
 
 struct Crash : test_support::BattleFeedback
 {
-    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    UnitTiming timing;
     Fallen aircraft{.falling_ms = 20, .crashingUnit = 1};
 
-    Crash()
-    {
-        art->crash = std::make_unique<CrashArt>();
-        game->session.units.front().art = art.get();
-    }
+    Crash() { game->session.units.front().timing = &timing; }
 };
 
 } // namespace
