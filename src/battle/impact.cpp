@@ -90,7 +90,7 @@ bool combat::dropVictim(Game & game, Projectile * projectile, int elapsed)
 
     if (squad)
     {
-        scatterSquadMembers(unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game.session, *unit, CosmeticRandom{game.rng});
         // The lookup expects a tile, but gets pixels.
         const Point point = combat::tilePoint(session.map, unit->position);
 

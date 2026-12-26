@@ -390,7 +390,7 @@ bool refreshRound(Game * game)
         {
             f->digging = false;
             f->covered = true;
-            scatterSquadMembers(f, CosmeticRandom{game->rng});
+            scatterSquadMembers(game->session, *f, CosmeticRandom{game->rng});
         }
 
         refreshAllowance(f, session->round, Dice{game->rng});

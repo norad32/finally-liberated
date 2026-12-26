@@ -400,7 +400,7 @@ Unit * launchAircraft(Game * game)
                 unit->position = position;
                 unit->route = Route{.goal = position};
                 unit->recall_frame = 0;
-                unit->returning = {};
+                session->viewOf(*unit).returning = {};
                 unit->altitude = board::cruiseAltitude;
                 scanVisibility(session, unit);
                 return unit;
@@ -435,7 +435,7 @@ void recall(Session * session)
         const int x = unit->position.x * board::tilePixels;
         const int edge = board::heading(unit->recall_frame) == board::west ? 0 : eastEdge;
         const int distance = abs(x - edge);
-        unit->returning = {
+        session->viewOf(*unit).returning = {
             .x = x,
             .ground = groundY(&session->map, unit->position),
             .distance = distance,
@@ -657,7 +657,7 @@ void rankMove(Game * game, Unit * unit)
         (unit->movement >= unit->unitType->speed) && coverAllowed(&session->map, best.x, best.y))
     {
         unit->digging = true;
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
         unit->movement = 0;
         session->action_mode = 1;
     }

@@ -553,13 +553,13 @@ void move(Game * game, int x, int y, int dir)
     {
         if (headings.at(i) != dir)
         {
-            scatterSquadMembers(&units.subspan(i).front(), CosmeticRandom{game->rng});
+            scatterSquadMembers(game->session, units.subspan(i).front(), CosmeticRandom{game->rng});
         }
     }
 
-    for (Unit & unit : units)
+    for (const Unit & unit : units)
     {
-        scatterSquadMembers(&unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, unit, CosmeticRandom{game->rng});
     }
 }
 
@@ -644,7 +644,7 @@ void toggleCover(Game & game)
         }
 
         unit.covered = !clear;
-        scatterSquadMembers(&unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game.session, unit, CosmeticRandom{game.rng});
     }
 }
 
@@ -749,7 +749,7 @@ void command(Game * g, int id)
 
         if (!session->moveInFormation)
         {
-            scatterSquadMembers(&session->units.at(session->selected), CosmeticRandom{g->rng});
+            scatterSquadMembers(g->session, session->units.at(session->selected), CosmeticRandom{g->rng});
         }
 
         move(g, pos.x, pos.y, session->direction);

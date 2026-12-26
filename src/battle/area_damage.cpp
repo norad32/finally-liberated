@@ -390,7 +390,7 @@ void landPush(Game * game, Unit * unit, const Push * push)
 
     if ((unit->flags & unit_flag::squad) != 0U)
     {
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
 
         if (!final && (binary::parity(push->impactRoll) == 0))
         {

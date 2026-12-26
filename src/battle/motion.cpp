@@ -2,6 +2,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -110,7 +111,7 @@ void captureSquadPositions(const Session & session, Unit & unit)
     {
         int offsetX{};
         int offsetY{};
-        memberOffset(&unit, i, &offsetX, &offsetY);
+        memberOffset(unit, session.viewOf(unit), i, &offsetX, &offsetY);
         unit.members.at(i) = Member{.x = x + offsetX, .y = y + offsetY};
     }
 }
@@ -136,7 +137,7 @@ void map_input::turnSelected(Session & session, int direction)
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets a fresh scatter. */
-void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool second, int bank)
+void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank)
 {
     unit->covered = false;
     const Position position = unit->position;
@@ -185,7 +186,7 @@ void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool
 
     unit->position.facing = q.facing;
     unit->arrived = false;
-    scatterSquadMembers(unit, random);
+    scatterSquadMembers(*session, *unit, random);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
@@ -200,7 +201,7 @@ void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool
 
         if (!centered)
         {
-            memberOffset(unit, i, &dx, &dy);
+            memberOffset(*unit, session->viewOf(*unit), i, &dx, &dy);
         }
 
         member->goal_x = x + dx;
@@ -283,7 +284,7 @@ namespace
 
 /* A new run consumes its first SET frame immediately. Re-entering the callback does not
    charge the same elapsed time twice. */
-void advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, Member * member)
+void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, const UnitArt * art, Member * member)
 {
     if ((member->x == member->end_x) && (member->y == member->end_y))
     {
@@ -321,10 +322,10 @@ void advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, M
                 member->y += idle->layers.front().dy;
             }
 
-            unit->next_pose.at(i) = (frame < art->frames.at(dir)) && (frame == 1);
+            unitView.next_pose.at(i) = (frame < art->frames.at(dir)) && (frame == 1);
             /* Check the action length after consuming this step, even if the step belongs to the next
                contiguous action. */
-            unit->pose_frame.at(i) = frame;
+            unitView.pose_frame.at(i) = frame;
         }
 
         return;
@@ -339,7 +340,7 @@ void advanceWalkingMember(Unit * unit, int i, bool ready, const UnitArt * art, M
     member->delay += step->duration + unit->rolls.at(i);
 }
 
-void advanceMember(Unit * unit, int i, int elapsed, bool ready)
+void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool ready)
 {
     const UnitArt * art = memberArt(unit->art, i);
     Member * member = &unit->members.at(i);
@@ -351,21 +352,21 @@ void advanceMember(Unit * unit, int i, int elapsed, bool ready)
 
     while (member->walking && (member->delay <= 0))
     {
-        advanceWalkingMember(unit, i, ready, art, member);
+        advanceWalkingMember(unit, unitView, i, ready, art, member);
     }
 }
 
-void advancePollPose(Unit * unit)
+void advancePollPose(const Unit * unit, UnitView & unitView)
 {
     const int dir = board::heading(unit->position.facing);
-    const int next = unit->pose_frame.at(4) + 1;
-    unit->pose_frame.at(4) = next < unit->art->frames.at(dir) ? next : 0;
-    unit->next_pose.at(4) = false;
+    const int next = unitView.pose_frame.at(4) + 1;
+    unitView.pose_frame.at(4) = next < unit->art->frames.at(dir) ? next : 0;
+    unitView.next_pose.at(4) = false;
 }
 
 } // namespace
 
-bool walkTick(Unit * unit, int elapsed)
+bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
 {
     bool ready = true;
     bool idle = true;
@@ -380,7 +381,7 @@ bool walkTick(Unit * unit, int elapsed)
         }
 
         const Member * member = &unit->members.at(i);
-        advanceMember(unit, i, elapsed, false);
+        advanceMember(unit, unitView, i, elapsed, false);
 
         if (!member->walking)
         {
@@ -409,7 +410,7 @@ bool walkTick(Unit * unit, int elapsed)
 
             if (leader->wait <= 0)
             {
-                advancePollPose(unit);
+                advancePollPose(unit, unitView);
                 leader->wait = -elapsed;
             }
 
@@ -421,7 +422,7 @@ bool walkTick(Unit * unit, int elapsed)
             leader->wait = board::stepDelayMs;
             /* Each timed poll installs another idle step at the same
                anchor, retaining the next index until the children stop. */
-            advancePollPose(unit);
+            advancePollPose(unit, unitView);
             return false;
         }
 
@@ -437,7 +438,7 @@ bool walkTick(Unit * unit, int elapsed)
         }
     }
 
-    advanceMember(unit, 4, elapsed, ready);
+    advanceMember(unit, unitView, 4, elapsed, ready);
 
     if (leader->walking)
     {
@@ -455,7 +456,7 @@ bool walkTick(Unit * unit, int elapsed)
        index before wrapping. */
     if (unit->second_half != 0)
     {
-        advancePollPose(unit);
+        advancePollPose(unit, unitView);
     }
 
     return false;

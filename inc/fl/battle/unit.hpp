@@ -156,8 +156,6 @@ struct Unit
     int target{};
     int recoil{};
     int recoil_time{};
-    int displayed_recoil{};
-    int displayed_time{};
     Route route{};
     Undo undo{};
     UnitId id{};
@@ -177,10 +175,6 @@ struct Unit
     int transfer_dy{};
     bool embarked_pose{};
     std::array<uint8_t, game_limits::squadMembers> rolls{};
-    std::array<int, game_limits::squadMembers> fallen{}; /* one-based battle-list index for each reused child sprite */
-    std::array<bool, game_limits::squadMembers> next_pose{};
-    std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
-    std::array<std::array<int8_t, 2>, game_limits::squadMembers> displayed_scatter{};
     std::array<Member, game_limits::squadMembers> members{};
     bool arrived{};
     bool reserved{};
@@ -188,27 +182,10 @@ struct Unit
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool covered{};
-    bool child_cover{};
-    bool pose_pending{};
     bool recoil_pending{};
     /* Parked strike craft share bit 0x200000 with casualties, but
        still belong to the detachment and take part in turn refresh. */
     bool unmarked_turn{};
     bool detached{};
     int recall_frame{};
-    // The sortie is already parked for orders and saves while its SET
-    // continues travelling to the edge of the battlefield.
-    struct ReturnFlight
-    {
-        int x{};
-        int ground{};
-        int distance{};
-        int remaining{};
-        int delay{};
-        int frame{};
-    } returning;
-    int motion_level{};
-    unsigned motion_token{};
-    std::array<int, game_limits::squadMembers> pose_frame{};
-    std::array<int, game_limits::squadMembers> pose_delay{};
 };

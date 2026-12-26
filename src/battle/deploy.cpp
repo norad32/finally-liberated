@@ -335,7 +335,7 @@ int placementRank(const Session & session, int points, int x, int y)
     return static_cast<int>(session.zones.entries.front().contains(x, y));
 }
 
-bool placeUnit(const Session * session, Unit * unit, Placement & placement)
+bool placeUnit(Session * session, Unit * unit, Placement & placement)
 {
     const auto scores = placement.scores;
     int best = -1;
@@ -385,7 +385,7 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
 
     if (placement.rng != nullptr)
     {
-        scatterSquadMembers(unit, CosmeticRandom{*placement.rng});
+        scatterSquadMembers(*session, *unit, CosmeticRandom{*placement.rng});
     }
 
     const bool rollsMovement = placement.ready && (placement.rng != nullptr);

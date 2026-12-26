@@ -7,6 +7,7 @@
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
+#include "fl/ui/unit_view.hpp"
 #include "render/actions.hpp"
 #include "render/sheets.hpp"
 #include <algorithm>
@@ -51,26 +52,27 @@ constexpr int overlayDepth = 6;
 
 } // namespace sprite_art
 
-void scatterSquadMembers(Unit * unit, CosmeticRandom random)
+void scatterSquadMembers(Session & session, const Unit & unit, CosmeticRandom random)
 {
-    unit->child_cover = unit->covered;
-    memset(unit->next_pose.data(), 0, sizeof unit->next_pose);
-    memset(unit->pose_frame.data(), 0, sizeof unit->pose_frame);
-    memset(unit->pose_delay.data(), 0, sizeof unit->pose_delay);
+    UnitView & unitView = session.viewOf(unit);
+    unitView.child_cover = unit.covered;
+    memset(unitView.next_pose.data(), 0, sizeof unitView.next_pose);
+    memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
+    memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
 
-    if ((unit->flags & unit_flag::squad) == 0U)
+    if ((unit.flags & unit_flag::squad) == 0U)
     {
         return;
     }
 
-    const int d = binary::masked(unit->position.facing, 3U);
+    const int d = binary::masked(unit.position.facing, 3U);
     const int w = (d != 0) ? 2 : 1;
     const int h = static_cast<int>(d != 2) + static_cast<int>(d == 0);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        unit->scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
-        unit->scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
+        unitView.scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
+        unitView.scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
     }
 }
 
@@ -624,7 +626,7 @@ void marker(Game * game, Position position, const Unit * unit, int frame, int al
 
 } // namespace
 
-void memberOffset(const Unit * unit, int k, int * x, int * y)
+void memberOffset(const Unit & unit, const UnitView & unitView, int k, int * x, int * y)
 {
     static constexpr std::array<std::array<int, 5>, 8> dx = {
         {
@@ -650,11 +652,11 @@ void memberOffset(const Unit * unit, int k, int * x, int * y)
             {4, 0, 5, 0, -4},
         },
     };
-    const int facing = unit->route.inPlace && unit->route.turning ? unit->route.heading : unit->position.facing;
-    const int dir = board::heading((unit->transfer_action != 0) ? unit->transfer_action : facing);
+    const int facing = unit.route.inPlace && unit.route.turning ? unit.route.heading : unit.position.facing;
+    const int dir = board::heading((unit.transfer_action != 0) ? unit.transfer_action : facing);
     const int j = (k + 1) % 5;
-    *x = dx.at(dir).at(j) + unit->scatter.at(k).front();
-    *y = dy.at(dir).at(j) + unit->scatter.at(k).at(1);
+    *x = dx.at(dir).at(j) + unitView.scatter.at(k).front();
+    *y = dy.at(dir).at(j) + unitView.scatter.at(k).at(1);
 }
 
 namespace
@@ -762,7 +764,7 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
     const Unit unit = {.position = {.facing = 3}};
     int ax{};
     int ay{};
-    memberOffset(&unit, 3, &ax, &ay);
+    memberOffset(unit, {}, 3, &ax, &ay);
 
     for (int i = -1; i < children; i++)
     {
@@ -771,7 +773,7 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
 
         if (i >= 0)
         {
-            memberOffset(&unit, (i + 4) % board::squadMembers, &dx, &dy);
+            memberOffset(unit, {}, (i + 4) % board::squadMembers, &dx, &dy);
         }
 
         const Pose * pose =
@@ -1324,6 +1326,7 @@ void drawSquadMarker(Game * game,
 
 void selectAutomaticPose(const Battle * battle,
                          const Unit * unit,
+                         const UnitView & unitView,
                          int dir,
                          int k,
                          const UnitArt * art,
@@ -1333,24 +1336,24 @@ void selectAutomaticPose(const Battle * battle,
     if (battle == nullptr)
     {
         const auto & sequence = unit->sheet->sequence(k, dir, unit->covered);
-        pose = &sequence.at(unit->pose_frame.at(k));
+        pose = &sequence.at(unitView.pose_frame.at(k));
     }
     else if (automatic)
     {
-        pose = unit->digging ? &art->dig.at(unit->pose_frame.at(k)) : &art->still.at(dir);
+        pose = unit->digging ? &art->dig.at(unitView.pose_frame.at(k)) : &art->still.at(dir);
     }
     else
     {
         const auto & idle = unit->sheet->leader.idle.at(dir);
-        pose = unit->next_pose.at(k) && (idle.at(1).count != 0) ? &idle.at(1) : &idle.front();
+        pose = unitView.next_pose.at(k) && (idle.at(1).count != 0) ? &idle.at(1) : &idle.front();
     }
 }
 
-void selectRecoilPose(const Unit * unit, int dir, const UnitArt * art, const Pose *& pose)
+void selectRecoilPose(const Unit * unit, const UnitView & unitView, int dir, const UnitArt * art, const Pose *& pose)
 {
-    const int bank = unit->displayed_recoil == 0x80 ? 2 : static_cast<int>(unit->displayed_recoil == 0x40);
+    const int bank = unitView.displayed_recoil == 0x80 ? 2 : static_cast<int>(unitView.displayed_recoil == 0x40);
     const auto & frames = recoilPoses(*unit, *art, bank).at(dir);
-    int left = unit->displayed_time;
+    int left = unitView.displayed_time;
 
     for (int frame = sprite_art::lastDriveFrame; frame >= 0; frame--)
     {
@@ -1369,15 +1372,21 @@ void selectRecoilPose(const Unit * unit, int dir, const UnitArt * art, const Pos
     }
 }
 
-void selectMemberPose(const Unit * unit, int dir, int n, int k, const UnitArt * art, const Pose *& pose)
+void selectMemberPose(const Unit * unit,
+                      const UnitView & unitView,
+                      int dir,
+                      int n,
+                      int k,
+                      const UnitArt * art,
+                      const Pose *& pose)
 {
-    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unit->displayed_recoil == 0) &&
-        (k == 4 ? unit->covered : unit->child_cover))
+    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unitView.displayed_recoil == 0) &&
+        (k == 4 ? unit->covered : unitView.child_cover))
     {
-        pose = &art->cover.at(dir).at(unit->pose_frame.at(k) % art->cover_frames.at(dir));
+        pose = &art->cover.at(dir).at(unitView.pose_frame.at(k) % art->cover_frames.at(dir));
     }
 
-    if ((art != nullptr) && (binary::masked(unit->displayed_recoil, sprite_art::closeCombatBit) != 0))
+    if ((art != nullptr) && (binary::masked(unitView.displayed_recoil, sprite_art::closeCombatBit) != 0))
     {
         const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->covered)).at(dir);
         int cycle = 0;
@@ -1387,9 +1396,9 @@ void selectMemberPose(const Unit * unit, int dir, int n, int k, const UnitArt * 
             cycle += poses.at(h).duration + unit->rolls.at(k);
         }
 
-        if ((cycle != 0) && ((k == 4) || (unit->displayed_time > cycle)))
+        if ((cycle != 0) && ((k == 4) || (unitView.displayed_time > cycle)))
         {
-            int left = (unit->displayed_time - 1) % cycle;
+            int left = (unitView.displayed_time - 1) % cycle;
 
             for (int h = sprite_art::lastDriveFrame; h >= 0; h--)
             {
@@ -1542,6 +1551,7 @@ void positionWalker(const Game * game, const MobileView & mobile, MemberView & v
     const Session * session = &game->session;
     const Battle * battle = session->battle.get();
     const auto * const unit = mobile.unit;
+    const UnitView & unitView = session->viewOf(*unit);
     const auto i = mobile.i;
     const auto dir = mobile.dir;
     const auto k = view.k;
@@ -1566,12 +1576,12 @@ void positionWalker(const Game * game, const MobileView & mobile, MemberView & v
         px -= pose->layers.front().dx;
         py -= pose->layers.front().dy;
     }
-    else if (unit->arrived && !unit->route.active && (unit->pose_delay.at(k) > 0))
+    else if (unit->arrived && !unit->route.active && (unitView.pose_delay.at(k) > 0))
     {
         const int heading = board::heading(member->action);
-        pose = &art->idle.at(art->start.at(heading) + unit->pose_frame.at(k));
+        pose = &art->idle.at(art->start.at(heading) + unitView.pose_frame.at(k));
     }
-    else if (!unit->next_pose.at(k) && !automatic)
+    else if (!unitView.next_pose.at(k) && !automatic)
     {
         pose = unit->sheet->leader.idle.at(board::heading(member->action)).data();
     }
@@ -1582,6 +1592,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     const Session * session = &game->session;
     const Battle * battle = session->battle.get();
     const auto * const unit = mobile.unit;
+    const UnitView & unitView = session->viewOf(*unit);
     const auto n = mobile.n;
     const auto dir = mobile.dir;
     const auto k = view.k;
@@ -1592,12 +1603,12 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
 
     const bool automatic = unit->side != firstHuman(*session);
 
-    selectAutomaticPose(battle, unit, dir, k, art, pose, automatic);
+    selectAutomaticPose(battle, unit, unitView, dir, k, art, pose, automatic);
 
     if ((battle != nullptr) && automatic && ((n > 1) || ((unit->flags & unit_flag::titan) != 0U)) && !unit->digging &&
         !unit->arrived && !unit->route.active)
     {
-        pose = &art->idle.at(art->start.at(dir) + unit->pose_frame.at(k));
+        pose = &art->idle.at(art->start.at(dir) + unitView.pose_frame.at(k));
     }
 
     if ((n > 1) && (unit->arrived || unit->route.active || (unit->transfer_action != 0)))
@@ -1612,24 +1623,24 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
         px = m->x - (session->left * board::tilePixels) - pose->layers.front().dx;
         py = m->y - (session->top * board::tilePixels) - pose->layers.front().dy;
     }
-    else if ((unit->displayed_recoil != 0) && (binary::masked(unit->displayed_recoil, sprite_art::closeCombatBit) == 0))
+    else if ((unitView.displayed_recoil != 0) && (binary::masked(unitView.displayed_recoil, sprite_art::closeCombatBit) == 0))
     {
-        selectRecoilPose(unit, dir, art, pose);
+        selectRecoilPose(unit, unitView, dir, art, pose);
     }
     else if (!automatic && unit->digging)
     {
-        pose = &art->dig.at(unit->pose_frame.at(k));
+        pose = &art->dig.at(unitView.pose_frame.at(k));
     }
     else if ((battle != nullptr) && (!automatic || (isHotseat(*session) && (n == 1))) &&
-             ((unit->pose_delay.at(k) > 0) || ((n > 1) && unit->recoil_pending)) && !unit->arrived &&
+             ((unitView.pose_delay.at(k) > 0) || ((n > 1) && unit->recoil_pending)) && !unit->arrived &&
              ((unit->flags & unit_flag::inTransit) == 0U))
     {
-        pose = &art->idle.at(art->start.at(dir) + unit->pose_frame.at(k));
+        pose = &art->idle.at(art->start.at(dir) + unitView.pose_frame.at(k));
     }
 
     /* A hidden step can leave the children dug in after the leader switches back to the
        ordinary idle. */
-    selectMemberPose(unit, dir, n, k, art, pose);
+    selectMemberPose(unit, unitView, dir, n, k, art, pose);
 }
 
 void paintMember(Game * game, const MobileView & mobile, MemberView view)
@@ -1718,6 +1729,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
     const Session * session = &game->session;
     const Battle * battle = session->battle.get();
     const auto * const unit = mobile.unit;
+    const UnitView & unitView = session->viewOf(*unit);
     const auto n = mobile.n;
 
     /* The leader is first in the offset table and last in the jitter table. */
@@ -1728,9 +1740,9 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
 
         /* Reuse the original child sprite. Run addresses break depth ties independently of death
            order. Restored casualties have separate, later allocations. */
-        if ((battle != nullptr) && (unit->fallen.at(k) != 0))
+        if ((battle != nullptr) && (unitView.fallen.at(k) != 0))
         {
-            const Fallen * item = &battle->fallen.at(unit->fallen.at(k) - 1);
+            const Fallen * item = &battle->fallen.at(unitView.fallen.at(k) - 1);
             const auto & loss = binary::masked(item->frame, board::covered) != 0 ? art->covered_loss : art->destroyed;
             paintPose(game,
                       &loss.at(board::heading(item->frame)),
@@ -1740,7 +1752,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
             continue;
         }
 
-        if ((hidden && (unit->transfer_action == 0)) || unit->pose_pending || ((n > 1) && (unit->rolls.at(k) == 0U)))
+        if ((hidden && (unit->transfer_action == 0)) || unitView.pose_pending || ((n > 1) && (unit->rolls.at(k) == 0U)))
         {
             continue;
         }
@@ -1750,13 +1762,13 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
 
         if (n > 1)
         {
-            memberOffset(unit, k, &ox, &oy);
+            memberOffset(*unit, unitView, k, &ox, &oy);
 
             // A shot moves the squad at once, but it shows only with the first firing frame.
             if (unit->recoil_pending)
             {
-                ox += unit->displayed_scatter.at(k).front() - unit->scatter.at(k).front();
-                oy += unit->displayed_scatter.at(k).at(1) - unit->scatter.at(k).at(1);
+                ox += unitView.displayed_scatter.at(k).front() - unitView.scatter.at(k).front();
+                oy += unitView.displayed_scatter.at(k).at(1) - unitView.scatter.at(k).at(1);
             }
         }
 
@@ -1781,7 +1793,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     BattleView & view = *session->battleView;
     const Unit * unit = &session->units.at(i);
 
-    const auto & flight = unit->returning;
+    const auto & flight = session->viewOf(*unit).returning;
 
     if ((battle != nullptr) && (flight.remaining > 0) && (flight.frame > 0))
     {

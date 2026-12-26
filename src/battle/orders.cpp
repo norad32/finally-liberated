@@ -6,6 +6,7 @@
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <cstring>
 #include <utility>
 
@@ -197,7 +198,7 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
             session->battle->turn_pending = true;
         }
 
-        f->pose_pending = !panned && ((f->flags & unit_flag::aircraft) == 0U);
+        session->viewOf(*f).pose_pending = !panned && ((f->flags & unit_flag::aircraft) == 0U);
         f->undo = prior;
         session->battle->pending = field_action::moving;
     }
@@ -220,7 +221,7 @@ bool issueOrder(Game * game, int x, int y)
     const int direction = lead->route.turning ? lead->route.heading : board::heading(lead->position.facing);
     /* A pan can repaint the old channels before the new formation scatters and its animation
        clocks reset. */
-    memcpy(session->battleView->pre_pan_frame.data(), lead->pose_frame.data(), sizeof lead->pose_frame);
+    memcpy(session->battleView->pre_pan_frame.data(), session->viewOf(*lead).pose_frame.data(), sizeof(UnitView::pose_frame));
     bool failedSearch = false;
     lead->route.goal = Position{.x = x, .y = y, .facing = lead->position.facing};
 
@@ -344,7 +345,7 @@ void undoOrder(Game * game)
         unit->flags = unit->undo.flags;
         unit->undo.valid = false;
         routes::stop(game, unit);
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
 
         if ((unit == lead) && unit->arrived && (session->battle->marker_time >= marker_state::markerDurationMs))
         {
@@ -352,14 +353,14 @@ void undoOrder(Game * game)
                rounded pixel anchor, not relative to the cell. */
             int dx{};
             int dy{};
-            memberOffset(unit, 4, &dx, &dy);
+            memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
             session->battleView->marker_dx += dx - (unit->members.at(4).x - (old.x * board::tilePixels));
             session->battleView->marker_dy += dy - (unit->members.at(4).y - (old.y * board::tilePixels) -
                                                     ((binary::parity(old.x) == 0) ? board::elevationStep : 0));
         }
 
         unit->arrived = unit->reserved = unit->stripped = false;
-        unit->pose_pending = true;
+        session->viewOf(*unit).pose_pending = true;
     }
 
     session->battleView->refresh_hint = true;

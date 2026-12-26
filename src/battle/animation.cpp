@@ -6,6 +6,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/battle_view.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -15,7 +16,7 @@
 namespace
 {
 
-void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
+void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool covered, int elapsed)
 {
     const UnitArt * art = memberArt(unit->art, i);
     int length = art->frames.at(dir);
@@ -43,8 +44,8 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
 
         return art->idle.at(art->start.at(dir) + index).duration;
     };
-    int frame = unit->pose_frame.at(i);
-    int delay = unit->pose_delay.at(i);
+    int frame = unitView.pose_frame.at(i);
+    int delay = unitView.pose_delay.at(i);
 
     if ((covered || unit->digging) && (frame >= length))
     {
@@ -57,10 +58,10 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
     {
         // The recoil callback reinstalls idle as a new action, starting at step zero.
         frame = 0;
-        unit->next_pose.at(i) = false;
-        unit->pose_delay.at(i) += elapsed;
+        unitView.next_pose.at(i) = false;
+        unitView.pose_delay.at(i) += elapsed;
 
-        if (unit->pose_delay.at(i) < 0)
+        if (unitView.pose_delay.at(i) < 0)
         {
             return;
         }
@@ -70,7 +71,7 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
 
     if (delay == 0)
     {
-        if (!unit->digging && unit->next_pose.at(i) && (length > 1))
+        if (!unit->digging && unitView.next_pose.at(i) && (length > 1))
         {
             frame = 1;
         }
@@ -92,11 +93,11 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
         delay += duration(frame) + unit->rolls.at(i);
     }
 
-    unit->pose_frame.at(i) = frame;
-    unit->pose_delay.at(i) = delay;
+    unitView.pose_frame.at(i) = frame;
+    unitView.pose_delay.at(i) = delay;
 }
 
-void tickPose(Unit * unit, int elapsed)
+void tickPose(Unit * unit, UnitView & unitView, int elapsed)
 {
     constexpr unsigned recoilLock = 0x100U;
     constexpr unsigned skipIdle = unit_flag::destroyed | unit_flag::inTransit;
@@ -122,10 +123,10 @@ void tickPose(Unit * unit, int elapsed)
 
     /* A second shot can pan the camera before its first animation tick.
        Until then the previously installed channels still supply the image. */
-    unit->displayed_recoil = unit->recoil;
-    unit->displayed_time = unit->recoil_time;
-    unit->displayed_scatter = unit->scatter;
-    unit->pose_pending = false;
+    unitView.displayed_recoil = unit->recoil;
+    unitView.displayed_time = unit->recoil_time;
+    unitView.displayed_scatter = unitView.scatter;
+    unitView.pose_pending = false;
 
     if (((unit->flags & skipIdle) != 0U) || unit->route.active || (binary::masked(unit->recoil, recoilLock) != 0))
     {
@@ -137,7 +138,7 @@ void tickPose(Unit * unit, int elapsed)
 
     /* A multi-channel vehicle's passengers resume their idle sequence
        after recoil too. Vehicles have no per-child delay rolls. */
-    if (!infantry && ((unit->flags & unit_flag::titan) == 0U) && (unit->pose_delay.at(4) == 0) &&
+    if (!infantry && ((unit->flags & unit_flag::titan) == 0U) && (unitView.pose_delay.at(4) == 0) &&
         (unit->art->frames.at(dir) <= 1))
     {
         return;
@@ -150,8 +151,8 @@ void tickPose(Unit * unit, int elapsed)
             continue;
         }
 
-        const bool covered = infantry && (i == 4 ? unit->covered : unit->child_cover);
-        tickMember(unit, i, dir, covered, elapsed);
+        const bool covered = infantry && (i == 4 ? unit->covered : unitView.child_cover);
+        tickMember(unit, unitView, i, dir, covered, elapsed);
     }
 }
 
@@ -291,9 +292,9 @@ void tickObjectives(Game * game, int delta)
     }
 }
 
-void tickReturnFlight(Unit & unit, int elapsed)
+void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
 {
-    auto & flight = unit.returning;
+    auto & flight = unitView.returning;
     const auto & poses = unit.art->drive.front().at(board::heading(unit.recall_frame));
     flight.delay -= elapsed;
 
@@ -336,10 +337,11 @@ void tickUnits(Game * game, int delta)
     for (int i = 0; i < game->session.count; i++)
     {
         Unit * unit = &game->session.units.at(i);
+        UnitView & unitView = game->session.viewOf(*unit);
 
-        if (unit->returning.remaining > 0)
+        if (unitView.returning.remaining > 0)
         {
-            tickReturnFlight(*unit, delta);
+            tickReturnFlight(*unit, unitView, delta);
         }
 
         if (unit->transfer_action != 0)
@@ -354,14 +356,14 @@ void tickUnits(Game * game, int delta)
 
         if (!game->picker.owners)
         {
-            tickPose(unit, delta);
+            tickPose(unit, unitView, delta);
         }
         else
         {
-            const auto previous = unit->pose_frame;
-            tickPose(unit, delta);
+            const auto previous = unitView.pose_frame;
+            tickPose(unit, unitView, delta);
 
-            if (previous != unit->pose_frame)
+            if (previous != unitView.pose_frame)
             {
                 game->picker.changed.at(i) = true;
             }
@@ -450,6 +452,7 @@ void tickDeployment(Session & session, int elapsed)
             continue;
         }
 
+        UnitView & unitView = session.viewOf(unit);
         const int direction = board::heading(unit.position.facing);
         const int members = squadSize(unit.unitType);
 
@@ -457,8 +460,8 @@ void tickDeployment(Session & session, int elapsed)
         {
             const int member = (j + 4) % board::squadMembers;
             const auto & sequence = unit.sheet->sequence(member, direction, unit.covered);
-            auto & frame = unit.pose_frame.at(member);
-            auto & delay = unit.pose_delay.at(member);
+            auto & frame = unitView.pose_frame.at(member);
+            auto & delay = unitView.pose_delay.at(member);
 
             if (delay == 0)
             {

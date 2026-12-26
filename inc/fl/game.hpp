@@ -288,9 +288,9 @@ void mixSamples(Game * g, float * stereo, size_t frames);
 void clickSound(Game * g);
 void selectionSound(Game * game, const Unit * unit, bool audition);
 void weaponSound(Game * g, const Weapon * weapon, bool preview);
-void motionSound(Game * game, Unit * unit);
-void raiseMotionSound(Game * game, Unit * unit);
-void stopMotionSound(Game * game, Unit * unit);
+void motionSound(Game * game, const Unit * unit);
+void raiseMotionSound(Game * game, const Unit * unit);
+void stopMotionSound(Game * game, const Unit * unit);
 void lossSound(Game * game, const Unit * unit);
 namespace combat_effects
 {
@@ -354,8 +354,8 @@ bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
 [[nodiscard]] bool withinZoneLimits(const Session & session, int side);
 void clearMarker(Game * game);
-void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
-bool walkTick(Unit * unit, int elapsed);
+void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
+bool walkTick(Unit * unit, UnitView & unitView, int elapsed);
 int embark(Session * s, Unit * unit, Unit * transport);
 bool disembark(Session * session, const Unit * transport);
 bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);

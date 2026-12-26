@@ -8,6 +8,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -264,9 +265,11 @@ void disableWeapon(Session & session, Unit & target, int mount, bool permanent, 
     const int dir = board::heading(target.position.facing);
     const int length = target.art->frames.at(dir);
 
-    if ((target.pose_delay.at(4) > 0) && (length > 1))
+    UnitView & unitView = session.viewOf(target);
+
+    if ((unitView.pose_delay.at(4) > 0) && (length > 1))
     {
-        target.pose_frame.at(4) = (target.pose_frame.at(4) + 1) % length;
+        unitView.pose_frame.at(4) = (unitView.pose_frame.at(4) + 1) % length;
     }
 }
 

@@ -92,7 +92,7 @@ combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, 
     {
         int dx{};
         int dy{};
-        memberOffset(&target, 4, &dx, &dy);
+        memberOffset(target, session.viewOf(target), 4, &dx, &dy);
         aim.x += dx;
         aim.y += dy;
     }
@@ -166,7 +166,7 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
     {
         int dx{};
         int dy{};
-        memberOffset(&left, 4, &dx, &dy);
+        memberOffset(left, session.viewOf(left), 4, &dx, &dy);
         anchor.x += dx;
         anchor.y += dy;
     }

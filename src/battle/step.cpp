@@ -6,6 +6,7 @@
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -352,7 +353,7 @@ bool routes::beginStep(Game * game, Unit * unit)
     {
         unit->arrived = false;
         unit->position.facing = route->next.facing;
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {
@@ -539,12 +540,12 @@ void routes::midpoint(Session * session, Unit * unit)
 }
 
 // The crew of a vehicle starts its idle animation again on every tile.
-void routes::restartIdle(Unit & unit)
+void routes::restartIdle(const Unit & unit, UnitView & unitView)
 {
     if ((unit.flags & unit_flag::squad) == 0U)
     {
-        unit.pose_frame.at(4) = 0;
-        unit.pose_delay.at(4) = 0;
+        unitView.pose_frame.at(4) = 0;
+        unitView.pose_delay.at(4) = 0;
     }
 }
 
@@ -581,12 +582,12 @@ bool routes::followAi(Game * game, Unit * unit)
             break;
         }
 
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
         unit->route.active = false;
-        routes::restartIdle(*unit);
+        routes::restartIdle(*unit, session->viewOf(*unit));
         /* Synchronous movement relocates the unit before the animation
            callback installs the new sprite runs, even on a camera pan. */
-        unit->pose_pending = true;
+        session->viewOf(*unit).pose_pending = true;
 
         if (routes::reachedContact(game, unit))
         {

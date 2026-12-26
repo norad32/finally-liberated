@@ -122,7 +122,7 @@ void transfer(const Session * session, Unit * unit, const Unit * transport, int 
         {
             int dx{};
             int dy{};
-            memberOffset(unit, 4, &dx, &dy);
+            memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
             x += dx;
             y += dy;
         }
@@ -142,7 +142,7 @@ void transfer(const Session * session, Unit * unit, const Unit * transport, int 
     {
         int dx{};
         int dy{};
-        memberOffset(unit, i, &dx, &dy);
+        memberOffset(*unit, session->viewOf(*unit), i, &dx, &dy);
         unit->members.at(i) = Member{
             .x = (boarding ? x : tx) + dx,
             .y = (boarding ? y : ty) + dy,
@@ -221,7 +221,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
         }
         else
         {
-            scatterSquadMembers(unit, CosmeticRandom{game->rng});
+            scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
         }
     }
 }

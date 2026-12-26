@@ -7,6 +7,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -143,7 +144,7 @@ namespace
 
 /* Record the actual sprite position. A completed walk can stop a few pixels short of the
    projected formation. */
-combat::Point bodyPosition(const Map & map, const Unit & unit, int member)
+combat::Point bodyPosition(const Session & session, const Unit & unit, int member)
 {
     const bool squad = (unit.flags & unit_flag::squad) != 0U;
 
@@ -157,15 +158,16 @@ combat::Point bodyPosition(const Map & map, const Unit & unit, int member)
 
     if (squad)
     {
-        memberOffset(&unit, member, &dx, &dy);
+        memberOffset(unit, session.viewOf(unit), member, &dx, &dy);
     }
 
-    return {.x = (unit.position.x * board::tilePixels) + dx, .y = groundY(&map, unit.position) + dy};
+    return {.x = (unit.position.x * board::tilePixels) + dx, .y = groundY(&session.map, unit.position) + dy};
 }
 
 void showCasualty(Game & game, Unit * target, int member)
 {
-    const Session * session = &game.session;
+    Session * session = &game.session;
+    UnitView & unitView = session->viewOf(*target);
     Battle * battle = session->battle.get();
     battle_sound::casualty(game, *target);
     const int turn = Dice{game.rng}.roll(member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
@@ -174,7 +176,7 @@ void showCasualty(Game & game, Unit * target, int member)
     item->in_squad = squad;
     item->key = target->unitType->key;
     item->cell = target->position;
-    const combat::Point point = bodyPosition(session->map, *target, member);
+    const combat::Point point = bodyPosition(*session, *target, member);
     item->x = point.x;
     item->y = point.y;
     battle->fallen_count++;
@@ -187,14 +189,14 @@ void showCasualty(Game & game, Unit * target, int member)
            visible immediately. */
         if ((member == 4) || ((target->flags & binary::bit(session->owner)) != 0U))
         {
-            target->fallen.at(member) = battle->fallen_count;
+            unitView.fallen.at(member) = battle->fallen_count;
         }
     }
 
     const int frame = unitFrame(target);
     constexpr unsigned coverBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool covered = member == 4 ? binary::masked(frame, coverBit) != 0 : target->child_cover;
+    const bool covered = member == 4 ? binary::masked(frame, coverBit) != 0 : unitView.child_cover;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
     item->frame = static_cast<int>(fallingPose | (covered ? coverBit : 0U) | direction);
 

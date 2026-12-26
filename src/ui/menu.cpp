@@ -973,7 +973,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
         {
             int offsetX{};
             int offsetY{};
-            memberOffset(&unit, 4, &offsetX, &offsetY);
+            memberOffset(unit, session.viewOf(unit), 4, &offsetX, &offsetY);
             x += offsetX;
             y += offsetY;
         }

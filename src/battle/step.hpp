@@ -5,6 +5,7 @@ struct Map;
 struct Position;
 struct Session;
 struct Unit;
+struct UnitView;
 
 namespace routes
 {
@@ -18,7 +19,7 @@ bool reachedContact(Game * game, Unit * unit);
 bool beginStep(Game * game, Unit * unit);
 bool driveTick(Unit * unit, int elapsed);
 void midpoint(Session * session, Unit * unit);
-void restartIdle(Unit & unit);
+void restartIdle(const Unit & unit, UnitView & unitView);
 bool followAi(Game * game, Unit * unit);
 
 } // namespace routes

@@ -8,6 +8,7 @@
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/battle_view.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -877,7 +878,7 @@ void flashTarget(Session * session, const Unit * unit)
 
     if ((foe->flags & unit_flag::squad) != 0U)
     {
-        memberOffset(foe, 4, &ox, &oy);
+        memberOffset(*foe, session->viewOf(*foe), 4, &ox, &oy);
     }
 
     view.target_x = (target.x * board::tilePixels) + ox;
@@ -920,6 +921,7 @@ void prepareBattlePoses(Game * game, Session * session)
     for (int i = 0; i < session->count; i++)
     {
         Unit * unit = &session->units.at(i);
+        UnitView & unitView = session->viewOf(*unit);
         unit->position.facing = board::standing(board::heading(unit->position.facing));
 
         if (!session->restored)
@@ -935,15 +937,15 @@ void prepareBattlePoses(Game * game, Session * session)
         }
 
         std::array<std::array<int8_t, 2>, board::squadMembers> deployed{};
-        memcpy(deployed.data(), unit->scatter.data(), sizeof deployed);
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        memcpy(deployed.data(), unitView.scatter.data(), sizeof deployed);
+        scatterSquadMembers(*session, *unit, CosmeticRandom{game->rng});
 
         /* Keep the next SET frame if the action and anchor are unchanged. The stopped clock has
            not painted a frame yet. */
         for (int j = 0; j < board::squadMembers; j++)
         {
-            unit->next_pose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
-                                    (memcmp(deployed.at(j).data(), unit->scatter.at(j).data(), 2) == 0);
+            unitView.next_pose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
+                                       (memcmp(deployed.at(j).data(), unitView.scatter.at(j).data(), 2) == 0);
         }
     }
 
@@ -2076,7 +2078,8 @@ void undoMovement(Game * game, const Unit * unit)
 
 bool takeCover(Game * game, Unit * unit)
 {
-    const Session * session = &game->session;
+    Session * session = &game->session;
+    UnitView & unitView = session->viewOf(*unit);
 
     if ((squadSize(unit->unitType) != board::squadMembers) || (unit->movement < unit->unitType->speed))
     {
@@ -2092,11 +2095,11 @@ bool takeCover(Game * game, Unit * unit)
     unit->digging = true;
     /* Setting the leader's action before posing preserves its next frame even as the
        children's actions change. */
-    const int retained = unit->pose_frame.at(4) + 1;
-    memset(unit->pose_frame.data(), 0, sizeof unit->pose_frame);
-    memset(unit->pose_delay.data(), 0, sizeof unit->pose_delay);
-    unit->pose_frame.at(4) = retained % unit->art->frames.at(board::heading(unit->position.facing));
-    unit->pose_pending = true;
+    const int retained = unitView.pose_frame.at(4) + 1;
+    memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
+    memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
+    unitView.pose_frame.at(4) = retained % unit->art->frames.at(board::heading(unit->position.facing));
+    unitView.pose_pending = true;
     unit->movement = unit->uses = 0;
 
     return true;
@@ -2206,7 +2209,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, U
     else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
     {
         unit->position.facing = board::standing(id - tactical_id::north);
-        scatterSquadMembers(unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
     }
     else if (id != 0)
     {

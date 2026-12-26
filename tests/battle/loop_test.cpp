@@ -136,7 +136,7 @@ TEST_CASE("StateHash_Should_IgnorePoses", "[battle][loop]")
 {
     Barrage battle{1};
     const auto before = stateHash(*battle.session, battle.game->rng);
-    battle.shooter->pose_frame.fill(3);
+    battle.session->viewOf(*battle.shooter).pose_frame.fill(3);
     CHECK(stateHash(*battle.session, battle.game->rng) == before);
 }
 

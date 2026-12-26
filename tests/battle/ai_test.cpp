@@ -110,5 +110,5 @@ TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
     CHECK(battle->sortie == nullptr);
     CHECK((target->flags & unit_flag::destroyed) != 0U);
     CHECK(target->position.y == -2);
-    CHECK(target->returning.remaining > 0);
+    CHECK(session->viewOf(*target).returning.remaining > 0);
 }

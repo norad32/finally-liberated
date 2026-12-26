@@ -50,7 +50,7 @@ bool inView(const Session * session, const Unit * unit)
     {
         int dx{};
         int dy{};
-        memberOffset(unit, 4, &dx, &dy);
+        memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
         x += dx;
         y += dy;
     }

@@ -6,6 +6,7 @@
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -67,7 +68,7 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
     {
         if (unit->arrived)
         {
-            walkTick(unit, elapsed);
+            walkTick(unit, session->viewOf(*unit), elapsed);
         }
 
         if (r->finishing)
@@ -103,13 +104,13 @@ void finishDelayedStep(Game * game, Unit * unit)
 }
 
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
-void advanceSquadTurn(const Battle & battle, BattleView & view, Unit & unit, int elapsed)
+void advanceSquadTurn(const Battle & battle, BattleView & view, Unit & unit, UnitView & unitView, int elapsed)
 {
     const auto & leader = unit.members.at(4);
     const int x = leader.x;
     const int y = leader.y;
 
-    if (walkTick(&unit, elapsed))
+    if (walkTick(&unit, unitView, elapsed))
     {
         unit.arrived = true;
         unit.route.active = false;
@@ -128,7 +129,7 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
 
     if ((unit->flags & unit_flag::squad) != 0U)
     {
-        if (!walkTick(unit, elapsed))
+        if (!walkTick(unit, game->session.viewOf(*unit), elapsed))
         {
             return true;
         }
@@ -141,7 +142,7 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
     if ((unit->flags & unit_flag::inTransit) == 0U)
     {
         unit->arrived = (unit->flags & unit_flag::squad) != 0;
-        routes::restartIdle(*unit);
+        routes::restartIdle(*unit, game->session.viewOf(*unit));
 
         if (r->finishing)
         {
@@ -181,7 +182,7 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
             /* Only the leader retries at time zero when its callback chains the next step. */
             if ((unit->flags & unit_flag::squad) != 0U)
             {
-                walkTick(unit, 0);
+                walkTick(unit, game->session.viewOf(*unit), 0);
             }
             else if (!r->turning && (unit->flight_delta == 0))
             {
@@ -214,7 +215,7 @@ void advanceRoutes(Game * game, int elapsed)
 
         if (r->inPlace)
         {
-            advanceSquadTurn(*session->battle, *session->battleView, *unit, elapsed);
+            advanceSquadTurn(*session->battle, *session->battleView, *unit, session->viewOf(*unit), elapsed);
             continue;
         }
 
@@ -236,7 +237,7 @@ void advanceRoutes(Game * game, int elapsed)
                 unit->position.facing = from.facing;
             }
 
-            walkTick(unit, 0);
+            walkTick(unit, session->viewOf(*unit), 0);
         }
         else
         {
@@ -251,11 +252,12 @@ namespace
 
 /* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
    next SET step for sprites whose action and coordinates did not change. */
-void snapDestination(Unit * unit, CosmeticRandom random)
+void snapDestination(Session & session, const Unit * unit, CosmeticRandom random)
 {
+    UnitView & unitView = session.viewOf(*unit);
     std::array<int, board::squadMembers> next = {};
     std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
-    memcpy(previous.data(), unit->scatter.data(), sizeof previous);
+    memcpy(previous.data(), unitView.scatter.data(), sizeof previous);
 
     if ((unit->flags & unit_flag::squad) != 0U)
     {
@@ -263,8 +265,8 @@ void snapDestination(Unit * unit, CosmeticRandom random)
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            if ((unit->rolls.at(i) == 0U) || (unit->pose_delay.at(i) <= 0) ||
-                ((i != 4) && (unit->child_cover != unit->covered)))
+            if ((unit->rolls.at(i) == 0U) || (unitView.pose_delay.at(i) <= 0) ||
+                ((i != 4) && (unitView.child_cover != unit->covered)))
             {
                 continue;
             }
@@ -274,18 +276,18 @@ void snapDestination(Unit * unit, CosmeticRandom random)
 
             if (length != 0)
             {
-                next.at(i) = (unit->pose_frame.at(i) + 1) % length;
+                next.at(i) = (unitView.pose_frame.at(i) + 1) % length;
             }
         }
     }
 
-    scatterSquadMembers(unit, random);
+    scatterSquadMembers(session, *unit, random);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        if (memcmp(previous.at(i).data(), unit->scatter.at(i).data(), sizeof previous.at(i)) == 0)
+        if (memcmp(previous.at(i).data(), unitView.scatter.at(i).data(), sizeof previous.at(i)) == 0)
         {
-            unit->pose_frame.at(i) = next.at(i);
+            unitView.pose_frame.at(i) = next.at(i);
         }
     }
 }
@@ -389,7 +391,7 @@ void finishRoutePoll(Game * game)
 
         if (!routes::isWatched(*game, *f))
         {
-            snapDestination(f, CosmeticRandom{game->rng});
+            snapDestination(*session, f, CosmeticRandom{game->rng});
         }
 
         return;

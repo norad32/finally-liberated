@@ -27,7 +27,7 @@ void startBlasts(Session & session, CosmeticRandom random, Fallen * item)
     Battle * battle = session.battle.get();
     const Unit * unit = &session.units.at(item->blast_owner - 1);
     const UnitArt * art = unit->art;
-    const Pose * pose = &art->idle.at(art->start.at(board::heading(unitFrame(unit))) + unit->pose_frame.at(4));
+    const Pose * pose = &art->idle.at(art->start.at(board::heading(unitFrame(unit))) + session.viewOf(*unit).pose_frame.at(4));
     item->blast_owner = 0;
 
     for (int i = 1; i < art->channels; i++)

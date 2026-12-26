@@ -4,6 +4,7 @@
 #include "fl/game.hpp"
 #include "fl/music_filter.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -574,14 +575,15 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
     }
 }
 
-void motionSound(Game * game, Unit * unit)
+void motionSound(Game * game, const Unit * unit)
 {
+    UnitView & unitView = game->session.viewOf(*unit);
     constexpr size_t lastRollGroup = 3;
     constexpr int initialLevel = 7;
     const size_t soundGroup = unit->unitType->voice;
     int level = game->options.voices;
 
-    if ((level == 0) || (unit->motion_level != 0) || (soundGroup == 0) || (soundGroup >= motion.size()))
+    if ((level == 0) || (unitView.motion_level != 0) || (soundGroup == 0) || (soundGroup >= motion.size()))
     {
         return;
     }
@@ -602,22 +604,23 @@ void motionSound(Game * game, Unit * unit)
         level = std::min(level, initialLevel);
     }
 
-    unit->motion_level = level;
-    unit->motion_token = requestSample(*game, "motion_sound:2", key, level);
+    unitView.motion_level = level;
+    unitView.motion_token = requestSample(*game, "motion_sound:2", key, level);
 }
 
-void raiseMotionSound(Game * game, Unit * unit)
+void raiseMotionSound(Game * game, const Unit * unit)
 {
+    UnitView & unitView = game->session.viewOf(*unit);
     constexpr int levelStep = 8;
 
-    if ((unit->motion_level == 0) || (unit->motion_level >= game->options.voices))
+    if ((unitView.motion_level == 0) || (unitView.motion_level >= game->options.voices))
     {
         return;
     }
 
-    unit->motion_level = std::min(unit->motion_level + levelStep, game->options.voices);
+    unitView.motion_level = std::min(unitView.motion_level + levelStep, game->options.voices);
 
-    audio::setSampleLevel(*game, unit->motion_token, unit->motion_level);
+    audio::setSampleLevel(*game, unitView.motion_token, unitView.motion_level);
 }
 
 void audio::setSampleLevel(Game & game, unsigned token, int level)
@@ -636,9 +639,10 @@ void audio::setSampleLevel(Game & game, unsigned token, int level)
     }
 }
 
-void stopMotionSound(Game * game, Unit * unit)
+void stopMotionSound(Game * game, const Unit * unit)
 {
-    if (unit->motion_level == 0)
+    UnitView & unitView = game->session.viewOf(*unit);
+    if (unitView.motion_level == 0)
     {
         return;
     }
@@ -651,9 +655,9 @@ void stopMotionSound(Game * game, Unit * unit)
         requestSample(*game, "fade_figure:1", motion.at(soundGroup).loop + 1, game->options.voices);
     }
 
-    audio::stopSample(*game, unit->motion_token);
-    unit->motion_level = 0;
-    unit->motion_token = 0;
+    audio::stopSample(*game, unitView.motion_token);
+    unitView.motion_level = 0;
+    unitView.motion_token = 0;
 }
 
 void audio::stopSample(Game & game, unsigned token)

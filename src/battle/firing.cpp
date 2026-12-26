@@ -8,6 +8,7 @@
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <span>
 #include <utility>
@@ -116,7 +117,7 @@ void releaseMisses(Battle * battle)
 namespace
 {
 
-void recoil(Unit * unit, int bank)
+void recoil(Unit * unit, UnitView & unitView, int bank)
 {
     if (bank >= 3)
     {
@@ -149,13 +150,13 @@ void recoil(Unit * unit, int bank)
 
     if ((unit->flags & unit_flag::squad) == 0U)
     {
-        unit->pose_delay.at(4) = -unit->recoil_time;
+        unitView.pose_delay.at(4) = -unit->recoil_time;
     }
     else
     {
         for (int i = 0; i < board::squadMembers; i++)
         {
-            unit->pose_delay.at(i) = -unit->recoil_time - (length * unit->rolls.at(i));
+            unitView.pose_delay.at(i) = -unit->recoil_time - (length * unit->rolls.at(i));
         }
 
         unit->recoil_time += length * unit->rolls.at(4);
@@ -231,7 +232,7 @@ void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
     if (rotate || isSnapFire || (session.turn != session.owner))
     {
         unit.arrived = false;
-        scatterSquadMembers(&unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game.session, unit, CosmeticRandom{game.rng});
     }
 }
 
@@ -268,7 +269,7 @@ void spendDetachmentUses(const Unit * left, Session * session, const Weapon & we
 
 void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
 {
-    recoil(&unit, bank);
+    recoil(&unit, session.viewOf(unit), bank);
 
     if (!isSnapFire)
     {

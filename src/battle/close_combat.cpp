@@ -42,7 +42,7 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
     {
         attacker->position.facing = board::standing(d);
         attacker->arrived = false;
-        scatterSquadMembers(attacker, CosmeticRandom{game.rng});
+        scatterSquadMembers(game.session, *attacker, CosmeticRandom{game.rng});
         return false;
     }
 
@@ -228,7 +228,7 @@ void advanceCloseCombat(Game * game, int elapsed)
         {
             unit->position.facing = board::standing(board::heading(unit->position.facing));
             unit->arrived = false;
-            scatterSquadMembers(unit, CosmeticRandom{game->rng});
+            scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
         }
     }
 

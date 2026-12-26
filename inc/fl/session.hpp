@@ -19,6 +19,7 @@
 #include "fl/ui/battle_view.hpp"
 #include "fl/ui/button.hpp"
 #include "fl/ui/controls.hpp"
+#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -145,6 +146,7 @@ struct MatchState
     bool painted{};
     bool show_hint{};
     std::array<Unit, game_limits::maxUnits> units;
+    std::array<UnitView, game_limits::maxUnits> unitViews;
     Map map;
     Bitmap announcement;
     Bitmap setup;
@@ -184,6 +186,17 @@ struct MatchState
     int departures_count{};
     std::array<char, game_limits::messageBytes> leave{};
     std::array<char, game_limits::warningBytes> zone_warning{};
+
+    // The compact tactical order uses signed indices with -1 for no unit.
+    // Callers pass a member of this session's fixed unit array.
+    [[nodiscard]] int unitIndex(const Unit * unit) const noexcept
+    {
+        static_assert(game_limits::maxUnits <= INT32_MAX);
+        return static_cast<int>(unit - units.data());
+    }
+
+    [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(&unit)); }
+    [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(&unit)); }
 };
 
 struct Session : MatchState
@@ -194,14 +207,6 @@ struct Session : MatchState
     int region_count{};
     std::array<Region, map_limits::regionCount> regions{};
     std::array<char, record_size::titleBytes> regiment{};
-
-    // The compact tactical order uses signed indices with -1 for no unit.
-    // Callers pass a member of this session's fixed unit array.
-    [[nodiscard]] int unitIndex(const Unit * unit) const noexcept
-    {
-        static_assert(game_limits::maxUnits <= INT32_MAX);
-        return static_cast<int>(unit - units.data());
-    }
 
     void reset(bool retainRegions) noexcept
     {
