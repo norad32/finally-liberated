@@ -39,6 +39,7 @@ void center(Session * session, Position position);
 void focus(Game * game, Position position);
 void clearSelectionMarker(Game * game);
 void cycleSelection(Game * game, int previous);
+void aimSelected(Session & session);
 void announcePlayer(Game * game);
 void confirmEndTurn(Game * game);
 

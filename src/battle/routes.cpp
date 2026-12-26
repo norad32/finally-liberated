@@ -175,7 +175,7 @@ bool inContact(const Unit * attacker, const Unit * target)
 
 uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 {
-    if ((unit->unitType == nullptr) || (unit->detachment < 0) || ((unit->flags & unit_flag::inactive) != 0U))
+    if ((unit->unitType == nullptr) || (unit->detachment < 0) || unit->unplaced || ((unit->flags & unit_flag::inactive) != 0U))
     {
         return 0;
     }
@@ -273,16 +273,21 @@ enum class Occupancy : uint8_t
     Live,
     Project,
     Vacate,
-    CloseCombat,
     Cover,
     Penalize,
 };
 
-const Unit * resident(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+struct Occupant
+{
+    const Unit * unit{};
+    uint32_t tags{};
+};
+
+Occupant occupant(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode)
 {
     if (mode == Occupancy::Ignore)
     {
-        return nullptr;
+        return {};
     }
 
     const Cell * cell = mapCell(&session->map, x, y);
@@ -294,11 +299,14 @@ const Unit * resident(const Session * session, const Unit * movingUnit, int x, i
         x += step_x.at(back);
     }
 
+    // A charge plans its whole path as if its target were already gone.
+    const Unit * approached = session->battle ? session->battle->approached : nullptr;
+
     for (int i = 0; i < session->count; i++)
     {
         const Unit * unit = &session->units.at(i);
 
-        if (unit == movingUnit)
+        if ((unit == movingUnit) || (unit == approached))
         {
             continue;
         }
@@ -315,13 +323,18 @@ const Unit * resident(const Session * session, const Unit * movingUnit, int x, i
             continue;
         }
 
-        if (occupancyAt(unit, x, y, project, session->owner) != 0U)
+        if (const uint32_t tags = occupancyAt(unit, x, y, project, session->owner); tags != 0U)
         {
-            return unit;
+            return {.unit = unit, .tags = tags};
         }
     }
 
-    return nullptr;
+    return {};
+}
+
+const Unit * resident(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+{
+    return occupant(session, movingUnit, x, y, mode).unit;
 }
 
 } // namespace
@@ -414,9 +427,11 @@ int footprintCost(const Session * session,
             continue;
         }
 
-        const Unit * other = resident(session, unit, cx, cy, mode);
+        /* A small unit can lose its tag on the map, for example after a nearby search. It then
+           blocks larger units like any other. */
+        const Occupant other = occupant(session, unit, cx, cy, mode);
 
-        if ((other != nullptr) && (wide || !small(other)))
+        if ((other.unit != nullptr) && (wide || ((other.tags & routes_rules::smallTag) == 0U)))
         {
             return route_flag::blocked;
         }
@@ -489,7 +504,7 @@ int destinationCost(const Session * session,
         }
     }
 
-    if ((mode != Occupancy::CloseCombat) && (resident(session, unit, nx, ny, mode) != nullptr))
+    if (resident(session, unit, nx, ny, mode) != nullptr)
     {
         return route_flag::blocked;
     }
@@ -667,14 +682,7 @@ bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int tot
     return false;
 }
 
-bool expandRoute(Session * session,
-                 Unit * unit,
-                 const RouteNode & node,
-                 int tx,
-                 int ty,
-                 bool field,
-                 Occupancy mode,
-                 int & fallback)
+bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool field, Occupancy mode, int & fallback)
 {
     Map * map = &session->map;
     auto & scores = session->battle->scores;
@@ -701,9 +709,8 @@ bool expandRoute(Session * session,
             continue;
         }
 
-        const Occupancy check = (mode == Occupancy::CloseCombat) && ((x != tx) || (y != ty)) ? Occupancy::Live : mode;
         const int step =
-            field ? price(session, unit, x, y, d, check, true) : price(session, unit, nx, ny, board::opposite(d), check, false);
+            field ? price(session, unit, x, y, d, mode, true) : price(session, unit, nx, ny, board::opposite(d), mode, false);
         int total = node.cost + step;
 
         if (acceptCost(session, mode, scores, idx, total))
@@ -789,7 +796,7 @@ int search(Session * session, Unit * unit, int tx, int ty, bool field, Occupancy
             break;
         }
 
-        if (expandRoute(session, unit, node, tx, ty, field, mode, fallback))
+        if (expandRoute(session, unit, node, field, mode, fallback))
         {
             return fallback;
         }
@@ -810,6 +817,8 @@ int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat)
     /* Restore only occupant bits at a real search origin. A reachability flood uses the
        sentinel origin (-1,-1) instead. */
     unit->stripped = true;
+    auto & approached = session->battle->approached;
+    approached = nullptr;
 
     if (closeCombat)
     {
@@ -822,11 +831,14 @@ int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat)
             if ((goal->position.x == x) && (goal->position.y == y) && ((goal->flags & unit_flag::inactive) == 0U))
             {
                 goal->stripped = true;
+                approached = goal;
             }
         }
     }
 
-    return search(session, unit, x, y, false, closeCombat ? Occupancy::CloseCombat : Occupancy::Live);
+    const int cost = search(session, unit, x, y, false, Occupancy::Live);
+    approached = nullptr;
+    return cost;
 }
 
 bool withinMovement(Session * session, int x, int y)
@@ -1056,6 +1068,7 @@ void driveHalf(const Map * map, Unit * unit, Position from, Position position, b
 bool pursue(Session * session, Unit * unit)
 {
     const Position goal = session->units.at(unit->target).position;
+    unit->route.runs = {};
 
     for (int i = -1; i < routes_rules::outerCells; i++)
     {
@@ -1720,7 +1733,11 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
 {
     Session * session = &game->session;
     attacker->target = session->unitIndex(target);
-    attacker->route = Route{.goal = target->position, .charging = true};
+    // The unit keeps its own tile as its goal until it finds a way to the target.
+    // The last path is part of the save, so it stays until a new one is found.
+    const auto runs = attacker->route.runs;
+    attacker->route = Route{.goal = attacker->position, .charging = true};
+    attacker->route.runs = runs;
     session->battle->panel_direction = board::heading(attacker->position.facing);
     session->battle->charge_origin = attacker->position;
     attacker->position.facing = board::withHeading(board::charging, board::heading(attacker->position.facing));

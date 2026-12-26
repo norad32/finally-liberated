@@ -6,7 +6,9 @@
 #include "fl/session.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
 
 namespace
 {
@@ -98,4 +100,140 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenZones", "[battle
     session->scenario = flankAttack;
     REQUIRE(deployForce(session.get(), 0));
     CHECK(cell(60, 35).outside);
+}
+
+namespace
+{
+
+struct Muster : Deployment
+{
+    static constexpr int home = 5;
+    static constexpr int flank = 60;
+    UnitType heavy{.flags = unit_type_flag::infantry};
+
+    // One light unit on the flank and one heavy unit on the home edge.
+    void split(int flankPoints, int homePoints)
+    {
+        session->zones = deploymentZones(flankAttack, 0);
+        session->count = 2;
+        infantry.price = static_cast<int16_t>(flankPoints);
+        heavy.price = static_cast<int16_t>(homePoints);
+        session->units.front().position = {.x = flank, .y = 5};
+        session->units.at(1).unitType = &heavy;
+        session->units.at(1).position = {.x = home, .y = 5};
+    }
+
+    void enlist(int count, int price)
+    {
+        infantry.price = static_cast<int16_t>(price);
+        card.price = static_cast<int16_t>(count * price);
+        session->count = count;
+
+        for (Unit & unit : std::span{session->units}.first(static_cast<size_t>(count)))
+        {
+            unit = session->units.front();
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_AcceptFlank_If_ShareEqualsLimit", "[battle][deployment]")
+{
+    split(25, 75);
+    CHECK(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RejectFlank_If_ShareExceedsLimit", "[battle][deployment]")
+{
+    split(26, 74);
+    CHECK_FALSE(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RoundShareDown", "[battle][deployment]")
+{
+    split(259, 741);
+    CHECK(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_IgnoreOpponent", "[battle][deployment]")
+{
+    split(26, 74);
+    session->units.front().side = 1;
+    CHECK(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_IgnoreStrikeCraftPosition", "[battle][deployment]")
+{
+    split(26, 74);
+    infantry.flags = unit_type_flag::strikeCraft;
+    CHECK(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RejectRelief_If_CenterIsEmpty", "[battle][deployment]")
+{
+    session->zones = deploymentZones(relief, 1);
+    infantry.price = 10;
+    session->units.front().side = 1;
+    session->units.front().position = {.x = 60, .y = 35};
+    CHECK_FALSE(withinZoneLimits(*session, 1));
+}
+
+TEST_CASE_METHOD(Muster, "DeployForce_Should_RespectFlankLimits", "[battle][deployment]")
+{
+    session->scenario = flankAttack;
+    enlist(8, 10);
+    REQUIRE(deployForce(session.get(), 0));
+    CHECK(withinZoneLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimit", "[battle][deployment]")
+{
+    session->scenario = relief;
+    enlist(1, 100);
+    session->units.front().side = 1;
+    session->opponent.front() = &card;
+    REQUIRE(deployForce(session.get(), 1));
+    CHECK(session->units.front().position.x >= 55);
+}
+
+namespace
+{
+
+struct Column : Deployment
+{
+    UnitType tank{.flags = 0x50U | unit_type_flag::wide};
+
+    void advance(UnitType & type)
+    {
+        session->zones = deploymentZones(relief, 1);
+        session->count = 2;
+        session->moveInFormation = true;
+        session->formation_width = 2;
+
+        for (Unit & unit : std::span{session->units}.first(2))
+        {
+            unit = session->units.front();
+            unit.unitType = &type;
+            unit.position = {.x = 60, .y = 35};
+        }
+
+        REQUIRE(placeSelected(session.get(), 35, 35, 0));
+    }
+
+    [[nodiscard]] int spacing() const { return session->units.at(1).position.y - session->units.front().position.y; }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Column, "PlaceSelected_Should_KeepInfantryTogether_If_DetachmentMoves", "[battle][deployment]")
+{
+    advance(infantry);
+    CHECK(spacing() == 1);
+}
+
+TEST_CASE_METHOD(Column, "PlaceSelected_Should_LeaveGapBetweenLargeVehicles_If_DetachmentMoves", "[battle][deployment]")
+{
+    advance(tank);
+    CHECK(spacing() == 2);
 }

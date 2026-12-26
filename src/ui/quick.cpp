@@ -96,7 +96,6 @@ constexpr int wrongType = 903;
 constexpr int wrongClass = 904;
 constexpr int regimentMessage = 203;
 constexpr unsigned edited = 8U;
-constexpr int pastSkirmish = 0x3000;
 constexpr int budgetThreshold = 50;
 
 } // namespace quick_layout
@@ -1326,11 +1325,10 @@ void finishArmy(Game * game)
     const int side = quick->player;
 
     if (((side != 0) && ((side != 1) || !session->hotseat)) ||
-        ((side == 0) &&
-         ((d->side.at(1) == 2) || (d->side.at(2) != 2) || (d->side.at(3) != 2) || (d->scenario >= quick_layout::pastSkirmish))))
+        ((side == 0) && ((d->side.at(1) == 2) || (d->side.at(2) != 2) || (d->side.at(3) != 2))))
     {
         game->screen = Screen::Army;
-        strcpy(quick->hint.data(), "Use two players and one starting zone per side.");
+        strcpy(quick->hint.data(), "Use two players.");
         return;
     }
 

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -249,4 +250,23 @@ TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_ExposeEnemyDrawDuringActualLoad", 
     game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     CHECK(events == "load_region:1");
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreBattleType", "[io][save][staging][roundtrip]")
+{
+    const int scenario = GENERATE(0x2100, 0x3100, 0x4100);
+    game->session.scenario = scenario;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.scenario == scenario);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectUnknownBattleType", "[io][save][staging]")
+{
+    saveAndExit();
+    auto data = read("2.dat");
+    constexpr size_t battleType = 33;
+    data.at(battleType) = 0x51;
+    write("2.dat", data);
+    CHECK_FALSE(loadSlot(game.get(), 2));
 }

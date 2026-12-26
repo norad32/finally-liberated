@@ -74,10 +74,12 @@ If no units are in range, the last owner keeps control.
 | --- | --- |
 | Meeting Engagement | Both armies deploy within 15 tiles of opposite map edges. |
 | Assault | The attacker deploys within 15 tiles of one edge. The defender has 45 tiles on the opposite side. |
+| Flank Attack | The attacker also gets two flank zones beside the defender. Each can hold up to 25% of the army's points. |
+| Relief | The defender places 15–25% of the army's points in the centre of the map and the rest on the edge. |
 
 Play against the computer or take turns on one computer in hotseat mode.
-The current build supports two armies and one deployment zone per side.
-Flank Attack, Relief and network play are unavailable.
+The current build supports two armies.
+Network play is unavailable.
 
 ## Turn order
 

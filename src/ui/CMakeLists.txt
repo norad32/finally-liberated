@@ -1,4 +1,4 @@
-add_fl_library(fl_ui button.cpp quick_state.cpp)
+add_fl_library(fl_ui button.cpp quick_state.cpp text_rows.cpp)
 target_link_libraries(fl_ui PRIVATE fl_render fl_battle fl_io)
 
 if(FL_BUILD_GAME)

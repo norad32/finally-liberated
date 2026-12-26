@@ -153,6 +153,7 @@ struct Unit
     bool arrived{};
     bool reserved{};
     bool stripped{};
+    bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool covered{};
     bool child_cover{};

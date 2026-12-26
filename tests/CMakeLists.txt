@@ -53,7 +53,10 @@ add_game_tests(campaign_tests fl_campaign
 )
 
 add_game_tests(render_tests fl_render render/surface_test.cpp)
-add_game_tests(ui_tests fl_ui ui/button_test.cpp)
+add_game_tests(ui_tests fl_ui
+    ui/button_test.cpp
+    ui/text_rows_test.cpp
+)
 
 # Game fixtures destroy their Quick Battle and audio state even without a device.
 add_game_tests(component_tests fl_audio

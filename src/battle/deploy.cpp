@@ -4,6 +4,7 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -22,6 +23,8 @@ constexpr int terrainBonus = 25;
 constexpr int neighborRadius = 8;
 constexpr int positionWeight = 50;
 constexpr int nearbyBonus = 7;
+constexpr int firstVehicleKind = 4;
+constexpr int lastVehicleKind = 7;
 constexpr int outerRadius = 15;
 constexpr int middleRadius = 10;
 constexpr int objectiveRadius = 5;
@@ -44,6 +47,62 @@ constexpr int pointsPerMarker = 2000;
 
 namespace
 {
+
+// Automatic placement keeps each limited zone within its share of the army.
+class ZoneBudget
+{
+public:
+    ZoneBudget(const DeploymentZones & zones, int armyPoints) : zones_{zones}
+    {
+        for (size_t i = 0; i < zones_.count; i++)
+        {
+            remaining_.at(i) = zones_.entries.at(i).percentLimit * armyPoints / board::percent;
+        }
+    }
+
+    [[nodiscard]] bool affords(int x, int y, int price) const
+    {
+        for (size_t i = 0; i < zones_.count; i++)
+        {
+            if (zones_.entries.at(i).contains(x, y) && affords(i, price))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Returns true if the zone can no longer take another unit of this type.
+    [[nodiscard]] bool spend(int x, int y, int price)
+    {
+        for (size_t i = 0; i < zones_.count; i++)
+        {
+            if (zones_.entries.at(i).contains(x, y))
+            {
+                remaining_.at(i) -= price;
+                return !affords(i, price);
+            }
+        }
+
+        return false;
+    }
+
+private:
+    [[nodiscard]] bool affords(size_t zone, int price) const
+    {
+        return (zones_.entries.at(zone).percentLimit == DeploymentZone::unlimited) || (price <= remaining_.at(zone));
+    }
+
+    DeploymentZones zones_;
+    std::array<int, DeploymentZones::capacity> remaining_{};
+};
+
+struct Placement
+{
+    std::span<uint8_t> scores;
+    ZoneBudget budget;
+};
 
 /* A zero-length move still checks live occupancy. */
 bool available(const Session * session, const Unit * unit, int x, int y)
@@ -241,8 +300,32 @@ void placeAircraft(const Session * session, Unit * unit)
     }
 }
 
-bool placeUnit(const Session * session, Unit * unit, std::span<uint8_t> scores)
+void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
 {
+    for (int x = area.x; x < area.x + area.w; x++)
+    {
+        for (int y = area.y; y < area.y + area.h; y++)
+        {
+            storage::at(scores, (x * map.height) + y + map_limits::rowBias) = 0;
+        }
+    }
+}
+
+/* A tile scores zero if it is poor or its zone is full. The original then took the first free
+   tile on the map, even outside the zones. Fall back to the army's own edge first. */
+int placementRank(const Session & session, int points, int x, int y)
+{
+    if (points > 0)
+    {
+        return points + 1;
+    }
+
+    return static_cast<int>(session.zones.entries.front().contains(x, y));
+}
+
+bool placeUnit(const Session * session, Unit * unit, Placement & placement)
+{
+    const auto scores = placement.scores;
     int best = -1;
     Position chosen = {};
 
@@ -250,11 +333,12 @@ bool placeUnit(const Session * session, Unit * unit, std::span<uint8_t> scores)
     {
         for (int y = 0; y < session->map.height - (2 * map_limits::rowBias); y++)
         {
-            const int points = storage::at(scores, (x * session->map.height) + y + map_limits::rowBias);
+            const int rank =
+                placementRank(*session, storage::at(scores, (x * session->map.height) + y + map_limits::rowBias), x, y);
 
-            if ((points > best) && available(session, unit, x, y))
+            if ((rank > best) && available(session, unit, x, y))
             {
-                best = points;
+                best = rank;
                 chosen = Position{.x = x, .y = y, .facing = board::standing(session->zones.find(x, y)->facing)};
             }
         }
@@ -266,6 +350,12 @@ bool placeUnit(const Session * session, Unit * unit, std::span<uint8_t> scores)
     }
 
     unit->position = chosen;
+    unit->unplaced = false;
+
+    if (placement.budget.spend(chosen.x, chosen.y, unit->unitType->price))
+    {
+        clearZone(session->map, scores, session->zones.find(chosen.x, chosen.y)->area);
+    }
 
     if ((unit->flags & unit_flag::aircraft) != 0U)
     {
@@ -284,6 +374,13 @@ bool placeUnit(const Session * session, Unit * unit, std::span<uint8_t> scores)
     }
 
     refreshAllowance(unit, 0, nullptr);
+
+    // Only the first army is ready to act. The other gets its orders when the battle starts.
+    if (unit->side != 0)
+    {
+        unit->flags &= ~deploy_rules::initialOrders;
+    }
+
     unit->flags |= unit_flag::cargo;
 
     for (int d = 0; d < board::directions; d++)
@@ -355,7 +452,7 @@ void chooseCard(const std::array<const DetachmentCard *, map_limits::detachmentS
 
 void scorePositions(const Session * session,
                     const Map * map,
-                    std::span<uint8_t> scores,
+                    const Placement & placement,
                     std::span<uint8_t> seen,
                     const Unit * unit,
                     int radius,
@@ -365,9 +462,9 @@ void scorePositions(const Session * session,
     {
         for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
         {
-            if (available(session, unit, x, y))
+            if (placement.budget.affords(x, y, unit->unitType->price) && available(session, unit, x, y))
             {
-                storage::at(scores, (x * map->height) + y + map_limits::rowBias) =
+                storage::at(placement.scores, (x * map->height) + y + map_limits::rowBias) =
                     score(session, unit, x, y, radius, minimum, seen);
             }
         }
@@ -376,7 +473,7 @@ void scorePositions(const Session * session,
 
 bool deployMatchingUnits(Session * session,
                          int side,
-                         std::span<uint8_t> scores,
+                         Placement & placement,
                          int & markers,
                          const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                          const DetachmentCard * card,
@@ -392,7 +489,7 @@ bool deployMatchingUnits(Session * session,
             continue;
         }
 
-        if (!placeUnit(session, candidate, scores))
+        if (!placeUnit(session, candidate, placement))
         {
             return false;
         }
@@ -413,6 +510,16 @@ bool deployMatchingUnits(Session * session,
     }
 
     return true;
+}
+
+/* Computer armies start on regional positions. These attract allies but must not block
+   the tiles until each unit is placed. */
+void releaseTiles(Session & session, int side)
+{
+    for (Unit & unit : std::span{session.units}.first(session.count))
+    {
+        unit.unplaced = (unit.side == side) && ((unit.flags & unit_flag::cargo) == 0U);
+    }
 }
 
 } // namespace
@@ -458,11 +565,16 @@ bool deployForce(Session * session, int side)
     /* Ties favor the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
+    int armyPoints = 0;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         pending.at(i) = (cards.at(i) != nullptr) && ((session->detachmentFlags.at(side).at(i) & unit_flag::destroyed) == 0U);
+        armyPoints += pending.at(i) ? cards.at(i)->price : 0;
     }
+
+    releaseTiles(*session, side);
+    Placement placement{.scores = scores, .budget = {session->zones, armyPoints}};
 
     for (;;)
     {
@@ -493,14 +605,55 @@ bool deployForce(Session * session, int side)
             weaponBounds(unit, &radius, &minimum);
             memset(scores.data(), 0, scores.size());
 
-            scorePositions(session, map, scores, seen, unit, radius, minimum);
+            scorePositions(session, map, placement, seen, unit, radius, minimum);
 
             int lastDetachment = -1;
 
-            if (!deployMatchingUnits(session, side, scores, markers, cards, card, unit, lastDetachment))
+            if (!deployMatchingUnits(session, side, placement, markers, cards, card, unit, lastDetachment))
             {
                 return false;
             }
+        }
+    }
+
+    return true;
+}
+
+bool withinZoneLimits(const Session & session, int side)
+{
+    std::array<int, DeploymentZones::capacity> points{};
+    int total = 0;
+
+    for (const Unit & unit : std::span{session.units}.first(session.count))
+    {
+        if (unit.side != side)
+        {
+            continue;
+        }
+
+        total += unit.unitType->price;
+
+        // Strike craft wait off the map.
+        if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
+        {
+            continue;
+        }
+
+        for (size_t i = 0; i < session.zones.count; i++)
+        {
+            if (session.zones.entries.at(i).contains(unit.position.x, unit.position.y))
+            {
+                points.at(i) += unit.unitType->price;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < session.zones.count; i++)
+    {
+        // Shares round down, so 25.9% still meets a limit of 25%.
+        if ((total > 0) && (board::percent * points.at(i) / total > session.zones.entries.at(i).percentLimit))
+        {
+            return false;
         }
     }
 
@@ -535,6 +688,56 @@ void stride(int dir, int * x, int * y)
 namespace
 {
 
+bool largeVehicle(const Unit & unit)
+{
+    const int kind = unit_type_flag::kind(unit.unitType->flags);
+    return (kind >= deploy_rules::firstVehicleKind) && (kind <= deploy_rules::lastVehicleKind) &&
+           ((unit.unitType->flags & unit_type_flag::wide) != 0U);
+}
+
+/* Lay out rows behind the first unit. A large vehicle takes two cells,
+   both beside its neighbour and behind the row in front of it. */
+void arrangeFormation(std::span<Unit> units, int dir, int width)
+{
+    int dx{};
+    int dy{};
+    int rx{};
+    int ry{};
+    stride(binary::masked((dir + 4), board::directionMask), &dx, &dy);
+    stride(binary::masked((dir + 2), 3U), &rx, &ry);
+    int rowX = 0;
+    int rowY = 0;
+    int x = 0;
+    int y = 0;
+    int column = 0;
+
+    for (Unit & unit : units)
+    {
+        const int cells = largeVehicle(unit) ? 2 : 1;
+
+        if (&unit == &units.front())
+        {
+            column = 0;
+        }
+        else if (++column == width)
+        {
+            column = 0;
+            rowX += cells * rx;
+            rowY += cells * ry;
+            x = rowX;
+            y = rowY;
+        }
+        else
+        {
+            x += cells * dx;
+            y += cells * dy;
+        }
+
+        unit.formation_x = static_cast<int16_t>(x);
+        unit.formation_y = static_cast<int16_t>(y);
+    }
+}
+
 bool placeFormation(Session * session, int x, int y, int dir, const Unit * first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
@@ -552,23 +755,19 @@ bool placeFormation(Session * session, int x, int y, int dir, const Unit * first
         session->units.at(session->selected + n).position = Position{.x = 0, .y = -3, .facing = 0};
     }
 
-    int dx{};
-    int dy{};
-    int rx{};
-    int ry{};
-    stride(binary::masked((dir + 4), board::directionMask), &dx, &dy);
-    stride(binary::masked((dir + 2), 3U), &rx, &ry);
+    arrangeFormation(std::span{session->units}.subspan(static_cast<size_t>(session->selected), static_cast<size_t>(n)),
+                     dir,
+                     session->formation_width);
 
     for (int i = 0; i < n; i++)
     {
-        const int row = i / session->formation_width;
-        const int column = i % session->formation_width;
-        const int tx = x + (row * rx) + (column * dx);
-        const int ty = y + (row * ry) + (column * dy);
+        Unit & unit = session->units.at(session->selected + i);
+        const int tx = x + unit.formation_x;
+        const int ty = y + unit.formation_y;
 
-        if (available(session, &session->units.at(session->selected + i), tx, ty))
+        if (available(session, &unit, tx, ty))
         {
-            session->units.at(session->selected + i).position = Position{.x = tx, .y = ty, .facing = board::standing(dir)};
+            unit.position = Position{.x = tx, .y = ty, .facing = board::standing(dir)};
         }
     }
 

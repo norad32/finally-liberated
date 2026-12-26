@@ -1,3 +1,4 @@
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -104,7 +105,6 @@ constexpr int statusY = 266;
 constexpr int iconSide = 20;
 constexpr int activeSpeed = 0x5800;
 constexpr int inactiveSpeed = 0x3800;
-constexpr int halfTile = 16;
 
 constexpr int transportError = 0x2750;
 constexpr int blockedPointer = 9;
@@ -862,6 +862,43 @@ bool prepareBattle(Game * game)
     return true;
 }
 
+namespace
+{
+
+void flashTarget(Session * session, const Unit * unit)
+{
+    auto & battle = *session->battle;
+    const Unit * foe = &session->units.at(unit->target);
+    const Position target = foe->position;
+    int ox = 0;
+    int oy = 0;
+
+    if ((foe->flags & unit_flag::squad) != 0U)
+    {
+        memberOffset(foe, 4, &ox, &oy);
+    }
+
+    battle.target_x = (target.x * board::tilePixels) + ox;
+    battle.target_y = groundY(&session->map, target) + oy;
+    battle.target_frame = battle.target_delay = 0;
+    battle.target_cycles = 3;
+}
+
+} // namespace
+
+// Mark the target only if the unit had none and finds one by itself.
+void battle_view::aimSelected(Session & session)
+{
+    Unit & unit = session.units.at(session.selected);
+    const bool aimed = unit.target >= 0;
+    chooseTarget(&session, &unit, false);
+
+    if (!aimed && (unit.target >= 0))
+    {
+        flashTarget(&session, &unit);
+    }
+}
+
 bool startBattle(Game * game)
 {
     if (!prepareBattle(game))
@@ -978,7 +1015,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     if (select && !b->no_selection && (session->turn == session->owner))
     {
-        chooseTarget(session, &session->units.at(session->selected), false);
+        battle_view::aimSelected(*session);
         selectionSound(game, &session->units.at(session->selected), true);
     }
 
@@ -1890,7 +1927,7 @@ bool returnFromStrike(Game * game)
     battle.priorSelection = -1;
     battle.repaint = true;
     battle.picked = false;
-    auto & unit = session.units.at(session.selected);
+    const auto & unit = session.units.at(session.selected);
 
     if (unit.detached)
     {
@@ -1903,7 +1940,7 @@ bool returnFromStrike(Game * game)
     battle.await_hover = true;
     battle.marker_time = -1;
     battle.marker_dx = battle.marker_dy = battle.marker_dz = 0;
-    chooseTarget(&session, &unit, false);
+    battle_view::aimSelected(session);
     selectionSound(game, &unit, true);
     followUnit(game, &unit, true);
     updateRange(&session);
@@ -1962,7 +1999,7 @@ void cycleUnit(Game * game, int previous)
         return;
     }
 
-    Unit * candidate = &session->units.at(i);
+    const Unit * candidate = &session->units.at(i);
 
     if (previous >= 0)
     {
@@ -1975,7 +2012,7 @@ void cycleUnit(Game * game, int previous)
     battle->marker_time = -1;
     battle->marker_dx = battle->marker_dy = battle->marker_dz = 0;
     battle->bank = weapon_bank::selection(candidate->uses);
-    chooseTarget(session, candidate, false);
+    battle_view::aimSelected(*session);
     selectionSound(game, candidate, true);
     followUnit(game, candidate, true);
 }
@@ -1987,22 +2024,8 @@ void centerOnTarget(Session * session, Battle * battle, const Unit * unit)
 {
     if (unit->target >= 0)
     {
-        const Unit * foe = &session->units.at(unit->target);
-        const Position target = foe->position;
-        int ox = 0;
-        int oy = 0;
-
-        if ((foe->flags & unit_flag::squad) != 0U)
-        {
-            memberOffset(foe, 4, &ox, &oy);
-        }
-
-        const Cell * cell = mapCell(&session->map, target.x, target.y);
-        battle->target_x = (target.x * board::tilePixels) + ox;
-        battle->target_y = (target.y * board::tilePixels) + ((binary::parity(target.x) == 0) ? tactical_layout::halfTile : 0) -
-                           binary::masked(cell->flags, board::elevationMask) + oy;
-        battle->target_frame = battle->target_delay = 0;
-        battle->target_cycles = 3;
+        flashTarget(session, unit);
+        const Position target = session->units.at(unit->target).position;
         centerView(session, target.x, target.y);
         battle->repaint = true;
     }
@@ -2450,7 +2473,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         session->selected = unitIndex;
         battle->marker_dx = battle->marker_dy = battle->marker_dz = 0;
         battle->bank = weapon_bank::selection(session->units.at(unitIndex).uses);
-        chooseTarget(session, &session->units.at(unitIndex), false);
+        battle_view::aimSelected(*session);
         selectionSound(game, &session->units.at(unitIndex), true);
         updateRange(session);
     }
