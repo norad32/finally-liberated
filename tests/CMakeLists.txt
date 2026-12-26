@@ -39,6 +39,7 @@ add_game_tests(io_tests fl_io
 
 add_game_tests(battle_tests fl_battle
     battle/combat_rules_test.cpp
+    battle/deployment_zones_test.cpp
     battle/flight_test.cpp
     battle/geometry_test.cpp
     battle/grid_test.cpp
@@ -73,6 +74,7 @@ add_game_tests(media_tests fl_media media/movie_test.cpp)
 
 add_game_tests(game_tests fl_game
     battle/combat_test.cpp
+    battle/deploy_test.cpp
     battle/projectiles_test.cpp
     battle/routes_test.cpp
     battle/training_test.cpp

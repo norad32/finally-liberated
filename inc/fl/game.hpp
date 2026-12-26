@@ -340,7 +340,6 @@ void trainingInput(Game * game, Input input);
 bool deployTraining(Session * session);
 void addDetachment(Game * g, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
 bool deployForce(Session * s, int side);
-int deploymentFacing(int scenario, int side);
 bool startSkirmish(Game * g);
 void refreshAllowance(Unit * unit, int round, Random * rng);
 bool placeSelected(Session * session, int x, int y, int direction);

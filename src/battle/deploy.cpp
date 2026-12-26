@@ -1,9 +1,9 @@
 #include "fl/battle.hpp"
+#include "fl/battle/deployment_zones.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -36,16 +36,6 @@ constexpr unsigned initialOrders = 0x30000U;
 constexpr int clearance = 32;
 constexpr int groundAltitude = 48;
 constexpr int occupancyPenalty = 30;
-constexpr int encodedScenario = 0x1000;
-constexpr unsigned edgeMask = 0xf00U;
-constexpr int westScenario = 0x329;
-constexpr int westEdge = 0x100;
-constexpr int northScenario = 0x32a;
-constexpr int northEdge = 0x300;
-constexpr int southScenario = 0x32b;
-constexpr int southEdge = 0x400;
-constexpr int firstRegional = 0x2100;
-constexpr int lastRegional = 0x2400;
 constexpr int objectiveSlots = 16;
 constexpr int halfMarker = 1000;
 constexpr int pointsPerMarker = 2000;
@@ -55,15 +45,10 @@ constexpr int pointsPerMarker = 2000;
 namespace
 {
 
-bool inside(Rect rect, int x, int y)
-{
-    return (x >= rect.x) && (y >= rect.y) && (x < rect.x + rect.w) && (y < rect.y + rect.h);
-}
-
 /* A zero-length move still checks live occupancy. */
 bool available(const Session * session, const Unit * unit, int x, int y)
 {
-    return inside(session->zone, x, y) && (placementCost(session, unit, x, y, true) < deploy_rules::blockedCost);
+    return session->zones.contains(x, y) && (placementCost(session, unit, x, y, true) < deploy_rules::blockedCost);
 }
 
 void scoreTerrain(const Unit * sample, const Session * session, int x, int y, int side, int & value)
@@ -139,7 +124,8 @@ void scoreTerrain(const Unit * sample, const Session * session, int x, int y, in
 int score(const Session * session, const Unit * sample, int x, int y, int radius, int minimum, std::span<uint8_t> seen)
 {
     const int side = sample->side;
-    int value = deploy_rules::centerWeight - abs(((binary::masked(session->zone_facing, 2U) != 0) ? x : y) - board::wildcard);
+    int value = deploy_rules::centerWeight -
+                abs(((binary::masked(session->zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     scoreTerrain(sample, session, x, y, side, value);
 
     if (value >= deploy_rules::minimumWeight)
@@ -269,7 +255,7 @@ bool placeUnit(const Session * session, Unit * unit, std::span<uint8_t> scores)
             if ((points > best) && available(session, unit, x, y))
             {
                 best = points;
-                chosen = Position{.x = x, .y = y, .facing = board::standing(session->zone_facing)};
+                chosen = Position{.x = x, .y = y, .facing = board::standing(session->zones.find(x, y)->facing)};
             }
         }
     }
@@ -325,36 +311,6 @@ bool deployTraining(Session * session)
     return deployForce(session, 0);
 }
 
-/* Campaign IDs select the same opposing edges as the high scenario byte in Quick Battle,
-   but are not themselves bit fields. */
-int deploymentFacing(int scenario, int side)
-{
-    int facing = 2;
-
-    switch (scenario < deploy_rules::encodedScenario ? scenario : binary::masked(scenario, deploy_rules::edgeMask))
-    {
-        case deploy_rules::westScenario:
-        case deploy_rules::westEdge:
-            facing = board::west;
-            break;
-
-        case deploy_rules::northScenario:
-        case deploy_rules::northEdge:
-            facing = 4;
-            break;
-
-        case deploy_rules::southScenario:
-        case deploy_rules::southEdge:
-            facing = 0;
-            break;
-
-        default:
-            break;
-    }
-
-    return side != 0 ? board::opposite(facing) : facing;
-}
-
 Position playerEdge(const Session * session, int side)
 {
     static const std::array<Position, 4> anchor = {
@@ -367,38 +323,6 @@ Position playerEdge(const Session * session, int side)
     };
     return anchor.at(deploymentFacing(session->scenario, side) / 2);
 }
-
-namespace
-{
-
-void stageEdge(Session * session, int side)
-{
-    static const std::array<Rect, 4> edges = {
-        {
-            {.x = 0, .y = 55, .w = 70, .h = 15},
-            {.x = 0, .y = 0, .w = 15, .h = 70},
-            {.x = 0, .y = 0, .w = 70, .h = 15},
-            {.x = 55, .y = 0, .w = 15, .h = 70},
-        },
-    };
-    session->zone_facing = deploymentFacing(session->scenario, side);
-    session->zone = edges.at(session->zone_facing / 2);
-
-    if ((side != 0) && (session->scenario >= deploy_rules::firstRegional) && (session->scenario <= deploy_rules::lastRegional))
-    {
-        static const std::array<Rect, 4> defense = {
-            {
-                {.x = 0, .y = 25, .w = 70, .h = 45},
-                {.x = 0, .y = 0, .w = 45, .h = 70},
-                {.x = 0, .y = 0, .w = 70, .h = 45},
-                {.x = 25, .y = 0, .w = 45, .h = 70},
-            },
-        };
-        session->zone = defense.at(session->zone_facing / 2);
-    }
-}
-
-} // namespace
 
 namespace
 {
@@ -495,7 +419,7 @@ bool deployMatchingUnits(Session * session,
 
 bool deployForce(Session * session, int side)
 {
-    stageEdge(session, side);
+    session->zones = deploymentZones(session->scenario, side);
     session->placement_progress = 0;
     session->formation_width = 2;
     Map * map = &session->map;
@@ -510,13 +434,13 @@ bool deployForce(Session * session, int side)
     const auto scores = buffer.view().first(size);
     const auto seen = buffer.view().last(size);
 
-    /* Only manual deployment paints the zone. Painting it during automatic placement would
+    /* Only manual deployment paints the zones. Painting it during automatic placement would
        replace saved building flags on the opposing edge. */
     if ((side == session->owner) || session->hotseat)
     {
         for (int i = 0; i < size; i++)
         {
-            map->cells.at(i).outside = !inside(session->zone, i / map->height, (i % map->height) - map_limits::rowBias);
+            map->cells.at(i).outside = !session->zones.contains(i / map->height, (i % map->height) - map_limits::rowBias);
         }
 
         markObjects(map);
@@ -591,7 +515,7 @@ bool canPlace(const Session * session, int x, int y)
     if ((other != nullptr) && session->moveInFormation && (other->side == unit->side) &&
         (other->detachment == unit->detachment))
     {
-        return inside(session->zone, x, y);
+        return session->zones.contains(x, y);
     }
 
     return available(session, unit, x, y);
@@ -694,7 +618,7 @@ bool placeSelected(Session * session, int x, int y, int dir)
 {
     Unit * first = &session->units.at(session->selected);
 
-    if (!inside(session->zone, x, y))
+    if (!session->zones.contains(x, y))
     {
         return false;
     }
