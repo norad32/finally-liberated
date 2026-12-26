@@ -1124,6 +1124,7 @@ bool pursueContact(Unit * unit, Game * game, Route * route, const Position & pos
     {
         /* Clear all eight entries, including stale bytes left after a full eight-run segment. */
         memset(route->runs.data(), 0, sizeof route->runs);
+        unit->stripped = true;
         findRoute(&game->session, unit, route->goal.x, route->goal.y, false, false);
     }
 
@@ -1200,6 +1201,19 @@ bool startDrive(Unit * unit, Game * game, Route * route, const Position & positi
     return true;
 }
 
+/* Snapping to the new heading resets a charge to idle. Arrival checks Snap Fire normally,
+   and the next AI order can initiate contact from this cell. */
+void snapHeading(Unit & unit, int direction)
+{
+    unit.position.facing = board::standing(direction);
+    unit.route.charging = false;
+
+    if ((unit.unitType->flags & unit_type_flag::wide) != 0U)
+    {
+        unit.stripped = unit.unmarked_turn = false;
+    }
+}
+
 bool beginStep(Game * game, Unit * unit)
 {
     Route * route = &unit->route;
@@ -1234,10 +1248,7 @@ bool beginStep(Game * game, Unit * unit)
 
         if (!animate)
         {
-            /* Snapping to the new heading resets a charge to idle. Arrival checks Snap Fire normally,
-               and the next AI order can initiate contact from this cell. */
-            unit->position.facing = board::standing(d);
-            route->charging = false;
+            snapHeading(*unit, d);
         }
     }
 
@@ -1269,11 +1280,6 @@ bool beginStep(Game * game, Unit * unit)
 
     if (!animate)
     {
-        if ((unit->unitType->flags & unit_type_flag::wide) != 0U)
-        {
-            unit->stripped = unit->unmarked_turn = false;
-        }
-
         unit->arrived = false;
         unit->position.facing = route->next.facing;
         scatterSquadMembers(unit, &game->rng);
@@ -1418,13 +1424,7 @@ void scanVisibility(Session * session, Unit * movingUnit)
 
         const Position q = other->position;
 
-        if (!lineOfSight(&session->map,
-                         position.x,
-                         position.y,
-                         movingUnit->altitude / board::elevationStep,
-                         q.x,
-                         q.y,
-                         other->altitude / board::elevationStep))
+        if (!lineOfSight(&session->map, position.x, position.y, sightHeight(*movingUnit), q.x, q.y, sightHeight(*other)))
         {
             continue;
         }

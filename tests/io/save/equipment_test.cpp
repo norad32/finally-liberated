@@ -153,3 +153,9 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_StoreLastTitanSpritePageAsDword
     unit.pages.back() = 0x1234;
     CHECK(savedEquipment().substr(92) == "\x34\x12\0\0"sv);
 }
+
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_AcceptTitan_If_LauncherIsStillFiring", "[io][save][equipment]")
+{
+    unit.recoil = 0x80;
+    CHECK(saveSlot(game.get(), 0, "Battle"));
+}

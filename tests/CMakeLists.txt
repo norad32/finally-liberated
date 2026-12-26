@@ -39,6 +39,7 @@ add_game_tests(io_tests fl_io
 
 add_game_tests(battle_tests fl_battle
     battle/combat_rules_test.cpp
+    battle/computer_army_test.cpp
     battle/deployment_zones_test.cpp
     battle/flight_test.cpp
     battle/geometry_test.cpp
@@ -121,4 +122,5 @@ add_game_tests(game_tests fl_game
     io/structures_test.cpp
     ui/battle_view_test.cpp
     ui/campaign_view_test.cpp
+    ui/menu_test.cpp
 )

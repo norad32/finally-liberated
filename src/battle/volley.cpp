@@ -140,10 +140,10 @@ combat::Point aimBarrage(Game & game, const Unit & left, const Unit * target, in
     if (!lineOfSight(&session.map,
                      left.position.x,
                      left.position.y,
-                     left.altitude / board::elevationStep,
+                     sightHeight(left),
                      shot.cell.x,
                      shot.cell.y,
-                     (target != nullptr) ? target->altitude / board::elevationStep : 0))
+                     (target != nullptr) ? sightHeight(*target) : 0))
     {
         scatterAim(game, shot.cell);
     }

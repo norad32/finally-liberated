@@ -65,6 +65,12 @@ TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_LinkAircraftToPriorUnitById_If_
     CHECK(savedSelection() == "\x16\0\0\0\0\0\0\0\x01\0\0\0\x13\0\0\0"sv);
 }
 
+TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_KeepLaterTarget", "[io][save][selection]")
+{
+    game->session.battle->laterTarget = 7;
+    CHECK(savedSelection() == "\0\0\0\0\x07\0\0\0\0\0\0\0\0\0\0\0"sv);
+}
+
 TEST_CASE_METHOD(SelectionSave,
                  "SaveSlot_Should_KeepStrikeUseWithoutPriorSelection_If_AircraftWasRecalled",
                  "[io][save][selection]")

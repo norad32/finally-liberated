@@ -61,8 +61,7 @@ bool canSaveMatch(const Session & session, int slot, bool regional)
     }
 
     return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) &&
-           (session.faction.front() + session.faction.at(1) == slot_rules::factionSum) &&
-           (session.hotseat || (session.enemy_budget <= slot_rules::computerBudget));
+           (session.faction.front() + session.faction.at(1) == slot_rules::factionSum);
 }
 
 bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & header)

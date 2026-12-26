@@ -1,3 +1,4 @@
+#include "battle/firing.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/sound.hpp"
 #include "battle/targeting.hpp"
@@ -22,6 +23,34 @@ constexpr unsigned groupFire = 0x40U;
 constexpr unsigned outOfAction = unit_flag::inactive | retreating;
 
 } // namespace combat_rules
+
+void combat::finishLaunch(Unit & unit)
+{
+    constexpr int warlord = 1504;
+    constexpr unsigned launcherKind = 0x50U;
+    constexpr unsigned spentLauncher = 0x180000U;
+    constexpr unsigned missileSlot = binary::bit(3);
+    constexpr unsigned missileChannel = binary::bit(4);
+
+    if ((unit.flags & combat_rules::thirdBankUsed) == 0U)
+    {
+        return;
+    }
+
+    unit.flags &= ~combat_rules::thirdBankUsed;
+
+    if ((unit.unitType->flags & unit_type_flag::kindMask) == launcherKind)
+    {
+        // It stays linked for later saves but no longer occupies a tile.
+        unit.flags |= spentLauncher;
+    }
+    else if (unit.unitType->key == warlord)
+    {
+        unit.disabled_slots |= missileSlot;
+        unit.marked_slots |= missileSlot;
+        unit.damaged_channels |= missileChannel;
+    }
+}
 
 namespace
 {
@@ -195,6 +224,12 @@ void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
 
     const bool rotate = direction != board::heading(unitFrame(&unit));
     unit.position.facing = board::standing(direction);
+
+    if (((unit.unitType->flags & unit_type_flag::wide) != 0U) && !isSnapFire && (rotate || (session.turn != session.owner)))
+    {
+        unit.stripped = unit.unmarked_turn = false;
+    }
+
     battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
 
     // Turning in place projects the squad only on a new bearing.
@@ -599,10 +634,10 @@ bool snapFire(Game * game, Unit * target)
         if (!lineOfSight(&session->map,
                          target->position.x,
                          target->position.y,
-                         target->altitude / board::elevationStep,
+                         sightHeight(*target),
                          attacker->position.x,
                          attacker->position.y,
-                         attacker->altitude / board::elevationStep))
+                         sightHeight(*attacker)))
         {
             continue;
         }

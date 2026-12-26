@@ -17,7 +17,6 @@ inline constexpr int sessionHeaderBytes = 16;
 
 inline constexpr int factionSum = 3401;
 inline constexpr int maxBudget = 8000;
-inline constexpr int computerBudget = 3000;
 inline constexpr int defaultMap = 800;
 
 inline constexpr unsigned reinforcedFlag = 16U;

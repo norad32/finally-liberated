@@ -1,7 +1,9 @@
+#include "battle/firing.hpp"
 #include "battle/sound.hpp"
 #include "battle/view.hpp"
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/computer_army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -33,7 +35,6 @@ constexpr unsigned detachmentParked = 0x200000U;
 constexpr unsigned unitParked = 0x600000U;
 constexpr int flightClearance = 32;
 constexpr int minimumBudget = 250;
-constexpr int maximumBudget = 3000;
 constexpr int mapCount = 35;
 constexpr int initialDifficulty = 50;
 constexpr int openingBudget = 1200;
@@ -288,7 +289,11 @@ void equipUnit(Unit * unit, Random * rng)
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
     {
-        unit->mounted.at(i) = unitType->weapon.at(i);
+        if (unitType->weapon.at(i) != nullptr)
+        {
+            unit->mounted.at(i) = unitType->weapon.at(i);
+        }
+
         unit->quantity.at(i) = binary::signExtend(unitType->first.at(i));
     }
 }
@@ -362,6 +367,12 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
         unit->side = side;
         positionUnit(strip, session, anchor, offset, first, j, unit);
         unit->flags = binary::bit(unit->side);
+
+        if (strip != nullptr)
+        {
+            armComputerUnit(game->catalog, *unit, game->rng);
+        }
+
         equipUnit(unit, &game->rng);
 
         /* Retain the strip anchor but construct strike craft on the off-map row, above its
@@ -406,37 +417,6 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
     }
 }
 
-/* Imperial computers translate regional detachment cards before pricing them. Unmapped
-   slots are skipped without consuming a strip. */
-namespace
-{
-
-const DetachmentCard * imperialCard(const Catalog * catalog, int key)
-{
-    static constexpr std::array<std::pair<int, int>, 36> pairs = {
-        {
-            {13159, 11100}, {13140, 11110}, {13106, 11116}, {13154, 11162}, {13148, 11163}, {13158, 11166},
-            {13152, 11169}, {13156, 11170}, {13150, 11175}, {13108, 11150}, {13136, 11158}, {13138, 11160},
-            {13134, 11120}, {13162, 11118}, {13122, 11122}, {13124, 11124}, {13126, 11134}, {13128, 11138},
-            {13130, 11130}, {13132, 11157}, {13120, 11126}, {13118, 11124}, {13110, 11136}, {13112, 11128},
-            {13144, 11104}, {13160, 11106}, {13142, 11102}, {13116, 11148}, {13146, 11108}, {13104, 11132},
-            {13161, 11153}, {13163, 11155}, {13114, 11146}, {13166, 11146}, {13170, 11152}, {13164, 11154},
-        },
-    };
-
-    for (const auto & [ork, imperial] : pairs)
-    {
-        if (ork == key)
-        {
-            return findDetachmentCard(catalog, imperial);
-        }
-    }
-
-    return nullptr;
-}
-
-} // namespace
-
 /* A rejected purchase leaves the deployment strip available to the next company slot.
    Equality with the spending cap is refused. */
 int deploymentCards(const Game * game,
@@ -463,18 +443,16 @@ int deploymentCards(const Game * game,
     }
 
     const int points = budget < floor ? floor : budget;
-    const bool imperial =
-        ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1 - session->owner) == faction_id::imperial);
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
-        const DetachmentCard * card =
-            imperial ? imperialCard(&game->catalog, enemy->keys.at(i)) : findDetachmentCard(&game->catalog, enemy->keys.at(i));
-
-        if ((card == nullptr) && imperial)
+        // An Imperial computer has no match for some Ork detachments.
+        if (enemy->keys.at(i) < 0)
         {
             continue;
         }
+
+        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
 
         if (card == nullptr)
         {
@@ -489,7 +467,7 @@ int deploymentCards(const Game * game,
             continue;
         }
 
-        if (!imperial && std::cmp_not_equal(enemy->strength.at(i), card->count))
+        if (std::cmp_not_equal(enemy->strength.at(i), card->count))
         {
             return 0;
         }
@@ -510,14 +488,11 @@ bool regionalForce(Game * game, const Regiment * enemy, int budget)
     std::array<int, map_limits::detachmentSlots> indices{};
     int spent = 0;
     const int count = deploymentCards(game, enemy, budget, indices);
-    const bool imperial =
-        ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1 - session->owner) == faction_id::imperial);
 
     for (int strip = 0; strip < count; strip++)
     {
         const int i = indices.at(strip);
-        const DetachmentCard * card =
-            imperial ? imperialCard(&game->catalog, enemy->keys.at(i)) : findDetachmentCard(&game->catalog, enemy->keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
         const auto & cells = enemy->strips.at(strip);
 
         if (session->force_count != 0)
@@ -660,17 +635,17 @@ bool musterComputer(Game * game)
     const int side = 1 - session->owner;
     const int faction = session->faction.at(side);
 
-    if (((faction != faction_id::ork) && (faction != faction_id::imperial)) ||
-        (session->enemy_budget > training_rules::maximumBudget))
+    if ((faction != faction_id::ork) && (faction != faction_id::imperial))
     {
         return false;
     }
 
-    const Regiment * army = &session->regions.at(session->enemy_region).enemy;
+    const Regiment & region = session->regions.at(session->enemy_region).enemy;
+    const Regiment army = computerArmy(game->catalog, region, faction, session->enemy_budget, game->rng);
     const int first = session->count;
-    session->companies.at(side) = army->companies;
+    session->companies.at(side) = army.companies;
 
-    if (!regionalForce(game, army, session->enemy_budget) || !deployForce(session, side))
+    if (!regionalForce(game, &army, session->enemy_budget) || !deployForce(session, side))
     {
         return false;
     }
@@ -1373,9 +1348,6 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
 void tickPose(Unit * unit, int elapsed)
 {
     constexpr unsigned recoilLock = 0x100U;
-    constexpr unsigned lastLaunch = 0x10000000U;
-    constexpr unsigned launcherKind = 0x50U;
-    constexpr unsigned spentLauncher = 0x180000U;
     constexpr unsigned skipIdle = unit_flag::destroyed | 0x2000U;
 
     /* The initial delay is zero. Install the recoil frame before charging elapsed time. */
@@ -1393,13 +1365,7 @@ void tickPose(Unit * unit, int elapsed)
 
     if ((unit->recoil != 0) && (unit->recoil_time <= 0))
     {
-        /* Expendable launchers stay linked for later saves but cease to occupy a tile once the
-           third bank recoils. */
-        if (((unit->flags & lastLaunch) != 0U) && ((unit->unitType->flags & unit_type_flag::kindMask) == launcherKind))
-        {
-            unit->flags = (unit->flags & ~lastLaunch) | spentLauncher;
-        }
-
+        combat::finishLaunch(*unit);
         unit->recoil = unit->recoil_time = 0;
     }
 
