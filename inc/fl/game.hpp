@@ -475,6 +475,7 @@ bool deferBattleMotion(Game & game, Input input);
 void turnDeployment(Game & game, int direction);
 void turnSelected(Session & session, int direction);
 void scrollStrategicMap(Session & session, int horizontal, int vertical);
+void scrollAtEdge(Game & game);
 
 } // namespace map_input
 

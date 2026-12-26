@@ -79,6 +79,7 @@ endif()
 add_game_tests(media_tests fl_media media/movie_test.cpp)
 
 add_game_tests(game_tests fl_game
+    battle/animation_test.cpp
     battle/area_damage_test.cpp
     battle/casualties_test.cpp
     battle/close_combat_test.cpp
@@ -91,7 +92,6 @@ add_game_tests(game_tests fl_game
     battle/routes_test.cpp
     battle/motion_test.cpp
     battle/targeting_test.cpp
-    battle/training_test.cpp
     battle/turn_test.cpp
     battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp
@@ -123,6 +123,7 @@ add_game_tests(game_tests fl_game
     io/save/staging_test.cpp
     io/save/unit_header_test.cpp
     io/structures_test.cpp
+    ui/announcement_test.cpp
     ui/battle_view_test.cpp
     ui/campaign_view_test.cpp
     ui/menu_test.cpp

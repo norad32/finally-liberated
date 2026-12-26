@@ -14,6 +14,7 @@ target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
 if(FL_BUILD_GAME)
     target_sources(fl_game PRIVATE
+        animation.cpp
         area_damage.cpp
         casualties.cpp
         close_combat.cpp
@@ -22,15 +23,19 @@ if(FL_BUILD_GAME)
         deploy.cpp
         firing.cpp
         force_field.cpp
+        formation.cpp
         impact.cpp
+        loop.cpp
         morale.cpp
         motion.cpp
+        muster.cpp
+        preset_battle.cpp
         projectiles.cpp
         pulse.cpp
         routes.cpp
+        session.cpp
         special_attacks.cpp
         targeting.cpp
-        training.cpp
         transport.cpp
         turn.cpp
         volley.cpp
