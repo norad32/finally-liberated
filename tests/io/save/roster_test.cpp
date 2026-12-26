@@ -76,14 +76,14 @@ TEST_CASE_METHOD(VeteranForce, "SaveSlot_Should_ReproduceCampaignSaveAfterReimpo
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepCompanyGapsInRegimentMask", "[io][save][roster]")
 {
-    session.roster.front().mask = 9;
-    session.companies.front() = 2;
+    session.armies.front().roster.mask = 9;
+    session.armies.front().companies = 2;
     CHECK(savedRoster().substr(28, 4) == "\0\0\x09\0"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_LeaveStrategicGridEmpty_If_UnitsHaveDeployed", "[io][save][roster]")
 {
-    session.anchors.front().front() = {.x = 11, .y = 24, .facing = 2};
+    session.armies.front().anchors.front() = {.x = 11, .y = 24, .facing = 2};
     CHECK(savedRoster().substr(34, 16) == "\0\0\0\0\xfe\xff\xff\xff\0\0\0\0\0\0\0\0"sv);
 }
 
@@ -96,7 +96,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecon
 {
     const std::array<uint8_t, 2> second{13, 14};
     session.owner = 1;
-    session.second_army = {.p = second.data(), .left = second.size()};
+    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 
@@ -105,8 +105,8 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_Playing
     const std::array<uint8_t, 3> first{11, 0, 17};
     const std::array<uint8_t, 2> second{13, 14};
     session.hotseat = true;
-    session.saved_army = {.p = first.data(), .left = first.size()};
-    session.second_army = {.p = second.data(), .left = second.size()};
+    session.armies.front().source = {.p = first.data(), .left = first.size()};
+    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x0b\0\x11\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 

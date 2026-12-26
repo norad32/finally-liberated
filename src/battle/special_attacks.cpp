@@ -7,6 +7,7 @@
 #include "battle/roll.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include <algorithm>
@@ -141,7 +142,7 @@ const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * targ
                               target->position.y + dy.at(binary::parity(attacker->position.x)).at(i));
 
         if ((victim == nullptr) || ((victim->flags & unit_flag::inactive) != 0U) || (victim->detachment < 0) ||
-            (session->faction.at(victim->side) == session->faction.at(attacker->side)) ||
+            !hostile(*session, victim->side, attacker->side) ||
             (combat::protection(victim->unitType, 1, 0) > combat::protection(target->unitType, 1, 0)))
         {
             continue;

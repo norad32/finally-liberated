@@ -1,5 +1,6 @@
 #include "io/save/battle.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
@@ -61,7 +62,7 @@ bool canSaveMatch(const Session & session, int slot, bool regional)
     }
 
     return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) &&
-           (session.faction.front() + session.faction.at(1) == slot_rules::factionSum);
+           (session.armies.front().faction + session.armies.at(1).faction == slot_rules::factionSum);
 }
 
 bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & header)
@@ -94,7 +95,7 @@ bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & heade
         }
     }
 
-    return (session.review == 0) || (session.points == 0) || (session.enemy_points == 0);
+    return (session.review == 0) || !isContested(session);
 }
 
 bool prepareRestoredUnits(const Reader & reader, Session & session, Random & rng)

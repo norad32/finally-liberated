@@ -19,8 +19,8 @@ struct ManualSlot : BattleSave
     ManualSlot()
     {
         game->session.side = faction_id::imperial;
-        game->session.faction.front() = faction_id::imperial;
-        game->session.faction.at(1) = faction_id::ork;
+        game->session.armies.front().faction = faction_id::imperial;
+        game->session.armies.at(1).faction = faction_id::ork;
     }
 
     [[nodiscard]] SaveRow listedSlot() const

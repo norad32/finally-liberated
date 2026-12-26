@@ -38,6 +38,7 @@ add_game_tests(io_tests fl_io
 )
 
 add_game_tests(battle_tests fl_battle
+    battle/army_test.cpp
     battle/combat_rules_test.cpp
     battle/computer_army_test.cpp
     battle/deployment_zones_test.cpp

@@ -1,5 +1,6 @@
 #include "fl/render/sprites.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -1009,7 +1010,7 @@ void drawWreck(Game * game, const Session * session, Battle * battle, const Fall
 {
     const std::array<Pose, record_size::directions> * poses = nullptr;
 
-    for (int side = 0; (side < 2) && (poses == nullptr); side++)
+    for (int side = 0; (side < game_limits::armies) && (poses == nullptr); side++)
     {
         for (const auto & art : battle->art.at(side))
         {

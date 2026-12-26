@@ -1,4 +1,5 @@
 add_fl_library(fl_battle
+    army.cpp
     grid.cpp
     map.cpp
     geometry.cpp

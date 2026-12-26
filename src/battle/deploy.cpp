@@ -158,7 +158,7 @@ void scoreTerrain(const Unit * sample, const Session * session, int x, int y, in
             x, y, static_cast<int32_t>(region->objectives.at(i).front()), static_cast<int32_t>(region->objectives.at(i).at(1)));
 
         if (((session->flags & match_flag::quickBattle) == 0) ||
-            (session->objective_owner.at(i) != session->faction.at(side) - faction_id::imperial))
+            (session->objective_owner.at(i) != session->armies.at(side).faction - faction_id::imperial))
         {
             if (distance <= deploy_rules::outerRadius)
             {
@@ -502,7 +502,7 @@ bool deployMatchingUnits(Session * session,
             const auto index = session->skirmish.objective_count++;
             session->skirmish.objectives.at(index).front() = candidate->position.x;
             session->skirmish.objectives.at(index).at(1) = candidate->position.y;
-            session->objective_owner.at(index) = session->faction.at(side) - faction_id::imperial;
+            session->objective_owner.at(index) = session->armies.at(side).faction - faction_id::imperial;
             markers--;
         }
 
@@ -553,7 +553,7 @@ bool deployForce(Session * session, int side)
         markObjects(map);
     }
 
-    const int points = (side != 0) ? session->enemy_points : session->points;
+    const int points = session->armies.at(side).points;
     int markers = (points + deploy_rules::halfMarker) / deploy_rules::pointsPerMarker;
 
     if (markers == 0)
@@ -561,7 +561,7 @@ bool deployForce(Session * session, int side)
         markers = 1;
     }
 
-    const auto & cards = ((side != 0) ? session->opponent : session->local);
+    const auto & cards = session->armies.at(side).cards;
     /* Ties favor the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
@@ -569,7 +569,8 @@ bool deployForce(Session * session, int side)
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        pending.at(i) = (cards.at(i) != nullptr) && ((session->detachmentFlags.at(side).at(i) & unit_flag::destroyed) == 0U);
+        pending.at(i) =
+            (cards.at(i) != nullptr) && ((session->armies.at(side).detachmentFlags.at(i) & unit_flag::destroyed) == 0U);
         armyPoints += pending.at(i) ? cards.at(i)->price : 0;
     }
 

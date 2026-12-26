@@ -1,0 +1,50 @@
+#pragma once
+
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/campaign/forces.hpp"
+#include "fl/io/reader.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+struct DetachmentCard;
+struct MatchState;
+
+namespace game_limits
+{
+
+inline constexpr size_t armySlots = 4;
+inline constexpr size_t commanderBytes = 16;
+inline constexpr int armies = 2; // Slots three and four are still unused.
+
+} // namespace game_limits
+
+struct Army
+{
+    int points{};
+    int faction{};
+    int companies{};
+    std::array<char, game_limits::commanderBytes> commander{};
+    PlayerRoster roster{};
+    Reader source{}; // The army's record in the save it came from.
+
+    // One entry per detachment. Slots count from one within each company.
+    std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};
+    std::array<int, map_limits::detachmentSlots> slots{};
+    std::array<uint8_t, map_limits::detachmentSlots> company{};
+    std::array<uint32_t, map_limits::detachmentSlots> detachmentFlags{};
+    std::array<uint8_t, map_limits::detachmentSlots> vacancies{};
+    std::array<int16_t, map_limits::detachmentSlots> baseline{};
+    std::array<int16_t, map_limits::detachmentSlots> losses{};
+    std::array<Position, map_limits::detachmentSlots> anchors{};
+};
+
+using Armies = std::array<Army, game_limits::armySlots>;
+
+[[nodiscard]] bool hostile(const MatchState & match, int left, int right);
+[[nodiscard]] int nextArmy(int side);
+// The points of an army and its allies.
+[[nodiscard]] int teamPoints(const MatchState & match, int side);
+// False as soon as one team has no points left.
+[[nodiscard]] bool isContested(const MatchState & match);

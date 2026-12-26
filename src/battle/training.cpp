@@ -3,6 +3,7 @@
 #include "battle/view.hpp"
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/computer_army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/buffer.hpp"
@@ -138,8 +139,8 @@ bool trainingCards(Session * session, const Catalog * catalog)
             return false;
         }
 
-        session->local.at(detachment) = card;
-        session->localDetachmentSlot.at(detachment++) = i + 1;
+        session->armies.front().cards.at(detachment) = card;
+        session->armies.front().slots.at(detachment++) = i + 1;
     }
 
     return true;
@@ -199,11 +200,11 @@ bool presetRoster(Game * game)
     storage::Buffer<uint8_t> used(count);
     const bool ok = static_cast<bool>(used);
 
-    for (int i = 0; ok && (i < 4) && (session->local.at(i) != nullptr); i++)
+    for (int i = 0; ok && (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
-        const DetachmentCard * card = session->local.at(i);
+        const DetachmentCard * card = session->armies.front().cards.at(i);
         const auto name = chooseName(&game->rng, reader, used, card->type_mask);
-        text::write(session->roster.front().names.at(i), "%s", name.data());
+        text::write(session->armies.front().roster.names.at(i), "%s", name.data());
     }
 
     file = {};
@@ -332,19 +333,11 @@ void positionUnit(const Regiment::Strip * strip,
 void addDetachment(Game * game, const DetachmentCard * card, int detachment, const Regiment::Strip * strip)
 {
     Session * session = &game->session;
-    const int side = (strip != nullptr) ? 1 - session->owner : session->owner;
+    const int side = (strip != nullptr) ? nextArmy(session->owner) : session->owner;
 
-    if (side != 0)
-    {
-        session->opponent.at(detachment) = card;
-    }
-    else
-    {
-        session->local.at(detachment) = card;
-    }
-
+    session->armies.at(side).cards.at(detachment) = card;
     const Position anchor = (strip != nullptr) ? strip->front() : Position{.x = 0, .y = -2, .facing = 0};
-    session->anchors.at(side).at(detachment) = anchor;
+    session->armies.at(side).anchors.at(detachment) = anchor;
     int offset = 0;
     const int first = session->count;
     int points = 0;
@@ -354,7 +347,7 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
         /* The campaign retains the card's nominal order. Only marked
            slots allocate units, consume sprite draws and add points. */
         if ((strip == nullptr) && (session->force_count != 0) &&
-            ((session->roster.at(side).live.at(detachment) & regiment_field::unitBit(j)) == 0U))
+            ((session->armies.at(side).roster.live.at(detachment) & regiment_field::unitBit(j)) == 0U))
         {
             continue;
         }
@@ -379,7 +372,7 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
            terrain. */
         if (((unit->flags & unit_flag::aircraft) != 0U) && ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U))
         {
-            session->detachmentFlags.at(side).at(detachment) |= training_rules::detachmentParked;
+            session->armies.at(side).detachmentFlags.at(detachment) |= training_rules::detachmentParked;
             unit->flags |= training_rules::unitParked;
             unit->position.x = 0;
             unit->position.y = -2;
@@ -401,19 +394,12 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
 
     /* Count linked units before casualties. The detachment total also includes empty strategic
        slots. */
-    session->baseline.at(side).at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
-    session->vacancies.at(side).at(detachment) = card->count - (session->count - first);
+    session->armies.at(side).baseline.at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
+    session->armies.at(side).vacancies.at(detachment) = card->count - (session->count - first);
 
     if (strip == nullptr)
     {
-        if (side != 0)
-        {
-            session->enemy_points += points;
-        }
-        else
-        {
-            session->points += points;
-        }
+        session->armies.at(side).points += points;
     }
 }
 
@@ -514,29 +500,14 @@ bool regionalForce(Game * game, const Regiment * enemy, int budget)
             }
         }
 
-        session->detachmentCompany.at(1 - session->owner).at(i) = enemy->company.at(i);
-
-        if (session->owner != 0)
-        {
-            session->localDetachmentSlot.at(i) = enemy->slots.at(i);
-        }
-        else
-        {
-            session->enemyDetachmentSlot.at(i) = enemy->slots.at(i);
-        }
-
+        Army & army = session->armies.at(nextArmy(session->owner));
+        army.company.at(i) = enemy->company.at(i);
+        army.slots.at(i) = enemy->slots.at(i);
         addDetachment(game, card, i, &cells);
         spent += card->price;
     }
 
-    if (session->owner != 0)
-    {
-        session->points = spent;
-    }
-    else
-    {
-        session->enemy_points = spent;
-    }
+    session->armies.at(nextArmy(session->owner)).points = spent;
 
     return spent > 0;
 }
@@ -550,13 +521,13 @@ bool trainingForces(Game * game, const Regiment * enemy)
     if ((session->flags & match_flag::defense) != 0)
     {
         session->owner = 1;
-        session->faction.front() = faction_id::ork;
-        session->faction.at(1) = faction_id::imperial;
+        session->armies.front().faction = faction_id::ork;
+        session->armies.at(1).faction = faction_id::imperial;
         const CampaignForce * force = &session->forces.at(session->force_index);
-        session->roster.at(1) = force->roster;
-        session->companies.front() = enemy->companies;
-        session->companies.at(1) = force->companies;
-        session->local.fill(nullptr);
+        session->armies.at(1).roster = force->roster;
+        session->armies.front().companies = enemy->companies;
+        session->armies.at(1).companies = force->companies;
+        session->armies.front().cards.fill(nullptr);
 
         if (!regionalForce(game, enemy, 0) || !deployForce(session, 0))
         {
@@ -572,8 +543,9 @@ bool trainingForces(Game * game, const Regiment * enemy)
 
         for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
         {
-            session->detachmentCompany.at(1).at(i) = force->company.at(i);
-            session->enemyDetachmentSlot.at(i) = force->slots.at(i);
+            Army & army = session->armies.at(1);
+            army.company.at(i) = force->company.at(i);
+            army.slots.at(i) = force->slots.at(i);
             addDetachment(game, force->cards.at(i), i, nullptr);
         }
 
@@ -590,9 +562,9 @@ bool trainingForces(Game * game, const Regiment * enemy)
         return true;
     }
 
-    for (int i = 0; (i < board::detachmentSlots) && (session->local.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
-        addDetachment(game, session->local.at(i), i, nullptr);
+        addDetachment(game, session->armies.front().cards.at(i), i, nullptr);
     }
 
     if (!deployTraining(session))
@@ -605,7 +577,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
         scatterSquadMembers(&session->units.at(i), &game->rng);
     }
 
-    if (!regionalForce(game, enemy, session->points))
+    if (!regionalForce(game, enemy, session->armies.front().points))
     {
         return false;
     }
@@ -632,8 +604,8 @@ bool trainingForces(Game * game, const Regiment * enemy)
 bool musterComputer(Game * game)
 {
     Session * session = &game->session;
-    const int side = 1 - session->owner;
-    const int faction = session->faction.at(side);
+    const int side = nextArmy(session->owner);
+    const int faction = session->armies.at(side).faction;
 
     if ((faction != faction_id::ork) && (faction != faction_id::imperial))
     {
@@ -643,7 +615,7 @@ bool musterComputer(Game * game)
     const Regiment & region = session->regions.at(session->enemy_region).enemy;
     const Regiment army = computerArmy(game->catalog, region, faction, session->enemy_budget, game->rng);
     const int first = session->count;
-    session->companies.at(side) = army.companies;
+    session->armies.at(side).companies = army.companies;
 
     if (!regionalForce(game, &army, session->enemy_budget) || !deployForce(session, side))
     {
@@ -805,7 +777,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     }
 
     text::write(session->campaign_path, "mpp\\%s", target->map.data());
-    session->saved_army = old->saved_army;
+    session->armies.front().source = old->armies.front().source;
     session->reserves = old->reserves;
     session->reserve_detachments = old->reserve_detachments;
     session->force_count = old->force_count;
@@ -821,14 +793,12 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     session->region_count = old->region_count;
     memcpy(session->regions.data(), old->regions.data(), sizeof session->regions);
     memcpy(session->regiment.data(), old->regiment.data(), sizeof session->regiment);
-    session->roster.front() = old->roster.front();
-    session->companies.front() = old->companies.front();
+    session->armies.front().roster = old->armies.front().roster;
+    session->armies.front().companies = old->armies.front().companies;
     memcpy(session->report.labels.data(), old->report.labels.data(), sizeof session->report.labels);
-    session->local = old->local;
-    memcpy(session->detachmentCompany.front().data(),
-           old->detachmentCompany.front().data(),
-           sizeof session->detachmentCompany.front());
-    memcpy(session->localDetachmentSlot.data(), old->localDetachmentSlot.data(), sizeof session->localDetachmentSlot);
+    session->armies.front().cards = old->armies.front().cards;
+    session->armies.front().company = old->armies.front().company;
+    session->armies.front().slots = old->armies.front().slots;
     bool ok = loadMap(game->root, target->map.data(), &session->map);
 
     for (unsigned i = 0; ok && (i < target->objective_count); i++)
@@ -971,19 +941,19 @@ bool trainingResources(Game * g)
                        sizeof session->company.at(1)))) &&
              message(names,
                      training_rules::enemyLeader,
-                     session->commander.at(session->owner).data(),
-                     sizeof session->commander.front()) &&
+                     session->armies.at(session->owner).commander.data(),
+                     sizeof session->armies.front().commander) &&
              message(names,
                      training_rules::enemyRegiment,
-                     session->commander.at(1 - session->owner).data(),
-                     sizeof session->commander.at(1)) &&
+                     session->armies.at(nextArmy(session->owner)).commander.data(),
+                     sizeof session->armies.at(1).commander) &&
              message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
         strcpy(session->company.front().data(), "1");
 
         if (ok)
         {
-            const auto commander = session->commander.at(session->owner);
+            const auto commander = session->armies.at(session->owner).commander;
             ok = snprintf(session->caption.data(), session->caption.size(), "%s%s", commander.data(), &text.at(2)) >= 0;
         }
     }
@@ -1126,7 +1096,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
             const Unit * candidate = &session->units.at(i);
 
             if ((candidate->side != session->owner) || ((candidate->flags & training_rules::offTheMap) != 0U) ||
-                ((game->shared_turn != 0) && ((session->detachmentFlags.at(candidate->side).at(candidate->detachment) &
+                ((game->shared_turn != 0) && ((session->armies.at(candidate->side).detachmentFlags.at(candidate->detachment) &
                                                training_rules::spentDetachment) != 0U)) ||
                 ((candidate->movement == 0) && (candidate->uses == 0)))
             {

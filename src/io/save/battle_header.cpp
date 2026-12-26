@@ -96,7 +96,7 @@ bool validBattleMap(const Session & session, bool quick, int regionId)
     }
 
     const Region & field = session.regions.at(regionId);
-    const Region & home = session.regions.at(session.roster.front().region);
+    const Region & home = session.regions.at(session.armies.front().roster.region);
     const bool adjacent = std::ranges::contains(home.neighbors, regionId);
     const auto stored = savedPath(session.saved_session);
     const std::string_view path{stored.data()};

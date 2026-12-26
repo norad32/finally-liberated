@@ -1,4 +1,5 @@
 #include "io/save/battle_player.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/game.hpp"
@@ -32,13 +33,13 @@ struct DeploymentTotals
 
 void writeCompanyDetachments(Writer & writer, const Session & session, int side, int company)
 {
-    const auto & cards = side != 0 ? session.opponent : session.local;
+    const auto & cards = session.armies.at(side).cards;
     std::array<int, map_limits::detachmentSlots> indices{};
     size_t count = 0;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if ((cards.at(i) != nullptr) && std::cmp_equal(session.detachmentCompany.at(side).at(i), company))
+        if ((cards.at(i) != nullptr) && std::cmp_equal(session.armies.at(side).company.at(i), company))
         {
             indices.at(count++) = i;
         }
@@ -64,12 +65,12 @@ void writePlayer(Writer & writer, const Session & session, int side)
     {
         if (editable && !session.restored)
         {
-            if ((session.roster.at(side).mask & binary::bit(i)) == 0U)
+            if ((session.armies.at(side).roster.mask & binary::bit(i)) == 0U)
             {
                 continue;
             }
         }
-        else if (i >= session.companies.at(side))
+        else if (i >= session.armies.at(side).companies)
         {
             break;
         }
@@ -99,7 +100,7 @@ bool readCompany(Reader & reader,
     for (unsigned j = 0; j < count; j++, totals.detachment++)
     {
         const int index = totals.detachment;
-        auto & assigned = session.detachmentCompany.at(side).at(index);
+        auto & assigned = session.armies.at(side).company.at(index);
 
         if (!computer && (assigned != company))
         {
@@ -121,13 +122,13 @@ bool readCompany(Reader & reader,
         const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot, game.shared_turn != 0);
 
         // Earlier detachments on a regional strip may face a different direction.
-        if (!lost || ((j + 1 == count) && std::cmp_not_equal(session.anchors.at(side).at(index).facing, heading)))
+        if (!lost || ((j + 1 == count) && std::cmp_not_equal(session.armies.at(side).anchors.at(index).facing, heading)))
         {
             return false;
         }
 
         totals.lostPoints += *lost;
-        totals.points += session.baseline.at(side).at(index);
+        totals.points += session.armies.at(side).baseline.at(index);
     }
 
     return true;
@@ -143,7 +144,7 @@ bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & 
     {
         if (sparse)
         {
-            if ((session.roster.at(side).mask & binary::bit(i)) == 0U)
+            if ((session.armies.at(side).roster.mask & binary::bit(i)) == 0U)
             {
                 continue;
             }
@@ -166,7 +167,7 @@ bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & 
 
 bool validDeployment(const Session & session, int side, const PlayerHeader & header, const DeploymentTotals & totals)
 {
-    const auto & cards = side != 0 ? session.opponent : session.local;
+    const auto & cards = session.armies.at(side).cards;
 
     if ((totals.detachment == 0) || ((totals.deployed != 0) && (totals.detachment != totals.deployed)) ||
         ((totals.detachment < board::detachmentSlots) && !header.computer && (cards.at(totals.detachment) != nullptr)))
@@ -194,7 +195,7 @@ bool readPlayer(Reader & reader, Game & game, int side)
     {
         // Use deployed strength, not the surviving score. In a counterattack
         // the computer buys first, before the human contributes to the cap.
-        const auto & baseline = session.baseline.front();
+        const auto & baseline = session.armies.front().baseline;
         const int strength = side != 0 ? std::accumulate(baseline.begin(), baseline.end(), 0) : 0;
         totals.deployed = deploymentCards(&game, &battleRegion(&session)->enemy, strength, totals.indices);
 
@@ -209,15 +210,7 @@ bool readPlayer(Reader & reader, Game & game, int side)
         return false;
     }
 
-    if (side != 0)
-    {
-        session.enemy_points = header->points;
-    }
-    else
-    {
-        session.points = header->points;
-    }
-
+    session.armies.at(side).points = header->points;
     return !reader.failed;
 }
 
@@ -225,14 +218,30 @@ bool readPlayer(Reader & reader, Game & game, int side)
 
 void writePlayers(Writer & writer, const Session & session)
 {
-    put32(&writer, 2);
-    writePlayer(writer, session, 0);
-    writePlayer(writer, session, 1);
+    put32(&writer, game_limits::armies);
+
+    for (int side = 0; side < game_limits::armies; side++)
+    {
+        writePlayer(writer, session, side);
+    }
 }
 
 bool readPlayers(Reader & reader, Game & game)
 {
-    return (dword(&reader) == 2) && readPlayer(reader, game, 0) && readPlayer(reader, game, 1);
+    if (dword(&reader) != game_limits::armies)
+    {
+        return false;
+    }
+
+    for (int side = 0; side < game_limits::armies; side++)
+    {
+        if (!readPlayer(reader, game, side))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 } // namespace save_io

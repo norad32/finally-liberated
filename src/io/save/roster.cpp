@@ -1,5 +1,6 @@
 #include "io/save/roster.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/reader.hpp"
@@ -19,7 +20,7 @@ namespace
 {
 
 namespace reg = regiment_field;
-constexpr int playerSlots = 4;
+constexpr int playerSlots = game_limits::armySlots;
 
 void writeImportedHeader(Writer & writer, const CampaignForce & force)
 {
@@ -48,7 +49,7 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
 {
     const auto * force = source.force;
     const auto & roster = source.roster.get();
-    const Reader & sideSource = source.side != 0 ? session.second_army : session.saved_army;
+    const Reader & sideSource = session.armies.at(source.side).source;
     const Reader & packed = force != nullptr ? force->source : sideSource;
 
     if (packed.p != nullptr)
@@ -65,7 +66,7 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
-    const int count = force != nullptr ? force->companies : session.companies.at(source.side);
+    const int count = force != nullptr ? force->companies : session.armies.at(source.side).companies;
     const unsigned present = preset ? 1 : roster.mask;
     const auto & name = force != nullptr ? force->name : session.regiment;
     append(&writer, name.data(), record_size::titleBytes);
@@ -108,10 +109,10 @@ bool readHuman(Reader & reader, MatchState & match, const Catalog & catalog, int
     }
 
     // Keep a view of the entire original roster for exact Quick Battle resaves.
-    Reader & packed = side != 0 ? match.second_army : match.saved_army;
+    Reader & packed = match.armies.at(side).source;
     packed = {.p = header.data(), .left = header.size() - reader.left, .failed = false};
-    match.companies.at(side) = army.companies;
-    auto & roster = match.roster.at(side);
+    match.armies.at(side).companies = army.companies;
+    auto & roster = match.armies.at(side).roster;
     roster.mask = present;
 
     if (side == match.owner)
@@ -136,7 +137,7 @@ void writeCampaignRosters(Writer & writer, const Session & session)
 
     if (session.force_count == 0)
     {
-        writeRoster(writer, session, {.roster = session.roster.front()});
+        writeRoster(writer, session, {.roster = session.armies.front().roster});
         return;
     }
 
@@ -153,12 +154,12 @@ void writeQuickRosters(Writer & writer, const Session & session)
     // appear only in the tactical records.
     for (int side = 0; side < playerSlots; side++)
     {
-        const bool human = (side < 2) && isHuman(session, side);
+        const bool human = (side < game_limits::armies) && isHuman(session, side);
         put32(&writer, static_cast<uint32_t>(human));
 
         if (human)
         {
-            writeRoster(writer, session, {.roster = session.roster.at(side), .side = side});
+            writeRoster(writer, session, {.roster = session.armies.at(side).roster, .side = side});
         }
     }
 }

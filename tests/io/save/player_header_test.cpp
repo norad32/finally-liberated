@@ -40,8 +40,8 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterBudget_If_Hotseat",
     auto & session = game->session;
     session.hotseat = true;
     session.budget = 790;
-    session.roster.front().budget = 635;
-    session.roster.at(1).budget = 790;
+    session.armies.front().roster.budget = 635;
+    session.armies.at(1).roster.budget = 790;
 
     CHECK(savedPlayers().substr(36, 4) == "\x7b\x02\0\0"sv);
 }
@@ -55,15 +55,15 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_QuickBattle"
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_WriteOpponentScoreSeparatelyFromBudget", "[io][save][player]")
 {
-    game->session.points = 315;
+    game->session.armies.front().points = 315;
     game->session.enemy_budget = 1000;
-    game->session.enemy_points = 940;
+    game->session.armies.at(1).points = 940;
     CHECK(savedPlayers().substr(64 + 44, 4) == "\xac\x03\0\0"sv);
 }
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterCommanderName", "[io][save][player]")
 {
-    game->session.commander.front() = {'A', 'd', 'a', '\0', 'X', 'Y'};
+    game->session.armies.front().commander = {'A', 'd', 'a', '\0', 'X', 'Y'};
     CHECK(savedPlayers().substr(48, 16) == "Ada\0XY\0\0\0\0\0\0\0\0\0\0"sv);
 }
 

@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -84,7 +85,7 @@ void reviewDetachment(Game * game,
                       const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                       int detachment)
 {
-    PlayerRoster * army = &session->roster.at(session->owner);
+    PlayerRoster * army = &session->armies.at(session->owner).roster;
     int alive = 0;
     const int count = (session->force_count != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
     unsigned live = 0;
@@ -145,7 +146,7 @@ void reviewDetachment(Game * game,
 void reviewRoster(Game * game)
 {
     Session * session = &game->session;
-    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+    const auto & cards = session->armies.at(session->owner).cards;
 
     for (int detachment = 0; (detachment < board::detachmentSlots) && (cards.at(detachment) != nullptr); detachment++)
     {
@@ -155,7 +156,7 @@ void reviewRoster(Game * game)
 
 bool won(const Session * session)
 {
-    return ((session->owner != 0) ? session->enemy_points : session->points) > 0;
+    return session->armies.at(session->owner).points > 0;
 }
 
 void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
@@ -239,7 +240,7 @@ bool resultAssets(Game * game)
         return false;
     }
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < game_limits::armies; i++)
     {
         text::write(session->report.players.at(i),
                     "%.*s%d%s",
@@ -249,7 +250,7 @@ bool resultAssets(Game * game)
                     &label.at(static_cast<size_t>(number - label.data()) + 2));
     }
 
-    const int faction = session->faction.at(won(session) ? session->owner : static_cast<int>(session->owner == 0));
+    const int faction = session->armies.at(won(session) ? session->owner : nextArmy(session->owner)).faction;
 
     if (!imageLoad(game->root,
                    faction == faction_id::imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga",
@@ -276,19 +277,20 @@ void prepareReport(Session * session)
     {
         if (((session->flags & match_flag::opening) != 0) && !session->restored)
         {
-            session->roster.front().mask = 1;
+            session->armies.front().roster.mask = 1;
             memcpy(session->report.labels.front().data(), session->company.data(), sizeof session->company);
-            memcpy(session->roster.front().leader.front().data(), session->company_leader.data(), record_size::titleBytes);
+            memcpy(
+                session->armies.front().roster.leader.front().data(), session->company_leader.data(), record_size::titleBytes);
 
             for (int i = 0; i < 4; i++)
             {
-                session->roster.front().serial.at(i) = i + 1;
+                session->armies.front().roster.serial.at(i) = i + 1;
             }
         }
 
         for (int i = 0; i < 4; i++)
         {
-            if ((session->roster.at(session->owner).mask & binary::bit(i)) != 0U)
+            if ((session->armies.at(session->owner).roster.mask & binary::bit(i)) != 0U)
             {
                 session->report.rows.at(session->report.count++) = i;
             }
@@ -409,7 +411,7 @@ void companyRow(Game * game, int company, int y, bool selected)
     /* Halve the unconverted 555 white using the display's 565 masks before converting the text
        colour. */
     const int ink = selected ? palette::light : palette::half(palette::white);
-    const PlayerRoster * army = &session->roster.at(session->owner);
+    const PlayerRoster * army = &session->armies.at(session->owner).roster;
     const auto name = text::field<record_size::titleBytes>(army->leader.at(company));
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
@@ -428,11 +430,11 @@ void companyRow(Game * game, int company, int y, bool selected)
           text.data(),
           ink);
     y += result_layout::headerHeight;
-    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+    const auto & cards = session->armies.at(session->owner).cards;
 
     for (int i = 0; (i < board::detachmentSlots) && (cards.at(i) != nullptr); i++)
     {
-        if (std::cmp_not_equal(session->detachmentCompany.at(session->owner).at(i), company))
+        if (std::cmp_not_equal(session->armies.at(session->owner).company.at(i), company))
         {
             continue;
         }
@@ -610,13 +612,13 @@ void drawResult(Game * game)
 
     label(game, result_layout::scoreX, result_layout::titleTop, session->report.title.data(), palette::bevelCorner);
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < game_limits::armies; i++)
     {
         std::array<char, result_layout::scoreBytes> score{};
         const int y = 60 + (i * 15);
         const int ink = (i != 0) ? 0x7c00 : 31;
         label(game, result_layout::scoreX, y, session->report.players.at(i).data(), ink);
-        text::write(score, "%d", (i != 0) ? session->enemy_points : session->points);
+        text::write(score, "%d", session->armies.at(i).points);
         label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
     }
 
@@ -649,16 +651,17 @@ void drawResult(Game * game)
               text.data(),
               palette::light);
 
-        for (int i = 0; (i < 4) && (session->local.at(i) != nullptr); i++)
+        for (int i = 0; (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            text::write(text, "Detachment %d: %s", i + 1, session->roster.front().names.at(i).data());
+            text::write(text, "Detachment %d: %s", i + 1, session->armies.front().roster.names.at(i).data());
             paintText(out,
                       session->small_font.asFile(),
                       text.data(),
                       result_layout::unitX,
                       result_layout::unitTop + (i * result_layout::unitPitch),
                       palette::light);
-            text::write(text, "Lost %d units - %s.", session->report.lost.at(i), session->local.at(i)->name.data());
+            text::write(
+                text, "Lost %d units - %s.", session->report.lost.at(i), session->armies.front().cards.at(i)->name.data());
             paintText(out,
                       session->small_font.asFile(),
                       text.data(),

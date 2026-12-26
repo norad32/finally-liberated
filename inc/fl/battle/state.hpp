@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp" // IWYU pragma: export
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
@@ -72,7 +73,7 @@ struct Battle
     std::array<Button, game_limits::panelButtons> buttons;
     std::array<Button, game_limits::panelButtons> ork_buttons;
     std::array<Button, 2> arrows;
-    std::array<int, 2> displayed_score{};
+    std::array<int, game_limits::armySlots> displayed_score{};
     int review_movement{};
     int review_uses{};
     int review_losses{};

@@ -50,7 +50,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalComb
 {
     session.flags = 0;
     session.force_count = 1;
-    session.companies.front() = 1;
+    session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;
     session.battle->combatant.at(1) = 1;

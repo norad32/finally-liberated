@@ -169,7 +169,7 @@ bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, 
 
     if (apply)
     {
-        int16_t * loss = &game->session.losses.at(unit->side).at(unit->detachment);
+        int16_t * loss = &game->session.armies.at(unit->side).losses.at(unit->detachment);
         *loss = chargeLoss(*loss, unit, 1);
         // The sheet's thousands digit selects the flash, independently of regeneration.
         constexpr int orkBank = 3;
@@ -367,7 +367,7 @@ bool combat::absorbDamage(Game & game, Unit * target, int damage)
         return false;
     }
 
-    int16_t * loss = &game.session.losses.at(target->side).at(target->detachment);
+    int16_t * loss = &game.session.armies.at(target->side).losses.at(target->detachment);
     *loss = chargeLoss(*loss, target, 2);
     return true;
 }

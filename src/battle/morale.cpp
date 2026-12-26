@@ -73,8 +73,8 @@ void testMorale(Game & game, Unit & unit, int percent, int losses)
 void checkSuppression(Game * game, int side, int detachment)
 {
     Session * session = &game->session;
-    int16_t * loss = &session->losses.at(side).at(detachment);
-    const int baseline = session->baseline.at(side).at(detachment);
+    int16_t * loss = &session->armies.at(side).losses.at(detachment);
+    const int baseline = session->armies.at(side).baseline.at(detachment);
     const int percent = lossPercent(*loss, baseline);
     bool first = true;
 

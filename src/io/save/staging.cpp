@@ -147,7 +147,7 @@ bool restoreSlot(Game & game, Asset file)
 
     if (game.session.strategicMap)
     {
-        game.session.roster.front().budget = game.editor_points;
+        game.session.armies.front().roster.budget = game.editor_points;
     }
 
     game.rng = next->rng;

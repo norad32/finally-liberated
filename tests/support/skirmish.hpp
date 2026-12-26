@@ -31,7 +31,8 @@ struct Skirmish : BattleFeedback
         session->map.cells.allocate(size_t{size} * size);
         REQUIRE(session->map.cells);
         session->zoom = board::fullZoom;
-        session->faction = {faction_id::imperial, faction_id::ork};
+        session->armies.front().faction = faction_id::imperial;
+        session->armies.at(1).faction = faction_id::ork;
         type.count = 1;
         type.first.front() = 1;
         type.second.front() = 80;

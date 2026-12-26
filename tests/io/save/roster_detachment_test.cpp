@@ -67,10 +67,10 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_Qui
 {
     session.flags = match_flag::quickBattle;
     session.force_count = 0;
-    session.roster.front().mask = 1;
-    session.local.front() = &card;
-    session.localDetachmentSlot.front() = 1;
-    session.detachmentFlags.front().front() = 0x40U;
+    session.armies.front().roster.mask = 1;
+    session.armies.front().cards.front() = &card;
+    session.armies.front().slots.front() = 1;
+    session.armies.front().detachmentFlags.front() = 0x40U;
     CHECK(savedCard().front() == 2);
 }
 
@@ -78,8 +78,8 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseOneBasedRosterPositio
 {
     useOpeningBattle();
     session.force_count = 0;
-    session.companies.front() = 0;
-    session.local.at(2) = &card;
-    session.localDetachmentSlot.at(2) = 1;
+    session.armies.front().companies = 0;
+    session.armies.front().cards.at(2) = &card;
+    session.armies.front().slots.at(2) = 1;
     CHECK(savedCard().at(1) == 3);
 }

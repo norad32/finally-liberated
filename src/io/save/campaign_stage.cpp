@@ -239,7 +239,7 @@ bool isRegionalBattle(const Session & session)
 
     if (flags == slot_rules::reinforced)
     {
-        return (session.enemy_region == 1) && (session.stage <= 1) && (session.companies.front() > 0) &&
+        return (session.enemy_region == 1) && (session.stage <= 1) && (session.armies.front().companies > 0) &&
                (strcmp(battleRegion(&session)->map.data(), "STARPORT.MPP") == 0);
     }
 
@@ -254,7 +254,7 @@ bool isRegionalBattle(const Session & session)
 
     if (session.stage == 0U)
     {
-        return (session.force_count == 1) && (session.scenes_seen == 3) && (session.companies.front() > 0);
+        return (session.force_count == 1) && (session.scenes_seen == 3) && (session.armies.front().companies > 0);
     }
 
     if (session.stage <= slot_rules::lastOffensiveStage)

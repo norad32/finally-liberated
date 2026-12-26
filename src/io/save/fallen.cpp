@@ -1,5 +1,6 @@
 #include "io/save/fallen.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/state.hpp"
@@ -48,7 +49,7 @@ void countRosterLosses(const Session * session, LossLedger & ledger, int & unitT
 {
     for (int j = 0; j < board::detachmentSlots; j++)
     {
-        const DetachmentCard * card = (side != 0) ? session->opponent.at(j) : session->local.at(j);
+        const DetachmentCard * card = session->armies.at(side).cards.at(j);
 
         if (card == nullptr)
         {
@@ -59,7 +60,7 @@ void countRosterLosses(const Session * session, LossLedger & ledger, int & unitT
         {
             /* Empty positions at deployment cannot produce wrecks. */
             if ((side == session->owner) && (session->force_count != 0) &&
-                ((session->roster.at(side).live.at(j) & regiment_field::unitBit(i)) == 0U))
+                ((session->armies.at(side).roster.live.at(j) & regiment_field::unitBit(i)) == 0U))
             {
                 continue;
             }
@@ -172,7 +173,7 @@ bool readFallen(Session * session, Reader * reader)
     LossLedger ledger = {};
     int unitTypeCount = 0;
 
-    for (int side = 0; side < 2; side++)
+    for (int side = 0; side < game_limits::armies; side++)
     {
         countRosterLosses(session, ledger, unitTypeCount, side);
     }

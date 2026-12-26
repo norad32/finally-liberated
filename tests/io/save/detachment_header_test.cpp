@@ -19,9 +19,9 @@ struct DetachmentSave : test_support::BattleSave
     DetachmentSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 3;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 3;
         session.count = 3;
         session.units.front() = {.unitType = &first, .side = 1, .id = UnitId{0}};
         session.units.at(1) = {.unitType = &first, .side = 1, .id = UnitId{1}};
@@ -52,7 +52,7 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_ExcludeDetachedUnitsFromLiveCo
 TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_IncludeVacanciesInDetachmentSize", "[io][save][detachment]")
 {
     game->session.count = 2;
-    game->session.vacancies.at(1).front() = 1;
+    game->session.armies.at(1).vacancies.front() = 1;
     CHECK(savedDetachment().substr(2, 2) == "\x03\0"sv);
 }
 
@@ -63,7 +63,7 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_KeepOneBasedDetachmentSlot", "
 
 TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_StripPoseFlagsFromDetachmentHeading", "[io][save][detachment]")
 {
-    game->session.anchors.at(1).front().facing = 0x15;
+    game->session.armies.at(1).anchors.front().facing = 0x15;
     CHECK(savedDetachment().starts_with("\x05\0"sv));
 }
 

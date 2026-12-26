@@ -39,14 +39,14 @@ struct CompanySlots
 
 const auto & rosterCards(const MatchState & match, RosterSource source)
 {
-    const auto & sideCards = source.side != 0 ? match.opponent : match.local;
+    const auto & sideCards = match.armies.at(source.side).cards;
     return source.force != nullptr ? source.force->cards : sideCards;
 }
 
 CompanySlots collectSlots(const MatchState & match, RosterSource source, int company)
 {
     const auto & cards = rosterCards(match, source);
-    const auto & companies = source.force != nullptr ? source.force->company : match.detachmentCompany.at(source.side);
+    const auto & companies = source.force != nullptr ? source.force->company : match.armies.at(source.side).company;
     CompanySlots slots;
 
     // The mask uses one-based roster slots, but records follow the compact card order.
@@ -57,7 +57,7 @@ CompanySlots collectSlots(const MatchState & match, RosterSource source, int com
             continue;
         }
 
-        const int active = source.side != 0 ? match.enemyDetachmentSlot.at(i) : match.localDetachmentSlot.at(i);
+        const int active = match.armies.at(source.side).slots.at(i);
         const int slot = source.force != nullptr ? source.force->slots.at(i) : active;
         slots.mask |= binary::bit(slot - 1);
         slots.indices.at(slots.count++) = i;

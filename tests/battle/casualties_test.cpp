@@ -20,9 +20,8 @@ struct Casualties : test_support::Skirmish
 
     Casualties()
     {
-        session->points = 200;
+        session->armies.front().points = 200;
         shooter->unitType = &carrier;
-        session->detachmentFlags = {};
     }
 
     Unit & board(int order)
@@ -65,7 +64,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_SubtractPriceOfTransportAndPas
     add(troops, 0, {.x = 2, .y = 2});
     board(1);
     withdrawLoss(game.get(), shooter);
-    CHECK(session->points == 100);
+    CHECK(session->armies.front().points == 100);
 }
 
 TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_KeepEnemyPassengersAlive", "[battle][casualties]")

@@ -83,8 +83,8 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
     }
 
     // Resaves reuse the imported bytes, including padding after names.
-    session.saved_army = Reader{.p = header.data(), .left = header.size() - reader.left};
-    auto & roster = session.roster.front();
+    session.armies.front().source = Reader{.p = header.data(), .left = header.size() - reader.left};
+    auto & roster = session.armies.front().roster;
     roster.mask = storage::at(header, reg::presence);
     memcpy(session.report.labels.data(), army.labels.data(), sizeof army.labels);
     memcpy(roster.leader.front().data(), army.leaders.front().data(), sizeof army.leaders.front());
@@ -93,9 +93,9 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        if ((army.keys.at(i) != session.local.at(i)->key) ||
-            std::cmp_not_equal(army.slots.at(i), session.localDetachmentSlot.at(i)) ||
-            std::cmp_not_equal(army.strength.at(i), session.local.at(i)->count))
+        if ((army.keys.at(i) != session.armies.front().cards.at(i)->key) ||
+            std::cmp_not_equal(army.slots.at(i), session.armies.front().slots.at(i)) ||
+            std::cmp_not_equal(army.strength.at(i), session.armies.front().cards.at(i)->count))
         {
             return false;
         }

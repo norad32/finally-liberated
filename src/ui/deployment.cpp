@@ -305,10 +305,7 @@ void drawList(Game * game)
         if (session->moveInFormation)
         {
             std::array<char, deployment_layout::labelBytes> label{};
-            text::write(label,
-                        "Detachment %d",
-                        (unit->side != 0) ? session->enemyDetachmentSlot.at(unit->detachment)
-                                          : session->localDetachmentSlot.at(unit->detachment));
+            text::write(label, "Detachment %d", session->armies.at(unit->side).slots.at(unit->detachment));
             centerText(out,
                        session->small_font.asFile(),
                        deployment_layout::labelX,
@@ -662,11 +659,11 @@ bool needsObjective(const Session & session)
         return false;
     }
 
-    const int points = session.owner == 0 ? session.points : session.enemy_points;
+    const int points = session.armies.at(session.owner).points;
     constexpr int pointsPerMarker = 2000;
     const int required = std::max(1, (points + (pointsPerMarker / 2)) / pointsPerMarker);
     const auto owners = std::span{session.objective_owner}.first(session.skirmish.objective_count);
-    return std::ranges::count(owners, session.faction.at(session.owner) - faction_id::imperial) < required;
+    return std::ranges::count(owners, session.armies.at(session.owner).faction - faction_id::imperial) < required;
 }
 
 void toggleTransport(Session & session, const Unit & selected)
@@ -987,7 +984,7 @@ void inspectDeploymentUnit(Game * game, Input input, Session * s, const SpritePi
     text::write(game->notice,
                 "Select %s, Company A, Detachment %d",
                 unit->unitType->name.data(),
-                (unit->side != 0) ? s->enemyDetachmentSlot.at(unit->detachment) : s->localDetachmentSlot.at(unit->detachment));
+                s->armies.at(unit->side).slots.at(unit->detachment));
 
     if ((input.type == EventType::Down) && (index != s->selected))
     {
@@ -1079,7 +1076,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
             const auto index = region.objective_count++;
             region.objectives.at(index).front() = column;
             region.objectives.at(index).at(1) = row;
-            session.objective_owner.at(index) = session.faction.at(session.owner) - faction_id::imperial;
+            session.objective_owner.at(index) = session.armies.at(session.owner).faction - faction_id::imperial;
             session.placingObjective = false;
         }
     }

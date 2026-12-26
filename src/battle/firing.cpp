@@ -4,6 +4,7 @@
 #include "battle/targeting.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -625,7 +626,7 @@ bool snapFire(Game * game, Unit * target)
     {
         Unit * attacker = &session->units.at(i);
 
-        if ((session->faction.at(attacker->side) == session->faction.at(target->side)) || (attacker->snapFireShots == 0) ||
+        if (!hostile(*session, attacker->side, target->side) || (attacker->snapFireShots == 0) ||
             ((attacker->flags & unit_flag::inactive) != 0U))
         {
             continue;

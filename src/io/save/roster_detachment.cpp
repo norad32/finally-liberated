@@ -1,5 +1,6 @@
 #include "io/save/roster_detachment.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
@@ -36,8 +37,8 @@ void writeRosterDetachment(Writer & writer,
 
 bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const Regiment & army, int side)
 {
-    auto & cards = side != 0 ? match.opponent : match.local;
-    auto & roster = match.roster.at(side);
+    Army & target = match.armies.at(side);
+    auto & roster = match.armies.at(side).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
@@ -49,18 +50,9 @@ bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const 
             return false;
         }
 
-        cards.at(i) = card;
-
-        if (side != 0)
-        {
-            match.enemyDetachmentSlot.at(i) = army.slots.at(i);
-        }
-        else
-        {
-            match.localDetachmentSlot.at(i) = army.slots.at(i);
-        }
-
-        match.detachmentCompany.at(side).at(i) = army.company.at(i);
+        target.cards.at(i) = card;
+        target.slots.at(i) = army.slots.at(i);
+        target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
         roster.names.at(i) = army.names.at(i);
     }

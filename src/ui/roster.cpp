@@ -409,10 +409,10 @@ int shortage(const Game * game, int slot)
 
     if (session->strategicMap)
     {
-        for (int i = 0; (i < board::detachmentSlots) && (session->local.at(i) != nullptr); i++)
+        for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->detachmentCompany.front().at(i), game->quick->slot) &&
-                (session->localDetachmentSlot.at(i) == slot + 1) && (session->roster.front().understrength.at(i) != 0U))
+            if (std::cmp_equal(session->armies.front().company.at(i), game->quick->slot) &&
+                (session->armies.front().slots.at(i) == slot + 1) && (session->armies.front().roster.understrength.at(i) != 0U))
             {
                 return i;
             }
@@ -545,7 +545,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
 
     if (detachment >= 0)
     {
-        text::write(text, "%u of %d", game->session.roster.front().strength.at(detachment), card->count);
+        text::write(text, "%u of %d", game->session.armies.front().roster.strength.at(detachment), card->count);
         center(game, font, text.data(), x + roster_layout::shortCountX, y + roster_layout::iconTop, roster_id::white);
     }
     else
@@ -814,8 +814,8 @@ void quoteRepair(Game * game, int slot)
         return;
     }
 
-    const DetachmentCard * card = game->session.local.at(detachment);
-    const unsigned live = game->session.roster.front().live.at(detachment);
+    const DetachmentCard * card = game->session.armies.front().cards.at(detachment);
+    const unsigned live = game->session.armies.front().roster.live.at(detachment);
     int total = 0;
 
     for (int j = 0; j < card->count; j++)
@@ -880,15 +880,15 @@ void confirmRepair(Game * game, bool accept)
     if (accept)
     {
         const int i = roster->repairDetachment;
-        PlayerRoster * army = game->session.roster.data();
-        army->strength.at(i) = game->session.local.at(i)->count;
+        PlayerRoster * army = &game->session.armies.front().roster;
+        army->strength.at(i) = game->session.armies.front().cards.at(i)->count;
         army->understrength.at(i) = 0U;
         army->live.at(i) = regiment_field::liveUnits(army->strength.at(i));
         game->setup.points.front() -= roster->repair_price;
         army->budget = game->setup.points.front();
         roster->preview_cleared = true;
 
-        hint(game, roster_id::detachment + game->session.localDetachmentSlot.at(i) - 1);
+        hint(game, roster_id::detachment + game->session.armies.front().slots.at(i) - 1);
     }
 
     game->screen = Screen::Roster;

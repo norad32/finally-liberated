@@ -1,5 +1,6 @@
 #include "fl/battle/weapons.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/catalog.hpp"
@@ -443,8 +444,7 @@ int visibleThreat(const Session * session, int side, const uint8_t * field)
         const Unit * other = &session->units.at(i);
         const Position position = other->position;
 
-        if ((session->faction.at(side) == session->faction.at(other->side)) || ((other->flags & unit_flag::inactive) != 0U) ||
-            (position.y < 0))
+        if (!hostile(*session, side, other->side) || ((other->flags & unit_flag::inactive) != 0U) || (position.y < 0))
         {
             continue;
         }
@@ -521,7 +521,7 @@ int firstCompany(const Session * session, int side)
     {
         for (int i = 0; i < 4; i++)
         {
-            if ((session->roster.at(side).mask & binary::bit(i)) != 0U)
+            if ((session->armies.at(side).roster.mask & binary::bit(i)) != 0U)
             {
                 return i;
             }
@@ -549,7 +549,7 @@ void enemySight(const Session * session, int viewer, uint8_t * field)
             i++;
         }
 
-        if (session->faction.at(viewer) == session->faction.at(side))
+        if (!hostile(*session, viewer, side))
         {
             continue;
         }
@@ -557,13 +557,12 @@ void enemySight(const Session * session, int viewer, uint8_t * field)
         int limit = first;
         const int company = firstCompany(session, side);
 
-        while ((limit < i) &&
-               std::cmp_equal(session->detachmentCompany.at(side).at(session->units.at(limit).detachment), company))
+        while ((limit < i) && std::cmp_equal(session->armies.at(side).company.at(session->units.at(limit).detachment), company))
         {
             limit++;
         }
 
-        for (int j = 0; j < session->companies.at(side); j++)
+        for (int j = 0; j < session->armies.at(side).companies; j++)
         {
             accumulateUnitSight(&session->map, &session->units.at(first), limit - first, field);
         }
@@ -584,7 +583,7 @@ int fieldPressure(const Session * session, int viewer, const uint8_t * field)
         /* The original average counts the first company repeatedly. Repetition cancels out, and
            later companies never contribute. */
         if ((unit->side != viewer) || ((unit->flags & weapons_rules::inactiveMask) != 0U) ||
-            std::cmp_not_equal(session->detachmentCompany.at(viewer).at(unit->detachment), company))
+            std::cmp_not_equal(session->armies.at(viewer).company.at(unit->detachment), company))
         {
             continue;
         }
@@ -611,8 +610,7 @@ int fieldPressure(const Session * session, int viewer, const uint8_t * field)
 
         if (owner >= 0)
         {
-            sum += session->faction.at(owner) == session->faction.at(viewer) ? -weapons_rules::objectiveWeight
-                                                                             : weapons_rules::objectiveWeight;
+            sum += hostile(*session, owner, viewer) ? weapons_rules::objectiveWeight : -weapons_rules::objectiveWeight;
         }
     }
 

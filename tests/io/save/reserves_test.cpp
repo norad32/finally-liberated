@@ -20,7 +20,7 @@ struct ReserveSave : test_support::BattleSave
     {
         session.flags = match_flag::opening;
         session.difficulty = 75;
-        session.roster.front().region = 17;
+        session.armies.front().roster.region = 17;
         session.forces.front().labels.front().front() = {'R', 'e', 'd'};
         session.forces.front().labels.front().back() = {'I', 'V'};
     }
@@ -64,7 +64,7 @@ TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_PreserveCompanyTransferOrder", "[
 TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_KeepOriginalHome_If_RegimentMovesAfterTransfer", "[io][save][reserves]")
 {
     REQUIRE(reserve::storeCompany(session, 0));
-    session.roster.front().region = 22;
+    session.armies.front().roster.region = 22;
     CHECK(savedReserves().at(76) == 17);
 }
 
@@ -81,15 +81,15 @@ TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_RetainImportedCompanyPadding", "[
 TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_DistinguishChildTailFromCompanyHome", "[io][save][reserves]")
 {
     const DetachmentCard card{.key = 123, .count = 1};
-    session.local.front() = &card;
-    session.localDetachmentSlot.front() = 1;
-    auto & roster = session.roster.front();
+    session.armies.front().cards.front() = &card;
+    session.armies.front().slots.front() = 1;
+    auto & roster = session.armies.front().roster;
     roster.strength.front() = 1;
     roster.serial.front() = 1;
     roster.live.front() = 0x800000U;
     roster.tail.front() = 0xf1;
     REQUIRE(reserve::storeCompany(session, 0));
-    session.local.front() = nullptr;
+    session.armies.front().cards.front() = nullptr;
     CHECK(savedReserves().substr(111, 1) == "\xf1"sv);
 }
 

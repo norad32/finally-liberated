@@ -2,6 +2,7 @@
 #include "campaign/map_layout.hpp"
 #include "campaign/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/forces.hpp"
 #include "fl/data.hpp"
@@ -102,25 +103,27 @@ namespace
 void storeForce(Session * session, int actions)
 {
     CampaignForce * force = &session->forces.at(session->force_index);
-    force->source = session->saved_army;
+    force->source = session->armies.front().source;
     force->actions = actions;
-    force->roster = session->roster.front();
-    force->companies = session->companies.front();
+    force->roster = session->armies.front().roster;
+    force->companies = session->armies.front().companies;
     memcpy(force->name.data(), session->regiment.data(), sizeof force->name);
     memcpy(force->labels.data(), session->report.labels.data(), sizeof force->labels);
-    force->cards = session->local;
-    memcpy(force->company.data(), session->detachmentCompany.front().data(), sizeof force->company);
-    memcpy(force->slots.data(), session->localDetachmentSlot.data(), sizeof force->slots);
+    const Army & army = session->armies.front();
+    force->cards = army.cards;
+    force->company = army.company;
+    force->slots = army.slots;
 }
 
 } // namespace
 
 void moveCard(Session * session, int dest, int src)
 {
-    PlayerRoster * army = session->roster.data();
-    session->local.at(dest) = session->local.at(src);
-    session->detachmentCompany.front().at(dest) = session->detachmentCompany.front().at(src);
-    session->localDetachmentSlot.at(dest) = session->localDetachmentSlot.at(src);
+    PlayerRoster * army = &session->armies.front().roster;
+    Army & player = session->armies.front();
+    player.cards.at(dest) = player.cards.at(src);
+    player.company.at(dest) = player.company.at(src);
+    player.slots.at(dest) = player.slots.at(src);
     army->status.at(dest) = army->status.at(src);
     army->experience.at(dest) = army->experience.at(src);
     army->serial.at(dest) = army->serial.at(src);
@@ -136,7 +139,7 @@ void moveCard(Session * session, int dest, int src)
 void finishForce(Session * session)
 {
     CampaignForce * force = &session->forces.at(session->force_index);
-    PlayerRoster * army = &session->roster.at(session->owner);
+    PlayerRoster * army = &session->armies.at(session->owner).roster;
     int count = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
@@ -170,7 +173,7 @@ void finishForce(Session * session)
     {
         for (int i = count; i < board::detachmentSlots; i++)
         {
-            session->local.at(i) = nullptr;
+            session->armies.front().cards.at(i) = nullptr;
         }
 
         storeForce(session, force->actions);
@@ -181,11 +184,11 @@ void selectForce(Session * session, int index)
 {
     const CampaignForce * force = &session->forces.at(index);
     session->force_index = index;
-    session->saved_army = force->source;
-    const int balance = session->roster.front().budget;
-    session->roster.front() = force->roster;
-    session->roster.front().budget = balance;
-    session->companies.front() = force->companies;
+    session->armies.front().source = force->source;
+    const int balance = session->armies.front().roster.budget;
+    session->armies.front().roster = force->roster;
+    session->armies.front().roster.budget = balance;
+    session->armies.front().companies = force->companies;
 
     if (session->strategicMap)
     {
@@ -194,9 +197,10 @@ void selectForce(Session * session, int index)
 
     memcpy(session->regiment.data(), force->name.data(), sizeof force->name);
     memcpy(session->report.labels.data(), force->labels.data(), sizeof force->labels);
-    session->local = force->cards;
-    memcpy(session->detachmentCompany.front().data(), force->company.data(), sizeof force->company);
-    memcpy(session->localDetachmentSlot.data(), force->slots.data(), sizeof force->slots);
+    Army & army = session->armies.front();
+    army.cards = force->cards;
+    army.company = force->company;
+    army.slots = force->slots;
 }
 
 /* PCX packets can continue onto the next row. NEWMAP3 has one byte per pixel and no
@@ -352,7 +356,7 @@ void shade(Session * session)
 {
     StrategicMap * strategicMap = session->strategicMap.get();
     std::array<bool, map_limits::regionCount> adjacent = {};
-    const Region * home = &session->regions.at(session->roster.front().region);
+    const Region * home = &session->regions.at(session->armies.front().roster.region);
 
     for (int j = 0; j < board::directions; j++)
     {
@@ -440,7 +444,7 @@ bool settleRegion(Game * game)
         session->awarded_army = home->garrison;
     }
 
-    session->roster.front().region = session->enemy_region;
+    session->armies.front().roster.region = session->enemy_region;
     session->scenes_requested |= home->scenes;
     /* Capturing removes the companies, not the local deployment strips.
        A later counterattack uses them even without a strategic map reload. */
@@ -536,7 +540,7 @@ bool assembleReinforcements(Game * game, Session * session)
                         text::field<record_size::titleBytes>(
                             std::span{pool.p, pool.left}.subspan((record_size::detachmentLeaderBytes * j) + sizeof(uint32_t)))
                             .data(),
-                        session->roster.front().names.at(i).data(),
+                        session->armies.front().roster.names.at(i).data(),
                         record_size::titleBytes) == 0)
                 {
                     used.at(j) = 1;
@@ -546,7 +550,7 @@ bool assembleReinforcements(Game * game, Session * session)
     }
 
     static constexpr std::array<int, 7> keys = {{0x2b5c, 0x2b78, 0x2b9b, 0x2b64, 0x2b98, 0x2b60, 0x2b64}};
-    session->local.fill(nullptr);
+    session->armies.front().cards.fill(nullptr);
 
     for (int i = 0; ok && (i < strategic_map_rules::startingDetachments); i++)
     {
@@ -558,24 +562,24 @@ bool assembleReinforcements(Game * game, Session * session)
             break;
         }
 
-        session->local.at(i) = card;
+        session->armies.front().cards.at(i) = card;
         army->experience.at(i) = card->experience;
         army->strength.at(i) = card->count;
         army->live.at(i) = regiment_field::liveUnits(card->count);
-        session->detachmentCompany.front().at(i) = i / 4;
+        session->armies.front().company.at(i) = i / 4;
         army->current_slot.at(i / 4) = i % 4;
         army->next_serial.at(i / 4) = (i % 4) + 2;
-        session->localDetachmentSlot.at(i) = army->serial.at(i) = (i % 4) + 1;
+        session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
         const auto name = chooseName(&game->rng, pool, used, card->type_mask);
         text::write(army->names.at(i), "%s", name.data());
     }
 
     file = {};
-    session->roster.front() = replacement;
-    session->companies.front() = 2;
+    session->armies.front().roster = replacement;
+    session->armies.front().companies = 2;
     session->flags = strategic_map_rules::reinforced;
     session->scenes_seen |= 1U;
-    session->saved_army = Reader{};
+    session->armies.front().source = Reader{};
     return ok;
 }
 
@@ -667,7 +671,7 @@ void loadBriefing(Game * game)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
-    const Region * home = &session->regions.at(session->roster.front().region);
+    const Region * home = &session->regions.at(session->armies.front().roster.region);
     text::write(strategicMap->heading,
                 "%s          ~Resources: %d    (%s Controlled)",
                 home->label.data(),
@@ -778,7 +782,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
             return false;
         }
 
-        reward->roster.region = session->roster.front().region;
+        reward->roster.region = session->armies.front().roster.region;
         reward->actions = 0;
         session->force_count++;
     }
@@ -1292,7 +1296,7 @@ void boundStrategicMap(StrategicMap * strategicMap)
 void centerForce(Session * session)
 {
     StrategicMap * strategicMap = session->strategicMap.get();
-    const Region * home = &session->regions.at(session->roster.front().region);
+    const Region * home = &session->regions.at(session->armies.front().roster.region);
     strategicMap->x = (canvas::width / 2) - home->x;
     strategicMap->y = (strategic_map_layout::viewHeight / 2) - home->y;
     boundStrategicMap(strategicMap);
@@ -1320,7 +1324,7 @@ void moveRegiment(Session * session, int region)
         break;
     }
 
-    force->roster.region = session->roster.front().region = region;
+    force->roster.region = session->armies.front().roster.region = region;
     force->actions = strategicMap->actions = 0;
     centerForce(session);
 }
@@ -1525,7 +1529,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
         return true;
     }
 
-    const Region * home = &session->regions.at(session->roster.front().region);
+    const Region * home = &session->regions.at(session->armies.front().roster.region);
 
     for (int j = 0; j < board::directions; j++)
     {
@@ -1550,7 +1554,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
         }
         else if ((session->regions.at(region).enemy.companies != 0U) || (session->regions.at(region).mobile.p != nullptr))
         {
-            if (session->local.front() != nullptr)
+            if (session->armies.front().cards.front() != nullptr)
             {
                 confirmOrders(game, region);
             }
@@ -1587,7 +1591,7 @@ bool navigateForces(Game * game, Session * session, StrategicMap * strategicMap,
 
     if ((id >= strategic_map_rules::firstCompany) && (id < strategic_map_rules::pastCompanies))
     {
-        if ((session->roster.front().mask & binary::bit(id - strategic_map_rules::firstCompany)) != 0)
+        if ((session->armies.front().roster.mask & binary::bit(id - strategic_map_rules::firstCompany)) != 0)
         {
             campaign_view::openCompany(game, id - strategic_map_rules::firstCompany);
         }

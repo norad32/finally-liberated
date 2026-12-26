@@ -17,7 +17,7 @@ struct HotseatSave : TacticalSave
     HotseatSave()
     {
         session.hotseat = true;
-        session.roster.at(1).mask = 8;
+        session.armies.at(1).roster.mask = 8;
     }
 
     [[nodiscard]] std::string savedCompany() const
@@ -42,13 +42,13 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteTwoAsPlayerCount", "[io][sa
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepComputerCompaniesContiguous_If_RosterMaskHasGaps", "[io][save][tactical]")
 {
-    session.roster.at(1).mask = 8;
+    session.armies.at(1).roster.mask = 8;
     CHECK(players().substr(128, 8) == "\x01\0\0\0\0\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(HotseatSave, "SaveSlot_Should_UseOriginalCompanySlotForSecondHotseatPlayer", "[io][save][tactical]")
 {
-    session.detachmentCompany.at(1).front() = 3;
+    session.armies.at(1).company.front() = 3;
     const std::string fourthCompany = std::string{"\x01\0\0\0\x03", 5} + std::string(29, '\0');
     CHECK(savedCompany() == fourthCompany);
 }
@@ -62,15 +62,15 @@ TEST_CASE_METHOD(HotseatSave, "SaveSlot_Should_CompactSecondHotseatCompany_If_Ba
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteCompaniesInSlotOrder_If_CardsAreReversed", "[io][save][tactical]")
 {
     splitDetachments();
-    session.companies.at(1) = 2;
-    session.detachmentCompany.at(1).front() = 1;
+    session.armies.at(1).companies = 2;
+    session.armies.at(1).company.front() = 1;
     CHECK(players().at(128 + 34 + 42 + 50) == 7);
 }
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepEmptyCompanyBetweenOccupiedCompanies", "[io][save][tactical]")
 {
     splitDetachments();
-    session.companies.at(1) = 3;
-    session.detachmentCompany.at(1).at(1) = 2;
+    session.armies.at(1).companies = 3;
+    session.armies.at(1).company.at(1) = 2;
     CHECK(players().substr(128 + 34 + 42 + 56, 8) == "\0\0\0\0\x01\0\0\0"sv);
 }

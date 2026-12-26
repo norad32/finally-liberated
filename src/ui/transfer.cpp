@@ -163,13 +163,13 @@ void reserve::openCompany(Game & game, int slot)
         return;
     }
 
-    for (int i = 0; (i < board::detachmentSlots) && (session.local.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
     {
-        if (std::cmp_not_equal(session.detachmentCompany.front().at(i), slot))
+        if (std::cmp_not_equal(session.armies.front().company.at(i), slot))
         {
             if (choosing)
             {
-                game.session.roster.front().current_company = slot;
+                game.session.armies.front().roster.current_company = slot;
             }
 
             openDialog(&game, slot, choosing, true);
@@ -230,14 +230,14 @@ void openTransfer(Game * game, int slot)
 
     if (choosing)
     {
-        company->current = session->roster.front().current_slot.at(quick->slot) = slot;
+        company->current = session->armies.front().roster.current_slot.at(quick->slot) = slot;
 
         if (session->reserve_detachments.count == 0U)
         {
             return;
         }
     }
-    else if (session->local.at(1) == nullptr)
+    else if (session->armies.front().cards.at(1) == nullptr)
     {
         notice(game, transfer_layout::lockedMessage);
         return;
@@ -255,24 +255,25 @@ namespace
 bool removeCard(Game * game, int slot, bool transfer)
 {
     Session * session = &game->session;
-    PlayerRoster * army = session->roster.data();
+    PlayerRoster * army = &session->armies.front().roster;
     auto * quick = game->quick.get();
     Company * company = &quick->companies.at(quick->slot);
     int i = 0;
 
-    while ((i < board::detachmentSlots) && (session->local.at(i) != nullptr) &&
-           (std::cmp_not_equal(session->detachmentCompany.front().at(i), quick->slot) ||
-            (session->localDetachmentSlot.at(i) != slot + 1)))
+    while ((i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr) &&
+           (std::cmp_not_equal(session->armies.front().company.at(i), quick->slot) ||
+            (session->armies.front().slots.at(i) != slot + 1)))
     {
         i++;
     }
 
-    if ((i == board::detachmentSlots) || (session->local.at(i) == nullptr) || (session->local.at(1) == nullptr))
+    if ((i == board::detachmentSlots) || (session->armies.front().cards.at(i) == nullptr) ||
+        (session->armies.front().cards.at(1) == nullptr))
     {
         return false;
     }
 
-    const DetachmentCard * card = session->local.at(i);
+    const DetachmentCard * card = session->armies.front().cards.at(i);
 
     if (transfer)
     {
@@ -313,19 +314,20 @@ bool removeCard(Game * game, int slot, bool transfer)
     company->cards.at(slot) = nullptr;
     company->current = army->current_slot.at(quick->slot) = slot;
 
-    while ((i < transfer_layout::lastSlot) && (session->local.at(i + 1) != nullptr))
+    while ((i < transfer_layout::lastSlot) && (session->armies.front().cards.at(i + 1) != nullptr))
     {
         moveCard(session, i, i + 1);
         i++;
     }
 
-    session->local.at(i) = nullptr;
+    session->armies.front().cards.at(i) = nullptr;
     return true;
 }
 
 bool allowed(const Session * session, const ReserveRecord & item)
 {
-    return (item.at(reserve_field::region) == UINT8_MAX) || (item.at(reserve_field::region) == session->roster.front().region);
+    return (item.at(reserve_field::region) == UINT8_MAX) ||
+           (item.at(reserve_field::region) == session->armies.front().roster.region);
 }
 
 /* A region mismatch leaves the chooser open. Use the receiving company's next serial
@@ -338,7 +340,8 @@ int assignCard(Game * game, int slot, unsigned index)
     Company * company = &quick->companies.at(quick->slot);
 
     if ((index >= list->count) || (company->cards.at(slot) != nullptr) ||
-        (session->local.at(transfer_layout::lastSlot) != nullptr) || (company->assigned >= transfer_layout::serialLimit))
+        (session->armies.front().cards.at(transfer_layout::lastSlot) != nullptr) ||
+        (company->assigned >= transfer_layout::serialLimit))
     {
         return transfer_layout::noSpace;
     }
@@ -375,7 +378,7 @@ int assignCard(Game * game, int slot, unsigned index)
         return transfer_layout::noSpace;
     }
 
-    PlayerRoster * army = session->roster.data();
+    PlayerRoster * army = &session->armies.front().roster;
     army->experience.at(i) = item.at(0);
     army->strength.at(i) = item.at(reserve_field::strength);
     army->understrength.at(i) =
@@ -498,7 +501,7 @@ void transferPointer(Game * game, Input input, Transfer * transfer, int & comman
 void removeCompany(Game & game, int slot, bool store)
 {
     auto & session = game.session;
-    auto & army = session.roster.front();
+    auto & army = session.armies.front().roster;
     auto & quick = *game.quick;
     auto & company = quick.companies.at(slot);
 
@@ -510,9 +513,9 @@ void removeCompany(Game & game, int slot, bool store)
     const int points = reserve::companyPoints(company);
     int dest = 0;
 
-    for (int i = 0; (i < board::detachmentSlots) && (session.local.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
     {
-        if (std::cmp_not_equal(session.detachmentCompany.front().at(i), slot))
+        if (std::cmp_not_equal(session.armies.front().company.at(i), slot))
         {
             if (dest != i)
             {
@@ -523,10 +526,10 @@ void removeCompany(Game & game, int slot, bool store)
         }
     }
 
-    std::ranges::fill(std::span{session.local}.subspan(dest), nullptr);
+    std::ranges::fill(std::span{session.armies.front().cards}.subspan(dest), nullptr);
     company = {};
     army.mask &= ~binary::bit(slot);
-    session.companies.front()--;
+    session.armies.front().companies--;
     quick.slot = army.current_company = slot;
     army.leader.at(slot) = {};
     army.next_serial.at(slot) = 0;
@@ -545,13 +548,13 @@ void removeCompany(Game & game, int slot, bool store)
 bool eligible(const Session & session, const CompanyRecord & record)
 {
     const auto home = record.bytes.at(record.header + regiment_field::companyBytes - 1);
-    return (home == UINT8_MAX) || (home == session.roster.front().region);
+    return (home == UINT8_MAX) || (home == session.armies.front().roster.region);
 }
 
 void assignCompany(Game & game, int slot, int index)
 {
     auto & session = game.session;
-    auto & army = session.roster.front();
+    auto & army = session.armies.front().roster;
     auto & quick = *game.quick;
     auto & records = session.reserves.records;
     auto & record = records.at(index);
@@ -576,9 +579,9 @@ void assignCompany(Game & game, int slot, int index)
     int start = 0;
     int count = 0;
 
-    while ((count < board::detachmentSlots) && (session.local.at(count) != nullptr))
+    while ((count < board::detachmentSlots) && (session.armies.front().cards.at(count) != nullptr))
     {
-        if (std::cmp_less(session.detachmentCompany.front().at(count), slot))
+        if (std::cmp_less(session.armies.front().company.at(count), slot))
         {
             start++;
         }
@@ -606,10 +609,10 @@ void assignCompany(Game & game, int slot, int index)
     {
         const int dest = start + i;
         const int card = source.slots.at(i) - 1;
-        session.local.at(dest) = findDetachmentCard(&game.catalog, source.keys.at(i));
-        session.detachmentCompany.front().at(dest) = slot;
-        session.localDetachmentSlot.at(dest) = card + 1;
-        company.cards.at(card) = session.local.at(dest);
+        session.armies.front().cards.at(dest) = findDetachmentCard(&game.catalog, source.keys.at(i));
+        session.armies.front().company.at(dest) = slot;
+        session.armies.front().slots.at(dest) = card + 1;
+        company.cards.at(card) = session.armies.front().cards.at(dest);
         company.names.at(card) = army.names.at(dest) = source.names.at(i);
         company.serial.at(card) = army.serial.at(dest) = source.serial.at(i);
         army.strength.at(dest) = source.strength.at(i);
@@ -622,7 +625,7 @@ void assignCompany(Game & game, int slot, int index)
 
     army.mask |= binary::bit(slot);
     quick.slot = army.current_company = slot;
-    session.companies.front()++;
+    session.armies.front().companies++;
     auto & force = session.forces.at(session.force_index);
     // insert_company renumbers the first label. The second label and
     // opaque leader bytes travel with the company.

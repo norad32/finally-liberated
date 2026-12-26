@@ -21,9 +21,9 @@ struct UnitSave : test_support::BattleSave
     UnitSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
         unit.side = 1;

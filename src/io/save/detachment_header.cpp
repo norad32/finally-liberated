@@ -1,5 +1,6 @@
 #include "io/save/detachment_header.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -67,7 +68,7 @@ bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentC
         header.count++;
     }
 
-    header.count += match.vacancies.at(context.side).at(context.index);
+    header.count += match.armies.at(context.side).vacancies.at(context.index);
     return (header.count == 0) == ((header.flags & emptyDetachment) != 0U);
 }
 
@@ -80,15 +81,13 @@ bool assignSlot(Session & session,
 {
     const int side = context.side;
     const int index = context.index;
-    auto & cards = side != 0 ? session.opponent : session.local;
-    const auto & companies = session.detachmentCompany.at(side);
+    Army & army = session.armies.at(side);
+    const auto & companies = army.company;
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
 
     if (!computer)
     {
-        const int expected = side != 0 ? session.enemyDetachmentSlot.at(index) : session.localDetachmentSlot.at(index);
-
-        if ((cards.at(index) != &card) || (expected != slot))
+        if ((army.cards.at(index) != &card) || (army.slots.at(index) != slot))
         {
             return false;
         }
@@ -104,22 +103,14 @@ bool assignSlot(Session & session,
         }
     }
 
-    if (side != 0)
+    if ((side != 0) && quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
+        (slot <= army.slots.at(index - 1)))
     {
-        if (quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
-            std::cmp_less_equal(slot, session.enemyDetachmentSlot.at(index - 1)))
-        {
-            return false;
-        }
-
-        session.enemyDetachmentSlot.at(index) = static_cast<uint8_t>(slot);
-    }
-    else
-    {
-        session.localDetachmentSlot.at(index) = slot;
+        return false;
     }
 
-    cards.at(index) = &card;
+    army.slots.at(index) = slot;
+    army.cards.at(index) = &card;
     return true;
 }
 
@@ -135,7 +126,7 @@ int deploymentPoints(MatchState & match,
     }
 
     // Vacancies count towards size, but not towards the suppression baseline.
-    const PlayerRoster & roster = match.roster.at(context.side);
+    const PlayerRoster & roster = match.armies.at(context.side).roster;
     const unsigned live = roster.live.at(context.index);
     int points = 0;
 
@@ -154,7 +145,7 @@ int deploymentPoints(MatchState & match,
         }
     }
 
-    match.vacancies.at(context.side).at(context.index) = card.count - roster.strength.at(context.index);
+    match.armies.at(context.side).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
     return points;
 }
 
@@ -205,15 +196,15 @@ int DetachmentHeader::missingUnitPoints() const
 bool writeDetachmentHeader(Writer & writer, const MatchState & match, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [side, index, experience] = context;
-    const int slot = side != 0 ? match.enemyDetachmentSlot.at(index) : match.localDetachmentSlot.at(index);
-    DetachmentHeader header{.flags = match.detachmentFlags.at(side).at(index)};
+    const int slot = match.armies.at(side).slots.at(index);
+    DetachmentHeader header{.flags = match.armies.at(side).detachmentFlags.at(index)};
 
     if (!collectUnitTypes(header, card) || !countUnits(header, match, context) || (header.count > card.count))
     {
         return false;
     }
 
-    put16(&writer, board::heading(match.anchors.at(side).at(index).facing));
+    put16(&writer, board::heading(match.armies.at(side).anchors.at(index).facing));
     put16(&writer, header.count);
     put16(&writer, 1);
     put16(&writer, slot_rules::formationWidth);
@@ -221,9 +212,9 @@ bool writeDetachmentHeader(Writer & writer, const MatchState & match, Detachment
     put16(&writer, side);
     put16(&writer, slot);
     put16(&writer, 0);
-    put16(&writer, match.baseline.at(side).at(index));
+    put16(&writer, match.armies.at(side).baseline.at(index));
     put16(&writer, experience);
-    put16(&writer, match.losses.at(side).at(index));
+    put16(&writer, match.armies.at(side).losses.at(index));
     put16(&writer, card.key);
 
     for (const auto & run : header.runs)
@@ -259,7 +250,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
         return std::nullopt;
     }
 
-    session.detachmentFlags.at(side).at(index) = header.flags;
+    session.armies.at(side).detachmentFlags.at(index) = header.flags;
     const int slot = word(&reader);
 
     if ((slot < 1) || (slot > 4) || (word(&reader) != 0U))
@@ -274,7 +265,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
         return std::nullopt;
     }
 
-    auto & losses = session.losses.at(side).at(index);
+    auto & losses = session.armies.at(side).losses.at(index);
     losses = binary::signedWord(&reader);
 
     if (losses < 0)
@@ -302,11 +293,11 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
         return std::nullopt;
     }
 
-    session.baseline.at(side).at(index) = static_cast<int16_t>(baseline);
+    session.armies.at(side).baseline.at(index) = static_cast<int16_t>(baseline);
     // Only the facing is serialized. Unit positions are restored separately.
-    session.anchors.at(side).at(index).facing = facing;
+    session.armies.at(side).anchors.at(index).facing = facing;
 
-    if (!readRuns(reader, header, session.vacancies.at(side).at(index)))
+    if (!readRuns(reader, header, session.armies.at(side).vacancies.at(index)))
     {
         return std::nullopt;
     }

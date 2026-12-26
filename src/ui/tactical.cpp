@@ -1,5 +1,6 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/music.hpp"
@@ -267,7 +268,7 @@ bool controls(const Game * game)
     Battle * battle = session->battle.get();
     Reader reader = resource(session->messages.asFile(), "Main");
     const auto playsOrks = [session](int side)
-    { return isHuman(*session, side) && (session->faction.at(side) == faction_id::ork); };
+    { return isHuman(*session, side) && (session->armies.at(side).faction == faction_id::ork); };
     const bool ork = ((session->flags & match_flag::quickBattle) != 0) && (playsOrks(0) || playsOrks(1));
     take(&reader, tactical_layout::dialogBytes);
 
@@ -352,7 +353,7 @@ int commandAt(const Game * game)
         }
     }
 
-    const bool ork = game->session.faction.at(game->session.owner) == 1701;
+    const bool ork = game->session.armies.at(game->session.owner).faction == 1701;
     return buttonAt((ork ? battle->ork_buttons : battle->buttons).data(), tactical_id::buttons, game->x, game->y);
 }
 
@@ -672,9 +673,8 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
     text::write(game->notice,
                 "Select %s, Company %c, Detachment %d",
                 hit->unitType->name.data(),
-                'A' + session->detachmentCompany.at(hit->side).at(hit->detachment),
-                (hit->side != 0) ? session->enemyDetachmentSlot.at(hit->detachment)
-                                 : session->localDetachmentSlot.at(hit->detachment));
+                'A' + session->armies.at(hit->side).company.at(hit->detachment),
+                session->armies.at(hit->side).slots.at(hit->detachment));
 
     return false;
 }
@@ -926,7 +926,7 @@ int eligibleUnit(const Session * session, int previous, bool shared)
         const Unit * unit = &session->units.at(i);
 
         if (shared &&
-            (((session->detachmentFlags.at(unit->side).at(unit->detachment) & tactical_layout::visible) != 0U) ||
+            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & tactical_layout::visible) != 0U) ||
              ((session->action_mode == 1) && (previous >= 0) && (unit->detachment != session->units.at(previous).detachment))))
         {
             continue;
@@ -1076,15 +1076,15 @@ void enterBattle(Game * game)
 
     if ((session->flags & (match_flag::quickBattle | match_flag::defense)) == 0)
     {
-        session->faction.front() = session->side;
-        session->faction.at(1) = session->side + 1;
+        session->armies.front().faction = session->side;
+        session->armies.at(1).faction = session->side + 1;
 
         if (session->force_count == 0)
         {
-            session->companies.front() = 1;
+            session->armies.front().companies = 1;
         }
 
-        session->companies.at(1) = battleRegion(session)->enemy.companies;
+        session->armies.at(1).companies = battleRegion(session)->enemy.companies;
     }
 
     b->bank = session->saved_bank;
@@ -1177,9 +1177,9 @@ void drawUnitStatus(Game * game, bool dismissed);
 
 void drawScores(const Game * game, Session * session, Surface * out, std::array<char, tactical_layout::captionBytes> & text)
 {
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < game_limits::armies; i++)
     {
-        int score = (i != 0) ? session->enemy_points : session->points;
+        int score = session->armies.at(i).points;
         /* The victory prompt covers the last painted scores. An army whose last aircraft just
            parked can already have zero points. */
         const bool parked = !session->battle->no_selection && (session->units.at(session->selected).recall_frame != 0) &&
@@ -1221,7 +1221,7 @@ bool drawTurnStatus(Game * game,
 
     paintText(out,
               game->font.asFile(),
-              session->commander.at(1 - session->owner).data(),
+              session->armies.at(nextArmy(session->owner)).commander.data(),
               tactical_layout::textX,
               tactical_layout::nameY,
               (session->owner != 0) ? palette::blue : palette::red);
@@ -1236,9 +1236,9 @@ bool drawTurnStatus(Game * game,
                   palette::light);
     }
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < game_limits::armies; i++)
     {
-        text::write(text, "%d", (i != 0) ? session->enemy_points : session->points);
+        text::write(text, "%d", session->armies.at(i).points);
         /* Measure all four positions, including padding spaces, but stop painting at the
            terminator. */
         const int padding = 4 - static_cast<int>(strlen(text.data()));
@@ -1428,7 +1428,7 @@ void drawMovementStatus(Session * session,
     if (session->force_count != 0)
     {
         const int rank = detachmentExperience(session, unit->side, unit->detachment);
-        const int base = session->faction.at(unit->side) == 1700 ? 0 : 2;
+        const int base = session->armies.at(unit->side).faction == 1700 ? 0 : 2;
 
         if (rank != 1)
         {
@@ -1441,10 +1441,9 @@ void drawMovementStatus(Session * session,
         }
     }
 
-    const int slot = (unit->side != 0) ? session->enemyDetachmentSlot.at(unit->detachment)
-                                       : session->localDetachmentSlot.at(unit->detachment);
+    const int slot = session->armies.at(unit->side).slots.at(unit->detachment);
     text::write(
-        text, "%c%d %s", 'A' + session->detachmentCompany.at(unit->side).at(unit->detachment), slot, unitType->name.data());
+        text, "%c%d %s", 'A' + session->armies.at(unit->side).company.at(unit->detachment), slot, unitType->name.data());
     paintText(out, session->small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::titleY, palette::white);
     formatAllowance(text, *unitType, movement, uses);
     paintText(out, session->small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::nameY, palette::white);
@@ -1541,8 +1540,8 @@ void drawDefenseStatus(bool dismissed,
     }
 
     const int losses =
-        lossPercent(dismissed ? session->battle->review_losses : session->losses.at(unit->side).at(unit->detachment),
-                    session->baseline.at(unit->side).at(unit->detachment));
+        lossPercent(dismissed ? session->battle->review_losses : session->armies.at(unit->side).losses.at(unit->detachment),
+                    session->armies.at(unit->side).baseline.at(unit->detachment));
 
     if (((unit->flags & unit_flag::shielded) != 0U) && (unitType->capacity != 0U))
     {
@@ -1839,7 +1838,7 @@ void drawBattle(Game * game)
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
     const Unit * unit = &session->units.at(session->selected);
-    const bool ork = session->faction.at(session->owner) == 1701;
+    const bool ork = session->armies.at(session->owner).faction == 1701;
     blit(&game->surface, ork ? &battle->ork_background : &battle->background, 0, 0, 0, false);
     drawBattleTerrain(game);
     drawSprites(game);
@@ -2457,7 +2456,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     else if ((session->units.at(unitIndex).side == session->owner) &&
              ((game->shared_turn == 0) || (session->action_mode != 1) ||
               (session->units.at(unitIndex).detachment == session->units.at(session->selected).detachment)) &&
-             ((session->detachmentFlags.at(session->owner).at(session->units.at(unitIndex).detachment) &
+             ((session->armies.at(session->owner).detachmentFlags.at(session->units.at(unitIndex).detachment) &
                tactical_layout::visible) == 0U))
     {
         if (returnFromStrike(game))

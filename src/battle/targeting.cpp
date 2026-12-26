@@ -1,6 +1,7 @@
 #include "battle/targeting.hpp"
 #include "battle/combat_rules.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -71,7 +72,8 @@ int combat::averageArmour(const Unit * attacker, const Unit * target)
 
 int detachmentExperience(const Session * session, int side, int detachment)
 {
-    return (side == session->owner) && (session->force_count != 0) ? session->roster.at(side).experience.at(detachment) : 1;
+    return (side == session->owner) && (session->force_count != 0) ? session->armies.at(side).roster.experience.at(detachment)
+                                                                   : 1;
 }
 
 int hitChance(const Session * session, const Unit * attacker, const Unit * target, int slot)
@@ -115,7 +117,7 @@ int towerPreview(Game & game, const Unit * unit, Weapon * preview)
     {
         const Unit * ally = &session->units.at(i);
 
-        if ((session->faction.at(ally->side) != session->faction.at(unit->side)) || ((ally->flags & unit_flag::inactive) != 0U))
+        if (hostile(*session, ally->side, unit->side) || ((ally->flags & unit_flag::inactive) != 0U))
         {
             continue;
         }
@@ -266,8 +268,7 @@ namespace
 
 bool inRange(const Session * session, const Unit * attacker, const Unit * target, WeaponProfile profile)
 {
-    if ((profile.end < 0) || ((target->flags & unit_flag::inactive) != 0U) ||
-        (session->faction.at(attacker->side) == session->faction.at(target->side)))
+    if ((profile.end < 0) || ((target->flags & unit_flag::inactive) != 0U) || !hostile(*session, attacker->side, target->side))
     {
         return false;
     }

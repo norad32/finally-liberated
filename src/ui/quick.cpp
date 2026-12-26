@@ -1,5 +1,6 @@
 #include "ui/quick.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -368,16 +369,16 @@ void selectRosterCompany(Game * game, int slot)
 
     if (session->strategicMap)
     {
-        session->roster.front().current_company = slot;
-        session->roster.front().current_slot.at(slot) = 0;
-        session->roster.front().budget = game->setup.points.front();
+        session->armies.front().roster.current_company = slot;
+        session->armies.front().roster.current_slot.at(slot) = 0;
+        session->armies.front().roster.budget = game->setup.points.front();
 
-        for (int i = 0; (i < board::detachmentSlots) && (session->local.at(i) != nullptr); i++)
+        for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->detachmentCompany.front().at(i), slot) &&
-                std::cmp_less(session->roster.front().strength.at(i), session->local.at(i)->count))
+            if (std::cmp_equal(session->armies.front().company.at(i), slot) &&
+                std::cmp_less(session->armies.front().roster.strength.at(i), session->armies.front().cards.at(i)->count))
             {
-                session->roster.front().understrength.at(i) = 1;
+                session->armies.front().roster.understrength.at(i) = 1;
             }
         }
     }
@@ -411,7 +412,7 @@ namespace
 // slots shown on each company card.
 void importRegiment(QuickGame & quick, const Session & session)
 {
-    const auto & army = session.roster.front();
+    const auto & army = session.armies.front().roster;
     quick.companies = {};
     quick.slot = army.current_company;
 
@@ -423,11 +424,11 @@ void importRegiment(QuickGame & quick, const Session & session)
         }
     }
 
-    for (int i = 0; (i < board::detachmentSlots) && (session.local.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
     {
-        auto & company = quick.companies.at(session.detachmentCompany.front().at(i));
-        const int slot = session.localDetachmentSlot.at(i) - 1;
-        company.cards.at(slot) = session.local.at(i);
+        auto & company = quick.companies.at(session.armies.front().company.at(i));
+        const int slot = session.armies.front().slots.at(i) - 1;
+        company.cards.at(slot) = session.armies.front().cards.at(i);
         company.serial.at(slot) = army.serial.at(i);
         company.names.at(slot) = army.names.at(i);
     }
@@ -436,11 +437,11 @@ void importRegiment(QuickGame & quick, const Session & session)
 void commitRegiment(Session & session)
 {
     auto & force = session.forces.at(session.force_index);
-    force.roster = session.roster.front();
-    force.companies = session.companies.front();
-    force.cards = session.local;
-    force.company = session.detachmentCompany.front();
-    force.slots = session.localDetachmentSlot;
+    force.roster = session.armies.front().roster;
+    force.companies = session.armies.front().companies;
+    force.cards = session.armies.front().cards;
+    force.company = session.armies.front().company;
+    force.slots = session.armies.front().slots;
 }
 
 } // namespace
@@ -448,7 +449,7 @@ void commitRegiment(Session & session)
 bool editCompany(Game * game, int index)
 {
     const Session * session = &game->session;
-    const PlayerRoster * army = session->roster.data();
+    const PlayerRoster * army = &session->armies.front().roster;
 
     if (game->quick || (static_cast<unsigned>(index) >= 4) || ((army->mask & binary::bit(index)) == 0))
     {
@@ -482,19 +483,18 @@ bool editCompany(Game * game, int index)
 int insertCard(Game * game, const Company * c, int slot)
 {
     Session * session = &game->session;
-    PlayerRoster * army = session->roster.data();
+    PlayerRoster * army = &session->armies.front().roster;
     const int company = game->quick->slot;
     int i = 0;
 
-    while (
-        (i < board::detachmentSlots) && (session->local.at(i) != nullptr) &&
-        (std::cmp_less(session->detachmentCompany.front().at(i), company) ||
-         (std::cmp_equal(session->detachmentCompany.front().at(i), company) && (session->localDetachmentSlot.at(i) <= slot))))
+    while ((i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr) &&
+           (std::cmp_less(session->armies.front().company.at(i), company) ||
+            (std::cmp_equal(session->armies.front().company.at(i), company) && (session->armies.front().slots.at(i) <= slot))))
     {
         i++;
     }
 
-    if ((i == board::detachmentSlots) || (session->local.at(quick_layout::lastSlot) != nullptr))
+    if ((i == board::detachmentSlots) || (session->armies.front().cards.at(quick_layout::lastSlot) != nullptr))
     {
         return -1;
     }
@@ -505,9 +505,9 @@ int insertCard(Game * game, const Company * c, int slot)
     }
 
     const DetachmentCard * card = c->cards.at(slot);
-    session->local.at(i) = card;
-    session->detachmentCompany.front().at(i) = company;
-    session->localDetachmentSlot.at(i) = slot + 1;
+    session->armies.front().cards.at(i) = card;
+    session->armies.front().company.at(i) = company;
+    session->armies.front().slots.at(i) = slot + 1;
     army->status.at(i) = 0;
     army->experience.at(i) = card->experience;
     army->serial.at(i) = c->serial.at(slot);
@@ -533,7 +533,7 @@ void nextArmy(Game * game)
     session->wallpaper = {};
     Setup * setup = &game->setup;
     session->owner = 1;
-    setup->side.at(1) = session->faction.at(1) - faction_id::imperial;
+    setup->side.at(1) = session->armies.at(1).faction - faction_id::imperial;
     setup->points.at(1) = session->enemy_budget;
     setup->scenario = session->scenario;
     game->pressed = game->focus = 0;
@@ -1078,8 +1078,8 @@ int buyCard(Game * game, const DetachmentCard * card)
         return quick_layout::empty;
     }
 
-    if (game->session.strategicMap &&
-        ((company->assigned >= quick_layout::serialLimit) || (game->session.local.at(quick_layout::lastSlot) != nullptr)))
+    if (game->session.strategicMap && ((company->assigned >= quick_layout::serialLimit) ||
+                                       (game->session.armies.front().cards.at(quick_layout::lastSlot) != nullptr)))
     {
         return quick_layout::noSpace;
     }
@@ -1166,7 +1166,7 @@ void assembleCompanies(Game * game, QuickGame * quick, Session * session, int si
         }
 
         army->mask |= binary::bit(i);
-        session->companies.at(side)++;
+        session->armies.at(side).companies++;
         const Leader * leader = company->leader;
         auto & data = army->leader.at(i);
         memcpy(data.data(), leader->name.data(), record_size::titleBytes);
@@ -1194,18 +1194,11 @@ void assembleCompanies(Game * game, QuickGame * quick, Session * session, int si
                 continue;
             }
 
-            session->detachmentCompany.at(side).at(detachmentCount) = i;
+            Army & target = session->armies.at(side);
+            target.cards.at(detachmentCount) = card;
+            target.slots.at(detachmentCount) = j + 1;
+            target.company.at(detachmentCount) = i;
             army->serial.at(detachmentCount) = company->serial.at(j);
-
-            if (side != 0)
-            {
-                session->enemyDetachmentSlot.at(detachmentCount) = j + 1;
-            }
-            else
-            {
-                session->local.at(detachmentCount) = card;
-                session->localDetachmentSlot.at(detachmentCount) = j + 1;
-            }
 
             memcpy(army->names.at(detachmentCount).data(), company->names.at(j).data(), sizeof army->names.at(detachmentCount));
             addDetachment(game, card, detachmentCount++, nullptr);
@@ -1291,7 +1284,7 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
         return;
     }
 
-    const auto commander = session->commander.at(side);
+    const auto commander = session->armies.at(side).commander;
 
     if (snprintf(session->caption.data(), session->caption.size(), "%s%s", commander.data(), &text.at(2)) < 0)
     {
@@ -1314,10 +1307,11 @@ namespace
 
 void nameCommanders(Session & session, const Setup & setup)
 {
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < game_limits::armies; i++)
     {
-        session.faction.at(i) = faction_id::imperial + setup.side.at(i);
-        memcpy(session.commander.at(i).data(), setup.names.at(i).data(), sizeof session.commander.at(i));
+        Army & army = session.armies.at(i);
+        army.faction = faction_id::imperial + setup.side.at(i);
+        memcpy(army.commander.data(), setup.names.at(i).data(), sizeof army.commander);
     }
 }
 
@@ -1389,7 +1383,7 @@ void finishArmy(Game * game)
         session->enemy_budget = d->points.at(1);
     }
 
-    PlayerRoster * army = &session->roster.at(side);
+    PlayerRoster * army = &session->armies.at(side).roster;
     army->current_company = quick->slot;
     army->budget = session->budget;
 

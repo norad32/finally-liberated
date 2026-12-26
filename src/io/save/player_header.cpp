@@ -1,4 +1,5 @@
 #include "io/save/player_header.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
@@ -27,7 +28,7 @@ bool isComputer(const MatchState & match, int side)
 // deployment edge, controller and faction against the staged session.
 auto playerIdentity(const MatchState & match, int side, Position edge)
 {
-    return std::array{0, side, edge.x, edge.y, isComputer(match, side) ? 2 : 0, 0, match.faction.at(side), side};
+    return std::array{0, side, edge.x, edge.y, isComputer(match, side) ? 2 : 0, 0, match.armies.at(side).faction, side};
 }
 
 bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
@@ -43,7 +44,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
             return false;
         }
 
-        match.roster.at(side).budget = budget;
+        match.armies.at(side).roster.budget = budget;
         return true;
     }
 
@@ -67,8 +68,8 @@ void writePlayerHeader(Writer & writer, const MatchState & match, int side, Posi
 {
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
     const int singleBudget = isComputer(match, side) ? match.enemy_budget : match.budget;
-    const int budget = match.hotseat ? match.roster.at(side).budget : singleBudget;
-    put32(&writer, match.companies.at(side));
+    const int budget = match.hotseat ? match.armies.at(side).roster.budget : singleBudget;
+    put32(&writer, match.armies.at(side).companies);
 
     for (const int value : playerIdentity(match, side, edge))
     {
@@ -77,8 +78,8 @@ void writePlayerHeader(Writer & writer, const MatchState & match, int side, Posi
 
     put32(&writer, quick ? budget : defaultPoints);
     put32(&writer, quick ? match.scenario : slot_rules::defaultMap);
-    put32(&writer, side != 0 ? match.enemy_points : match.points);
-    append(&writer, match.commander.at(side).data(), game_limits::commanderBytes);
+    put32(&writer, match.armies.at(side).points);
+    append(&writer, match.armies.at(side).commander.data(), game_limits::commanderBytes);
 }
 
 std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge)
@@ -86,7 +87,7 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
     const bool computer = isComputer(session, side);
     const unsigned companies = dword(&reader);
-    unsigned expected = quick || (session.force_count != 0) ? static_cast<unsigned>(session.companies.at(side)) : 1;
+    unsigned expected = quick || (session.force_count != 0) ? static_cast<unsigned>(session.armies.at(side).companies) : 1;
 
     if (computer)
     {
@@ -98,9 +99,9 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
         return std::nullopt;
     }
 
-    session.companies.at(side) = static_cast<int>(companies);
+    session.armies.at(side).companies = static_cast<int>(companies);
     const int lastHuman = session.hotseat ? 1 : session.owner;
-    session.faction.at(side) = side == lastHuman ? session.side : slot_rules::factionSum - session.side;
+    session.armies.at(side).faction = side == lastHuman ? session.side : slot_rules::factionSum - session.side;
 
     for (const int value : playerIdentity(session, side, edge))
     {
@@ -125,7 +126,7 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
     }
 
     // Win32 saves can contain nonzero bytes after the terminator.
-    memcpy(session.commander.at(side).data(), name, game_limits::commanderBytes);
+    memcpy(session.armies.at(side).commander.data(), name, game_limits::commanderBytes);
     return PlayerHeader{.companies = companies, .points = points, .quick = quick, .computer = computer};
 }
 

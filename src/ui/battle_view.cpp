@@ -173,7 +173,7 @@ bool loadArtwork(Game * g)
        retain the first player's dialog background for handovers. */
     if (session->hotseat && session->restored &&
         !imageLoad(g->root,
-                   session->faction.front() == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
+                   session->armies.front().faction == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
                    &session->first_wallpaper,
                    true))
     {
@@ -285,7 +285,7 @@ void announcePlayer(Game * game)
     /* NewPlayer's validated format has a single name and round number. */
     const char * format = session->battle->player_format.data();
     const char * round = strstr(format, "%d");
-    const auto commander = session->commander.at(session->turn);
+    const auto commander = session->armies.at(session->turn).commander;
     const int written = snprintf(session->caption.data(),
                                  session->caption.size(),
                                  "%s%.*s%d",

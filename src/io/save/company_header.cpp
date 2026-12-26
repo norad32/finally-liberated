@@ -17,7 +17,7 @@ void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int
     constexpr size_t trailingPadding = 14;
 
     // On a regional strip only the final detachment sets the company heading.
-    const int heading = detachments.empty() ? 0 : match.anchors.at(side).at(detachments.back()).facing;
+    const int heading = detachments.empty() ? 0 : match.armies.at(side).anchors.at(detachments.back()).facing;
     put32(&writer, static_cast<uint32_t>(detachments.size()));
     put32(&writer, company);
     append(&writer, nullptr, leadingPadding);

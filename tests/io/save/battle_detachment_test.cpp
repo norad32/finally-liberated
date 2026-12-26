@@ -36,7 +36,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_GroupInterleavedUnitsByDetachmen
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_NotWritePlaceholdersForVacancies", "[io][save][tactical]")
 {
     splitDetachments();
-    session.vacancies.at(1).front() = 1;
+    session.armies.at(1).vacancies.front() = 1;
     CHECK(players().size() == firstDetachment + (2 * (42 + 56)));
 }
 
@@ -44,7 +44,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepEmptyDetachmentBeforeSurvivo
 {
     splitDetachments();
     first.detached = true;
-    session.detachmentFlags.at(1).front() = 0xc0U;
+    session.armies.at(1).detachmentFlags.front() = 0xc0U;
     CHECK(players().at(firstUnit + 42 + unitId) == 7);
 }
 
@@ -59,12 +59,12 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_UseDefenderExperience_If_Campaig
 {
     session.flags = 0;
     session.force_count = 1;
-    session.companies.front() = 1;
+    session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;
     session.owner = 1;
-    session.roster.at(1).mask = 1;
-    session.roster.at(1).experience.front() = 2;
+    session.armies.at(1).roster.mask = 1;
+    session.armies.at(1).roster.experience.front() = 2;
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
     const auto data = read("0.dat");
     CHECK(data.at(data.size() - 24 - (2UZ * 56) - 42 + 20) == 2);

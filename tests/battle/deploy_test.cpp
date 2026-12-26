@@ -32,7 +32,7 @@ struct Deployment
         map.cells.allocate(static_cast<size_t>(map.width) * static_cast<size_t>(map.height));
         REQUIRE(map.cells);
         session->count = 1;
-        session->local.front() = &card;
+        session->armies.front().cards.front() = &card;
         auto & unit = session->units.front();
         unit.unitType = &infantry;
         unit.position = {.x = 0, .y = -2};
@@ -192,7 +192,7 @@ TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimi
     session->scenario = relief;
     enlist(1, 100);
     session->units.front().side = 1;
-    session->opponent.front() = &card;
+    session->armies.at(1).cards.front() = &card;
     REQUIRE(deployForce(session.get(), 1));
     CHECK(session->units.front().position.x >= 55);
 }

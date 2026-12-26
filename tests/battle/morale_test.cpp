@@ -11,9 +11,9 @@ constexpr unsigned retreating = 0x10U;
 
 struct Morale : test_support::Skirmish
 {
-    int16_t * losses = &session->losses.at(1).front();
+    int16_t * losses = &session->armies.at(1).losses.front();
 
-    Morale() { session->baseline.at(1).front() = 100; }
+    Morale() { session->armies.at(1).baseline.front() = 100; }
 
     [[nodiscard]] bool retreats() const { return (target->flags & retreating) != 0U; }
 };

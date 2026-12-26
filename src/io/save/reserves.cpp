@@ -154,10 +154,10 @@ bool reserve::storeCompany(Session & session, int slot)
     constexpr size_t capacity = (2 * record_size::titleBytes) + reg::companyBytes + (4 * reg::detachmentBytes);
     save_io::Writer writer{capacity};
     auto & force = session.forces.at(session.force_index);
-    force.cards = session.local;
-    force.company = session.detachmentCompany.front();
-    force.slots = session.localDetachmentSlot;
-    const save_io::RosterSource source{.roster = session.roster.front(), .force = &force};
+    force.cards = session.armies.front().cards;
+    force.company = session.armies.front().company;
+    force.slots = session.armies.front().slots;
+    const save_io::RosterSource source{.roster = session.armies.front().roster, .force = &force};
     save_io::writeRosterCompanies(writer, session, source, binary::bit(slot));
 
     if (writer.failed)
@@ -168,6 +168,6 @@ bool reserve::storeCompany(Session & session, int slot)
     const File packed = writer.contents();
     auto & company = save_io::appendCompany(session.reserves, packed.contents());
     // The transfer lock belongs to the company header, not its last child.
-    company.bytes.at(company.header + save_io::homeOffset) = session.roster.front().region;
+    company.bytes.at(company.header + save_io::homeOffset) = session.armies.front().roster.region;
     return true;
 }

@@ -13,8 +13,8 @@ using test_support::RosterSave;
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_NumberQuickBattleCompaniesByOriginalSlot", "[io][save][roster]")
 {
-    session.roster.front().mask = 8;
-    session.companies.front() = 1;
+    session.armies.front().roster.mask = 8;
+    session.armies.front().companies = 1;
     CHECK(savedRoster().substr(4130, 3) == "\0014\0"sv);
 }
 

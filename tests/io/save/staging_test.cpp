@@ -58,24 +58,26 @@ struct QuickBattle : test_support::BattleFiles
         session.scenario = 0x1100;
         session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
         session.side = faction_id::imperial;
-        session.faction = {faction_id::ork, faction_id::imperial};
+        session.armies.front().faction = faction_id::ork;
+        session.armies.at(1).faction = faction_id::imperial;
         session.enemy_region = 1;
         session.round = 1;
         session.zoom = 8;
         session.battle = std::make_unique<Battle>();
-        session.companies = {1, 1};
-        session.local.front() = &cards.front();
-        session.opponent.front() = &cards.front();
-        session.localDetachmentSlot.front() = 1;
-        session.enemyDetachmentSlot.front() = 1;
-        session.points = session.enemy_points = 100;
+        session.armies.front().companies = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.front().cards.front() = &cards.front();
+        session.armies.at(1).cards.front() = &cards.front();
+        session.armies.front().slots.front() = 1;
+        session.armies.at(1).slots.front() = 1;
+        session.armies.front().points = session.armies.at(1).points = 100;
         session.count = 2;
 
         for (int side = 0; side < 2; side++)
         {
-            session.roster.at(side).mask = 1;
-            session.roster.at(side).serial.front() = 1;
-            session.baseline.at(side).front() = 100;
+            session.armies.at(side).roster.mask = 1;
+            session.armies.at(side).roster.serial.front() = 1;
+            session.armies.at(side).baseline.front() = 100;
             auto & unit = session.units.at(side);
             unit.unitType = &type;
             unit.flags = 3; // Both players see both vehicles on the open map.
@@ -90,12 +92,12 @@ struct QuickBattle : test_support::BattleFiles
     void addActiveStrike()
     {
         auto & session = game->session;
-        session.local.at(1) = &cards.back();
-        session.localDetachmentSlot.at(1) = 2;
-        session.roster.front().serial.at(1) = 2;
-        session.baseline.front().at(1) = 100;
-        session.detachmentFlags.front().at(1) = 0x200000U;
-        session.points = 200;
+        session.armies.front().cards.at(1) = &cards.back();
+        session.armies.front().slots.at(1) = 2;
+        session.armies.front().roster.serial.at(1) = 2;
+        session.armies.front().baseline.at(1) = 100;
+        session.armies.front().detachmentFlags.at(1) = 0x200000U;
+        session.armies.front().points = 200;
         session.count = 3;
         auto & flight = session.units.at(2);
         flight.unitType = &aircraft;
@@ -154,7 +156,7 @@ struct SecondPlayer : QuickBattle
         session.owner = session.turn = 1;
         session.selected = 1;
         session.enemy_budget = 1000;
-        session.detachmentFlags.front().front() = 0x80U;
+        session.armies.front().detachmentFlags.front() = 0x80U;
     }
 };
 

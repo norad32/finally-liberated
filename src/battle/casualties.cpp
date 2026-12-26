@@ -7,6 +7,7 @@
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -52,8 +53,8 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
     constexpr unsigned emptyDetachment = 0x40U;
     constexpr unsigned noWreck = 0x80000U;
     Session * session = &game.session;
-    int * points = (target->side != 0) ? &session->enemy_points : &session->points;
-    *points = *points > target->unitType->price ? *points - target->unitType->price : 0;
+    int & points = session->armies.at(target->side).points;
+    points = std::max(0, points - target->unitType->price);
     *loss = chargeLoss(*loss, target, 0);
     target->flags |= unit_flag::destroyed;
     target->detached = true;
@@ -66,7 +67,7 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
     target->route = Route{};
     target->target = -1;
     target->undo.valid = false;
-    bool empty = session->vacancies.at(target->side).at(target->detachment) == 0U;
+    bool empty = session->armies.at(target->side).vacancies.at(target->detachment) == 0U;
 
     for (int i = 0; i < session->count; i++)
     {
@@ -80,7 +81,7 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
 
     if (empty)
     {
-        session->detachmentFlags.at(target->side).at(target->detachment) |= emptyDetachment;
+        session->armies.at(target->side).detachmentFlags.at(target->detachment) |= emptyDetachment;
         checkPlayer(session, target->side);
     }
 
@@ -96,7 +97,7 @@ int loseMember(Game & game, Unit * target, bool armed)
 {
     beginCasualty(game, target);
     Session * session = &game.session;
-    int16_t * loss = &session->losses.at(target->side).at(target->detachment);
+    int16_t * loss = &session->armies.at(target->side).losses.at(target->detachment);
     int member = 4;
     const int children = combat_rules::survivors(target) - 1;
 

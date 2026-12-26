@@ -28,7 +28,7 @@ TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetTakesCover", "[battle
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_Rise_If_DetachmentIsExperienced", "[battle][targeting]")
 {
     session->force_count = 1;
-    session->roster.front().experience.front() = 2;
+    session->armies.front().roster.experience.front() = 2;
     CHECK(hitChance(session, shooter, target, 0) == 105);
 }
 
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange"
 
 TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_SkipAllies", "[battle][targeting]")
 {
-    session->faction.at(1) = faction_id::imperial;
+    session->armies.at(1).faction = faction_id::imperial;
     chooseTarget(session, shooter, false);
     CHECK(shooter->target == -1);
 }

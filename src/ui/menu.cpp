@@ -359,7 +359,7 @@ void framePanel(Game * game, Rect rect, const Image * wall)
     const int bottom = rect.y + rect.h;
     Session * session = &game->session;
     const bool ork = (wall == &game->ork_panel) || ((wall == &session->wallpaper) && (session->side == 1701)) ||
-                     ((wall == &session->first_wallpaper) && (session->faction.front() == 1701));
+                     ((wall == &session->first_wallpaper) && (session->armies.front().faction == 1701));
     const Image * corner = ork ? &game->ork_corner : &game->corner;
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
@@ -400,7 +400,7 @@ void drawSlotPanel(Game * game)
     const Image * wall =
         (picker->parent == Screen::Battle) || (picker->parent == Screen::StrategicMap) ? &picker->wallpaper : &game->panel;
 
-    if ((picker->parent == Screen::Battle) && (game->session.faction.at(game->session.owner) == faction_id::ork))
+    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.owner).faction == faction_id::ork))
     {
         wall = game->session.hotseat && (game->session.owner == 0) ? &game->session.first_wallpaper : &game->session.wallpaper;
     }

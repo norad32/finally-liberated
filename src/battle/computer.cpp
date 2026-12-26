@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -74,8 +75,7 @@ int distance(Position left, Position right)
 
 bool enemy(const Session * session, const Unit * unit, const Unit * other)
 {
-    return ((other->flags & unit_flag::inactive) == 0U) &&
-           (session->faction.at(other->side) != session->faction.at(unit->side));
+    return ((other->flags & unit_flag::inactive) == 0U) && hostile(*session, other->side, unit->side);
 }
 
 void closeRating(Session * session, Unit * attacker, int i, Choices * c)
@@ -379,7 +379,7 @@ Unit * launchAircraft(Game * game)
 
         if ((unit->side != session->turn) || unit->detached || ((unit->unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
             ((unit->flags & unit_flag::destroyed) == 0U) || ((unit->flags & computer_order::held) != 0U) || (unit->uses == 0) ||
-            ((session->detachmentFlags.at(unit->side).at(unit->detachment) & computer_rules::spent) != 0U))
+            ((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & computer_rules::spent) != 0U))
         {
             continue;
         }
@@ -404,8 +404,7 @@ Unit * launchAircraft(Game * game)
 
             if (placementCost(session, unit, position.x, position.y, true) < computer_rules::blockedCost)
             {
-                position.facing =
-                    board::standing(session->faction.at(unit->side) == session->faction.front() ? 2 : board::west);
+                position.facing = board::standing(hostile(*session, unit->side, 0) ? board::west : 2);
                 unit->flags &= ~unit_flag::destroyed;
                 unit->position = position;
                 unit->route = Route{.goal = position};
@@ -440,7 +439,7 @@ void recall(Session * session)
     if (!unit->detached)
     {
         unit->flags |= computer_order::held | unit_flag::destroyed;
-        unit->recall_frame = board::standing(session->faction.at(unit->side) == session->faction.front() ? board::west : 2);
+        unit->recall_frame = board::standing(hostile(*session, unit->side, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;
         const int edge = board::heading(unit->recall_frame) == board::west ? 0 : eastEdge;
@@ -480,7 +479,7 @@ void objectiveGoal(Session * session, Unit * unit)
             .y = static_cast<int32_t>(region->objectives.at(i).at(1)),
             .facing = 0,
         };
-        const bool friendly = session->objective_owner.at(i) == session->faction.at(unit->side) - 1700;
+        const bool friendly = session->objective_owner.at(i) == session->armies.at(unit->side).faction - 1700;
 
         if ((contested || friendly) && (distance(unit->position, goal) >= best))
         {
@@ -552,7 +551,7 @@ void scoreNeighbors(const Session * session, Position position, const Unit * uni
             score += computer_rules::positionWeight;
         }
 
-        if (session->objective_owner.at(i) == session->faction.at(unit->side) - faction_id::imperial)
+        if (session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial)
         {
             continue;
         }
@@ -829,8 +828,8 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
 // the most expensive. A tie keeps the first detachment in list order.
 int chooseDetachment(const Session & session, bool shared)
 {
-    const auto & cards = session.turn != 0 ? session.opponent : session.local;
-    const auto & flags = session.detachmentFlags.at(session.turn);
+    const auto & cards = session.armies.at(session.turn).cards;
+    const auto & flags = session.armies.at(session.turn).detachmentFlags;
     int detachment = -1;
     int price = shared ? 0 : INT_MAX;
 
@@ -861,7 +860,7 @@ void computerOrder(Game * game)
 
     /* Check for opposition before every order. A reaction shot can exhaust the computer's
        points during its own turn. */
-    if ((session->review != 0) || (session->points == 0) || (session->enemy_points == 0))
+    if ((session->review != 0) || !isContested(*session))
     {
         advancePlayer(game);
         return;
@@ -896,7 +895,7 @@ void computerOrder(Game * game)
 
     if ((total <= 0) && !committed)
     {
-        session->detachmentFlags.at(session->turn).at(detachment) |= computer_rules::spent;
+        session->armies.at(session->turn).detachmentFlags.at(detachment) |= computer_rules::spent;
         return;
     }
 

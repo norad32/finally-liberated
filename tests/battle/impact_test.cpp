@@ -86,7 +86,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_LeaveTargetIntact_If_ArmourH
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_ShakeDetachment_If_ArmourBarelyHolds", "[battle][impact]")
 {
     hit(-1);
-    CHECK(session->losses.at(1).front() > 0);
+    CHECK(session->armies.at(1).losses.front() > 0);
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_WearDownTitan", "[battle][impact]")

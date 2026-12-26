@@ -45,7 +45,7 @@ bool validSelectionSide(const MatchState & match, unsigned pending, int side)
     // handover. Reviews also allow skipped turns.
     const bool handover = pending == field_action::handover;
     const bool terminal = (match.review != 0) || ((match.force_count != 0) && (match.turn != match.owner) &&
-                                                  (((match.turn != 0) ? match.enemy_points : match.points) == 0));
+                                                  (match.armies.at(match.turn).points == 0));
 
     if (handover && terminal)
     {

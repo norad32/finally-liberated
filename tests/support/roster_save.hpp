@@ -27,7 +27,7 @@ struct RosterSave : BattleSave
         session.difficulty = 75;
         session.scenes_seen = 3;
         session.force_count = 1;
-        session.companies.front() = 1;
+        session.armies.front().companies = 1;
         force.companies = 1;
         force.roster.mask = 1;
     }

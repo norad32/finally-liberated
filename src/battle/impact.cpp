@@ -398,7 +398,7 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
         if (combat_rules::penetrationFactor * shot.weapon->penetration / combat_rules::penetrationScale >
             combat::averageArmour(&session.units.at(shot.source), target))
         {
-            int16_t & loss = session.losses.at(target->side).at(target->detachment);
+            int16_t & loss = session.armies.at(target->side).losses.at(target->detachment);
             loss = chargeLoss(loss, target, 3);
         }
     }

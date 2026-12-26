@@ -1,5 +1,6 @@
 #include "render/sheets.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
@@ -649,9 +650,9 @@ bool loadAreas(Game * game, File set)
 
 void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle * battle, bool & ok, int i)
 {
-    for (int side = 0; ok && (side < 2); side++)
+    for (int side = 0; ok && (side < game_limits::armies); side++)
     {
-        const DetachmentCard * card = (side != 0) ? session->opponent.at(i) : session->local.at(i);
+        const DetachmentCard * card = session->armies.at(side).cards.at(i);
 
         if (card == nullptr)
         {

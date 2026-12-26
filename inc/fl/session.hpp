@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -31,7 +32,6 @@ namespace game_limits
 {
 
 inline constexpr size_t campaignPathBytes = 260;
-inline constexpr size_t commanderBytes = 16;
 inline constexpr size_t departureSlots = 16;
 inline constexpr size_t deploymentControls = 18;
 inline constexpr size_t detachmentBytes = regiment_field::detachmentBytes;
@@ -81,8 +81,6 @@ struct MatchState
     int budget{};
     int side{};
     uint32_t flags{};
-    int points{};
-    int enemy_points{};
     int count{};
     int round{};
     int action_mode{};
@@ -90,12 +88,7 @@ struct MatchState
     int turn{};
     int owner{};
     std::array<int, map_limits::objectiveSlots> objective_owner{};
-    std::array<int, 4> faction{};
-    std::array<int, 4> companies{};
-    std::array<std::array<uint32_t, map_limits::detachmentSlots>, 2> detachmentFlags{};
-    std::array<std::array<uint8_t, map_limits::detachmentSlots>, 2> vacancies{};
-    std::array<std::array<int16_t, map_limits::detachmentSlots>, 2> baseline{};
-    std::array<std::array<int16_t, map_limits::detachmentSlots>, 2> losses{};
+    Armies armies{};
     std::unique_ptr<Battle> battle;
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
@@ -106,17 +99,9 @@ struct MatchState
     uint8_t substep{};
     bool victory{};
     bool no_leader{};
-    // The roster uses one-based slots within each company, unlike the compact detachment index.
-    std::array<int, map_limits::detachmentSlots> localDetachmentSlot{};
-    std::array<const DetachmentCard *, map_limits::detachmentSlots> local{};
-    std::array<const DetachmentCard *, map_limits::detachmentSlots> opponent{};
-    std::array<std::array<Position, map_limits::detachmentSlots>, 2> anchors{};
-    std::array<std::array<char, game_limits::commanderBytes>, 2> commander{};
     std::array<std::array<char, record_size::titleBytes>, 2> company{};
     std::array<uint8_t, map_limits::leaderBytes> company_leader{};
     Reader saved_session{};
-    Reader saved_army{};
-    Reader second_army{};
     Reader awarded_army{};
     ReserveList reserves{};
     DetachmentList reserve_detachments{};
@@ -147,12 +132,9 @@ struct MatchState
         int selected{};
         int first{};
     } report;
-    std::array<PlayerRoster, 2> roster{};
     int scenario{};
     int enemy_region{};
     int enemy_budget{};
-    std::array<std::array<uint8_t, map_limits::detachmentSlots>, 4> detachmentCompany{};
-    std::array<uint8_t, map_limits::detachmentSlots> enemyDetachmentSlot{};
     std::array<char, record_size::mapPathBytes> quick_map{};
     bool hotseat{};
     Region skirmish{};

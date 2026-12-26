@@ -121,17 +121,12 @@ bool selectDefendingForce(Session & session, bool counter, bool reserve, unsigne
         }
 
         const CampaignForce * force = &session.forces.at(index);
-        session.roster.at(1) = force->roster;
-        session.companies.at(1) = force->companies;
-        session.opponent = force->cards;
-        session.detachmentCompany.at(1) = force->company;
-
-        for (int i = 0; i < board::detachmentSlots; i++)
-        {
-            session.enemyDetachmentSlot.at(i) = force->slots.at(i);
-        }
-
-        session.local.fill(nullptr);
+        session.armies.at(1).roster = force->roster;
+        session.armies.at(1).companies = force->companies;
+        session.armies.at(1).cards = force->cards;
+        session.armies.at(1).company = force->company;
+        session.armies.at(1).slots = force->slots;
+        session.armies.front().cards.fill(nullptr);
     }
 
     return true;

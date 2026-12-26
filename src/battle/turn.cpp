@@ -1,15 +1,12 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <print>
 #include <span>
 
@@ -67,7 +64,7 @@ void scoreObjectives(Session * session, std::array<int, 2> & scores)
                 continue;
             }
 
-            const int bucket = static_cast<int>(session->faction.at(unit->side) != 1700);
+            const int bucket = static_cast<int>(session->armies.at(unit->side).faction != 1700);
 
             if (distance < nearest)
             {
@@ -97,17 +94,17 @@ void scoreObjectives(Session * session, std::array<int, 2> & scores)
 
 int checkPlayer(Session * session, int side)
 {
-    int * points = (side != 0) ? &session->enemy_points : &session->points;
+    int & points = session->armies.at(side).points;
 
     for (int i = 0; i < session->count; i++)
     {
         if ((session->units.at(i).side == side) && ((session->units.at(i).flags & unit_flag::inactive) == 0U))
         {
-            return *points;
+            return points;
         }
     }
 
-    *points = 0;
+    points = 0;
     return 0;
 }
 
@@ -141,11 +138,12 @@ void finishUses(Unit * unit)
 bool survivors(Game * game)
 {
     Session * session = &game->session;
-    checkPlayer(session, 0);
-    checkPlayer(session, 1);
+    for (int side = 0; side < game_limits::armies; side++)
+    {
+        checkPlayer(session, side);
+    }
 
-    if (((game->shared_turn == 0) && (session->turn != session->owner) && !session->hotseat) ||
-        ((session->points != 0) && (session->enemy_points != 0)))
+    if (((game->shared_turn == 0) && (session->turn != session->owner) && !session->hotseat) || isContested(*session))
     {
         return true;
     }
@@ -153,7 +151,8 @@ bool survivors(Game * game)
     session->review = 1;
     battle_view::VictoryText text{};
     battle_view::WinnerName name{};
-    const bool draw = (session->points == 0) && (session->enemy_points == 0);
+    const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
+    const bool draw = winner == session->armies.end();
 
     if (!message(resource(session->messages.asFile(), "MouseMess"),
                  draw ? turn_rules::drawMessage : turn_rules::victoryMessage,
@@ -172,8 +171,7 @@ bool survivors(Game * game)
             return true;
         }
 
-        const int winner = session->faction.at((session->points != 0) ? 0 : 1);
-        const bool ok = message(resource(res.asFile(), "Strings"), 1013 + winner - 1700, name.data(), sizeof name);
+        const bool ok = message(resource(res.asFile(), "Strings"), 1013 + winner->faction - 1700, name.data(), sizeof name);
         res = {};
 
         if (!ok)
@@ -197,7 +195,7 @@ bool hasOrders(const Session & session, int side)
         const Unit & unit = session.units.at(i);
 
         if ((unit.side == side) && !unit.detached && ((unit.flags & unit_flag::inactive) == 0U) &&
-            ((session.detachmentFlags.at(side).at(unit.detachment) & turn_rules::spent) == 0U))
+            ((session.armies.at(side).detachmentFlags.at(unit.detachment) & turn_rules::spent) == 0U))
         {
             return true;
         }
@@ -206,14 +204,24 @@ bool hasOrders(const Session & session, int side)
     return false;
 }
 
+void rememberScores(Session & session)
+{
+    std::ranges::transform(session.armies, session.battle->displayed_score.begin(), &Army::points);
+}
+
+// An army pays for the objectives that its enemies hold.
+void chargeObjectives(Army & army, const std::array<int, 2> & scores)
+{
+    army.points = std::max(0, army.points - scores.at(army.faction == faction_id::imperial ? 1 : 0));
+}
+
 void finishOrders(Session * session, int detachment)
 {
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if (((detachment < 0) || (detachment == i)) &&
-            (((session->turn != 0) ? session->opponent.at(i) : session->local.at(i)) != nullptr))
+        if (((detachment < 0) || (detachment == i)) && (session->armies.at(session->turn).cards.at(i) != nullptr))
         {
-            session->detachmentFlags.at(session->turn).at(i) |= turn_rules::spent;
+            session->armies.at(session->turn).detachmentFlags.at(i) |= turn_rules::spent;
         }
     }
 
@@ -237,12 +245,12 @@ void finishOrders(Session * session, int detachment)
 // an order in shared mode only that detachment gives up its activation.
 bool passActivation(Game * game, Session * session, Battle * battle)
 {
-    const int other = binary::toggleLowBit(session->turn);
+    const int other = nextArmy(session->turn);
 
     if (hasOrders(*session, other))
     {
         // Keep the outgoing scores on the field until the handover card.
-        battle->displayed_score = {session->points, session->enemy_points};
+        rememberScores(*session);
         session->turn = other;
         battle->pending = field_action::handover;
     }
@@ -284,7 +292,7 @@ void changePlayer(Game * game, Session * session, Battle * b)
         return;
     }
 
-    session->turn = shared ? 0 : binary::toggleLowBit(session->turn);
+    session->turn = shared ? 0 : nextArmy(session->turn);
 
     /* After the result was announced, return to player zero closes the battle before charging
        objectives or refreshing units. */
@@ -303,19 +311,20 @@ void changePlayer(Game * game, Session * session, Battle * b)
     }
 
     /* The result dialog covers the old panel until the next refresh. */
-    b->displayed_score.front() = session->points;
-    b->displayed_score.at(1) = session->enemy_points;
+    rememberScores(*session);
     std::array<int, 2> scores = {};
     scoreObjectives(session, scores);
-    const int penalty = (session->review != 0) ? 0 : scores.at(static_cast<size_t>(session->faction.at(session->turn) == 1700));
-    int * points = (session->turn != 0) ? &session->enemy_points : &session->points;
-    *points = *points > penalty ? *points - penalty : 0;
+
+    if (session->review == 0)
+    {
+        chargeObjectives(session->armies.at(session->turn), scores);
+    }
 
     if (shared)
     {
-        const int other = scores.at(static_cast<size_t>(session->faction.at(1) == faction_id::imperial));
-        session->enemy_points = std::max(0, session->enemy_points - other);
+        chargeObjectives(session->armies.at(1), scores);
     }
+
     /* Keep cycling even when no deployed unit is eligible. A side with zero points but live
        troops still receives its normal handover. */
     b->skipped_opponent = (session->turn != session->owner) && !session->hotseat && (session->review == 0);
@@ -441,7 +450,7 @@ void prepareRound(Game * game)
         const Unit * selected = &session->units.at(session->selected);
         b->review_movement = selected->movement;
         b->review_uses = selected->uses;
-        b->review_losses = session->losses.at(selected->side).at(selected->detachment);
+        b->review_losses = session->armies.at(selected->side).losses.at(selected->detachment);
     }
 
     for (int i = 0; i < session->count; i++)
@@ -455,11 +464,16 @@ void prepareRound(Game * game)
         }
     }
 
-    for (int side = game->shared_turn != 0 ? 0 : session->turn; side <= (game->shared_turn != 0 ? 1 : session->turn); side++)
+    for (int side = 0; side < game_limits::armies; side++)
     {
+        if ((game->shared_turn == 0) && (side != session->turn))
+        {
+            continue;
+        }
+
         for (int j = 0; j < board::detachmentSlots; j++)
         {
-            const DetachmentCard * card = (side != 0) ? session->opponent.at(j) : session->local.at(j);
+            const DetachmentCard * card = session->armies.at(side).cards.at(j);
 
             if (card == nullptr)
             {
@@ -468,11 +482,11 @@ void prepareRound(Game * game)
 
             /* Finish detachments without an actionable unit before withdrawals grant temporary
                movement. */
-            session->detachmentFlags.at(side).at(j) |= turn_rules::spent;
+            session->armies.at(side).detachmentFlags.at(j) |= turn_rules::spent;
 
-            if ((session->detachmentFlags.at(side).at(j) & turn_rules::suppressed) != 0U)
+            if ((session->armies.at(side).detachmentFlags.at(j) & turn_rules::suppressed) != 0U)
             {
-                session->losses.at(side).at(j) = 0;
+                session->armies.at(side).losses.at(j) = 0;
                 continue;
             }
 
@@ -490,8 +504,8 @@ void applyLossPenalty(Session * session, Unit * f)
 {
     constexpr int percent = 100;
     constexpr std::array suppressionBanks = {1U, 0x10U, 0x1000U};
-    const int reduction = lossPenalty(
-        lossPercent(session->losses.at(f->side).at(f->detachment), session->baseline.at(f->side).at(f->detachment)));
+    const int reduction = lossPenalty(lossPercent(session->armies.at(f->side).losses.at(f->detachment),
+                                                  session->armies.at(f->side).baseline.at(f->detachment)));
 
     if (reduction != 0)
     {
@@ -508,7 +522,7 @@ void applyLossPenalty(Session * session, Unit * f)
 
     if ((f->movement != 0) || (f->uses != 0))
     {
-        session->detachmentFlags.at(f->side).at(f->detachment) &= ~turn_rules::spent;
+        session->armies.at(f->side).detachmentFlags.at(f->detachment) &= ~turn_rules::spent;
     }
 }
 
@@ -609,7 +623,7 @@ void handOverRound(Game * game, bool withdrawing)
     if ((session->turn == session->owner) && (session->review != 0) && !session->hotseat && !b->skipped_opponent)
     {
         if (b->no_selection || (session->units.at(session->selected).side == session->owner) ||
-            (session->restored && (session->enemy_points == 0)))
+            (session->restored && (session->armies.at(1).points == 0)))
         {
             session->pointer = turn_rules::blockedPointer;
         }
@@ -652,8 +666,7 @@ void finishRound(Game * game)
         session->turn = 0;
         std::array<int, 2> scores{};
         scoreObjectives(session, scores);
-        const int penalty = scores.at(static_cast<size_t>(session->faction.front() == faction_id::imperial));
-        session->points = session->points > penalty ? session->points - penalty : 0;
+        chargeObjectives(session->armies.front(), scores);
 
         if (!survivors(game))
         {

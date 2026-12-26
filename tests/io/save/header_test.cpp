@@ -31,8 +31,8 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepLegacyTitleBytes_If_Autosaving
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_ZeroPadManualTitle", "[io][save][header]")
 {
     game->session.side = faction_id::imperial;
-    game->session.faction.front() = faction_id::imperial;
-    game->session.faction.at(1) = faction_id::ork;
+    game->session.armies.front().faction = faction_id::imperial;
+    game->session.armies.at(1).faction = faction_id::ork;
 
     REQUIRE(saveSlot(game.get(), 1, "Battle"));
     CHECK(read("1.dat").starts_with("Battle" + std::string(18, '\0')));

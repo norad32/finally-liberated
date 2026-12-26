@@ -718,8 +718,7 @@ namespace
         case 1:
         case 3:
         {
-            const std::span factions{game.session.faction};
-            const int faction = factions.subspan(static_cast<size_t>(unit.side)).front();
+            const int faction = game.session.armies.at(unit.side).faction;
             return (faction == imperialFaction) ? losses.front() : losses.at(1);
         }
 
