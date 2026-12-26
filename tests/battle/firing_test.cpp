@@ -208,3 +208,48 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
 
     CHECK((shooter->disabled_slots & binary::bit(3)) != 0U);
 }
+
+TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomGunDestroysItself", "[battle][firing]")
+{
+    // One volley in ten misfires.
+    for (uint32_t i = 0; i < 100; i++)
+    {
+        Firing firing;
+        firing.gun.flags = weapon_flag::kustomBurst;
+        firing.game->rng.counter = i;
+        firing.fire();
+
+        if ((firing.shooter->flags & unit_flag::destroyed) != 0U)
+        {
+            CHECK(firing.battle->pending == field_action::complete);
+            return;
+        }
+    }
+
+    FAIL("No misfire");
+}
+
+TEST_CASE("FireSelected_Should_FollowTarget_If_DeflectingDragsterIsRightBesideIt", "[battle][firing]")
+{
+    for (uint32_t i = 0; i < 100; i++)
+    {
+        Firing firing;
+        const UnitType dragster{.key = unit_key::dragster, .count = 0};
+        firing.add(dragster, 1, {.x = 10, .y = 15});
+        firing.gun.flags = weapon_flag::indirectClass;
+        firing.battle->fields = true;
+        rebuildFields(firing.session);
+        firing.game->rng.counter = i;
+        firing.fire();
+        REQUIRE(firing.battle->shot_count == 1);
+
+        if (firing.battle->shots.front().redirected && (firing.battle->shots.front().cell.y == 14) &&
+            (firing.battle->shots.front().cell.x == 10))
+        {
+            CHECK(firing.battle->shots.front().target == 1);
+            return;
+        }
+    }
+
+    FAIL("No deflected shot");
+}

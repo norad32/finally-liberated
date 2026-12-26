@@ -776,7 +776,6 @@ void impactSound(Game * game, bool shield)
 
 void areaSound(Game * game, const Weapon * weapon)
 {
-    constexpr int fixedSoundWeapon = 1'028;
     constexpr Variants fixed{3'019, 1};
     constexpr Variants blasts{3'016, 3};
 
@@ -785,6 +784,6 @@ void areaSound(Game * game, const Weapon * weapon)
         return;
     }
 
-    const int key = selectVariant(*game, "area_hit:1", (weapon->key == fixedSoundWeapon) ? fixed : blasts);
+    const int key = selectVariant(*game, "area_hit:1", (weapon->key == weapon_key::explosiveGutbuster) ? fixed : blasts);
     requestSample(*game, "area_hit:1", key, game->options.effects);
 }

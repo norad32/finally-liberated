@@ -23,7 +23,7 @@
 namespace game_limits
 {
 
-inline constexpr size_t blastTypes = 6;
+inline constexpr size_t blastSlots = 32;
 inline constexpr size_t cloudSlots = 256;
 inline constexpr size_t collapseStages = 7;
 inline constexpr size_t effectFrames = 5;
@@ -199,7 +199,7 @@ struct Battle
     std::vector<HullSmoke> leaks;
     int burning{};
     std::vector<VortexBurst> vortexBursts;
-    std::array<Blast, game_limits::blastTypes> blasts{};
+    std::array<Blast, game_limits::blastSlots> blasts{};
     int blast_count{};
     std::array<Blast, game_limits::projectileSlots> secondary{};
     int secondary_count{};

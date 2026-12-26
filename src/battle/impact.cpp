@@ -271,7 +271,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
 
     if (shot.redirected)
     {
-        shot.target = combat::fieldSource(&session, leg.to);
+        shot.target = combat::fieldSource(&session, leg.to, session.units.at(shot.source).target);
     }
 
     Point to = combat::tilePoint(session.map, leg.to);

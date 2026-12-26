@@ -188,7 +188,7 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
 
     if (shot.redirected)
     {
-        shot.target = combat::fieldSource(&session, shot.cell);
+        shot.target = combat::fieldSource(&session, shot.cell, left.target);
     }
 }
 

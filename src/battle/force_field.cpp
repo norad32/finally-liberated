@@ -54,7 +54,7 @@ bool combat::coveredByField(const Map * map, Position position)
     return (cell != nullptr) && (binary::masked(cell->feature, fieldBit) != 0);
 }
 
-int combat::fieldSource(const Session * session, Position position)
+int combat::fieldSource(const Session * session, Position position, int fallback)
 {
     for (int d = 0; d < board::directions; d += 2)
     {
@@ -77,5 +77,5 @@ int combat::fieldSource(const Session * session, Position position)
         }
     }
 
-    return -1;
+    return fallback;
 }

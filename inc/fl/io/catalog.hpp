@@ -87,6 +87,7 @@ namespace weapon_key
 {
 
 inline constexpr int bubbleChukka = 1011;
+inline constexpr int explosiveGutbuster = 1028;
 inline constexpr int pulsaRokkit = 1052;
 inline constexpr int vortexMissile = 1069;
 

@@ -257,6 +257,11 @@ bool pollBattle(Game * game, uint32_t now, bool single)
         else if (timer == &battle->animation)
         {
             tickAnimation(game, now, elapsed);
+
+            if (!game->session.battle)
+            {
+                return true;
+            }
         }
         else if (timer == &battle->phase)
         {

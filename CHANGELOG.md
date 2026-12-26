@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A charge that stops short of its target no longer continues with the next order. ([#109](https://github.com/norad32/finally-liberated/issues/109))
 - Original saves load even if a charge failed or a squad was turning when the game was saved. ([#110](https://github.com/norad32/finally-liberated/issues/110))
 - Quick Battle: autosave no longer fails while a vehicle is firing. ([#111](https://github.com/norad32/finally-liberated/issues/111))
+- "Watch computer moves" no longer plays the moves of units you can't see. ([#98](https://github.com/norad32/finally-liberated/issues/98))
+- The game no longer crashes if the last unit to act is destroyed while the result of a battle is shown. ([#99](https://github.com/norad32/finally-liberated/issues/99))
+- The next unit is selected after a Kustom gun blows up. ([#100](https://github.com/norad32/finally-liberated/issues/100))
+- Shield and armour hits are heard when a Pulsa Rokkit field throws a unit. ([#101](https://github.com/norad32/finally-liberated/issues/101))
+- The explosive Gutbuster reaches two tiles instead of one. ([#113](https://github.com/norad32/finally-liberated/issues/113))
+- The view follows every shot that a Dragster deflects. ([#114](https://github.com/norad32/finally-liberated/issues/114))
 
 ## [0.1.0] - 2026-12-25
 

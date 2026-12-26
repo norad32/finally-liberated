@@ -7,7 +7,10 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <cstdint>
+#include <string>
 
 namespace
 {
@@ -26,6 +29,11 @@ struct AreaDamage : test_support::Skirmish
     {
         push.weapon = &gun;
         landPush(game.get(), target, &push);
+    }
+
+    [[nodiscard]] static bool heard(const std::string & site)
+    {
+        return std::ranges::any_of(samples, [&site](const auto & sample) { return sample.site == site; });
     }
 
     [[nodiscard]] bool destroyed() const { return (target->flags & unit_flag::destroyed) != 0U; }
@@ -62,4 +70,68 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareVehicle_If_ArmourHolds", "[ba
     std::ranges::for_each(foe.armour, [](auto & row) { row.fill(120); });
     land({.state = 1});
     CHECK_FALSE(destroyed());
+}
+
+TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "[battle][area-damage]")
+{
+    target->flags |= unit_flag::titan | unit_flag::shielded;
+    foe.flags = 0x70U;
+    target->capacity = 1;
+    land({.state = 0});
+    CHECK(heard("shield_sound:1"));
+}
+
+TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayArmourSound_If_TitanTakesDamage", "[battle][area-damage]")
+{
+    target->flags |= unit_flag::titan | unit_flag::shielded;
+    foe.flags = 0x70U;
+    foe.limit = 10;
+    land({.state = 0});
+    CHECK((heard("impact_sound:1") && (target->damage == 1)));
+}
+
+namespace
+{
+
+struct Gutbuster : AreaDamage
+{
+    Weapon shell{.key = weapon_key::explosiveGutbuster, .range = 20, .penetration = 50};
+
+    void explode(Position cell)
+    {
+        battle->shots.front() = Projectile{.weapon = &shell, .target = -1, .remaining = 1, .cell = cell, .sheet = -1};
+        battle->shots.front().area = 10;
+        battle->shot_count = 1;
+        advanceProjectiles(game.get(), 1);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_AlwaysHitNeighbours_If_BlastIsLarge", "[battle][area-damage]")
+{
+    game->rng.counter = GENERATE(range(0U, 8U));
+    explode(board::adjacent(target->position, 0));
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitSomeUnitsTwoTilesAway_If_BlastIsLarge", "[battle][area-damage]")
+{
+    int hits = 0;
+
+    for (uint32_t i = 0; i < 40; i++)
+    {
+        game->rng.counter = i;
+        target->flags &= ~unit_flag::destroyed;
+        explode({.x = target->position.x, .y = target->position.y - 2});
+        hits += static_cast<int>(destroyed());
+    }
+
+    CHECK(((hits > 0) && (hits < 40)));
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastIsLarge", "[battle][area-damage]")
+{
+    explode(target->position);
+    CHECK(battle->blast_count == 5);
 }

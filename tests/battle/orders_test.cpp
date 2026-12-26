@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/patrol.hpp"
@@ -132,4 +133,39 @@ TEST_CASE_METHOD(test_support::Assault, "ChargeTarget_Should_KeepLastPath", "[ba
     attacker.route.runs.front() = Run{.length = 2, .direction = 1};
     chargeTarget(game.get(), &attacker, &game->session.units.at(1));
     CHECK(attacker.route.runs.front().length == 2);
+}
+
+namespace
+{
+
+// The human leads army two and watches army one, which the AI plays.
+struct WatchedMove : Orders
+{
+    WatchedMove()
+    {
+        battle->influence.allocate(size_t{size} * size);
+        REQUIRE(battle->influence);
+        session->zoom = 2;
+        game->options.watch_ai = 1;
+        session->turn = 0;
+        session->owner = 1;
+        shooter->flags |= 1U;
+        // Nobody is left to spot the unit on the way.
+        target->flags |= unit_flag::destroyed;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(WatchedMove, "AiMove_Should_ArriveAtOnce_If_PlayerCannotSeeTheUnit", "[battle][orders]")
+{
+    aiMove(game.get(), shooter, 10, 7);
+    CHECK(shooter->position.y == 7);
+}
+
+TEST_CASE_METHOD(WatchedMove, "AiMove_Should_MoveStepByStep_If_PlayerSeesTheUnit", "[battle][orders]")
+{
+    shooter->flags |= 2U;
+    aiMove(game.get(), shooter, 10, 7);
+    CHECK(shooter->position.y > 7);
 }

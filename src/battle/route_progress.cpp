@@ -385,7 +385,7 @@ void finishRoutePoll(Game * game)
             return;
         }
 
-        if ((game->options.watch_ai == 0) || ((f->flags & 1U) == 0U))
+        if (!routes::isWatched(*game, *f))
         {
             snapDestination(f, &game->rng);
         }

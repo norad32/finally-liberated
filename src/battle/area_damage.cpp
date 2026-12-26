@@ -226,20 +226,24 @@ void damageRing(Game & game, int x, int y, int power, bool center)
     }
 }
 
+// The outer ring takes half the power.
+void damageGround(Game & game, Position center, int power, int radius)
+{
+    damageRing(game, center.x, center.y, power, true);
+
+    for (int i = 0; i < (radius == 2 ? combat_rules::outerCells : board::directions); i++)
+    {
+        const Position tile = ringCell(center, binary::parity(center.x), i);
+        const bool inner = (radius == 2) && (i < 8);
+        damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
+    }
+}
+
 } // namespace
 
 void pulseDamage(Game * game, const Pulse * pulse)
 {
-    const Position center = pulse->center;
-    const int power = binary::signExtend(pulse->weapon->penetration);
-    damageRing(*game, center.x, center.y, power, true);
-
-    for (int i = 0; i < (pulse->radius == 2 ? combat_rules::outerCells : board::directions); i++)
-    {
-        const Position tile = ringCell(center, binary::parity(center.x), i);
-        const bool inner = (pulse->radius == 2) && (i < 8);
-        damageRing(*game, tile.x, tile.y, inner ? power : power / 2, inner);
-    }
+    damageGround(*game, pulse->center, binary::signExtend(pulse->weapon->penetration), pulse->radius);
 }
 
 namespace
@@ -270,18 +274,35 @@ void blastUnit(Game & game, Unit * unit, const Projectile & shot)
     }
 }
 
+void flash(Session & session, Position center)
+{
+    Battle & battle = *session.battle;
+
+    if (std::cmp_less(battle.blast_count, battle.blasts.size()))
+    {
+        const combat::Point point = combat::tilePoint(session.map, center);
+        battle.blasts.at(battle.blast_count++) = Blast{.x = point.x, .y = point.y};
+    }
+}
+
 } // namespace
 
 void combat::areaHit(Game & game, const Projectile * projectile)
 {
     Session & session = game.session;
-    Battle & battle = *session.battle;
     const Position center = projectile->cell;
+    const bool large = projectile->weapon->key == weapon_key::explosiveGutbuster;
+    const int radius = large ? 2 : 1;
+    flash(session, center);
 
-    if (std::cmp_less(battle.blast_count, battle.blasts.size()))
+    for (int d = 1; large && (d < board::directions); d += 2)
     {
-        const Point point = combat::tilePoint(session.map, center);
-        battle.blasts.at(battle.blast_count++) = Blast{.x = point.x, .y = point.y};
+        const Position tile = board::adjacent(center, d);
+
+        if (mapCell(&session.map, tile.x, tile.y) != nullptr)
+        {
+            flash(session, tile);
+        }
     }
 
     for (int i = 0; i < session.count; i++)
@@ -295,20 +316,13 @@ void combat::areaHit(Game & game, const Projectile * projectile)
 
         const int distance = staggeredDistance(center.x, center.y, unit->position.x, unit->position.y) + unit->altitude;
 
-        if ((distance == 0) || ((distance <= 1) && (binary::parity(combat::roll(game, "area_hit:1")) != 0)))
+        if ((distance < radius) || ((distance == radius) && (binary::parity(combat::roll(game, "area_hit:1")) != 0)))
         {
             blastUnit(game, unit, *projectile);
         }
     }
 
-    damageRing(game, center.x, center.y, projectile->weapon->penetration, true);
-
-    for (int d = 0; d < board::directions; d++)
-    {
-        const Position tile = board::adjacent(center, d);
-        damageRing(game, tile.x, tile.y, projectile->weapon->penetration / 2, false);
-    }
-
+    damageGround(game, center, projectile->weapon->penetration, radius);
     battle_sound::blast(game, projectile->weapon);
 }
 
@@ -334,9 +348,14 @@ void resolvePush(Game & game, Unit * unit, const Push & push, int rolls, bool cr
 
         if (hit == combat::ImpactResult::Intercepted)
         {
+            battle_sound::hitShield(game);
             combat_effects::shieldHit(&game, unit, push.weapon, true);
         }
-        else if ((hit == combat::ImpactResult::Penetrated) && (crushed || !combat::absorbDamage(game, unit, 1)))
+        else if ((hit == combat::ImpactResult::Penetrated) && !crushed && combat::absorbDamage(game, unit, 1))
+        {
+            battle_sound::hitArmour(game);
+        }
+        else if (hit == combat::ImpactResult::Penetrated)
         {
             const int before = battle.fallen_count;
             combat::impactLoss(game, unit, crushed ? "land_push:1" : "land_push:2");

@@ -384,6 +384,12 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     if (waiting && (battle->delay <= 0))
     {
         expireDelay(game);
+
+        // The last unit to act may be gone during the review, which closes the battle.
+        if (!game->session.battle)
+        {
+            return;
+        }
     }
 
     // The engine gains one step per animation tick, even between orders.

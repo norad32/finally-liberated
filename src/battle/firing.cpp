@@ -341,7 +341,8 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
 
     battle_sound::fire(*game, fired);
 
-    if (battle->shot_count == battle->volley_start)
+    // A misfire that destroys the gun has already set the wait for the next unit.
+    if ((battle->shot_count == battle->volley_start) && (battle->pending != field_action::complete))
     {
         battle->pending = field_action::pause;
         battle->delay = combat_rules::pauseMs;

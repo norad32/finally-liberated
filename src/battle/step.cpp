@@ -19,6 +19,11 @@ constexpr int driveFrames = 8;
 
 } // namespace step_rules
 
+bool routes::isWatched(const Game & game, const Unit & unit)
+{
+    return (game.options.watch_ai != 0) && ((unit.flags & binary::bit(game.session.owner)) != 0U);
+}
+
 void routes::stop(Game * game, Unit * unit)
 {
     battle_sound::stopMotion(*game, *unit);
@@ -301,8 +306,8 @@ bool routes::beginStep(Game * game, Unit * unit)
     }
 
     const int d = route->runs.front().direction;
-    const bool animate = (game->session.turn == game->session.owner) || ((unit->flags & unit_flag::retreating) != 0U) ||
-                         ((game->options.watch_ai != 0) && ((unit->flags & 1U) != 0U));
+    const bool animate =
+        (game->session.turn == game->session.owner) || ((unit->flags & unit_flag::retreating) != 0U) || isWatched(*game, *unit);
 
     if ((unit->flags & unit_flag::squad) == 0U)
     {
@@ -550,7 +555,7 @@ bool routes::followAi(Game * game, Unit * unit)
     {
         started = true;
 
-        if ((game->options.watch_ai != 0) && ((unit->flags & 1U) != 0U))
+        if (isWatched(*game, *unit))
         {
             break;
         }
@@ -558,7 +563,7 @@ bool routes::followAi(Game * game, Unit * unit)
         const Position from = unit->position;
         routes::midpoint(session, unit);
 
-        if ((game->options.watch_ai != 0) && ((unit->flags & 1U) != 0U))
+        if (isWatched(*game, *unit))
         {
             if ((unit->flags & unit_flag::squad) != 0U)
             {
