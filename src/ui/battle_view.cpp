@@ -250,7 +250,7 @@ void idleHover(Game * game)
                 });
 
     /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
-    if (battle->route_preview && (battle->pending == 0))
+    if (battle->route_preview && battle->phase.idle())
     {
         battle->route_preview = view.refresh_hint = false;
     }

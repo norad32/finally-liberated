@@ -20,7 +20,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverT
 {
     game->session.owner = 0;
     game->session.turn = 1;
-    game->session.battle->pending = field_action::handover;
+    game->session.battle->phase.handOver();
 
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat").substr(battleOffset, 8) == "\0\0\0\0\x0c\0\0\0"sv);

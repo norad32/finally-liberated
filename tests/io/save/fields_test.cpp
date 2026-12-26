@@ -1,4 +1,5 @@
 #include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
@@ -57,7 +58,7 @@ struct FieldLoad
     [[nodiscard]] bool load(std::span<const uint8_t> bytes) const
     {
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return combat_effects::loadFields(game.get(), &reader, field_action::turnEffects);
+        return combat_effects::loadFields(game.get(), &reader, Phase::FieldsActive);
     }
 };
 

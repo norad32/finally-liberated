@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -185,7 +186,7 @@ TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[bat
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")
 {
     launch(2);
-    CHECK((battle->pending == field_action::focusCell));
+    CHECK(battle->phase.is(Phase::FollowingShotToTile));
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][firing]")
@@ -240,7 +241,7 @@ TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomGunDestroysItself", "[ba
 
         if ((firing.shooter->flags & unit_flag::destroyed) != 0U)
         {
-            CHECK(firing.battle->pending == field_action::complete);
+            CHECK(firing.battle->phase.is(Phase::UnitDone));
             return;
         }
     }

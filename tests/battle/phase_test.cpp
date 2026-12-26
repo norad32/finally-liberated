@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
@@ -39,7 +40,7 @@ struct Phases : test_support::Skirmish
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
         battle->speed = 1;
-        game->timers.schedule(battle->phase, battle, 200, 0);
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
@@ -68,16 +69,16 @@ struct Phases : test_support::Skirmish
     }
 
     // Returns false if the phase never comes.
-    bool runUntil(int phase)
+    bool runUntil(Phase phase)
     {
         constexpr uint32_t limit = 5000;
 
-        for (const uint32_t end = now + limit; (now < end) && (battle->pending != phase);)
+        for (const uint32_t end = now + limit; (now < end) && (!battle->phase.is(phase));)
         {
             run(10);
         }
 
-        return battle->pending == phase;
+        return battle->phase.is(phase);
     }
 };
 
@@ -90,7 +91,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_ShotLands", "[battle][phase]")
 {
     launch(1, stopped, 10);
     advanceProjectiles(game.get(), 10);
-    CHECK((battle->pending == field_action::pause));
+    CHECK(battle->phase.is(Phase::Pause));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_StayUnitDone_If_AnotherShotLandsAfterSelectedUnitIsLost", "[battle][phase]")
@@ -98,32 +99,32 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayUnitDone_If_AnotherShotLandsAfterSele
     launch(0, penetrated, 10);
     launch(1, stopped, 20);
     advanceProjectiles(game.get(), 10);
-    REQUIRE((battle->pending == field_action::complete));
+    REQUIRE(battle->phase.is(Phase::UnitDone));
     advanceProjectiles(game.get(), 10);
-    CHECK((battle->pending == field_action::complete));
+    CHECK(battle->phase.is(Phase::UnitDone));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_AnotherUnitCanActAfterLoss", "[battle][phase]")
 {
     readyReserve();
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(field_action::complete));
-    REQUIRE(runUntil(field_action::idle));
+    REQUIRE(runUntil(Phase::UnitDone));
+    REQUIRE(runUntil(Phase::Idle));
     CHECK(session->selected == reserve);
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_LastUnitThatCouldActIsLost", "[battle][phase]")
 {
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(field_action::complete));
-    CHECK(runUntil(field_action::handover));
+    REQUIRE(runUntil(Phase::UnitDone));
+    CHECK(runUntil(Phase::Handover));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_VehicleArrives", "[battle][phase]")
 {
     REQUIRE(issueOrder(game.get(), 10, 12));
-    REQUIRE((battle->pending == field_action::moving));
-    REQUIRE(runUntil(field_action::idle));
+    REQUIRE(battle->phase.is(Phase::Moving));
+    REQUIRE(runUntil(Phase::Idle));
     CHECK(shooter->position.y == 12);
 }
 
@@ -148,8 +149,8 @@ TEST_CASE_METHOD(Phases, "Phase_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay",
     }
 
     REQUIRE(reacted);
-    CHECK((battle->pending != field_action::moving));
-    REQUIRE(runUntil(field_action::idle));
+    CHECK(!battle->phase.is(Phase::Moving));
+    REQUIRE(runUntil(Phase::Idle));
     CHECK_FALSE(battle->reacting);
 }
 
@@ -160,7 +161,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][
     shot.payload = 1;
     advanceProjectiles(game.get(), 1);
     REQUIRE(battle->shot_count == 1);
-    CHECK((battle->pending == field_action::barrage));
+    CHECK(battle->phase.is(Phase::Barrage));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase]")
@@ -175,13 +176,13 @@ TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase
     }
 
     REQUIRE(battle->shot_count == 0);
-    CHECK((battle->pending == field_action::pause));
+    CHECK(battle->phase.is(Phase::Pause));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_KeepRunningDelay_If_OrderStarts", "[battle][phase]")
 {
-    battle->delay = 500;
+    battle->phase.wait(500);
     REQUIRE(issueOrder(game.get(), 10, 12));
     run(10);
-    CHECK(((battle->delay > 0) && (battle->delay < 500)));
+    CHECK(((battle->phase.delay() > 0) && (battle->phase.delay() < 500)));
 }

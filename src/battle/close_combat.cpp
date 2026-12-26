@@ -3,6 +3,7 @@
 #include "battle/damage.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -70,12 +71,12 @@ void startCloseCombat(Game * game, Unit * left)
     if ((static_cast<unsigned>(left->target) >= static_cast<unsigned>(session->count)) ||
         ((session->units.at(left->target).flags & unit_flag::inactive) != 0U))
     {
-        battle->pending = field_action::idle;
+        battle->phase.rest();
         return;
     }
 
     Unit * right = &session->units.at(left->target);
-    battle->pending = field_action::turnToContact;
+    battle->phase.faceEnemy();
     left->flags &= ~unit_flag::acted;
     left->undo.valid = false;
     left->position.facing = board::withHeading(board::charging, board::heading(left->position.facing));
@@ -88,7 +89,7 @@ void startCloseCombat(Game * game, Unit * left)
         return;
     }
 
-    battle->pending = field_action::fighting;
+    battle->phase.fight();
     battle->marker_time = marker_state::markerAbsent;
     left->position.facing = board::withHeading(board::defending, board::heading(left->position.facing));
     resolveCloseCombat(left, right, Dice{game->rng}, battle->duel);
@@ -176,8 +177,7 @@ void finishCloseCombat(Game & game)
     if ((margin > 0) && closeCombatLoss(game, target, margin, battle->duel.front().traits))
     {
         battle->pose_time.at(1) = 0;
-        battle->pending = field_action::pause;
-        battle->delay = contactDelayMs;
+        battle->phase.pause(contactDelayMs);
     }
 }
 
@@ -226,9 +226,9 @@ void advanceCloseCombat(Game * game, int elapsed)
         }
     }
 
-    if ((battle->pose_time.front() == 0) && (battle->pose_time.at(1) == 0) && (battle->pending == field_action::fighting))
+    if ((battle->pose_time.front() == 0) && (battle->pose_time.at(1) == 0) && battle->phase.is(Phase::CloseCombat))
     {
-        battle->pending = field_action::idle;
+        battle->phase.rest();
         game->events(battle_event::OrdersChanged{});
     }
 }

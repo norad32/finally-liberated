@@ -123,8 +123,7 @@ void flight::fly(Battle & battle, Projectile * projectile, int angle, int tx, in
     const int duration = projectile->sheet < 0 ? 0 : battle.timing.missiles.at(projectile->sheet).flight.at(angle).ms.front();
     projectile->steps = (major / Projectile::flightStep) + 1;
     projectile->remaining = projectile->delay;
-    battle.pending = field_action::followContact;
-    battle.delay = duration * ((span / Projectile::flightStep) + 1) / 2;
+    battle.phase.followShot(duration * ((span / Projectile::flightStep) + 1) / 2);
 }
 
 void flight::stepProjectile(const Battle & battle, const EventSink & events, Projectile * projectile, int elapsed)

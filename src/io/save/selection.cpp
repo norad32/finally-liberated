@@ -1,5 +1,6 @@
 #include "io/save/selection.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -40,11 +41,11 @@ bool validWithdrawal(const MatchState & match)
     return ready;
 }
 
-bool validSelectionSide(const MatchState & match, unsigned pending, int side)
+bool validSelectionSide(const MatchState & match, Phase phase, int side)
 {
     // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped turns.
-    const bool handover = pending == field_action::handover;
+    const bool handover = phase == Phase::Handover;
     const bool terminal = (match.review != 0) || ((match.force_count != 0) && (match.turn != match.owner) &&
                                                   (match.armies.at(match.turn).points == 0));
 
@@ -70,11 +71,11 @@ void writeSelection(Writer & writer, const MatchState & match)
     put32(&writer, prior < 0 ? 0 : std::to_underlying(match.units.at(prior).id) + 1);
 }
 
-SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pending)
+SelectionStatus readSelection(Reader & reader, MatchState & match, Phase phase)
 {
     const unsigned selected = dword(&reader);
 
-    if ((pending == field_action::withdraw) && (!validWithdrawal(match) || (selected != 0U)))
+    if ((phase == Phase::Withdrawing) && (!validWithdrawal(match) || (selected != 0U)))
     {
         return SelectionStatus::Invalid;
     }
@@ -93,7 +94,7 @@ SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pend
             continue;
         }
 
-        if (unit.transportId || !validSelectionSide(match, pending, unit.side))
+        if (unit.transportId || !validSelectionSide(match, phase, unit.side))
         {
             return SelectionStatus::Invalid;
         }

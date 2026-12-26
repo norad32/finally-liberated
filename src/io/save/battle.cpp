@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -42,9 +43,8 @@ bool canSaveTurn(const Session & session, int slot, bool regional)
         return false;
     }
 
-    return (battle.pending == field_action::idle) ||
-           ((slot == 0) && ((battle.pending == field_action::handover) || (battle.pending == field_action::withdraw) ||
-                            (battle.pending == field_action::turnEffects)));
+    return battle.phase.idle() || ((slot == 0) && (battle.phase.is(Phase::Handover) || battle.phase.is(Phase::Withdrawing) ||
+                                                   battle.phase.is(Phase::FieldsActive)));
 }
 
 bool canSaveMatch(const Session & session, int slot, bool regional)
@@ -82,7 +82,7 @@ bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & heade
     }
 
     // Only the incoming force must have cleared its engagement counters at handover.
-    if ((header.pending != 0U) && (game.shared_turn == 0))
+    if ((header.phase != Phase::Idle) && (game.shared_turn == 0))
     {
         for (int i = 0; i < session.count; i++)
         {
@@ -134,8 +134,13 @@ bool checkBattleFields(Session & session, const BattleHeader & header)
     }
 
     // Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
-    const bool handover = isHotseat(session) && ((session.turn != session.owner) || (header.pending == field_action::handover));
-    battle.pending = handover ? field_action::handover : field_action::idle;
+    const bool handover = isHotseat(session) && ((session.turn != session.owner) || (header.phase == Phase::Handover));
+
+    if (handover)
+    {
+        battle.phase.handOver();
+    }
+
     return true;
 }
 
@@ -186,11 +191,11 @@ bool restoreBattle(Reader & reader, Game & game)
         return false;
     }
 
-    const auto selection = readSelection(reader, session, header->pending);
+    const auto selection = readSelection(reader, session, header->phase);
 
     if ((selection == SelectionStatus::Invalid) || !loadSessionResources(&game) || !prepareBattle(&game) ||
         !readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
-        !combat_effects::loadFields(&game, &reader, header->pending) || !readFallen(&session, &reader))
+        !combat_effects::loadFields(&game, &reader, header->phase) || !readFallen(&session, &reader))
     {
         return false;
     }

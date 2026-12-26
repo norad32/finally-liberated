@@ -34,8 +34,7 @@ void beginCasualty(Game & game, const Unit * target)
 
     if (!battle->no_selection && (target == &session->units.at(session->selected)))
     {
-        battle->pending = field_action::complete;
-        battle->delay = casualtyDelayMs;
+        battle->phase.finishUnit(casualtyDelayMs);
     }
 }
 
@@ -125,8 +124,7 @@ int loseMember(Game & game, Unit * target, bool armed)
 void combat_effects::beginCrash(Game & game, Unit & unit, Fallen & item)
 {
     auto & battle = *game.session.battle;
-    battle.pending = field_action::crashing;
-    battle.delay = 0;
+    battle.phase.crash();
     item.crashingUnit = game.session.unitIndex(&unit) + 1;
     item.crashDepth = unit.altitude;
     item.y -= unit.altitude - unit.flight_delta;
@@ -382,8 +380,16 @@ bool combat_effects::advanceCrash(Game & game, int fallenIndex, int elapsed)
         {
             item.crashingUnit = 0;
             item.falling_ms = 0;
-            battle.pending = !battle.no_selection && (session.selected == index) ? field_action::complete : field_action::pause;
-            battle.delay = combat_rules::pauseMs;
+
+            if (!battle.no_selection && (session.selected == index))
+            {
+                battle.phase.finishUnit(combat_rules::pauseMs);
+            }
+            else
+            {
+                battle.phase.pause(combat_rules::pauseMs);
+            }
+
             game.events(battle_event::UnitCrashed{.unitIndex = index});
             game.events(battle_event::WreckIgnited{.fallenIndex = fallenIndex});
             return true;

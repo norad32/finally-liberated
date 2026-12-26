@@ -1009,7 +1009,7 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    if (session.battle && ((session.battle->pending != field_action::idle) || (session.turn != session.owner)))
+    if (session.battle && (!session.battle->phase.idle() || (session.turn != session.owner)))
     {
         return true;
     }

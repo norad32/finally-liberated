@@ -1,6 +1,7 @@
 #include "battle/occupancy.hpp"
 #include "battle/step.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -51,7 +52,7 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
     {
         session->battle->finishing_step = true;
     }
-    else if ((session->battle->pending != field_action::moving) && (session->battle->pending != field_action::withdraw))
+    else if (!session->battle->phase.is(Phase::Moving) && !session->battle->phase.is(Phase::Withdrawing))
     {
         return true;
     }
@@ -371,11 +372,11 @@ void finishRoutePoll(Game * game)
             }
             else
             {
-                session->battle->pending = field_action::moving;
+                session->battle->phase.move();
 
                 if (!routes::followAi(game, f))
                 {
-                    session->battle->pending = field_action::idle;
+                    session->battle->phase.rest();
                 }
             }
 
@@ -428,7 +429,7 @@ void pollRoutes(Game * game)
         return;
     }
 
-    if (session->battle->pending == field_action::turnToContact)
+    if (session->battle->phase.is(Phase::FacingEnemy))
     {
         startCloseCombat(game, selected);
         return;
@@ -444,9 +445,9 @@ void pollRoutes(Game * game)
         const bool started =
             session->turn == session->owner ? routes::beginStep(game, selected) : routes::followAi(game, selected);
 
-        if (!started && (session->battle->pending == field_action::moving))
+        if (!started && session->battle->phase.is(Phase::Moving))
         {
-            session->battle->pending = field_action::idle;
+            session->battle->phase.rest();
         }
 
         return;
@@ -457,7 +458,7 @@ void pollRoutes(Game * game)
         return;
     }
 
-    session->battle->pending = field_action::idle;
+    session->battle->phase.rest();
 
     if (selected->unitType->key == unit_key::dragster)
     {

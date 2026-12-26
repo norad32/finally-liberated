@@ -136,7 +136,7 @@ uint64_t stateHash(const Session & session, const Random & rng)
 
     if (session.battle)
     {
-        hash.add(session.battle->pending);
+        hash.add(session.battle->phase.code());
         addShots(hash, *session.battle);
     }
 

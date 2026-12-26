@@ -21,7 +21,7 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
     attacker->position.facing = board::withHeading(board::charging, board::heading(attacker->position.facing));
     session->action_mode = 1;
     session->moveInFormation = false;
-    session->battle->pending = field_action::moving;
+    session->battle->phase.move();
 
     if (session->turn == session->owner)
     {
@@ -94,11 +94,11 @@ bool aiMove(Game * game, Unit * unit, int x, int y)
 
     /* Reselect the mover only after routing. A lingering blast can clear the selection during
        the tile scan, and synchronous Snap Fire can take over the phase on arrival. */
-    if (session->battle->pending == 0)
+    if (session->battle->phase.idle())
     {
         session->selected = session->unitIndex(unit);
         session->battle->no_selection = false;
-        session->battle->pending = field_action::moving;
+        session->battle->phase.move();
     }
 
     return true;
@@ -188,7 +188,7 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
 
         session->viewOf(*f).pose_pending = !panned && ((f->flags & unit_flag::aircraft) == 0U);
         f->undo = prior;
-        session->battle->pending = field_action::moving;
+        session->battle->phase.move();
     }
 }
 
@@ -219,7 +219,7 @@ bool issueOrder(Game * game, int x, int y)
     const int dx = x - lead->position.x;
     const int dy = y - lead->position.y;
 
-    if ((session->battle->pending != 0) || (lead->movement == 0) || lead->dugIn || (mapCell(&session->map, x, y) == nullptr))
+    if (!session->battle->phase.idle() || (lead->movement == 0) || lead->dugIn || (mapCell(&session->map, x, y) == nullptr))
     {
         return false;
     }
@@ -261,16 +261,16 @@ bool issueOrder(Game * game, int x, int y)
 
     /* A failed search returns zero, unlike a spent route (-1). The next phase poll reattaches
        the marker even though no movement or undo slot was committed. */
-    if (session->battle->pending != 0)
+    if (!session->battle->phase.idle())
     {
         session->action_mode = 1;
     }
     else if (failedSearch)
     {
-        session->battle->pending = field_action::moving;
+        session->battle->phase.move();
     }
 
-    if (session->battle->pending != 0)
+    if (!session->battle->phase.idle())
     {
         game->events(
             battle_event::MoveOrdered{.direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction});
@@ -283,7 +283,7 @@ bool issueOrder(Game * game, int x, int y)
         }
     }
 
-    return session->battle->pending != 0;
+    return !session->battle->phase.idle();
 }
 
 /* The logical height changes immediately. Both channels retain the original height until
@@ -308,7 +308,7 @@ bool adjustFlight(Game * game, Unit * unit, int change)
     unit->flight_delay = 0;
     unit->altitude = goal;
     game->events(battle_event::AltitudeChanged{.unitIndex = session->unitIndex(unit), .change = change});
-    session->battle->pending = field_action::moving;
+    session->battle->phase.move();
     return true;
 }
 

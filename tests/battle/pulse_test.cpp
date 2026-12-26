@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -169,13 +170,13 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverTurn_If_NoFieldIsLeft", "[ba
 {
     game->now = 1000;
     pollPulses(game.get());
-    CHECK(battle->pending == field_action::handover);
+    CHECK(battle->phase.is(Phase::Handover));
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][pulse]")
 {
     game->now = 1000;
-    battle->withdraw_after_effects = true;
+    battle->phase.activateFields(true);
     pollPulses(game.get());
-    CHECK(battle->pending == field_action::withdraw);
+    CHECK(battle->phase.is(Phase::Withdrawing));
 }

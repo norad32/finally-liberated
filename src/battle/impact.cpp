@@ -9,6 +9,7 @@
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -234,8 +235,7 @@ bool findRedirectTarget(Game & game, Projectile & shot, Leg & leg)
 
 void releaseMiss(Battle & battle, Projectile & shot)
 {
-    battle.pending = field_action::idle;
-    battle.delay = 0;
+    battle.phase.stop();
     battle.reacting = false;
 
     if (std::cmp_less(battle.trail_count, battle.trails.size()))
@@ -282,8 +282,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
         shot.area = 0;
     }
 
-    const int pending = battle.pending;
-    const int delay = battle.delay;
+    const BattlePhase before = battle.phase;
     flight::fly(*session.battle, &shot, direction, to.x, to.y, span);
 
     if (miss)
@@ -292,12 +291,11 @@ void combat::redirectShot(Game & game, Projectile * projectile)
     }
     else if (span <= combat_rules::shortSpan)
     {
-        battle.pending = pending;
-        battle.delay = delay;
+        battle.phase.resume(before);
     }
     else if ((shot.area != 0) && !shot.redirected)
     {
-        battle.pending = field_action::focusCell;
+        battle.phase.followToTile();
         battle.area_focus = leg.to;
     }
 }
@@ -339,8 +337,16 @@ bool barrageImpact(Game & game, Projectile & shot)
 {
     auto & battle = *game.session.battle;
     const auto & map = game.session.map;
-    battle.pending = shot.payload != 0 ? field_action::barrage : field_action::pause;
-    battle.delay = shot.payload != 0 ? 0 : barragePauseMs;
+
+    if (shot.payload != 0)
+    {
+        battle.phase.repeatBarrage();
+    }
+    else
+    {
+        battle.phase.pause(barragePauseMs);
+    }
+
     shot.area = barrageShots;
     combat::areaHit(game, &shot);
 
@@ -451,10 +457,9 @@ bool combat::resolveProjectile(Game & game, Projectile & shot)
     auto & target = session.units.at(shot.target);
     auto & battle = *session.battle;
 
-    if (battle.pending != field_action::complete)
+    if (!battle.phase.is(Phase::UnitDone))
     {
-        battle.pending = field_action::pause;
-        battle.delay = combat_rules::pauseMs;
+        battle.phase.pause(combat_rules::pauseMs);
     }
 
     if ((target.flags & unit_flag::destroyed) == 0U)

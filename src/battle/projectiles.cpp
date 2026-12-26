@@ -2,6 +2,7 @@
 #include "battle/flight.hpp"
 #include "battle/impact.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -64,10 +65,9 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
         {
             battle.blasts.at(active++) = blast;
         }
-        else if ((battle.pending != field_action::complete) && (battle.pending != field_action::barrage))
+        else if (!battle.phase.is(Phase::UnitDone) && !battle.phase.is(Phase::Barrage))
         {
-            battle.pending = field_action::pause;
-            battle.delay = impactDelayMs;
+            battle.phase.pause(impactDelayMs);
         }
     }
 

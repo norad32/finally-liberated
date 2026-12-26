@@ -4,6 +4,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -26,12 +27,9 @@ PhaseResult dispatchPhase(Game * game)
 {
     Battle * battle = game->session.battle.get();
 
-    const int bankAction =
-        static_cast<int>(static_cast<unsigned>(field_action::firstBank) << (4U * static_cast<unsigned>(battle->bank)));
-
-    if (battle->pending == bankAction)
+    if (battle->phase.turningWith(battle->bank))
     {
-        battle->pending = field_action::idle;
+        battle->phase.rest();
 
         if (battle->cell_order)
         {
@@ -45,28 +43,28 @@ PhaseResult dispatchPhase(Game * game)
         return PhaseResult::Continue;
     }
 
-    if (battle->pending == field_action::turnEffects)
+    if (battle->phase.is(Phase::FieldsActive))
     {
         pollPulses(game);
 
         return PhaseResult::Continue;
     }
 
-    if (battle->pending == field_action::withdraw)
+    if (battle->phase.is(Phase::Withdrawing))
     {
         withdrawUnits(game);
 
         return PhaseResult::Continue;
     }
 
-    if ((battle->pending == field_action::moving) || (battle->pending == field_action::turnToContact))
+    if (battle->phase.is(Phase::Moving) || battle->phase.is(Phase::FacingEnemy))
     {
         pollRoutes(game);
 
         return PhaseResult::Continue;
     }
 
-    if (battle->pending == field_action::handover)
+    if (battle->phase.is(Phase::Handover))
     {
         if ((game->session.review == 0) || isHuman(game->session, game->session.turn))
         {
@@ -77,7 +75,7 @@ PhaseResult dispatchPhase(Game * game)
         return PhaseResult::Stop;
     }
 
-    if (isHuman(game->session, game->session.turn) || (battle->pending != field_action::idle) || battle->thinking)
+    if (isHuman(game->session, game->session.turn) || !battle->phase.idle() || battle->thinking)
     {
         return PhaseResult::Continue;
     }
@@ -106,9 +104,9 @@ void releaseContact(Game * game)
     Battle * battle = game->session.battle.get();
     BattleView & view = *game->session.battleView;
     releaseMisses(battle);
-    const bool complete = battle->pending == field_action::complete;
+    const bool complete = battle->phase.is(Phase::UnitDone);
 
-    if ((battle->pending == field_action::moving) && (game->session.turn == game->session.owner))
+    if (battle->phase.is(Phase::Moving) && (game->session.turn == game->session.owner))
     {
         /* Contact ends before the slow route poll, so the departing unit gets no new entering
            marker. */
@@ -130,7 +128,7 @@ void releaseContact(Game * game)
         }
     }
 
-    battle->pending = field_action::idle;
+    battle->phase.rest();
     const bool reacting = battle->reacting;
     battle->reacting = false;
 
@@ -165,7 +163,6 @@ void releaseContact(Game * game)
 void expireDelay(Game * game)
 {
     Battle * battle = game->session.battle.get();
-    battle->delay = 0;
     bool contact = false;
 
     for (int i = battle->volley_start; i < battle->shot_count; i++)
@@ -177,23 +174,22 @@ void expireDelay(Game * game)
         }
     }
 
-    if ((battle->pending == field_action::followContact) && (battle->volley_start < battle->shot_count) &&
+    if (battle->phase.is(Phase::FollowingShot) && (battle->volley_start < battle->shot_count) &&
         (battle->shots.at(battle->volley_start).target >= 0))
     {
         battle_view::follow(
             game, &game->session.units.at(battle->shots.at(battle->volley_start).target), battle_view::Framing::UnitOnly);
     }
 
-    if (battle->pending == field_action::focusCell)
+    if (battle->phase.is(Phase::FollowingShotToTile))
     {
         battle_view::focus(game, battle->area_focus);
-        battle->pending = field_action::pause;
         constexpr int focusDelayMs = 10000;
-        battle->delay = focusDelayMs;
+        battle->phase.pause(focusDelayMs);
     }
-    else if ((battle->pending == field_action::followContact) && contact)
+    else if (battle->phase.is(Phase::FollowingShot) && contact)
     {
-        battle->pending = field_action::waitUnit;
+        battle->phase.awaitImpact();
     }
     else
     {
@@ -220,7 +216,7 @@ bool pollHover(Game * game, uint32_t now)
         if ((game->screen == Screen::Battle) && (game->session.turn == game->session.owner) &&
             (view.await_hover || view.combat_hover || view.rejectedOrderHint))
         {
-            if (view.combat_hover && (battle->pending != 0))
+            if (view.combat_hover && !battle->phase.idle())
             {
                 battle_view::resetHoverOutsidePanel(game);
 
@@ -268,7 +264,7 @@ bool pollBattle(Game * game, uint32_t now, bool single)
                 return true;
             }
         }
-        else if (timer == &battle->phase)
+        else if (timer == &battle->phaseTimer)
         {
             modal = dispatchPhase(game);
 
@@ -354,7 +350,7 @@ void limitBacklog(Battle & battle, uint32_t now)
     {
         const uint32_t dropped = backlog - maxBacklogMs;
         battle.animation.postpone(dropped);
-        battle.phase.postpone(dropped);
+        battle.phaseTimer.postpone(dropped);
         battle.last_effect += dropped;
     }
 }

@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
@@ -113,7 +114,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_CrashAircraft_If_Destroyed",
     target->flags |= unit_flag::aircraft;
     target->altitude = 64;
     hit();
-    CHECK((battle->pending == field_action::crashing));
+    CHECK(battle->phase.is(Phase::AircraftCrashing));
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_DestroyWholeSquad_If_WarpMissileHits", "[battle][impact]")

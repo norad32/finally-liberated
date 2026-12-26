@@ -16,9 +16,9 @@ The diagram leaves out links already implied by a longer path. The
 
 ## Battle phases
 
-`Battle::pending` holds the current phase of a battle. A phase timer checks it every
-200 ms and starts the next action. Animations run on their own 10 ms timer and end most
-phases.
+`Battle::phase` holds the current phase of a battle, and only its class `BattlePhase` can
+change it. A phase timer checks it every 200 ms and starts the next action. Animations run on
+their own 10 ms timer and end most phases.
 
 ![Battle phases and what leads from one to the next](images/battle-phases.png)
 

@@ -26,8 +26,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_CloseBattle_If_LastUni
     session->selected = 1;
     target->detached = true;
     target->flags |= unit_flag::destroyed;
-    battle->pending = field_action::complete;
-    battle->delay = 1;
+    battle->phase.finishUnit(1);
     pollGame(game.get(), 100);
     CHECK(session->battle == nullptr);
 }

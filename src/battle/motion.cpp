@@ -134,7 +134,7 @@ void map_input::turnSelected(Session & session, int direction)
     unit.position.facing = board::withHeading(unit.position.facing, direction);
     unit.route = Route{.heading = heading, .goal = unit.position, .turning = true, .inPlace = true};
     session.battleView->panel_direction = direction;
-    session.battle->pending = field_action::moving;
+    session.battle->phase.move();
 }
 
 /* Start at the displayed positions, even if the previous step rounded

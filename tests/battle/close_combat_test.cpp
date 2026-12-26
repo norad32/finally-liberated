@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -43,14 +44,14 @@ TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_TurnFirst_If_DefenderFace
 {
     target->position.facing = board::standing(4);
     startCloseCombat(game.get(), shooter);
-    CHECK((battle->pending == field_action::turnToContact));
+    CHECK(battle->phase.is(Phase::FacingEnemy));
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_GiveUp_If_TargetIsGone", "[battle][close-combat]")
 {
     target->flags |= unit_flag::destroyed;
     startCloseCombat(game.get(), shooter);
-    CHECK((battle->pending == field_action::idle));
+    CHECK(battle->phase.idle());
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_SpendMovement", "[battle][close-combat]")

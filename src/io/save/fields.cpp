@@ -1,6 +1,7 @@
 #include "fl/io/save/fields.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
@@ -138,7 +139,7 @@ bool restoreField(Map & map, Pulse & field)
 
 } // namespace
 
-bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
+bool combat_effects::loadFields(Game * game, Reader * reader, Phase phase)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
@@ -200,5 +201,5 @@ bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
     }
 
     battle->pulse_count = static_cast<int>(count);
-    return !reader->failed && ((pending != field_action::turnEffects) || incoming);
+    return !reader->failed && ((phase != Phase::FieldsActive) || incoming);
 }

@@ -227,5 +227,5 @@ void withdrawUnits(Game * game)
     }
 
     session->action_mode = 0;
-    battle->pending = field_action::handover;
+    battle->phase.handOver();
 }

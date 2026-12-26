@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/game.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -34,7 +35,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "TurnSelected_Should_TurnInPlace", "[ba
     CHECK(board::heading(shooter->position.facing) == 3);
     CHECK(shooter->route.turning);
     CHECK(shooter->route.inPlace);
-    CHECK(battle->pending == field_action::moving);
+    CHECK(battle->phase.is(Phase::Moving));
 }
 
 TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveDugInPosition", "[battle][motion]")

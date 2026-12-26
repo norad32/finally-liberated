@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/phase.hpp"
 #include <optional>
 
 struct MatchState;
@@ -15,7 +16,7 @@ struct Writer;
 // while loading the map and units, before the Battle has been prepared.
 struct BattleHeader
 {
-    unsigned pending;
+    Phase phase;
     unsigned fields;
     bool quick;
 };

@@ -145,7 +145,7 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_EndTurn_If_DetachmentHasAct
 TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ActionIsRunning", "[battle][turn]")
 {
     session->action_mode = 1;
-    battle->pending = field_action::moving;
+    battle->phase.move();
     requestEndTurn(game.get());
     CHECK(session->turn == 0);
 }

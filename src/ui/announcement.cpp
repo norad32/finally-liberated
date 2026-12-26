@@ -136,7 +136,7 @@ void handleButton(Game * game, Input input, Session * session)
             {
                 game->hover_tick = game->now;
                 game->pressed = 0;
-                session->battle->pending = field_action::idle;
+                session->battle->phase.rest();
                 session->battleView->repaint = true;
                 game->screen = Screen::Battle;
 

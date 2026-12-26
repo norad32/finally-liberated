@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -377,8 +378,7 @@ void detonate(Game * game, Pulse * p)
 void startPulse(Game * game, const Projectile * shot)
 {
     Battle * battle = game->session.battle.get();
-    battle->pending = field_action::pause;
-    battle->delay = pulse_rules::startDelayMs;
+    battle->phase.pause(pulse_rules::startDelayMs);
 
     if (shot->clipped || (battle->pulse_count == pulse_rules::pulseRows * pulse_rules::pulseColumns))
     {
@@ -449,8 +449,7 @@ void combat_effects::startVortex(Game & game, const Projectile & shot)
         return;
     }
 
-    battle.pending = field_action::pause;
-    battle.delay = pulse_rules::startDelayMs;
+    battle.phase.pause(pulse_rules::startDelayMs);
     battle.pulses.at(battle.pulse_count++) = Pulse{
         .weapon = shot.weapon,
         .center = shot.cell,
@@ -509,10 +508,9 @@ void resolveVortex(Game & game, Pulse & field)
     auto & battle = *game.session.battle;
     auto & map = game.session.map;
 
-    if (battle.pending != field_action::turnEffects)
+    if (!battle.phase.is(Phase::FieldsActive))
     {
-        battle.pending = field_action::pause;
-        battle.delay = pulse_rules::startDelayMs;
+        battle.phase.pause(pulse_rules::startDelayMs);
     }
 
     field.frame = field.delay = 0;
@@ -762,9 +760,9 @@ void pollPulses(Game * game)
         return;
     }
 
-    battle->pending = battle->withdraw_after_effects ? field_action::withdraw : field_action::handover;
+    battle->phase.finishFields();
 
-    if (battle->withdraw_after_effects)
+    if (battle->phase.is(Phase::Withdrawing))
     {
         battle->no_selection = true;
     }

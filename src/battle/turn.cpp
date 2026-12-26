@@ -2,6 +2,7 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -449,16 +450,23 @@ void handOverRound(Game * game, bool withdrawing)
     Session * session = &game->session;
     Battle * b = session->battle.get();
     BattleView & view = *session->battleView;
-    b->pending = withdrawing ? field_action::withdraw : field_action::handover;
+
+    if (withdrawing)
+    {
+        b->phase.withdraw();
+    }
+    else
+    {
+        b->phase.handOver();
+    }
 
     if (combat_effects::armFields(*b, session->turn, game->shared_turn != 0) != 0)
     {
-        b->pending = field_action::turnEffects;
+        b->phase.activateFields(withdrawing);
         b->last_effect = b->animation.start() - turn_rules::effectOffsetMs;
-        b->withdraw_after_effects = withdrawing;
     }
 
-    if (b->pending == field_action::withdraw)
+    if (b->phase.is(Phase::Withdrawing))
     {
         b->no_selection = true;
     }
@@ -485,7 +493,7 @@ void handOverRound(Game * game, bool withdrawing)
 
     if (b->skippedOpponents)
     {
-        b->pending = field_action::idle;
+        b->phase.rest();
     }
 
     if (cycle)
@@ -540,11 +548,11 @@ bool passActivation(Game * game, Session * session, Battle * battle)
         // Keep the outgoing scores on the field until the handover card.
         game->events(battle_event::ScoresSettled{});
         session->turn = next;
-        battle->pending = field_action::handover;
+        battle->phase.handOver();
     }
     else if (hasOrders(*session, session->turn))
     {
-        battle->pending = field_action::idle;
+        battle->phase.rest();
         battle->no_selection = true;
 
         if (session->turn == session->owner)
@@ -617,7 +625,7 @@ bool scoreTurn(Game * game)
 void closeReview(Game * game)
 {
     game->session.review = 2;
-    game->session.battle->pending = field_action::handover;
+    game->session.battle->phase.handOver();
 
     autosave(game);
 
@@ -712,8 +720,7 @@ void endPlayerTurn(Game * game)
     const auto & session = game->session;
 
     if ((game->shared_turn != 0) && (game->screen == Screen::Battle) && (session.turn == session.owner) &&
-        !session.battle->no_selection &&
-        ((session.battle->pending == field_action::idle) || (session.battle->pending == field_action::handover)))
+        !session.battle->no_selection && (session.battle->phase.idle() || session.battle->phase.is(Phase::Handover)))
     {
         battle_view::cycleSelection(game, session.selected);
     }
@@ -724,7 +731,7 @@ void requestEndTurn(Game * game)
     const Session * session = &game->session;
     const Battle * battle = session->battle.get();
 
-    if ((session->turn != session->owner) || (battle->pending != 0))
+    if ((session->turn != session->owner) || !battle->phase.idle())
     {
         return;
     }
@@ -745,7 +752,7 @@ void playerDialog(Game * game)
 
     if ((session->review != 0) && !isHuman(*session, session->turn))
     {
-        session->battle->pending = field_action::idle;
+        session->battle->phase.rest();
         return;
     }
 

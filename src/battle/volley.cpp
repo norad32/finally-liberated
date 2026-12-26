@@ -55,9 +55,8 @@ void flyPulsa(const Session & session, Projectile & shot)
 
     flight::fly(*session.battle, &shot, shot.angle, to.x, to.y, span);
     shot.steps = (combat::longestSide(from, to) / Projectile::pulseStep) + 1;
-    battle.pending = field_action::focusCell;
-    battle.delay = session.battle->timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
-                   ((span / Projectile::pulseStep) + 1) / 2;
+    battle.phase.followToTile(battle.timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
+                              ((span / Projectile::pulseStep) + 1) / 2);
     battle.area_focus = shot.cell;
 }
 
@@ -249,16 +248,14 @@ void launchMissile(Game & game, const Unit & unit, Projectile & shot)
         aim = combat::extendRay(session.map, muzzle, aim);
     }
 
-    const int pending = battle.pending;
-    const int delay = battle.delay;
+    const BattlePhase before = battle.phase;
     flight::fly(*session.battle, &shot, angle, aim.x, aim.y, span);
     battle.area_focus = end;
-    battle.pending = field_action::focusCell;
+    battle.phase.followToTile();
 
     if (vortex && (span <= combat_rules::shortSpan))
     {
-        battle.pending = pending;
-        battle.delay = delay;
+        battle.phase.resume(before);
     }
 }
 
@@ -321,7 +318,11 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
                       slot,
                       shot,
                       indirect ? aimBarrage(*game, *left, t, slot, shot) : resolveDirectShots(*game, *left, *t, slot, shot));
-        battle.pending = (cell != nullptr) ? field_action::focusCell : battle.pending;
+
+        if (cell != nullptr)
+        {
+            battle.phase.followToTile();
+        }
     }
 
     if (cell != nullptr)

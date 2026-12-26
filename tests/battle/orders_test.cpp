@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -38,12 +39,12 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_StartMoving", "[battle][orders]")
     REQUIRE(advance());
     CHECK(shooter->route.active);
     CHECK(shooter->movement == 6);
-    CHECK(battle->pending == field_action::moving);
+    CHECK(battle->phase.is(Phase::Moving));
 }
 
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_AnotherActionIsRunning", "[battle][orders]")
 {
-    battle->pending = field_action::pause;
+    battle->phase.pause(100);
     CHECK_FALSE(advance());
 }
 
@@ -206,7 +207,7 @@ TEST_CASE_METHOD(Orders, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoa
     game->y = canvas::height - 1;
     game->screen = Screen::Battle;
     battle->speed = 1;
-    game->timers.schedule(battle->phase, battle, 200, 0);
+    game->timers.schedule(battle->phaseTimer, battle, 200, 0);
     game->timers.schedule(battle->animation, battle, 10, 0);
     chargeTarget(game.get(), shooter, target);
 

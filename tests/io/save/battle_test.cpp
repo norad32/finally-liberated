@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
@@ -62,19 +63,19 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", 
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringTurnEffects", "[io][save][battle]")
 {
-    battle.pending = field_action::turnEffects;
+    battle.phase.activateFields(false);
     CHECK(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualSaveDuringHandover", "[io][save][battle]")
 {
-    battle.pending = field_action::handover;
+    battle.phase.handOver();
     CHECK_FALSE(saveSlot(game.get(), 1, "Battle"));
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveInCloseCombat", "[io][save][battle]")
 {
-    battle.pending = field_action::fighting;
+    battle.phase.fight();
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 

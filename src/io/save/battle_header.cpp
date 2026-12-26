@@ -1,6 +1,7 @@
 #include "io/save/battle_header.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -20,7 +21,7 @@ namespace save_io
 void writeBattleHeader(Writer & writer, const MatchState & match)
 {
     put32(&writer, match.owner);
-    put32(&writer, match.battle->pending);
+    put32(&writer, match.battle->phase.code());
     put32(&writer, match.action_mode);
     put32(&writer, 0);
     put32(&writer, weapon_bank::mask(match.battle->bank));
@@ -62,16 +63,16 @@ namespace
 
 constexpr int weaponBanks = 4;
 
-bool validTurn(const MatchState & match, unsigned pending, unsigned fields, bool shared)
+bool validTurn(const MatchState & match, Phase phase, unsigned fields, bool shared)
 {
     if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) >= match.armies.size()) ||
-        (!shared && (match.turn == 0) && (match.round == 1) && (pending != field_action::idle)) || (fields > 1))
+        (!shared && (match.turn == 0) && (match.round == 1) && (phase != Phase::Idle)) || (fields > 1))
     {
         return false;
     }
 
     // Only the viewer can be in the middle of a turn.
-    return (pending != field_action::idle) || (match.turn == match.owner);
+    return (phase != Phase::Idle) || (match.turn == match.owner);
 }
 
 bool validBattleMap(const Session & session, bool quick, int regionId)
@@ -131,13 +132,15 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
     }
 
     session.owner = static_cast<int>(viewer);
-    const unsigned pending = dword(&reader);
+    const unsigned number = dword(&reader);
+    constexpr std::array saved = {Phase::Idle, Phase::FieldsActive, Phase::Withdrawing, Phase::Handover};
 
-    if ((pending != field_action::idle) && (pending != field_action::withdraw) && (pending != field_action::handover) &&
-        (pending != field_action::turnEffects))
+    if (!std::ranges::contains(saved, number, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }))
     {
         return std::nullopt;
     }
+
+    const auto phase = static_cast<Phase>(number);
 
     session.action_mode = binary::signedDword(&reader);
 
@@ -157,7 +160,7 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
     session.turn = binary::signedDword(&reader);
     const unsigned fields = dword(&reader);
 
-    if (!validTurn(session, pending, fields, shared))
+    if (!validTurn(session, phase, fields, shared))
     {
         return std::nullopt;
     }
@@ -187,7 +190,7 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
         return std::nullopt;
     }
 
-    return BattleHeader{.pending = pending, .fields = fields, .quick = quick};
+    return BattleHeader{.phase = phase, .fields = fields, .quick = quick};
 }
 
 } // namespace save_io

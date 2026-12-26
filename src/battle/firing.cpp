@@ -4,6 +4,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -316,7 +317,7 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
     /* A trailing blast can release contact while a later salvo is still
        in flight. Keep its impacts live, but restart the launch delays
        and camera tracking for the reacting gunner. */
-    if ((battle->pending == field_action::idle) || isSnapFire)
+    if (battle->phase.idle() || isSnapFire)
     {
         releaseMisses(battle);
     }
@@ -364,10 +365,9 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
     game->events(battle_event::ShotFired{.unitIndex = session->unitIndex(left), .weapon = fired});
 
     // A misfire that destroys the gun has already set the wait for the next unit.
-    if ((battle->shot_count == battle->volley_start) && (battle->pending != field_action::complete))
+    if ((battle->shot_count == battle->volley_start) && !battle->phase.is(Phase::UnitDone))
     {
-        battle->pending = field_action::pause;
-        battle->delay = combat_rules::pauseMs;
+        battle->phase.pause(combat_rules::pauseMs);
     }
 
     finishFiring(*session, *left, bank, isSnapFire);
@@ -462,7 +462,7 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
 
     if (((unit.flags & unit_flag::squad) == 0U) && turnUnit(&unit, direction, false))
     {
-        battle.pending = static_cast<int>(weapon_bank::mask(bank));
+        battle.phase.turnToFire(bank);
         battle.turn_pending = battle.cell_order = true;
         return false;
     }
@@ -498,7 +498,7 @@ void fireCell(Game * game, Position cell)
     Battle * battle = session->battle.get();
     battle->cell_order = false;
 
-    if ((battle->pending != 0) || battle->no_selection || (session->review != 0) || (session->turn != session->owner) ||
+    if (!battle->phase.idle() || battle->no_selection || (session->review != 0) || (session->turn != session->owner) ||
         (mapCell(&session->map, cell.x, cell.y) == nullptr))
     {
         return;
@@ -525,7 +525,7 @@ void fireSelected(Game * game, const char * site)
     Unit * left = &session->units.at(session->selected);
 
     if ((left->side != session->owner) || (session->turn != session->owner) || (session->review != 0) ||
-        (session->battle->pending != 0))
+        !session->battle->phase.idle())
     {
         return;
     }
@@ -556,7 +556,7 @@ void fireSelected(Game * game, const char * site)
     {
         /* A turn consumes no ammunition. The slow phase timer retries
            the attack with the same weapon bank after each octant. */
-        battle->pending = static_cast<int>(weapon_bank::mask(battle->bank));
+        battle->phase.turnToFire(battle->bank);
         game->events(battle_event::AttackPending{});
         battle->turn_pending = true;
         return;

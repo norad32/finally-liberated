@@ -3,6 +3,7 @@
 #include "battle/loop.hpp"
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/data.hpp"
@@ -310,8 +311,7 @@ void tickUnits(Game * game, int delta)
     game->session.painted = true;
     view.repaint = true;
 
-    if (((battle->pending == field_action::moving) || (battle->pending == field_action::withdraw) || battle->finishing_step) &&
-        (delta > 0))
+    if ((battle->phase.is(Phase::Moving) || battle->phase.is(Phase::Withdrawing) || battle->finishing_step) && (delta > 0))
     {
         advanceRoutes(game, delta);
     }
@@ -357,14 +357,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     BattleView & view = *game->session.battleView;
     const int delta = static_cast<int>((battle->speed + 1U) * static_cast<uint32_t>(elapsed)) / 2;
 
-    const bool waiting = battle->delay > 0;
-
-    if (waiting)
-    {
-        battle->delay -= delta;
-    }
-
-    if (waiting && (battle->delay <= 0))
+    if (battle->phase.countDown(delta))
     {
         expireDelay(game);
 
@@ -376,7 +369,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     // The engine gains one step per animation tick, even between orders.
-    if ((battle->pending != 0) && !battle->no_selection && (game->session.selected >= 0) &&
+    if (!battle->phase.idle() && !battle->no_selection && (game->session.selected >= 0) &&
         (game->session.selected < game->session.count))
     {
         battle_sound::raiseMotion(*game, game->session.units.at(game->session.selected));
@@ -400,11 +393,10 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     {
         battle_effects::advance(*game, delta);
 
-        if ((battle->shot_count == 0) && (battle->blast_count == 0) && (battle->pending == field_action::waitUnit))
+        if ((battle->shot_count == 0) && (battle->blast_count == 0) && battle->phase.is(Phase::AwaitingImpact))
         {
-            battle->pending = field_action::pause;
             constexpr int pauseMs = 750;
-            battle->delay = pauseMs;
+            battle->phase.pause(pauseMs);
         }
     }
 

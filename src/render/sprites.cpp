@@ -1,6 +1,7 @@
 #include "fl/render/sprites.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -1860,10 +1861,10 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     const bool marked =
         ((unit->flags & unit_flag::inactive) == 0U) && session->painted && (i == session->selected) &&
-        ((battle == nullptr) || ((session->turn == session->owner) && !battle->no_selection &&
-                                 ((battle->pending != field_action::moving) || battle->turn_pending || unit->route.inPlace) &&
-                                 (battle->pending != field_action::handover) && (battle->pending != field_action::withdraw) &&
-                                 (battle->marker_time >= 0)));
+        ((battle == nullptr) ||
+         ((session->turn == session->owner) && !battle->no_selection &&
+          (!battle->phase.is(Phase::Moving) || battle->turn_pending || unit->route.inPlace) &&
+          !battle->phase.is(Phase::Handover) && !battle->phase.is(Phase::Withdrawing) && (battle->marker_time >= 0)));
 
     drawSquadMarker(game, session, battle, squadMarker, unit, position, marked);
 
