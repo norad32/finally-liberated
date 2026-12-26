@@ -25,7 +25,7 @@ struct Boarding : test_support::Skirmish
         return unit;
     }
 
-    bool board(Unit & unit) { return embark(session, &unit, vehicle) == 0; }
+    bool board(Unit & unit) { return embark(session, &unit, vehicle).has_value(); }
 };
 
 } // namespace

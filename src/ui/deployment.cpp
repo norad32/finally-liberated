@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <span>
+#include <tuple>
 
 namespace deployment_layout
 {
@@ -1052,7 +1053,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
 
             if (picked != nullptr)
             {
-                embark(&session, &session.units.at(session.selected), &session.units.at(picked->owner - 1));
+                std::ignore = embark(&session, &session.units.at(session.selected), &session.units.at(picked->owner - 1));
             }
         }
 

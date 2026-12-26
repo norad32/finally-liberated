@@ -1,9 +1,11 @@
 #include "fl/battle.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 
 namespace
 {
@@ -13,17 +15,6 @@ constexpr int approachDivisor = 6;
 constexpr int approachSteps = approachDivisor - 1;
 constexpr int percentScale = 100;
 constexpr unsigned useMask = 15U;
-
-namespace transport_error
-{
-
-constexpr int invalidTransport = 0x2727;
-constexpr int full = 0x2728;
-constexpr int distant = 0x2729;
-constexpr int exhausted = 0x272b;
-constexpr int airborne = 0x2741;
-
-} // namespace transport_error
 
 /* The last passenger to embark disembarks first. Keep the order on the passengers so
    moving a staged Session does not invalidate links, and loading sparse unit IDs needs no
@@ -226,25 +217,25 @@ void transferTick(Game * game, Unit * unit, int elapsed)
     }
 }
 
-int embark(Session * session, Unit * unit, Unit * transport)
+std::expected<void, Rejection> embark(Session * session, Unit * unit, Unit * transport)
 {
     if (((transport->unitType->flags & unit_type_flag::transport) == 0U) || (transport->side != unit->side) ||
         ((unit->flags & unit_flag::squad) == 0U) || ((unit->flags & unit_flag::inactive) != 0U) ||
         ((transport->flags & unit_flag::inactive) != 0U))
     {
-        return transport_error::invalidTransport;
+        return std::unexpected{Rejection::NoTransport};
     }
 
     const int passengerOrder = nextPassengerOrder(session, transport);
 
     if (passengerOrder > static_cast<int8_t>(transport->unitType->category))
     {
-        return transport_error::full;
+        return std::unexpected{Rejection::TransportFull};
     }
 
     if (unit->movement < 1)
     {
-        return transport_error::exhausted;
+        return std::unexpected{Rejection::TooTired};
     }
 
     const Position position = unit->position;
@@ -252,13 +243,13 @@ int embark(Session * session, Unit * unit, Unit * transport)
 
     if (staggeredDistance(position.x, position.y, c.x, c.y) > 1)
     {
-        return transport_error::distant;
+        return std::unexpected{Rejection::TooFar};
     }
 
     if (((transport->flags & unit_flag::aircraft) != 0U) &&
         ((transport->altitude - transport->flight_floor) / board::elevationStep > 1))
     {
-        return transport_error::airborne;
+        return std::unexpected{Rejection::TransportAirborne};
     }
 
     unit->transportId = transport->id;
@@ -268,13 +259,13 @@ int embark(Session * session, Unit * unit, Unit * transport)
 
     if (!session->battle)
     {
-        return 0;
+        return {};
     }
 
     unit->movement--;
     transfer(session, unit, transport, tileDirection(position.x, position.y, c.x, c.y, 0));
     refreshStructures(session, c, c);
-    return 0;
+    return {};
 }
 
 bool disembark(Session * session, const Unit * transport)

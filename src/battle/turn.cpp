@@ -726,26 +726,6 @@ void endPlayerTurn(Game * game)
     }
 }
 
-void requestEndTurn(Game * game)
-{
-    const Session * session = &game->session;
-    const Battle * battle = session->battle.get();
-
-    if ((session->turn != session->owner) || !battle->phase.idle())
-    {
-        return;
-    }
-
-    if (session->action_mode == 1)
-    {
-        endPlayerTurn(game);
-    }
-    else
-    {
-        battle_view::confirmEndTurn(game);
-    }
-}
-
 void playerDialog(Game * game)
 {
     Session * session = &game->session;

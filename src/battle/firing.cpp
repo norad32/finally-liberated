@@ -492,7 +492,7 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
 
 /* A cell order turns before spending the first eligible mount. The camera follows the
    gunner and later the scattered impact point. */
-void fireCell(Game * game, Position cell)
+bool fireCell(Game * game, Position cell)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
@@ -501,7 +501,7 @@ void fireCell(Game * game, Position cell)
     if (!battle->phase.idle() || battle->no_selection || (session->review != 0) || (session->turn != session->owner) ||
         (mapCell(&session->map, cell.x, cell.y) == nullptr))
     {
-        return;
+        return false;
     }
 
     Unit * left = &session->units.at(session->selected);
@@ -510,16 +510,19 @@ void fireCell(Game * game, Position cell)
 
     if (!profile.indirect || (bank != battle->bank) || (left->side != session->owner))
     {
-        return;
+        return false;
     }
 
     if (fireAtCell(*game, *left, cell, bank, profile))
     {
         finishFiring(*session, *left, bank, false);
+        return true;
     }
+
+    return battle->cell_order;
 }
 
-void fireSelected(Game * game, const char * site)
+bool fireSelected(Game * game, const char * site)
 {
     Session * session = &game->session;
     Unit * left = &session->units.at(session->selected);
@@ -527,7 +530,7 @@ void fireSelected(Game * game, const char * site)
     if ((left->side != session->owner) || (session->turn != session->owner) || (session->review != 0) ||
         !session->battle->phase.idle())
     {
-        return;
+        return false;
     }
 
     if ((left->uses != 0) || (left->target < 0) || ((session->units.at(left->target).flags & unit_flag::destroyed) != 0U))
@@ -540,7 +543,7 @@ void fireSelected(Game * game, const char * site)
     if ((left->target < 0) || (left->uses == 0))
     {
         game->events(battle_event::TargetMissing{});
-        return;
+        return false;
     }
 
     Battle * battle = session->battle.get();
@@ -559,7 +562,7 @@ void fireSelected(Game * game, const char * site)
         battle->phase.turnToFire(battle->bank);
         game->events(battle_event::AttackPending{});
         battle->turn_pending = true;
-        return;
+        return true;
     }
 
     game->events(battle_event::PanelChanged{});
@@ -567,7 +570,10 @@ void fireSelected(Game * game, const char * site)
     if (fireBank(game, left, &session->units.at(left->target), session->battle->bank, false))
     {
         cancelUndo(*session);
+        return true;
     }
+
+    return false;
 }
 
 namespace

@@ -2,13 +2,14 @@
 
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp" // IWYU pragma: export
-#include "fl/battle/effects.hpp"      // IWYU pragma: export
-#include "fl/battle/event.hpp"        // IWYU pragma: export
-#include "fl/battle/formation.hpp"    // IWYU pragma: export
-#include "fl/battle/projectiles.hpp"  // IWYU pragma: export
-#include "fl/battle/state.hpp"        // IWYU pragma: export
-#include "fl/battle/unit.hpp"         // IWYU pragma: export
-#include "fl/battle/weapons.hpp"      // IWYU pragma: export
+#include "fl/battle/command.hpp"
+#include "fl/battle/effects.hpp"     // IWYU pragma: export
+#include "fl/battle/event.hpp"       // IWYU pragma: export
+#include "fl/battle/formation.hpp"   // IWYU pragma: export
+#include "fl/battle/projectiles.hpp" // IWYU pragma: export
+#include "fl/battle/state.hpp"       // IWYU pragma: export
+#include "fl/battle/unit.hpp"        // IWYU pragma: export
+#include "fl/battle/weapons.hpp"     // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
@@ -356,7 +357,7 @@ bool canPlace(const Session * session, int x, int y);
 void clearMarker(Game * game);
 void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
 bool walkTick(Unit * unit, UnitView & unitView, int elapsed);
-int embark(Session * s, Unit * unit, Unit * transport);
+std::expected<void, Rejection> embark(Session * s, Unit * unit, Unit * transport);
 bool disembark(Session * session, const Unit * transport);
 bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);
 bool restorePassengers(Session * s);
@@ -377,7 +378,7 @@ bool fieldHover(const Game * game);
 bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
-void requestEndTurn(Game * g);
+void requestEndTurn(Game * game);
 void endPlayerTurn(Game * game);
 void cycleUnit(Game * g, int previous);
 void advancePlayer(Game * g);
@@ -425,8 +426,9 @@ bool continueTurn(Game * game, Unit * unit);
 void withdrawLoss(Game * game, Unit * unit);
 bool fireBank(Game * g, Unit * left, Unit * target, int bank, bool isSnapFire);
 void chooseTarget(Session * s, Unit * unit, bool cycle);
-void fireSelected(Game * g, const char * site);
-void fireCell(Game * g, Position cell);
+// Both return false if the unit neither fires nor turns to fire.
+bool fireSelected(Game * g, const char * site);
+bool fireCell(Game * g, Position cell);
 bool snapFire(Game * g, Unit * target);
 void rebuildFields(Session * s);
 void releaseMisses(Battle * b);

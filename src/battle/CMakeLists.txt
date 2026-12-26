@@ -22,6 +22,7 @@ if(FL_BUILD_GAME)
         area_damage.cpp
         casualties.cpp
         close_combat.cpp
+        command.cpp
         damage.cpp
         deploy.cpp
         firing.cpp

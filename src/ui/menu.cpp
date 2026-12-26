@@ -1,6 +1,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
@@ -819,11 +820,7 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::EndTurn)
     {
-        if (command == menu_id::yes)
-        {
-            endPlayerTurn(game);
-        }
-        else
+        if ((command != menu_id::yes) || !submit(*game, battle_command::EndTurn{}))
         {
             game->screen = Screen::Battle;
         }

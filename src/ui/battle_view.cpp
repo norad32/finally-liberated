@@ -1,6 +1,7 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/core/input.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -154,6 +155,46 @@ void drawSession(Game * game)
     else
     {
         drawDeployment(game);
+    }
+}
+
+namespace
+{
+
+void confirmEndTurn(Game * game)
+{
+    Session * session = &game->session;
+    const Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
+
+    if (layoutPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data()))
+    {
+        /* Prompt style 3 registers Right first, but places it on the right. */
+        for (int i = 0; i < 2; i++)
+        {
+            session->battleView->arrows.at(i).command = game->answers.at(i).command;
+            session->battleView->arrows.at(i).rect = game->answers.at(1 - i).rect;
+        }
+
+        game->focus = game->pressed = 0;
+        game->screen = Screen::EndTurn;
+    }
+}
+
+} // namespace
+
+void requestEndTurn(Game * game)
+{
+    const Session & session = game->session;
+
+    if ((session.turn != session.owner) || !session.battle->phase.idle())
+    {
+        return;
+    }
+
+    if ((session.action_mode != 1) || !submit(*game, battle_command::EndTurn{}))
+    {
+        confirmEndTurn(game);
     }
 }
 
@@ -317,26 +358,6 @@ void announcePlayer(Game * game)
     game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
                        ? Screen::AiTurn
                        : Screen::HumanTurn;
-}
-
-void confirmEndTurn(Game * game)
-{
-    Session * session = &game->session;
-    const Battle * battle = session->battle.get();
-    BattleView & view = *session->battleView;
-
-    if (layoutPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data()))
-    {
-        /* Prompt style 3 registers Right first, but places it on the right. */
-        for (int i = 0; i < 2; i++)
-        {
-            session->battleView->arrows.at(i).command = game->answers.at(i).command;
-            session->battleView->arrows.at(i).rect = game->answers.at(1 - i).rect;
-        }
-
-        game->focus = game->pressed = 0;
-        game->screen = Screen::EndTurn;
-    }
 }
 
 namespace
