@@ -3,7 +3,6 @@
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
-#include <utility>
 
 namespace withdraw_rules
 {
@@ -221,10 +220,7 @@ void withdrawUnits(Game * game)
         battle->no_selection = false;
         const Position goal = exitGoal(session, Dice{game->rng}, f);
 
-        if (game->observeRoute != nullptr)
-        {
-            game->observeRoute("withdraw_actors:1", std::to_underlying(f->id), goal.x, goal.y);
-        }
+        game->events(battle_event::RouteTraced{.site = "withdraw_actors:1", .unitIndex = i, .x = goal.x, .y = goal.y});
 
         startWithdrawal(game, f, goal);
         return;

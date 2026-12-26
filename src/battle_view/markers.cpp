@@ -4,6 +4,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/render/sprites.hpp"
@@ -62,6 +63,18 @@ void mark(Game & game, const battle_event::MoveUndone & event)
         session.battleView->marker_dy += dy - (leader.y - (event.from.y * board::tilePixels) - stagger);
     }
 
+    unitView.pose_pending = true;
+}
+
+// The leader keeps its next frame while the others start over.
+void mark(Game & game, const battle_event::DigInStarted & event)
+{
+    const Unit & unit = game.session.units.at(event.unitIndex);
+    UnitView & unitView = game.session.viewOf(unit);
+    const int next = unitView.pose_frame.at(4) + 1;
+    unitView.pose_frame.fill(0);
+    unitView.pose_delay.fill(0);
+    unitView.pose_frame.at(4) = next % unit.timing->idleCount.at(board::heading(unit.position.facing));
     unitView.pose_pending = true;
 }
 

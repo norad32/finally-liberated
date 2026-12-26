@@ -53,10 +53,7 @@ void crushOccupants(Game & game, const Structure * structure)
 
             /* One casualty call removes the entire squad. Only that
                call, not each individual falling pose, is journaled. */
-            if (game.observeAttack != nullptr)
-            {
-                game.observeAttack("collapse_hits:1", std::to_underlying(unit->id), unit->uses);
-            }
+            game.events(battle_event::ActionTraced{.site = "collapse_hits:1", .unitIndex = i});
 
             combat::removeAllMembers(game, unit, true);
 

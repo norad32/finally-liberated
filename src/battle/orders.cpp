@@ -7,7 +7,6 @@
 #include "fl/game.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <cstring>
-#include <utility>
 
 void chargeTarget(Game * game, Unit * attacker, const Unit * target)
 {
@@ -63,10 +62,7 @@ bool aiMove(Game * game, Unit * unit, int x, int y)
 {
     Session * session = &game->session;
 
-    if (game->observeRoute != nullptr)
-    {
-        game->observeRoute("rank_move:1", std::to_underlying(unit->id), x, y);
-    }
+    game->events(battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = session->unitIndex(unit), .x = x, .y = y});
 
     unit->route = Route{.goal = {.x = x, .y = y, .facing = 0}};
     unit->stripped = true;
@@ -138,11 +134,12 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
 
     const Position goal = f->route.goal;
 
-    if (game->observeRoute != nullptr)
-    {
-        game->observeRoute(
-            session->moveInFormation ? "route_group:1" : "battle_input:1", std::to_underlying(f->id), goal.x, goal.y);
-    }
+    game->events(battle_event::RouteTraced{
+        .site = session->moveInFormation ? "route_group:1" : "battle_input:1",
+        .unitIndex = session->unitIndex(f),
+        .x = goal.x,
+        .y = goal.y,
+    });
 
     /* A route search restores just the occupant bits at its origin.
        The next formation search re-marks the other moving units. */
@@ -196,6 +193,24 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
 }
 
 } // namespace
+
+DigInResult digIn(const Game & game, Unit & unit)
+{
+    if ((squadSize(unit.unitType) != board::squadMembers) || (unit.movement < unit.unitType->speed))
+    {
+        return DigInResult::Refused;
+    }
+
+    if (!canDigIn(&game.session.map, unit.position.x, unit.position.y))
+    {
+        return DigInResult::WrongGround;
+    }
+
+    unit.digging = true;
+    unit.movement = unit.uses = 0;
+    game.events(battle_event::DigInStarted{.unitIndex = game.session.unitIndex(&unit)});
+    return DigInResult::Started;
+}
 
 bool issueOrder(Game * game, int x, int y)
 {

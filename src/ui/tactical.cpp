@@ -123,7 +123,7 @@ constexpr int north = 2000;
 constexpr int shoot = 3010;
 constexpr int aim = 3020;
 constexpr int transport = 3030;
-constexpr int coverButton = 3040;
+constexpr int digInButton = 3040;
 constexpr int hold = 3050;
 constexpr int next = 3060;
 constexpr int center = 3080;
@@ -2111,38 +2111,21 @@ void undoMovement(Game * game, const Unit * unit)
     }
 }
 
-bool takeCover(Game * game, Unit * unit)
+bool orderDigIn(Game * game, Unit & unit)
 {
-    Session * session = &game->session;
-    UnitView & unitView = session->viewOf(*unit);
+    const DigInResult result = digIn(*game, unit);
 
-    if ((squadSize(unit->unitType) != board::squadMembers) || (unit->movement < unit->unitType->speed))
-    {
-        return false;
-    }
-
-    if (!coverAllowed(&session->map, unit->position.x, unit->position.y))
+    if (result == DigInResult::WrongGround)
     {
         orderError(game, tactical_layout::transportError);
-        return false;
     }
 
-    unit->digging = true;
-    /* Setting the leader's action before posing preserves its next frame even as the
-       children's actions change. */
-    const int retained = unitView.pose_frame.at(4) + 1;
-    memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
-    memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
-    unitView.pose_frame.at(4) = retained % unit->art->frames.at(board::heading(unit->position.facing));
-    unitView.pose_pending = true;
-    unit->movement = unit->uses = 0;
-
-    return true;
+    return result == DigInResult::Started;
 }
 
 bool blockedDuringReview(int id)
 {
-    return (id == tactical_id::shoot) || (id == tactical_id::hold) || (id == tactical_id::coverButton) ||
+    return (id == tactical_id::shoot) || (id == tactical_id::hold) || (id == tactical_id::digInButton) ||
            (id == tactical_id::undo) || (id == tactical_id::transport) || (id == tactical_id::airStrike) ||
            ((id >= tactical_id::north) && (id < tactical_id::north + board::directions));
 }
@@ -2226,9 +2209,9 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, U
     {
         battle->range = (battle->range + 1) % 3;
     }
-    else if ((id == tactical_id::next) || (id == tactical_id::coverButton) || (id == tactical_id::hold))
+    else if ((id == tactical_id::next) || (id == tactical_id::digInButton) || (id == tactical_id::hold))
     {
-        if ((id == tactical_id::coverButton) && !takeCover(game, unit))
+        if ((id == tactical_id::digInButton) && !orderDigIn(game, *unit))
         {
             return;
         }
@@ -2701,7 +2684,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
             break;
 
         case 'e':
-            command(game, tactical_id::coverButton);
+            command(game, tactical_id::digInButton);
             break;
 
         case 'x':

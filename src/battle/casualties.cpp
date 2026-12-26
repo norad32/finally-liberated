@@ -335,10 +335,7 @@ void combat::removeAllMembers(Game & game, Unit * target, bool armed)
 
 void combat::casualty(Game & game, Unit * unit, const char * site)
 {
-    if (game.observeAttack != nullptr)
-    {
-        game.observeAttack(site, std::to_underlying(unit->id), unit->uses);
-    }
+    game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.session.unitIndex(unit)});
 
     combat::removeMember(game, unit, true);
 }
@@ -360,10 +357,7 @@ void withdrawLoss(Game * game, Unit * unit)
 {
     /* No weapon: the children are removed in random order, but there
        are no falling-pose draws, blocked cells or battle-list entries. */
-    if (game->observeAttack != nullptr)
-    {
-        game->observeAttack("withdraw_actors:1", std::to_underlying(unit->id), unit->uses);
-    }
+    game->events(battle_event::ActionTraced{.site = "withdraw_actors:1", .unitIndex = game->session.unitIndex(unit)});
 
     combat::removeAllMembers(*game, unit, false);
 }

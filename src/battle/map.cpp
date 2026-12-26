@@ -253,7 +253,7 @@ void markObjects(Map * map)
     }
 }
 
-bool coverAllowed(const Map * map, int x, int y)
+bool canDigIn(const Map * map, int x, int y)
 {
     const Cell * cell = mapCell(map, x, y);
     return !map->city && (cell != nullptr) && (board::terrainKind(cell->terrain) != 2) &&

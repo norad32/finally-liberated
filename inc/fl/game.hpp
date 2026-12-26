@@ -226,8 +226,6 @@ struct Game
     uint32_t hover_tick;
     EventSink events;
     void (*observeTick)(uint32_t time, int elapsed);
-    void (*observeRoute)(const char * site, uint32_t unitId, int x, int y);
-    void (*observeAttack)(const char * site, uint32_t unitId, int uses);
     void (*observeSample)(const char * site, int sample, int volume, int pan);
     std::unique_ptr<Mixer, ReleaseAudio> mixer;
     std::unique_ptr<Music, ReleaseAudio> music;
@@ -401,6 +399,15 @@ void scoreObjectives(Session * s, std::array<int, 2> & scores);
 int checkPlayer(Session * s, int side);
 bool inContact(const Unit * a, const Unit * t);
 void chargeTarget(Game * game, Unit * attacker, const Unit * target);
+
+enum class DigInResult : uint8_t
+{
+    Started,
+    Refused,
+    WrongGround, // For example in a city.
+};
+
+[[nodiscard]] DigInResult digIn(const Game & game, Unit & unit);
 void startCloseCombat(Game * g, Unit * left);
 void advanceCloseCombat(Game * g, int elapsed);
 int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);

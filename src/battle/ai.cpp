@@ -655,7 +655,7 @@ void rankMove(Game * game, Unit * unit)
     }
 
     if (((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) && !unit->covered &&
-        (unit->movement >= unit->unitType->speed) && coverAllowed(&session->map, best.x, best.y))
+        (unit->movement >= unit->unitType->speed) && canDigIn(&session->map, best.x, best.y))
     {
         unit->digging = true;
         scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});

@@ -53,7 +53,8 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportMissingTarget_If_NoEnemyIsIn
     gun.range = 2;
     recordEvents();
     fire();
-    CHECK(events == std::vector<Event>{battle_event::TargetMissing{}});
+    CHECK(events ==
+          std::vector<Event>{battle_event::ActionTraced{.site = "test", .unitIndex = 0}, battle_event::TargetMissing{}});
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")

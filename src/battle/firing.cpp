@@ -219,9 +219,12 @@ void observeVolley(const Game & game, const Unit & unit, bool isSnapFire)
 {
     const Session & session = game.session;
 
-    if ((game.observeAttack != nullptr) && (isSnapFire || !isHuman(session, unit.side)))
+    if (isSnapFire || !isHuman(session, unit.side))
     {
-        game.observeAttack(isSnapFire ? "reserve_fire:1" : "computer_order:1", std::to_underlying(unit.id), unit.uses);
+        game.events(battle_event::ActionTraced{
+            .site = isSnapFire ? "reserve_fire:1" : "computer_order:1",
+            .unitIndex = session.unitIndex(&unit),
+        });
     }
 }
 
@@ -533,10 +536,7 @@ void fireSelected(Game * game, const char * site)
         chooseTarget(session, left, false);
     }
 
-    if (game->observeAttack != nullptr)
-    {
-        game->observeAttack(site, std::to_underlying(left->id), left->uses);
-    }
+    game->events(battle_event::ActionTraced{.site = site, .unitIndex = session->unitIndex(left)});
 
     if ((left->target < 0) || (left->uses == 0))
     {

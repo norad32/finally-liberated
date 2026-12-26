@@ -635,7 +635,7 @@ void toggleCover(Game & game)
             continue;
         }
 
-        if (!clear && !coverAllowed(&session.map, unit.position.x, unit.position.y))
+        if (!clear && !canDigIn(&session.map, unit.position.x, unit.position.y))
         {
             constexpr int hardGround = 0x2750;
             message(resource(session.view.messages.asFile(), "MouseMess"), hardGround, game.notice.data(), sizeof game.notice);

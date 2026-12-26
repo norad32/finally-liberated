@@ -219,3 +219,37 @@ TEST_CASE_METHOD(Orders, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoa
 
     CHECK(isLost());
 }
+
+namespace
+{
+
+struct DigIn : Orders
+{
+    DigIn()
+    {
+        type.flags = unit_type_flag::infantry;
+        type.count = 1;
+        shooter->flags |= unit_flag::squad;
+        timing->idleCount.fill(1);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_SpendMovementAndShots", "[battle][orders]")
+{
+    REQUIRE(digIn(*game, *shooter) == DigInResult::Started);
+    CHECK((shooter->digging && (shooter->movement == 0) && (shooter->uses == 0)));
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadHasMoved", "[battle][orders]")
+{
+    shooter->movement = type.speed - 1;
+    CHECK(digIn(*game, *shooter) == DigInResult::Refused);
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_BattleIsInCity", "[battle][orders]")
+{
+    session->map.city = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
+}

@@ -311,7 +311,7 @@ bool damageObject(Map * map, Structure * structure);
 bool updateCrater(Map * map, int x, int y, Structure * structure, char theme);
 void markWreck(Map * map, const UnitType * unitType, Position position, int direction);
 void markObjects(Map * map);
-bool coverAllowed(const Map * map, int x, int y);
+bool canDigIn(const Map * map, int x, int y);
 void freeMap(Map * map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
 [[nodiscard]] inline int cellIndex(const Map & map, int x, int y)

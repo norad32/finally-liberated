@@ -480,21 +480,14 @@ void vortexLoss(Game & game, Unit & unit)
         game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
     }
 
-    if (game.observeAttack != nullptr)
+    const char * site = infantry ? "barrage_event:1" : "barrage_event:2";
+
+    if (!infantry && ((unit.flags & unit_flag::titan) != 0U))
     {
-        const char * site = "barrage_event:2";
-
-        if (infantry)
-        {
-            site = "barrage_event:1";
-        }
-        else if ((unit.flags & unit_flag::titan) != 0U)
-        {
-            site = "barrage_event:3";
-        }
-
-        game.observeAttack(site, std::to_underlying(unit.id), unit.uses);
+        site = "barrage_event:3";
     }
+
+    game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.session.unitIndex(&unit)});
 
     if ((unit.flags & unit_flag::destroyed) == 0U)
     {

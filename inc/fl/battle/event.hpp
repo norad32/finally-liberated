@@ -2,6 +2,7 @@
 
 #include "fl/battle/grid.hpp"
 #include <functional>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -243,6 +244,29 @@ struct ScoresSettled
     bool operator==(const ScoresSettled &) const = default;
 };
 
+struct DigInStarted
+{
+    int unitIndex{};
+    bool operator==(const DigInStarted &) const = default;
+};
+
+// The site names the rule that let the unit act or lost it.
+struct ActionTraced
+{
+    std::string_view site;
+    int unitIndex{};
+    bool operator==(const ActionTraced &) const = default;
+};
+
+struct RouteTraced
+{
+    std::string_view site;
+    int unitIndex{};
+    int x{};
+    int y{};
+    bool operator==(const RouteTraced &) const = default;
+};
+
 } // namespace battle_event
 
 using Event = std::variant<battle_event::MotionStarted,
@@ -281,7 +305,10 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::PanelChanged,
                            battle_event::OrdersChanged,
                            battle_event::ObjectiveTaken,
-                           battle_event::ScoresSettled>;
+                           battle_event::ScoresSettled,
+                           battle_event::DigInStarted,
+                           battle_event::ActionTraced,
+                           battle_event::RouteTraced>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;
