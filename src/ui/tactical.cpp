@@ -40,7 +40,6 @@ constexpr int bankHint = 0x2755;
 constexpr int lockedHint = 0x2756;
 constexpr int alternateHint = 0x2754;
 constexpr int defaultHint = 0x2757;
-constexpr unsigned alternateBank = 0x20000000U;
 constexpr int firstBankHint = 0x271b;
 constexpr int headerHeight = 12;
 constexpr int nameOffset = 24;
@@ -60,7 +59,6 @@ constexpr int firePointer = 5;
 constexpr int fireHint = 0x2735;
 constexpr int shadowPointer = 11;
 constexpr int targetPointer = 10;
-constexpr unsigned parked = 0x400000U;
 constexpr int actionBlocked = 10061;
 constexpr int moveBlocked = 10032;
 constexpr int targetBlocked = 10036;
@@ -71,9 +69,7 @@ constexpr int terrainCost = 8;
 constexpr int boardingHint = 0x272c;
 constexpr int mapCommand = 1020;
 constexpr int shootHint = 3011;
-constexpr int fieldUnit = 3120;
 constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
-constexpr unsigned footprintPending = 0x20U;
 constexpr int mapMs = 250;
 constexpr int phaseMs = 200;
 constexpr int animationMs = 10;
@@ -112,7 +108,6 @@ constexpr int inactiveSpeed = 0x3800;
 constexpr int transportError = 0x2750;
 constexpr int blockedPointer = 9;
 constexpr int heightStep = 16;
-constexpr unsigned visible = 128U;
 
 } // namespace tactical_layout
 
@@ -355,7 +350,7 @@ int commandAt(const Game * game)
         }
     }
 
-    const bool ork = game->session.armies.at(game->session.owner).faction == 1701;
+    const bool ork = game->session.armies.at(game->session.owner).faction == faction_id::ork;
     return buttonAt((ork ? battle->ork_buttons : battle->buttons).data(), tactical_id::buttons, game->x, game->y);
 }
 
@@ -477,11 +472,11 @@ int panelWeaponRow(Session * session, int y, bool click, Unit * unit)
         {
             if (row == unitType->mount.front())
             {
-                unit->flags &= ~tactical_layout::alternateBank;
+                unit->flags &= ~unit_flag::alternateBank;
             }
             else
             {
-                unit->flags |= tactical_layout::alternateBank;
+                unit->flags |= unit_flag::alternateBank;
             }
         }
 
@@ -606,7 +601,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
     {
         const bool contact = inContact(unit, hit);
 
-        if (contact || (session->battle->shifted && (unit->movement != 0) && ((unit->flags & tactical_layout::parked) == 0U)))
+        if (contact || (session->battle->shifted && (unit->movement != 0) && ((unit->flags & unit_flag::strikeCraft) == 0U)))
         {
             session->pointer = 3;
             text::write(game->notice,
@@ -847,7 +842,7 @@ bool prepareBattle(Game * game)
 
     for (int i = 0; i < session->count; i++)
     {
-        if (session->units.at(i).unitType->key == tactical_layout::fieldUnit)
+        if (session->units.at(i).unitType->key == unit_key::dragster)
         {
             battle->fields = true;
         }
@@ -928,7 +923,7 @@ int eligibleUnit(const Session * session, int previous, bool shared)
         const Unit * unit = &session->units.at(i);
 
         if (shared &&
-            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & tactical_layout::visible) != 0U) ||
+            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U) ||
              ((session->action_mode == 1) && (previous >= 0) && (unit->detachment != session->units.at(previous).detachment))))
         {
             continue;
@@ -964,7 +959,7 @@ void prepareBattlePoses(Game * game, Session * session)
             if (((unit->unitType->flags & unit_type_flag::wide) != 0U) &&
                 (unit->unitType->facing.at(board::heading(unit->position.facing)) != 0U))
             {
-                unit->flags |= tactical_layout::footprintPending;
+                unit->flags |= unit_flag::footprintPending;
             }
         }
 
@@ -1440,7 +1435,7 @@ void drawMovementStatus(Session * session,
     if (session->force_count != 0)
     {
         const int rank = detachmentExperience(session, unit->side, unit->detachment);
-        const int base = session->armies.at(unit->side).faction == 1700 ? 0 : 2;
+        const int base = session->armies.at(unit->side).faction == faction_id::imperial ? 0 : 2;
 
         if (rank != 1)
         {
@@ -1486,7 +1481,7 @@ void drawMovementStatus(Session * session,
             ink = palette::disabled(ink);
         }
 
-        const int quantity = ((unit->flags & 0x800U) != 0U) ? unit->quantity.at(i) : unitType->first.at(i);
+        const int quantity = ((unit->flags & unit_flag::titan) != 0U) ? unit->quantity.at(i) : unitType->first.at(i);
         text::write(text, "%d %s", quantity, weapon->name.data());
         paintText(out,
                   session->small_font.asFile(),
@@ -1849,7 +1844,7 @@ void drawBattle(Game * game)
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
     const Unit * unit = &session->units.at(session->selected);
-    const bool ork = session->armies.at(session->owner).faction == 1701;
+    const bool ork = session->armies.at(session->owner).faction == faction_id::ork;
     blit(&game->surface, ork ? &battle->ork_background : &battle->background, 0, 0, 0, false);
     drawBattleTerrain(game);
     drawSprites(game);
@@ -2468,7 +2463,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
              ((game->shared_turn == 0) || (session->action_mode != 1) ||
               (session->units.at(unitIndex).detachment == session->units.at(session->selected).detachment)) &&
              ((session->armies.at(session->owner).detachmentFlags.at(session->units.at(unitIndex).detachment) &
-               tactical_layout::visible) == 0U))
+               detachment_flag::spent) == 0U))
     {
         if (returnFromStrike(game))
         {
@@ -2539,7 +2534,7 @@ void selectWeaponBank(Input input, Session * session, Battle * battle)
 
     if ((bank == 2) && (battle->bank == bank) && (unitType->mount.at(1) > unitType->mount.front() + 1))
     {
-        unit->flags ^= tactical_layout::alternateBank;
+        unit->flags ^= unit_flag::alternateBank;
     }
 
     battle->bank = bank;

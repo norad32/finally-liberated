@@ -11,14 +11,13 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int vortexDelayMs = 80;
 constexpr int shotSpacingMs = 100;
-constexpr unsigned minimumRange = 0x20U;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -204,7 +203,7 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
     shot.y = muzzle.y;
     shot.height = binary::signExtend(mount.at(2));
 
-    if ((shot.hits == 0) && (shot.area == 0) && ((shot.weapon->flags & combat_rules::minimumRange) == 0U))
+    if ((shot.hits == 0) && (shot.area == 0) && ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))
     {
         aim = combat::extendRay(session.map, muzzle, aim);
     }
@@ -219,15 +218,15 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
 
 Missile missileKind(const Weapon & weapon)
 {
-    switch (weapon.flags & combat_rules::pulseMask)
+    switch (weapon.flags & weapon_flag::specialMask)
     {
-        case combat_rules::specialClass | 1U:
+        case weapon_flag::barrage:
             return Missile::Barrage;
 
-        case combat_rules::specialClass | 2U:
+        case weapon_flag::warp:
             return Missile::Warp;
 
-        case combat_rules::specialClass | 4U:
+        case weapon_flag::vortex:
             return Missile::Vortex;
 
         default:
@@ -261,7 +260,7 @@ void launchMissile(Game & game, const Unit & unit, Projectile & shot)
     shot.endHeight = vortex ? board::elevationStep : shot.height + combat_rules::missileRise;
     shot.x = origin.x + offset.x;
     shot.y = origin.y + offset.y - shot.height;
-    shot.delay = vortex ? combat_rules::vortexDelayMs : 1;
+    shot.delay = vortex ? vortexDelayMs : 1;
     const combat::Point muzzle{.x = shot.x, .y = shot.y};
     combat::Point aim = combat::tilePoint(session.map, end);
     aim.x += static_cast<int>(vortex && (from.x == end.x));
@@ -294,15 +293,15 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
     Session & session = game->session;
     Battle & battle = *session.battle;
     const Weapon * weapon = unitWeapon(left, slot);
-    const unsigned effect = weapon->flags & combat_rules::effectMask;
+    const unsigned effect = weapon->flags & weapon_flag::effectMask;
 
-    if (effect == combat_rules::burstEffect)
+    if (effect == weapon_flag::liftBeam)
     {
         combat::liftAttack(*game, left, t, weapon, previous);
         return;
     }
 
-    if ((effect == combat_rules::beamEffect) && (t != nullptr))
+    if ((effect == weapon_flag::kustomBurst) && (t != nullptr))
     {
         combat::kustomVolley(*game, left, t, weapon);
         return;
@@ -314,7 +313,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
         .source = session.unitIndex(left),
         .target = (t != nullptr) ? session.unitIndex(t) : -1,
         .cell = (cell != nullptr) ? *cell : t->position,
-        .delay = (battle.shot_count - battle.volley_start) * combat_rules::shotSpacingMs,
+        .delay = (battle.shot_count - battle.volley_start) * shotSpacingMs,
         .missile = missileKind(*weapon),
     };
 
@@ -324,7 +323,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
         return;
     }
 
-    if ((weapon->flags & combat_rules::pulseMask) == combat_rules::pulseEffect)
+    if ((weapon->flags & weapon_flag::specialMask) == weapon_flag::pulse)
     {
         launchPulsa(game, left, &shot);
 
@@ -338,7 +337,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
     }
     else
     {
-        const bool indirect = (weapon->flags & combat_rules::classMask) == combat_rules::indirectClass;
+        const bool indirect = (weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass;
         projectVolley(session,
                       *left,
                       slot,

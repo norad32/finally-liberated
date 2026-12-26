@@ -630,7 +630,7 @@ bool drawListRow(const Game * game, bool maps, Rect rect, QuickGame * quick, Sur
         const Leader * leader = &quick->leaders.at(i);
         std::array<char, quick_layout::rankBytes> rank{};
         std::array<char, game_limits::labelBytes> label{};
-        const int key = (game->session.side == 1701 ? 2010 : 2000) + (leader->rank >= 8 ? 4 : leader->rank / 2);
+        const int key = (game->session.side == faction_id::ork ? 2010 : 2000) + (leader->rank >= 8 ? 4 : leader->rank / 2);
 
         if (!message(quick->strings, key, rank.data(), sizeof rank))
         {
@@ -896,7 +896,7 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
 void regimentCards(Game * game)
 {
     auto * quick = game->quick.get();
-    const bool ork = game->session.side == 1701;
+    const bool ork = game->session.side == faction_id::ork;
     const int x = ork ? 215 : 219;
     const int y = ork ? 18 : 29;
     blit(&game->surface, &quick->header, 0, x, y, false);
@@ -999,7 +999,7 @@ void drawQuickGame(Game * game)
 
     if ((*quick->hint.data()) != 0)
     {
-        const bool ork = game->session.side == 1701;
+        const bool ork = game->session.side == faction_id::ork;
         const Rect rect = ork ? Rect{.x = 73, .y = 449, .w = 480, .h = 13} : Rect{.x = 67, .y = 456, .w = 500, .h = 13};
         fill(surface, rect, quick_ui::paper);
         paintText(surface, game->font.asFile(), quick->hint.data(), rect.x, rect.y, quick_ui::light);
@@ -1251,13 +1251,14 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_ui::lineBytes> text{};
-    const bool ok = armed && (item == quick->armory.count) && (detachmentCount != 0) &&
-                    deployForce(session, side, &game->rng, game->shared_turn != 0) &&
-                    message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
-                    (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
-                    ((side != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
-                    imageLoad(game->root, session->side == 1701 ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
-                    loadSprites(game);
+    const bool ok =
+        armed && (item == quick->armory.count) && (detachmentCount != 0) &&
+        deployForce(session, side, &game->rng, game->shared_turn != 0) &&
+        message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
+        (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
+        ((side != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
+        imageLoad(game->root, session->side == faction_id::ork ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
+        loadSprites(game);
     game->quick.reset();
     freeSetup(d);
     game->pressed = game->focus = 0;

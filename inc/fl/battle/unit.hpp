@@ -80,16 +80,47 @@ enum class UnitId : uint32_t
 namespace unit_flag
 {
 
+inline constexpr uint32_t seenMask = 0xfU; // One bit per army that sees the unit.
+inline constexpr uint32_t retreating = 0x10U;
+inline constexpr uint32_t footprintPending = 0x20U;
+inline constexpr uint32_t withdrawing = 0x80U; // A retreating unit that still has to move this turn.
 inline constexpr uint32_t squad = 0x200U;
 inline constexpr uint32_t shielded = 0x400U;
 inline constexpr uint32_t titan = 0x800U;
 inline constexpr uint32_t aircraft = 0x1000U;
+inline constexpr uint32_t inTransit = 0x2000U;
+inline constexpr uint32_t moveOrFire = 0x10000U;
+inline constexpr uint32_t fireAndMove = 0x20000U;
+inline constexpr uint32_t inCloseCombat = 0x40000U;
 inline constexpr uint32_t cargo = 0x80000U;
 inline constexpr uint32_t embarked = 0x100000U;
 inline constexpr uint32_t destroyed = 0x200000U;
 inline constexpr uint32_t inactive = embarked | destroyed;
+inline constexpr uint32_t strikeCraft = 0x400000U; // Stays set in flight. Parked craft are also marked as destroyed.
+inline constexpr uint32_t acted = 0x800000U;
+inline constexpr uint32_t thirdBankUsed = 0x10000000U;
+inline constexpr uint32_t alternateBank = 0x20000000U;
 
 } // namespace unit_flag
+
+// Some bits mean something else for a whole detachment.
+namespace detachment_flag
+{
+
+inline constexpr uint32_t empty = 0x40U;
+inline constexpr uint32_t spent = 0x80U;
+inline constexpr uint32_t parked = 0x200000U;
+
+} // namespace detachment_flag
+
+// Shares a word with the disabled weapons.
+namespace drive_flag
+{
+
+inline constexpr uint32_t damaged = 0x4000U;
+inline constexpr uint32_t destroyed = 0x8000U;
+
+} // namespace drive_flag
 
 // The detachment index is local to its side.
 struct Unit

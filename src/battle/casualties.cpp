@@ -13,14 +13,13 @@
 #include <utility>
 #include <vector>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int casualtyDelayMs = 500;
 constexpr int shadowDepth = -6;
-constexpr int infantryKind = 0x30;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -35,7 +34,7 @@ void beginCasualty(Game & game, Unit * target)
     if (!battle->no_selection && (target == &session->units.at(session->selected)))
     {
         battle->pending = field_action::complete;
-        battle->delay = combat_rules::casualtyDelayMs;
+        battle->delay = casualtyDelayMs;
     }
 }
 
@@ -49,9 +48,6 @@ void combatFieldLoss(Session & session, const Unit & target)
 
 void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
 {
-    constexpr int fieldGenerator = 3120;
-    constexpr unsigned emptyDetachment = 0x40U;
-    constexpr unsigned noWreck = 0x80000U;
     Session * session = &game.session;
     int & points = session->armies.at(target->side).points;
     points = std::max(0, points - target->unitType->price);
@@ -59,7 +55,7 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
     target->flags |= unit_flag::destroyed;
     target->detached = true;
 
-    if (target->unitType->key == fieldGenerator)
+    if (target->unitType->key == unit_key::dragster)
     {
         combatFieldLoss(*session, *target);
     }
@@ -81,16 +77,16 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
 
     if (empty)
     {
-        session->armies.at(target->side).detachmentFlags.at(target->detachment) |= emptyDetachment;
+        session->armies.at(target->side).detachmentFlags.at(target->detachment) |= detachment_flag::empty;
         checkPlayer(session, target->side);
     }
 
-    if (armed && ((target->unitType->flags & noWreck) == 0U))
+    if (armed && ((target->unitType->flags & unit_type_flag::noWreck) == 0U))
     {
         markWreck(&session->map, target->unitType, target->position, unitFrame(target));
     }
 
-    refreshRectangle(session, target->position, target->position);
+    refreshStructures(session, target->position, target->position);
 }
 
 int loseMember(Game & game, Unit * target, bool armed)
@@ -135,7 +131,7 @@ void combat_effects::beginCrash(Game & game, Unit & unit, Fallen & item)
     item.y -= unit.altitude - unit.flight_delta;
     item.shadowY = item.y + unit.altitude + 3;
     item.crashSteps = (unit.altitude / board::elevationStep) * static_cast<int>(unit.art->crash->aircraft.front().size());
-    item.shadowDepth = combat_rules::shadowDepth;
+    item.shadowDepth = shadowDepth;
     item.crashFrame = 0;
     item.falling_ms = 0;
     // air_pose commits the landing immediately. The sprite carries its own height.
@@ -198,7 +194,6 @@ void showCasualty(Game & game, Unit * target, int member)
     const int frame = unitFrame(target);
     constexpr unsigned coverBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    constexpr unsigned instantLossKind = 0x30U;
     const bool covered = member == 4 ? binary::masked(frame, coverBit) != 0 : target->child_cover;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
     item->frame = static_cast<int>(fallingPose | (covered ? coverBit : 0U) | direction);
@@ -211,13 +206,13 @@ void showCasualty(Game & game, Unit * target, int member)
 
     /* Record infantry immediately. Vehicles enter the persisted list only after their 500 ms
        pose ends. */
-    if (item->in_squad || ((target->unitType->flags & unit_type_flag::kindMask) == instantLossKind))
+    if (item->in_squad || ((target->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::mounted))
     {
         battle->loss_order.at(battle->recorded_count++) = battle->fallen_count - 1;
     }
     else
     {
-        item->falling_ms = combat_rules::casualtyDelayMs;
+        item->falling_ms = casualtyDelayMs;
     }
 
     if (!item->in_squad && (target->art->channels > 1))
@@ -344,7 +339,7 @@ void combat::impactLoss(Game & game, Unit * unit, const char * site)
     combat::casualty(game, unit, site);
 
     if ((battle->fallen_count > before) && ((unit->flags & (unit_flag::squad | unit_flag::aircraft)) == 0U) &&
-        ((unit->unitType->flags & unit_type_flag::kindMask) != combat_rules::infantryKind))
+        ((unit->unitType->flags & unit_type_flag::kindMask) != unit_type_flag::mounted))
     {
         battle->fallen.at(before).burst.cycles = combat_rules::smokeCycles;
         battle->burning++;

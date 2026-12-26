@@ -21,7 +21,6 @@ namespace
 constexpr int maxElevation = 7;
 constexpr unsigned fieldBit = 8U;
 constexpr unsigned secondaryMask = 31U;
-constexpr unsigned visibleBit = 128U;
 constexpr int maxWeight = std::numeric_limits<uint8_t>::max();
 
 struct Ray
@@ -222,12 +221,12 @@ void markVisible(const Map & map, uint8_t * seen, const Ray & ray, int weight)
     const int index = (ray.x * map.height) + ray.y + map_limits::rowBias;
     auto & value = sightPlane(map, seen).subspan(index).front();
 
-    if (binary::masked(value, visibleBit) == 0)
+    if (binary::masked(value, board::visibleTile) == 0)
     {
         // The original tests bit seven before truncation, even if the
         // sum also carries into the next byte.
         const unsigned sum = value + static_cast<unsigned>(weight);
-        value = static_cast<uint8_t>(((sum & visibleBit) != 0U) ? maxWeight : sum | visibleBit);
+        value = static_cast<uint8_t>(((sum & board::visibleTile) != 0U) ? maxWeight : sum | board::visibleTile);
     }
 }
 
@@ -325,7 +324,7 @@ int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * 
 {
     for (auto & cell : sightPlane(*map, seen))
     {
-        cell &= visibleBit - 1U;
+        cell &= board::visibleTile - 1U;
     }
 
     if ((radius < 0) || (radius > maxWeight) || (minimum < 0) || (minimum > maxWeight))

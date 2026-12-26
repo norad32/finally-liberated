@@ -4,13 +4,12 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 
-namespace combat_rules
+namespace
 {
 
 constexpr unsigned fieldBit = 8U;
-constexpr int fieldUnit = 3120;
 
-} // namespace combat_rules
+} // namespace
 
 /* Each Dragster covers the four cardinal neighbors and their eight neighbors. The centers
    can be outside the playable grid. */
@@ -20,14 +19,14 @@ void rebuildFields(Session * session)
 
     for (int i = 0; i < map->width * map->height; i++)
     {
-        map->cells.at(i).feature &= ~combat_rules::fieldBit;
+        map->cells.at(i).feature &= ~fieldBit;
     }
 
     for (int i = 0; i < session->count; i++)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((unit->unitType->key != combat_rules::fieldUnit) || ((unit->flags & unit_flag::destroyed) != 0U))
+        if ((unit->unitType->key != unit_key::dragster) || ((unit->flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
@@ -42,8 +41,7 @@ void rebuildFields(Session * session)
 
                 if (mapCell(map, position.x, position.y) != nullptr)
                 {
-                    map->cells.at((position.x * map->height) + position.y + map_limits::rowBias).feature |=
-                        combat_rules::fieldBit;
+                    map->cells.at((position.x * map->height) + position.y + map_limits::rowBias).feature |= fieldBit;
                 }
             }
         }
@@ -53,7 +51,7 @@ void rebuildFields(Session * session)
 bool combat::coveredByField(const Map * map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
-    return (cell != nullptr) && (binary::masked(cell->feature, combat_rules::fieldBit) != 0);
+    return (cell != nullptr) && (binary::masked(cell->feature, fieldBit) != 0);
 }
 
 int combat::fieldSource(const Session * session, Position position)
@@ -70,7 +68,7 @@ int combat::fieldSource(const Session * session, Position position)
             {
                 const Unit * unit = &session->units.at(i);
 
-                if (((unit->flags & unit_flag::destroyed) == 0U) && (unit->unitType->key == combat_rules::fieldUnit) &&
+                if (((unit->flags & unit_flag::destroyed) == 0U) && (unit->unitType->key == unit_key::dragster) &&
                     (unit->position.x == q.x) && (unit->position.y == q.y))
                 {
                     return i;

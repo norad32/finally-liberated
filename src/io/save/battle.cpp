@@ -5,6 +5,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
@@ -124,10 +125,9 @@ bool checkBattleFields(Session & session, const BattleHeader & header)
     // The saved flag describes the previous setup. Its last Dragster may have been destroyed.
     if (header.fields != static_cast<unsigned>(battle.fields))
     {
-        constexpr int fieldUnit = 3120;
         const auto fallen = std::span{battle.fallen}.first(battle.fallen_count);
 
-        if ((header.fields == 0U) || !std::ranges::contains(fallen, fieldUnit, &Fallen::key))
+        if ((header.fields == 0U) || !std::ranges::contains(fallen, unit_key::dragster, &Fallen::key))
         {
             return false;
         }

@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int rankBonus = 15;
@@ -17,12 +17,9 @@ constexpr int rangeScale = 5;
 constexpr int chargeRange = 7;
 constexpr int chargeChoices = 5;
 constexpr int chargeThreshold = 39;
-constexpr int specialEffect = 0x4000000c;
-constexpr unsigned effectFlag = 0x40000000U;
-constexpr int fallbackGun = 1011;
 constexpr int baseChance = 25;
 
-} // namespace combat_rules
+} // namespace
 
 int combat::separation(const Unit * attacker, const Unit * target)
 {
@@ -86,17 +83,15 @@ int hitChance(const Session * session, const Unit * attacker, const Unit * targe
         return 0;
     }
 
-    const int penalty = ((weapon->flags & 0x8000000U) != 0U) ? 0 : coverValue(cell) + (target->covered ? 20 : 0);
+    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(cell) + (target->covered ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
     int chance = (board::percent - penalty) * attacker->unitType->second.at(slot) / board::percent;
-    chance = (board::percent +
-              (combat_rules::rankBonus * (detachmentExperience(session, attacker->side, attacker->detachment) - 1))) *
+    chance = (board::percent + (rankBonus * (detachmentExperience(session, attacker->side, attacker->detachment) - 1))) *
              chance / board::percent;
 
     if (weapon->range != 0U)
     {
-        chance = ((combat_rules::rangeScale * weapon->range) - (2 * combat::separation(attacker, target))) * chance /
-                 (4 * weapon->range);
+        chance = ((rangeScale * weapon->range) - (2 * combat::separation(attacker, target))) * chance / (4 * weapon->range);
     }
 
     return chance;
@@ -124,7 +119,7 @@ int towerPreview(Game & game, const Unit * unit, Weapon * preview)
 
         const int distance = combat::separation(ally, unit);
 
-        if ((distance == 0) || (distance >= combat_rules::chargeRange))
+        if ((distance == 0) || (distance >= chargeRange))
         {
             continue;
         }
@@ -139,12 +134,11 @@ int towerPreview(Game & game, const Unit * unit, Weapon * preview)
         }
         else if ((ally->flags & unit_flag::titan) != 0U)
         {
-            charge += 1 + (battleDrawAt(&game.rng, "special_parameters:1") % combat_rules::chargeChoices);
+            charge += 1 + (battleDrawAt(&game.rng, "special_parameters:1") % chargeChoices);
         }
     }
 
-    if ((charge > combat_rules::chargeThreshold) &&
-        (battleDrawAt(&game.rng, "special_parameters:3") % combat_rules::chargeChoices == 0))
+    if ((charge > chargeThreshold) && (battleDrawAt(&game.rng, "special_parameters:3") % chargeChoices == 0))
     {
         return 0;
     }
@@ -174,15 +168,14 @@ int liftValue(const UnitType & unitType)
 {
     constexpr int thirdShare = 33;
     constexpr int halfShare = 50;
-    constexpr int heavyVehicle = 6;
     const int kind = unit_type_flag::kind(unitType.flags);
 
-    if (kind == combat_rules::titan)
+    if (kind == unit_kind::titan)
     {
         return 0;
     }
 
-    return unitType.price * ((kind == 4) || (kind == heavyVehicle) ? thirdShare : halfShare);
+    return unitType.price * ((kind == 4) || (kind == unit_kind::heavyVehicle) ? thirdShare : halfShare);
 }
 
 // The percentage of armour rolls that a weapon beats.
@@ -213,7 +206,7 @@ int targetValue(Game * game, const Unit * attacker, const Unit * target, int slo
         return 0;
     }
 
-    if ((weapon->flags & combat_rules::effectMask) == combat_rules::burstEffect)
+    if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::liftBeam)
     {
         return liftValue(*target->unitType);
     }
@@ -221,20 +214,20 @@ int targetValue(Game * game, const Unit * attacker, const Unit * target, int slo
     Weapon preview{};
     int chance{};
 
-    if ((weapon->flags & combat_rules::effectMask) == combat_rules::specialEffect)
+    if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::weirdboyTower)
     {
         preview = *weapon;
         chance = towerPreview(*game, attacker, &preview);
         weapon = &preview;
     }
-    else if (((weapon->flags & combat_rules::effectFlag) == 0U) && (weapon->key == combat_rules::fallbackGun))
+    else if (((weapon->flags & weapon_flag::effectClass) == 0U) && (weapon->key == weapon_key::bubbleChukka))
     {
         if ((target->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)
         {
             return 0;
         }
 
-        chance = combat_rules::baseChance;
+        chance = baseChance;
     }
     else
     {
@@ -275,13 +268,13 @@ bool inRange(const Session * session, const Unit * attacker, const Unit * target
 
     int d = combat::separation(attacker, target);
 
-    if ((target->unitType->flags & combat_rules::singleShot) != 0U)
+    if ((target->unitType->flags & unit_type_flag::strikeCraft) != 0U)
     {
         if (profile.anti_air)
         {
             d /= 2;
         }
-        else if (d > combat_rules::shortRange)
+        else if (d > combat_rules::strikeRange)
         {
             return false;
         }

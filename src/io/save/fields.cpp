@@ -19,9 +19,8 @@ namespace slot_rules
 
 constexpr int pulsePage = 988;
 constexpr int vortexPage = 984;
-constexpr int lastTerrain = 7;
+constexpr int lastTerrain = board::fieldTerrain;
 constexpr int maximumHeight = 15;
-constexpr int pulseWeapon = 1052;
 
 } // namespace slot_rules
 
@@ -116,9 +115,7 @@ bool restoreField(Map & map, Pulse & field)
 
     if (field.vortex)
     {
-        constexpr int vortexWeapon = 1069;
-
-        if ((static_cast<unsigned>(field.state) >= board::dieSides) || (field.weapon->key != vortexWeapon))
+        if ((static_cast<unsigned>(field.state) >= board::dieSides) || (field.weapon->key != weapon_key::vortexMissile))
         {
             return false;
         }
@@ -129,7 +126,7 @@ bool restoreField(Map & map, Pulse & field)
     }
 
     if ((static_cast<unsigned>(field.state) > 4) || (field.radius != 2) ||
-        (static_cast<unsigned>(field.direction) > slot_rules::lastHeading) || (field.weapon->key != slot_rules::pulseWeapon))
+        (static_cast<unsigned>(field.direction) > slot_rules::lastHeading) || (field.weapon->key != weapon_key::pulsaRokkit))
     {
         return false;
     }

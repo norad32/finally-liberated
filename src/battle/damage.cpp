@@ -15,7 +15,7 @@
 #include <span>
 #include <utility>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int lastRearHeading = 5;
@@ -25,13 +25,11 @@ constexpr int specialGun = 1026;
 constexpr int mountCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
 constexpr int channels = 8;
-constexpr unsigned damagedDrive = 0x4000U;
 constexpr int leakCycles = 100;
 constexpr int smokeSpread = 9;
 constexpr int smokeBias = 5;
-constexpr unsigned criticalTable = 0x100U;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -95,7 +93,7 @@ void varyOffset(Game & game, int heading, int & x, int & y)
         x = (n % x) * sign;
     }
 
-    if ((heading >= 3) && (heading <= combat_rules::lastRearHeading))
+    if ((heading >= 3) && (heading <= lastRearHeading))
     {
         y = -y;
     }
@@ -132,7 +130,7 @@ int rollArmour(Game & game, const Unit * attacker, const Unit * target, combat::
 
     point.x += offset.x;
     point.y += offset.y - z;
-    return (combat_rules::armourBase + (combat::roll(game, "roll_armor:2") % combat_rules::armourSpread)) *
+    return (armourBase + (combat::roll(game, "roll_armor:2") % armourSpread)) *
            combat::protection(target->unitType, row, heading) / board::percent;
 }
 
@@ -157,7 +155,7 @@ bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, 
     }
     else if (apply)
     {
-        if (weapon->key == combat_rules::specialGun)
+        if (weapon->key == specialGun)
         {
             unit->shields_down = unit->capacity;
         }
@@ -189,13 +187,13 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
         const Position end = target->position;
         const int dir = tileDirection(start.x, start.y, end.x, end.y, 0);
 
-        for (int i = 0; (i < combat_rules::mountCount) && combat::coveredByField(map, start); i++)
+        for (int i = 0; (i < mountCount) && combat::coveredByField(map, start); i++)
         {
             start = combat::adjacent(start, dir);
         }
 
         Point field{.x = end.x, .y = end.y};
-        const bool indirect = (weapon->flags & static_cast<unsigned>(combat_rules::indirectClass)) != 0U;
+        const bool indirect = (weapon->flags & weapon_flag::indirectClass) != 0U;
         const bool hit = indirect ? combat::coveredByField(map, end)
                                   : traceField(map, start.x, start.y, end.x, end.y, &field.x, &field.y, true);
 
@@ -208,8 +206,7 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
 
     const int armour = rollArmour(game, attacker, target, point);
 
-    if (((target->flags & combat_rules::shieldMask) == unit_flag::shielded) &&
-        combat_effects::shieldHit(&game, target, weapon, false))
+    if (((target->flags & shieldMask) == unit_flag::shielded) && combat_effects::shieldHit(&game, target, weapon, false))
     {
         return ImpactResult::Intercepted;
     }
@@ -243,7 +240,7 @@ void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsign
     const Weapon * gun = unitWeapon(&target, mount);
     unsigned mask = binary::bit(mount);
 
-    if ((gun != nullptr) && (gun->key == combat_rules::specialGun))
+    if ((gun != nullptr) && (gun->key == specialGun))
     {
         mask |= mask << 1U;
     }
@@ -257,7 +254,7 @@ void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsign
 
     target.marked_slots |= mask;
 
-    if (channel >= combat_rules::channels)
+    if (channel >= channels)
     {
         return;
     }
@@ -288,15 +285,15 @@ bool resolveCritical(Unit * target, Game & game)
         case 1:
             if (permanent)
             {
-                target->marked_slots |= combat_rules::driveDisabled;
+                target->marked_slots |= drive_flag::destroyed;
 
-                if ((mount != 0) && (channel < combat_rules::channels))
+                if ((mount != 0) && (channel < channels))
                 {
                     damageChannel(game, *target, channel);
                 }
             }
 
-            target->disabled_slots |= combat_rules::driveDisabled;
+            target->disabled_slots |= drive_flag::destroyed;
             break;
 
         case 2:
@@ -310,7 +307,7 @@ bool resolveCritical(Unit * target, Game & game)
                 return false;
             }
 
-            target->disabled_slots |= combat_rules::damagedDrive;
+            target->disabled_slots |= drive_flag::damaged;
             break;
 
         case 4:
@@ -351,17 +348,16 @@ bool combat::absorbDamage(Game & game, Unit * target, int damage)
         HullSmoke smoke = {
             .unitIndex = static_cast<int>(target - game.session.units.data()),
             .depth = static_cast<int>(offset >> binary::highByteShift),
-            .cycles = combat_rules::leakCycles,
+            .cycles = leakCycles,
         };
-        smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) +
-                   (drawAt(&game.rng, "critical_hit:1") % combat_rules::smokeSpread) - 4;
+        smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (drawAt(&game.rng, "critical_hit:1") % smokeSpread) - 4;
         /* The one-pixel offset forces a refresh of the first channel. */
-        smoke.dx = static_cast<int8_t>(offset >> binary::byteBits) +
-                   (drawAt(&game.rng, "critical_hit:2") % combat_rules::smokeSpread) - combat_rules::smokeBias;
+        smoke.dx =
+            static_cast<int8_t>(offset >> binary::byteBits) + (drawAt(&game.rng, "critical_hit:2") % smokeSpread) - smokeBias;
         battle->leaks.push_back(smoke);
     }
 
-    if (((target->unitType->flags & combat_rules::criticalTable) != 0U) &&
+    if (((target->unitType->flags & unit_type_flag::criticalTable) != 0U) &&
         ((combat::roll(game, "critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(target, game))
     {
         return false;

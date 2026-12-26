@@ -18,9 +18,7 @@ namespace save_io
 namespace
 {
 
-constexpr unsigned emptyDetachment = 0x40U;
-constexpr unsigned parkedDetachment = 0x200000U;
-constexpr unsigned detachmentState = parkedDetachment | slot_rules::spent;
+constexpr unsigned detachmentState = detachment_flag::parked | detachment_flag::spent;
 
 // The card determines the order, including types with no survivors.
 bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
@@ -69,7 +67,7 @@ bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentC
     }
 
     header.count += match.armies.at(context.side).vacancies.at(context.index);
-    return (header.count == 0) == ((header.flags & emptyDetachment) != 0U);
+    return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
 bool assignSlot(Session & session,
@@ -244,7 +242,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
 
     header.flags = dword(&reader);
 
-    if (((header.flags & ~detachmentState) != (header.count == 0 ? emptyDetachment : 0U)) ||
+    if (((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U)) ||
         std::cmp_not_equal(word(&reader), side))
     {
         return std::nullopt;
@@ -287,7 +285,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
     const bool strike = ((computer && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
                         ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
 
-    if ((((header.flags & parkedDetachment) != 0U) != strike) || !collectUnitTypes(header, *card) ||
+    if ((((header.flags & detachment_flag::parked) != 0U) != strike) || !collectUnitTypes(header, *card) ||
         (deploymentPoints(session, context, *card, computer, header) != baseline))
     {
         return std::nullopt;

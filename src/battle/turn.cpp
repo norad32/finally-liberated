@@ -22,14 +22,9 @@ constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
 constexpr int drawMessage = 10060;
 constexpr int victoryMessage = 10059;
-constexpr unsigned spent = 0x80U;
 constexpr int repairThreshold = 10;
-constexpr unsigned firstRepair = 0x8000U;
-constexpr unsigned secondRepair = 0x4000U;
-constexpr unsigned shieldState = 0x200400U;
-constexpr unsigned suppressed = 0x40U;
-constexpr unsigned retreating = 0x10U;
-constexpr unsigned retreatOrders = 0xc0080U;
+constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
+constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
 constexpr int effectOffsetMs = 751;
 constexpr int blockedPointer = 8;
 
@@ -65,7 +60,7 @@ void scoreObjectives(Session * session, std::array<int, 2> & scores)
                 continue;
             }
 
-            const int bucket = static_cast<int>(session->armies.at(unit->side).faction != 1700);
+            const int bucket = static_cast<int>(session->armies.at(unit->side).faction != faction_id::imperial);
 
             if (distance < nearest)
             {
@@ -172,7 +167,8 @@ bool survivors(Game * game)
             return true;
         }
 
-        const bool ok = message(resource(res.asFile(), "Strings"), 1013 + winner->faction - 1700, name.data(), sizeof name);
+        const bool ok =
+            message(resource(res.asFile(), "Strings"), 1013 + winner->faction - faction_id::imperial, name.data(), sizeof name);
         res = {};
 
         if (!ok)
@@ -196,7 +192,7 @@ bool hasOrders(const Session & session, int side)
         const Unit & unit = session.units.at(i);
 
         if ((unit.side == side) && !unit.detached && ((unit.flags & unit_flag::inactive) == 0U) &&
-            ((session.armies.at(side).detachmentFlags.at(unit.detachment) & turn_rules::spent) == 0U))
+            ((session.armies.at(side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) == 0U))
         {
             return true;
         }
@@ -222,7 +218,7 @@ void finishOrders(Session * session, int detachment)
     {
         if (((detachment < 0) || (detachment == i)) && (session->armies.at(session->turn).cards.at(i) != nullptr))
         {
-            session->armies.at(session->turn).detachmentFlags.at(i) |= turn_rules::spent;
+            session->armies.at(session->turn).detachmentFlags.at(i) |= detachment_flag::spent;
         }
     }
 
@@ -289,16 +285,15 @@ void combat_effects::repairExtended(Game * game, Unit * unit)
     /* The per-mount loop in the reference starts with a zero bit mask. */
     if (unit->marked_slots != unit->disabled_slots)
     {
-        if (((unit->disabled_slots & turn_rules::firstRepair) != 0U) &&
+        if (((unit->disabled_slots & drive_flag::destroyed) != 0U) &&
             ((battleDrawAt(&game->rng, "repair_extended:6") % 3) == 0))
         {
-            unit->disabled_slots &= ~turn_rules::firstRepair;
+            unit->disabled_slots &= ~drive_flag::destroyed;
         }
 
-        if (((unit->disabled_slots & turn_rules::secondRepair) != 0U) &&
-            ((battleDrawAt(&game->rng, "repair_extended:7") % 3) == 0))
+        if (((unit->disabled_slots & drive_flag::damaged) != 0U) && ((battleDrawAt(&game->rng, "repair_extended:7") % 3) == 0))
         {
-            unit->disabled_slots &= ~turn_rules::secondRepair;
+            unit->disabled_slots &= ~drive_flag::damaged;
         }
     }
 }
@@ -350,9 +345,9 @@ void prepareRound(Game * game)
 
             /* Finish detachments without an actionable unit before withdrawals grant temporary
                movement. */
-            session->armies.at(side).detachmentFlags.at(j) |= turn_rules::spent;
+            session->armies.at(side).detachmentFlags.at(j) |= detachment_flag::spent;
 
-            if ((session->armies.at(side).detachmentFlags.at(j) & turn_rules::suppressed) != 0U)
+            if ((session->armies.at(side).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
             {
                 session->armies.at(side).losses.at(j) = 0;
                 continue;
@@ -390,7 +385,7 @@ void applyLossPenalty(Session * session, Unit * f)
 
     if ((f->movement != 0) || (f->uses != 0))
     {
-        session->armies.at(f->side).detachmentFlags.at(f->detachment) &= ~turn_rules::spent;
+        session->armies.at(f->side).detachmentFlags.at(f->detachment) &= ~detachment_flag::spent;
     }
 }
 
@@ -428,7 +423,7 @@ bool refreshRound(Game * game)
             }
         }
 
-        if ((f->flags & turn_rules::retreating) != 0U)
+        if ((f->flags & unit_flag::retreating) != 0U)
         {
             f->uses = f->movement = f->snapFireShots = 0;
             f->flags |= turn_rules::retreatOrders;

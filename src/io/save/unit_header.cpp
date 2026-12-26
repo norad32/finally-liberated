@@ -23,7 +23,7 @@ static_assert(game_limits::routeSegments == slot_rules::routeRuns);
 
 bool restoreReplacement(const Catalog & catalog, Unit & unit, uint32_t key)
 {
-    if (unit.unitType->key != slot_rules::variableMount)
+    if (unit.unitType->key != unit_key::deathstrike)
     {
         return key == 0U;
     }
@@ -33,8 +33,7 @@ bool restoreReplacement(const Catalog & catalog, Unit & unit, uint32_t key)
 
 bool validLocation(const Session & session, const Unit & unit, int unitSlot, bool parked)
 {
-    constexpr unsigned parkedMask = 0x202000U;
-    constexpr unsigned variableSpeed = 0x1000U;
+    constexpr unsigned parkedMask = unit_flag::destroyed | unit_flag::inTransit;
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(&session)->enemy.strips.at(unit.detachment);
     const bool unused = (unit.side != session.owner) && (session.force_count != 0) && (session.round == 1) && (unitSlot > 0) &&
@@ -48,7 +47,7 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
         return false;
     }
 
-    const int movementLimit = (type.speed * 2) + (((type.flags & variableSpeed) != 0U) ? board::dieSides : 0);
+    const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
 
     return (mapCell(&session.map, goal.x, goal.y) != nullptr) && (mapCell(&session.map, position.x, position.y) != nullptr) &&
            ((unit.flags & parkedMask) == (parked ? unit_flag::destroyed : 0U)) && (unit.movement <= movementLimit);
@@ -56,7 +55,6 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
 
 bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & header, int mode)
 {
-    constexpr unsigned acted = 0x800000U;
     const int heading = board::heading(unit.position.facing);
 
     if ((unit.route.count != 0) && !hasRetainedLeg(match, unit))
@@ -86,7 +84,7 @@ bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & 
     // A vehicle can finish its last run in advancing mode with an idle pose.
     const bool arrived = (match.force_count != 0) && (unit.route.goal.x == unit.position.x) &&
                          (unit.route.goal.y == unit.position.y) && (header.frame == heading);
-    return (mode == board::advancing) && !squad && (((unit.flags & acted) != 0U) || arrived || header.turning);
+    return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || header.turning);
 }
 
 } // namespace
@@ -95,7 +93,7 @@ bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & 
 // reload but keeps the run until another order replaces it.
 bool hasRetainedLeg(const MatchState & match, const Unit & unit)
 {
-    constexpr unsigned invalidRouteFlags = 0x303200U;
+    constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::aircraft | unit_flag::squad;
     const Route & route = unit.route;
 
     if ((match.force_count == 0) || (match.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))

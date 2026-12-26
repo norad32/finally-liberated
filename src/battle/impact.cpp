@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <utility>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int barragePauseMs = 10000;
@@ -32,7 +32,7 @@ constexpr int impactTries = 7;
 constexpr int penetrationFactor = 15;
 constexpr int penetrationScale = 10;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -51,8 +51,8 @@ void startDrop(const Session & session, Projectile & shot, Unit & unit, bool squ
         shot.dx = shot.dy = 1;
     }
 
-    shot.height = squad ? 0 : combat_rules::impactHeight;
-    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / combat_rules::pushStep;
+    shot.height = squad ? 0 : impactHeight;
+    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / pushStep;
     shot.dropping = true;
 
     if (!squad)
@@ -149,7 +149,7 @@ const Unit * strikeBystander(Game & game, Projectile & shot, combat::Point tile)
 
         shot.target = i;
         shot.hits = static_cast<int>(combat::impact(game, nullptr, unit, shot.weapon, tile));
-        shot.height = combat_rules::redirectHeight;
+        shot.height = redirectHeight;
         return unit;
     }
 
@@ -169,7 +169,7 @@ Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
 
     if ((range >= 0) && (shot.area != 0))
     {
-        int steps = 1 + (combat::roll(game, "deflect_projectile:2") % combat_rules::redirectSpread);
+        int steps = 1 + (combat::roll(game, "deflect_projectile:2") % redirectSpread);
 
         while ((steps--) != 0)
         {
@@ -180,8 +180,8 @@ Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
     {
         combat::Point field;
 
-        for (int i = 0; (i < combat_rules::impactTries) &&
-                        traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &field.x, &field.y, true);
+        for (int i = 0;
+             (i < impactTries) && traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &field.x, &field.y, true);
              i++)
         {
             leg.from = leg.to;
@@ -243,7 +243,7 @@ void releaseMiss(Battle & battle, Projectile & shot)
     battle.delay = 0;
     battle.reacting = false;
 
-    if (battle.trail_count < combat_rules::trailLimit)
+    if (std::cmp_less(battle.trail_count, battle.trails.size()))
     {
         battle.trails.at(battle.trail_count++) = shot;
     }
@@ -266,7 +266,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
     shot.x = from.x;
     shot.y = from.y;
     shot.height = shot.frame = 0;
-    shot.delay = combat_rules::redirectDelayMs;
+    shot.delay = redirectDelayMs;
     shot.redirected = false;
 
     Leg leg = traceLeg(game, shot, direction, range);
@@ -349,8 +349,8 @@ bool barrageImpact(Game & game, Projectile & shot)
     auto & battle = *game.session.battle;
     const auto & map = game.session.map;
     battle.pending = shot.payload != 0 ? field_action::barrage : field_action::pause;
-    battle.delay = shot.payload != 0 ? 0 : combat_rules::barragePauseMs;
-    shot.area = combat_rules::barrageShots;
+    battle.delay = shot.payload != 0 ? 0 : barragePauseMs;
+    shot.area = barrageShots;
     combat::areaHit(game, &shot);
 
     if (shot.payload == 0)
@@ -395,7 +395,7 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
     {
         battle_sound::hitArmour(game);
 
-        if (combat_rules::penetrationFactor * shot.weapon->penetration / combat_rules::penetrationScale >
+        if (penetrationFactor * shot.weapon->penetration / penetrationScale >
             combat::averageArmour(&session.units.at(shot.source), target))
         {
             int16_t & loss = session.armies.at(target->side).losses.at(target->detachment);

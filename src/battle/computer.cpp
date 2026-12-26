@@ -11,17 +11,15 @@
 namespace computer_rules
 {
 
-constexpr unsigned parked = 0x400000U;
 constexpr int distancePenalty = 10;
 constexpr int defaultScore = 10;
 constexpr int maximumRating = 100;
 constexpr int retryLimit = 150;
-constexpr unsigned spent = 128U;
 constexpr int positionTrials = 152;
 constexpr int edgeTrials = 36;
 constexpr int blockedCost = 254;
 constexpr int initialDistance = 99;
-constexpr unsigned outOfAction = unit_flag::inactive | 0x10U;
+constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
 constexpr int neighborRadius = 8;
 constexpr int positionWeight = 50;
 constexpr int nearbyBonus = 7;
@@ -29,7 +27,6 @@ constexpr int objectiveRadius = 5;
 constexpr int outerRadius = 15;
 constexpr unsigned influenceMask = 127U;
 constexpr int inwardWeight = 8;
-constexpr int openTerrain = 6;
 constexpr int terrainBonus = 25;
 constexpr int terrainMargin = 314;
 constexpr int rejectedScore = 999;
@@ -38,7 +35,7 @@ constexpr int visibilityMargin = 150;
 constexpr unsigned visibilityShift = 7U;
 constexpr int initialScore = 9999;
 constexpr int approachWeight = 25;
-constexpr unsigned skipDetachment = 0xc0U;
+constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::spent;
 
 } // namespace computer_rules
 
@@ -54,7 +51,7 @@ constexpr int reposition = closeCombatOrder + 1;
 constexpr int wait = reposition + 1;
 constexpr int fireOrder = wait + 1;
 constexpr int noScore = -1000000;
-constexpr unsigned held = 0x80000;
+constexpr unsigned held = unit_flag::cargo; // The unit gets no more orders this turn.
 
 } // namespace computer_order
 
@@ -108,12 +105,12 @@ void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first
 {
     if (first)
     {
-        if ((attacker->flags & computer_rules::parked) == 0U)
+        if ((attacker->flags & unit_flag::strikeCraft) == 0U)
         {
             closeRating(session, attacker, i, c);
         }
 
-        if (((points != 0) || ((attacker->flags & computer_rules::parked) == 0U)) &&
+        if (((points != 0) || ((attacker->flags & unit_flag::strikeCraft) == 0U)) &&
             (points - (computer_rules::distancePenalty * d) > c->move))
         {
             c->move = points - (computer_rules::distancePenalty * d);
@@ -136,7 +133,8 @@ int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, 
 {
     Session * session = &game->session;
     const bool first = c->move == computer_order::noScore;
-    const bool indirect = ((weapon->flags & 0xe0000000U) == 0x20000000) || ((weapon->flags & 0x80U) != 0U);
+    const bool indirect = ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
+                          ((weapon->flags & weapon_flag::indirect) != 0U);
     int best = -1;
     int value = static_cast<int>(!first);
     int range = weapon->range;
@@ -379,7 +377,7 @@ Unit * launchAircraft(Game * game)
 
         if ((unit->side != session->turn) || unit->detached || ((unit->unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
             ((unit->flags & unit_flag::destroyed) == 0U) || ((unit->flags & computer_order::held) != 0U) || (unit->uses == 0) ||
-            ((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & computer_rules::spent) != 0U))
+            ((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U))
         {
             continue;
         }
@@ -479,7 +477,7 @@ void objectiveGoal(Session * session, Unit * unit)
             .y = static_cast<int32_t>(region->objectives.at(i).at(1)),
             .facing = 0,
         };
-        const bool friendly = session->objective_owner.at(i) == session->armies.at(unit->side).faction - 1700;
+        const bool friendly = session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial;
 
         if ((contested || friendly) && (distance(unit->position, goal) >= best))
         {
@@ -590,7 +588,7 @@ int scoreTile(const Session * session, const Unit * unit, Position position, int
 
     const int terrain = board::terrainKind(map->cells.at(idx).terrain);
 
-    if ((terrain == 1) || (terrain == 3) || (terrain == computer_rules::openTerrain))
+    if ((terrain == 1) || (terrain == 3) || (terrain == board::openTerrain))
     {
         score += computer_rules::terrainBonus;
     }
@@ -895,7 +893,7 @@ void computerOrder(Game * game)
 
     if ((total <= 0) && !committed)
     {
-        session->armies.at(session->turn).detachmentFlags.at(detachment) |= computer_rules::spent;
+        session->armies.at(session->turn).detachmentFlags.at(detachment) |= detachment_flag::spent;
         return;
     }
 

@@ -14,7 +14,6 @@ constexpr int transferStep = 5;
 constexpr int approachDivisor = 6;
 constexpr int approachSteps = approachDivisor - 1;
 constexpr int percentScale = 100;
-constexpr unsigned visibilityMask = 15U;
 constexpr unsigned useMask = 15U;
 namespace transport_error
 {
@@ -272,7 +271,7 @@ int embark(Session * session, Unit * unit, Unit * transport)
 
     unit->movement--;
     transfer(session, unit, transport, tileDirection(position.x, position.y, c.x, c.y, 0));
-    refreshRectangle(session, c, c);
+    refreshStructures(session, c, c);
     return 0;
 }
 
@@ -303,7 +302,7 @@ bool disembark(Session * session, const Unit * transport)
     unit->route.goal = unit->position;
     unit->transportId.reset();
     unit->passengerOrder = 0;
-    unit->flags = (unit->flags & ~(unit_flag::cargo | unit_flag::embarked | visibilityMask)) | binary::bit(unit->side);
+    unit->flags = (unit->flags & ~(unit_flag::cargo | unit_flag::embarked | unit_flag::seenMask)) | binary::bit(unit->side);
     unit->reserved = unit->stripped = false;
 
     if (!session->battle)
@@ -313,7 +312,7 @@ bool disembark(Session * session, const Unit * transport)
     }
 
     scanVisibility(session, unit);
-    refreshRectangle(session, unit->position, unit->position);
+    refreshStructures(session, unit->position, unit->position);
     transfer(session, unit, transport, rear);
     const int percent =
         (unit->transportMovementBudget != 0) ? percentScale * transport->movement / unit->transportMovementBudget : 0;

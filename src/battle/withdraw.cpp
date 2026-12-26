@@ -10,16 +10,14 @@ namespace withdraw_rules
 {
 
 constexpr int exitHeight = 15;
-constexpr int exitTerrain = 5;
 constexpr int boundary = 68;
 constexpr int northLimit = 5;
 constexpr int lastRow = 73;
 constexpr int attempts = 6;
 constexpr int interiorLimit = 67;
 constexpr int firstInteriorRow = 7;
-constexpr unsigned withdrawalMask = 0x300090U;
-constexpr int retreating = 0x90;
-constexpr unsigned withdrawOrder = 0x80U;
+constexpr unsigned retreating = unit_flag::retreating | unit_flag::withdrawing;
+constexpr unsigned withdrawalMask = unit_flag::inactive | retreating;
 
 } // namespace withdraw_rules
 
@@ -29,7 +27,7 @@ namespace
 bool exitTile(const Cell * cell)
 {
     return (cell != nullptr) && ((cell->feature >> 4U) == withdraw_rules::exitHeight) &&
-           (board::terrainKind(cell->terrain) == withdraw_rules::exitTerrain);
+           (board::terrainKind(cell->terrain) == board::blockedTerrain);
 }
 
 } // namespace
@@ -53,7 +51,7 @@ Position boundaryCell(const Session * session, Position goal)
         while (const Cell * cell = mapCell(&session->map, goal.x, goal.y))
         {
             if (exitTile(cell) ||
-                ((goal.y >= withdraw_rules::lastRow) && (board::terrainKind(cell->terrain) == withdraw_rules::exitTerrain)))
+                ((goal.y >= withdraw_rules::lastRow) && (board::terrainKind(cell->terrain) == board::blockedTerrain)))
             {
                 break;
             }
@@ -219,7 +217,7 @@ void withdrawUnits(Game * game)
             continue;
         }
 
-        f->flags &= ~withdraw_rules::withdrawOrder;
+        f->flags &= ~unit_flag::withdrawing;
         f->movement = 2 * f->unitType->speed;
         session->selected = i;
         battle->no_selection = false;

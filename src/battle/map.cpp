@@ -21,19 +21,17 @@ constexpr int tileBytes = 2051;
 constexpr unsigned redGreen = 0x7fe0U;
 constexpr unsigned blue = 31U;
 constexpr int areaBytes = 35;
-constexpr int lastTerrain = 7;
+constexpr int lastTerrain = board::fieldTerrain;
 constexpr int keyBytes = 13;
 constexpr int tagBytes = 40;
 constexpr unsigned crossing = 8U;
 constexpr unsigned featureMask = 15U;
 constexpr unsigned crossingMask = 0xfffU;
-constexpr int blockedTerrain = 5;
-constexpr int openTerrain = 6;
 constexpr int holeSuffixBytes = 5;
 constexpr int craterStage = 6;
 constexpr int excludedKind = 8;
 constexpr int bottomMargin = 9;
-constexpr unsigned edgeTerrain = 5U;
+constexpr unsigned edgeTerrain = board::blockedTerrain;
 constexpr int mapExtent = 128;
 constexpr unsigned headerBytes = 176U;
 constexpr int tilePathBytes = 20;
@@ -251,9 +249,8 @@ void apply(Map * map, Structure * structure, FootprintMode mode)
 
         constexpr unsigned crossingFlag = 0x8000U;
         cell->crossings = static_cast<uint16_t>(static_cast<unsigned>(crossings) | crossingFlag);
-        cell->terrain =
-            (cell->terrain & ~board::terrainMask) |
-            ((binary::masked(crossings, map_rules::crossingMask) != 0) ? structure->cost : map_rules::blockedTerrain);
+        cell->terrain = (cell->terrain & ~board::terrainMask) |
+                        ((binary::masked(crossings, map_rules::crossingMask) != 0) ? structure->cost : board::blockedTerrain);
     }
 }
 
@@ -271,7 +268,7 @@ bool coverAllowed(const Map * map, int x, int y)
 {
     const Cell * cell = mapCell(map, x, y);
     return !map->city && (cell != nullptr) && (board::terrainKind(cell->terrain) != 2) &&
-           (board::terrainKind(cell->terrain) != map_rules::openTerrain);
+           (board::terrainKind(cell->terrain) != board::openTerrain);
 }
 
 /* The most recently installed footprint wins an overlap. */

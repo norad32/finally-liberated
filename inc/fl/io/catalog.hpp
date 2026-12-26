@@ -11,17 +11,86 @@ namespace unit_type_flag
 
 inline constexpr uint32_t kindMask = 0xf0U;
 inline constexpr uint32_t infantry = 0x10U;
+inline constexpr uint32_t mounted = 0x30U;
+inline constexpr uint32_t launcher = 0x50U;
 inline constexpr uint32_t aircraft = 0x90U;
+inline constexpr uint32_t criticalTable = 0x100U;
 inline constexpr uint32_t configurable = 0x200U;
 inline constexpr uint32_t wide = 0x800U;
+inline constexpr uint32_t variableSpeed = 0x1000U;
 inline constexpr uint32_t transport = 0x2000U;
 inline constexpr uint32_t strikeCraft = 0x4000U;
+inline constexpr uint32_t armoured = 0x8000U;
+inline constexpr uint32_t closeCombatTrait = 0x10000U;
+inline constexpr uint32_t moraleTrait = 0x20000U;
+inline constexpr uint32_t noWreck = 0x80000U;
+inline constexpr uint32_t moraleSupport = 0x20000000U;
+inline constexpr uint32_t lowCost = 0x40000000U;
 [[nodiscard]] constexpr int kind(uint32_t flags) noexcept
 {
     return static_cast<int>((flags & kindMask) >> 4U);
 }
 
 } // namespace unit_type_flag
+
+// The kinds returned by unit_type_flag::kind().
+namespace unit_kind
+{
+
+inline constexpr int launcher = 5;
+inline constexpr int heavyVehicle = 6;
+inline constexpr int titan = 7;
+inline constexpr int aircraft = 9;
+
+} // namespace unit_kind
+
+namespace weapon_flag
+{
+
+inline constexpr uint32_t antiAir = 0x10U;
+inline constexpr uint32_t minimumRange = 0x20U;
+inline constexpr uint32_t groupFire = 0x40U;
+inline constexpr uint32_t indirect = 0x80U;
+inline constexpr uint32_t closeCombat = 0x100U;
+inline constexpr uint32_t ignoresCover = 0x8000000U;
+
+inline constexpr uint32_t classMask = 0xe0000000U;
+inline constexpr uint32_t indirectClass = 0x20000000U;
+inline constexpr uint32_t effectClass = 0x40000000U;
+inline constexpr uint32_t specialClass = 0x80000000U;
+
+// The low four bits select a weapon within its class.
+inline constexpr uint32_t effectMask = effectClass | 0xfU;
+inline constexpr uint32_t liftBeam = effectClass | 0xbU;
+inline constexpr uint32_t weirdboyTower = effectClass | 0xcU;
+inline constexpr uint32_t kustomBurst = effectClass | 0xdU;
+inline constexpr uint32_t specialMask = specialClass | 0xfU;
+inline constexpr uint32_t pulse = specialClass;
+inline constexpr uint32_t barrage = specialClass | 1U;
+inline constexpr uint32_t warp = specialClass | 2U;
+inline constexpr uint32_t vortex = specialClass | 4U;
+
+} // namespace weapon_flag
+
+// Units and weapons with rules of their own.
+namespace unit_key
+{
+
+inline constexpr int deathstrike = 1106;
+inline constexpr int warhound = 1500;
+inline constexpr int warlord = 1504;
+inline constexpr int dragster = 3120;
+
+} // namespace unit_key
+
+namespace weapon_key
+{
+
+inline constexpr int bubbleChukka = 1011;
+inline constexpr int pulsaRokkit = 1052;
+inline constexpr int vortexMissile = 1069;
+
+} // namespace weapon_key
 
 // Four packed nibbles store independent use and Snap Fire counters.
 namespace weapon_bank

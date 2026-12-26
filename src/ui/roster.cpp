@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -140,7 +141,7 @@ bool loadRoster(Game * game)
     auto * quick = game->quick.get();
     Roster * roster = &quick->roster;
     const char * root = game->root;
-    const bool ork = game->session.side == 1701;
+    const bool ork = game->session.side == faction_id::ork;
     Rect area{};
     roster->strings = resource(quick->resources.asFile(), "DetchStr");
     roster->cards.allocate(game->catalog.detachmentCardCount);
@@ -689,7 +690,7 @@ void drawRoster(Game * game)
     Roster * roster = &quick->roster;
     const Company * company = &quick->companies.at(quick->slot);
     Surface * surface = &game->surface;
-    const bool ork = game->session.side == 1701;
+    const bool ork = game->session.side == faction_id::ork;
     blit(surface, &roster->background, 0, 0, 0, false);
     blit(surface, &roster->banner, 0, roster_layout::cardLeft, roster_layout::bannerY, true);
     std::array<char, roster_layout::captionBytes> text{};

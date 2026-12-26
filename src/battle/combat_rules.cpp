@@ -10,19 +10,16 @@
 #include <cstdint>
 #include <utility>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int maximumPenalty = 50;
-constexpr unsigned weaponTrait = 0x100U;
 constexpr unsigned traitShift = 9U;
 constexpr unsigned traitMask = 7U;
-constexpr unsigned armoured = 0x8000U;
-constexpr unsigned closeCombatTrait = 0x10000U;
 constexpr int invalidScore = 1000;
 constexpr int weightLimit = 10;
 
-} // namespace combat_rules
+} // namespace
 
 /* Losses include the low update bit, even in the percentage calculation. */
 int16_t chargeLoss(int16_t losses, const Unit * unit, int mode)
@@ -62,7 +59,7 @@ int lossPenalty(int percent)
         return 0;
     }
 
-    return percent >= board::percent ? combat_rules::maximumPenalty : (percent - combat_rules::lossThreshold) * 2 / 3;
+    return percent >= board::percent ? maximumPenalty : (percent - combat_rules::lossThreshold) * 2 / 3;
 }
 
 CloseCombatScore closeCombatRating(const Unit * unit)
@@ -90,20 +87,20 @@ CloseCombatScore closeCombatRating(const Unit * unit)
             continue;
         }
 
-        if ((weapon->flags & combat_rules::weaponTrait) != 0U)
+        if ((weapon->flags & weapon_flag::closeCombat) != 0U)
         {
             a.score++;
         }
 
-        a.traits |= (weapon->flags >> combat_rules::traitShift) & combat_rules::traitMask;
+        a.traits |= (weapon->flags >> traitShift) & traitMask;
     }
 
-    if ((unitType->flags & combat_rules::armoured) != 0U)
+    if ((unitType->flags & unit_type_flag::armoured) != 0U)
     {
         a.traits |= 1U;
     }
 
-    if ((unitType->flags & combat_rules::closeCombatTrait) != 0U)
+    if ((unitType->flags & unit_type_flag::closeCombatTrait) != 0U)
     {
         a.traits |= combat_rules::specialTrait;
     }
@@ -153,7 +150,7 @@ int closeCombatValue(const Unit * left, const Unit * right)
 
     if (((right->flags & unit_flag::aircraft) != 0U) && (right->altitude > board::elevationStep))
     {
-        return -combat_rules::invalidScore;
+        return -invalidScore;
     }
 
     std::array<CloseCombatScore, 2> pair{};
@@ -165,12 +162,12 @@ int closeCombatValue(const Unit * left, const Unit * right)
         return 0;
     }
 
-    if (weight > combat_rules::weightLimit)
+    if (weight > weightLimit)
     {
         return board::percent * right->unitType->price;
     }
 
-    return (right->unitType->price * gain.at(weight)) - (left->unitType->price * gain.at(combat_rules::weightLimit - weight));
+    return (right->unitType->price * gain.at(weight)) - (left->unitType->price * gain.at(weightLimit - weight));
 }
 
 int coverValue(const Cell * cell)
@@ -182,10 +179,8 @@ int coverValue(const Cell * cell)
 
 bool weaponReaches(const Weapon * weapon, int distance)
 {
-    constexpr unsigned limitedRange = 0x20U;
-    constexpr int fixedRangeWeapon = 1052;
     constexpr int fixedMinimum = 12;
-    const int nearLimit = weapon->key == fixedRangeWeapon ? fixedMinimum : weapon->range / 4;
-    const int minimum = (weapon->flags & limitedRange) == 0U ? 0 : nearLimit;
+    const int nearLimit = weapon->key == weapon_key::pulsaRokkit ? fixedMinimum : weapon->range / 4;
+    const int minimum = (weapon->flags & weapon_flag::minimumRange) == 0U ? 0 : nearLimit;
     return (distance >= minimum) && std::cmp_less_equal(distance, weapon->range);
 }

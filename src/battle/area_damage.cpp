@@ -14,23 +14,19 @@
 #include <cstring>
 #include <utility>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int cellBytes = 6;
 constexpr int collapsePage = 999;
-constexpr int collapseStages = 7;
-constexpr int blockedTerrain = 5;
-constexpr int openTerrain = 6;
 constexpr unsigned sideMask = 0xf000000U;
 constexpr int holeSuffixBytes = 5;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int outerRoll = 5;
-constexpr int blastLimit = 6;
 constexpr int areaScale = 10;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -77,7 +73,7 @@ void placeClouds(const Session & session, const Structure & structure)
     while (cells.left != 0U)
     {
         const int x = structure.x + static_cast<int16_t>(word(&cells));
-        take(&cells, combat_rules::cellBytes);
+        take(&cells, cellBytes);
         left = std::min(x, left);
         right = std::max(x, right);
     }
@@ -119,12 +115,12 @@ void placeClouds(const Session & session, const Structure & structure)
 
 void crushOccupants(Game & game, const Structure * structure)
 {
-    if ((structure->collapse_set == combat_rules::collapsePage) && (structure->collapse_action < combat_rules::collapseStages))
+    if ((structure->collapse_set == collapsePage) && (structure->collapse_action < game_limits::collapseStages))
     {
         placeClouds(game.session, *structure);
     }
 
-    if ((structure->cost != combat_rules::blockedTerrain) && (structure->cost != combat_rules::openTerrain))
+    if ((structure->cost != board::blockedTerrain) && (structure->cost != board::openTerrain))
     {
         return;
     }
@@ -144,7 +140,7 @@ void crushOccupants(Game & game, const Structure * structure)
         {
             Unit * unit = &session.units.at(i);
 
-            if ((occupancyAt(unit, x, y, false, session.owner) & combat_rules::sideMask) == 0U)
+            if ((occupancyAt(unit, x, y, false, session.owner) & sideMask) == 0U)
             {
                 continue;
             }
@@ -197,7 +193,7 @@ void damageRing(Game & game, int x, int y, int power, bool center)
 
     Structure * structure = findStructure(map, x, y);
 
-    if ((structure == nullptr) || (memcmp(&structure->name.at(1), "_HOLE", combat_rules::holeSuffixBytes) == 0))
+    if ((structure == nullptr) || (memcmp(&structure->name.at(1), "_HOLE", holeSuffixBytes) == 0))
     {
         if (center && ((structure != nullptr) ||
                        ((board::terrainKind(cell->terrain) == 0) && ((combat::roll(game, "update_crater:1") % 4) == 0))))
@@ -224,14 +220,13 @@ void damageRing(Game & game, int x, int y, int power, bool center)
     }
 
     int score = combat::roll(game, "damage_ring:1") % board::dieSides;
-    score +=
-        (combat::roll(game, "damage_ring:2") % board::dieSides) + structure->resistance - (power / combat_rules::powerScale);
+    score += (combat::roll(game, "damage_ring:2") % board::dieSides) + structure->resistance - (power / powerScale);
 
     if (score < 2)
     {
         combat::collapse(game, structure);
     }
-    else if ((score < combat_rules::damageThreshold) && (structure->resistance != 0U))
+    else if ((score < damageThreshold) && (structure->resistance != 0U))
     {
         structure->resistance--;
     }
@@ -261,7 +256,7 @@ void blastUnit(Game & game, Unit * unit, const Projectile & shot)
     int members = ((unit->flags & unit_flag::squad) != 0U) ? combat_rules::survivors(unit) : 1;
     combat::Point point;
 
-    while ((combat::roll(game, "area_hit:2") % board::percent <= shot.area * combat_rules::areaScale) && (members-- > 0))
+    while ((combat::roll(game, "area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
     {
         const auto result = combat::impact(game, nullptr, unit, shot.weapon, point);
 
@@ -289,7 +284,7 @@ void combat::areaHit(Game & game, const Projectile * projectile)
     Battle & battle = *session.battle;
     const Position center = projectile->cell;
 
-    if (battle.blast_count < combat_rules::blastLimit)
+    if (std::cmp_less(battle.blast_count, battle.blasts.size()))
     {
         const Point point = combat::tilePoint(session.map, center);
         battle.blasts.at(battle.blast_count++) = Blast{.x = point.x, .y = point.y};
@@ -376,7 +371,7 @@ void landPush(Game * game, Unit * unit, const Push * push)
 
     if (outer)
     {
-        rolls = static_cast<int>(push->hit % combat_rules::outerRoll > 1);
+        rolls = static_cast<int>(push->hit % outerRoll > 1);
     }
 
     if ((unit->flags & unit_flag::squad) != 0U)

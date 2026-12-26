@@ -45,7 +45,6 @@ constexpr int markerDelayMs = 300;
 constexpr int lastDriveFrame = 7;
 constexpr unsigned closeCombatBit = 0x100U;
 constexpr int mapCells = 70;
-constexpr unsigned suppressMarker = 0x2000U;
 constexpr int markerLift = 10;
 constexpr int overlayDepth = 6;
 
@@ -1611,7 +1610,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     }
     else if ((battle != nullptr) && (!automatic || (isHotseat(*session) && (n == 1))) &&
              ((unit->pose_delay.at(k) > 0) || ((n > 1) && unit->recoil_pending)) && !unit->arrived &&
-             ((unit->flags & sprite_art::suppressMarker) == 0U))
+             ((unit->flags & unit_flag::inTransit) == 0U))
     {
         pose = &art->idle.at(art->start.at(dir) + unit->pose_frame.at(k));
     }
@@ -1795,7 +1794,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
         return;
     }
 
-    const bool hidden = ((unit->flags & 0x300000U) != 0U) ||
+    const bool hidden = ((unit->flags & unit_flag::inactive) != 0U) ||
                         ((unit->side != session->owner) && ((unit->flags & binary::bit(session->owner)) == 0U));
     Position position = unit->position;
     const Projectile * lift = nullptr;
@@ -1821,7 +1820,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     /* The attached field is visible even when the emitter itself is concealed. Destruction
        unlinks it. */
-    if ((battle != nullptr) && (unit->unitType->key == sprite_art::fieldUnit) && (battle->field_delay != 0) &&
+    if ((battle != nullptr) && (unit->unitType->key == unit_key::dragster) && (battle->field_delay != 0) &&
         ((unit->flags & unit_flag::inactive) == 0U))
     {
         Pose field = battle->field.at(battle->field_frame);
@@ -1833,7 +1832,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     }
 
     const bool marked =
-        ((unit->flags & 0x300000U) == 0U) && session->painted && (i == session->selected) &&
+        ((unit->flags & unit_flag::inactive) == 0U) && session->painted && (i == session->selected) &&
         ((battle == nullptr) || ((session->turn == session->owner) && !battle->no_selection &&
                                  ((battle->pending != field_action::moving) || battle->turn_pending || unit->route.inPlace) &&
                                  (battle->pending != field_action::handover) && (battle->pending != field_action::withdraw) &&

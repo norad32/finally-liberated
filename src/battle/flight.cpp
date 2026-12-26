@@ -141,8 +141,8 @@ void flight::stepProjectile(Battle * battle, Projectile * projectile, int elapse
     }
 
     const int length = battle->missile_length.at(projectile->sheet).at(projectile->angle);
-    const bool trailDisabled =
-        (projectile->missile != Missile::None) || ((projectile->weapon->flags & 0x4000000fU) == 0x4000000b);
+    const bool trailDisabled = (projectile->missile != Missile::None) ||
+                               ((projectile->weapon->flags & weapon_flag::effectMask) == weapon_flag::liftBeam);
     const int trail = trailDisabled ? -1 : missileSheet(battle, projectile->weapon->secondary);
 
     /* A new sprite appears at the preceding position and advances on the following animation

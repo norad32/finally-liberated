@@ -678,7 +678,6 @@ namespace
 
 [[nodiscard]] Variants titanLoss(int key)
 {
-    constexpr int warlord = 1'504;
     constexpr int greatGargant = 3'502;
     constexpr int warhound = 1'500;
     constexpr int mekboyGargant = 3'506;
@@ -689,7 +688,7 @@ namespace
 
     switch (key)
     {
-        case warlord:
+        case unit_key::warlord:
             return warlordLoss;
 
         case greatGargant:

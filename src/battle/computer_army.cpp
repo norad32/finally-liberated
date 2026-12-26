@@ -1,5 +1,6 @@
 #include "fl/battle/computer_army.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -124,8 +125,6 @@ Regiment computerArmy(const Catalog & catalog, const Regiment & region, int fact
 
 void armComputerUnit(const Catalog & catalog, Unit & unit, Random & rng)
 {
-    constexpr int deathstrike = 1106;
-    constexpr int warhound = 1500;
     const UnitType & type = *unit.unitType;
 
     if ((type.flags & unit_type_flag::configurable) == 0U)
@@ -144,7 +143,7 @@ void armComputerUnit(const Catalog & catalog, Unit & unit, Random & rng)
         }
     }
 
-    const char * site = type.key == deathstrike ? "build_slots:1" : "build_slots:2";
+    const char * site = type.key == unit_key::deathstrike ? "build_slots:1" : "build_slots:2";
     int key = 0;
 
     for (int i = 0; i < count; i++)
@@ -153,7 +152,7 @@ void armComputerUnit(const Catalog & catalog, Unit & unit, Random & rng)
         const int mount = (count > 2) && (i < 2) ? 1 - i : i;
 
         // Both sides of a Warhound carry the same weapon.
-        if ((i == 0) || (type.key != warhound))
+        if ((i == 0) || (type.key != unit_key::warhound))
         {
             key = rollWeapon(catalog, *mountOptions(type.key, mount), rng, site);
         }

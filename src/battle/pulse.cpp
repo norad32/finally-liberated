@@ -14,7 +14,6 @@ namespace pulse_rules
 {
 
 constexpr int finalState = 5;
-constexpr int fieldTerrain = 7;
 constexpr int minimumRange = 12;
 constexpr int rangeDivisor = 7;
 constexpr int bottomMargin = 8;
@@ -56,7 +55,7 @@ Cell * fieldCell(Map * map, int x, int y)
 bool inField(const Map * map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
-    return (cell != nullptr) && (board::terrainKind(cell->terrain) == pulse_rules::fieldTerrain);
+    return (cell != nullptr) && (board::terrainKind(cell->terrain) == board::fieldTerrain);
 }
 
 } // namespace
@@ -205,13 +204,13 @@ void snapshot(Map * map, Position position, FieldSnapshot & saved, bool save)
             continue;
         }
 
-        if (save && (board::terrainKind(cell->terrain) != pulse_rules::fieldTerrain))
+        if (save && (board::terrainKind(cell->terrain) != board::fieldTerrain))
         {
             saved.terrain.at(i) = board::terrainKind(cell->terrain);
             saved.height.at(i) = cell->feature >> 4U;
         }
 
-        if (!save && (saved.terrain.at(i) != pulse_rules::fieldTerrain))
+        if (!save && (saved.terrain.at(i) != board::fieldTerrain))
         {
             cell->terrain = (cell->terrain & ~board::terrainMask) | saved.terrain.at(i);
             cell->feature = (cell->feature & pulse_rules::featureMask) | (static_cast<unsigned>(saved.height.at(i)) << 4U);
@@ -413,8 +412,8 @@ void startPulse(Game * game, const Projectile * shot)
         .direction = d,
         .action = (binary::masked(d, 3U) == 0) ? 3 : 1 + static_cast<int>(d >= 4),
     };
-    p->snapshot.terrain.fill(pulse_rules::fieldTerrain);
-    p->snapshot.height.fill(pulse_rules::fieldTerrain);
+    p->snapshot.terrain.fill(board::fieldTerrain);
+    p->snapshot.height.fill(board::fieldTerrain);
 }
 
 void combat_effects::markVortex(Map & map, Position center)
@@ -453,8 +452,8 @@ void combat_effects::scatterVortex(Game & game, Projectile & shot)
     end.x = std::clamp(end.x, 0, map.width - 1);
     end.y = end.y < -1 ? -map_limits::rowBias : std::min(end.y, bottom);
     // The original snapshots terrain at launch, before other shots can change it.
-    shot.snapshot.terrain.fill(pulse_rules::fieldTerrain);
-    shot.snapshot.height.fill(pulse_rules::fieldTerrain);
+    shot.snapshot.terrain.fill(board::fieldTerrain);
+    shot.snapshot.height.fill(board::fieldTerrain);
     snapshot(&map, end, shot.snapshot, true);
 }
 

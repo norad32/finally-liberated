@@ -57,6 +57,7 @@ inline constexpr int elevationStep = 16;
     return bank == 2 ? halfStep : 0;
 }
 inline constexpr unsigned heightMask = 0xf0U;
+inline constexpr unsigned visibleTile = 128U; // In a map filled by a sight or influence scan.
 
 [[nodiscard]] constexpr int opposite(int heading) noexcept
 {
@@ -169,6 +170,10 @@ struct Map
 
 namespace board
 {
+
+inline constexpr int blockedTerrain = 5;
+inline constexpr int openTerrain = 6;
+inline constexpr int fieldTerrain = 7;
 
 // The low three bits select a heading; higher bits carry pose flags.
 [[nodiscard]] constexpr int heading(int facing) noexcept

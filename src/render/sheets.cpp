@@ -61,8 +61,6 @@ constexpr int secondaryFrames = 10;
 constexpr int primaryFrames = 20;
 constexpr int blastTypes = 6;
 constexpr int fieldPage = 986;
-constexpr unsigned pulseMask = 0x8000000f;
-constexpr unsigned pulseEffect = 0x80000000;
 constexpr int pulsePage = 988;
 constexpr int pulseStartPage = 987;
 constexpr int pulseFrames = 24;
@@ -75,7 +73,6 @@ constexpr int objectiveFrames = 20;
 constexpr int markerPage = 871;
 constexpr int flashPage = 995;
 constexpr int explosionPage = 999;
-constexpr int collapseStages = 7;
 constexpr int smokePage = 997;
 constexpr int wreckFrames = 6;
 constexpr int previewAction = 19;
@@ -717,7 +714,7 @@ void loadBlastArt(Battle * battle, bool & ok)
 
 bool loadFieldArt(Game * game, const Asset & set, Battle * battle, bool & ok, const Unit * unit)
 {
-    if ((unit->unitType->key == sprite_art::fieldUnit) && (battle->field.front().count == 0))
+    if ((unit->unitType->key == unit_key::dragster) && (battle->field.front().count == 0))
     {
         auto & collapse = battle->shieldArt.at(ShieldFlash::dragster);
         ok = actions(game, set.asFile(), sprite_art::fieldPage, 1, 1, battle->field, 2) &&
@@ -761,15 +758,13 @@ bool loadVortexArt(Game * game, const Asset & set, Battle * battle)
 
 void loadPulseArt(Game * game, const Asset & set, Battle * battle, bool & ok, const Weapon * w)
 {
-    constexpr unsigned vortex = sprite_art::pulseEffect | 4U;
-
-    if (((w->flags & sprite_art::pulseMask) == vortex) && (battle->vortexArt.front().front().count == 0))
+    if (((w->flags & weapon_flag::specialMask) == weapon_flag::vortex) && (battle->vortexArt.front().front().count == 0))
     {
         ok = ok && loadVortexArt(game, set, battle);
         return;
     }
 
-    if (((w->flags & sprite_art::pulseMask) == sprite_art::pulseEffect) && (battle->pulse_art.front().front().count == 0))
+    if (((w->flags & weapon_flag::specialMask) == weapon_flag::pulse) && (battle->pulse_art.front().front().count == 0))
     {
         if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, battle->pulse_art) ||
             !actions(game, set.asFile(), sprite_art::pulseStartPage, 0, 1, battle->pulse_art.at(4), sprite_art::pulseFrames) ||
@@ -920,7 +915,7 @@ void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & 
 
             loadPulseArt(game, set, battle, ok, w);
 
-            const bool lift = (w->flags & 0x4000000fU) == 0x4000000b;
+            const bool lift = (w->flags & weapon_flag::effectMask) == weapon_flag::liftBeam;
 
             if (lift && (battle->lift_beam.front().front().count == 0))
             {
@@ -1048,7 +1043,8 @@ bool loadWalk(Game * game)
         actions(game, set.asFile(), sprite_art::markerPage, 0, 1, battle->target_marker, sprite_art::effectFrames) &&
         actions(game, set.asFile(), sprite_art::flashPage, 0, 1, battle->flash, sprite_art::effectFrames) &&
         actions(game, set.asFile(), sprite_art::explosionPage, 0, 1, battle->explosion, sprite_art::effectFrames) &&
-        actions(game, set.asFile(), sprite_art::explosionPage, 0, sprite_art::collapseStages, battle->collapse) &&
+        actions(
+            game, set.asFile(), sprite_art::explosionPage, 0, static_cast<int>(battle->collapse.size()), battle->collapse) &&
         actions(game, set.asFile(), sprite_art::smokePage, 0, 1, battle->wreck_smoke, sprite_art::wreckFrames) &&
         actions(game, set.asFile(), sprite_art::smokePage, 2, 1, battle->hull_smoke, sprite_art::effectFrames) &&
         actions(game, set.asFile(), sprite_art::objectivePage, 1, 1, battle->objective.at(1), sprite_art::objectiveFrames) &&

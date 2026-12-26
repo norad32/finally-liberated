@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <array>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int hitSpacingMs = 200;
@@ -21,7 +21,7 @@ constexpr int bottomMargin = 9;
 constexpr int firstDelayMs = 100;
 constexpr int beamSpacingMs = 320;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -48,7 +48,7 @@ void kickBack(Session & session, Unit & gun, int facing)
     if ((static_cast<unsigned>(dest.x) < static_cast<unsigned>(map.width)) && (dest.y >= -map_limits::rowBias) &&
         (dest.y < map.height - map_limits::rowBias) && canLand(&session, &gun, dest.x, dest.y, back))
     {
-        refreshRectangle(&session, gun.position, dest);
+        refreshStructures(&session, gun.position, dest);
         gun.position = gun.route.goal = dest;
         gun.reserved = gun.stripped = false;
     }
@@ -100,7 +100,7 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
             .cell = target->position,
             .x = origin.x + offset.x,
             .y = origin.y + offset.y - mount.at(2),
-            .delay = (hits != 0) ? combat_rules::hitSpacingMs * i : 1,
+            .delay = (hits != 0) ? hitSpacingMs * i : 1,
             .height = mount.at(2),
         };
         flight::fly(&battle, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
@@ -172,7 +172,7 @@ Position scatterLanding(Game & game, const Unit & victim)
     }
 
     dest.x = std::clamp(dest.x, 0, session.map.width - 1);
-    dest.y = std::clamp(dest.y, 0, session.map.height - combat_rules::bottomMargin);
+    dest.y = std::clamp(dest.y, 0, session.map.height - bottomMargin);
     return canLand(&session, &victim, dest.x, dest.y, direction) ? dest : victim.position;
 }
 
@@ -207,7 +207,7 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
     Battle & battle = *session.battle;
     const int kind = unit_type_flag::kind((previous < 0 ? t : &session.units.at(previous))->unitType->flags);
 
-    if ((kind == combat_rules::titan) || (t->detachment < 0))
+    if ((kind == unit_kind::titan) || (t->detachment < 0))
     {
         return;
     }
@@ -245,7 +245,7 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
             .cell = target,
             .x = from.x,
             .y = from.y,
-            .delay = combat_rules::firstDelayMs + (combat_rules::beamSpacingMs * i),
+            .delay = firstDelayMs + (beamSpacingMs * i),
             .height = mount.at(2),
             .collision = drop.collision,
             .landing_facing = facing,

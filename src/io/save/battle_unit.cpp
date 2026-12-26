@@ -22,13 +22,9 @@ namespace save_io
 namespace
 {
 
-constexpr int titan = 7;
-constexpr int heavyVehicle = 6;
-constexpr int aircraft = 9;
-constexpr int launcherKind = 5;
 constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned extensionMask = 0x1e00U;
+constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::aircraft;
 constexpr int primaryRecoil = 0x20;
 constexpr int secondaryRecoil = 0x40;
 constexpr int launcherRecoil = 0x80;
@@ -36,8 +32,7 @@ constexpr int contactPose = 0x100;
 
 unsigned unitExtension(int size, int kind)
 {
-    constexpr unsigned vehicle = 0x400U;
-    constexpr unsigned shieldedVehicle = 0xc00U;
+    constexpr unsigned titanVehicle = unit_flag::shielded | unit_flag::titan;
 
     if (size > 1)
     {
@@ -46,14 +41,14 @@ unsigned unitExtension(int size, int kind)
 
     switch (kind)
     {
-        case titan:
-            return shieldedVehicle;
+        case unit_kind::titan:
+            return titanVehicle;
 
         case 4:
-        case heavyVehicle:
-            return vehicle;
+        case unit_kind::heavyVehicle:
+            return unit_flag::shielded;
 
-        case aircraft:
+        case unit_kind::aircraft:
             return unit_flag::aircraft;
 
         default:
@@ -68,7 +63,7 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
         return true;
     }
 
-    return (kind == launcherKind) && ((unitType->key == launcherUnit) || (unitType->key == slot_rules::variableMount)) &&
+    return (kind == unit_kind::launcher) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
            (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~thirdShot) == 0) &&
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
@@ -77,18 +72,19 @@ bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const 
 {
     const int frame = header.frame;
     const int stance = unitFrame(&unit);
-    const bool recoil =
-        (kind == titan) || ((kind != 1) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
-                                            (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
+    const bool recoil = (kind == unit_kind::titan) ||
+                        ((kind != 1) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
+                                         (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
     const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact = (match.force_count != 0) && ((kind == 2) || (kind == launcherKind)) && (frame == pose(contactPose));
+    const bool contact =
+        (match.force_count != 0) && ((kind == 2) || (kind == unit_kind::launcher)) && (frame == pose(contactPose));
 
     if ((frame == stance) || header.turning || contact || (unit.transportId && (frame == 0)))
     {
         return true;
     }
 
-    const bool launching = (kind == titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
+    const bool launching = (kind == unit_kind::titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
 
     return recoil &&
            ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))) || launching);
@@ -126,7 +122,7 @@ bool readPoseExtension(Reader & reader,
         return readSquadPose(reader, *unit, size);
     }
 
-    if (kind == aircraft)
+    if (kind == unit_kind::aircraft)
     {
         return readAircraftPose(reader, session, *unit, header.frame, header.parked);
     }
@@ -138,12 +134,12 @@ bool readPoseExtension(Reader & reader,
         return readEquipment(reader, *unit, catalog);
     }
 
-    return (kind == 2) || (kind == launcherKind);
+    return (kind == 2) || (kind == unit_kind::launcher);
 }
 
 bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, int kind)
 {
-    if (kind == aircraft)
+    if (kind == unit_kind::aircraft)
     {
         const bool eligible = canSaveAircraft(*session, *unit, regional, slot);
 
@@ -152,18 +148,18 @@ bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit 
             return eligible;
         }
     }
-    else if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != launcherKind) &&
-             (kind != heavyVehicle) && (kind != titan))
+    else if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != unit_kind::launcher) &&
+             (kind != unit_kind::heavyVehicle) && (kind != unit_kind::titan))
     {
         return false;
     }
 
-    if ((kind == titan) && !validMounts(unit))
+    if ((kind == unit_kind::titan) && !validMounts(unit))
     {
         return false;
     }
 
-    if ((unit->unitType->key == slot_rules::variableMount) && (unit->replacement == nullptr))
+    if ((unit->unitType->key == unit_key::deathstrike) && (unit->replacement == nullptr))
     {
         return false;
     }
@@ -234,7 +230,7 @@ bool readUnit(Reader & reader,
         return false;
     }
 
-    if (kind == titan)
+    if (kind == unit_kind::titan)
     {
         combat::finishLaunch(*unit);
     }
@@ -277,9 +273,9 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
 
         if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
             ((unit->recoil != 0) && (unit->recoil != primaryRecoil) && (unit->recoil != secondaryRecoil) &&
-             ((unit->recoil != launcherRecoil) || (kind != titan)) &&
+             ((unit->recoil != launcherRecoil) || (kind != unit_kind::titan)) &&
              (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
-            ((unit->recoil != 0) && (kind != titan) &&
+            ((unit->recoil != 0) && (kind != unit_kind::titan) &&
              ((kind == 1) || (!regional && !quick && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
         {
             return false;

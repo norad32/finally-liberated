@@ -17,7 +17,6 @@ constexpr int displayGreenBits = 6;
 constexpr int tileShift = 7;
 constexpr int overviewStrength = 41;
 constexpr int sourceGreenBits = 5;
-constexpr int fieldTerrain = 7;
 constexpr unsigned fieldBit = 8U;
 
 } // namespace terrain_art
@@ -397,7 +396,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
             /* Draw the field sign into the backing plane before buildings and filters. Its offset is
                independent of zoom. */
-            if ((font.size >= 4) && ((board::terrainKind(cell->terrain) == terrain_art::fieldTerrain) ||
+            if ((font.size >= 4) && ((board::terrainKind(cell->terrain) == board::fieldTerrain) ||
                                      (binary::masked(cell->feature, terrain_art::fieldBit) != 0)))
             {
                 clippedText(surface,

@@ -16,8 +16,7 @@ namespace routes_rules
 {
 
 constexpr int vehicleCategory = 8;
-constexpr unsigned cannotEngage = unit_flag::inactive | 0x40000U;
-constexpr unsigned parked = 0x400000U;
+constexpr unsigned cannotEngage = unit_flag::inactive | unit_flag::inCloseCombat;
 constexpr int outerCells = 24;
 constexpr unsigned hiddenTag = 0x20000000U;
 constexpr unsigned reservedTag = 0x10000000U;
@@ -26,9 +25,6 @@ constexpr unsigned spokeTag = 0x800000U;
 constexpr unsigned spokeShift = 20U;
 constexpr unsigned spokeFlag = 8U;
 constexpr int previousHeading = 7;
-constexpr int blockedTerrain = 5;
-constexpr int fieldTerrain = 7;
-constexpr unsigned lowCost = 0x40000000U;
 constexpr int passableLimit = 250;
 constexpr int maxRuns = 8;
 constexpr int costLimit = 248;
@@ -37,23 +33,17 @@ constexpr int highPressureBias = 33;
 constexpr int highPressureStep = 32;
 constexpr int lowPressureBias = 15;
 constexpr int lowPressureStep = 16;
-constexpr unsigned visible = 128U;
 constexpr int fallbackMargin = 10;
 constexpr int priorityLimit = 254;
-constexpr unsigned retreating = 0x10U;
 constexpr int halfStep = 8;
-constexpr unsigned moveOrFire = 0x10000U;
 constexpr int flightClearance = 32;
 constexpr int driveFrames = 8;
-constexpr unsigned ownerMask = 15U;
 constexpr int heightLimit = 15;
 constexpr unsigned sideMask = 0xf000000U;
 constexpr unsigned occupiedFlag = 8U;
 constexpr int occupiedBit = 8;
-constexpr unsigned footprintPending = 0x20U;
 constexpr unsigned spokeMask = 15U;
 constexpr int markerHoldMs = 300;
-constexpr int fieldUnit = 3120;
 constexpr int markerDurationMs = 450;
 
 } // namespace routes_rules
@@ -63,8 +53,6 @@ namespace route_flag
 
 constexpr int blocked = 254;
 constexpr int impassable = 255;
-constexpr unsigned inTransit = 0x2000;
-constexpr unsigned moved = 0x800000;
 
 } // namespace route_flag
 
@@ -148,13 +136,13 @@ bool inContact(const Unit * attacker, const Unit * target)
     if ((target->side != engageable) || ((attacker->flags & routes_rules::cannotEngage) != 0U) ||
         ((target->flags & unit_flag::inactive) != 0U) ||
         (((attacker->flags & unit_flag::aircraft) != 0U) &&
-         (((attacker->flags & routes_rules::parked) != 0U) || (attacker->altitude > board::elevationStep))) ||
+         (((attacker->flags & unit_flag::strikeCraft) != 0U) || (attacker->altitude > board::elevationStep))) ||
         (((target->flags & unit_flag::aircraft) != 0U) && (target->altitude > board::elevationStep)))
     {
         return false;
     }
 
-    const bool wide = (attacker->unitType->flags & 0x800U) != 0U;
+    const bool wide = (attacker->unitType->flags & unit_type_flag::wide) != 0U;
 
     for (int i = 0; i < (wide ? routes_rules::outerCells : board::directions); i++)
     {
@@ -187,7 +175,8 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
     unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit->side);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
        turn or half-step reapplies the viewer's sight to their footprint. */
-    const bool hidden = unit->stripped ? (unit->unitType->flags & 0x800U) != 0 : ((unit->flags & binary::bit(viewer)) == 0U);
+    const bool hidden =
+        unit->stripped ? (unit->unitType->flags & unit_type_flag::wide) != 0 : ((unit->flags & binary::bit(viewer)) == 0U);
 
     if (hidden)
     {
@@ -216,7 +205,7 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
         return tag | routes_rules::spokeTag | (static_cast<unsigned>(d) << routes_rules::spokeShift);
     }
 
-    if (!project && ((unit->flags & route_flag::inTransit) != 0U))
+    if (!project && ((unit->flags & unit_flag::inTransit) != 0U))
     {
         const Position next = unit->route.next;
 
@@ -378,14 +367,13 @@ bool canClearFlank(const Cell & cell, bool wide, unsigned category)
 
     const int ground = board::terrainKind(cell.terrain);
 
-    if ((ground == routes_rules::blockedTerrain) &&
+    if ((ground == board::blockedTerrain) &&
         (binary::masked(cell.feature, board::heightMask) == static_cast<int>(board::heightMask)))
     {
         return true;
     }
 
-    return (ground < routes_rules::blockedTerrain) ||
-           ((category == routes_rules::fieldTerrain) && (ground == routes_rules::fieldTerrain));
+    return (ground < board::blockedTerrain) || ((category == unit_kind::titan) && (ground == board::fieldTerrain));
 }
 
 int footprintCost(const Session * session,
@@ -397,7 +385,7 @@ int footprintCost(const Session * session,
                   unsigned category,
                   int cost)
 {
-    const bool wide = (unit->unitType->flags & 0x800U) != 0U;
+    const bool wide = (unit->unitType->flags & unit_type_flag::wide) != 0U;
     unsigned mask = unit->unitType->combined_mask;
 
     if (!wide)
@@ -445,7 +433,7 @@ int footprintCost(const Session * session,
         }
     }
 
-    return ((unit->unitType->flags & routes_rules::lowCost) != 0U) ? 1 : cost;
+    return ((unit->unitType->flags & unit_type_flag::lowCost) != 0U) ? 1 : cost;
 }
 
 /* Each endpoint has its own edge permissions. Cardinal moves additionally have to fit
@@ -462,7 +450,7 @@ int destinationCost(const Session * session,
 {
     const Cell * from = mapCell(&session->map, x, y);
     const Cell * cell = mapCell(&session->map, nx, ny);
-    const unsigned category = (unit->unitType->flags >> 4U) & 15U;
+    const auto category = static_cast<unsigned>(unit_type_flag::kind(unit->unitType->flags));
 
     if ((from == nullptr) || (cell == nullptr) || (category >= sizeof costs / sizeof costs.front()))
     {
@@ -596,7 +584,7 @@ void encodeRoute(const Session * session, Unit * unit, bool project)
     Route * route = &unit->route;
     int x = unit->position.x;
     int y = unit->position.y;
-    const int first = static_cast<int>((unit->flags & route_flag::inTransit) != 0U);
+    const int first = static_cast<int>((unit->flags & unit_flag::inTransit) != 0U);
     route->count = first;
 
     for (;;)
@@ -631,7 +619,7 @@ void encodeRoute(const Session * session, Unit * unit, bool project)
 namespace
 {
 
-bool acceptCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
+bool rejectCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
 {
     if ((total > routes_rules::costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
     {
@@ -660,7 +648,7 @@ bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int tot
     const Map * map = &session->map;
     const int value = session->battle->influence.at(idx);
 
-    if (binary::masked(value, routes_rules::visible) != 0)
+    if (binary::masked(value, board::visibleTile) != 0)
     {
         const bool covered = coverValue(&map->cells.at(idx)) != 0;
 
@@ -716,7 +704,7 @@ bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool fi
             field ? price(session, unit, x, y, d, mode, true) : price(session, unit, nx, ny, board::opposite(d), mode, false);
         int total = node.cost + step;
 
-        if (acceptCost(session, mode, scores, idx, total))
+        if (rejectCost(session, mode, scores, idx, total))
         {
             continue;
         }
@@ -973,11 +961,11 @@ void stop(Game * game, Unit * unit)
 {
     battle_sound::stopMotion(*game, *unit);
     unit->position.facing = board::standing(board::heading(unit->position.facing));
-    unit->flags &= ~route_flag::inTransit;
+    unit->flags &= ~unit_flag::inTransit;
 
-    if ((unit->flags & routes_rules::retreating) == 0U)
+    if ((unit->flags & unit_flag::retreating) == 0U)
     {
-        unit->flags &= ~route_flag::moved;
+        unit->flags &= ~unit_flag::acted;
     }
 
     unit->route.active = false;
@@ -1160,13 +1148,13 @@ bool startDrive(Unit * unit, Game * game, Route * route, const Position & positi
     }
 
     const int speed = binary::signExtend(unit->unitType->speed);
-    const int budget = unit->movement + (((unit->flags & 0x20000U) != 0U) ? 0 : speed);
+    const int budget = unit->movement + (((unit->flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
 
     if (((unit->flags & unit_flag::aircraft) == 0U) &&
-        ((((unit->flags & routes_rules::moveOrFire) != 0U) && (budget < 2 * speed)) ||
+        ((((unit->flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
          ((budget >= speed) && (budget - cost < speed))))
     {
-        unit->flags &= ~routes_rules::moveOrFire;
+        unit->flags &= ~unit_flag::moveOrFire;
 
         for (int bank = 0; bank < 4; bank++)
         {
@@ -1185,7 +1173,7 @@ bool startDrive(Unit * unit, Game * game, Route * route, const Position & positi
     }
 
     unit->movement -= cost;
-    unit->flags |= route_flag::inTransit;
+    unit->flags |= unit_flag::inTransit;
     route->active = true;
     route->next = Position{
         .x = position.x + step_x.at(d),
@@ -1239,7 +1227,7 @@ bool beginStep(Game * game, Unit * unit)
     }
 
     const int d = route->runs.front().direction;
-    const bool animate = (game->session.turn == game->session.owner) || ((unit->flags & 0x10U) != 0U) ||
+    const bool animate = (game->session.turn == game->session.owner) || ((unit->flags & unit_flag::retreating) != 0U) ||
                          ((game->options.watch_ai != 0) && ((unit->flags & 1U) != 0U));
 
     if ((unit->flags & unit_flag::squad) == 0U)
@@ -1259,7 +1247,7 @@ bool beginStep(Game * game, Unit * unit)
     {
         const Cell * to =
             mapCell(&game->session.map, position.x + step_x.at(d), position.y + step_y.at(binary::parity(position.x)).at(d));
-        const int obstacle = (to != nullptr) ? binary::masked(to->feature, 0xf0U) : 0;
+        const int obstacle = (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
 
         if (obstacle > unit->altitude)
         {
@@ -1414,7 +1402,7 @@ void scanVisibility(Session * session, Unit * movingUnit)
 
     const Position position = movingUnit->position;
     const unsigned own = binary::bit(movingUnit->side);
-    movingUnit->flags = (movingUnit->flags & ~routes_rules::ownerMask) | own;
+    movingUnit->flags = (movingUnit->flags & ~unit_flag::seenMask) | own;
 
     for (int i = 0; i < session->count; i++)
     {
@@ -1533,7 +1521,7 @@ void checkStructures(Session * session)
     session->battle->terrain_dirty |= markStructures(session, 0, 0, true);
 }
 
-void refreshRectangle(Session * session, Position from, Position position)
+void refreshStructures(Session * session, Position from, Position position)
 {
     if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
         markStructures(session, from.x, position.x, false) && session->battle)
@@ -1580,7 +1568,7 @@ void clearFootprint(Session * session, const Unit * unit)
         {
             cell->retained_tags = 0;
         }
-        else if (((unit->flags & routes_rules::footprintPending) != 0U) &&
+        else if (((unit->flags & unit_flag::footprintPending) != 0U) &&
                  (binary::masked(cell->retained_tags, routes_rules::spokeMask) == board::withHeading(board::directions, d)))
         {
             origin->retained_tags = occupancyAt(unit, from.x, from.y, false, session->owner) >> routes_rules::spokeShift;
@@ -1626,7 +1614,7 @@ void midpoint(Session * session, Unit * unit)
        the remaining reservations. */
     if ((unit->unitType->flags & unit_type_flag::wide) != 0U)
     {
-        unit->flags &= ~routes_rules::footprintPending;
+        unit->flags &= ~unit_flag::footprintPending;
         const Position position = route->next;
         const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
 
@@ -1642,7 +1630,7 @@ void midpoint(Session * session, Unit * unit)
 
             if ((x > 0) && (x < session->map.width) && ((x != from.x) || (y != from.y)) && (spoke(unit, from, x, y) < 0))
             {
-                unit->flags |= routes_rules::footprintPending;
+                unit->flags |= unit_flag::footprintPending;
             }
         }
     }
@@ -1650,7 +1638,7 @@ void midpoint(Session * session, Unit * unit)
     unit->position = route->next;
     unit->unmarked_turn = false;
     session->map.cells.at(offset(&session->map, unit->position.x, unit->position.y)).retained_tags = 0;
-    unit->flags = (unit->flags & ~route_flag::inTransit) | route_flag::moved;
+    unit->flags = (unit->flags & ~unit_flag::inTransit) | unit_flag::acted;
     unit->reserved = reserved;
     unit->stripped = false;
     route->elapsed = 0;
@@ -1663,7 +1651,7 @@ void midpoint(Session * session, Unit * unit)
     }
 
     scanVisibility(session, unit);
-    refreshRectangle(session, from, unit->position);
+    refreshStructures(session, from, unit->position);
 }
 
 // The crew of a vehicle starts its idle animation again on every tile.
@@ -1892,7 +1880,7 @@ bool orderUnit(Game * game, Session * session, const Unit * lead, bool & failedS
        The next formation search re-marks the other moving units. */
     for (int j = 0; session->moveInFormation && (j < session->count); j++)
     {
-        if (sameDetachment(f, &session->units.at(j)) && ((session->units.at(j).flags & route_flag::inTransit) != 0U))
+        if (sameDetachment(f, &session->units.at(j)) && ((session->units.at(j).flags & unit_flag::inTransit) != 0U))
         {
             session->units.at(j).stripped = false;
         }
@@ -2151,9 +2139,9 @@ void finishDelayedStep(Game * game, Unit * unit)
     unit->route.active = false;
     unit->position.facing = board::standing(board::heading(unit->position.facing));
 
-    if ((unit->flags & routes_rules::retreating) == 0U)
+    if ((unit->flags & unit_flag::retreating) == 0U)
     {
-        unit->flags &= ~route_flag::moved;
+        unit->flags &= ~unit_flag::acted;
     }
 }
 
@@ -2191,7 +2179,7 @@ bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
         return true;
     }
 
-    if ((unit->flags & route_flag::inTransit) == 0U)
+    if ((unit->flags & unit_flag::inTransit) == 0U)
     {
         unit->arrived = (unit->flags & unit_flag::squad) != 0;
         restartIdle(*unit);
@@ -2517,7 +2505,7 @@ void pollRoutes(Game * game)
 
     session->battle->pending = field_action::idle;
 
-    if (selected->unitType->key == routes_rules::fieldUnit)
+    if (selected->unitType->key == unit_key::dragster)
     {
         rebuildFields(session);
     }

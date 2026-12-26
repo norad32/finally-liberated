@@ -28,12 +28,7 @@ namespace training_rules
 {
 
 constexpr int spriteChoices = 10;
-constexpr unsigned ownerMask = 15U;
-constexpr int aircraft = 9;
-constexpr int heavyVehicle = 6;
-constexpr int titan = 7;
-constexpr unsigned detachmentParked = 0x200000U;
-constexpr unsigned unitParked = 0x600000U;
+constexpr unsigned unitParked = unit_flag::strikeCraft | unit_flag::destroyed;
 constexpr int flightClearance = 32;
 constexpr int minimumBudget = 250;
 constexpr int mapCount = 35;
@@ -50,7 +45,6 @@ constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
 constexpr int visibleRows = 7;
 constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
-constexpr unsigned spentDetachment = 0x80U;
 constexpr int targetPointer = 9;
 constexpr int mapTickMs = 250;
 constexpr int deployTickMs = 10;
@@ -250,7 +244,7 @@ void ownerVisibility(Session * session, unsigned sides)
 
         if ((sides & owner) != 0U)
         {
-            unit->flags = (unit->flags & ~training_rules::ownerMask) | owner;
+            unit->flags = (unit->flags & ~unit_flag::seenMask) | owner;
         }
     }
 }
@@ -260,14 +254,14 @@ void ownerVisibility(Session * session, unsigned sides)
 void equipUnit(Unit * unit, Random * rng)
 {
     const UnitType * unitType = unit->unitType;
-    const unsigned kind = (unitType->flags >> 4U) & 15U;
+    const int kind = unit_type_flag::kind(unitType->flags);
 
-    if (kind == training_rules::aircraft)
+    if (kind == unit_kind::aircraft)
     {
         unit->flags |= unit_flag::aircraft;
     }
 
-    if ((kind != 4) && (kind != training_rules::heavyVehicle) && (kind != training_rules::titan))
+    if ((kind != 4) && (kind != unit_kind::heavyVehicle) && (kind != unit_kind::titan))
     {
         return;
     }
@@ -277,11 +271,11 @@ void equipUnit(Unit * unit, Random * rng)
 
     if (unit->capacity < 0)
     {
-        const char * site = kind == training_rules::titan ? "make_titan:1" : "make_shielded:1";
+        const char * site = kind == unit_kind::titan ? "make_titan:1" : "make_shielded:1";
         unit->capacity = 1 - unit->capacity + (battleDrawAt(rng, site) % board::dieSides);
     }
 
-    if (kind != training_rules::titan)
+    if (kind != unit_kind::titan)
     {
         return;
     }
@@ -370,7 +364,7 @@ void addDetachment(Game * game, int side, const DetachmentCard * card, int detac
            terrain. */
         if (((unit->flags & unit_flag::aircraft) != 0U) && ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U))
         {
-            session->armies.at(side).detachmentFlags.at(detachment) |= training_rules::detachmentParked;
+            session->armies.at(side).detachmentFlags.at(detachment) |= detachment_flag::parked;
             unit->flags |= training_rules::unitParked;
             unit->position.x = 0;
             unit->position.y = -2;
@@ -978,21 +972,22 @@ void endTraining(Game * game)
     const int difficulty = s->difficulty;
     const int budget = s->budget;
     const int side = s->side;
-    constexpr unsigned deployment = 8U;
-    const int flags = static_cast<int>(s->flags & ~deployment);
+    const int flags = static_cast<int>(s->flags & ~match_flag::deployment);
     const int width = s->map.width;
     const int height = s->map.height;
     const int round = s->round;
     const int stage = s->stage;
-    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, 0x40U) != 0);
-    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0);
+    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::defense) != 0);
+    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::quickBattle) != 0);
     const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->owner : 0;
     const int phase = leaveDefense || leaveQuick ? s->turn : 0;
-    const bool retain = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->restored;
-    bool needsHover = s->battle && (s->resumed_loop || s->battle->refresh_hint || s->battle->await_hover ||
-                                    (s->restored && (binary::masked(flags, 2U) == 0) && (s->battle->fallen_count != 0)));
+    const bool retain =
+        (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::quickBattle) != 0) && !s->restored;
+    bool needsHover =
+        s->battle && (s->resumed_loop || s->battle->refresh_hint || s->battle->await_hover ||
+                      (s->restored && (binary::masked(flags, match_flag::quickBattle) == 0) && (s->battle->fallen_count != 0)));
 
-    if (!s->battle && (binary::parity(flags) != 0))
+    if (!s->battle && (binary::masked(flags, match_flag::opening) != 0))
     {
         needsHover = true;
     }
@@ -1017,7 +1012,7 @@ void endTraining(Game * game)
     game->screen = Screen::Menu;
     game->hover = needsHover ? -1 : -2;
 
-    if (binary::masked(flags, 2U) != 0)
+    if (binary::masked(flags, match_flag::quickBattle) != 0)
     {
         for (int i = 0; i < training_rules::visibleRows; i++)
         {
@@ -1099,7 +1094,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
 
             if ((candidate->side != session->owner) || ((candidate->flags & training_rules::offTheMap) != 0U) ||
                 ((game->shared_turn != 0) && ((session->armies.at(candidate->side).detachmentFlags.at(candidate->detachment) &
-                                               training_rules::spentDetachment) != 0U)) ||
+                                               detachment_flag::spent) != 0U)) ||
                 ((candidate->movement == 0) && (candidate->uses == 0)))
             {
                 continue;
@@ -1320,7 +1315,7 @@ void tickMember(Unit * unit, int i, int dir, bool covered, int elapsed)
 void tickPose(Unit * unit, int elapsed)
 {
     constexpr unsigned recoilLock = 0x100U;
-    constexpr unsigned skipIdle = unit_flag::destroyed | 0x2000U;
+    constexpr unsigned skipIdle = unit_flag::destroyed | unit_flag::inTransit;
 
     // The first tick only installs the recoil frame.
     if (unit->recoil_pending)

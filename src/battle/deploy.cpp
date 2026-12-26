@@ -20,7 +20,6 @@ namespace deploy_rules
 
 constexpr int blockedCost = 254;
 constexpr int inwardWeight = 8;
-constexpr int openTerrain = 6;
 constexpr int terrainBonus = 25;
 constexpr int neighborRadius = 8;
 constexpr int positionWeight = 50;
@@ -32,16 +31,11 @@ constexpr int middleRadius = 10;
 constexpr int objectiveRadius = 5;
 constexpr int centerWeight = 21;
 constexpr int minimumWeight = 12;
-constexpr unsigned visible = 128U;
-constexpr unsigned variableSpeed = 0x1000U;
-constexpr unsigned immobilized = 0x8000U;
-constexpr unsigned damagedDrive = 0x4000U;
-constexpr unsigned resetOrders = 0xf0080U;
-constexpr unsigned initialOrders = 0x30000U;
+constexpr unsigned initialOrders = unit_flag::moveOrFire | unit_flag::fireAndMove;
+constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
 constexpr int clearance = 32;
 constexpr int groundAltitude = 48;
 constexpr int occupancyPenalty = 30;
-constexpr int objectiveSlots = 16;
 constexpr int halfMarker = 1000;
 constexpr int pointsPerMarker = 2000;
 
@@ -126,7 +120,7 @@ void scoreTerrain(const Unit * sample, const Session * session, int x, int y, in
     value = value < 0 ? 0 : value * deploy_rules::inwardWeight;
     const int terrain = board::terrainKind(mapCell(&session->map, x, y)->terrain);
 
-    if ((terrain == 1) || (terrain == 3) || (terrain == deploy_rules::openTerrain))
+    if ((terrain == 1) || (terrain == 3) || (terrain == board::openTerrain))
     {
         value += deploy_rules::terrainBonus;
     }
@@ -208,7 +202,7 @@ int score(const Session * session, const Unit * sample, int x, int y, int radius
 
             for (int i = 0; i < session->map.width * session->map.height; i++)
             {
-                if (binary::masked(storage::at(seen, i), deploy_rules::visible) != 0)
+                if (binary::masked(storage::at(seen, i), board::visibleTile) != 0)
                 {
                     visible++;
                 }
@@ -257,9 +251,9 @@ void refreshAllowance(Unit * unit, int round, Random * rng)
             continue;
         }
 
-        const int limited =
-            static_cast<int>((i == 2) || ((unit->disabled_slots & 0x4000U) != 0U) || ((unitType->flags & 0x4000U) != 0U) ||
-                             (((kind & 0x20U) != 0U) && ((kind & 0xc0U) == 0U)));
+        const int limited = static_cast<int>((i == 2) || ((unit->disabled_slots & drive_flag::damaged) != 0U) ||
+                                             ((unitType->flags & unit_type_flag::strikeCraft) != 0U) ||
+                                             (((kind & 0x20U) != 0U) && ((kind & 0xc0U) == 0U)));
         unit->uses =
             static_cast<int>(static_cast<unsigned>(unit->uses) | (((limited != 0) ? 1U : 2U) << weapon_bank::shift(i)));
 
@@ -271,16 +265,16 @@ void refreshAllowance(Unit * unit, int round, Random * rng)
 
     unit->movement = unitType->speed * 2;
 
-    if ((rng != nullptr) && ((unitType->flags & deploy_rules::variableSpeed) != 0U))
+    if ((rng != nullptr) && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
     {
         unit->movement += (battleDrawAt(rng, "update_pose:1") % board::dieSides) + 1;
     }
 
-    if ((unit->disabled_slots & deploy_rules::immobilized) != 0U)
+    if ((unit->disabled_slots & drive_flag::destroyed) != 0U)
     {
         unit->movement = 0;
     }
-    else if ((unit->disabled_slots & deploy_rules::damagedDrive) != 0U)
+    else if ((unit->disabled_slots & drive_flag::damaged) != 0U)
     {
         unit->movement /= 2;
     }
@@ -302,7 +296,7 @@ void placeAircraft(const Session * session, Unit * unit)
     }
 
     const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
-    const int floor = binary::masked(cell->feature, 0xf0U);
+    const int floor = binary::masked(cell->feature, board::heightMask);
 
     if (floor > unit->altitude)
     {
@@ -380,7 +374,7 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
     if (!isHuman(*session, unit->side) && (squadSize(unit->unitType) == board::squadMembers) && !session->map.city)
     {
         const int ground = board::terrainKind(mapCell(&session->map, chosen.x, chosen.y)->terrain);
-        unit->covered = (ground != 2) && (ground != deploy_rules::openTerrain);
+        unit->covered = (ground != 2) && (ground != board::openTerrain);
     }
 
     if (placement.rng != nullptr)
@@ -512,7 +506,7 @@ bool deployMatchingUnits(Session * session,
         session->placement_progress++;
 
         if (((session->flags & match_flag::quickBattle) != 0) && (markers != 0) && (lastDetachment != candidate->detachment) &&
-            (session->skirmish.objective_count < deploy_rules::objectiveSlots))
+            (session->skirmish.objective_count < session->skirmish.objectives.size()))
         {
             const auto index = session->skirmish.objective_count++;
             session->skirmish.objectives.at(index).front() = candidate->position.x;

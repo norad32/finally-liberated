@@ -9,14 +9,13 @@
 #include "fl/game.hpp"
 #include <cstddef>
 
-namespace combat_rules
+namespace
 {
 
 constexpr int defeatScore = 10;
-constexpr unsigned inCloseCombat = 0x40000U;
 constexpr int contactDelayMs = 330;
 
-} // namespace combat_rules
+} // namespace
 
 namespace
 {
@@ -32,12 +31,12 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
                                 target->position.y,
                                 board::heading(unitFrame(attacker)));
 
-    if ((attacker->disabled_slots & combat_rules::driveDisabled) != 0U)
+    if ((attacker->disabled_slots & drive_flag::destroyed) != 0U)
     {
         return false;
     }
 
-    if (((attacker->flags & combat_rules::retreating) == 0U) &&
+    if (((attacker->flags & unit_flag::retreating) == 0U) &&
         (((session->turn != session->owner) && (game.options.watch_ai == 0)) ||
          ((attacker->flags & binary::bit(session->owner)) == 0U)))
     {
@@ -83,7 +82,7 @@ void startCloseCombat(Game * game, Unit * left)
 
     Unit * right = &session->units.at(left->target);
     battle->pending = field_action::turnToContact;
-    left->flags &= ~combat_rules::acted;
+    left->flags &= ~unit_flag::acted;
     left->undo.valid = false;
     left->position.facing = board::withHeading(board::charging, board::heading(left->position.facing));
     // Both units must advance their turns, even if the first is still turning.
@@ -104,14 +103,14 @@ void startCloseCombat(Game * game, Unit * left)
         ((right->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) &&
         (binary::parity(combat::roll(*game, "start_assault:1")) != 0))
     {
-        battle->duel.at(1).score = -combat_rules::defeatScore;
+        battle->duel.at(1).score = -defeatScore;
     }
     else
     {
-        left->flags &= ~combat_rules::inCloseCombat;
+        left->flags &= ~unit_flag::inCloseCombat;
     }
 
-    if (battle->duel.at(1).score != -combat_rules::defeatScore)
+    if (battle->duel.at(1).score != -defeatScore)
     {
         left->movement = left->uses = 0;
     }
@@ -168,10 +167,10 @@ void finishCloseCombat(Game & game)
     Unit * target = &session->units.at(battle->combatant.at(1));
     battle_view::follow(&game, left, battle_view::Framing::IncludeTarget);
 
-    if (battle->duel.at(1).score != -combat_rules::defeatScore)
+    if (battle->duel.at(1).score != -defeatScore)
     {
         left->engagements++;
-        left->flags |= combat_rules::inCloseCombat;
+        left->flags |= unit_flag::inCloseCombat;
     }
 
     target->engagements++;
@@ -187,7 +186,7 @@ void finishCloseCombat(Game & game)
     {
         battle->pose_time.at(1) = 0;
         battle->pending = field_action::pause;
-        battle->delay = combat_rules::contactDelayMs;
+        battle->delay = contactDelayMs;
     }
 }
 

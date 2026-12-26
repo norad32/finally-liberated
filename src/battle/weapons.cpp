@@ -18,19 +18,11 @@
 namespace weapons_rules
 {
 
-constexpr unsigned minimumRange = 0x20U;
-constexpr int shortRange = 12;
-constexpr unsigned classMask = 0xe0000000U;
-constexpr int indirectClass = 0x20000000;
-constexpr unsigned visible = 128U;
+constexpr int pulsaMinimum = 12;
 constexpr int threatCap = 50;
 constexpr int unitWeight = 25;
-constexpr unsigned inactiveMask = 0x300010U;
+constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::retreating;
 constexpr int objectiveWeight = 50;
-constexpr unsigned bankRestricted = 0x20000000U;
-constexpr unsigned indirect = 0x80U;
-constexpr unsigned antiAir = 0x10U;
-constexpr int fixedRangeWeapon = 1052;
 
 } // namespace weapons_rules
 
@@ -124,11 +116,11 @@ const Mount * mountOptions(int key, int slot)
     };
     static const auto layouts = std::to_array<MountLayout>({
         {
-            .chassis = 1106,
+            .chassis = unit_key::deathstrike,
             .mounts = {{{.x = 112, .y = 100, .initial = 1003, .channel = -1, .classes = 0x80000, .options = missiles}}},
         },
         {
-            .chassis = 1500,
+            .chassis = unit_key::warhound,
             .mounts =
                 {
                     {
@@ -149,7 +141,7 @@ const Mount * mountOptions(int key, int slot)
                 },
         },
         {
-            .chassis = 1504,
+            .chassis = unit_key::warlord,
             .mounts =
                 {
                     {
@@ -346,13 +338,13 @@ void weaponBounds(const Unit * unit, int * maximum, int * minimum)
 
         *maximum = std::max<int>(weapon->range, *maximum);
 
-        if ((weapon->flags & weapons_rules::minimumRange) != 0U)
+        if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
             *minimum = weapon->range / 4;
         }
     }
 
-    *maximum = std::min(*maximum, weapons_rules::shortRange);
+    *maximum = std::min(*maximum, weapons_rules::pulsaMinimum);
 }
 
 storage::Buffer<uint8_t> createSight(int width, int height)
@@ -390,14 +382,14 @@ void denseSight(const Map * map, const Unit * unit, Position position, bool weig
             break;
         }
 
-        if (weighted && ((weapon->flags & weapons_rules::classMask) == weapons_rules::indirectClass))
+        if (weighted && ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass))
         {
             continue;
         }
 
         radius = std::max<int>(weapon->range, radius);
 
-        if ((weapon->flags & weapons_rules::minimumRange) != 0U)
+        if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
             skip = weapon->range / 4;
         }
@@ -450,7 +442,7 @@ int visibleThreat(const Session * session, int side, const uint8_t * field)
         }
 
         if (binary::masked(storage::at(cells, (position.x * session->map.height) + position.y + map_limits::rowBias),
-                           weapons_rules::visible) != 0)
+                           board::visibleTile) != 0)
         {
             count++;
         }
@@ -471,7 +463,7 @@ int visibleThreat(const Session * session, int side, const uint8_t * field)
 
                 if ((mapCell(&session->map, x, y) != nullptr) &&
                     (binary::masked(storage::at(cells, (x * session->map.height) + y + map_limits::rowBias),
-                                    weapons_rules::visible) != 0))
+                                    board::visibleTile) != 0))
                 {
                     count++;
                 }
@@ -652,7 +644,7 @@ bool limits(const Unit * unit, int bank, WeaponProfile * profile)
 
     if (bank == 2)
     {
-        if ((unit->flags & weapons_rules::bankRestricted) != 0U)
+        if ((unit->flags & unit_flag::alternateBank) != 0U)
         {
             start++;
         }
@@ -707,20 +699,20 @@ WeaponProfile weaponProfile(const Unit * unit, int * bank)
 
         profile.maximum = std::max<int>(weapon->range, profile.maximum);
 
-        if (((weapon->flags & weapons_rules::classMask) == weapons_rules::indirectClass) ||
-            ((weapon->flags & weapons_rules::indirect) != 0U))
+        if (((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
+            ((weapon->flags & weapon_flag::indirect) != 0U))
         {
             profile.indirect = true;
         }
 
-        if ((weapon->flags & weapons_rules::antiAir) != 0U)
+        if ((weapon->flags & weapon_flag::antiAir) != 0U)
         {
             profile.anti_air = true;
         }
 
-        if ((weapon->flags & weapons_rules::minimumRange) != 0U)
+        if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
-            profile.minimum = weapon->key == weapons_rules::fixedRangeWeapon ? weapons_rules::shortRange : weapon->range / 4;
+            profile.minimum = weapon->key == weapon_key::pulsaRokkit ? weapons_rules::pulsaMinimum : weapon->range / 4;
         }
     }
 

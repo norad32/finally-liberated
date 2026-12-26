@@ -17,7 +17,7 @@ namespace
 
 bool validWithdrawal(const MatchState & match)
 {
-    constexpr unsigned withdrawMask = 0x90U;
+    constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
     bool ready = false;
 
     for (int i = 0; i < match.count; i++)

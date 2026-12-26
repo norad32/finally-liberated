@@ -4,7 +4,6 @@
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"
 #include "io/save/detachment_header.hpp"
-#include "io/save/format.hpp"
 #include "io/save/writer.hpp"
 #include <optional>
 
@@ -21,7 +20,7 @@ DetachmentContext detachmentContext(const Session & session, int side, int index
 
 bool checkOrders(const Session & session, bool shared, int side, const DetachmentHeader & header, bool actionable)
 {
-    const bool spent = (header.flags & slot_rules::spent) != 0U;
+    const bool spent = (header.flags & detachment_flag::spent) != 0U;
 
     if (header.count == 0)
     {

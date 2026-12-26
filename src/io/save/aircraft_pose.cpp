@@ -17,15 +17,13 @@ namespace save_io
 namespace
 {
 
-// The strike flag stays set in flight. Parked craft also carry the destroyed bit.
-constexpr unsigned strikeFlag = 0x400000U;
 constexpr int parkedRow = -2;
 
 bool isStrikeCraft(const Unit & unit)
 {
     constexpr unsigned mask = unit_type_flag::kindMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
-    return ((unit.unitType->flags & mask) == strikeAircraft) && ((unit.flags & strikeFlag) != 0U);
+    return ((unit.unitType->flags & mask) == strikeAircraft) && ((unit.flags & unit_flag::strikeCraft) != 0U);
 }
 
 bool restoreParkedPose(const MatchState & match, Unit & unit, int frame, uint32_t altitude)
@@ -83,7 +81,7 @@ bool canSaveAircraft(const MatchState & match, const Unit & unit, bool regional,
         return true;
     }
 
-    return regional && ((unit.flags & strikeFlag) != 0U) && ((slot == 0) || parked);
+    return regional && ((unit.flags & unit_flag::strikeCraft) != 0U) && ((slot == 0) || parked);
 }
 
 void writeAircraftPose(Writer & writer, const Unit & unit)

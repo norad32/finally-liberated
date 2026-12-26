@@ -334,7 +334,7 @@ bool loadSessionRegions(Game * g);
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool trainingResources(Game * g);
-void refreshRectangle(Session * s, Position from, Position position);
+void refreshStructures(Session * s, Position from, Position position);
 void checkStructures(Session * s);
 void endTraining(Game * game);
 void drawTraining(Game * game);

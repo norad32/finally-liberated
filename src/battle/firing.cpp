@@ -12,40 +12,33 @@
 #include <span>
 #include <utility>
 
-namespace combat_rules
+namespace
 {
 
-constexpr unsigned thirdBankUsed = 0x10000000U;
-constexpr unsigned moveOrFire = 0x10000U;
-constexpr unsigned fireAndMove = 0x20000U;
 constexpr int beamLength = 8;
-constexpr unsigned antiAir = 0x10U;
-constexpr unsigned groupFire = 0x40U;
-constexpr unsigned outOfAction = unit_flag::inactive | retreating;
+constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
 
-} // namespace combat_rules
+} // namespace
 
 void combat::finishLaunch(Unit & unit)
 {
-    constexpr int warlord = 1504;
-    constexpr unsigned launcherKind = 0x50U;
-    constexpr unsigned spentLauncher = 0x180000U;
+    constexpr unsigned spentLauncher = unit_flag::cargo | unit_flag::embarked;
     constexpr unsigned missileSlot = binary::bit(3);
     constexpr unsigned missileChannel = binary::bit(4);
 
-    if ((unit.flags & combat_rules::thirdBankUsed) == 0U)
+    if ((unit.flags & unit_flag::thirdBankUsed) == 0U)
     {
         return;
     }
 
-    unit.flags &= ~combat_rules::thirdBankUsed;
+    unit.flags &= ~unit_flag::thirdBankUsed;
 
-    if ((unit.unitType->flags & unit_type_flag::kindMask) == launcherKind)
+    if ((unit.unitType->flags & unit_type_flag::kindMask) == unit_type_flag::launcher)
     {
         // It stays linked for later saves but no longer occupies a tile.
         unit.flags |= spentLauncher;
     }
-    else if (unit.unitType->key == warlord)
+    else if (unit.unitType->key == unit_key::warlord)
     {
         unit.disabled_slots |= missileSlot;
         unit.marked_slots |= missileSlot;
@@ -63,7 +56,7 @@ void spendWeapon(Unit * unit, int bank, bool isSnapFire)
 
     if (bank == 2)
     {
-        unit->flags |= combat_rules::thirdBankUsed;
+        unit->flags |= unit_flag::thirdBankUsed;
     }
 
     if (isSnapFire)
@@ -80,17 +73,17 @@ void spendWeapon(Unit * unit, int bank, bool isSnapFire)
         return;
     }
 
-    if ((bank == 2) || (last && ((unit->flags & combat_rules::moveOrFire) != 0U)))
+    if ((bank == 2) || (last && ((unit->flags & unit_flag::moveOrFire) != 0U)))
     {
         unit->movement = 0;
     }
-    else if ((unit->flags & combat_rules::fireAndMove) != 0U)
+    else if ((unit->flags & unit_flag::fireAndMove) != 0U)
     {
         unit->movement -= unit->unitType->speed;
 
         unit->movement = std::max(unit->movement, 0);
 
-        unit->flags &= ~combat_rules::fireAndMove;
+        unit->flags &= ~unit_flag::fireAndMove;
     }
 }
 
@@ -111,7 +104,7 @@ void releaseMisses(Battle * battle)
         {
             battle->shots.at(active++) = projectile;
         }
-        else if (battle->trail_count < combat_rules::trailLimit)
+        else if (std::cmp_less(battle->trail_count, battle->trails.size()))
         {
             battle->trails.at(battle->trail_count++) = projectile;
         }
@@ -140,7 +133,7 @@ void recoil(Unit * unit, int bank)
     unit->recoil_time = 0;
     int length = 0;
 
-    while ((length < combat_rules::beamLength) && (pose.at(length).count != 0))
+    while ((length < beamLength) && (pose.at(length).count != 0))
     {
         unit->recoil_time += pose.at(length++).duration;
     }
@@ -173,13 +166,13 @@ void recoil(Unit * unit, int bank)
    mounts, even on a miss. */
 bool mountReaches(const Weapon * weapon, const Unit * unit, int * range)
 {
-    if ((unit->unitType->flags & combat_rules::singleShot) != 0U)
+    if ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U)
     {
-        if ((weapon->flags & combat_rules::antiAir) != 0U)
+        if ((weapon->flags & weapon_flag::antiAir) != 0U)
         {
             *range /= 2;
         }
-        else if (*range > combat_rules::shortRange)
+        else if (*range > combat_rules::strikeRange)
         {
             return false;
         }
@@ -195,8 +188,8 @@ int shotLimit(const Unit & unit, const WeaponProfile & profile)
     for (int i = profile.first; i < profile.end; i++)
     {
         const Weapon * weapon = unitWeapon(&unit, i);
-        const unsigned effect = (weapon != nullptr) ? weapon->flags & combat_rules::effectMask : 0;
-        shots += (effect == combat_rules::beamEffect) || (effect == combat_rules::burstEffect) ? combat_rules::burstLimit : 1;
+        const unsigned effect = (weapon != nullptr) ? weapon->flags & weapon_flag::effectMask : 0;
+        shots += (effect == weapon_flag::kustomBurst) || (effect == weapon_flag::liftBeam) ? combat_rules::burstLimit : 1;
     }
 
     return shots;
@@ -257,7 +250,7 @@ void cancelUndo(Session & session)
 
 void spendDetachmentUses(const Unit * left, Session * session, const Weapon & weapon)
 {
-    if ((weapon.flags & combat_rules::groupFire) == 0U)
+    if ((weapon.flags & weapon_flag::groupFire) == 0U)
     {
         return;
     }
@@ -282,7 +275,7 @@ void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
         weaponProfile(&unit, &session.battle->bank);
     }
 
-    unit.flags |= combat_rules::acted;
+    unit.flags |= unit_flag::acted;
     session.action_mode = 1;
 }
 
@@ -366,8 +359,8 @@ namespace
 bool canFireAtCell(const Weapon & weapon)
 {
     // Cell-capable launchers (Pulsa) are not ordinary area weapons.
-    return ((weapon.flags & combat_rules::classMask) == combat_rules::indirectClass) ||
-           ((weapon.flags & combat_rules::pulseMask) == combat_rules::pulseEffect);
+    return ((weapon.flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
+           ((weapon.flags & weapon_flag::specialMask) == weapon_flag::pulse);
 }
 
 bool canFire(const Unit & unit, int slot, int distance)
@@ -590,8 +583,8 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
             const Weapon * weapon = unitWeapon(&attacker, i);
 
             if ((weapon == nullptr) ||
-                (((weapon->flags & combat_rules::classMask) == combat_rules::indirectClass) && (target.altitude > 1)) ||
-                (((weapon->flags & combat_rules::specialClass) != 0U) && (target.altitude != 0)))
+                (((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) && (target.altitude > 1)) ||
+                (((weapon->flags & weapon_flag::specialClass) != 0U) && (target.altitude != 0)))
             {
                 continue;
             }
@@ -613,12 +606,12 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
 
 bool snapFire(Game * game, Unit * target)
 {
-    if (((target->flags & combat_rules::outOfAction) != 0U) || ((target->flags & combat_rules::acted) == 0U))
+    if (((target->flags & outOfAction) != 0U) || ((target->flags & unit_flag::acted) == 0U))
     {
         return false;
     }
 
-    target->flags &= ~combat_rules::acted;
+    target->flags &= ~unit_flag::acted;
     Session * session = &game->session;
     Reaction best;
 
