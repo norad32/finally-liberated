@@ -2,18 +2,12 @@
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <span>
 #include <utility>
-
-const std::array<int, record_size::directions> step_x = {{0, 1, 2, 1, 0, -1, -2, -1}};
-const std::array<std::array<int, record_size::directions>, 2> step_y = {
-    {{-1, 0, 0, 1, 1, 1, 0, 0}, {-1, -1, 0, 0, 1, 0, 0, -1}},
-};
 
 namespace
 {
@@ -74,8 +68,9 @@ void advance(Ray * r)
         r->error -= 2 * r->fall;
     }
 
-    r->y += step_y.at(binary::parity(r->x)).at(dir);
-    r->x += step_x.at(dir);
+    const Position next = board::adjacent({.x = r->x, .y = r->y}, dir);
+    r->x = next.x;
+    r->y = next.y;
 }
 
 int groundHeight(const Cell * cell)
@@ -218,7 +213,7 @@ std::span<uint8_t> sightPlane(const Map & map, uint8_t * seen)
 
 void markVisible(const Map & map, uint8_t * seen, const Ray & ray, int weight)
 {
-    const int index = (ray.x * map.height) + ray.y + map_limits::rowBias;
+    const int index = cellIndex(map, ray.x, ray.y);
     auto & value = sightPlane(map, seen).subspan(index).front();
 
     if (binary::masked(value, board::visibleTile) == 0)

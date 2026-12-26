@@ -441,34 +441,22 @@ int visibleThreat(const Session * session, int side, const uint8_t * field)
             continue;
         }
 
-        if (binary::masked(storage::at(cells, (position.x * session->map.height) + position.y + map_limits::rowBias),
-                           board::visibleTile) != 0)
+        if (binary::masked(storage::at(cells, cellIndex(session->map, position.x, position.y)), board::visibleTile) != 0)
         {
             count++;
         }
 
-        if ((other->unitType->flags & unit_type_flag::wide) != 0U)
-        {
-            const unsigned mask = other->unitType->facing.at(board::heading(position.facing));
-
-            for (int d = 0; d < board::directions; d++)
+        forEachExtraTile(
+            *other->unitType,
+            position,
+            [&](Position tile)
             {
-                if ((mask & binary::bit(d)) == 0U)
-                {
-                    continue;
-                }
-
-                const int x = position.x + step_x.at(d);
-                const int y = position.y + step_y.at(binary::parity(position.x)).at(d);
-
-                if ((mapCell(&session->map, x, y) != nullptr) &&
-                    (binary::masked(storage::at(cells, (x * session->map.height) + y + map_limits::rowBias),
-                                    board::visibleTile) != 0))
+                if ((mapCell(&session->map, tile.x, tile.y) != nullptr) &&
+                    (binary::masked(storage::at(cells, cellIndex(session->map, tile.x, tile.y)), board::visibleTile) != 0))
                 {
                     count++;
                 }
-            }
-        }
+            });
 
         if (count >= 2)
         {
@@ -587,7 +575,7 @@ int fieldPressure(const Session * session, int viewer, const uint8_t * field)
             continue;
         }
 
-        sum += storage::at(cells, (position.x * session->map.height) + position.y + map_limits::rowBias);
+        sum += storage::at(cells, cellIndex(session->map, position.x, position.y));
         count++;
     }
 
@@ -748,7 +736,9 @@ int plotRange(Map * map, const Unit * unit, int * bank)
             {
                 const int tx = x + (sign * dx);
 
-                if (mapCell(map, tx, ty) == nullptr)
+                Cell * cell = mapCell(map, tx, ty);
+
+                if (cell == nullptr)
                 {
                     continue;
                 }
@@ -757,7 +747,7 @@ int plotRange(Map * map, const Unit * unit, int * bank)
 
                 if (lineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
                 {
-                    map->cells.at((tx * map->height) + ty + map_limits::rowBias).feature |= 1U;
+                    cell->feature |= 1U;
                 }
             }
         }

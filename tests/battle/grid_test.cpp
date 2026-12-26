@@ -1,5 +1,8 @@
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 TEST_CASE("TileDirection_Should_KeepFacing_If_TargetIsCurrentTile", "[battle][grid]")
 {
@@ -30,4 +33,28 @@ TEST_CASE("PopRoute_Should_PreferGreaterTravelledCost_If_PrioritiesTie", "[battl
     RouteNode next{};
     REQUIRE(popRoute(&routes, &next));
     CHECK(next.x == 6);
+}
+
+TEST_CASE("Adjacent_Should_StayInRow_If_MovingNorthEastFromEvenColumn", "[battle][grid]")
+{
+    const auto tile = board::adjacent({.x = 4, .y = 5, .facing = 3}, 1);
+    CHECK(tile.x == 5);
+    CHECK(tile.y == 5);
+    CHECK(tile.facing == 3);
+}
+
+TEST_CASE("Adjacent_Should_ClimbOneRow_If_MovingNorthEastFromOddColumn", "[battle][grid]")
+{
+    const auto tile = board::adjacent({.x = 5, .y = 5}, 1);
+    CHECK(tile.x == 6);
+    CHECK(tile.y == 4);
+}
+
+TEST_CASE("Adjacent_Should_ReturnToStart_If_SteppingBack", "[battle][grid]")
+{
+    const int column = GENERATE(4, 5);
+    const int direction = GENERATE(range(0, board::directions));
+    const auto tile = board::adjacent(board::adjacent({.x = column, .y = 5}, direction), (direction + 4) % board::directions);
+    CHECK(tile.x == column);
+    CHECK(tile.y == 5);
 }

@@ -45,6 +45,7 @@ add_game_tests(battle_tests fl_battle
     battle/flight_test.cpp
     battle/geometry_test.cpp
     battle/grid_test.cpp
+    battle/map_test.cpp
     battle/sight_test.cpp
     battle/weapons_test.cpp
 )

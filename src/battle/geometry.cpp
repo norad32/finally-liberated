@@ -36,13 +36,6 @@ int screenY(const Map * map, Position position)
            binary::masked(cell->flags, board::elevationMask) - (isSlope(*cell) ? board::quarterTile : 0);
 }
 
-Position combat::adjacent(Position position, int direction)
-{
-    position.y += step_y.at(binary::parity(position.x)).at(direction);
-    position.x += step_x.at(direction);
-    return position;
-}
-
 Position combat::clampToMap(const Map & map, Position position)
 {
     position.x = std::clamp(position.x, 0, map.width - 1);

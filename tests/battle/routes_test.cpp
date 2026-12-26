@@ -4,6 +4,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <memory>
 #include <new>
@@ -151,4 +152,15 @@ TEST_CASE_METHOD(Assault, "ChargeTarget_Should_KeepLastPath", "[battle][routes]"
     attacker.route.runs.front() = Run{.length = 2, .direction = 1};
     chargeTarget(game.get(), &attacker, &game->session.units.at(1));
     CHECK(attacker.route.runs.front().length == 2);
+}
+
+TEST_CASE("RingCell_Should_ListAllTilesWithinTwoSteps", "[battle][routes]")
+{
+    const Position center{.x = GENERATE(6, 7), .y = 6};
+
+    for (int i = 0; i < 24; i++)
+    {
+        const auto tile = ringCell(center, center.x % 2, i);
+        CHECK(staggeredDistance(center.x, center.y, tile.x, tile.y) == (i < 8 ? 1 : 2));
+    }
 }

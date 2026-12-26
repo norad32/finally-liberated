@@ -41,12 +41,10 @@ void misfire(Game & game, Unit & gun, const Weapon * weapon)
 
 void kickBack(Session & session, Unit & gun, int facing)
 {
-    const Map & map = session.map;
     const int back = board::opposite(facing);
-    const Position dest = combat::adjacent(gun.position, back);
+    const Position dest = board::adjacent(gun.position, back);
 
-    if ((static_cast<unsigned>(dest.x) < static_cast<unsigned>(map.width)) && (dest.y >= -map_limits::rowBias) &&
-        (dest.y < map.height - map_limits::rowBias) && canLand(&session, &gun, dest.x, dest.y, back))
+    if ((mapCell(&session.map, dest.x, dest.y) != nullptr) && canLand(&session, &gun, dest.x, dest.y, back))
     {
         refreshStructures(&session, gun.position, dest);
         gun.position = gun.route.goal = dest;
@@ -120,15 +118,6 @@ namespace
    last lookup survives an empty search. */
 const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * target)
 {
-    static constexpr std::array<int, 24> dx = {
-        {0, 1, 2, 1, 0, -1, -2, -1, 0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1},
-    };
-    static constexpr std::array<std::array<int, 24>, 2> dy = {
-        {
-            {-1, 0, 0, 1, 1, 1, 0, 0, -2, -1, -1, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1},
-            {-1, -1, 0, 0, 1, 0, 0, -1, -2, -2, -1, -1, 0, 0, 1, 1, 2, 1, 1, 0, 0, -1, -1, -2},
-        },
-    };
     const Session * session = &game.session;
     std::array<const Unit *, combat_rules::outerCells> options{};
     const Unit * victim = nullptr;
@@ -136,10 +125,8 @@ const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * targ
 
     for (int i = 0; i < combat_rules::outerCells; i++)
     {
-        victim = routeBlocker(session,
-                              target,
-                              target->position.x + dx.at(i),
-                              target->position.y + dy.at(binary::parity(attacker->position.x)).at(i));
+        const Position tile = ringCell(target->position, binary::parity(attacker->position.x), i);
+        victim = routeBlocker(session, target, tile.x, tile.y);
 
         if ((victim == nullptr) || ((victim->flags & unit_flag::inactive) != 0U) || (victim->detachment < 0) ||
             !hostile(*session, victim->side, attacker->side) ||
@@ -168,7 +155,7 @@ Position scatterLanding(Game & game, const Unit & victim)
 
     while ((steps--) != 0)
     {
-        dest = combat::adjacent(dest, direction);
+        dest = board::adjacent(dest, direction);
     }
 
     dest.x = std::clamp(dest.x, 0, session.map.width - 1);

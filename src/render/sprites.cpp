@@ -1449,23 +1449,20 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
         position = unit->position;
         overviewDot(game, position.x, position.y, color);
 
-        if (((unit->unitType->flags & unit_type_flag::wide) != 0U) && !unit->unmarked_turn)
+        if (!unit->unmarked_turn)
         {
-            const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
-
-            for (int d = 0; d < board::directions; d++)
-            {
-                const int col = position.x + step_x.at(d);
-                const int row = position.y + step_y.at(binary::parity(position.x)).at(d);
-
-                /* The four-pixel cell at column 70 still contributes
-                   its left occupancy pixel at the clipped edge. */
-                if (((mask & binary::bit(d)) != 0U) && (static_cast<unsigned>(col) <= sprite_art::mapCells) &&
-                    (static_cast<unsigned>(row) < sprite_art::mapCells))
-                {
-                    overviewDot(game, col, row, color);
-                }
-            }
+            forEachExtraTile(*unit->unitType,
+                             position,
+                             [game, color](Position tile)
+                             {
+                                 /* The four-pixel cell at column 70 still contributes
+                                    its left occupancy pixel at the clipped edge. */
+                                 if ((static_cast<unsigned>(tile.x) <= sprite_art::mapCells) &&
+                                     (static_cast<unsigned>(tile.y) < sprite_art::mapCells))
+                                 {
+                                     overviewDot(game, tile.x, tile.y, color);
+                                 }
+                             });
         }
     }
 }

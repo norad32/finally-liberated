@@ -1,3 +1,4 @@
+#include "battle/footprint.hpp"
 #include "battle/sound.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
@@ -76,11 +77,6 @@ constexpr std::array<std::array<uint8_t, 8>, 10> costs = {
     },
 };
 
-int offset(const Map * map, int x, int y)
-{
-    return (x * map->height) + y + map_limits::rowBias;
-}
-
 bool small(const Unit * movingUnit)
 {
     const int category = unit_type_flag::kind(movingUnit->unitType->flags);
@@ -105,8 +101,9 @@ int spoke(const Unit * unit, Position position, int x, int y)
 
     for (int d = 0; d < board::directions; d++)
     {
-        if (((mask & binary::bit(d)) != 0U) && (position.x + step_x.at(d) == x) &&
-            (position.y + step_y.at(binary::parity(position.x)).at(d) == y))
+        const Position tile = board::adjacent(position, d);
+
+        if (((mask & binary::bit(d)) != 0U) && (tile.x == x) && (tile.y == y))
         {
             return d;
         }
@@ -230,26 +227,16 @@ void retainFootprint(Session * session, Unit * unit, int direction)
         return;
     }
 
-    const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
-
-    for (int d = 0; d < board::directions; d++)
-    {
-        if ((mask & binary::bit(d)) == 0U)
-        {
-            continue;
-        }
-
-        const int x = position.x + step_x.at(d);
-        const int y = position.y + step_y.at(binary::parity(position.x)).at(d);
-
-        if (mapCell(&session->map, x, y) == nullptr)
-        {
-            continue;
-        }
-
-        Cell * cell = &session->map.cells.at(offset(&session->map, x, y));
-        cell->retained_tags = occupancyAt(unit, x, y, false, session->owner) >> routes_rules::spokeShift;
-    }
+    forEachExtraTile(*unit->unitType,
+                     position,
+                     [&](Position tile)
+                     {
+                         if (Cell * cell = mapCell(&session->map, tile.x, tile.y))
+                         {
+                             cell->retained_tags =
+                                 occupancyAt(unit, tile.x, tile.y, false, session->owner) >> routes_rules::spokeShift;
+                         }
+                     });
 
     unit->unmarked_turn = true;
 }
@@ -287,8 +274,9 @@ Occupant occupant(const Session * session, const Unit * movingUnit, int x, int y
     if ((cell != nullptr) && (binary::masked(cell->retained_tags, routes_rules::spokeFlag) != 0))
     {
         const int back = board::opposite(board::heading(cell->retained_tags));
-        y += step_y.at(binary::parity(x)).at(back);
-        x += step_x.at(back);
+        const Position anchor = board::adjacent({.x = x, .y = y}, back);
+        x = anchor.x;
+        y = anchor.y;
     }
 
     // A charge plans its whole path as if its target were already gone.
@@ -347,7 +335,8 @@ bool edge(unsigned mask, int d)
 
 bool flank(const Map * map, int x, int y, int d, int bend)
 {
-    const Cell * cell = mapCell(map, x + step_x.at(d), y + step_y.at(binary::parity(x)).at(d));
+    const Position tile = board::adjacent({.x = x, .y = y}, d);
+    const Cell * cell = mapCell(map, tile.x, tile.y);
 
     if ((cell == nullptr) || (cell->crossings == 0U))
     {
@@ -401,8 +390,9 @@ int footprintCost(const Session * session,
         }
 
         const int dir = wide ? i : headings.at(i);
-        const int cx = nx + step_x.at(dir);
-        const int cy = ny + step_y.at(binary::parity(nx)).at(dir);
+        const Position tile = board::adjacent({.x = nx, .y = ny}, dir);
+        const int cx = tile.x;
+        const int cy = tile.y;
         const Cell * c = mapCell(&session->map, cx, cy);
 
         if (c == nullptr)
@@ -505,9 +495,9 @@ int destinationCost(const Session * session,
 
 int price(const Session * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked)
 {
-    const int nx = d < 0 ? x : x + step_x.at(d);
-    const int ny = d < 0 ? y : y + step_y.at(binary::parity(x)).at(d);
-    return destinationCost(session, unit, x, y, nx, ny, d, mode, originMarked);
+    const Position here{.x = x, .y = y};
+    const Position next = d < 0 ? here : board::adjacent(here, d);
+    return destinationCost(session, unit, x, y, next.x, next.y, d, mode, originMarked);
 }
 
 } // namespace
@@ -548,7 +538,7 @@ int placementCost(const Session * session, const Unit * unit, int x, int y, bool
 int chooseStep(const Session * session, const Unit * unit, int x, int y, int preferred, bool project)
 {
     const auto & scores = session->battle->scores;
-    const int here = scores.at(offset(&session->map, x, y));
+    const int here = scores.at(cellIndex(session->map, x, y));
 
     if (here <= 1)
     {
@@ -559,15 +549,14 @@ int chooseStep(const Session * session, const Unit * unit, int x, int y, int pre
     {
         const int index = i < 0 ? preferred : i;
         const int d = headings.at(index);
-        const int nx = x + step_x.at(d);
-        const int ny = y + step_y.at(binary::parity(x)).at(d);
+        const Position next = board::adjacent({.x = x, .y = y}, d);
 
-        if (mapCell(&session->map, nx, ny) == nullptr)
+        if (mapCell(&session->map, next.x, next.y) == nullptr)
         {
             continue;
         }
 
-        const int value = scores.at(offset(&session->map, nx, ny));
+        const int value = scores.at(cellIndex(session->map, next.x, next.y));
 
         if ((value != 0) && (value < here) &&
             (value + price(session, unit, x, y, d, project ? Occupancy::Vacate : Occupancy::Live, false) == here))
@@ -582,14 +571,13 @@ int chooseStep(const Session * session, const Unit * unit, int x, int y, int pre
 void encodeRoute(const Session * session, Unit * unit, bool project)
 {
     Route * route = &unit->route;
-    int x = unit->position.x;
-    int y = unit->position.y;
+    Position position = unit->position;
     const int first = static_cast<int>((unit->flags & unit_flag::inTransit) != 0U);
     route->count = first;
 
     for (;;)
     {
-        const int step = chooseStep(session, unit, x, y, -1, project);
+        const int step = chooseStep(session, unit, position.x, position.y, -1, project);
 
         if (step < 0)
         {
@@ -609,8 +597,7 @@ void encodeRoute(const Session * session, Unit * unit, bool project)
         }
 
         route->runs.at(route->count - 1).length++;
-        y += step_y.at(binary::parity(x)).at(d);
-        x += step_x.at(d);
+        position = board::adjacent(position, d);
     }
 }
 
@@ -685,15 +672,16 @@ bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool fi
     for (int i = 0; i < board::directions; i++)
     {
         const int d = headings.at(i);
-        const int nx = x + step_x.at(d);
-        const int ny = y + step_y.at(binary::parity(x)).at(d);
+        const Position next = board::adjacent({.x = x, .y = y}, d);
+        const int nx = next.x;
+        const int ny = next.y;
 
         if (mapCell(map, nx, ny) == nullptr)
         {
             continue;
         }
 
-        const int idx = offset(map, nx, ny);
+        const int idx = cellIndex(*map, nx, ny);
 
         if (scores.at(idx) <= node.cost)
         {
@@ -753,9 +741,9 @@ int search(Session * session, Unit * unit, int tx, int ty, bool field, Occupancy
     memset(scores.data(), UINT8_MAX, static_cast<size_t>(map->width) * map->height);
     RouteHeap * heap = &session->battle->heap;
     heap->count = 0;
-    const int start = offset(map, position.x, position.y);
+    const int start = cellIndex(*map, position.x, position.y);
     const int h = field ? 0 : staggeredDistance(position.x, position.y, tx, ty);
-    scores.at(offset(map, tx, ty)) = 1;
+    scores.at(cellIndex(*map, tx, ty)) = 1;
     pushRoute(heap,
               RouteNode{
                   .priority = static_cast<uint8_t>(h + 1),
@@ -848,7 +836,7 @@ bool withinMovement(Session * session, int x, int y)
         search(session, unit, unit->position.x, unit->position.y, true, Occupancy::Live);
     }
 
-    return session->battle->scores.at(offset(&session->map, x, y)) <= unit->movement + 1;
+    return session->battle->scores.at(cellIndex(session->map, x, y)) <= unit->movement + 1;
 }
 
 int findRoute(Session * session, Unit * unit, int x, int y, bool field, bool project)
@@ -935,8 +923,7 @@ bool backtrack(Session * session, Unit * unit, Position * goal)
 
     while (true)
     {
-        goal->y += step_y.at(binary::parity(goal->x)).at(board::opposite(dir));
-        goal->x += step_x.at(board::opposite(dir));
+        *goal = board::adjacent(*goal, board::opposite(dir));
 
         if ((goal->x == position.x) && (goal->y == position.y))
         {
@@ -1175,11 +1162,8 @@ bool startDrive(Unit * unit, Game * game, Route * route, const Position & positi
     unit->movement -= cost;
     unit->flags |= unit_flag::inTransit;
     route->active = true;
-    route->next = Position{
-        .x = position.x + step_x.at(d),
-        .y = position.y + step_y.at(binary::parity(position.x)).at(d),
-        .facing = board::withHeading(route->charging ? board::charging : board::advancing, d),
-    };
+    route->next = board::adjacent(position, d);
+    route->next.facing = board::withHeading(route->charging ? board::charging : board::advancing, d);
     route->elapsed = 0;
 
     /* Unanimated movement retains cover through both halves of the step. Animated movement
@@ -1245,8 +1229,8 @@ bool beginStep(Game * game, Unit * unit)
 
     if ((unit->flags & unit_flag::aircraft) != 0U)
     {
-        const Cell * to =
-            mapCell(&game->session.map, position.x + step_x.at(d), position.y + step_y.at(binary::parity(position.x)).at(d));
+        const Position next = board::adjacent(position, d);
+        const Cell * to = mapCell(&game->session.map, next.x, next.y);
         const int obstacle = (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
 
         if (obstacle > unit->altitude)
@@ -1457,12 +1441,10 @@ bool markStructure(Session * session, bool all, int fromX, int toX, Map * map, i
 
     while (reader.left != 0U)
     {
-        const int dx = static_cast<int16_t>(word(&reader));
-        const int dy = static_cast<int16_t>(word(&reader));
-        int rows = static_cast<int16_t>(word(&reader)) / 2;
-        word(&reader);
-        const int x = structure->x + dx;
-        int y = structure->y + dy + static_cast<int>((binary::parity(structure->x) == 0) && (binary::parity(dx) != 0));
+        const FootprintTile tile = nextFootprintTile(*structure, reader);
+        const int x = tile.x;
+        int y = tile.y;
+        int rows = tile.height / 2;
 
         if ((x == fromX) || (x == toX))
         {
@@ -1538,7 +1520,7 @@ namespace
 void clearFootprint(Session * session, const Unit * unit)
 {
     const Position from = unit->position;
-    Cell * origin = &session->map.cells.at(offset(&session->map, from.x, from.y));
+    Cell * origin = &session->map.cells.at(cellIndex(session->map, from.x, from.y));
     // An aircraft can cross a wreck. Leaving the cell clears the entire
     // occupancy byte, including the impassable bit, but not the wreck sprite.
     origin->sealed = false;
@@ -1554,15 +1536,13 @@ void clearFootprint(Session * session, const Unit * unit)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const int x = from.x + step_x.at(d);
-        const int y = from.y + step_y.at(binary::parity(from.x)).at(d);
+        const Position tile = board::adjacent(from, d);
+        Cell * cell = mapCell(&session->map, tile.x, tile.y);
 
-        if (mapCell(&session->map, x, y) == nullptr)
+        if (cell == nullptr)
         {
             continue;
         }
-
-        Cell * cell = &session->map.cells.at(offset(&session->map, x, y));
 
         if ((mask & binary::bit(d)) != 0U)
         {
@@ -1587,11 +1567,8 @@ void midpoint(Session * session, Unit * unit)
     if ((route->count == 0) && route->finishing && ((unit->flags & unit_flag::squad) != 0U))
     {
         const int d = binary::masked(unit->members.at(4).action, 7U);
-        Position next = {
-            .x = from.x + step_x.at(d),
-            .y = from.y + step_y.at(binary::parity(from.x)).at(d),
-            .facing = board::withHeading(board::advancing, d),
-        };
+        Position next = board::adjacent(from, d);
+        next.facing = board::withHeading(board::advancing, d);
 
         if (mapCell(&session->map, next.x, next.y) == nullptr)
         {
@@ -1601,7 +1578,7 @@ void midpoint(Session * session, Unit * unit)
         /* Clear only the origin. The requested cell is already reserved for the second half. */
         if ((next.x != route->next.x) || (next.y != route->next.y))
         {
-            session->map.cells.at(offset(&session->map, route->next.x, route->next.y)).reserved = true;
+            session->map.cells.at(cellIndex(session->map, route->next.x, route->next.y)).reserved = true;
             reserved = false;
         }
 
@@ -1615,29 +1592,21 @@ void midpoint(Session * session, Unit * unit)
     if ((unit->unitType->flags & unit_type_flag::wide) != 0U)
     {
         unit->flags &= ~unit_flag::footprintPending;
-        const Position position = route->next;
-        const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
-
-        for (int d = 0; d < board::directions; d++)
-        {
-            if ((mask & binary::bit(d)) == 0U)
-            {
-                continue;
-            }
-
-            const int x = position.x + step_x.at(d);
-            const int y = position.y + step_y.at(binary::parity(position.x)).at(d);
-
-            if ((x > 0) && (x < session->map.width) && ((x != from.x) || (y != from.y)) && (spoke(unit, from, x, y) < 0))
-            {
-                unit->flags |= unit_flag::footprintPending;
-            }
-        }
+        forEachExtraTile(*unit->unitType,
+                         route->next,
+                         [&](Position tile)
+                         {
+                             if ((tile.x > 0) && (tile.x < session->map.width) && ((tile.x != from.x) || (tile.y != from.y)) &&
+                                 (spoke(unit, from, tile.x, tile.y) < 0))
+                             {
+                                 unit->flags |= unit_flag::footprintPending;
+                             }
+                         });
     }
 
     unit->position = route->next;
     unit->unmarked_turn = false;
-    session->map.cells.at(offset(&session->map, unit->position.x, unit->position.y)).retained_tags = 0;
+    session->map.cells.at(cellIndex(session->map, unit->position.x, unit->position.y)).retained_tags = 0;
     unit->flags = (unit->flags & ~unit_flag::inTransit) | unit_flag::acted;
     unit->reserved = reserved;
     unit->stripped = false;

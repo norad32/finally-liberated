@@ -165,7 +165,7 @@ struct Leg
 Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
 {
     const Map & map = game.session.map;
-    Leg leg{.from = shot.cell, .to = combat::adjacent(shot.cell, direction)};
+    Leg leg{.from = shot.cell, .to = board::adjacent(shot.cell, direction)};
 
     if ((range >= 0) && (shot.area != 0))
     {
@@ -173,7 +173,7 @@ Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
 
         while ((steps--) != 0)
         {
-            leg.to = combat::adjacent(leg.to, direction);
+            leg.to = board::adjacent(leg.to, direction);
         }
     }
     else if (range >= 0)
@@ -185,7 +185,7 @@ Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
              i++)
         {
             leg.from = leg.to;
-            leg.to = combat::adjacent(leg.to, direction);
+            leg.to = board::adjacent(leg.to, direction);
             range--;
         }
 
@@ -193,7 +193,7 @@ Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
 
         for (int i = 0; i < range; i++)
         {
-            leg.to = combat::adjacent(leg.to, direction);
+            leg.to = board::adjacent(leg.to, direction);
         }
     }
 
@@ -364,7 +364,7 @@ bool barrageImpact(Game & game, Projectile & shot)
 
     for (int i = 0; i < 3; i++)
     {
-        end = combat::adjacent(end, direction);
+        end = board::adjacent(end, direction);
     }
 
     end = combat::clampToMap(map, end);

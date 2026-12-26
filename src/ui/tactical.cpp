@@ -1130,9 +1130,9 @@ void enterBattle(Game * game)
         const int x = static_cast<int32_t>(region->objectives.at(i).front());
         const int y = static_cast<int32_t>(region->objectives.at(i).at(1));
 
-        if (mapCell(&session->map, x, y) != nullptr)
+        if (Cell * cell = mapCell(&session->map, x, y))
         {
-            session->map.cells.at((x * session->map.height) + y + map_limits::rowBias).objective = true;
+            cell->objective = true;
         }
     }
 

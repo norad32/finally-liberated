@@ -1,6 +1,8 @@
 #pragma once
 
+#include "fl/battle/limits.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace map_limits
@@ -23,6 +25,26 @@ struct Position
     int32_t y;
     int32_t facing;
 };
+
+// Column and row offsets by heading, clockwise from north. Neighbouring columns are half a row apart.
+inline constexpr std::array<int, board::directions> step_x = {{0, 1, 2, 1, 0, -1, -2, -1}};
+inline constexpr std::array<std::array<int, board::directions>, 2> step_y = {
+    {{-1, 0, 0, 1, 1, 1, 0, 0}, {-1, -1, 0, 0, 1, 0, 0, -1}},
+};
+
+namespace board
+{
+
+// The next tile in a direction. The facing stays the same.
+[[nodiscard]] constexpr Position adjacent(Position position, int direction)
+{
+    const auto odd = static_cast<size_t>(static_cast<unsigned>(position.x) & 1U);
+    position.y += step_y.at(odd).at(direction);
+    position.x += step_x.at(direction);
+    return position;
+}
+
+} // namespace board
 
 int staggeredDistance(int x, int y, int tx, int ty);
 int tileDirection(int x, int y, int tx, int ty, int fallback);

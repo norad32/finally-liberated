@@ -189,7 +189,7 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
 
         for (int i = 0; (i < mountCount) && combat::coveredByField(map, start); i++)
         {
-            start = combat::adjacent(start, dir);
+            start = board::adjacent(start, dir);
         }
 
         Point field{.x = end.x, .y = end.y};

@@ -311,7 +311,7 @@ void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
     {
         for (int y = area.y; y < area.y + area.h; y++)
         {
-            storage::at(scores, (x * map.height) + y + map_limits::rowBias) = 0;
+            storage::at(scores, cellIndex(map, x, y)) = 0;
         }
     }
 }
@@ -338,8 +338,7 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
     {
         for (int y = 0; y < session->map.height - (2 * map_limits::rowBias); y++)
         {
-            const int rank =
-                placementRank(*session, storage::at(scores, (x * session->map.height) + y + map_limits::rowBias), x, y);
+            const int rank = placementRank(*session, storage::at(scores, cellIndex(session->map, x, y)), x, y);
 
             if ((rank > best) && available(session, unit, x, y))
             {
@@ -394,19 +393,18 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const int x = chosen.x + step_x.at(d);
-        const int y = chosen.y + step_y.at(binary::parity(chosen.x)).at(d);
+        const Position tile = board::adjacent(chosen, d);
 
-        if ((x <= 0) || (mapCell(&session->map, x, y) == nullptr))
+        if ((tile.x <= 0) || (mapCell(&session->map, tile.x, tile.y) == nullptr))
         {
             continue;
         }
 
-        uint8_t * v = &storage::at(scores, (x * session->map.height) + y + map_limits::rowBias);
+        uint8_t * v = &storage::at(scores, cellIndex(session->map, tile.x, tile.y));
         *v = *v > deploy_rules::occupancyPenalty ? *v - deploy_rules::occupancyPenalty : 0;
     }
 
-    storage::at(scores, (chosen.x * session->map.height) + chosen.y + map_limits::rowBias) = 0;
+    storage::at(scores, cellIndex(session->map, chosen.x, chosen.y)) = 0;
     return true;
 }
 
@@ -473,8 +471,7 @@ void scorePositions(const Session * session,
         {
             if (placement.allows(x, y, unit->unitType->price) && available(session, unit, x, y))
             {
-                storage::at(placement.scores, (x * map->height) + y + map_limits::rowBias) =
-                    score(session, unit, x, y, radius, minimum, seen);
+                storage::at(placement.scores, cellIndex(*map, x, y)) = score(session, unit, x, y, radius, minimum, seen);
             }
         }
     }

@@ -36,7 +36,7 @@ void scatterAim(Game & game, Position & cell)
 
     while ((steps--) != 0)
     {
-        cell = combat::adjacent(cell, direction);
+        cell = board::adjacent(cell, direction);
     }
 
     cell = combat::clampToMap(game.session.map, cell);

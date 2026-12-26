@@ -42,16 +42,6 @@ int draw(Game * game, const char * site)
     return battleDrawAt(&game->rng, site);
 }
 
-Cell * fieldCell(Map * map, int x, int y)
-{
-    if (mapCell(map, x, y) == nullptr)
-    {
-        return nullptr;
-    }
-
-    return &map->cells.at((x * map->height) + y + map_limits::rowBias);
-}
-
 bool inField(const Map * map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
@@ -123,8 +113,7 @@ void tracePulse(Game * game, Projectile * projectile, const Map * map, Position 
                 d = board::west;
             }
 
-            end.y += step_y.at(binary::parity(end.x)).at(d);
-            end.x += step_x.at(d);
+            end = board::adjacent(end, d);
         }
     }
 
@@ -197,7 +186,7 @@ void snapshot(Map * map, Position position, FieldSnapshot & saved, bool save)
     {
         const int x = position.x + (i % 5) - (i / 5);
         const int y = position.y - 2 + (((i / 5) + (i % 5) + static_cast<int>(binary::parity(position.x) == 0)) / 2);
-        Cell * cell = fieldCell(map, x, y);
+        Cell * cell = mapCell(map, x, y);
 
         if (cell == nullptr)
         {
@@ -220,7 +209,7 @@ void snapshot(Map * map, Position position, FieldSnapshot & saved, bool save)
 
 void markField(Map * map, Position position)
 {
-    Cell * cell = fieldCell(map, position.x, position.y);
+    Cell * cell = mapCell(map, position.x, position.y);
 
     if (cell != nullptr)
     {
@@ -229,7 +218,8 @@ void markField(Map * map, Position position)
 
     for (int d = 0; d < board::directions; d++)
     {
-        cell = fieldCell(map, position.x + step_x.at(d), position.y + step_y.at(binary::parity(position.x)).at(d));
+        const Position tile = board::adjacent(position, d);
+        cell = mapCell(map, tile.x, tile.y);
 
         if (cell == nullptr)
         {
@@ -441,8 +431,7 @@ void combat_effects::scatterVortex(Game & game, Projectile & shot)
 
         while (steps > 0)
         {
-            end.y += step_y.at(binary::parity(end.x)).at(direction);
-            end.x += step_x.at(direction);
+            end = board::adjacent(end, direction);
             steps -= static_cast<int>(!inField(&map, end));
         }
     }
@@ -491,15 +480,14 @@ void driftVortex(Game & game, Pulse & field)
 
     for (int i = 0; i < distance; i++)
     {
-        const int x = field.center.x + step_x.at(direction);
-        const int y = field.center.y + step_y.at(binary::parity(field.center.x)).at(direction);
+        const Position next = board::adjacent(field.center, direction);
 
-        if (mapCell(&map, x, y) == nullptr)
+        if (mapCell(&map, next.x, next.y) == nullptr)
         {
             break;
         }
 
-        field.center = Position{.x = x, .y = y};
+        field.center = Position{.x = next.x, .y = next.y};
     }
 
     snapshot(&map, field.center, field.snapshot, true);

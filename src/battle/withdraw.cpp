@@ -134,9 +134,9 @@ bool atExit(const Map * map, Position position)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Cell * cell = mapCell(map, position.x + step_x.at(d), position.y + step_y.at(binary::parity(position.x)).at(d));
+        const Position tile = board::adjacent(position, d);
 
-        if (exitTile(cell))
+        if (exitTile(mapCell(map, tile.x, tile.y)))
         {
             return true;
         }

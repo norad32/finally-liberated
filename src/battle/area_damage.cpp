@@ -2,6 +2,7 @@
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/damage.hpp"
+#include "battle/footprint.hpp"
 #include "battle/geometry.hpp"
 #include "battle/roll.hpp"
 #include "battle/sound.hpp"
@@ -130,17 +131,13 @@ void crushOccupants(Game & game, const Structure * structure)
 
     while (cells.left != 0U)
     {
-        const int dx = static_cast<int16_t>(word(&cells));
-        const int dy = static_cast<int16_t>(word(&cells));
-        take(&cells, 4);
-        const int x = structure->x + dx;
-        const int y = structure->y + dy + static_cast<int>((binary::parity(structure->x) == 0) && (binary::parity(dx) != 0));
+        const FootprintTile tile = nextFootprintTile(*structure, cells);
 
         for (int i = 0; i < session.count; i++)
         {
             Unit * unit = &session.units.at(i);
 
-            if ((occupancyAt(unit, x, y, false, session.owner) & sideMask) == 0U)
+            if ((occupancyAt(unit, tile.x, tile.y, false, session.owner) & sideMask) == 0U)
             {
                 continue;
             }
@@ -311,7 +308,7 @@ void combat::areaHit(Game & game, const Projectile * projectile)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = combat::adjacent(center, d);
+        const Position tile = board::adjacent(center, d);
         damageRing(game, tile.x, tile.y, projectile->weapon->penetration / 2, false);
     }
 

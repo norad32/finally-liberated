@@ -1,3 +1,4 @@
+#include "battle/footprint.hpp"
 #include "fl/battle.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -133,12 +134,13 @@ bool areas(Reader * reader, Map * map)
         /* Decorations follow building footprints. UINT32_MAX preserves the previous movement cost. */
         if (area->terrain != UINT32_MAX)
         {
-            if ((area->terrain > map_rules::lastTerrain) || (mapCell(map, area->x, area->y) == nullptr))
+            Cell * cell = mapCell(map, area->x, area->y);
+
+            if ((area->terrain > map_rules::lastTerrain) || (cell == nullptr))
             {
                 return false;
             }
 
-            Cell * cell = &map->cells.at((area->x * map->height) + area->y + map_limits::rowBias);
             cell->terrain = (cell->terrain & ~board::terrainMask) | area->terrain;
         }
     }
@@ -198,30 +200,22 @@ void apply(Map * map, Structure * structure, FootprintMode mode)
 
     while (reader.left != 0U)
     {
-        const int dx = static_cast<int16_t>(word(&reader));
-        const int dy = static_cast<int16_t>(word(&reader));
-        const int height = static_cast<int16_t>(word(&reader));
-        const int crossings = word(&reader);
-        const int x = structure->x + dx;
-        const int y = structure->y + dy + static_cast<int>((binary::parity(structure->x) == 0) && (binary::parity(dx) != 0));
+        const auto [x, y, height, crossings] = nextFootprintTile(*structure, reader);
 
         if ((mode == FootprintMode::Mark) && (height / 2 == 0))
         {
             break;
         }
 
-        Cell * cell{};
+        Cell * cell = mapCell(map, x, y);
 
-        if (mapCell(map, x, y) != nullptr)
-        {
-            cell = &map->cells.at((x * map->height) + y + map_limits::rowBias);
-        }
-        else if ((mode != FootprintMode::Mark) && ((x < 0) || (x >= map->width)) && (x >= -2) && (x <= map->width + 1) &&
-                 (y >= 0) && (y < map->height + 2))
+        if ((cell == nullptr) && (mode != FootprintMode::Mark) && ((x < 0) || (x >= map->width)) && (x >= -2) &&
+            (x <= map->width + 1) && (y >= 0) && (y < map->height + 2))
         {
             cell = &map->edge.at(y);
         }
-        else
+
+        if (cell == nullptr)
         {
             continue;
         }
@@ -290,12 +284,9 @@ Structure * structureAt(Map * map, int x, int y, bool damageable)
 
         while (cells.left != 0U)
         {
-            const int dx = static_cast<int16_t>(word(&cells));
-            const int dy = static_cast<int16_t>(word(&cells));
-            take(&cells, 4);
+            const FootprintTile tile = nextFootprintTile(*structure, cells);
 
-            if ((structure->x + dx == x) &&
-                (structure->y + dy + static_cast<int>((binary::parity(structure->x) == 0) && (binary::parity(dx) != 0)) == y))
+            if ((tile.x == x) && (tile.y == y))
             {
                 return structure;
             }
@@ -342,19 +333,13 @@ bool damageObject(Map * map, Structure * structure)
 
     while (reader.left != 0U)
     {
-        const int dx = static_cast<int16_t>(word(&reader));
-        const int dy = static_cast<int16_t>(word(&reader));
-        take(&reader, 4);
-        const int x = structure->x + dx;
-        const int y = structure->y + dy + static_cast<int>((binary::parity(structure->x) == 0) && (binary::parity(dx) != 0));
+        const FootprintTile tile = nextFootprintTile(*structure, reader);
+        Cell * cell = mapCell(map, tile.x, tile.y);
 
-        if (mapCell(map, x, y) == nullptr)
+        if (cell != nullptr)
         {
-            continue;
+            cell->terrain = (cell->terrain & ~board::terrainMask) | ruin.cost;
         }
-
-        Cell * c = &map->cells.at((x * map->height) + y + map_limits::rowBias);
-        c->terrain = (c->terrain & ~board::terrainMask) | ruin.cost;
     }
 
     *structure = ruin;
@@ -441,35 +426,26 @@ void markWreck(Map * map, const UnitType * unitType, Position position, int dire
 {
     const int kind = unit_type_flag::kind(unitType->flags);
 
-    if ((kind < 4) || (kind == map_rules::excludedKind) || (mapCell(map, position.x, position.y) == nullptr))
+    Cell * anchor = mapCell(map, position.x, position.y);
+
+    if ((kind < 4) || (kind == map_rules::excludedKind) || (anchor == nullptr))
     {
         return;
     }
 
-    map->cells.at((position.x * map->height) + position.y + map_limits::rowBias).sealed = true;
+    anchor->sealed = true;
+    position.facing = direction;
+    forEachExtraTile(*unitType,
+                     position,
+                     [map](Position tile)
+                     {
+                         Cell * cell = mapCell(map, tile.x, tile.y);
 
-    if ((unitType->flags & unit_type_flag::wide) == 0U)
-    {
-        return;
-    }
-
-    const unsigned mask = unitType->facing.at(binary::masked(direction, 7U));
-
-    for (int d = 0; d < board::directions; d++)
-    {
-        if ((mask & binary::bit(d)) == 0U)
-        {
-            continue;
-        }
-
-        const int x = position.x + step_x.at(d);
-        const int y = position.y + step_y.at(binary::parity(position.x)).at(d);
-
-        if ((x > 0) && (mapCell(map, x, y) != nullptr))
-        {
-            map->cells.at((x * map->height) + y + map_limits::rowBias).sealed = true;
-        }
-    }
+                         if ((tile.x > 0) && (cell != nullptr))
+                         {
+                             cell->sealed = true;
+                         }
+                     });
 }
 
 bool restoreStructures(Reader * reader, Map * map)
@@ -637,7 +613,7 @@ bool readMapGrid(Reader & reader, Map * map, const char * root)
     {
         for (int y = -map_limits::rowBias; y < map->height - map_limits::rowBias; y++)
         {
-            Cell * cell = &map->cells.at((x * map->height) + y + map_limits::rowBias);
+            Cell * cell = &map->cells.at(cellIndex(*map, x, y));
             cell->flags = word(&reader);
             const int slot = binary::masked(cell->flags, board::setMask);
             const int code = binary::masked((cell->flags >> 7U), 127U);
@@ -704,10 +680,27 @@ const Cell * mapCell(const Map * map, int x, int y)
         return nullptr;
     }
 
-    return &map->cells.at((x * map->height) + y + map_limits::rowBias);
+    return &map->cells.at(cellIndex(*map, x, y));
+}
+
+Cell * mapCell(Map * map, int x, int y)
+{
+    const Map * readOnly = map;
+    return mapCell(readOnly, x, y) != nullptr ? &map->cells.at(cellIndex(*map, x, y)) : nullptr;
 }
 
 void freeMap(Map * map)
 {
     *map = Map{};
+}
+
+FootprintTile nextFootprintTile(const Structure & structure, Reader & reader)
+{
+    const int dx = static_cast<int16_t>(word(&reader));
+    const int dy = static_cast<int16_t>(word(&reader));
+    const int height = static_cast<int16_t>(word(&reader));
+    const int crossings = word(&reader);
+    // Offsets are stored for an odd column. From an even one, odd columns lie one row lower.
+    const int shift = static_cast<int>((binary::parity(structure.x) == 0) && (binary::parity(dx) != 0));
+    return {.x = structure.x + dx, .y = structure.y + dy + shift, .height = height, .crossings = crossings};
 }

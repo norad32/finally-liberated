@@ -315,12 +315,39 @@ void markWreck(Map * map, const UnitType * unitType, Position position, int dire
 void markObjects(Map * map);
 bool coverAllowed(const Map * map, int x, int y);
 void freeMap(Map * map);
-const Cell * mapCell(const Map * map, int x, int y);
+// Tiles are stored by column, with a few hidden rows above and below the map.
+[[nodiscard]] inline int cellIndex(const Map & map, int x, int y)
+{
+    return (x * map.height) + y + map_limits::rowBias;
+}
+
+// Null outside the map.
+[[nodiscard]] const Cell * mapCell(const Map * map, int x, int y);
+[[nodiscard]] Cell * mapCell(Map * map, int x, int y);
+
+// Calls action(tile) for each tile a large vehicle covers besides its own.
+template <typename Action>
+void forEachExtraTile(const UnitType & type, Position position, Action action)
+{
+    if ((type.flags & unit_type_flag::wide) == 0U)
+    {
+        return;
+    }
+
+    const unsigned mask = type.facing.at(board::heading(position.facing));
+
+    for (int direction = 0; direction < board::directions; direction++)
+    {
+        if ((mask & binary::bit(direction)) != 0U)
+        {
+            action(board::adjacent(position, direction));
+        }
+    }
+}
+
 // Both return unscaled map pixels. Only ground placement checks the terrain set kind on slopes.
 [[nodiscard]] int groundY(const Map * map, Position position);
 [[nodiscard]] int screenY(const Map * map, Position position);
-extern const std::array<int, record_size::directions> step_x;
-extern const std::array<std::array<int, record_size::directions>, 2> step_y;
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
 
 // The height in elevation levels from which a unit sees and is seen.

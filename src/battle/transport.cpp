@@ -287,18 +287,17 @@ bool disembark(Session * session, const Unit * transport)
     const Position position = transport->position;
     const int facing = board::heading(unitFrame(transport));
     const int rear = board::opposite(facing);
-    const int x = position.x + step_x.at(rear);
-    const int y = position.y + step_y.at(binary::parity(position.x)).at(rear);
+    const Position exit = board::adjacent(position, rear);
 
     /* The exit is behind the transport, but movement cost uses the original heading. A blocked
        exit still consumes the undo slot. */
-    if ((x <= 0) || (y <= 0) || !canDisembark(session, unit, position, x, y, facing))
+    if ((exit.x <= 0) || (exit.y <= 0) || !canDisembark(session, unit, position, exit.x, exit.y, facing))
     {
         return true;
     }
 
-    unit->position.x = x;
-    unit->position.y = y;
+    unit->position.x = exit.x;
+    unit->position.y = exit.y;
     unit->route.goal = unit->position;
     unit->transportId.reset();
     unit->passengerOrder = 0;

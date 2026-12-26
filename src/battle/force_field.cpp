@@ -33,15 +33,15 @@ void rebuildFields(Session * session)
 
         for (int d = 0; d < board::directions; d += 2)
         {
-            const Position center = combat::adjacent(unit->position, d);
+            const Position center = board::adjacent(unit->position, d);
 
             for (int j = 0; j <= board::directions; j++)
             {
-                const Position position = j == 8 ? center : combat::adjacent(center, j);
+                const Position position = j == 8 ? center : board::adjacent(center, j);
 
-                if (mapCell(map, position.x, position.y) != nullptr)
+                if (Cell * cell = mapCell(map, position.x, position.y))
                 {
-                    map->cells.at((position.x * map->height) + position.y + map_limits::rowBias).feature |= fieldBit;
+                    cell->feature |= fieldBit;
                 }
             }
         }
@@ -58,11 +58,11 @@ int combat::fieldSource(const Session * session, Position position)
 {
     for (int d = 0; d < board::directions; d += 2)
     {
-        const Position center = combat::adjacent(position, d);
+        const Position center = board::adjacent(position, d);
 
         for (int j = 0; j < board::directions; j++)
         {
-            const Position q = combat::adjacent(center, j);
+            const Position q = board::adjacent(center, j);
 
             for (int i = 0; i < session->count; i++)
             {

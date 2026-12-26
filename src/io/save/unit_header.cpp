@@ -108,21 +108,19 @@ bool hasRetainedLeg(const MatchState & match, const Unit & unit)
         return false;
     }
 
-    int x = unit.position.x;
-    int y = unit.position.y;
+    Position end = unit.position;
 
     for (int i = 0; std::cmp_less(i, run.length); i++)
     {
-        y += step_y.at(binary::parity(x)).at(run.direction);
-        x += step_x.at(run.direction);
+        end = board::adjacent(end, run.direction);
 
-        if (mapCell(&match.map, x, y) == nullptr)
+        if (mapCell(&match.map, end.x, end.y) == nullptr)
         {
             return false;
         }
     }
 
-    return (x == route.goal.x) && (y == route.goal.y);
+    return (end.x == route.goal.x) && (end.y == route.goal.y);
 }
 
 void writeUnitHeader(Writer & writer, const Unit & unit, int frame)

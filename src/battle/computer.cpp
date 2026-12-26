@@ -497,11 +497,6 @@ void objectiveGoal(Session * session, Unit * unit)
     }
 }
 
-int indexOf(const Map * map, Position position)
-{
-    return (position.x * map->height) + position.y + map_limits::rowBias;
-}
-
 void scoreNeighbors(const Session * session, Position position, const Unit * unit, int & score)
 {
     int nearby = 0;
@@ -572,7 +567,7 @@ int scoreTile(const Session * session, const Unit * unit, Position position, int
 {
     Battle * battle = session->battle.get();
     const Map * map = &session->map;
-    const int idx = indexOf(map, position);
+    const int idx = cellIndex(*map, position.x, position.y);
     int score = -computer_rules::defaultScore *
                 abs(binary::masked(battle->influence.at(idx), computer_rules::influenceMask) - battle->pressure);
     /* The incumbent score selects the search mode. Two friendly objectives can drive pressure
@@ -656,7 +651,7 @@ void rankMove(Game * game, Unit * unit)
         for (int x = 0; x < session->map.width; x++)
         {
             const Position position = {.x = x, .y = y, .facing = 0};
-            const int cost = battle->scores.at(indexOf(&session->map, position));
+            const int cost = battle->scores.at(cellIndex(session->map, position.x, position.y));
 
             if ((cost <= 1) || (cost > unit->movement + 1))
             {

@@ -13,7 +13,6 @@ struct Point
     int y{};
 };
 
-[[nodiscard]] Position adjacent(Position position, int direction);
 [[nodiscard]] Point project(int direction, Point offset);
 [[nodiscard]] Position clampToMap(const Map & map, Position position);
 [[nodiscard]] Point tilePoint(const Map & map, Position position);
