@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -11,6 +12,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -134,4 +136,11 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastI
 {
     explode(target->position);
     CHECK(battle->blast_count == 5);
+}
+
+TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_VehicleIsCrushed", "[battle][area-damage]")
+{
+    recordEvents();
+    land({.state = finalPulse});
+    CHECK(events == std::vector<Event>{battle_event::MotionStopped{.unitIndex = 1}, battle_event::MemberLost{.unitIndex = 1}});
 }

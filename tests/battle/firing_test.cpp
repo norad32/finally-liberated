@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -6,6 +7,7 @@
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <vector>
 
 namespace
 {
@@ -31,6 +33,26 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_LaunchOneShotPerWeapon", "[battle]
 {
     fire();
     CHECK(battle->shot_count == 1);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportOneShot_If_UnitFiresTwoWeapons", "[battle][firing]")
+{
+    type.count = 2;
+    type.first.at(1) = 1;
+    type.second.at(1) = 80;
+    type.weapon.at(1) = &gun;
+    recordEvents();
+    fire();
+    REQUIRE(battle->shot_count == 2);
+    CHECK(events == std::vector<Event>{battle_event::ShotFired{.unitIndex = 0, .weapon = &gun}});
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportNothing_If_NoEnemyIsInRange", "[battle][firing]")
+{
+    gun.range = 2;
+    recordEvents();
+    fire();
+    CHECK(events.empty());
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")

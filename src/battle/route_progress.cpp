@@ -1,5 +1,4 @@
 #include "battle/occupancy.hpp"
-#include "battle/sound.hpp"
 #include "battle/step.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/timing.hpp"
@@ -91,9 +90,9 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
     return false;
 }
 
-void finishDelayedStep(Game * game, Unit * unit)
+void finishDelayedStep(const Game * game, Unit * unit)
 {
-    battle_sound::stopMotion(*game, *unit);
+    game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
     unit->route.active = false;
     unit->position.facing = board::standing(board::heading(unit->position.facing));
 
@@ -153,7 +152,7 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
         if (r->resume)
         {
             /* A timed pose prevents chaining and stops the loop. The next phase poll starts it again. */
-            battle_sound::stopMotion(*game, *unit);
+            game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
             r->active = false;
             return true;
         }
@@ -171,7 +170,7 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
         {
             /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
                new search. */
-            battle_sound::stopMotion(*game, *unit);
+            game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
             r->active = false;
             r->resume = true;
             r->charging = false;
@@ -354,7 +353,7 @@ bool resumeRoutes(Game * game)
             unit->route.goal = unit->position;
             unit->route.finishing = true;
             session->battle->finishing_step = true;
-            battle_sound::stopMotion(*game, *unit);
+            game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
         }
     }
 

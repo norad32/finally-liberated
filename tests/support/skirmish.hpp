@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace test_support
 {
@@ -25,6 +27,7 @@ struct Skirmish : BattleFeedback
     Unit * shooter = &session->units.front();
     Unit * target = &session->units.at(1);
     uint32_t nextId{};
+    std::vector<Event> events;
 
     Skirmish()
     {
@@ -50,6 +53,11 @@ struct Skirmish : BattleFeedback
             unit.timing = timing.get();
             unit.target = -1;
         }
+    }
+
+    void recordEvents()
+    {
+        game->events = [this](const Event & event) { events.push_back(event); };
     }
 
     Unit & add(const UnitType & unitType, int side, Position position)

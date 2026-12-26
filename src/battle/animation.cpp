@@ -1,7 +1,7 @@
 #include "battle/animation.hpp"
 #include "battle/firing.hpp"
 #include "battle/loop.hpp"
-#include "battle/sound.hpp"
+#include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"

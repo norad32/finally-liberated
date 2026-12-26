@@ -1,3 +1,4 @@
+#include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
@@ -281,6 +282,7 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     game->rng.state = 1;
     game->rng.counter = game->now = tick;
     game->last_column = game->last_row = -1;
+    battle_sound::listen(*game);
 
     if (!readOptions(ini, &game->options))
     {

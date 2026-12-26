@@ -1,6 +1,5 @@
 #include "battle/step.hpp"
 #include "battle/occupancy.hpp"
-#include "battle/sound.hpp"
 #include "battle/travel_cost.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
@@ -25,9 +24,9 @@ bool routes::isWatched(const Game & game, const Unit & unit)
     return (game.options.watch_ai != 0) && ((unit.flags & binary::bit(game.session.owner)) != 0U);
 }
 
-void routes::stop(Game * game, Unit * unit)
+void routes::stop(const Game * game, Unit * unit)
 {
-    battle_sound::stopMotion(*game, *unit);
+    game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
     unit->position.facing = board::standing(board::heading(unit->position.facing));
     unit->flags &= ~unit_flag::inTransit;
 
@@ -264,7 +263,7 @@ bool startDrive(Game * game, Unit * unit, int d, bool animate)
        starts a walking pose. */
     if (animate)
     {
-        battle_sound::startMotion(*game, *unit);
+        game->events(battle_event::MotionStarted{.unitIndex = game->session.unitIndex(unit)});
     }
 
     return true;

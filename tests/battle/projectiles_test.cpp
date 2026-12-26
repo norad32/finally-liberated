@@ -1,3 +1,4 @@
+#include "fl/audio/battle_sound.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -25,6 +26,7 @@ struct Volley
         game->session.units.front() = Unit{.unitType = &type, .capacity = 2, .flags = unit_flag::shielded};
         game->rng.counter = 1;
         game->options.effects = 0;
+        battle_sound::listen(*game);
     }
 
     Projectile & launch(combat::ImpactResult result, int delay)

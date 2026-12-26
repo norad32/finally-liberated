@@ -12,7 +12,7 @@ namespace routes
 
 // Whether the player watches this unit's moves during the AI's turn.
 [[nodiscard]] bool isWatched(const Game & game, const Unit & unit);
-void stop(Game * game, Unit * unit);
+void stop(const Game * game, Unit * unit);
 [[nodiscard]] int stepBank(const Map * map, Position from, Position position, bool second);
 void driveHalf(const Map * map, Unit * unit, Position from, Position position, bool second);
 bool reachedContact(Game * game, Unit * unit);

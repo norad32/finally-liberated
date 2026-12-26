@@ -6,7 +6,6 @@
 #include "battle/flight.hpp"
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
-#include "battle/sound.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
@@ -327,7 +326,7 @@ void warpImpact(Game & game, const Projectile & shot)
 
         if (combat::absorbDamage(game, &unit, shot.payload))
         {
-            battle_sound::hitArmour(game);
+            game.events(battle_event::ArmourHit{.unitIndex = shot.target});
             return;
         }
     }
@@ -380,12 +379,12 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
 
     if (shot.result == combat::ImpactResult::Intercepted)
     {
-        battle_sound::hitShield(game);
+        game.events(battle_event::ShieldHit{.unitIndex = session.unitIndex(target)});
         combat_effects::shieldHit(&game, target, shot.weapon, true);
     }
     else if (shot.result == combat::ImpactResult::Stopped)
     {
-        battle_sound::hitArmour(game);
+        game.events(battle_event::ArmourHit{.unitIndex = session.unitIndex(target)});
 
         if (penetrationFactor * shot.weapon->penetration / penetrationScale >
             combat::averageArmour(&session.units.at(shot.source), target))
@@ -396,7 +395,7 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
     }
     else if (combat::absorbDamage(game, target, 1))
     {
-        battle_sound::hitArmour(game);
+        game.events(battle_event::ArmourHit{.unitIndex = session.unitIndex(target)});
     }
     else
     {
@@ -478,7 +477,7 @@ void vortexLoss(Game & game, Unit & unit)
     while (infantry && (combat_rules::survivors(&unit) > 1))
     {
         combat::removeMember(game, &unit, false);
-        battle_sound::casualty(game, unit);
+        game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
     }
 
     if (game.observeAttack != nullptr)
@@ -500,7 +499,7 @@ void vortexLoss(Game & game, Unit & unit)
     if ((unit.flags & unit_flag::destroyed) == 0U)
     {
         combat::removeMember(game, &unit, false);
-        battle_sound::casualty(game, unit);
+        game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
     }
 
     if (!infantry)
@@ -526,14 +525,14 @@ void vortexHits(Game & game, Unit & titan, const Weapon * weapon)
 
         if (result == combat::ImpactResult::Intercepted)
         {
-            battle_sound::hitShield(game);
+            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(&titan)});
             combat_effects::shieldHit(&game, &titan, weapon, true);
         }
         else if (result == combat::ImpactResult::Penetrated)
         {
             if (combat::absorbDamage(game, &titan, 1))
             {
-                battle_sound::hitArmour(game);
+                game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(&titan)});
             }
             else
             {

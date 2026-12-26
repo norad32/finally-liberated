@@ -1,6 +1,5 @@
 #include "battle/firing.hpp"
 #include "battle/combat_rules.hpp"
-#include "battle/sound.hpp"
 #include "battle/targeting.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
@@ -361,7 +360,7 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
         return false;
     }
 
-    battle_sound::fire(*game, fired);
+    game->events(battle_event::ShotFired{.unitIndex = session->unitIndex(left), .weapon = fired});
 
     // A misfire that destroys the gun has already set the wait for the next unit.
     if ((battle->shot_count == battle->volley_start) && (battle->pending != field_action::complete))
@@ -484,7 +483,7 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
         combat_effects::launch(&game, &unit, nullptr, i, -1, &battle.area_focus);
     }
 
-    battle_sound::fire(game, first);
+    game.events(battle_event::ShotFired{.unitIndex = session.unitIndex(&unit), .weapon = first});
     return true;
 }
 

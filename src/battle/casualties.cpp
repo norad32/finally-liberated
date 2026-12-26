@@ -1,7 +1,6 @@
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/geometry.hpp"
-#include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/timing.hpp"
@@ -26,12 +25,12 @@ constexpr int shadowDepth = -6;
 namespace
 {
 
-void beginCasualty(Game & game, Unit * target)
+void beginCasualty(Game & game, const Unit * target)
 {
     Session * session = &game.session;
     Battle * battle = session->battle.get();
 
-    battle_sound::stopMotion(game, *target);
+    game.events(battle_event::MotionStopped{.unitIndex = session->unitIndex(target)});
 
     if (!battle->no_selection && (target == &session->units.at(session->selected)))
     {
@@ -170,7 +169,7 @@ void showCasualty(Game & game, Unit * target, int member)
     Session * session = &game.session;
     UnitView & unitView = session->viewOf(*target);
     Battle * battle = session->battle.get();
-    battle_sound::casualty(game, *target);
+    game.events(battle_event::MemberLost{.unitIndex = session->unitIndex(target)});
     const int turn = Dice{game.rng}.roll(member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = (target->flags & unit_flag::squad) != 0U;
     Fallen * item = &battle->fallen.at(battle->fallen_count);
@@ -390,7 +389,7 @@ bool combat_effects::advanceCrash(Game & game, Fallen & item, int elapsed)
             item.falling_ms = 0;
             battle.pending = !battle.no_selection && (session.selected == index) ? field_action::complete : field_action::pause;
             battle.delay = combat_rules::pauseMs;
-            battle_sound::crash(game);
+            game.events(battle_event::UnitCrashed{.unitIndex = index});
             item.burst.cycles = combat_rules::smokeCycles;
             battle.burning++;
             return true;

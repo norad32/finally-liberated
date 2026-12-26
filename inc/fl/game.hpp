@@ -3,6 +3,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp" // IWYU pragma: export
 #include "fl/battle/effects.hpp"      // IWYU pragma: export
+#include "fl/battle/event.hpp"        // IWYU pragma: export
 #include "fl/battle/formation.hpp"    // IWYU pragma: export
 #include "fl/battle/projectiles.hpp"  // IWYU pragma: export
 #include "fl/battle/state.hpp"        // IWYU pragma: export
@@ -223,6 +224,7 @@ struct Game
     bool extra_clock_env;
     uint32_t now;
     uint32_t hover_tick;
+    EventSink events = [](const Event &) {};
     void (*observeTick)(uint32_t time, int elapsed);
     void (*observeRoute)(const char * site, uint32_t unitId, int x, int y);
     void (*observeAttack)(const char * site, uint32_t unitId, int uses);

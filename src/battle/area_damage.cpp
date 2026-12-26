@@ -4,7 +4,6 @@
 #include "battle/damage.hpp"
 #include "battle/footprint.hpp"
 #include "battle/geometry.hpp"
-#include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -262,11 +261,11 @@ void blastUnit(Game & game, Unit * unit, const Projectile & shot)
         if (result == combat::ImpactResult::Intercepted)
         {
             combat_effects::shieldHit(&game, unit, shot.weapon, true);
-            battle_sound::hitShield(game);
+            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(unit)});
         }
         else if (result == combat::ImpactResult::Stopped)
         {
-            battle_sound::hitArmour(game);
+            game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(unit)});
         }
         else if ((result == combat::ImpactResult::Penetrated) && !combat::absorbDamage(game, unit, 1))
         {
@@ -324,7 +323,7 @@ void combat::areaHit(Game & game, const Projectile * projectile)
     }
 
     damageGround(game, center, projectile->weapon->penetration, radius);
-    battle_sound::blast(game, projectile->weapon);
+    game.events(battle_event::BlastLanded{.weapon = projectile->weapon});
 }
 
 namespace
@@ -349,12 +348,12 @@ void resolvePush(Game & game, Unit * unit, const Push & push, int rolls, bool cr
 
         if (hit == combat::ImpactResult::Intercepted)
         {
-            battle_sound::hitShield(game);
+            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(unit)});
             combat_effects::shieldHit(&game, unit, push.weapon, true);
         }
         else if ((hit == combat::ImpactResult::Penetrated) && !crushed && combat::absorbDamage(game, unit, 1))
         {
-            battle_sound::hitArmour(game);
+            game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(unit)});
         }
         else if (hit == combat::ImpactResult::Penetrated)
         {
