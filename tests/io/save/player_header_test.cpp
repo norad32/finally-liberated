@@ -66,3 +66,17 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterCommanderName", 
     game->session.commander.front() = {'A', 'd', 'a', '\0', 'X', 'Y'};
     CHECK(savedPlayers().substr(48, 16) == "Ada\0XY\0\0\0\0\0\0\0\0\0\0"sv);
 }
+
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsComputer_If_HumanPlaysSecond", "[io][save][player]")
+{
+    game->session.owner = 1;
+    CHECK(savedPlayers().substr(20, 4) == "\x02\0\0\0"sv);
+}
+
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_HumanPlaysSecond", "[io][save][player]")
+{
+    game->session.owner = 1;
+    game->session.budget = 635;
+    game->session.enemy_budget = 1500;
+    CHECK(savedPlayers().substr(36, 4) == "\xdc\x05\0\0"sv);
+}

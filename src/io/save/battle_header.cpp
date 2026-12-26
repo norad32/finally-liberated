@@ -119,8 +119,11 @@ bool validReview(const MatchState & match, unsigned review)
 std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared)
 {
     const unsigned viewer = dword(&reader);
+    // Quick Battle rosters already name the human. A campaign defender always moves second.
+    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const int human = quick ? session.owner : static_cast<int>((session.flags & match_flag::defense) != 0);
 
-    if ((viewer > 1) || (!session.hotseat && (viewer != static_cast<unsigned>((session.flags & match_flag::defense) != 0))))
+    if ((viewer > 1) || (!session.hotseat && std::cmp_not_equal(viewer, human)))
     {
         return std::nullopt;
     }
@@ -157,7 +160,6 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
         return std::nullopt;
     }
 
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
     const int regionId = binary::signedDword(&reader);
 
     if (!validBattleMap(session, quick, regionId))

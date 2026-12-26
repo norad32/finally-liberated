@@ -92,6 +92,14 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitComputerRoster_If_QuickBattleI
     CHECK(savedRoster().substr(4130, 12) == "\0\0\0\0\0\0\0\0\0\0\0\0"sv);
 }
 
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecond", "[io][save][roster]")
+{
+    const std::array<uint8_t, 2> second{13, 14};
+    session.owner = 1;
+    session.second_army = {.p = second.data(), .left = second.size()};
+    CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
+}
+
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_PlayingHotseat", "[io][save][roster]")
 {
     const std::array<uint8_t, 3> first{11, 0, 17};

@@ -130,6 +130,8 @@ struct UnitArt
     std::unique_ptr<CrashArt> crash;
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> recoil{};
     using Steps = std::array<Pose, game_limits::walkFrames>;
+    using Directions = std::array<Steps, record_size::directions>;
+    std::array<Directions, 2> coveredRecoil{};
     std::array<Steps, record_size::directions> walk{};
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> drive{};
     std::array<Pose, game_limits::idleBanks> dig{};
@@ -176,6 +178,18 @@ inline const UnitArt::Steps & walkingSteps(const UnitArt * art, int action)
     }
 
     return art->walk.at(heading);
+}
+
+inline const UnitArt::Directions & recoilPoses(const Unit & unit, const UnitArt & art, int bank)
+{
+    const auto index = static_cast<size_t>(bank);
+
+    if (unit.covered && (index < art.coveredRecoil.size()) && (art.coveredRecoil.at(index).front().front().count != 0))
+    {
+        return art.coveredRecoil.at(index);
+    }
+
+    return art.recoil.at(index);
 }
 
 inline bool hasCloseCombatArt(const Unit * unit)

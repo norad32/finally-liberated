@@ -80,6 +80,7 @@ add_game_tests(game_tests fl_game
     battle/deploy_test.cpp
     battle/projectiles_test.cpp
     battle/routes_test.cpp
+    battle/motion_test.cpp
     battle/training_test.cpp
     battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp

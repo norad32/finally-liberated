@@ -140,6 +140,52 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
     CHECK(std::ranges::equal(restored, original));
 }
 
+namespace
+{
+
+struct SecondPlayer : QuickBattle
+{
+    static constexpr size_t firstRoster = 2331;
+
+    SecondPlayer()
+    {
+        auto & session = game->session;
+        session.hotseat = false;
+        session.owner = session.turn = 1;
+        session.selected = 1;
+        session.enemy_budget = 1000;
+        session.detachmentFlags.front().front() = 0x80U;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RetainSave_If_ComputerPlaysFirst", "[io][save][staging][roundtrip]")
+{
+    saveAndExit();
+    const auto original = read("2.dat");
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(std::ranges::equal(resave(), original));
+}
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_ReturnControlToSecondPlayer_If_ComputerPlaysFirst", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.owner == 1);
+}
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExists", "[io][save][staging]")
+{
+    saveAndExit();
+    auto damaged = read("2.dat");
+    REQUIRE(damaged.at(firstRoster) == 0);
+    REQUIRE(damaged.at(firstRoster + 4) == 1);
+    damaged.at(firstRoster + 4) = 0;
+    write("2.dat", damaged);
+    CHECK_FALSE(loadSlot(game.get(), 2));
+}
+
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][aircraft]")
 {
     addActiveStrike();

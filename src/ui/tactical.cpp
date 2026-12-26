@@ -266,8 +266,9 @@ bool controls(const Game * game)
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
     Reader reader = resource(session->messages.asFile(), "Main");
-    const bool ork = ((session->flags & match_flag::quickBattle) != 0) &&
-                     ((session->faction.front() == 1701) || (session->hotseat && (session->faction.at(1) == 1701)));
+    const auto playsOrks = [session](int side)
+    { return isHuman(*session, side) && (session->faction.at(side) == faction_id::ork); };
+    const bool ork = ((session->flags & match_flag::quickBattle) != 0) && (playsOrks(0) || playsOrks(1));
     take(&reader, tactical_layout::dialogBytes);
 
     if (word(&reader) != tactical_id::buttons + tactical_layout::speedLevels)
@@ -827,7 +828,7 @@ bool prepareBattle(Game * game)
         const Unit * unit = &session->units.at(i);
 
         if ((mapCell(&session->map, unit->position.x, unit->position.y) == nullptr) ||
-            (!session->restored && ((unit->side == 0) || session->hotseat) &&
+            (!session->restored && isHuman(*session, unit->side) &&
              ((unit->flags & (unit_flag::cargo | unit_flag::destroyed)) == 0U)))
         {
             return false;
@@ -1943,7 +1944,7 @@ bool returnFromStrike(Game * game)
     battle_view::aimSelected(session);
     selectionSound(game, &unit, true);
     followUnit(game, &unit, true);
-    updateRange(&session);
+    refreshSelection(&session);
     return true;
 }
 
@@ -2475,7 +2476,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         battle->bank = weapon_bank::selection(session->units.at(unitIndex).uses);
         battle_view::aimSelected(*session);
         selectionSound(game, &session->units.at(unitIndex), true);
-        updateRange(session);
+        refreshSelection(session);
     }
 }
 

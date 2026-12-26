@@ -463,7 +463,8 @@ int deploymentCards(const Game * game,
     }
 
     const int points = budget < floor ? floor : budget;
-    const bool imperial = ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1) == 1700);
+    const bool imperial =
+        ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1 - session->owner) == faction_id::imperial);
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
@@ -509,7 +510,8 @@ bool regionalForce(Game * game, const Regiment * enemy, int budget)
     std::array<int, map_limits::detachmentSlots> indices{};
     int spent = 0;
     const int count = deploymentCards(game, enemy, budget, indices);
-    const bool imperial = ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1) == 1700);
+    const bool imperial =
+        ((session->flags & match_flag::quickBattle) != 0) && (session->faction.at(1 - session->owner) == faction_id::imperial);
 
     for (int strip = 0; strip < count; strip++)
     {
@@ -652,13 +654,44 @@ bool trainingForces(Game * game, const Regiment * enemy)
 
 } // namespace
 
+bool musterComputer(Game * game)
+{
+    Session * session = &game->session;
+    const int side = 1 - session->owner;
+    const int faction = session->faction.at(side);
+
+    if (((faction != faction_id::ork) && (faction != faction_id::imperial)) ||
+        (session->enemy_budget > training_rules::maximumBudget))
+    {
+        return false;
+    }
+
+    const Regiment * army = &session->regions.at(session->enemy_region).enemy;
+    const int first = session->count;
+    session->companies.at(side) = army->companies;
+
+    if (!regionalForce(game, army, session->enemy_budget) || !deployForce(session, side))
+    {
+        return false;
+    }
+
+    for (Unit & unit : std::span{session->units}.first(session->count).subspan(first))
+    {
+        unit.id = UnitId{game->nextUnitId++};
+        scatterSquadMembers(&unit, &game->rng);
+    }
+
+    session->enemy_region = (drawAt(&game->rng, "quick_menu:2") % training_rules::mapCount) + 1;
+    return true;
+}
+
 bool startSkirmish(Game * game)
 {
     Session * session = &game->session;
 
-    if (session->hotseat)
+    if (session->hotseat || (session->owner != 0))
     {
-        session->owner = 0;
+        session->owner = session->hotseat ? 0 : session->owner;
 
         for (int i = 0; i < session->count; i++)
         {
@@ -668,28 +701,10 @@ bool startSkirmish(Game * game)
         return battle_view::start(game);
     }
 
-    if (((session->faction.at(1) != faction_id::ork) && (session->faction.at(1) != faction_id::imperial)) ||
-        (session->enemy_budget > training_rules::maximumBudget))
+    if (!musterComputer(game))
     {
         return false;
     }
-
-    const Regiment * army = &session->regions.at(session->enemy_region).enemy;
-    const int first = session->count;
-    session->companies.at(1) = army->companies;
-
-    if (!regionalForce(game, army, session->enemy_budget) || !deployForce(session, 1))
-    {
-        return false;
-    }
-
-    for (int i = first; i < session->count; i++)
-    {
-        session->units.at(i).id = UnitId{game->nextUnitId++};
-        scatterSquadMembers(&session->units.at(i), &game->rng);
-    }
-
-    session->enemy_region = (drawAt(&game->rng, "quick_menu:2") % training_rules::mapCount) + 1;
 
     for (int i = 0; i < session->count; i++)
     {
@@ -702,6 +717,7 @@ bool startSkirmish(Game * game)
 bool loadSessionRegions(Game * game)
 {
     Session * session = &game->session;
+    game->sessions_begun++;
     session->region_file = {};
     session->region_count = 0;
     memset(session->regions.data(), 0, sizeof session->regions);
@@ -1022,8 +1038,9 @@ void endTraining(Game * game)
     const int round = s->round;
     const int stage = s->stage;
     const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, 0x40U) != 0);
-    const int viewer = s->strategicMap || leaveDefense ? s->owner : 0;
-    const int phase = leaveDefense ? s->turn : 0;
+    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->hotseat;
+    const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->owner : 0;
+    const int phase = leaveDefense || leaveQuick ? s->turn : 0;
     const bool retain = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->restored;
     bool needsHover = s->battle && (s->resumed_loop || s->battle->refresh_hint || s->battle->await_hover ||
                                     (s->restored && (binary::masked(flags, 2U) == 0) && (s->battle->fallen_count != 0)));
@@ -1178,7 +1195,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
         battle_view::aimSelected(*session);
         battle_sound::selectForBattle(*game, session->units.at(session->selected));
         battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
-        updateRange(session);
+        refreshSelection(session);
     }
 
     return false;
@@ -1390,6 +1407,7 @@ void tickPose(Unit * unit, int elapsed)
        Until then the previously installed channels still supply the image. */
     unit->displayed_recoil = unit->recoil;
     unit->displayed_time = unit->recoil_time;
+    unit->displayed_scatter = unit->scatter;
     unit->pose_pending = false;
 
     if (((unit->flags & skipIdle) != 0U) || unit->route.active || (binary::masked(unit->recoil, recoilLock) != 0))
@@ -1852,6 +1870,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
     }
 
     battle->turn_pending = false;
+    battle->terrain_dirty |= std::exchange(battle->redraw_due, false);
 
     if ((battle->pose_time.front() != 0) || (battle->pose_time.at(1) != 0))
     {

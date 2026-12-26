@@ -1654,7 +1654,7 @@ void recoil(Unit * unit, int bank)
         return;
     }
 
-    const auto & pose = unit->art->recoil.at(bank).at(board::heading(unit->position.facing));
+    const auto & pose = recoilPoses(*unit, *unit->art, bank).at(board::heading(unit->position.facing));
 
     if (pose.front().count == 0)
     {
@@ -2295,7 +2295,6 @@ void loseUnit(Game * game, Unit * target, bool armed, int16_t * loss)
     constexpr unsigned emptyDetachment = 0x40U;
     constexpr unsigned noWreck = 0x80000U;
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
     int * points = (target->side != 0) ? &session->enemy_points : &session->points;
     *points = *points > target->unitType->price ? *points - target->unitType->price : 0;
     *loss = chargeLoss(*loss, target, 0);
@@ -2333,10 +2332,7 @@ void loseUnit(Game * game, Unit * target, bool armed, int16_t * loss)
         markWreck(&session->map, target->unitType, target->position, unitFrame(target));
     }
 
-    /* The overview marks change immediately, but the backing pixels wait for a pan. */
-    const bool dirty = battle->terrain_dirty;
     refreshRectangle(session, target->position, target->position);
-    battle->terrain_dirty = dirty;
 }
 
 int loseMember(Game * game, Unit * target, bool armed)

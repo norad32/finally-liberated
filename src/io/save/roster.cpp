@@ -114,7 +114,7 @@ bool readHuman(Reader & reader, MatchState & match, const Catalog & catalog, int
     auto & roster = match.roster.at(side);
     roster.mask = present;
 
-    if (side == 0)
+    if (side == match.owner)
     {
         match.report.labels = army.labels;
     }
@@ -153,7 +153,7 @@ void writeQuickRosters(Writer & writer, const Session & session)
     // appear only in the tactical records.
     for (int side = 0; side < playerSlots; side++)
     {
-        const bool human = (side == 0) || ((side == 1) && session.hotseat);
+        const bool human = (side < 2) && isHuman(session, side);
         put32(&writer, static_cast<uint32_t>(human));
 
         if (human)
@@ -165,19 +165,22 @@ void writeQuickRosters(Writer & writer, const Session & session)
 
 bool readQuickRosters(Reader & reader, MatchState & match, const Catalog & catalog)
 {
-    if ((dword(&reader) != 1U) || !readHuman(reader, match, catalog, 0))
+    const unsigned first = dword(&reader);
+    match.owner = first != 0U ? 0 : 1;
+
+    if ((first > 1U) || ((first != 0U) && !readHuman(reader, match, catalog, 0)))
     {
         return false;
     }
 
     const unsigned second = dword(&reader);
 
-    if ((second > 1U) || ((second != 0U) && !readHuman(reader, match, catalog, 1)))
+    if ((second > 1U) || (first + second == 0U) || ((second != 0U) && !readHuman(reader, match, catalog, 1)))
     {
         return false;
     }
 
-    match.hotseat = second != 0U;
+    match.hotseat = first + second == 2U;
 
     for (int i = 2; i < playerSlots; i++)
     {

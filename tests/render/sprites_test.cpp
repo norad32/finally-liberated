@@ -1,7 +1,10 @@
+#include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
+#include "fl/render/sprites.hpp"
 #include "support/sprite_files.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 
 using test_support::SpriteFiles;
 
@@ -31,4 +34,40 @@ TEST_CASE_METHOD(SpriteFiles, "DrawPreview_Should_KeepFrameReadableAfterLoadingA
     File other{};
     REQUIRE(spritePage(game.get(), 2, &other));
     CHECK(pixel(0) == 0x001f);
+}
+
+namespace
+{
+
+struct FiringSquad
+{
+    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    Unit unit{.flags = unit_flag::squad};
+
+    FiringSquad() { art->recoil.front().front().front().count = 1; }
+
+    void addCoveredPose() const { art->coveredRecoil.front().front().front().count = 1; }
+
+    [[nodiscard]] const Pose * firing() const { return &recoilPoses(unit, *art, 0).front().front(); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseCoveredArt_If_SquadFiresFromCover", "[render][sprites]")
+{
+    addCoveredPose();
+    unit.covered = true;
+    CHECK(firing() == &art->coveredRecoil.front().front().front());
+}
+
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_SquadStandsInTheOpen", "[render][sprites]")
+{
+    addCoveredPose();
+    CHECK(firing() == &art->recoil.front().front().front());
+}
+
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_NoCoveredPoseExists", "[render][sprites]")
+{
+    unit.covered = true;
+    CHECK(firing() == &art->recoil.front().front().front());
 }
