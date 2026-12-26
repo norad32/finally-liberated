@@ -1,6 +1,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -285,6 +286,7 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     game->last_column = game->last_row = -1;
     battle_sound::listen(*game);
     battle_effects::listen(*game);
+    battle_camera::listen(*game);
 
     if (!readOptions(ini, &game->options))
     {

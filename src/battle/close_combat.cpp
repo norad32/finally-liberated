@@ -1,7 +1,6 @@
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/damage.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/timing.hpp"
@@ -158,7 +157,7 @@ void finishCloseCombat(Game & game)
     Battle * battle = session->battle.get();
     Unit * left = &session->units.at(battle->combatant.front());
     Unit * target = &session->units.at(battle->combatant.at(1));
-    battle_view::follow(&game, left, battle_view::Framing::IncludeTarget);
+    game.events(battle_event::UnitActed{.unitIndex = game.session.unitIndex(left), .atTarget = true});
 
     if (battle->duel.at(1).score != -defeatScore)
     {

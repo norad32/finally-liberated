@@ -1,7 +1,6 @@
 #include "battle/firing.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/targeting.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
@@ -245,7 +244,7 @@ void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
         unit.stripped = unit.unmarked_turn = false;
     }
 
-    battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
+    game.events(battle_event::UnitActed{.unitIndex = session.unitIndex(&unit), .atTarget = true});
 
     // Turning in place projects the squad only on a new bearing.
     // Snap Fire and hidden AI orders reposition it directly.
@@ -447,7 +446,7 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
         return false;
     }
 
-    battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
+    game.events(battle_event::UnitActed{.unitIndex = session.unitIndex(&unit), .atTarget = true});
     cancelUndo(session);
     battle.area_focus = cell;
     view.combat_hover = true;
@@ -548,7 +547,7 @@ void fireSelected(Game * game, const char * site)
     Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
     const Unit * target = &session->units.at(left->target);
-    battle_view::follow(game, left, battle_view::Framing::IncludeTarget);
+    game->events(battle_event::UnitActed{.unitIndex = session->unitIndex(left), .atTarget = true});
 
     if (!left->route.turning)
     {

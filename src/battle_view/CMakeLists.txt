@@ -1,3 +1,3 @@
 if(FL_BUILD_GAME)
-    target_sources(fl_game PRIVATE effects.cpp)
+    target_sources(fl_game PRIVATE camera.cpp effects.cpp)
 endif()

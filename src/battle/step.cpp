@@ -1,7 +1,6 @@
 #include "battle/step.hpp"
 #include "battle/occupancy.hpp"
 #include "battle/travel_cost.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
@@ -291,7 +290,7 @@ bool routes::beginStep(Game * game, Unit * unit)
 
     if (unit == &game->session.units.at(game->session.selected))
     {
-        battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
+        game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
     }
 
     if (!pursueContact(game, unit))
@@ -603,7 +602,7 @@ bool routes::followAi(Game * game, Unit * unit)
             /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
             if (unit == &session->units.at(session->selected))
             {
-                battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
+                game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
             }
 
             routes::stop(game, unit);
@@ -621,7 +620,7 @@ bool routes::followAi(Game * game, Unit * unit)
 
     if (started && !unit->route.active && (unit == &session->units.at(session->selected)))
     {
-        battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
+        game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
     }
 
     return started;

@@ -5,9 +5,9 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "support/skirmish.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
-#include <vector>
 
 namespace
 {
@@ -44,7 +44,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportOneShot_If_UnitFiresTwoWeapo
     recordEvents();
     fire();
     REQUIRE(battle->shot_count == 2);
-    CHECK(events == std::vector<Event>{battle_event::ShotFired{.unitIndex = 0, .weapon = &gun}});
+    CHECK(std::ranges::count(events, Event{battle_event::ShotFired{.unitIndex = 0, .weapon = &gun}}) == 1);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportNothing_If_NoEnemyIsInRange", "[battle][firing]")

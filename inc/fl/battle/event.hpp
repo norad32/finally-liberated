@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/grid.hpp"
 #include <functional>
 #include <utility>
 #include <variant>
@@ -133,6 +134,25 @@ struct BlastSpread
     bool operator==(const BlastSpread &) const = default;
 };
 
+// Something worth watching happens at this unit.
+struct UnitActed
+{
+    int unitIndex{};
+    bool atTarget{};
+    bool operator==(const UnitActed &) const = default;
+};
+
+struct CellActed
+{
+    Position cell;
+    bool operator==(const CellActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
+};
+
+struct TerrainChanged
+{
+    bool operator==(const TerrainChanged &) const = default;
+};
+
 } // namespace battle_event
 
 using Event = std::variant<battle_event::MotionStarted,
@@ -153,7 +173,10 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::StructureCollapsed,
                            battle_event::OccupantsCrushed,
                            battle_event::SmokeTrailed,
-                           battle_event::BlastSpread>;
+                           battle_event::BlastSpread,
+                           battle_event::UnitActed,
+                           battle_event::CellActed,
+                           battle_event::TerrainChanged>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;
