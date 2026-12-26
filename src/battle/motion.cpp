@@ -255,7 +255,9 @@ int unitFrame(const Unit * unit)
 
     if (unit->recoil != 0)
     {
-        return board::withHeading(unit->recoil, board::heading(unit->position.facing));
+        const bool addCover = unit->covered && ((unit->flags & unit_flag::squad) != 0U) &&
+                              (binary::masked(unit->recoil, static_cast<unsigned>(board::covered)) == 0);
+        return board::withHeading(unit->recoil + (addCover ? board::covered : 0), board::heading(unit->position.facing));
     }
 
     if (unit->digging)

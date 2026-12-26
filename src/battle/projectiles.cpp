@@ -400,12 +400,12 @@ bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
 
     if (shot.redirected && (shot.remaining <= 0))
     {
-        combat::redirectShot(&game, &shot);
+        combat::redirectShot(game, &shot);
     }
 
     updateLiftBeam(&session, &battle, first, shot, elapsed);
 
-    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !combat::dropVictim(&game, &shot, elapsed))
+    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !combat::dropVictim(game, &shot, elapsed))
     {
         return false;
     }

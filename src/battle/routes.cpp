@@ -16,7 +16,7 @@ namespace routes_rules
 {
 
 constexpr int vehicleCategory = 8;
-constexpr unsigned unavailable = 0x340000U;
+constexpr unsigned cannotEngage = unit_flag::inactive | 0x40000U;
 constexpr unsigned parked = 0x400000U;
 constexpr int outerCells = 24;
 constexpr unsigned hiddenTag = 0x20000000U;
@@ -142,7 +142,7 @@ Position ringCell(Position center, int parity, int i)
 
 bool inContact(const Unit * attacker, const Unit * target)
 {
-    if ((attacker->side == target->side) || ((attacker->flags & routes_rules::unavailable) != 0U) ||
+    if ((attacker->side == target->side) || ((attacker->flags & routes_rules::cannotEngage) != 0U) ||
         ((target->flags & unit_flag::inactive) != 0U) ||
         (((attacker->flags & unit_flag::aircraft) != 0U) &&
          (((attacker->flags & routes_rules::parked) != 0U) || (attacker->altitude > board::elevationStep))) ||
@@ -927,6 +927,13 @@ void updateRange(Session * session)
     }
 }
 
+// The redrawn map shows with the next tick.
+void refreshSelection(Session * session)
+{
+    updateRange(session);
+    session->battle->redraw_due |= session->battle->map_stale;
+}
+
 namespace
 {
 
@@ -1493,46 +1500,42 @@ bool markStructure(Session * session, bool all, int fromX, int toX, Map * map, i
 
     if (!relevant)
     {
-        return true;
+        return false;
     }
 
-    if ((binary::masked(structure->flags, routes_rules::occupiedFlag) != 0) != occupied)
-    {
-        session->battle->terrain_dirty = true;
-    }
-
+    const bool changed = (binary::masked(structure->flags, routes_rules::occupiedFlag) != 0) != occupied;
     structure->flags = occupied ? routes_rules::occupiedBit : structure->flags & ~routes_rules::occupiedFlag;
-
-    return false;
+    return changed;
 }
 
 /* On entry, scan every building. During a move, scan only the endpoint columns but still
    check each building's whole footprint. */
-void markStructures(Session * session, int fromX, int toX, bool all)
+bool markStructures(Session * session, int fromX, int toX, bool all)
 {
     Map * map = &session->map;
+    bool changed = false;
 
     for (int i = 0; i < map->structures; i++)
     {
-        if (markStructure(session, all, fromX, toX, map, i))
-        {
-            continue;
-        }
+        changed |= markStructure(session, all, fromX, toX, map, i);
     }
+
+    return changed;
 }
 
 } // namespace
 
 void checkStructures(Session * session)
 {
-    markStructures(session, 0, 0, true);
+    session->battle->terrain_dirty |= markStructures(session, 0, 0, true);
 }
 
 void refreshRectangle(Session * session, Position from, Position position)
 {
-    if (obstructed(&session->map, from) || obstructed(&session->map, position))
+    if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
+        markStructures(session, from.x, position.x, false) && session->battle)
     {
-        markStructures(session, from.x, position.x, false);
+        session->battle->map_stale = true;
     }
 }
 
@@ -1722,6 +1725,11 @@ bool followComputer(Game * game, Unit * unit)
             unit->position.facing = board::standing(board::heading(unit->position.facing));
             break;
         }
+    }
+
+    if (started && !unit->route.active && (unit == &session->units.at(session->selected)))
+    {
+        battle_view::follow(game, unit, battle_view::Framing::UnitOnly);
     }
 
     return started;
@@ -2407,7 +2415,7 @@ void finishRoutePoll(Game * game, Session * session)
 
     unit.flight_delay = 0;
     session->battle->refresh_hint = true;
-    updateRange(session);
+    refreshSelection(session);
 }
 
 } // namespace
@@ -2500,5 +2508,5 @@ void undoOrder(Game * game)
     }
 
     session->battle->refresh_hint = true;
-    updateRange(session);
+    refreshSelection(session);
 }

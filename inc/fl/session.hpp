@@ -242,6 +242,11 @@ struct Session : MatchState
     }
 };
 
+[[nodiscard]] inline bool isHuman(const MatchState & match, int side) noexcept
+{
+    return match.hotseat || (side == match.owner);
+}
+
 inline const Region * battleRegion(const Session * session)
 {
     return ((session->flags & match_flag::quickBattle) != 0) ? &session->skirmish : &session->regions.at(session->enemy_region);

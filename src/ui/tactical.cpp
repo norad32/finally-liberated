@@ -71,7 +71,7 @@ constexpr int boardingHint = 0x272c;
 constexpr int mapCommand = 1020;
 constexpr int shootHint = 3011;
 constexpr int fieldUnit = 3120;
-constexpr unsigned unavailable = 0x380000U;
+constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
 constexpr unsigned footprintPending = 0x20U;
 constexpr int mapMs = 250;
 constexpr int phaseMs = 200;
@@ -266,8 +266,9 @@ bool controls(const Game * game)
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
     Reader reader = resource(session->messages.asFile(), "Main");
-    const bool ork = ((session->flags & match_flag::quickBattle) != 0) &&
-                     ((session->faction.front() == 1701) || (session->hotseat && (session->faction.at(1) == 1701)));
+    const auto playsOrks = [session](int side)
+    { return isHuman(*session, side) && (session->faction.at(side) == faction_id::ork); };
+    const bool ork = ((session->flags & match_flag::quickBattle) != 0) && (playsOrks(0) || playsOrks(1));
     take(&reader, tactical_layout::dialogBytes);
 
     if (word(&reader) != tactical_id::buttons + tactical_layout::speedLevels)
@@ -827,7 +828,7 @@ bool prepareBattle(Game * game)
         const Unit * unit = &session->units.at(i);
 
         if ((mapCell(&session->map, unit->position.x, unit->position.y) == nullptr) ||
-            (!session->restored && ((unit->side == 0) || session->hotseat) &&
+            (!session->restored && isHuman(*session, unit->side) &&
              ((unit->flags & (unit_flag::cargo | unit_flag::destroyed)) == 0U)))
         {
             return false;
@@ -931,7 +932,7 @@ int eligibleUnit(const Session * session, int previous, bool shared)
             continue;
         }
 
-        if ((unit->side == session->owner) && ((unit->flags & tactical_layout::unavailable) == 0U) &&
+        if ((unit->side == session->owner) && ((unit->flags & tactical_layout::offTheMap) == 0U) &&
             ((unit->movement != 0) || (unit->uses != 0)))
         {
             return i;
@@ -1943,7 +1944,7 @@ bool returnFromStrike(Game * game)
     battle_view::aimSelected(session);
     selectionSound(game, &unit, true);
     followUnit(game, &unit, true);
-    updateRange(&session);
+    refreshSelection(&session);
     return true;
 }
 
@@ -2475,7 +2476,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         battle->bank = weapon_bank::selection(session->units.at(unitIndex).uses);
         battle_view::aimSelected(*session);
         selectionSound(game, &session->units.at(unitIndex), true);
-        updateRange(session);
+        refreshSelection(session);
     }
 }
 

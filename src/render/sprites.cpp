@@ -505,7 +505,7 @@ void structures(Game * game, int left, int top)
 } // namespace
 
 /* Paint the new crater over the old backing. A second hit blends both craters until the
-   next pan. */
+   next pan or selection. */
 void paintCrater(Game * game, int index)
 {
     const Session * session = &game->session;
@@ -519,6 +519,7 @@ void paintCrater(Game * game, int index)
         battle->paintingImpact = (battle->blast_count != 0) && (session->zoom == board::fullZoom);
         structureRange(game, session->left, session->top, index, index + 1);
         battle->paintingImpact = false;
+        battle->map_stale = true;
     }
 }
 
@@ -925,7 +926,7 @@ void drawBacking(Game * game)
             battle->backing_top = session->top;
             battle->backing_zoom = session->zoom;
             battle->backing_grid = (game->options.grid != 0);
-            battle->terrain_dirty = false;
+            battle->terrain_dirty = battle->map_stale = battle->redraw_due = false;
             battle->coveredTerrain.clear();
         }
     }
@@ -1332,7 +1333,7 @@ void selectAutomaticPose(const Battle * battle,
 void selectRecoilPose(const Unit * unit, int dir, const UnitArt * art, const Pose *& pose)
 {
     const int bank = unit->displayed_recoil == 0x80 ? 2 : static_cast<int>(unit->displayed_recoil == 0x40);
-    const auto & frames = art->recoil.at(bank).at(dir);
+    const auto & frames = recoilPoses(*unit, *art, bank).at(dir);
     int left = unit->displayed_time;
 
     for (int frame = sprite_art::lastDriveFrame; frame >= 0; frame--)
@@ -1354,7 +1355,7 @@ void selectRecoilPose(const Unit * unit, int dir, const UnitArt * art, const Pos
 
 void selectMemberPose(const Unit * unit, int dir, int n, int k, const UnitArt * art, const Pose *& pose)
 {
-    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unit->recoil == 0) &&
+    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unit->displayed_recoil == 0) &&
         (k == 4 ? unit->covered : unit->child_cover))
     {
         pose = &art->cover.at(dir).at(unit->pose_frame.at(k) % art->cover_frames.at(dir));
@@ -1574,7 +1575,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     auto & py = view.py;
     auto & pose = view.pose;
 
-    const bool automatic = ((session->flags & match_flag::defense) != 0U) ? unit->side == 0 : unit->side != 0;
+    const bool automatic = session->hotseat ? unit->side != 0 : !isHuman(*session, unit->side);
 
     selectAutomaticPose(battle, unit, dir, k, art, pose, automatic);
 
@@ -1734,6 +1735,13 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
         if (n > 1)
         {
             memberOffset(unit, k, &ox, &oy);
+
+            // A shot moves the squad at once, but it shows only with the first firing frame.
+            if (unit->recoil_pending)
+            {
+                ox += unit->displayed_scatter.at(k).front() - unit->scatter.at(k).front();
+                oy += unit->displayed_scatter.at(k).at(1) - unit->scatter.at(k).at(1);
+            }
         }
 
         MemberView view{

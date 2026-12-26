@@ -1,0 +1,65 @@
+#pragma once
+
+#include "fl/battle.hpp"
+#include "fl/render/sprites.hpp"
+#include "support/battle_feedback.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+
+namespace test_support
+{
+
+// An Imperial unit faces an Ork unit four tiles away on open ground.
+struct Skirmish : BattleFeedback
+{
+    static constexpr int size = 24;
+    Weapon gun{.range = 20, .penetration = 50, .multiplier = 1};
+    UnitType foe{.price = 100};
+    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    Session * session = &game->session;
+    Battle * battle = session->battle.get();
+    Unit * shooter = &session->units.front();
+    Unit * target = &session->units.at(1);
+    uint32_t nextId{};
+
+    Skirmish()
+    {
+        session->map.width = size;
+        session->map.height = size;
+        session->map.cells.allocate(size_t{size} * size);
+        REQUIRE(session->map.cells);
+        session->zoom = board::fullZoom;
+        session->faction = {faction_id::imperial, faction_id::ork};
+        type.count = 1;
+        type.first.front() = 1;
+        type.second.front() = 80;
+        type.weapon.front() = &gun;
+        type.price = 100;
+        shooter->position = {.x = 10, .y = 10};
+        shooter->uses = 1;
+        add(foe, 1, {.x = 10, .y = 14});
+
+        for (Unit & unit : std::span{session->units}.first(2))
+        {
+            unit.art = art.get();
+            unit.target = -1;
+        }
+    }
+
+    Unit & add(const UnitType & unitType, int side, Position position)
+    {
+        Unit & unit = session->units.at(session->count++);
+        unit = Unit{};
+        unit.unitType = &unitType;
+        unit.art = art.get();
+        unit.side = side;
+        unit.position = position;
+        unit.target = -1;
+        unit.id = UnitId{++nextId};
+        return unit;
+    }
+};
+
+} // namespace test_support

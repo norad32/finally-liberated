@@ -149,6 +149,7 @@ struct Unit
     std::array<int, game_limits::squadMembers> fallen{}; /* one-based battle-list index for each reused child sprite */
     std::array<bool, game_limits::squadMembers> next_pose{};
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
+    std::array<std::array<int8_t, 2>, game_limits::squadMembers> displayed_scatter{};
     std::array<Member, game_limits::squadMembers> members{};
     bool arrived{};
     bool reserved{};
