@@ -12,7 +12,7 @@ namespace
 
 constexpr unsigned spent = 0x80U;
 
-// The human's army faces two Ork armies of the computer. Each has one unit.
+// The human's army faces two Ork armies of the AI. Each has one unit.
 struct ThreeArmies : test_support::Skirmish
 {
     DetachmentCard card{.price = 100, .count = 1, .unitTypes = {&foe}};
@@ -150,7 +150,7 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ActionIsRunnin
     CHECK(session->turn == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ComputerMoves", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_AiMoves", "[battle][turn]")
 {
     session->action_mode = 1;
     session->turn = 1;

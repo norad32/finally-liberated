@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
-#include "fl/battle/computer_army.hpp"
+#include "fl/battle/ai_army.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
@@ -49,7 +50,7 @@ struct ArmyRequest
 
     std::vector<int16_t> keys(int faction, int points)
     {
-        const auto army = std::make_unique<Regiment>(computerArmy(catalog, *region, faction, points, rng));
+        const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction, points, rng));
         const auto used = std::span{army->keys}.first(army->detachmentCount);
         return {used.begin(), used.end()};
     }
@@ -88,19 +89,19 @@ struct Workshop
         type.key = static_cast<int16_t>(key);
         type.count = static_cast<uint8_t>(slots);
         std::ranges::fill(std::span{type.weapons}.first(slots), int16_t{-1});
-        armComputerUnit(catalog, unit, rng);
+        armAiUnit(catalog, unit, rng);
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Workshop, "ArmComputerUnit_Should_FillEveryMount_If_Titan", "[battle][computer]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_FillEveryMount_If_Titan", "[battle][ai]")
 {
     arm(1502, 3);
     CHECK(std::ranges::none_of(std::span{unit.mounted}.first(3), [](const Weapon * weapon) { return weapon == nullptr; }));
 }
 
-TEST_CASE_METHOD(Workshop, "ArmComputerUnit_Should_MountPair_If_Warhound", "[battle][computer]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_MountPair_If_Warhound", "[battle][ai]")
 {
     rng.state = GENERATE(1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U);
     arm(1500, 2);
@@ -108,35 +109,35 @@ TEST_CASE_METHOD(Workshop, "ArmComputerUnit_Should_MountPair_If_Warhound", "[bat
     CHECK(unit.mounted.front() == unit.mounted.at(1));
 }
 
-TEST_CASE_METHOD(Workshop, "ArmComputerUnit_Should_KeepStandardWeapons_If_NotConfigurable", "[battle][computer]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepStandardWeapons_If_NotConfigurable", "[battle][ai]")
 {
     type.flags = 0;
     arm(1502, 3);
     CHECK(unit.mounted.front() == nullptr);
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_UseRegionalOrks_If_3000PointsOrFewer", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000PointsOrFewer", "[battle][ai]")
 {
     addDetachment(13162);
     addDetachment(13128);
     CHECK(keys(faction_id::ork, largestRegionalArmy) == std::vector<int16_t>{13162, 13128});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_ReplaceOrkDetachments_If_Imperial", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_ReplaceOrkDetachments_If_Imperial", "[battle][ai]")
 {
     addDetachment(13162);
     addDetachment(13128);
     CHECK(keys(faction_id::imperial, largestRegionalArmy) == std::vector<int16_t>{11118, 11138});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_LeaveSlotEmpty_If_NoImperialDetachmentMatches", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_LeaveSlotEmpty_If_NoImperialDetachmentMatches", "[battle][ai]")
 {
     addDetachment(13000);
     addDetachment(13128);
     CHECK(keys(faction_id::imperial, largestRegionalArmy) == std::vector<int16_t>{-1, 11138});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_GrowEvery1000Points_If_LargeOrkArmy", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000Points_If_LargeOrkArmy", "[battle][ai]")
 {
     struct Example
     {
@@ -152,23 +153,23 @@ TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_GrowEvery1000Points_If_LargeO
     CHECK(keys(faction_id::ork, example.points) == example.firstCompany);
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_UseImperialList_If_LargeImperialArmy", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseImperialList_If_LargeImperialArmy", "[battle][ai]")
 {
     CHECK(keys(faction_id::imperial, largestRegionalArmy + 1) == std::vector<int16_t>{11102, 11138, 11122, 11122});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_FillEveryRegionalCompany_If_LargeArmy", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeArmy", "[battle][ai]")
 {
     region->companies = 2;
-    const auto army = std::make_unique<Regiment>(computerArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
     CHECK(army->detachmentCount == 8);
     CHECK(army->company == std::array<uint8_t, 16>{0, 0, 0, 0, 1, 1, 1, 1});
     CHECK(army->slots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "ComputerArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][computer]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][ai]")
 {
     region->strips.front().front() = {.x = 60, .y = 12, .facing = 6};
-    const auto army = std::make_unique<Regiment>(computerArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
     CHECK(army->strips.front().front().x == 60);
 }

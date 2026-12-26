@@ -991,7 +991,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     const Position first = session->units.at(session->selected).position;
 
-    /* A computer opening starts without a selection. The overview stays at its origin until a
+    /* An AI opening starts without a selection. The overview stays at its origin until a
        unit outside that viewport needs tracking. */
     if (b->no_selection || ((session->turn != session->owner) && !session->restored))
     {

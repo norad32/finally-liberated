@@ -1,4 +1,5 @@
 add_fl_library(fl_battle
+    ai_army.cpp
     army.cpp
     grid.cpp
     map.cpp
@@ -8,17 +9,16 @@ add_fl_library(fl_battle
     weapons.cpp
     flight.cpp
     combat_rules.cpp
-    computer_army.cpp
 )
 target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
 if(FL_BUILD_GAME)
     target_sources(fl_game PRIVATE
+        ai.cpp
         animation.cpp
         area_damage.cpp
         casualties.cpp
         close_combat.cpp
-        computer.cpp
         damage.cpp
         deploy.cpp
         firing.cpp

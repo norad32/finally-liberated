@@ -12,7 +12,7 @@
 namespace
 {
 
-// The computer looks at the map as the Ork player.
+// The AI looks at the map as the Ork player.
 struct Threat : test_support::Skirmish
 {
     std::vector<uint8_t> field = std::vector<uint8_t>(size_t{size} * size);
@@ -38,7 +38,7 @@ struct Threat : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Threat, "VisibleThreat_Should_CountOnlyVisibleEnemies", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "VisibleThreat_Should_CountOnlyVisibleEnemies", "[battle][ai]")
 {
     CHECK(visible() == 0);
     see(*target);
@@ -47,7 +47,7 @@ TEST_CASE_METHOD(Threat, "VisibleThreat_Should_CountOnlyVisibleEnemies", "[battl
     CHECK(visible() == 25);
 }
 
-TEST_CASE_METHOD(Threat, "VisibleThreat_Should_NotRiseAfterSecondEnemy", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "VisibleThreat_Should_NotRiseAfterSecondEnemy", "[battle][ai]")
 {
     see(*shooter);
     see(add(type, 0, {.x = 4, .y = 4}));
@@ -55,28 +55,28 @@ TEST_CASE_METHOD(Threat, "VisibleThreat_Should_NotRiseAfterSecondEnemy", "[battl
     CHECK(visible() == 50);
 }
 
-TEST_CASE_METHOD(Threat, "EnemySight_Should_MarkTilesInRangeOfEnemies", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "EnemySight_Should_MarkTilesInRangeOfEnemies", "[battle][ai]")
 {
     enemySight(session, 1, field.data());
     CHECK(at({.x = 10, .y = 13}) > 0);
     CHECK(at({.x = 10, .y = 18}) == 0);
 }
 
-TEST_CASE_METHOD(Threat, "EnemySight_Should_IgnoreDestroyedEnemies", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "EnemySight_Should_IgnoreDestroyedEnemies", "[battle][ai]")
 {
     shooter->flags |= unit_flag::destroyed;
     enemySight(session, 1, field.data());
     CHECK(std::ranges::count(field, uint8_t{0}) == static_cast<std::ptrdiff_t>(field.size()));
 }
 
-TEST_CASE_METHOD(Threat, "FieldPressure_Should_AverageOwnTiles", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "FieldPressure_Should_AverageOwnTiles", "[battle][ai]")
 {
     at(target->position) = 30;
     at(add(foe, 1, {.x = 4, .y = 4}).position) = 10;
     CHECK(pressure() == 20);
 }
 
-TEST_CASE_METHOD(Threat, "FieldPressure_Should_DependOnWhoHoldsObjective", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "FieldPressure_Should_DependOnWhoHoldsObjective", "[battle][ai]")
 {
     hold(0);
     CHECK(pressure() == 50);
@@ -86,7 +86,7 @@ TEST_CASE_METHOD(Threat, "FieldPressure_Should_DependOnWhoHoldsObjective", "[bat
     CHECK(pressure() == 0);
 }
 
-TEST_CASE_METHOD(Threat, "WeaponBounds_Should_LimitRangeToTwelveTiles", "[battle][computer]")
+TEST_CASE_METHOD(Threat, "WeaponBounds_Should_LimitRangeToTwelveTiles", "[battle][ai]")
 {
     gun.range = 40;
     gun.flags = weapon_flag::minimumRange;

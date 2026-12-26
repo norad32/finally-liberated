@@ -217,7 +217,7 @@ struct Battle
     int priorSelection{-1};
     bool strikeUsed{};
 
-    // The last target the computer rated for a later weapon, as a one-based unit ID. Only saves use it.
+    // The last target the AI rated for a later weapon, as a one-based unit ID. Only saves use it.
     uint32_t laterTarget{};
     bool thinking{};
     RouteHeap heap{};

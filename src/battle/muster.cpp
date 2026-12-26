@@ -1,8 +1,8 @@
 #include "battle/muster.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai_army.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/computer_army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -48,7 +48,7 @@ int deploymentCards(const Game * game,
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
-        // An Imperial computer has no match for some Ork detachments.
+        // An Imperial AI has no match for some Ork detachments.
         if (enemy->keys.at(i) < 0)
         {
             continue;
@@ -134,7 +134,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 {
     Session * session = &game->session;
 
-    /* On a counterattack the computer builds first, against the empty player's minimum budget.
+    /* On a counterattack the AI builds first, against the empty player's minimum budget.
        Both armies auto-place. */
     if ((session->flags & match_flag::defense) != 0)
     {
@@ -218,7 +218,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
     return true;
 }
 
-bool musterComputer(Game * game, int side)
+bool musterAi(Game * game, int side)
 {
     Session * session = &game->session;
     const int faction = session->armies.at(side).faction;
@@ -229,7 +229,7 @@ bool musterComputer(Game * game, int side)
     }
 
     const Regiment & region = session->regions.at(session->enemy_region).enemy;
-    const Regiment army = computerArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
+    const Regiment army = aiArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
     const int first = session->count;
     session->armies.at(side).companies = army.companies;
 
@@ -270,7 +270,7 @@ bool prepareArmies(Game & game, int side)
             return editArmy(game, side);
         }
 
-        if (!musterComputer(&game, side))
+        if (!musterAi(&game, side))
         {
             return false;
         }

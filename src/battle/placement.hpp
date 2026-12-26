@@ -6,7 +6,7 @@
 struct Session;
 struct Unit;
 
-// Shared by deployment and the computer's choice of a tile.
+// Shared by deployment and the AI's choice of a tile.
 namespace placement_rules
 {
 

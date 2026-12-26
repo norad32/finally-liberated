@@ -22,7 +22,7 @@ namespace
 
 constexpr int defaultPoints = 1000;
 constexpr size_t factionField = 6;
-constexpr int minimumComputerBudget = 500;
+constexpr int minimumAiBudget = 500;
 
 // The same eight words identify the player on disk and validate the
 // deployment edge, controller and faction against the staged session.
@@ -50,7 +50,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 
     if (quick && !isHuman(match, side))
     {
-        if ((budget < minimumComputerBudget) || (budget > slot_rules::maxBudget))
+        if ((budget < minimumAiBudget) || (budget > slot_rules::maxBudget))
         {
             return false;
         }
@@ -99,11 +99,11 @@ void writePlayerHeader(Writer & writer, const MatchState & match, int side, Posi
 std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side)
 {
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
-    const bool computer = !isHuman(session, side);
+    const bool ai = !isHuman(session, side);
     const unsigned companies = dword(&reader);
     unsigned expected = quick || (session.force_count != 0) ? static_cast<unsigned>(session.armies.at(side).companies) : 1;
 
-    if (computer)
+    if (ai)
     {
         expected = quick ? companies : battleRegion(&session)->enemy.companies;
     }
@@ -139,7 +139,7 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
 
     // Win32 saves can contain nonzero bytes after the terminator.
     memcpy(session.armies.at(side).commander.data(), name, game_limits::commanderBytes);
-    return PlayerHeader{.companies = companies, .points = points, .quick = quick, .computer = computer};
+    return PlayerHeader{.companies = companies, .points = points, .quick = quick, .ai = ai};
 }
 
 } // namespace save_io

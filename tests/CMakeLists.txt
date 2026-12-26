@@ -38,9 +38,9 @@ add_game_tests(io_tests fl_io
 )
 
 add_game_tests(battle_tests fl_battle
+    battle/ai_army_test.cpp
     battle/army_test.cpp
     battle/combat_rules_test.cpp
-    battle/computer_army_test.cpp
     battle/deployment_zones_test.cpp
     battle/flight_test.cpp
     battle/geometry_test.cpp
@@ -80,11 +80,11 @@ endif()
 add_game_tests(media_tests fl_media media/movie_test.cpp)
 
 add_game_tests(game_tests fl_game
+    battle/ai_test.cpp
     battle/animation_test.cpp
     battle/area_damage_test.cpp
     battle/casualties_test.cpp
     battle/close_combat_test.cpp
-    battle/computer_test.cpp
     battle/damage_test.cpp
     battle/deploy_test.cpp
     battle/firing_test.cpp

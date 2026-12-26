@@ -88,7 +88,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_LeaveStrategicGridEmpty_If_UnitsHa
     CHECK(savedRoster().substr(34, 16) == "\0\0\0\0\xfe\xff\xff\xff\0\0\0\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitComputerRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitAiRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
 {
     CHECK(savedRoster().substr(4130, 12) == "\0\0\0\0\0\0\0\0\0\0\0\0"sv);
 }

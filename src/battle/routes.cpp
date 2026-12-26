@@ -1640,7 +1640,7 @@ void restartIdle(Unit & unit)
 
 /* Off-camera movement delivers both pose callbacks synchronously. Each
    half still scatters the squad, and arrival can interrupt the whole run. */
-bool followComputer(Game * game, Unit * unit)
+bool followAi(Game * game, Unit * unit)
 {
     Session * session = &game->session;
     bool started = false;
@@ -1766,7 +1766,7 @@ void leaveHalfTurned(Unit & unit, int heading)
 
 } // namespace
 
-bool computerMove(Game * game, Unit * unit, int x, int y)
+bool aiMove(Game * game, Unit * unit, int x, int y)
 {
     Session * session = &game->session;
 
@@ -1792,7 +1792,7 @@ bool computerMove(Game * game, Unit * unit, int x, int y)
     /* Keep the destination even if movement must wait for the gunner's recoil to finish. */
     if (unit->recoil == 0)
     {
-        followComputer(game, unit);
+        followAi(game, unit);
     }
 
     // The search can underrate the first step. The order then ends at once, with the unit only
@@ -2396,7 +2396,7 @@ void finishRoutePoll(Game * game)
             {
                 session->battle->pending = field_action::moving;
 
-                if (!followComputer(game, f))
+                if (!followAi(game, f))
                 {
                     session->battle->pending = field_action::idle;
                 }
@@ -2465,7 +2465,7 @@ void pollRoutes(Game * game)
             return;
         }
 
-        const bool started = session->turn == session->owner ? beginStep(game, selected) : followComputer(game, selected);
+        const bool started = session->turn == session->owner ? beginStep(game, selected) : followAi(game, selected);
 
         if (!started && (session->battle->pending == field_action::moving))
         {

@@ -343,9 +343,9 @@ void addDetachment(Game * g, int side, const DetachmentCard * card, int detachme
 // With a random stream, squads scatter as they are placed. Armies that are ready to act also
 // roll their movement.
 bool deployForce(Session * s, int side, Random * rng = nullptr, bool sharedTurn = false);
-bool musterComputer(Game * game, int side);
+bool musterAi(Game * game, int side);
 bool startSkirmish(Game * g);
-// Musters the computer's armies in turn, up to the next human who has to buy one. After the
+// Musters the AI's armies in turn, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int side);
 void refreshAllowance(Unit * unit, int round, Random * rng);
@@ -404,10 +404,10 @@ int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);
 bool turnUnit(Unit * unit, int direction, bool moving);
 bool adjustFlight(Session * session, Unit * unit, int change);
 int targetValue(Game * g, const Unit * a, const Unit * t, int slot);
-void computerOrder(Game * g);
+void aiOrder(Game * g);
 void seekCover(Session * session, Unit * unit);
 int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat);
-bool computerMove(Game * game, Unit * unit, int x, int y);
+bool aiMove(Game * game, Unit * unit, int x, int y);
 void withdrawUnits(Game * g);
 void startWithdrawal(Game * game, Unit * unit, Position goal);
 Position boundaryCell(const Session * s, Position goal);

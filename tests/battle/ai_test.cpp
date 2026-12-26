@@ -8,13 +8,13 @@
 namespace
 {
 
-// The computer moves the Orks. Its only gunner has the human's unit in range.
-struct ComputerTurn : test_support::Skirmish
+// The AI moves the Orks. Its only gunner has the human's unit in range.
+struct AiTurn : test_support::Skirmish
 {
     DetachmentCard cheap{.price = 100, .count = 1, .unitTypes = {&foe}};
     DetachmentCard expensive{.price = 200, .count = 1, .unitTypes = {&foe}};
 
-    ComputerTurn()
+    AiTurn()
     {
         session->flags = match_flag::quickBattle;
         session->turn = 1;
@@ -53,59 +53,57 @@ struct ComputerTurn : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(ComputerTurn, "ComputerOrder_Should_FireAtEnemyInRange", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
 {
-    computerOrder(game.get());
+    aiOrder(game.get());
     CHECK(battle->shot_count == 1);
     CHECK(target->target == 0);
     CHECK(target->uses == 0);
 }
 
-TEST_CASE_METHOD(ComputerTurn, "ComputerOrder_Should_ChooseCheapestDetachment", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
 {
     const Unit & second = addDetachment();
-    computerOrder(game.get());
+    aiOrder(game.get());
     CHECK(session->selected == session->unitIndex(&second));
 }
 
-TEST_CASE_METHOD(ComputerTurn,
-                 "ComputerOrder_Should_ChooseMostExpensiveDetachment_If_ActivationsAlternate",
-                 "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_ActivationsAlternate", "[battle][ai]")
 {
     game->shared_turn = 1;
     addDetachment();
-    computerOrder(game.get());
+    aiOrder(game.get());
     CHECK(session->selected == session->unitIndex(target));
 }
 
-TEST_CASE_METHOD(ComputerTurn, "ComputerOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][ai]")
 {
     target->uses = 0;
-    computerOrder(game.get());
+    aiOrder(game.get());
     CHECK(spent(0));
     CHECK(session->turn == 1);
 }
 
-TEST_CASE_METHOD(ComputerTurn, "ComputerOrder_Should_EndTurn_If_EveryDetachmentIsFinished", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_EndTurn_If_EveryDetachmentIsFinished", "[battle][ai]")
 {
     session->armies.at(1).detachmentFlags.front() = detachment_flag::spent;
-    computerOrder(game.get());
+    aiOrder(game.get());
     CHECK(session->turn == 0);
 }
 
-TEST_CASE_METHOD(ComputerTurn, "ComputerOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][ai]")
 {
     session->zoom = 2; // The whole map is in view, so the camera stays where it is.
     gun.range = 3;
     target->position = {.x = 10, .y = 18};
     target->movement = 4;
-    computerOrder(game.get());
+    aiOrder(game.get());
     const Position goal = target->route.goal;
     CHECK(battle->shot_count == 0);
     CHECK(staggeredDistance(goal.x, goal.y, shooter->position.x, shooter->position.y) < 8);
 }
 
-TEST_CASE_METHOD(ComputerTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][computer]")
+TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
 {
     battle->sortie = target;
     air_support::recall(session);

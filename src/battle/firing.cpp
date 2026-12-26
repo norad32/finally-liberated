@@ -227,7 +227,7 @@ void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
     battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
 
     // Turning in place projects the squad only on a new bearing.
-    // Snap Fire and hidden computer orders reposition it directly.
+    // Snap Fire and hidden AI orders reposition it directly.
     if (rotate || isSnapFire || (session.turn != session.owner))
     {
         unit.arrived = false;

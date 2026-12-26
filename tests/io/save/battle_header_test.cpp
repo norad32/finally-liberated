@@ -16,7 +16,7 @@ constexpr size_t battleOffset = 6477;
 
 } // namespace
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverToComputer", "[io][save][battle]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverToAi", "[io][save][battle]")
 {
     game->session.owner = 0;
     game->session.turn = 1;

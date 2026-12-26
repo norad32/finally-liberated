@@ -524,7 +524,7 @@ bool deployMatchingUnits(Session * session,
     return true;
 }
 
-/* Computer armies start on regional positions. These attract allies but must not block
+/* AI armies start on regional positions. These attract allies but must not block
    the tiles until each unit is placed. */
 void releaseTiles(Session & session, int side)
 {

@@ -42,7 +42,7 @@ bool validWithdrawal(const MatchState & match)
 
 bool validSelectionSide(const MatchState & match, unsigned pending, int side)
 {
-    // The computer's outgoing selection can survive into the last zero-point
+    // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped turns.
     const bool handover = pending == field_action::handover;
     const bool terminal = (match.review != 0) || ((match.force_count != 0) && (match.turn != match.owner) &&

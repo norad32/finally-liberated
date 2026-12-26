@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <utility>
 
-namespace computer_rules
+namespace ai_rules
 {
 
 constexpr int distancePenalty = 10;
@@ -30,12 +30,12 @@ constexpr int initialScore = 9999;
 constexpr int approachWeight = 25;
 constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::spent;
 
-} // namespace computer_rules
+} // namespace ai_rules
 
 namespace
 {
 
-namespace computer_order
+namespace ai_order
 {
 
 constexpr int hold = 0;
@@ -46,7 +46,7 @@ constexpr int fireOrder = wait + 1;
 constexpr int noScore = -1000000;
 constexpr unsigned held = unit_flag::cargo; // The unit gets no more orders this turn.
 
-} // namespace computer_order
+} // namespace ai_order
 
 struct Choices
 {
@@ -104,9 +104,9 @@ void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first
         }
 
         if (((points != 0) || ((attacker->flags & unit_flag::strikeCraft) == 0U)) &&
-            (points - (computer_rules::distancePenalty * d) > c->move))
+            (points - (ai_rules::distancePenalty * d) > c->move))
         {
-            c->move = points - (computer_rules::distancePenalty * d);
+            c->move = points - (ai_rules::distancePenalty * d);
             c->approach = i;
         }
     }
@@ -125,7 +125,7 @@ void recordLaterTarget(Session & session, bool first, int target)
 int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, Choices * c, int * score)
 {
     Session * session = &game->session;
-    const bool first = c->move == computer_order::noScore;
+    const bool first = c->move == ai_order::noScore;
     const bool indirect = ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
                           ((weapon->flags & weapon_flag::indirect) != 0U);
     int best = -1;
@@ -225,7 +225,7 @@ void rateWeapon(Game * game, Unit * unit, Choices & c, int & range, int & score,
                 break;
             }
 
-            if ((c.move == computer_order::noScore) || !weaponReaches(weapon, range))
+            if ((c.move == ai_order::noScore) || !weaponReaches(weapon, range))
             {
                 range = selectTarget(game, unit, weapon, j, &c, &score);
 
@@ -242,11 +242,11 @@ void rateWeapon(Game * game, Unit * unit, Choices & c, int & range, int & score,
 
 int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int action)
 {
-    if (c.move == computer_order::noScore)
+    if (c.move == ai_order::noScore)
     {
         if (unit->movement == 0)
         {
-            unit->flags |= computer_order::held;
+            unit->flags |= ai_order::held;
             return 0;
         }
 
@@ -258,8 +258,8 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
             }
         }
 
-        unit->action = c.close > 0 ? computer_order::closeCombatOrder : computer_order::reposition;
-        unit->score = c.close > 0 ? c.close : computer_rules::defaultScore;
+        unit->action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
+        unit->score = c.close > 0 ? c.close : ai_rules::defaultScore;
         unit->target = c.close > 0 ? c.contact : -1;
         return unit->score;
     }
@@ -277,20 +277,20 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
 
     if (c.move < 0)
     {
-        c.move = computer_rules::defaultScore;
+        c.move = ai_rules::defaultScore;
     }
 
     if (c.move > total)
     {
         unit->score = total = c.move;
-        unit->action = computer_order::reposition;
+        unit->action = ai_order::reposition;
         unit->target = c.approach;
     }
 
     if (c.close > total)
     {
         unit->score = c.close;
-        unit->action = computer_order::closeCombatOrder;
+        unit->action = ai_order::closeCombatOrder;
         unit->target = c.contact;
     }
 
@@ -303,7 +303,7 @@ int rateUnit(Game * game, Unit * unit)
     unit->score = unit->action = 0;
     unit->target = -1;
 
-    if (((unit->flags & (computer_order::held | unit_flag::embarked)) != 0U) || ((unit->movement == 0) && (unit->uses == 0)))
+    if (((unit->flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit->movement == 0) && (unit->uses == 0)))
     {
         return 0;
     }
@@ -312,16 +312,16 @@ int rateUnit(Game * game, Unit * unit)
        until the plane enters play. */
     if (((unit->flags & unit_flag::destroyed) != 0U) && (unit->position.y == -2))
     {
-        return computer_rules::maximumRating;
+        return ai_rules::maximumRating;
     }
 
     /* Rating all four banks leaves the first bank active. */
     session->battle->bank = 0;
-    Choices c = {.move = computer_order::noScore, .approach = -1, .target = -1};
+    Choices c = {.move = ai_order::noScore, .approach = -1, .target = -1};
     int range = UINT8_MAX;
     int score = 0;
     int total = 0;
-    int action = computer_order::fireOrder;
+    int action = ai_order::fireOrder;
 
     for (int bank = 0; bank < 4; bank++)
     {
@@ -338,7 +338,7 @@ int rateUnit(Game * game, Unit * unit)
 
 void widenApproach(const Position & edge, Position & position, int & attempts)
 {
-    if (attempts > computer_rules::retryLimit)
+    if (attempts > ai_rules::retryLimit)
     {
         if (edge.x == board::wildcard)
         {
@@ -369,7 +369,7 @@ Unit * launchAircraft(Game * game)
         Unit * unit = &session->units.at(i);
 
         if ((unit->side != session->turn) || unit->detached || ((unit->unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
-            ((unit->flags & unit_flag::destroyed) == 0U) || ((unit->flags & computer_order::held) != 0U) || (unit->uses == 0) ||
+            ((unit->flags & unit_flag::destroyed) == 0U) || ((unit->flags & ai_order::held) != 0U) || (unit->uses == 0) ||
             ((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U))
         {
             continue;
@@ -379,7 +379,7 @@ Unit * launchAircraft(Game * game)
         Position position = boundaryCell(session, edge);
         int attempts = 0;
 
-        for (int trial = 0; trial < computer_rules::positionTrials * computer_rules::edgeTrials; trial++)
+        for (int trial = 0; trial < ai_rules::positionTrials * ai_rules::edgeTrials; trial++)
         {
             const char * site = edge.x == board::wildcard ? "launch_aircraft:1" : "launch_aircraft:2";
             const int axis = 10 + (battleDrawAt(&game->rng, site) % 50);
@@ -429,7 +429,7 @@ void recall(Session * session)
 
     if (!unit->detached)
     {
-        unit->flags |= computer_order::held | unit_flag::destroyed;
+        unit->flags |= ai_order::held | unit_flag::destroyed;
         unit->recall_frame = board::standing(hostile(*session, unit->side, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;
@@ -460,7 +460,7 @@ using air_support::recall;
 void objectiveGoal(Session * session, Unit * unit)
 {
     const Region * region = battleRegion(session);
-    int best = computer_rules::initialDistance;
+    int best = ai_rules::initialDistance;
     bool contested = false;
 
     for (int i = static_cast<int>(region->objective_count) - 1; i >= 0; i--)
@@ -492,7 +492,7 @@ void objectiveGoal(Session * session, Unit * unit)
 
 void scoreSurroundings(const Session * session, Position position, const Unit * unit, int & score)
 {
-    score += spacingScore(*session, *unit, position, computer_rules::outOfAction);
+    score += spacingScore(*session, *unit, position, ai_rules::outOfAction);
     const Region * region = battleRegion(session);
 
     for (unsigned i = 0; i < region->objective_count; i++)
@@ -536,8 +536,8 @@ int scoreTile(const Session * session,
 {
     const Map * map = &session->map;
     const int idx = cellIndex(*map, position.x, position.y);
-    int score = -computer_rules::defaultScore *
-                abs(binary::masked(battle->influence.at(idx), computer_rules::influenceMask) - battle->pressure);
+    int score =
+        -ai_rules::defaultScore * abs(binary::masked(battle->influence.at(idx), ai_rules::influenceMask) - battle->pressure);
     /* The incumbent score selects the search mode. Two friendly objectives can drive pressure
        to -100, so a movement scan can hit the deployment sentinel on the next candidate. */
     const bool deployment = threshold == -1000;
@@ -556,21 +556,21 @@ int scoreTile(const Session * session,
         score += placement_rules::terrainBonus;
     }
 
-    if (score + computer_rules::terrainMargin < threshold)
+    if (score + ai_rules::terrainMargin < threshold)
     {
-        return -computer_rules::rejectedScore;
+        return -ai_rules::rejectedScore;
     }
 
     scoreSurroundings(session, position, unit, score);
 
-    if (deployment && (score < computer_rules::deploymentThreshold))
+    if (deployment && (score < ai_rules::deploymentThreshold))
     {
         return score;
     }
 
-    if (score + computer_rules::visibilityMargin < threshold)
+    if (score + ai_rules::visibilityMargin < threshold)
     {
-        return -computer_rules::rejectedScore;
+        return -ai_rules::rejectedScore;
     }
 
     const int area = tileSight(map, position.x, position.y, radius, minimum, battle->influence.data());
@@ -581,7 +581,7 @@ int scoreTile(const Session * session,
 
         for (int i = 0; i < map->width * map->height; i++)
         {
-            visible += battle->influence.at(i) >> computer_rules::visibilityShift;
+            visible += battle->influence.at(i) >> ai_rules::visibilityShift;
         }
 
         score += (board::percent * visible / area) + visibleThreat(session, unit->side, battle->influence.data());
@@ -611,7 +611,7 @@ void rankMove(Game * game, Unit * unit)
     Position best = unit->position;
     const Position goal = unit->route.goal;
     const int remaining = distance(best, goal);
-    int high = scoreTile(session, battle, unit, best, radius, minimum, -computer_rules::initialScore);
+    int high = scoreTile(session, battle, unit, best, radius, minimum, -ai_rules::initialScore);
     findRoute(session, unit, best.x, best.y, true, false);
 
     for (int y = -map_limits::rowBias; y < session->map.height - map_limits::rowBias; y++)
@@ -631,7 +631,7 @@ void rankMove(Game * game, Unit * unit)
 
             if (remaining != 0)
             {
-                score += (remaining - distance(position, goal)) * computer_rules::approachWeight;
+                score += (remaining - distance(position, goal)) * ai_rules::approachWeight;
             }
 
             if (score > high)
@@ -649,7 +649,7 @@ void rankMove(Game * game, Unit * unit)
 
     if ((best.x != unit->position.x) || (best.y != unit->position.y))
     {
-        computerMove(game, unit, best.x, best.y);
+        aiMove(game, unit, best.x, best.y);
         return;
     }
 
@@ -663,7 +663,7 @@ void rankMove(Game * game, Unit * unit)
     }
     else
     {
-        unit->flags |= computer_order::held;
+        unit->flags |= ai_order::held;
     }
 }
 
@@ -726,7 +726,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
     if ((battle->lastUnitIndex == session->selected) && (best->uses == battle->last_uses) &&
         (best->movement == battle->last_movement))
     {
-        best->flags |= computer_order::held;
+        best->flags |= ai_order::held;
         recall(session);
         return;
     }
@@ -744,7 +744,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
         recall(session);
     }
 
-    if ((best->action == computer_order::reposition) && (best == battle->sortie))
+    if ((best->action == ai_order::reposition) && (best == battle->sortie))
     {
         if (best->target < 0)
         {
@@ -756,32 +756,31 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
         seekCover(session, best);
         const Position goal = best->route.goal;
 
-        if ((distance(goal, best->position) == 0) || !computerMove(game, best, goal.x, goal.y))
+        if ((distance(goal, best->position) == 0) || !aiMove(game, best, goal.x, goal.y))
         {
             recall(session);
         }
     }
-    else if (best->action == computer_order::reposition)
+    else if (best->action == ai_order::reposition)
     {
         rankMove(game, best);
     }
-    else if ((best->action == computer_order::closeCombatOrder) && (best->target >= 0))
+    else if ((best->action == ai_order::closeCombatOrder) && (best->target >= 0))
     {
         chargeTarget(game, best, &session->units.at(best->target));
     }
-    else if ((best->action >= computer_order::fireOrder) && (best->action < computer_order::fireOrder + 4) &&
-             (best->target >= 0))
+    else if ((best->action >= ai_order::fireOrder) && (best->action < ai_order::fireOrder + 4) && (best->target >= 0))
     {
-        battle->bank = best->action - computer_order::fireOrder;
+        battle->bank = best->action - ai_order::fireOrder;
 
         if (!fireBank(game, best, &session->units.at(best->target), battle->bank, false))
         {
-            best->flags |= computer_order::held;
+            best->flags |= ai_order::held;
         }
     }
     else
     {
-        best->flags |= computer_order::held;
+        best->flags |= ai_order::held;
     }
 }
 
@@ -798,7 +797,7 @@ int chooseDetachment(const Session & session, bool shared)
     {
         const auto * card = cards.at(i);
 
-        if ((card == nullptr) || ((flags.at(i) & computer_rules::skipDetachment) != 0U) ||
+        if ((card == nullptr) || ((flags.at(i) & ai_rules::skipDetachment) != 0U) ||
             (shared ? card->price <= price : card->price >= price))
         {
             continue;
@@ -813,13 +812,13 @@ int chooseDetachment(const Session & session, bool shared)
 
 } // namespace
 
-void computerOrder(Game * game)
+void aiOrder(Game * game)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
     session->moveInFormation = false;
 
-    /* Check for opposition before every order. A reaction shot can exhaust the computer's
+    /* Check for opposition before every order. A reaction shot can exhaust the AI's
        points during its own turn. */
     if ((session->review != 0) || !isContested(*session))
     {

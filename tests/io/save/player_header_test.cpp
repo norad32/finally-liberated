@@ -25,7 +25,7 @@ struct PlayerSave : test_support::BattleSave
 
 } // namespace
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkOpponentAsComputer_If_PlayingAlone", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkOpponentAsAi_If_PlayingAlone", "[io][save][player]")
 {
     CHECK(savedPlayers().substr(64 + 20, 4) == "\x02\0\0\0"sv);
 }
@@ -47,7 +47,7 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterBudget_If_Hotseat",
     CHECK(savedPlayers().substr(36, 4) == "\x7b\x02\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_QuickBattle", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiBudget_If_QuickBattle", "[io][save][player]")
 {
     game->session.budget = 635;
     game->session.armies.at(1).budget = 1500;
@@ -68,14 +68,14 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterCommanderName", 
     CHECK(savedPlayers().substr(48, 16) == "Ada\0XY\0\0\0\0\0\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsComputer_If_HumanPlaysSecond", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsAi_If_HumanPlaysSecond", "[io][save][player]")
 {
     game->session.owner = 1;
     setOnlyHuman(game->session, 1);
     CHECK(savedPlayers().substr(20, 4) == "\x02\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_HumanPlaysSecond", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiBudget_If_HumanPlaysSecond", "[io][save][player]")
 {
     game->session.owner = 1;
     setOnlyHuman(game->session, 1);

@@ -70,12 +70,7 @@ bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentC
     return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
-bool assignSlot(Session & session,
-                DetachmentContext context,
-                int rosterIndex,
-                int slot,
-                const DetachmentCard & card,
-                bool computer)
+bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, int slot, const DetachmentCard & card, bool ai)
 {
     const int side = context.side;
     const int index = context.index;
@@ -83,7 +78,7 @@ bool assignSlot(Session & session,
     const auto & companies = army.company;
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
 
-    if (!computer)
+    if (!ai)
     {
         if ((army.cards.at(index) != &card) || (army.slots.at(index) != slot))
         {
@@ -115,10 +110,10 @@ bool assignSlot(Session & session,
 int deploymentPoints(MatchState & match,
                      DetachmentContext context,
                      const DetachmentCard & card,
-                     bool computer,
+                     bool ai,
                      DetachmentHeader & header)
 {
-    if (computer || (match.force_count == 0))
+    if (ai || (match.force_count == 0))
     {
         return card.price;
     }
@@ -272,21 +267,21 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
     }
 
     const DetachmentCard * card = findDetachmentCard(&catalog, word(&reader));
-    const bool computer = !isHuman(session, side);
+    const bool ai = !isHuman(session, side);
 
     if ((card == nullptr) || (card->count == 0) || (header.count > card->count) || (baseline == 0) ||
-        !assignSlot(session, context, rosterIndex, slot, *card, computer))
+        !assignSlot(session, context, rosterIndex, slot, *card, ai))
     {
         return std::nullopt;
     }
 
     constexpr unsigned aircraftMask = unit_type_flag::kindMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
-    const bool strike = ((computer && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
+    const bool strike = ((ai && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
                         ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
 
     if ((((header.flags & detachment_flag::parked) != 0U) != strike) || !collectUnitTypes(header, *card) ||
-        (deploymentPoints(session, context, *card, computer, header) != baseline))
+        (deploymentPoints(session, context, *card, ai, header) != baseline))
     {
         return std::nullopt;
     }

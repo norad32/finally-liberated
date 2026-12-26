@@ -50,7 +50,7 @@ struct Army
 
 using Armies = std::array<Army, game_limits::armySlots>;
 
-// A human leads the first army against the computer.
+// A human leads the first army against the AI.
 [[nodiscard]] inline Armies imperialVersusOrk()
 {
     return {Army{.faction = faction_id::imperial, .human = true}, Army{.faction = faction_id::ork}};

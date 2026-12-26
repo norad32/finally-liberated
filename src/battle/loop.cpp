@@ -81,7 +81,7 @@ PhaseResult dispatchPhase(Game * game)
     }
 
     battle->thinking = true;
-    computerOrder(game);
+    aiOrder(game);
 
     if (!game->session.battle)
     {

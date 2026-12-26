@@ -20,7 +20,7 @@ constexpr int contactDelayMs = 330;
 namespace
 {
 
-/* Hidden computer movement snaps both units into place. This scatters a squad again even
+/* Hidden AI movement snaps both units into place. This scatters a squad again even
    if it already faces its target. */
 bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
 {

@@ -1,4 +1,4 @@
-#include "fl/battle/computer_army.hpp"
+#include "fl/battle/ai_army.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
@@ -100,7 +100,7 @@ int rollWeapon(const Catalog & catalog, const Mount & mount, Random & rng, const
 
 } // namespace
 
-Regiment computerArmy(const Catalog & catalog, const Regiment & region, int faction, int points, Random & rng)
+Regiment aiArmy(const Catalog & catalog, const Regiment & region, int faction, int points, Random & rng)
 {
     Regiment army = region;
 
@@ -123,7 +123,7 @@ Regiment computerArmy(const Catalog & catalog, const Regiment & region, int fact
     return army;
 }
 
-void armComputerUnit(const Catalog & catalog, Unit & unit, Random & rng)
+void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
 {
     const UnitType & type = *unit.unitType;
 

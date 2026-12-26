@@ -26,7 +26,7 @@ TEST_CASE("IsHuman_Should_BeTrueOnlyForFirstArmy_If_MatchIsNew", "[battle][army]
     CHECK_FALSE(isHuman(*match, 1));
 }
 
-TEST_CASE("SetOnlyHuman_Should_HandOtherArmiesToComputer", "[battle][army]")
+TEST_CASE("SetOnlyHuman_Should_HandOtherArmiesToAi", "[battle][army]")
 {
     const auto match = std::make_unique<MatchState>();
     setOnlyHuman(*match, 1);
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeFalse_If_OneTeamIsOut", "[batt
 namespace
 {
 
-// The human leads the first army. An ally and two enemies belong to the computer.
+// The human leads the first army. An ally and two enemies belong to the AI.
 struct FourArmies : TwoArmies
 {
     FourArmies()
@@ -111,13 +111,13 @@ TEST_CASE("PreviousArmy_Should_ReturnToLastArmy_If_FirstArmyMoves", "[battle][ar
     CHECK(previousArmy(*match, 0) == 2);
 }
 
-TEST_CASE_METHOD(FourArmies, "FirstHuman_Should_SkipComputerArmies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "FirstHuman_Should_SkipAiArmies", "[battle][army]")
 {
     setOnlyHuman(*match, 2);
     CHECK(firstHuman(*match) == 2);
 }
 
-TEST_CASE_METHOD(FourArmies, "NextHuman_Should_SkipComputerArmies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "NextHuman_Should_SkipAiArmies", "[battle][army]")
 {
     match->armies.at(3).human = true;
     CHECK(nextHuman(*match, 0) == 3);

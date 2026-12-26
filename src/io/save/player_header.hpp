@@ -18,7 +18,7 @@ struct PlayerHeader
     unsigned companies;
     int points;
     bool quick;
-    bool computer;
+    bool ai;
 };
 
 void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge);

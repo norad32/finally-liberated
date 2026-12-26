@@ -150,7 +150,7 @@ void writeCampaignRosters(Writer & writer, const Session & session)
 
 void writeQuickRosters(Writer & writer, const Session & session)
 {
-    // Each presence word immediately precedes its roster. Computer forces
+    // Each presence word immediately precedes its roster. AI forces
     // appear only in the tactical records.
     for (int side = 0; side < playerSlots; side++)
     {

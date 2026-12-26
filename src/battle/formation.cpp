@@ -1,6 +1,6 @@
 #include "fl/battle.hpp"
+#include "fl/battle/ai_army.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/computer_army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -166,7 +166,7 @@ void addDetachment(Game * game, int side, const DetachmentCard * card, int detac
 
         if (strip != nullptr)
         {
-            armComputerUnit(game->catalog, *unit, game->rng);
+            armAiUnit(game->catalog, *unit, game->rng);
         }
 
         equipUnit(unit, &game->rng);

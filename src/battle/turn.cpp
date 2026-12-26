@@ -519,7 +519,7 @@ void handOverRound(Game * game, bool withdrawing)
     }
 
     /* Only the incoming local player gets a map cursor on review.
-       Handing the empty field to the computer retains the button arrow. */
+       Handing the empty field to the AI retains the button arrow. */
     if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skippedOpponents)
     {
         if (b->no_selection || (session->units.at(session->selected).side == session->owner) ||
@@ -663,7 +663,7 @@ void changePlayer(Game * game, Session * session, Battle * b)
     const int outgoing = session->turn;
     b->outgoing = outgoing;
     finishOrders(session, committed ? session->units.at(session->selected).detachment : -1);
-    // The computer's repeat guard survives the human turn. A stationary
+    // The AI's repeat guard survives the human turn. A stationary
     // unit with the same movement and allowances is held on its next poll.
 
     if (shared && (session->review == 0) && passActivation(game, session, b))

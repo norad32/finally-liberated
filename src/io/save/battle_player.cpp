@@ -79,13 +79,7 @@ void writePlayer(Writer & writer, const Session & session, int side)
     }
 }
 
-bool readCompany(Reader & reader,
-                 Game & game,
-                 int side,
-                 bool computer,
-                 unsigned company,
-                 unsigned compact,
-                 DeploymentTotals & totals)
+bool readCompany(Reader & reader, Game & game, int side, bool ai, unsigned company, unsigned compact, DeploymentTotals & totals)
 {
     Session & session = game.session;
     const auto header = readCompanyHeader(reader, session, company, compact);
@@ -102,7 +96,7 @@ bool readCompany(Reader & reader,
         const int index = totals.detachment;
         auto & assigned = session.armies.at(side).company.at(index);
 
-        if (!computer && (assigned != company))
+        if (!ai && (assigned != company))
         {
             return false;
         }
@@ -137,7 +131,7 @@ bool readCompany(Reader & reader,
 bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & header, DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse = (header.quick && isHuman(session, side)) || ((session.force_count != 0) && !header.computer);
+    const bool sparse = (header.quick && isHuman(session, side)) || ((session.force_count != 0) && !header.ai);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)
@@ -154,7 +148,7 @@ bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & 
             break;
         }
 
-        if (!readCompany(reader, game, side, header.computer, i, compact, totals))
+        if (!readCompany(reader, game, side, header.ai, i, compact, totals))
         {
             return false;
         }
@@ -170,7 +164,7 @@ bool validDeployment(const Session & session, int side, const PlayerHeader & hea
     const auto & cards = session.armies.at(side).cards;
 
     if ((totals.detachment == 0) || ((totals.deployed != 0) && (totals.detachment != totals.deployed)) ||
-        ((totals.detachment < board::detachmentSlots) && !header.computer && (cards.at(totals.detachment) != nullptr)))
+        ((totals.detachment < board::detachmentSlots) && !header.ai && (cards.at(totals.detachment) != nullptr)))
     {
         return false;
     }
@@ -191,10 +185,10 @@ bool readPlayer(Reader & reader, Game & game, int side)
 
     DeploymentTotals totals;
 
-    if (header->computer && (session.force_count != 0))
+    if (header->ai && (session.force_count != 0))
     {
         // Use deployed strength, not the surviving score. In a counterattack
-        // the computer buys first, before the human contributes to the cap.
+        // the AI buys first, before the human contributes to the cap.
         const auto & baseline = session.armies.front().baseline;
         const int strength = side != 0 ? std::accumulate(baseline.begin(), baseline.end(), 0) : 0;
         totals.deployed = deploymentCards(&game, &battleRegion(&session)->enemy, strength, totals.indices);

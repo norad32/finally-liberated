@@ -15,7 +15,7 @@ struct CloseCombatScore
 };
 
 [[nodiscard]] CloseCombatScore closeCombatRating(const Unit * unit);
-// A null RNG requests the estimate used by the computer player.
+// A null RNG requests the estimate used by the AI player.
 void resolveCloseCombat(const Unit * left, const Unit * right, Random * rng, std::array<CloseCombatScore, 2> & result);
 [[nodiscard]] int closeCombatValue(const Unit * left, const Unit * right);
 [[nodiscard]] int16_t chargeLoss(int16_t losses, const Unit * unit, int mode);
