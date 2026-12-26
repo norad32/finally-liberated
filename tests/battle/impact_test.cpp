@@ -189,6 +189,37 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_KillUnitBelow_If_LiftedUnitF
     CHECK((shooter->flags & unit_flag::destroyed) != 0U);
 }
 
+TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_KillWholeSquadBelow_If_LiftedUnitFallsOnIt", "[battle][impact]")
+{
+    const UnitType infantry{.price = 100, .flags = unit_type_flag::infantry};
+    Unit & squad = add(infantry, 0, target->position);
+    squad.flags |= unit_flag::squad;
+    squad.rolls = {1, 1, 1, 1, 1};
+    land(Missile::None).lift = true;
+    battle->shots.front().collision = session->unitIndex(&squad);
+    resolve();
+    resolve();
+    CHECK((squad.flags & unit_flag::destroyed) != 0U);
+}
+
+TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_LeaveWreckWhereFallEnds_If_VehicleIsLifted", "[battle][impact]")
+{
+    // Two 15-pixel steps cover most of the 32 pixels to the next column.
+    target->position = {.x = 9, .y = 14};
+    Projectile & lift = land(Missile::None);
+    lift.lift = true;
+    lift.collision = -1;
+    lift.cell = {.x = 10, .y = 14};
+
+    for (int i = 0; (i < 10) && !destroyed(); i++)
+    {
+        advanceProjectiles(game.get(), 100);
+    }
+
+    REQUIRE(battle->fallen_count == 1);
+    CHECK(battle->fallen.front().x == (10 * board::tilePixels) - 30);
+}
+
 TEST_CASE_METHOD(Impact, "VortexDamage_Should_DestroyEveryoneInside", "[battle][impact]")
 {
     makeSquad();

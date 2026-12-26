@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 
+struct Unit;
+
 namespace board
 {
 
@@ -322,6 +324,9 @@ const Cell * mapCell(const Map * map, int x, int y);
 extern const std::array<int, record_size::directions> step_x;
 extern const std::array<std::array<int, record_size::directions>, 2> step_y;
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
+
+// The height in elevation levels from which a unit sees and is seen.
+int sightHeight(const Unit & unit);
 bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int * hitY, bool field);
 bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * seen);
 int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * seen);

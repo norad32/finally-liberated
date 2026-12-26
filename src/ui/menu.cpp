@@ -1089,6 +1089,15 @@ void change(Game & game, int value)
     }
 }
 
+// Drawing divides by count - 1, dragging by count.
+void centerThumb(Game & game)
+{
+    const auto & hold = game.scrollHold;
+    const int travel = std::max(hold.bar.w, hold.bar.h) - fixedHeight;
+    const int distance = position(game, hold.bar) - (fixedHeight / 2);
+    change(game, hold.count * distance / travel);
+}
+
 } // namespace
 
 void draw(Game & game, const Bitmap & art, Rect bar, int index, int count, bool focus)
@@ -1121,7 +1130,15 @@ void press(Game & game, Rect bar, int index, int count, int page, ScrollHold::Se
     hold.step = stepAt(game, hold);
     hold.delay = abs(hold.step) == 1 ? arrowDelayMs : pageDelayMs;
     game.session.pointerOnMap = false;
-    change(game, index + hold.step);
+
+    if (hold.step == 0)
+    {
+        centerThumb(game);
+    }
+    else
+    {
+        change(game, index + hold.step);
+    }
 }
 
 void repeat(Game & game)
@@ -1182,10 +1199,7 @@ bool handleHold(Game & game, Input input)
     }
     else if (hold.step == 0)
     {
-        // The pointer addresses the thumb center. Drawing divides by count - 1, dragging by count.
-        const int travel = std::max(hold.bar.w, hold.bar.h) - fixedHeight;
-        const int distance = position(game, hold.bar) - (fixedHeight / 2);
-        change(game, hold.count * distance / travel);
+        centerThumb(game);
     }
 
     return true;

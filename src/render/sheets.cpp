@@ -38,8 +38,6 @@ constexpr int driveLimit = 128;
 constexpr int halfStep = 8;
 constexpr int primaryRecoil = 0x20;
 constexpr int secondaryRecoil = 0x40;
-constexpr int pulsa = 3122;
-constexpr int deathstrike = 1106;
 constexpr int launcherRecoil = 0x80;
 constexpr int descending = 0x1000;
 constexpr int ascending = 0x800;
@@ -234,7 +232,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    if (((unitType->key == sprite_art::pulsa) || (unitType->key == sprite_art::deathstrike)) &&
+    if ((unitType->mount.front() != 0) &&
         !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
     {
         return false;

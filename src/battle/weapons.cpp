@@ -58,6 +58,14 @@ const Mount * mountOptions(int key, int slot)
             {},
         },
     };
+    static const std::array<MountOption, 4> warlordFists = {
+        {
+            {.key = 1014, .page = 3566},
+            {.key = 1051, .page = 3565},
+            {.key = 1037, .page = 3578},
+            {},
+        },
+    };
     static const std::array<MountOption, 11> reaver = {
         {
             {.key = 1070, .page = 3574},
@@ -145,7 +153,7 @@ const Mount * mountOptions(int key, int slot)
                 {
                     {
                         {.x = 172, .y = 170, .initial = 1036, .channel = 3, .classes = 0x50000, .options = warlord},
-                        {.x = 52, .y = 200, .initial = 1014, .channel = 2, .classes = 0x20000, .options = fists},
+                        {.x = 52, .y = 200, .initial = 1014, .channel = 2, .classes = 0x20000, .options = warlordFists},
                         {.x = 172, .y = 110, .initial = 1045, .channel = 5, .classes = 0x110000, .options = warlord},
                         {.x = 52, .y = 140, .initial = 1069, .channel = 4, .classes = 0x80000, .options = warlord},
                     },
@@ -757,7 +765,7 @@ int plotRange(Map * map, const Unit * unit, int * bank)
 
                 queries++;
 
-                if (lineOfSight(map, x, y, unit->altitude / board::elevationStep, tx, ty, 0))
+                if (lineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
                 {
                     map->cells.at((tx * map->height) + ty + map_limits::rowBias).feature |= 1U;
                 }

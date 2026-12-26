@@ -638,10 +638,10 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
         else if (!profile.indirect && !lineOfSight(&session->map,
                                                    unit->position.x,
                                                    unit->position.y,
-                                                   unit->altitude / board::elevationStep,
+                                                   sightHeight(*unit),
                                                    hit->position.x,
                                                    hit->position.y,
-                                                   hit->altitude / board::elevationStep))
+                                                   sightHeight(*hit)))
         {
             reason = tactical_layout::targetBlocked;
         }

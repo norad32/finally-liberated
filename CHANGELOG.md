@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Quick Battle: Flank Attack and Relief, with their extra deployment zones and points limits.
 - Quick Battle: the computer can play in either slot, so it can also attack and move first.
+- Quick Battle: the computer can play with armies of more than 3,000 points.
 
 ### Changed
 
@@ -29,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Squads no longer shift position before their firing animation starts.
 - The view follows computer units that move without an animation.
 - Buildings turn see-through and solid again at the right moment.
+- Titans see over obstacles and can be seen above them.
+- A Warlord's missile launcher fires only once per battle.
+- Titans show the firing animation of their third weapon.
+- Original saves of large battles with Titans can be loaded.
+- A unit dropped by a lifting beam kills the whole squad it lands on.
+- Pressing the handle of a slider or scroll bar centres it under the pointer.
 
 ## [0.1.0] - 2026-12-25
 

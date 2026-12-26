@@ -291,14 +291,13 @@ bool inRange(const Session * session, const Unit * attacker, const Unit * target
         return false;
     }
 
-    return (profile.indirect && ((target->flags & binary::bit(attacker->side)) != 0U)) ||
-           lineOfSight(&session->map,
-                       attacker->position.x,
-                       attacker->position.y,
-                       attacker->altitude / board::elevationStep,
-                       target->position.x,
-                       target->position.y,
-                       target->altitude / board::elevationStep);
+    return (profile.indirect && ((target->flags & binary::bit(attacker->side)) != 0U)) || lineOfSight(&session->map,
+                                                                                                      attacker->position.x,
+                                                                                                      attacker->position.y,
+                                                                                                      sightHeight(*attacker),
+                                                                                                      target->position.x,
+                                                                                                      target->position.y,
+                                                                                                      sightHeight(*target));
 }
 
 } // namespace

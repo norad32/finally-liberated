@@ -49,7 +49,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 
     if (quick && isComputer(match, side))
     {
-        if ((budget < minimumComputerBudget) || (budget > slot_rules::computerBudget))
+        if ((budget < minimumComputerBudget) || (budget > slot_rules::maxBudget))
         {
             return false;
         }

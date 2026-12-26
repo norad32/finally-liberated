@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/unit.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 namespace
@@ -63,4 +64,18 @@ TEST_CASE_METHOD(Ridge, "TraceField_Should_IgnoreFieldBehindRidge", "[battle][si
     int x = 0;
     int y = 0;
     CHECK_FALSE(traceField(&map, 2, 0, 8, 0, &x, &y, true));
+}
+
+TEST_CASE("SightHeight_Should_FollowAltitude", "[battle][sight]")
+{
+    CHECK(sightHeight(Unit{.altitude = 2 * board::elevationStep}) == 2);
+}
+
+TEST_CASE_METHOD(Ridge, "LineOfSight_Should_ClearHighRidge_If_TitansFaceEachOther", "[battle][sight]")
+{
+    obstacle().flags = 0x20;
+    const int infantry = sightHeight(Unit{});
+    const int titan = sightHeight(Unit{.flags = unit_flag::titan});
+    CHECK_FALSE(lineOfSight(&map, 2, 0, infantry, 8, 0, infantry));
+    CHECK(lineOfSight(&map, 2, 0, titan, 8, 0, titan));
 }

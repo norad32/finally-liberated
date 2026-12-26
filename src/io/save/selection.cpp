@@ -62,7 +62,7 @@ void writeSelection(Writer & writer, const MatchState & match)
     // The file uses one-based unit IDs, not positions in the compacted unit array.
     const Battle & battle = *match.battle;
     put32(&writer, battle.no_selection ? 0 : std::to_underlying(match.units.at(match.selected).id) + 1);
-    put32(&writer, 0); // No secondary actor while orders are idle.
+    put32(&writer, battle.laterTarget);
     put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
     const int prior = battle.priorSelection;
     put32(&writer, prior < 0 ? 0 : std::to_underlying(match.units.at(prior).id) + 1);
@@ -105,16 +105,17 @@ SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pend
 
 bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
 {
-    const unsigned secondary = dword(&reader);
+    const unsigned laterTarget = dword(&reader);
     const unsigned used = dword(&reader);
     const unsigned prior = dword(&reader);
 
-    if (reader.failed || (secondary != 0U) || (used > 1U) || ((prior != 0U) && (used == 0U)))
+    if (reader.failed || (used > 1U) || ((prior != 0U) && (used == 0U)))
     {
         return false;
     }
 
     auto & battle = *match.battle;
+    battle.laterTarget = laterTarget;
     battle.strikeUsed = used != 0U;
 
     if ((match.flags & match_flag::quickBattle) == 0)

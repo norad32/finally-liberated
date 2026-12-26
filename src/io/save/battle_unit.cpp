@@ -1,4 +1,5 @@
 #include "io/save/battle_unit.hpp"
+#include "battle/firing.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/state.hpp"
@@ -30,6 +31,7 @@ constexpr unsigned thirdShot = 0x100U;
 constexpr unsigned extensionMask = 0x1e00U;
 constexpr int primaryRecoil = 0x20;
 constexpr int secondaryRecoil = 0x40;
+constexpr int launcherRecoil = 0x80;
 constexpr int contactPose = 0x100;
 
 unsigned unitExtension(int size, int kind)
@@ -86,7 +88,10 @@ bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const 
         return true;
     }
 
-    return recoil && ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))));
+    const bool launching = (kind == titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
+
+    return recoil &&
+           ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))) || launching);
 }
 
 bool readPoseExtension(Reader & reader,
@@ -229,6 +234,11 @@ bool readUnit(Reader & reader,
         return false;
     }
 
+    if (kind == titan)
+    {
+        combat::finishLaunch(*unit);
+    }
+
     session.count++;
     return !reader.failed;
 }
@@ -265,6 +275,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
 
         if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
             ((unit->recoil != 0) && (unit->recoil != primaryRecoil) && (unit->recoil != secondaryRecoil) &&
+             ((unit->recoil != launcherRecoil) || (kind != titan)) &&
              (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
             ((unit->recoil != 0) && (kind != titan) &&
              ((kind == 1) || (!regional && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))

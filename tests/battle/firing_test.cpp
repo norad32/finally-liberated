@@ -1,5 +1,8 @@
 #include "fl/battle.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -170,4 +173,38 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][fir
     shooter->disabled_slots = 1;
     fire();
     CHECK(battle->shot_count == 1);
+}
+
+TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFiresIt", "[battle][firing]")
+{
+    constexpr int thirdBank = 2;
+    type.key = 1504;
+    type.flags = 0x70U;
+    type.count = 4;
+    type.mount.front() = 3;
+    shooter->mounted.at(3) = &gun;
+    shooter->flags |= unit_flag::titan;
+    shooter->uses = weapon_bank::cost(thirdBank);
+    battle->bank = thirdBank;
+
+    for (auto & poses : art->recoil.at(thirdBank))
+    {
+        poses.front() = {.count = 1, .duration = 10};
+    }
+
+    // A zero-length idle pose would never advance.
+    shooter->rolls.fill(1);
+    target->rolls.fill(1);
+    fire();
+    game->screen = Screen::Battle;
+    battle->speed = 1;
+    game->timers.schedule(battle->animation, battle, 10, 0);
+    REQUIRE((shooter->disabled_slots & binary::bit(3)) == 0U);
+
+    for (uint32_t now = 10; now <= 40; now += 10)
+    {
+        pollGame(game.get(), now);
+    }
+
+    CHECK((shooter->disabled_slots & binary::bit(3)) != 0U);
 }

@@ -102,11 +102,27 @@ bool combat::dropVictim(Game & game, Projectile * projectile, int elapsed)
         combat::thinSquad(game, unit, true);
     }
 
+    Battle & battle = *session.battle;
+    const int before = battle.fallen_count;
     combat::impactLoss(game, unit, "lifta_land:1");
+
+    if (!squad && ((unit->flags & unit_flag::aircraft) == 0U) && (battle.fallen_count > before))
+    {
+        // The fall moves in fixed steps and ends just short of the tile's centre.
+        Fallen & wreck = battle.fallen.at(before);
+        int height{};
+        projectilePosition(projectile, projectile->steps, &wreck.x, &wreck.y, &height);
+    }
 
     if (projectile->collision >= 0)
     {
-        combat::impactLoss(game, &session.units.at(projectile->collision), "lifta_land:2");
+        Unit * crushed = &session.units.at(projectile->collision);
+        combat::impactLoss(game, crushed, "lifta_land:2");
+
+        while ((crushed->flags & unit_flag::destroyed) == 0U)
+        {
+            combat::removeMember(game, crushed, true);
+        }
     }
 
     return false;

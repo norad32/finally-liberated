@@ -5,6 +5,7 @@
 #include <climits>
 #include <cstdint>
 #include <cstdlib>
+#include <utility>
 
 namespace computer_rules
 {
@@ -121,6 +122,14 @@ void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first
     }
 }
 
+void recordLaterTarget(Session & session, bool first, int target)
+{
+    if (!first)
+    {
+        session.battle->laterTarget = target < 0 ? 0 : std::to_underlying(session.units.at(target).id) + 1;
+    }
+}
+
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
 int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, Choices * c, int * score)
@@ -165,10 +174,10 @@ int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, 
         if (((points > value) || ((points == value) && (d < range))) && lineOfSight(&session->map,
                                                                                     attacker->position.x,
                                                                                     attacker->position.y,
-                                                                                    attacker->altitude / board::elevationStep,
+                                                                                    sightHeight(*attacker),
                                                                                     t->position.x,
                                                                                     t->position.y,
-                                                                                    t->altitude / board::elevationStep))
+                                                                                    sightHeight(*t)))
         {
             best = i;
             range = d;
@@ -197,6 +206,8 @@ int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, 
         c->target = best;
         c->shot = value;
     }
+
+    recordLaterTarget(*session, first, best);
 
     *score = value;
     return best < 0 ? UINT8_MAX : range;
@@ -379,7 +390,8 @@ Unit * launchAircraft(Game * game)
 
         for (int trial = 0; trial < computer_rules::positionTrials * computer_rules::edgeTrials; trial++)
         {
-            const int axis = 10 + (battleDrawAt(&game->rng, "launch_aircraft:1") % 50);
+            const char * site = edge.x == board::wildcard ? "launch_aircraft:1" : "launch_aircraft:2";
+            const int axis = 10 + (battleDrawAt(&game->rng, site) % 50);
 
             if (edge.x == board::wildcard)
             {

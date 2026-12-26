@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <algorithm>
 #include <array>
@@ -92,6 +93,12 @@ int heightAt(int from, int to, int step, int span)
 }
 
 } // namespace
+
+int sightHeight(const Unit & unit)
+{
+    constexpr int titanHeight = 3;
+    return (unit.flags & unit_flag::titan) != 0U ? titanHeight : unit.altitude / board::elevationStep;
+}
 
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
 {
