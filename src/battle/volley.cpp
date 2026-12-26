@@ -53,11 +53,11 @@ void flyPulsa(const Session & session, Projectile & shot)
         to = combat::extendRay(session.map, from, to);
     }
 
-    flight::fly(session, &shot, shot.angle, to.x, to.y, span);
+    flight::fly(*session.battle, &shot, shot.angle, to.x, to.y, span);
     shot.steps = (combat::longestSide(from, to) / Projectile::pulseStep) + 1;
     battle.pending = field_action::focusCell;
-    battle.delay =
-        session.battleView->missiles.at(shot.sheet).at(shot.angle).front().duration * ((span / Projectile::pulseStep) + 1) / 2;
+    battle.delay = session.battle->timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
+                   ((span / Projectile::pulseStep) + 1) / 2;
     battle.area_focus = shot.cell;
 }
 
@@ -186,7 +186,7 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
         aim = combat::extendRay(session.map, muzzle, aim);
     }
 
-    flight::fly(session, &shot, angle, aim.x, aim.y, span);
+    flight::fly(*session.battle, &shot, angle, aim.x, aim.y, span);
 
     if (shot.redirected)
     {
@@ -251,7 +251,7 @@ void launchMissile(Game & game, const Unit & unit, Projectile & shot)
 
     const int pending = battle.pending;
     const int delay = battle.delay;
-    flight::fly(session, &shot, angle, aim.x, aim.y, span);
+    flight::fly(*session.battle, &shot, angle, aim.x, aim.y, span);
     battle.area_focus = end;
     battle.pending = field_action::focusCell;
 

@@ -878,7 +878,8 @@ void drawShots(Game * game)
         int y{};
         int z{};
         projectilePosition(projectile, projectile->frame, &x, &y, &z);
-        const int frame = (projectile->frame - 1) % view.missile_length.at(projectile->sheet).at(projectile->angle);
+        const int frame =
+            (projectile->frame - 1) % session->battle->timing.missiles.at(projectile->sheet).flight.at(projectile->angle).count;
         Sprite missile = view.missiles.at(projectile->sheet).at(projectile->angle).at(frame).layers.front();
         missile.depth += z;
         paint(game, missile, x - (board::tilePixels * session->left), y - (board::tilePixels * session->top), -1, 0, 0);

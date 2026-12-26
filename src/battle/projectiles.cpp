@@ -203,31 +203,30 @@ void advanceLeaks(int elapsed, Session * session, Battle * battle)
     std::erase_if(battle->leaks, [](const HullSmoke & puff) { return puff.cycles == 0; });
 }
 
-void advanceSmoke(int elapsed, Battle * battle, const BattleView & view)
+void advanceSmoke(int elapsed, Battle * battle)
 {
     int visible = 0;
 
     for (int i = 0; i < battle->smoke_count; i++)
     {
         Smoke puff = battle->smoke.at(i);
-        const auto & steps = view.missiles.at(puff.sheet).at(puff.direction);
-        const int length = view.missile_length.at(puff.sheet).at(puff.direction);
+        const auto & times = battle->timing.missiles.at(puff.sheet).flight.at(puff.direction);
 
         if (puff.remaining == 0)
         {
-            puff.remaining = steps.at(0).duration;
+            puff.remaining = times.ms.front();
         }
         else
         {
             puff.remaining -= elapsed;
         }
 
-        while ((puff.remaining <= 0) && (++puff.frame < length))
+        while ((puff.remaining <= 0) && (++puff.frame < times.count))
         {
-            puff.remaining += steps.at(puff.frame).duration;
+            puff.remaining += times.ms.at(puff.frame);
         }
 
-        if (puff.frame < length)
+        if (puff.frame < times.count)
         {
             battle->smoke.at(visible++) = puff;
         }
@@ -236,15 +235,14 @@ void advanceSmoke(int elapsed, Battle * battle, const BattleView & view)
     battle->smoke_count = visible;
 }
 
-void advanceTrails(int elapsed, const Session & session)
+void advanceTrails(int elapsed, Battle * battle)
 {
-    Battle * battle = session.battle.get();
     int visible = 0;
 
     for (int i = 0; i < battle->trail_count; i++)
     {
         Projectile projectile = battle->trails.at(i);
-        flight::stepProjectile(session, &projectile, elapsed);
+        flight::stepProjectile(*battle, &projectile, elapsed);
 
         if (projectile.remaining > 0)
         {
@@ -401,7 +399,7 @@ bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
 
     if (!shot.dropping)
     {
-        flight::stepProjectile(session, &shot, elapsed);
+        flight::stepProjectile(battle, &shot, elapsed);
     }
 
     if (shot.redirected && (shot.remaining <= 0))
@@ -480,8 +478,8 @@ void advanceProjectiles(Game * game, int elapsed)
 
     advanceClouds(elapsed, battle, view);
     advanceLeaks(elapsed, session, battle);
-    advanceSmoke(elapsed, battle, view);
-    advanceTrails(elapsed, *session);
+    advanceSmoke(elapsed, battle);
+    advanceTrails(elapsed, battle);
     advanceSecondaryBlasts(elapsed, battle, view);
     advanceFlashes(elapsed, game->session);
     advanceVolley(game, elapsed, battle);

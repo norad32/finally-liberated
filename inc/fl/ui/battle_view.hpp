@@ -118,6 +118,4 @@ struct BattleView
     std::array<std::array<Pose, 2>, 2> lift_beam{};
     std::array<std::array<std::array<Pose, missile_art::missileFrames>, record_size::directions>, missile_art::missileSheets>
         missiles{};
-    std::array<int, missile_art::missileSheets> missile_key{};
-    std::array<std::array<int, record_size::directions>, missile_art::missileSheets> missile_length{};
 };

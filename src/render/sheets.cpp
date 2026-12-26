@@ -1,6 +1,7 @@
 #include "render/sheets.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
@@ -812,15 +813,30 @@ void loadBeamArt(Game * game, const Asset & set, bool & ok)
     }
 }
 
+template <size_t Frames>
+FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
+{
+    FrameTimes<Frames> times;
+
+    while (std::cmp_less(times.count, Frames) && (poses.at(times.count).count != 0))
+    {
+        times.ms.at(times.count) = poses.at(times.count).duration;
+        times.count++;
+    }
+
+    return times;
+}
+
 void loadMissiles(Game * game, const Asset & set, bool & ok, int & sheets, const std::array<int, 2> & keys)
 {
     BattleView & view = *game->session.battleView;
+    BattleTiming & timing = game->session.battle->timing;
 
     for (int m = 0; ok && (m < 2) && (keys.at(m) > 0); m++)
     {
         int k = 0;
 
-        while ((k < sheets) && (view.missile_key.at(k) != keys.at(m)))
+        while ((k < sheets) && (timing.missiles.at(k).key != keys.at(m)))
         {
             k++;
         }
@@ -839,28 +855,13 @@ void loadMissiles(Game * game, const Asset & set, bool & ok, int & sheets, const
 
         for (int d = 0; d < board::directions; d++)
         {
-            const auto & steps = view.missiles.at(k).at(d);
-            int length = 0;
-
-            while ((length < missile_art::missileFrames) && (steps.at(length).count != 0))
-            {
-                if (steps.at(length).duration <= 0)
-                {
-                    ok = false;
-                }
-
-                length++;
-            }
-
-            if (length == 0)
-            {
-                ok = false;
-            }
-
-            view.missile_length.at(k).at(d) = length;
+            auto & times = timing.missiles.at(k).flight.at(d);
+            times = frameTimes(view.missiles.at(k).at(d));
+            ok = ok && (times.count > 0) &&
+                 std::ranges::all_of(std::span{times.ms}.first(times.count), [](int ms) { return ms > 0; });
         }
 
-        view.missile_key.at(sheets++) = keys.at(m);
+        timing.missiles.at(sheets++).key = keys.at(m);
     }
 }
 

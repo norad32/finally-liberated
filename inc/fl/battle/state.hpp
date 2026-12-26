@@ -5,6 +5,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
 #include "fl/runtime.hpp"
@@ -48,6 +49,7 @@ inline constexpr int firstBank = 15;
 
 struct Battle
 {
+    BattleTiming timing;
     int review_movement{};
     int review_uses{};
     int review_losses{};
