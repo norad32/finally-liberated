@@ -35,3 +35,17 @@ TEST_CASE("UnitWeapon_Should_IgnoreMount_If_SlotIsPastWeaponCount", "[battle][we
 
     CHECK(unitWeapon(&unit, 1) == nullptr);
 }
+
+TEST_CASE("WeaponBounds_Should_LimitRangeToTwelveTiles", "[battle][weapons]")
+{
+    const Weapon gun{.flags = weapon_flag::minimumRange, .range = 40};
+    UnitType type{};
+    type.count = 1;
+    type.weapon.front() = &gun;
+    const Unit unit{.unitType = &type};
+    int maximum{};
+    int minimum{};
+    weaponBounds(&unit, &maximum, &minimum);
+    CHECK(maximum == 12);
+    CHECK(minimum == 10);
+}

@@ -90,15 +90,17 @@ add_game_tests(game_tests fl_game
     battle/firing_test.cpp
     battle/impact_test.cpp
     battle/morale_test.cpp
+    battle/occupancy_test.cpp
     battle/orders_test.cpp
     battle/projectiles_test.cpp
     battle/pulse_test.cpp
-    battle/routes_test.cpp
+    battle/route_search_test.cpp
     battle/motion_test.cpp
     battle/structures_test.cpp
     battle/targeting_test.cpp
     battle/threat_test.cpp
     battle/transport_test.cpp
+    battle/travel_cost_test.cpp
     battle/turn_test.cpp
     battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp

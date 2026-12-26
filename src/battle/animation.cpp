@@ -154,14 +154,12 @@ void tickPose(Unit * unit, int elapsed)
     }
 }
 
-constexpr int markerDurationMs = 450;
-
 void tickMarkers(Game * game, int delta)
 {
     Battle * battle = game->session.battle.get();
 
     if (game->session.painted && (delta > 0) && (battle->marker_time != marker_state::markerAbsent) &&
-        (battle->marker_time < markerDurationMs))
+        (battle->marker_time < marker_state::markerDurationMs))
     {
         battle->marker_time += delta;
         /* Keep the entering marker during pursuit. On completion it attaches at the unit's current
@@ -169,8 +167,8 @@ void tickMarkers(Game * game, int delta)
         const Session * s = &game->session;
         const Unit * left = &s->units.at(s->selected);
 
-        if ((battle->marker_time >= markerDurationMs) && (s->turn == s->owner) && left->route.charging && left->route.active &&
-            !left->route.turning && ((left->flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
+        if ((battle->marker_time >= marker_state::markerDurationMs) && (s->turn == s->owner) && left->route.charging &&
+            left->route.active && !left->route.turning && ((left->flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
         {
             battle->marker_dx = (battle->charge_origin.x * board::tilePixels) - left->members.at(4).x;
             battle->marker_dy = groundY(&s->map, battle->charge_origin) - left->members.at(4).y;
@@ -187,7 +185,7 @@ void tickMarkers(Game * game, int delta)
         {
             *age = 0;
         }
-        else if (*age < markerDurationMs)
+        else if (*age < marker_state::markerDurationMs)
         {
             *age += delta;
         }

@@ -3,9 +3,11 @@ add_fl_library(fl_battle
     army.cpp
     grid.cpp
     map.cpp
+    mounts.cpp
     geometry.cpp
     deployment_zones.cpp
     sight.cpp
+    threat.cpp
     weapons.cpp
     flight.cpp
     combat_rules.cpp
@@ -29,14 +31,20 @@ if(FL_BUILD_GAME)
         morale.cpp
         motion.cpp
         muster.cpp
+        occupancy.cpp
+        orders.cpp
         preset_battle.cpp
         projectiles.cpp
         pulse.cpp
-        routes.cpp
+        route_progress.cpp
+        route_search.cpp
         session.cpp
         special_attacks.cpp
+        step.cpp
+        structures.cpp
         targeting.cpp
         transport.cpp
+        travel_cost.cpp
         turn.cpp
         volley.cpp
         withdraw.cpp

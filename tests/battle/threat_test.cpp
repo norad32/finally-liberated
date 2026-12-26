@@ -85,14 +85,3 @@ TEST_CASE_METHOD(Threat, "FieldPressure_Should_DependOnWhoHoldsObjective", "[bat
     hold(-1);
     CHECK(pressure() == 0);
 }
-
-TEST_CASE_METHOD(Threat, "WeaponBounds_Should_LimitRangeToTwelveTiles", "[battle][ai]")
-{
-    gun.range = 40;
-    gun.flags = weapon_flag::minimumRange;
-    int maximum{};
-    int minimum{};
-    weaponBounds(shooter, &maximum, &minimum);
-    CHECK(maximum == 12);
-    CHECK(minimum == 10);
-}

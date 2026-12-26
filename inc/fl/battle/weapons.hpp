@@ -42,6 +42,7 @@ bool mountWeapon(const Catalog * catalog, Unit * unit, int slot, int key);
 bool validMounts(const Unit * unit);
 int visibleThreat(const Session * s, int side, const uint8_t * field);
 const Weapon * unitWeapon(const Unit * unit, int slot);
+[[nodiscard]] bool weaponDisabled(const Unit * unit, int slot);
 WeaponProfile weaponProfile(const Unit * unit, int * bank);
 void weaponBounds(const Unit * unit, int * maximum, int * minimum);
 int plotRange(Map * map, const Unit * unit, int * bank);

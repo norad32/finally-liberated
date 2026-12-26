@@ -421,7 +421,6 @@ bool snapFire(Game * g, Unit * target);
 void rebuildFields(Session * s);
 void releaseMisses(Battle * b);
 void checkSuppression(Game * g, int side, int detachment);
-void scanVisibility(Session * session, Unit * movingUnit);
 void drawBattle(Game * game);
 void advanceRoutes(Game * game, int elapsed);
 void pollRoutes(Game * game);

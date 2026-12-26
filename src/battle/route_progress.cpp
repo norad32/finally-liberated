@@ -1,0 +1,472 @@
+#include "battle/occupancy.hpp"
+#include "battle/sound.hpp"
+#include "battle/step.hpp"
+#include "fl/battle.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include "fl/runtime.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace
+{
+
+void flightTick(Unit * unit, int elapsed)
+{
+    const int dir = board::heading(unit->position.facing);
+    const UnitArt * art = unit->art;
+    const Pose * step = &art->flight.at(static_cast<size_t>(unit->flight_delta < 0)).at(dir);
+
+    if (unit->flight_delay != 0)
+    {
+        unit->flight_delay -= elapsed;
+    }
+
+    while ((unit->flight_delay <= 0) && (unit->flight_delta != 0))
+    {
+        unit->flight_delta += step->layers.front().dy;
+        unit->flight_delay += step->duration;
+    }
+}
+
+bool tickIndependent(Session * session, Unit * unit, int elapsed)
+{
+    Route * r = &unit->route;
+
+    if (r->independent && (!r->active || r->turning))
+    {
+        /* No slow phase poll remains to advance the turn. The SET
+           holds its first octant and a later order replaces the run. */
+        if (r->turning)
+        {
+            r->active = false;
+        }
+
+        r->independent = false;
+    }
+
+    if (r->finishing || r->independent)
+    {
+        session->battle->finishing_step = true;
+    }
+    else if ((session->battle->pending != field_action::moving) && (session->battle->pending != field_action::withdraw))
+    {
+        return true;
+    }
+
+    if (unit->flight_delta != 0)
+    {
+        flightTick(unit, elapsed);
+        return true;
+    }
+
+    if (!r->active)
+    {
+        if (unit->arrived)
+        {
+            walkTick(unit, elapsed);
+        }
+
+        if (r->finishing)
+        {
+            /* Stopping the leader for the announcement leaves each child's run callback active. */
+            r->finishing = false;
+
+            for (int j = 0; j < 4; j++)
+            {
+                if ((unit->rolls.at(j) != 0U) && unit->members.at(j).walking)
+                {
+                    r->finishing = true;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+void finishDelayedStep(Game * game, Unit * unit)
+{
+    battle_sound::stopMotion(*game, *unit);
+    unit->route.active = false;
+    unit->position.facing = board::standing(board::heading(unit->position.facing));
+
+    if ((unit->flags & unit_flag::retreating) == 0U)
+    {
+        unit->flags &= ~unit_flag::acted;
+    }
+}
+
+// Turning a squad repositions its members without entering a cell or triggering Snap Fire.
+void advanceSquadTurn(Battle & battle, Unit & unit, int elapsed)
+{
+    const auto & leader = unit.members.at(4);
+    const int x = leader.x;
+    const int y = leader.y;
+
+    if (walkTick(&unit, elapsed))
+    {
+        unit.arrived = true;
+        unit.route.active = false;
+    }
+
+    if (battle.marker_time >= marker_state::markerDurationMs)
+    {
+        battle.marker_dx += leader.x - x;
+        battle.marker_dy += leader.y - y;
+    }
+}
+
+bool advanceTravel(Game * game, Unit * unit, int elapsed)
+{
+    Route * r = &unit->route;
+
+    if ((unit->flags & unit_flag::squad) != 0U)
+    {
+        if (!walkTick(unit, elapsed))
+        {
+            return true;
+        }
+    }
+    else if (r->turning || !routes::driveTick(unit, elapsed))
+    {
+        return true;
+    }
+
+    if ((unit->flags & unit_flag::inTransit) == 0U)
+    {
+        unit->arrived = (unit->flags & unit_flag::squad) != 0;
+        routes::restartIdle(*unit);
+
+        if (r->finishing)
+        {
+            finishDelayedStep(game, unit);
+            return true;
+        }
+
+        if (r->resume)
+        {
+            /* A timed pose prevents chaining and stops the loop. The next phase poll starts it again. */
+            battle_sound::stopMotion(*game, *unit);
+            r->active = false;
+            return true;
+        }
+
+        if (routes::reachedContact(game, unit))
+        {
+            return true;
+        }
+
+        if ((!r->charging || ((unit->flags & unit_flag::squad) == 0U)) && snapFire(game, unit))
+        {
+            routes::stop(game, unit);
+        }
+        else if ((r->count == 0) && ((unit->position.x != r->goal.x) || (unit->position.y != r->goal.y)))
+        {
+            /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
+               new search. */
+            battle_sound::stopMotion(*game, *unit);
+            r->active = false;
+            r->resume = true;
+            r->charging = false;
+            unit->position.facing = board::standing(board::heading(unit->position.facing));
+        }
+        else if (routes::beginStep(game, unit))
+        {
+            /* Only the leader retries at time zero when its callback chains the next step. */
+            if ((unit->flags & unit_flag::squad) != 0U)
+            {
+                walkTick(unit, 0);
+            }
+            else if (!r->turning && (unit->flight_delta == 0))
+            {
+                routes::driveTick(unit, 0);
+            }
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace
+
+void advanceRoutes(Game * game, int elapsed)
+{
+    Session * session = &game->session;
+    session->battle->finishing_step = false;
+
+    for (int i = session->count - 1; i >= 0; i--)
+    {
+        Unit * unit = &session->units.at(i);
+        const Route * r = &unit->route;
+
+        if (tickIndependent(session, unit, elapsed))
+        {
+            continue;
+        }
+
+        if (r->inPlace)
+        {
+            advanceSquadTurn(*session->battle, *unit, elapsed);
+            continue;
+        }
+
+        if (advanceTravel(game, unit, elapsed))
+        {
+            continue;
+        }
+
+        const Position from = unit->position;
+        routes::midpoint(session, unit);
+
+        if ((unit->flags & unit_flag::squad) != 0U)
+        {
+            startWalk(session, unit, &game->rng, true, routes::stepBank(&session->map, from, unit->position, true));
+
+            if (r->finishing)
+            {
+                unit->position.facing = from.facing;
+            }
+
+            walkTick(unit, 0);
+        }
+        else
+        {
+            routes::driveHalf(&session->map, unit, from, unit->position, true);
+            routes::driveTick(unit, 0);
+        }
+    }
+}
+
+namespace
+{
+
+/* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
+   next SET step for sprites whose action and coordinates did not change. */
+void snapDestination(Unit * unit, Random * rng)
+{
+    std::array<int, board::squadMembers> next = {};
+    std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
+    memcpy(previous.data(), unit->scatter.data(), sizeof previous);
+
+    if ((unit->flags & unit_flag::squad) != 0U)
+    {
+        const int dir = board::heading(unit->position.facing);
+
+        for (int i = 0; i < board::squadMembers; i++)
+        {
+            if ((unit->rolls.at(i) == 0U) || (unit->pose_delay.at(i) <= 0) ||
+                ((i != 4) && (unit->child_cover != unit->covered)))
+            {
+                continue;
+            }
+
+            const UnitArt * art = memberArt(unit->art, i);
+            const int length = unit->covered ? art->cover_frames.at(dir) : art->frames.at(dir);
+
+            if (length != 0)
+            {
+                next.at(i) = (unit->pose_frame.at(i) + 1) % length;
+            }
+        }
+    }
+
+    scatterSquadMembers(unit, rng);
+
+    for (int i = 0; i < board::squadMembers; i++)
+    {
+        if (memcmp(previous.at(i).data(), unit->scatter.at(i).data(), sizeof previous.at(i)) == 0)
+        {
+            unit->pose_frame.at(i) = next.at(i);
+        }
+    }
+}
+
+bool isWaitingAtMidpoint(const Unit & unit)
+{
+    // A spent squad can finish its order while the leader is idle,
+    // before the midpoint callback moves the sprites and logical cell.
+    return ((unit.flags & unit_flag::squad) != 0U) && (unit.movement == 0) && (unit.second_half == 0) &&
+           (unit.members.at(4).wait != 0);
+}
+
+bool resumeRoutes(Game * game)
+{
+    Session * session = &game->session;
+
+    for (int i = 0; i < session->count; i++)
+    {
+        Unit * unit = &session->units.at(i);
+
+        /* Poll only the selected route or formation. An unrelated squad can still be finishing a
+           previous withdrawal. */
+        if ((i != session->selected) &&
+            (!session->moveInFormation || !routes::sameDetachment(unit, &session->units.at(session->selected))))
+        {
+            continue;
+        }
+
+        if (unit->flight_delta != 0)
+        {
+            return true;
+        }
+
+        if ((unit->flight_delay != 0) && unit->route.active)
+        {
+            unit->flight_delay = 0;
+
+            if (routes::beginStep(game, unit))
+            {
+                return true;
+            }
+        }
+
+        if (continueTurn(game, unit))
+        {
+            return true;
+        }
+
+        if (unit->route.active && !isWaitingAtMidpoint(*unit))
+        {
+            return true;
+        }
+
+        for (int j = 0; j < board::squadMembers; j++)
+        {
+            if (unit->members.at(j).walking)
+            {
+                return true;
+            }
+        }
+
+        if (unit->route.active)
+        {
+            unit->route.count = 0;
+            unit->route.goal = unit->position;
+            unit->route.finishing = true;
+            session->battle->finishing_step = true;
+            battle_sound::stopMotion(*game, *unit);
+        }
+    }
+
+    return false;
+}
+
+void finishRoutePoll(Game * game)
+{
+    Session * session = &game->session;
+
+    if (session->turn != session->owner)
+    {
+        Unit * f = &session->units.at(session->selected);
+
+        if ((f->position.x != f->route.goal.x) || (f->position.y != f->route.goal.y))
+        {
+            if (f->movement == 0)
+            {
+                routes::stop(game, f);
+            }
+            else
+            {
+                session->battle->pending = field_action::moving;
+
+                if (!routes::followAi(game, f))
+                {
+                    session->battle->pending = field_action::idle;
+                }
+            }
+
+            return;
+        }
+
+        if ((game->options.watch_ai == 0) || ((f->flags & 1U) == 0U))
+        {
+            snapDestination(f, &game->rng);
+        }
+
+        return;
+    }
+
+    Unit & unit = session->units.at(session->selected);
+
+    if (unit.flight_delay == 0)
+    {
+        if (!unit.route.inPlace || (session->battle->marker_time < 0))
+        {
+            session->battle->marker_time = 0;
+        }
+
+        if (unit.route.finishing)
+        {
+            session->battle->marker_dx = (unit.position.x - unit.route.next.x) * board::tilePixels;
+            session->battle->marker_dy = groundY(&session->map, unit.position) - groundY(&session->map, unit.route.next);
+        }
+    }
+
+    if (unit.route.inPlace)
+    {
+        session->battle->projected_spans = false;
+        unit.route.inPlace = false;
+    }
+
+    unit.flight_delay = 0;
+    session->battle->refresh_hint = true;
+    refreshSelection(session);
+}
+
+} // namespace
+
+void pollRoutes(Game * game)
+{
+    Session * session = &game->session;
+    Unit * selected = &session->units.at(session->selected);
+
+    if ((selected->recoil != 0) && !selected->route.active)
+    {
+        return;
+    }
+
+    if (session->battle->pending == field_action::turnToContact)
+    {
+        startCloseCombat(game, selected);
+        return;
+    }
+
+    if (selected->route.charging && !selected->route.active)
+    {
+        if (routes::reachedContact(game, selected))
+        {
+            return;
+        }
+
+        const bool started =
+            session->turn == session->owner ? routes::beginStep(game, selected) : routes::followAi(game, selected);
+
+        if (!started && (session->battle->pending == field_action::moving))
+        {
+            session->battle->pending = field_action::idle;
+        }
+
+        return;
+    }
+
+    if (resumeRoutes(game))
+    {
+        return;
+    }
+
+    session->battle->pending = field_action::idle;
+
+    if (selected->unitType->key == unit_key::dragster)
+    {
+        rebuildFields(session);
+    }
+
+    finishRoutePoll(game);
+}

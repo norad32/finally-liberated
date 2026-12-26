@@ -1,13 +1,14 @@
 #include "fl/battle.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
+#include "fl/session.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <span>
-#include <utility>
 
 namespace
 {
@@ -349,4 +350,94 @@ int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * 
 
     sightRay(map, x, y, x, row, 0, minimum, seen);
     return 4 * (radius - minimum) * (radius + minimum + 1);
+}
+
+void scanVisibility(Session * session, Unit * movingUnit)
+{
+    if ((movingUnit->flags & unit_flag::destroyed) != 0U)
+    {
+        return;
+    }
+
+    const Position position = movingUnit->position;
+    const unsigned own = binary::bit(movingUnit->side);
+    movingUnit->flags = (movingUnit->flags & ~unit_flag::seenMask) | own;
+
+    for (int i = 0; i < session->count; i++)
+    {
+        Unit * other = &session->units.at(i);
+
+        if ((other->side == movingUnit->side) || ((other->flags & unit_flag::inactive) != 0U))
+        {
+            continue;
+        }
+
+        const Position q = other->position;
+
+        if (!lineOfSight(&session->map, position.x, position.y, sightHeight(*movingUnit), q.x, q.y, sightHeight(*other)))
+        {
+            continue;
+        }
+
+        other->flags |= own;
+        movingUnit->flags |= binary::bit(other->side);
+    }
+}
+
+/* The overlay tests direct visibility at maximum range, even for indirect weapons with a
+   minimum. Both sweeps include the center column. */
+int plotRange(Map * map, const Unit * unit, int * bank)
+{
+    const WeaponProfile profile = weaponProfile(unit, bank);
+    const int x = unit->position.x;
+    const int y = unit->position.y;
+    int first = y - profile.maximum;
+    int last = y + profile.maximum;
+    int queries = 0;
+
+    for (int i = 0; i < map->width * map->height; i++)
+    {
+        map->cells.at(i).feature &= ~3U;
+    }
+
+    for (int dx = 0; first <= last; dx++)
+    {
+        for (int ty = first; ty <= last; ty++)
+        {
+            if ((dx == 0) && (ty == y))
+            {
+                continue;
+            }
+
+            for (int sign = 1; sign >= -1; sign -= 2)
+            {
+                const int tx = x + (sign * dx);
+
+                Cell * cell = mapCell(map, tx, ty);
+
+                if (cell == nullptr)
+                {
+                    continue;
+                }
+
+                queries++;
+
+                if (lineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
+                {
+                    cell->feature |= 1U;
+                }
+            }
+        }
+
+        if (binary::parity((x + dx)) != 0)
+        {
+            last--;
+        }
+        else
+        {
+            first++;
+        }
+    }
+
+    return queries;
 }

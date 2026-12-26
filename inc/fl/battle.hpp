@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
+struct Session;
 struct Unit;
 
 namespace board
@@ -346,6 +347,8 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
 [[nodiscard]] int groundY(const Map * map, Position position);
 [[nodiscard]] int screenY(const Map * map, Position position);
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
+
+void scanVisibility(Session * session, Unit * movingUnit);
 
 // The height in elevation levels from which a unit sees and is seen.
 int sightHeight(const Unit & unit);

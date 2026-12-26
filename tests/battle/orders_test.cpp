@@ -1,9 +1,12 @@
 #include "fl/battle.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
+#include "support/patrol.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <memory>
+#include <new>
 
 namespace
 {
@@ -115,4 +118,18 @@ TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_AircraftWouldTouchGro
 TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
 {
     CHECK_FALSE(adjustFlight(session, shooter, board::elevationStep));
+}
+
+TEST_CASE_METHOD(test_support::Assault, "ChargeTarget_Should_KeepLastPath", "[battle][orders]")
+{
+    const std::unique_ptr<Game> game{new (std::nothrow) Game{}};
+    REQUIRE(game);
+    game->session.battle = std::make_unique<Battle>();
+    game->session.turn = 1;
+    auto & attacker = game->session.units.front();
+    attacker = session->units.front();
+    game->session.units.at(1) = session->units.at(1);
+    attacker.route.runs.front() = Run{.length = 2, .direction = 1};
+    chargeTarget(game.get(), &attacker, &game->session.units.at(1));
+    CHECK(attacker.route.runs.front().length == 2);
 }
