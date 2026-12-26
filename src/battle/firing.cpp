@@ -8,6 +8,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -295,7 +296,7 @@ void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
 
     if (!isSnapFire)
     {
-        weaponProfile(&unit, &session.battle->bank);
+        session.battle->bank = weaponProfile(unit, session.battle->bank).bank;
     }
 
     unit.flags |= unit_flag::acted;
@@ -322,7 +323,8 @@ bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
         releaseMisses(battle);
     }
 
-    const WeaponProfile profile = weaponProfile(left, &bank);
+    const WeaponProfile profile = weaponProfile(*left, bank);
+    bank = profile.bank;
 
     if (!hasRoom(*battle, shotLimit(*left, profile)))
     {
@@ -505,10 +507,10 @@ bool fireCell(Game * game, Position cell)
     }
 
     Unit * left = &session->units.at(session->selected);
-    int bank = battle->bank;
-    const WeaponProfile profile = weaponProfile(left, &bank);
+    const int bank = battle->bank;
+    const WeaponProfile profile = weaponProfile(*left, bank);
 
-    if (!profile.indirect || (bank != battle->bank) || (left->side != session->owner))
+    if (!profile.indirect || (profile.bank != battle->bank) || (left->side != session->owner))
     {
         return false;
     }
@@ -598,8 +600,7 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
             continue;
         }
 
-        int index = bank;
-        const WeaponProfile profile = weaponProfile(&attacker, &index);
+        const WeaponProfile profile = weaponProfile(attacker, bank);
         int value = 0;
 
         for (int i = profile.first; i < profile.end; i++)
@@ -615,13 +616,13 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
 
             if (mountReaches(weapon, &target, &range))
             {
-                value += targetValue(&game, &attacker, &target, i);
+                value += targetValue(game.session, Dice{game.rng}, &attacker, &target, i);
             }
         }
 
-        if ((value > best.value) || ((value == best.value) && (index > best.bank)))
+        if ((value > best.value) || ((value == best.value) && (profile.bank > best.bank)))
         {
-            best = {.unit = &attacker, .value = value, .bank = index};
+            best = {.unit = &attacker, .value = value, .bank = profile.bank};
         }
     }
 }

@@ -195,9 +195,8 @@ int penetrationShare(int penetration, int armour)
 
 } // namespace
 
-int targetValue(Game * game, const Unit * attacker, const Unit * target, int slot)
+int targetValue(const Session & session, Dice dice, const Unit * attacker, const Unit * target, int slot)
 {
-    const Session * session = &game->session;
     const Weapon * weapon = unitWeapon(attacker, slot);
 
     if (weapon == nullptr)
@@ -216,7 +215,7 @@ int targetValue(Game * game, const Unit * attacker, const Unit * target, int slo
     if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::weirdboyTower)
     {
         preview = *weapon;
-        chance = towerPreview(&game->session, Dice{game->rng}, attacker, &preview);
+        chance = towerPreview(&session, dice, attacker, &preview);
         weapon = &preview;
     }
     else if (((weapon->flags & weapon_flag::effectClass) == 0U) && (weapon->key == weapon_key::bubbleChukka))
@@ -230,7 +229,7 @@ int targetValue(Game * game, const Unit * attacker, const Unit * target, int slo
     }
     else
     {
-        chance = hitChance(session, attacker, target, slot);
+        chance = hitChance(&session, attacker, target, slot);
     }
 
     int value = target->unitType->price * (chance > board::percent ? board::percent : chance);
@@ -299,7 +298,8 @@ bool inRange(const Session * session, const Unit * attacker, const Unit * target
    stops at the first eligible successor, wrapping to the current foe. */
 void chooseTarget(Session * session, Unit * unit, bool cycle)
 {
-    const WeaponProfile profile = weaponProfile(unit, &session->battle->bank);
+    const WeaponProfile profile = weaponProfile(*unit, session->battle->bank);
+    session->battle->bank = profile.bank;
 
     if ((unit->target >= 0) && inRange(session, unit, &session->units.at(unit->target), profile))
     {

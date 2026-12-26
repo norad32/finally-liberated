@@ -554,10 +554,9 @@ bool cellHint(Game * game, int x, int y, Reader text)
         return false;
     }
 
-    int bank = battle->bank;
-    const WeaponProfile profile = weaponProfile(unit, &bank);
+    const WeaponProfile profile = weaponProfile(*unit, battle->bank);
 
-    if (!profile.indirect || (bank != battle->bank))
+    if (!profile.indirect || (profile.bank != battle->bank))
     {
         return false;
     }
@@ -631,8 +630,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
             return true;
         }
 
-        int bank = session->battle->bank;
-        const WeaponProfile profile = weaponProfile(unit, &bank);
+        const WeaponProfile profile = weaponProfile(*unit, session->battle->bank);
 
         if (profile.end <= profile.first)
         {

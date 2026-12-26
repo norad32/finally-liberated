@@ -388,7 +388,8 @@ void scanVisibility(Session * session, Unit * movingUnit)
    minimum. Both sweeps include the center column. */
 int plotRange(Map * map, const Unit * unit, int * bank)
 {
-    const WeaponProfile profile = weaponProfile(unit, bank);
+    const WeaponProfile profile = weaponProfile(*unit, *bank);
+    *bank = profile.bank;
     const int x = unit->position.x;
     const int y = unit->position.y;
     int first = y - profile.maximum;

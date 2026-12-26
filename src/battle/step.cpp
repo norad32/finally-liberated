@@ -247,7 +247,8 @@ bool startDrive(Game * game, Unit * unit, int d, bool animate)
            selected. */
         if (unit->uses != 0)
         {
-            weaponProfile(unit, &game->session.battle->bank);
+            int & bank = game->session.battle->bank;
+            bank = weaponProfile(*unit, bank).bank;
         }
     }
 

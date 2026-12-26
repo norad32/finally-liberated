@@ -2,6 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -41,12 +42,12 @@ TEST_CASE_METHOD(Skirmish, "HitChance_Should_BeZero_If_MountIsEmpty", "[battle][
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", "[battle][targeting]")
 {
     foe.armour.front() = {100, 100, 100, 100, 100};
-    CHECK(targetValue(game.get(), shooter, target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 0);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScalePriceByHitChance", "[battle][targeting]")
 {
-    CHECK(targetValue(game.get(), shooter, target, 0) == 9200);
+    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 9200);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
@@ -55,14 +56,14 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[
     target->flags = unit_flag::shielded;
     target->capacity = 3;
     target->shields_down = 1;
-    CHECK(targetValue(game.get(), shooter, target, 0) == 2300);
+    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 2300);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
     target->memberDelays = {1, 1, 0, 0, 1};
-    CHECK(targetValue(game.get(), shooter, target, 0) == 3066);
+    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 3066);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
@@ -70,7 +71,7 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[b
     constexpr uint32_t titan = 0x70U;
     gun.flags = 0x4000000bU;
     foe.flags = titan;
-    CHECK(targetValue(game.get(), shooter, target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 0);
 }
 
 TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_FindEnemyInRange", "[battle][targeting]")
@@ -130,7 +131,7 @@ struct Tower : Skirmish
         }
     }
 
-    int value() { return targetValue(game.get(), shooter, target, 0); }
+    int value() { return targetValue(*session, Dice{game->rng}, shooter, target, 0); }
 };
 
 } // namespace

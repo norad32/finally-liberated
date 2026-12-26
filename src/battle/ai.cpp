@@ -1,3 +1,4 @@
+#include "fl/battle/ai.hpp"
 #include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
@@ -9,6 +10,7 @@
 #include <climits>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 
 namespace ai_rules
@@ -52,12 +54,17 @@ constexpr unsigned held = unit_flag::cargo; // The unit gets no more orders this
 
 struct Choices
 {
-    int move;
-    int approach;
-    int shot;
-    int target;
-    int close;
-    int contact;
+    int move{ai_order::noScore};
+    int approach{-1};
+    int shot{};
+    int target{-1};
+    int close{};
+    int contact{};
+    int scanned{-1}; // The last enemy looked at.
+    int range{UINT8_MAX};
+    int score{};
+    int total{};
+    std::optional<uint32_t> laterTarget;
 };
 
 int distance(Position left, Position right)
@@ -119,19 +126,18 @@ void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first
     }
 }
 
-void recordLaterTarget(Session & session, bool first, int target)
+void recordLaterTarget(const Session & session, bool first, int target, Choices & c)
 {
     if (!first)
     {
-        session.battle->laterTarget = target < 0 ? 0 : std::to_underlying(session.units.at(target).id) + 1;
+        c.laterTarget = target < 0 ? 0 : std::to_underlying(session.units.at(target).id) + 1;
     }
 }
 
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
-int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, Choices * c, int * score)
+void selectTarget(Session * session, Dice dice, Unit * attacker, const Weapon * weapon, int slot, Choices * c)
 {
-    Session * session = &game->session;
     const bool first = c->move == ai_order::noScore;
     const bool indirect = ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
                           ((weapon->flags & weapon_flag::indirect) != 0U);
@@ -157,10 +163,10 @@ int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, 
             continue;
         }
 
-        const int points = targetValue(game, attacker, t, slot);
+        const int points = targetValue(*session, dice, attacker, t, slot);
         /* The initial search rates every enemy. Subsequent searches update the scratch target only
            for enemies in range. */
-        attacker->target = i;
+        c->scanned = i;
 
         rateFirstTarget(c, attacker, session, first, i, d, points);
 
@@ -205,18 +211,17 @@ int selectTarget(Game * game, Unit * attacker, const Weapon * weapon, int slot, 
         c->shot = value;
     }
 
-    recordLaterTarget(*session, first, best);
-
-    *score = value;
-    return best < 0 ? UINT8_MAX : range;
+    recordLaterTarget(*session, first, best, *c);
+    c->score = value;
+    c->range = best < 0 ? UINT8_MAX : range;
 }
 
-void rateWeapon(Game * game, Unit * unit, Choices & c, int & range, int & score, int & total, int & bank)
+void rateWeapon(Session & session, Dice dice, Unit * unit, Choices & c, int bank)
 {
     if (weapon_bank::value(unit->uses, bank) != 0)
     {
-        unit->target = -1;
-        const WeaponProfile profile = weaponProfile(unit, &bank);
+        c.scanned = -1;
+        const WeaponProfile profile = weaponProfile(*unit, bank);
 
         for (int j = profile.first; j < profile.end; j++)
         {
@@ -232,55 +237,55 @@ void rateWeapon(Game * game, Unit * unit, Choices & c, int & range, int & score,
                 break;
             }
 
-            if ((c.move == ai_order::noScore) || !weaponReaches(weapon, range))
+            if ((c.move == ai_order::noScore) || !weaponReaches(weapon, c.range))
             {
-                range = selectTarget(game, unit, weapon, j, &c, &score);
+                selectTarget(&session, dice, unit, weapon, j, &c);
 
-                if (unit->target < 0)
+                if (c.scanned < 0)
                 {
                     break;
                 }
             }
 
-            total += score;
+            c.total += c.score;
         }
     }
 }
 
-int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int action)
+Assessment chooseAction(Session & session, Unit & unit, Choices & c, int fireAction)
 {
-    UnitRating & rating = session->ratingOf(*unit);
+    Assessment result = {.target = c.scanned, .weaponsRated = true, .laterTarget = c.laterTarget};
+
     if (c.move == ai_order::noScore)
     {
-        if (unit->movement == 0)
+        if (unit.movement == 0)
         {
-            unit->flags |= ai_order::held;
-            return 0;
+            result.holds = true;
+            return result;
         }
 
-        for (int i = 0; i < session->count; i++)
+        for (int i = 0; i < session.count; i++)
         {
-            if (enemy(session, unit, &session->units.at(i)))
+            if (enemy(&session, &unit, &session.units.at(i)))
             {
-                closeRating(session, unit, i, &c);
+                closeRating(&session, &unit, i, &c);
             }
         }
 
-        rating.action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
-        rating.score = c.close > 0 ? c.close : ai_rules::defaultScore;
-        unit->target = c.close > 0 ? c.contact : -1;
-        return rating.score;
+        result.rating.action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
+        result.total = result.rating.score = c.close > 0 ? c.close : ai_rules::defaultScore;
+        result.target = c.close > 0 ? c.contact : -1;
+        return result;
     }
 
-    if ((total != 0) && (c.shot != 0))
+    if ((c.total != 0) && (c.shot != 0))
     {
-        c.move = static_cast<int32_t>(static_cast<uint32_t>(c.move) * static_cast<uint32_t>(total)) / c.shot;
-        c.shot = total;
+        c.move = static_cast<int32_t>(static_cast<uint32_t>(c.move) * static_cast<uint32_t>(c.total)) / c.shot;
+        c.shot = c.total;
     }
 
-    rating.score = c.shot;
-    rating.action = action;
-    unit->target = c.target;
+    result.rating = {.action = fireAction, .score = c.shot};
+    result.target = c.target;
     c.move /= 3;
 
     if (c.move < 0)
@@ -288,52 +293,45 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
         c.move = ai_rules::defaultScore;
     }
 
-    if (c.move > total)
+    if (c.move > c.total)
     {
-        rating.score = total = c.move;
-        rating.action = ai_order::reposition;
-        unit->target = c.approach;
+        c.total = c.move;
+        result.rating = {.action = ai_order::reposition, .score = c.move};
+        result.target = c.approach;
     }
 
-    if (c.close > total)
+    if (c.close > c.total)
     {
-        rating.score = c.close;
-        rating.action = ai_order::closeCombatOrder;
-        unit->target = c.contact;
+        result.rating = {.action = ai_order::closeCombatOrder, .score = c.close};
+        result.target = c.contact;
     }
 
-    return rating.score;
+    result.total = result.rating.score;
+    return result;
 }
 
-int rateUnit(Game * game, Unit * unit)
-{
-    Session * session = &game->session;
-    session->ratingOf(*unit) = {};
-    unit->target = -1;
+} // namespace
 
-    if (((unit->flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit->movement == 0) && (unit->uses == 0)))
+Assessment assessUnit(Session & session, Dice dice, Unit & unit)
+{
+    if (((unit.flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
     {
-        return 0;
+        return {};
     }
 
     /* The detachment's total includes parked aircraft, but no individual rating is installed
        until the plane enters play. */
-    if (((unit->flags & unit_flag::destroyed) != 0U) && (unit->position.y == -2))
+    if (((unit.flags & unit_flag::destroyed) != 0U) && (unit.position.y == -2))
     {
-        return ai_rules::maximumRating;
+        return {.total = ai_rules::maximumRating};
     }
 
-    /* Rating all four banks leaves the first bank active. */
-    session->battle->bank = 0;
-    Choices c = {.move = ai_order::noScore, .approach = -1, .target = -1};
-    int range = UINT8_MAX;
-    int score = 0;
-    int total = 0;
+    Choices c;
     int action = ai_order::fireOrder;
 
     for (int bank = 0; bank < 4; bank++)
     {
-        rateWeapon(game, unit, c, range, score, total, bank);
+        rateWeapon(session, dice, &unit, c, bank);
 
         if (c.target < 0)
         {
@@ -341,7 +339,31 @@ int rateUnit(Game * game, Unit * unit)
         }
     }
 
-    return chooseMovement(unit, session, c, total, action);
+    return chooseAction(session, unit, c, action);
+}
+
+namespace
+{
+
+int rateUnit(Game & game, Unit & unit)
+{
+    Session & session = game.session;
+    const Assessment result = assessUnit(session, Dice{game.rng}, unit);
+    session.ratingOf(unit) = result.rating;
+    unit.target = result.target;
+
+    if (result.holds)
+    {
+        unit.flags |= ai_order::held;
+    }
+
+    if (result.weaponsRated)
+    {
+        session.battle->bank = 0;
+    }
+
+    session.battle->laterTarget = result.laterTarget.value_or(session.battle->laterTarget);
+    return result.total;
 }
 
 void widenApproach(const Position & edge, Position & position, int & attempts)
@@ -705,7 +727,7 @@ void rateDetachment(Game * game, Session * session, int detachment, Unit *& best
             }
         }
 
-        total += rateUnit(game, left);
+        total += rateUnit(*game, *left);
 
         if (session->ratingOf(*left).score > ((best != nullptr) ? session->ratingOf(*best).score : 0))
         {
@@ -738,7 +760,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
 
     if (best == battle->sortie)
     {
-        rateUnit(game, best);
+        rateUnit(*game, *best);
     }
     else
     {

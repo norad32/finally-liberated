@@ -121,33 +121,35 @@ bool limits(const Unit * unit, int bank, WeaponProfile * profile)
 
 } // namespace
 
-WeaponProfile weaponProfile(const Unit * unit, int * bank)
+WeaponProfile weaponProfile(const Unit & unit, int bank)
 {
-    WeaponProfile profile = {.end = -1};
+    WeaponProfile profile = {.end = -1, .bank = bank};
 
-    if ((binary::masked(unit->uses, weapon_bank::all) == 0) || (static_cast<unsigned>(*bank) >= 4))
+    if ((binary::masked(unit.uses, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
     {
         return profile;
     }
 
-    while (weapon_bank::value(unit->uses, *bank) == 0)
+    while (weapon_bank::value(unit.uses, bank) == 0)
     {
-        *bank = (*bank + 1) % 4;
+        bank = (bank + 1) % 4;
     }
 
-    if (!limits(unit, *bank, &profile))
+    profile.bank = bank;
+
+    if (!limits(&unit, bank, &profile))
     {
         return profile;
     }
 
     for (int i = profile.first; i < profile.end; i++)
     {
-        if (weaponDisabled(unit, i))
+        if (weaponDisabled(&unit, i))
         {
             continue;
         }
 
-        const Weapon * weapon = unitWeapon(unit, i);
+        const Weapon * weapon = unitWeapon(&unit, i);
 
         if (weapon == nullptr)
         {

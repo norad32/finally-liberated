@@ -1,9 +1,13 @@
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/state_hash.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
+#include "fl/runtime.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 
 namespace
 {
@@ -111,4 +115,26 @@ TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
     CHECK((target->flags & unit_flag::destroyed) != 0U);
     CHECK(target->position.y == -2);
     CHECK(session->viewOf(*target).returning.remaining > 0);
+}
+
+TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_ChangeNothing", "[battle][ai]")
+{
+    battle->bank = 2;
+    const uint64_t before = stateHash(*session, game->rng);
+    const Assessment assessment = assessUnit(*session, Dice{game->rng}, *target);
+    CHECK(assessment.target == 0);
+    CHECK(assessment.rating.score > 0);
+    CHECK(target->target == -1);
+    CHECK(battle->bank == 2);
+    CHECK(stateHash(*session, game->rng) == before);
+}
+
+TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_HoldUnit_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
+{
+    target->uses = 0;
+    target->movement = 0;
+    CHECK(assessUnit(*session, Dice{game->rng}, *target).total == 0);
+    target->uses = 1;
+    session->units.front().flags |= unit_flag::destroyed;
+    CHECK(assessUnit(*session, Dice{game->rng}, *target).holds);
 }

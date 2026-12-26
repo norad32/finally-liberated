@@ -414,7 +414,8 @@ void advanceCloseCombat(Game * g, int elapsed);
 int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);
 bool turnUnit(Unit * unit, int direction, bool moving);
 bool adjustFlight(Game * game, Unit * unit, int change);
-int targetValue(Game * g, const Unit * a, const Unit * t, int slot);
+// Rating a Weirdboy Tower rolls dice, as in the original.
+[[nodiscard]] int targetValue(const Session & session, Dice dice, const Unit * attacker, const Unit * target, int slot);
 void aiOrder(Game * g);
 void seekCover(Session * session, Unit * unit);
 int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat);

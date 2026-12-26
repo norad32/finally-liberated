@@ -562,8 +562,7 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
         return;
     }
 
-    int bank = game->session.battle->bank;
-    const WeaponProfile profile = weaponProfile(unit, &bank);
+    const WeaponProfile profile = weaponProfile(*unit, game->session.battle->bank);
 
     for (int slot = profile.first; slot < profile.end; slot++)
     {
