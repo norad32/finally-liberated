@@ -219,7 +219,7 @@ bool issueOrder(Game * game, int x, int y)
     const int dx = x - lead->position.x;
     const int dy = y - lead->position.y;
 
-    if ((session->battle->pending != 0) || (lead->movement == 0) || lead->covered || (mapCell(&session->map, x, y) == nullptr))
+    if ((session->battle->pending != 0) || (lead->movement == 0) || lead->dugIn || (mapCell(&session->map, x, y) == nullptr))
     {
         return false;
     }

@@ -52,9 +52,8 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
 void startPose(Unit & unit)
 {
     constexpr int closeCombatPose = 0x100;
-    const auto & times =
-        unit.timing->closeCombat.at(static_cast<size_t>(unit.covered)).at(board::heading(unit.position.facing));
-    unit.recoil = closeCombatPose + (unit.covered ? board::covered : 0);
+    const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
+    unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
     unit.recoil_time = 2 * (times.total() + (times.count * unit.memberDelays.at(4)));
     unit.recoil_pending = true;
 }

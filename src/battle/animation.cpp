@@ -18,7 +18,7 @@
 namespace
 {
 
-void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool covered, int elapsed)
+void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dugIn, int elapsed)
 {
     const UnitTiming & timing = memberTiming(unit->timing, i);
     int length = timing.idleCount.at(dir);
@@ -27,21 +27,21 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool cov
     {
         length = timing.dig.count;
     }
-    else if (covered)
+    else if (dugIn)
     {
-        length = timing.cover.at(dir).count;
+        length = timing.dugIn.at(dir).count;
     }
 
-    const auto duration = [&timing, dir, covered, digging = unit->digging](int index)
+    const auto duration = [&timing, dir, dugIn, digging = unit->digging](int index)
     {
         if (digging)
         {
             return timing.dig.ms.at(index);
         }
 
-        if (covered)
+        if (dugIn)
         {
-            return timing.cover.at(dir).ms.at(index);
+            return timing.dugIn.at(dir).ms.at(index);
         }
 
         return timing.idle.at(timing.idleStart.at(dir) + index).ms;
@@ -49,7 +49,7 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool cov
     int frame = unitView.pose_frame.at(i);
     int delay = unitView.pose_delay.at(i);
 
-    if ((covered || unit->digging) && (frame >= length))
+    if ((dugIn || unit->digging) && (frame >= length))
     {
         frame = 0;
     }
@@ -134,8 +134,8 @@ void tickPose(const Unit * unit, UnitView & unitView, int elapsed)
             continue;
         }
 
-        const bool covered = infantry && (i == 4 ? unit->covered : unitView.child_cover);
-        tickMember(unit, unitView, i, dir, covered, elapsed);
+        const bool dugIn = infantry && (i == 4 ? unit->dugIn : unitView.childDugIn);
+        tickMember(unit, unitView, i, dir, dugIn, elapsed);
     }
 }
 
@@ -435,7 +435,7 @@ void tickDeployment(Session & session, int elapsed)
         for (int j = 0; j < members; j++)
         {
             const int member = (j + 4) % board::squadMembers;
-            const auto & sequence = unit.sheet->sequence(member, direction, unit.covered);
+            const auto & sequence = unit.sheet->sequence(member, direction, unit.dugIn);
             auto & frame = unitView.pose_frame.at(member);
             auto & delay = unitView.pose_delay.at(member);
 

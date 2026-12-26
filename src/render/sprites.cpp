@@ -56,7 +56,7 @@ constexpr int overlayDepth = 6;
 void scatterSquadMembers(Session & session, const Unit & unit, CosmeticRandom random)
 {
     UnitView & unitView = session.viewOf(unit);
-    unitView.child_cover = unit.covered;
+    unitView.childDugIn = unit.dugIn;
     memset(unitView.next_pose.data(), 0, sizeof unitView.next_pose);
     memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
     memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
@@ -1040,8 +1040,8 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
             }
             else
             {
-                constexpr unsigned inCover = 0x1000U;
-                poses = binary::masked(item->frame, inCover) != 0 ? &art.covered_loss : &art.destroyed;
+                constexpr unsigned dugInBit = 0x1000U;
+                poses = binary::masked(item->frame, dugInBit) != 0 ? &art.dugInLoss : &art.destroyed;
             }
 
             break;
@@ -1336,7 +1336,7 @@ void selectAutomaticPose(const Battle * battle,
 {
     if (battle == nullptr)
     {
-        const auto & sequence = unit->sheet->sequence(k, dir, unit->covered);
+        const auto & sequence = unit->sheet->sequence(k, dir, unit->dugIn);
         pose = &sequence.at(unitView.pose_frame.at(k));
     }
     else if (automatic)
@@ -1382,14 +1382,14 @@ void selectMemberPose(const Unit * unit,
                       const Pose *& pose)
 {
     if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unitView.displayed_recoil == 0) &&
-        (k == 4 ? unit->covered : unitView.child_cover))
+        (k == 4 ? unit->dugIn : unitView.childDugIn))
     {
-        pose = &art->cover.at(dir).at(unitView.pose_frame.at(k) % art->cover_frames.at(dir));
+        pose = &art->dugIn.at(dir).at(unitView.pose_frame.at(k) % art->dugInFrames.at(dir));
     }
 
     if ((art != nullptr) && (binary::masked(unitView.displayed_recoil, sprite_art::closeCombatBit) != 0))
     {
-        const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->covered)).at(dir);
+        const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->dugIn)).at(dir);
         int cycle = 0;
 
         for (int h = 0; (h < sprite_art::driveFrames) && (poses.at(h).count != 0); h++)
@@ -1744,7 +1744,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
         if ((battle != nullptr) && (unitView.fallen.at(k) != 0))
         {
             const Fallen * item = &battle->fallen.at(unitView.fallen.at(k) - 1);
-            const auto & loss = binary::masked(item->frame, board::covered) != 0 ? art->covered_loss : art->destroyed;
+            const auto & loss = binary::masked(item->frame, board::dugIn) != 0 ? art->dugInLoss : art->destroyed;
             paintPose(game,
                       &loss.at(board::heading(item->frame)),
                       item->x - (board::tilePixels * session->left),

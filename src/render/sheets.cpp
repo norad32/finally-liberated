@@ -51,11 +51,11 @@ constexpr int idleBanks = 9;
 constexpr int idleFrames = 8;
 constexpr int stepCount = 64;
 constexpr int digFrames = 9;
-constexpr int coveredLoss = 0x1400;
+constexpr int dugInLoss = 0x1400;
 constexpr int closeCombatAction = 0x100;
-constexpr int coveredCloseCombat = 0x1100;
-constexpr int coveredPrimaryRecoil = 0x1020;
-constexpr int coveredSecondaryRecoil = 0x1040;
+constexpr int dugInCloseCombat = 0x1100;
+constexpr int dugInPrimaryRecoil = 0x1020;
+constexpr int dugInSecondaryRecoil = 0x1040;
 constexpr int lastFacing = 7;
 constexpr int uphillDrive = 0x2008;
 constexpr int downhillDrive = 0x4008;
@@ -241,9 +241,9 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
     }
 
     if ((squadSize(unitType) == board::squadMembers) &&
-        (!actions(game, set, key, sprite_art::coveredPrimaryRecoil, board::directions, art->coveredRecoil.front()) ||
+        (!actions(game, set, key, sprite_art::dugInPrimaryRecoil, board::directions, art->dugInRecoil.front()) ||
          ((unitType->split != 0) &&
-          !actions(game, set, key, sprite_art::coveredSecondaryRecoil, board::directions, art->coveredRecoil.at(1)))))
+          !actions(game, set, key, sprite_art::dugInSecondaryRecoil, board::directions, art->dugInRecoil.at(1)))))
     {
         return false;
     }
@@ -474,25 +474,25 @@ bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
         return false;
     }
 
-    if (!actions(game, set, key, board::covered, board::directions, art->cover) ||
-        !actions(game, set, key, sprite_art::coveredLoss, board::directions, art->covered_loss, 1))
+    if (!actions(game, set, key, board::dugIn, board::directions, art->dugIn) ||
+        !actions(game, set, key, sprite_art::dugInLoss, board::directions, art->dugInLoss, 1))
     {
         return false;
     }
 
     for (int d = 0; d < board::directions; d++)
     {
-        for (int j = 0; (j < sprite_art::idleFrames) && (art->cover.at(d).at(j).count != 0); j++)
+        for (int j = 0; (j < sprite_art::idleFrames) && (art->dugIn.at(d).at(j).count != 0); j++)
         {
-            if (art->cover.at(d).at(j).duration <= 0)
+            if (art->dugIn.at(d).at(j).duration <= 0)
             {
                 return false;
             }
 
-            art->cover_frames.at(d)++;
+            art->dugInFrames.at(d)++;
         }
 
-        if (art->cover_frames.at(d) == 0)
+        if (art->dugInFrames.at(d) == 0)
         {
             return false;
         }
@@ -516,7 +516,7 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return false;
     }
 
-    if (infantry && !actions(game, set, key, sprite_art::coveredCloseCombat, board::directions, art->closeCombat.at(1)))
+    if (infantry && !actions(game, set, key, sprite_art::dugInCloseCombat, board::directions, art->closeCombat.at(1)))
     {
         return false;
     }
@@ -868,12 +868,12 @@ UnitTiming unitTiming(const UnitArt & art)
         .walk = motionOf(art.walk),
         .idleStart = art.start,
         .idleCount = art.frames,
-        .cover = directionTimes(art.cover),
+        .dugIn = directionTimes(art.dugIn),
         .dig = frameTimes(art.dig),
         .channels = art.channels,
     };
     std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
-    std::ranges::transform(art.coveredRecoil, times.coveredRecoil.begin(), directionTimes);
+    std::ranges::transform(art.dugInRecoil, times.dugInRecoil.begin(), directionTimes);
     std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
     std::ranges::transform(art.drive, times.drive.begin(), motionOf);
     std::ranges::transform(art.idle, times.idle.begin(), motionStep);
@@ -1035,8 +1035,8 @@ bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
     {
         return actions(game, set, key, 0, board::directions, poses.idle) &&
                std::ranges::all_of(poses.idle, validDeploymentSequence) &&
-               ((members != board::squadMembers) || (actions(game, set, key, board::covered, board::directions, poses.cover) &&
-                                                     std::ranges::all_of(poses.cover, validDeploymentSequence)));
+               ((members != board::squadMembers) || (actions(game, set, key, board::dugIn, board::directions, poses.dugIn) &&
+                                                     std::ranges::all_of(poses.dugIn, validDeploymentSequence)));
     };
 
     if (!load(type.key % sprite_art::keyModulus, sheet.leader))

@@ -20,9 +20,9 @@ TEST_CASE_METHOD(Skirmish, "HitChance_Should_FallAtLongRange", "[battle][targeti
     CHECK(hitChance(session, shooter, target, 0) == 70);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetTakesCover", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetIsDugIn", "[battle][targeting]")
 {
-    target->covered = true;
+    target->dugIn = true;
     CHECK(hitChance(session, shooter, target, 0) == 73);
 }
 

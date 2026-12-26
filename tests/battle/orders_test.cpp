@@ -53,9 +53,9 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_MovementIsSpent", "[bat
     CHECK_FALSE(advance());
 }
 
-TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsInCover", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsDugIn", "[battle][orders]")
 {
-    shooter->covered = true;
+    shooter->dugIn = true;
     CHECK_FALSE(advance());
 }
 

@@ -194,11 +194,11 @@ void showCasualty(Game & game, Unit * target, int member)
     }
 
     const int frame = unitFrame(target);
-    constexpr unsigned coverBit = 0x1000U;
+    constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool covered = member == 4 ? binary::masked(frame, coverBit) != 0 : unitView.child_cover;
+    const bool dugIn = member == 4 ? binary::masked(frame, dugInBit) != 0 : unitView.childDugIn;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
-    item->frame = static_cast<int>(fallingPose | (covered ? coverBit : 0U) | direction);
+    item->frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 
     if ((target->flags & unit_flag::aircraft) != 0U)
     {

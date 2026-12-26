@@ -693,7 +693,7 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
     const Cell * cell = mapCell(&session->map, col, row);
     std::array<char, tactical_layout::labelBytes> label{};
 
-    if ((unit->movement == 0) || unit->covered)
+    if ((unit->movement == 0) || unit->dugIn)
     {
         if (message(text, tactical_layout::firstTerrain + board::terrainKind(cell->terrain), label.data(), sizeof label))
         {

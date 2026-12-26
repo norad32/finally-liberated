@@ -63,8 +63,8 @@ struct UnitTiming
     using Directions = std::array<FrameTimes<actionFrames>, record_size::directions>;
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
-    std::array<Directions, 2> coveredRecoil{};
-    std::array<Directions, 2> closeCombat{}; // The second one is for units in cover.
+    std::array<Directions, 2> dugInRecoil{};
+    std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
     std::array<Motion, 3> drive{};                                                    // Level, uphill and downhill
@@ -73,7 +73,7 @@ struct UnitTiming
     std::array<MotionStep, idleBanks * actionFrames> idle{};
     std::array<int, idleBanks> idleStart{};
     std::array<int, idleBanks> idleCount{};
-    Directions cover{};
+    Directions dugIn{};
     FrameTimes<idleBanks> dig{};
     int channels{};                      // Separately drawn parts of a vehicle.
     std::unique_ptr<UnitTiming> members; // Null if they move like their leader.

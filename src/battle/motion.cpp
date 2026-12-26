@@ -13,6 +13,7 @@ namespace motion_rules
 
 constexpr int restingSquad = 0x1600;
 constexpr int climbing = 0x800;
+constexpr int descending = 0x1000;
 
 } // namespace motion_rules
 
@@ -123,7 +124,7 @@ void map_input::turnSelected(Session & session, int direction)
 {
     Unit & unit = session.units.at(session.selected);
 
-    if (((unit.flags & unit_flag::squad) != 0U) && !unit.arrived && !unit.covered)
+    if (((unit.flags & unit_flag::squad) != 0U) && !unit.arrived && !unit.dugIn)
     {
         captureSquadPositions(session, unit);
     }
@@ -140,7 +141,7 @@ void map_input::turnSelected(Session & session, int direction)
    short of a requested pixel. The second half gets a fresh scatter. */
 void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank)
 {
-    unit->covered = false;
+    unit->dugIn = false;
     const Position position = unit->position;
     const Position q = unit->route.next;
     const int d = board::heading(q.facing);
@@ -241,7 +242,7 @@ int unitFrame(const Unit * unit)
 
     if (unit->flight_delta != 0)
     {
-        return board::withHeading(unit->flight_delta > 0 ? motion_rules::climbing : board::covered,
+        return board::withHeading(unit->flight_delta > 0 ? motion_rules::climbing : motion_rules::descending,
                                   board::heading(unit->position.facing));
     }
 
@@ -257,9 +258,9 @@ int unitFrame(const Unit * unit)
 
     if (unit->recoil != 0)
     {
-        const bool addCover = unit->covered && ((unit->flags & unit_flag::squad) != 0U) &&
-                              (binary::masked(unit->recoil, static_cast<unsigned>(board::covered)) == 0);
-        return board::withHeading(unit->recoil + (addCover ? board::covered : 0), board::heading(unit->position.facing));
+        const bool addDugIn = unit->dugIn && ((unit->flags & unit_flag::squad) != 0U) &&
+                              (binary::masked(unit->recoil, static_cast<unsigned>(board::dugIn)) == 0);
+        return board::withHeading(unit->recoil + (addDugIn ? board::dugIn : 0), board::heading(unit->position.facing));
     }
 
     if (unit->digging)
@@ -267,9 +268,9 @@ int unitFrame(const Unit * unit)
         return board::digPose;
     }
 
-    if (unit->covered)
+    if (unit->dugIn)
     {
-        return board::withHeading(board::covered, board::heading(unit->position.facing));
+        return board::withHeading(board::dugIn, board::heading(unit->position.facing));
     }
 
     if (((unit->flags & unit_flag::squad) != 0U) && unit->route.active)

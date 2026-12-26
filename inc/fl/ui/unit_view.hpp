@@ -12,7 +12,7 @@ struct UnitView
     std::array<bool, game_limits::squadMembers> next_pose{};
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> displayed_scatter{};
-    bool child_cover{};
+    bool childDugIn{};
     bool pose_pending{};
     int motion_level{};
     unsigned motion_token{};

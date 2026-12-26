@@ -79,7 +79,7 @@ constexpr int zoomIn = 1030;
 constexpr int zoomOut = 1040;
 constexpr int north = 2000;
 constexpr int transport = 3030;
-constexpr int cover = 3040;
+constexpr int digIn = 3040;
 constexpr int center = 3080;
 constexpr int codexButton = 3130;
 constexpr int detachment = 3100;
@@ -609,7 +609,7 @@ void resetDeploymentMarker(Game * g, Session * session)
     }
 }
 
-void toggleCover(Game & game)
+void toggleDigIn(Game & game)
 {
     auto & session = game.session;
     const auto & selected = session.units.at(session.selected);
@@ -626,7 +626,7 @@ void toggleCover(Game & game)
                (squadSize(unit.unitType) == board::squadMembers);
     };
     const auto units = std::span{session.units}.first(session.count);
-    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.covered; });
+    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.dugIn; });
 
     for (auto & unit : units)
     {
@@ -643,7 +643,7 @@ void toggleCover(Game & game)
             continue;
         }
 
-        unit.covered = !clear;
+        unit.dugIn = !clear;
         scatterSquadMembers(game.session, unit, CosmeticRandom{game.rng});
     }
 }
@@ -754,9 +754,9 @@ void command(Game * g, int id)
 
         move(g, pos.x, pos.y, session->direction);
     }
-    else if (id == deployment_id::cover)
+    else if (id == deployment_id::digIn)
     {
-        toggleCover(*g);
+        toggleDigIn(*g);
     }
     else if (id == deployment_id::transport)
     {
@@ -1118,7 +1118,7 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'e':
-                command(game, deployment_id::cover);
+                command(game, deployment_id::digIn);
                 break;
 
             case 'h':

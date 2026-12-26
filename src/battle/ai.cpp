@@ -72,7 +72,7 @@ bool enemy(const Session * session, const Unit * unit, const Unit * other)
 
 bool canFight(const Unit & unit)
 {
-    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.covered ? 1 : 0).front().count != 0);
+    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.dugIn ? 1 : 0).front().count != 0);
 }
 
 void closeRating(Session * session, Unit * attacker, int i, Choices * c)
@@ -654,7 +654,7 @@ void rankMove(Game * game, Unit * unit)
         return;
     }
 
-    if (((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) && !unit->covered &&
+    if (((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) && !unit->dugIn &&
         (unit->movement >= unit->unitType->speed) && canDigIn(&session->map, best.x, best.y))
     {
         unit->digging = true;

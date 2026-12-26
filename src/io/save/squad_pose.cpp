@@ -66,7 +66,7 @@ void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitVie
 
 bool readSquadPose(Reader & reader, Unit & unit, UnitView & unitView, int size)
 {
-    if ((size == 2) && (unit.digging || unit.covered))
+    if ((size == 2) && (unit.digging || unit.dugIn))
     {
         return false;
     }

@@ -137,9 +137,8 @@ namespace
 const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
 {
     const UnitTiming & timing = *unit.timing;
-    const bool covered =
-        unit.covered && (bank < timing.coveredRecoil.size()) && (timing.coveredRecoil.at(bank).front().count != 0);
-    return covered ? timing.coveredRecoil.at(bank) : timing.recoil.at(bank);
+    const bool dugIn = unit.dugIn && (bank < timing.dugInRecoil.size()) && (timing.dugInRecoil.at(bank).front().count != 0);
+    return dugIn ? timing.dugInRecoil.at(bank) : timing.recoil.at(bank);
 }
 
 void recoil(Unit * unit, UnitView & unitView, int bank)

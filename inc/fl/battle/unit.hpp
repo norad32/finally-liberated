@@ -181,7 +181,7 @@ struct Unit
     bool stripped{};
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
-    bool covered{};
+    bool dugIn{};
     bool recoil_pending{};
     /* Parked strike craft share bit 0x200000 with casualties, but
        still belong to the detachment and take part in turn refresh. */

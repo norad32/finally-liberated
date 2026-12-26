@@ -258,7 +258,7 @@ bool startDrive(Game * game, Unit * unit, int d, bool animate)
     route->next.facing = board::withHeading(route->charging ? board::charging : board::advancing, d);
     route->elapsed = 0;
 
-    /* Unanimated movement retains cover through both halves of the step. Animated movement
+    /* Unanimated movement keeps a squad dug in through both halves of the step. Animated movement
        starts a walking pose. */
     if (animate)
     {
@@ -393,7 +393,7 @@ bool continueTurn(Game * game, Unit * unit)
         return false;
     }
 
-    if (unit->route.inPlace && (unit->covered || ((unit->flags & unit_flag::squad) == 0U)))
+    if (unit->route.inPlace && (unit->dugIn || ((unit->flags & unit_flag::squad) == 0U)))
     {
         return turnUnit(unit, board::heading(unit->position.facing), false);
     }
@@ -595,7 +595,7 @@ bool routes::followAi(Game * game, Unit * unit)
         const bool interrupted = snapFire(game, unit);
         /* After Snap Fire only the leader changes action. Child sprites keep their snapped poses
            until the next order. */
-        unit->covered = false;
+        unit->dugIn = false;
 
         if (interrupted)
         {

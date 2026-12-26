@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The target marker flashes when a unit picks its own target. ([#16](https://github.com/norad32/finally-liberated/issues/16))
 - Clicking a detachment in the deployment list shows it on the map. ([#17](https://github.com/norad32/finally-liberated/issues/17))
 - Deployment buttons keep their highlight. ([#18](https://github.com/norad32/finally-liberated/issues/18))
-- Squads firing from cover are drawn in cover. ([#19](https://github.com/norad32/finally-liberated/issues/19))
+- Dug-in squads are drawn dug in while they fire. ([#19](https://github.com/norad32/finally-liberated/issues/19))
 - Squads no longer shift position before their firing animation starts. ([#20](https://github.com/norad32/finally-liberated/issues/20))
 - The view follows computer units that move without an animation. ([#21](https://github.com/norad32/finally-liberated/issues/21))
 - Buildings turn see-through and solid again at the right moment. ([#22](https://github.com/norad32/finally-liberated/issues/22))

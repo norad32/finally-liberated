@@ -259,13 +259,13 @@ void snapDestination(Session & session, const Unit * unit, CosmeticRandom random
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            if (!unit->isAlive(i) || (unitView.pose_delay.at(i) <= 0) || ((i != 4) && (unitView.child_cover != unit->covered)))
+            if (!unit->isAlive(i) || (unitView.pose_delay.at(i) <= 0) || ((i != 4) && (unitView.childDugIn != unit->dugIn)))
             {
                 continue;
             }
 
             const UnitTiming & timing = memberTiming(unit->timing, i);
-            const int length = unit->covered ? timing.cover.at(dir).count : timing.idleCount.at(dir);
+            const int length = unit->dugIn ? timing.dugIn.at(dir).count : timing.idleCount.at(dir);
 
             if (length != 0)
             {

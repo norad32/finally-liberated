@@ -380,7 +380,7 @@ bool placeUnit(Session * session, Unit * unit, Placement & placement)
     if (!isHuman(*session, unit->side) && (squadSize(unit->unitType) == board::squadMembers) && !session->map.city)
     {
         const int ground = board::terrainKind(mapCell(&session->map, chosen.x, chosen.y)->terrain);
-        unit->covered = (ground != 2) && (ground != board::buildingTerrain);
+        unit->dugIn = (ground != 2) && (ground != board::buildingTerrain);
     }
 
     if (placement.rng != nullptr)

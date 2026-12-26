@@ -4,9 +4,9 @@
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("UnitFrame_Should_KeepCover_If_SquadFires", "[battle][motion]")
+TEST_CASE("UnitFrame_Should_StayDugIn_If_SquadFires", "[battle][motion]")
 {
-    const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad, .covered = true};
+    const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad, .dugIn = true};
     CHECK(unitFrame(&unit) == 0x1022);
 }
 
@@ -37,13 +37,13 @@ TEST_CASE_METHOD(test_support::Skirmish, "TurnSelected_Should_TurnInPlace", "[ba
     CHECK(battle->pending == field_action::moving);
 }
 
-TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveCover", "[battle][motion]")
+TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveDugInPosition", "[battle][motion]")
 {
     shooter->flags |= unit_flag::squad;
-    shooter->covered = true;
+    shooter->dugIn = true;
     shooter->memberDelays.at(4) = 1;
     shooter->route.next = {.x = 10, .y = 9};
     startWalk(session, shooter, CosmeticRandom{game->rng}, false, 0);
-    CHECK_FALSE(shooter->covered);
+    CHECK_FALSE(shooter->dugIn);
     CHECK(shooter->members.at(4).walking);
 }

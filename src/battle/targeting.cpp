@@ -83,7 +83,7 @@ int hitChance(const Session * session, const Unit * attacker, const Unit * targe
         return 0;
     }
 
-    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(cell) + (target->covered ? 20 : 0);
+    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(cell) + (target->dugIn ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
     int chance = (board::percent - penalty) * attacker->unitType->second.at(slot) / board::percent;
     chance = (board::percent + (rankBonus * (detachmentExperience(session, attacker->side, attacker->detachment) - 1))) *

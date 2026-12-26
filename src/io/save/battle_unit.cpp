@@ -118,7 +118,7 @@ bool readPoseExtension(Reader & reader,
     {
         makeSquad(unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
-        unit->covered = binary::masked(header.frame, slot_rules::coveredPose) != 0;
+        unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
         return readSquadPose(reader, *unit, session.viewOf(*unit), size);
     }
 

@@ -379,7 +379,7 @@ bool refreshRound(Game * game)
         if (f->digging)
         {
             f->digging = false;
-            f->covered = true;
+            f->dugIn = true;
             scatterSquadMembers(game->session, *f, CosmeticRandom{game->rng});
         }
 

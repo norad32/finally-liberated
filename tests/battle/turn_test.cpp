@@ -116,7 +116,7 @@ TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_RefreshIncomingArmy", "[batt
     advancePlayer(game.get());
     CHECK(target->movement == 8);
     CHECK(third->movement == 0);
-    CHECK(target->covered);
+    CHECK(target->dugIn);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_FinishDetachmentsOfOutgoingArmy", "[battle][turn]")
