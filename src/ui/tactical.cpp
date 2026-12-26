@@ -326,6 +326,7 @@ void endBattle(Game * game)
     for (int i = 0; i < game->session.count; i++)
     {
         game->session.units.at(i).art = nullptr;
+        game->session.units.at(i).timing = nullptr;
     }
 
     game->session.battle.reset();

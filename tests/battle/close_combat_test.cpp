@@ -21,11 +21,7 @@ struct CloseCombat : test_support::Skirmish
         shooter->movement = 4;
         battle->no_selection = true;
 
-        for (auto & poses : art->closeCombat.front())
-        {
-            poses.front().count = 1;
-            poses.front().duration = 10;
-        }
+        timing->closeCombat.front().fill({.ms = {10}, .count = 1});
     }
 
     void fight()

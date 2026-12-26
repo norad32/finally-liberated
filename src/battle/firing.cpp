@@ -6,17 +6,18 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <span>
 #include <utility>
 
 namespace
 {
 
-constexpr int beamLength = 8;
 constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
 
 } // namespace
@@ -117,6 +118,14 @@ void releaseMisses(Battle * battle)
 namespace
 {
 
+const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
+{
+    const UnitTiming & timing = *unit.timing;
+    const bool covered =
+        unit.covered && (bank < timing.coveredRecoil.size()) && (timing.coveredRecoil.at(bank).front().count != 0);
+    return covered ? timing.coveredRecoil.at(bank) : timing.recoil.at(bank);
+}
+
 void recoil(Unit * unit, UnitView & unitView, int bank)
 {
     if (bank >= 3)
@@ -124,20 +133,14 @@ void recoil(Unit * unit, UnitView & unitView, int bank)
         return;
     }
 
-    const auto & pose = recoilPoses(*unit, *unit->art, bank).at(board::heading(unit->position.facing));
+    const auto & times = recoilTimes(*unit, bank).at(board::heading(unit->position.facing));
 
-    if (pose.front().count == 0)
+    if (times.count == 0)
     {
         return;
     }
 
-    unit->recoil_time = 0;
-    int length = 0;
-
-    while ((length < beamLength) && (pose.at(length).count != 0))
-    {
-        unit->recoil_time += pose.at(length++).duration;
-    }
+    unit->recoil_time = times.total();
 
     if (unit->recoil_time <= 0)
     {
@@ -156,10 +159,10 @@ void recoil(Unit * unit, UnitView & unitView, int bank)
     {
         for (int i = 0; i < board::squadMembers; i++)
         {
-            unitView.pose_delay.at(i) = -unit->recoil_time - (length * unit->memberDelays.at(i));
+            unitView.pose_delay.at(i) = -unit->recoil_time - (times.count * unit->memberDelays.at(i));
         }
 
-        unit->recoil_time += length * unit->memberDelays.at(4);
+        unit->recoil_time += times.count * unit->memberDelays.at(4);
     }
 }
 

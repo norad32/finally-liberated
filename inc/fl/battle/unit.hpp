@@ -128,6 +128,7 @@ struct Unit
     const UnitType * unitType{};
     const struct DeploymentArt * sheet{};
     const struct UnitArt * art{};
+    const struct UnitTiming * timing{};
     const Weapon * replacement{};
     std::array<const Weapon *, record_size::weaponSlots> mounted{};
     unsigned disabled_slots{};

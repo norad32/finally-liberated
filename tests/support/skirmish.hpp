@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
 #include <cstddef>
@@ -18,6 +19,7 @@ struct Skirmish : BattleFeedback
     Weapon gun{.range = 20, .penetration = 50, .multiplier = 1};
     UnitType foe{.price = 100};
     std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    std::unique_ptr<UnitTiming> timing = std::make_unique<UnitTiming>();
     Session * session = &game->session;
     Battle * battle = session->battle.get();
     Unit * shooter = &session->units.front();
@@ -45,6 +47,7 @@ struct Skirmish : BattleFeedback
         for (Unit & unit : std::span{session->units}.first(2))
         {
             unit.art = art.get();
+            unit.timing = timing.get();
             unit.target = -1;
         }
     }
@@ -55,6 +58,7 @@ struct Skirmish : BattleFeedback
         unit = Unit{};
         unit.unitType = &unitType;
         unit.art = art.get();
+        unit.timing = timing.get();
         unit.side = side;
         unit.position = position;
         unit.target = -1;

@@ -194,11 +194,6 @@ inline const UnitArt::Directions & recoilPoses(const Unit & unit, const UnitArt 
     return art.recoil.at(index);
 }
 
-inline bool hasCloseCombatArt(const Unit * unit)
-{
-    return (unit->art != nullptr) && (unit->art->closeCombat.at(unit->covered ? 1 : 0).front().front().count != 0);
-}
-
 struct CoveredTerrain
 {
     int x;

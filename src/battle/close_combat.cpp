@@ -4,6 +4,7 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -52,15 +53,10 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
 void startPose(Unit & unit)
 {
     constexpr int closeCombatPose = 0x100;
-    const auto & poses = unit.art->closeCombat.at(static_cast<size_t>(unit.covered)).at(board::heading(unit.position.facing));
+    const auto & times =
+        unit.timing->closeCombat.at(static_cast<size_t>(unit.covered)).at(board::heading(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.covered ? board::covered : 0);
-    unit.recoil_time = 0;
-
-    for (int i = 0; (i < board::directions) && (poses.at(i).count != 0); i++)
-    {
-        unit.recoil_time += 2 * (poses.at(i).duration + unit.memberDelays.at(4));
-    }
-
+    unit.recoil_time = 2 * (times.total() + (times.count * unit.memberDelays.at(4)));
     unit.recoil_pending = true;
 }
 

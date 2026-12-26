@@ -827,6 +827,29 @@ FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
     return times;
 }
 
+UnitTiming::Directions directionTimes(const UnitArt::Directions & directions)
+{
+    UnitTiming::Directions times;
+    std::ranges::transform(directions, times.begin(), [](const UnitArt::Steps & steps) { return frameTimes(steps); });
+    return times;
+}
+
+const UnitTiming & timingOf(BattleTiming & timing, const UnitArt & art)
+{
+    const auto found = std::ranges::find(timing.units, art.unitType, &UnitTiming::unitType);
+
+    if (found != timing.units.end())
+    {
+        return *found;
+    }
+
+    UnitTiming & times = timing.units.emplace_back(UnitTiming{.unitType = art.unitType});
+    std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
+    std::ranges::transform(art.coveredRecoil, times.coveredRecoil.begin(), directionTimes);
+    std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
+    return times;
+}
+
 void loadMissiles(Game * game, const Asset & set, bool & ok, int & sheets, const std::array<int, 2> & keys)
 {
     BattleView & view = *game->session.battleView;
@@ -894,6 +917,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
         }
 
         unit->art = &*found;
+        unit->timing = &timingOf(session->battle->timing, *found);
 
         if (((unit->flags & unit_flag::shielded) != 0U) && !loadShieldArt(game, set, *unit))
         {

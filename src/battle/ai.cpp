@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/search.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -69,12 +70,17 @@ bool enemy(const Session * session, const Unit * unit, const Unit * other)
     return ((other->flags & unit_flag::inactive) == 0U) && hostile(*session, other->side, unit->side);
 }
 
+bool canFight(const Unit & unit)
+{
+    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.covered ? 1 : 0).front().count != 0);
+}
+
 void closeRating(Session * session, Unit * attacker, int i, Choices * c)
 {
     const Unit * target = &session->units.at(i);
 
-    if ((distance(attacker->position, target->position) > attacker->unitType->speed) || !hasCloseCombatArt(attacker) ||
-        !hasCloseCombatArt(target))
+    if ((distance(attacker->position, target->position) > attacker->unitType->speed) || !canFight(*attacker) ||
+        !canFight(*target))
     {
         return;
     }
