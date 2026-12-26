@@ -46,6 +46,7 @@ add_game_tests(battle_tests fl_battle
     battle/geometry_test.cpp
     battle/grid_test.cpp
     battle/map_test.cpp
+    battle/mounts_test.cpp
     battle/sight_test.cpp
     battle/weapons_test.cpp
 )
@@ -83,15 +84,21 @@ add_game_tests(game_tests fl_game
     battle/area_damage_test.cpp
     battle/casualties_test.cpp
     battle/close_combat_test.cpp
+    battle/computer_test.cpp
     battle/damage_test.cpp
     battle/deploy_test.cpp
     battle/firing_test.cpp
     battle/impact_test.cpp
     battle/morale_test.cpp
+    battle/orders_test.cpp
     battle/projectiles_test.cpp
+    battle/pulse_test.cpp
     battle/routes_test.cpp
     battle/motion_test.cpp
+    battle/structures_test.cpp
     battle/targeting_test.cpp
+    battle/threat_test.cpp
+    battle/transport_test.cpp
     battle/turn_test.cpp
     battle/withdraw_test.cpp
     campaign/strategic_map_test.cpp

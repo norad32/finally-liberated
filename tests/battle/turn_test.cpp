@@ -108,3 +108,52 @@ TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAllies
     scoreObjectives(session, scores);
     CHECK(scores.at(1) == 25);
 }
+
+TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_RefreshIncomingArmy", "[battle][turn]")
+{
+    foe.speed = 4;
+    target->digging = true;
+    advancePlayer(game.get());
+    CHECK(target->movement == 8);
+    CHECK(third->movement == 0);
+    CHECK(target->covered);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_FinishDetachmentsOfOutgoingArmy", "[battle][turn]")
+{
+    shooter->undo.valid = true;
+    advancePlayer(game.get());
+    CHECK((session->armies.front().detachmentFlags.front() & spent) != 0U);
+    CHECK_FALSE(shooter->undo.valid);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "CheckPlayer_Should_RemovePoints_If_ArmyHasNoUnits", "[battle][turn]")
+{
+    CHECK(checkPlayer(session, 1) == 100);
+    target->flags |= unit_flag::destroyed;
+    CHECK(checkPlayer(session, 1) == 0);
+    CHECK(points(1) == 0);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_EndTurn_If_DetachmentHasActed", "[battle][turn]")
+{
+    session->action_mode = 1;
+    requestEndTurn(game.get());
+    CHECK(session->turn == 1);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ActionIsRunning", "[battle][turn]")
+{
+    session->action_mode = 1;
+    battle->pending = field_action::moving;
+    requestEndTurn(game.get());
+    CHECK(session->turn == 0);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ComputerMoves", "[battle][turn]")
+{
+    session->action_mode = 1;
+    session->turn = 1;
+    requestEndTurn(game.get());
+    CHECK(session->turn == 1);
+}

@@ -1,5 +1,7 @@
+#include "fl/battle.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/game.hpp"
+#include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("UnitFrame_Should_KeepCover_If_SquadFires", "[battle][motion]")
@@ -12,4 +14,36 @@ TEST_CASE("UnitFrame_Should_ShowFiringPose_If_SquadStandsInTheOpen", "[battle][m
 {
     const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad};
     CHECK(unitFrame(&unit) == 0x22);
+}
+
+TEST_CASE("UnitFrame_Should_ShowOldHeading_If_VehicleTurns", "[battle][motion]")
+{
+    const Unit unit{.position = {.facing = 18}, .route = {.heading = 5, .turning = true}};
+    CHECK(unitFrame(&unit) == 5);
+}
+
+TEST_CASE("UnitFrame_Should_BeEmpty_If_SquadIsAboard", "[battle][motion]")
+{
+    const Unit unit{.position = {.facing = 18}, .flags = unit_flag::squad, .embarked_pose = true};
+    CHECK(unitFrame(&unit) == 0);
+}
+
+TEST_CASE_METHOD(test_support::Skirmish, "TurnSelected_Should_TurnInPlace", "[battle][motion]")
+{
+    map_input::turnSelected(*session, 3);
+    CHECK(board::heading(shooter->position.facing) == 3);
+    CHECK(shooter->route.turning);
+    CHECK(shooter->route.inPlace);
+    CHECK(battle->pending == field_action::moving);
+}
+
+TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveCover", "[battle][motion]")
+{
+    shooter->flags |= unit_flag::squad;
+    shooter->covered = true;
+    shooter->rolls.at(4) = 1;
+    shooter->route.next = {.x = 10, .y = 9};
+    startWalk(session, shooter, &game->rng, false, 0);
+    CHECK_FALSE(shooter->covered);
+    CHECK(shooter->members.at(4).walking);
 }

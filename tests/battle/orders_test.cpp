@@ -1,0 +1,118 @@
+#include "fl/battle.hpp"
+#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "support/skirmish.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+
+namespace
+{
+
+// The selected vehicle faces north with open ground ahead.
+struct Orders : test_support::Skirmish
+{
+    Orders()
+    {
+        battle->scores.allocate(size_t{size} * size);
+        REQUIRE(battle->scores);
+        type.flags = unit_type_flag::launcher;
+        type.speed = 4;
+        shooter->movement = 8;
+    }
+
+    bool advance() { return issueOrder(game.get(), 10, 7); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_StartMoving", "[battle][orders]")
+{
+    REQUIRE(advance());
+    CHECK(shooter->route.active);
+    CHECK(shooter->movement == 6);
+    CHECK(battle->pending == field_action::moving);
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_AnotherActionIsRunning", "[battle][orders]")
+{
+    battle->pending = field_action::pause;
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_MovementIsSpent", "[battle][orders]")
+{
+    shooter->movement = 0;
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsInCover", "[battle][orders]")
+{
+    shooter->covered = true;
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_DestinationIsOffTheMap", "[battle][orders]")
+{
+    CHECK_FALSE(issueOrder(game.get(), size, 7));
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_MoveOnlySelectedUnit", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    mate.movement = 8;
+    REQUIRE(advance());
+    CHECK_FALSE(mate.route.active);
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_MoveWholeDetachment_If_MovingInFormation", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    Unit & stranger = add(type, 0, {.x = 14, .y = 10});
+    mate.movement = stranger.movement = 8;
+    stranger.detachment = 1;
+    session->moveInFormation = true;
+    REQUIRE(advance());
+    CHECK(mate.route.active);
+    CHECK(mate.route.goal.x == 12);
+    CHECK(mate.route.goal.y == 7);
+    CHECK_FALSE(stranger.route.active);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestorePositionAndMovement", "[battle][orders]")
+{
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 7};
+    undoOrder(game.get());
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->movement == 8);
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_WorkOnlyOnce", "[battle][orders]")
+{
+    REQUIRE(advance());
+    undoOrder(game.get());
+    shooter->movement = 3;
+    undoOrder(game.get());
+    CHECK(shooter->movement == 3);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_ChangeAltitude", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 2 * board::elevationStep;
+    CHECK(adjustFlight(session, shooter, board::elevationStep));
+    CHECK(shooter->altitude == 3 * board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_AircraftWouldTouchGround", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = board::elevationStep;
+    CHECK_FALSE(adjustFlight(session, shooter, -board::elevationStep));
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
+{
+    CHECK_FALSE(adjustFlight(session, shooter, board::elevationStep));
+}
