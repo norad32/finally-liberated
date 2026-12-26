@@ -17,7 +17,7 @@ void closeQuick(Game * game)
 
     if ((session->region_file.bytes != nullptr) && !session->strategicMap)
     {
-        session->wallpapers = {};
+        session->view.wallpapers = {};
         const int w = session->map.width;
         const int h = session->map.height;
         freeMap(&session->map);

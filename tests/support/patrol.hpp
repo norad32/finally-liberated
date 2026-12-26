@@ -25,8 +25,8 @@ struct Patrol
         map.cells.allocate(72);
         REQUIRE(map.cells);
         session->battle = std::make_unique<Battle>();
-        session->battle->scores.allocate(72);
-        REQUIRE(session->battle->scores);
+        session->search.routeCosts.allocate(72);
+        REQUIRE(session->search.routeCosts);
         session->count = 1;
         session->selected = 0;
         auto & scout = session->units.front();

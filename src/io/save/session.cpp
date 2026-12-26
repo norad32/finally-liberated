@@ -87,7 +87,7 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
     session.armies.front().source = Reader{.p = header.data(), .left = header.size() - reader.left};
     auto & roster = session.armies.front().roster;
     roster.mask = storage::at(header, reg::presence);
-    memcpy(session.report.labels.data(), army.labels.data(), sizeof army.labels);
+    memcpy(session.view.report.labels.data(), army.labels.data(), sizeof army.labels);
     memcpy(roster.leader.front().data(), army.leaders.front().data(), sizeof army.leaders.front());
     memcpy(roster.names.data(), army.names.data(), sizeof army.names);
     memcpy(roster.serial.data(), army.serial.data(), sizeof army.serial);

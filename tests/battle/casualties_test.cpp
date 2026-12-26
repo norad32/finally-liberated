@@ -28,7 +28,7 @@ struct Casualties : test_support::Skirmish
     {
         Unit & squad = add(troops, 0, shooter->position);
         squad.flags = unit_flag::squad | unit_flag::cargo | unit_flag::embarked;
-        squad.rolls = {1, 1, 1, 1, 1};
+        squad.memberDelays = {1, 1, 1, 1, 1};
         squad.transportId = shooter->id;
         squad.passengerOrder = order;
         return squad;
@@ -46,9 +46,9 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][c
 {
     shooter->unitType = &troops;
     shooter->flags = unit_flag::squad;
-    shooter->rolls = {1, 1, 1, 1, 1};
+    shooter->memberDelays = {1, 1, 1, 1, 1};
     withdrawLoss(game.get(), shooter);
-    CHECK(shooter->rolls == std::array<uint8_t, 5>{});
+    CHECK(shooter->memberDelays == std::array<uint8_t, 5>{});
 }
 
 TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersWithTheirTransport", "[battle][casualties]")

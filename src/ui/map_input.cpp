@@ -6,7 +6,7 @@ void map_input::scrollAtEdge(Game & game)
 {
     auto & session = game.session;
 
-    if (!game.keyboard_focus || !session.pointerOnMap)
+    if (!game.keyboard_focus || !session.view.pointerOnMap)
     {
         return;
     }
@@ -32,19 +32,19 @@ void map_input::scrollAtEdge(Game & game)
 
     if ((dx == 0) && (dy == 0))
     {
-        session.edgeTicks = 0;
+        session.view.edgeTicks = 0;
         return;
     }
 
-    if (session.edgeTicks == 1)
+    if (session.view.edgeTicks == 1)
     {
-        session.edgeTicks++;
+        session.view.edgeTicks++;
         return;
     }
 
-    if (session.edgeTicks == 0)
+    if (session.view.edgeTicks == 0)
     {
-        session.edgeTicks++;
+        session.view.edgeTicks++;
     }
 
     const int left = session.left;

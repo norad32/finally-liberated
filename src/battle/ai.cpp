@@ -1,6 +1,7 @@
 #include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/search.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -242,6 +243,7 @@ void rateWeapon(Game * game, Unit * unit, Choices & c, int & range, int & score,
 
 int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int action)
 {
+    UnitRating & rating = session->ratingOf(*unit);
     if (c.move == ai_order::noScore)
     {
         if (unit->movement == 0)
@@ -258,10 +260,10 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
             }
         }
 
-        unit->action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
-        unit->score = c.close > 0 ? c.close : ai_rules::defaultScore;
+        rating.action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
+        rating.score = c.close > 0 ? c.close : ai_rules::defaultScore;
         unit->target = c.close > 0 ? c.contact : -1;
-        return unit->score;
+        return rating.score;
     }
 
     if ((total != 0) && (c.shot != 0))
@@ -270,8 +272,8 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
         c.shot = total;
     }
 
-    unit->score = c.shot;
-    unit->action = action;
+    rating.score = c.shot;
+    rating.action = action;
     unit->target = c.target;
     c.move /= 3;
 
@@ -282,25 +284,25 @@ int chooseMovement(Unit * unit, Session * session, Choices & c, int & total, int
 
     if (c.move > total)
     {
-        unit->score = total = c.move;
-        unit->action = ai_order::reposition;
+        rating.score = total = c.move;
+        rating.action = ai_order::reposition;
         unit->target = c.approach;
     }
 
     if (c.close > total)
     {
-        unit->score = c.close;
-        unit->action = ai_order::closeCombatOrder;
+        rating.score = c.close;
+        rating.action = ai_order::closeCombatOrder;
         unit->target = c.contact;
     }
 
-    return unit->score;
+    return rating.score;
 }
 
 int rateUnit(Game * game, Unit * unit)
 {
     Session * session = &game->session;
-    unit->score = unit->action = 0;
+    session->ratingOf(*unit) = {};
     unit->target = -1;
 
     if (((unit->flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit->movement == 0) && (unit->uses == 0)))
@@ -526,18 +528,12 @@ void scoreSurroundings(const Session * session, Position position, const Unit * 
 
 /* The pruning thresholds precede the progress bonus. Adjacent allies consume one of the
    same three slots as the spacing bonus. */
-int scoreTile(const Session * session,
-              Battle * battle,
-              const Unit * unit,
-              Position position,
-              int radius,
-              int minimum,
-              int threshold)
+int scoreTile(Session * session, const Unit * unit, Position position, int radius, int minimum, int threshold)
 {
     const Map * map = &session->map;
     const int idx = cellIndex(*map, position.x, position.y);
-    int score =
-        -ai_rules::defaultScore * abs(binary::masked(battle->influence.at(idx), ai_rules::influenceMask) - battle->pressure);
+    int score = -ai_rules::defaultScore *
+                abs(binary::masked(session->search.influence.at(idx), ai_rules::influenceMask) - session->search.pressure);
     /* The incumbent score selects the search mode. Two friendly objectives can drive pressure
        to -100, so a movement scan can hit the deployment sentinel on the next candidate. */
     const bool deployment = threshold == -1000;
@@ -573,7 +569,7 @@ int scoreTile(const Session * session,
         return -ai_rules::rejectedScore;
     }
 
-    const int area = tileSight(map, position.x, position.y, radius, minimum, battle->influence.data());
+    const int area = tileSight(map, position.x, position.y, radius, minimum, session->search.influence.data());
 
     if (area != 0)
     {
@@ -581,10 +577,10 @@ int scoreTile(const Session * session,
 
         for (int i = 0; i < map->width * map->height; i++)
         {
-            visible += battle->influence.at(i) >> ai_rules::visibilityShift;
+            visible += session->search.influence.at(i) >> ai_rules::visibilityShift;
         }
 
-        score += (board::percent * visible / area) + visibleThreat(session, unit->side, battle->influence.data());
+        score += (board::percent * visible / area) + visibleThreat(session, unit->side, session->search.influence.data());
     }
 
     return score;
@@ -593,11 +589,10 @@ int scoreTile(const Session * session,
 void rankMove(Game * game, Unit * unit)
 {
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
 
     if (unit->target >= 0)
     {
-        targetSight(&session->map, unit, session->units.at(unit->target).position, battle->influence.data());
+        targetSight(&session->map, unit, session->units.at(unit->target).position, session->search.influence.data());
         seekCover(session, unit);
     }
     else
@@ -611,7 +606,7 @@ void rankMove(Game * game, Unit * unit)
     Position best = unit->position;
     const Position goal = unit->route.goal;
     const int remaining = distance(best, goal);
-    int high = scoreTile(session, battle, unit, best, radius, minimum, -ai_rules::initialScore);
+    int high = scoreTile(session, unit, best, radius, minimum, -ai_rules::initialScore);
     findRoute(session, unit, best.x, best.y, true, false);
 
     for (int y = -map_limits::rowBias; y < session->map.height - map_limits::rowBias; y++)
@@ -619,7 +614,7 @@ void rankMove(Game * game, Unit * unit)
         for (int x = 0; x < session->map.width; x++)
         {
             const Position position = {.x = x, .y = y, .facing = 0};
-            const int cost = battle->scores.at(cellIndex(session->map, position.x, position.y));
+            const int cost = session->search.routeCosts.at(cellIndex(session->map, position.x, position.y));
 
             if ((cost <= 1) || (cost > unit->movement + 1))
             {
@@ -627,7 +622,7 @@ void rankMove(Game * game, Unit * unit)
             }
 
             serviceEvents(game);
-            int score = scoreTile(session, battle, unit, position, radius, minimum, high);
+            int score = scoreTile(session, unit, position, radius, minimum, high);
 
             if (remaining != 0)
             {
@@ -706,7 +701,7 @@ void rateDetachment(Game * game, Session * session, int detachment, Unit *& best
 
         total += rateUnit(game, left);
 
-        if (left->score > ((best != nullptr) ? best->score : 0))
+        if (session->ratingOf(*left).score > ((best != nullptr) ? session->ratingOf(*best).score : 0))
         {
             best = left;
         }
@@ -744,7 +739,9 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
         recall(session);
     }
 
-    if ((best->action == ai_order::reposition) && (best == battle->sortie))
+    const int action = session->ratingOf(*best).action;
+
+    if ((action == ai_order::reposition) && (best == battle->sortie))
     {
         if (best->target < 0)
         {
@@ -752,7 +749,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
             return;
         }
 
-        targetSight(&session->map, best, session->units.at(best->target).position, battle->influence.data());
+        targetSight(&session->map, best, session->units.at(best->target).position, session->search.influence.data());
         seekCover(session, best);
         const Position goal = best->route.goal;
 
@@ -761,17 +758,17 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
             recall(session);
         }
     }
-    else if (best->action == ai_order::reposition)
+    else if (action == ai_order::reposition)
     {
         rankMove(game, best);
     }
-    else if ((best->action == ai_order::closeCombatOrder) && (best->target >= 0))
+    else if ((action == ai_order::closeCombatOrder) && (best->target >= 0))
     {
         chargeTarget(game, best, &session->units.at(best->target));
     }
-    else if ((best->action >= ai_order::fireOrder) && (best->action < ai_order::fireOrder + 4) && (best->target >= 0))
+    else if ((action >= ai_order::fireOrder) && (action < ai_order::fireOrder + 4) && (best->target >= 0))
     {
-        battle->bank = best->action - ai_order::fireOrder;
+        battle->bank = action - ai_order::fireOrder;
 
         if (!fireBank(game, best, &session->units.at(best->target), battle->bank, false))
         {
@@ -835,8 +832,8 @@ void aiOrder(Game * game)
         battle->sortie = nullptr;
     }
 
-    enemySight(session, session->turn, battle->influence.data());
-    battle->pressure = fieldPressure(session, session->turn, battle->influence.data());
+    enemySight(session, session->turn, session->search.influence.data());
+    session->search.pressure = fieldPressure(session, session->turn, session->search.influence.data());
     const bool shared = game->shared_turn != 0;
     const bool committed = shared && (session->action_mode == 1);
     const int detachment = committed ? session->units.at(session->selected).detachment : chooseDetachment(*session, shared);

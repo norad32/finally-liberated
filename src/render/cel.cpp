@@ -87,13 +87,13 @@ bool decodeFrame(File file, int index, int dir, Sprite * image)
 
 void freePages(Session * session)
 {
-    session->sheets.clear();
-    session->pages.clear();
+    session->view.sheets.clear();
+    session->view.pages.clear();
 }
 
 bool spritePage(Game * game, int number, File * out)
 {
-    for (const auto & page : game->session.pages)
+    for (const auto & page : game->session.view.pages)
     {
         if (page.number != number)
         {
@@ -114,7 +114,7 @@ bool spritePage(Game * game, int number, File * out)
         return false;
     }
 
-    auto * p = sprite_art::prepend(game->session.pages);
+    auto * p = sprite_art::prepend(game->session.view.pages);
 
     if (p == nullptr)
     {

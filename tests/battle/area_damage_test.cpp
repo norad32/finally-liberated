@@ -51,16 +51,16 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalPulseIsNea
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
-    target->rolls = {1, 1, 1, 1, 1};
+    target->memberDelays = {1, 1, 1, 1, 1};
     land({.state = finalPulse});
-    CHECK(target->rolls == std::array<uint8_t, 5>{});
+    CHECK(target->memberDelays == std::array<uint8_t, 5>{});
 }
 
 TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareSquad_If_ItKeepsItsFeet", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
-    target->rolls = {1, 1, 1, 1, 1};
+    target->memberDelays = {1, 1, 1, 1, 1};
     land({.state = 1, .impactRoll = 2});
     CHECK_FALSE(destroyed());
 }

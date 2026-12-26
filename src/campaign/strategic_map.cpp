@@ -108,7 +108,7 @@ void storeForce(Session * session, int actions)
     force->roster = session->armies.front().roster;
     force->companies = session->armies.front().companies;
     memcpy(force->name.data(), session->regiment.data(), sizeof force->name);
-    memcpy(force->labels.data(), session->report.labels.data(), sizeof force->labels);
+    memcpy(force->labels.data(), session->view.report.labels.data(), sizeof force->labels);
     const Army & army = session->armies.front();
     force->cards = army.cards;
     force->company = army.company;
@@ -144,7 +144,7 @@ void finishForce(Session * session)
 
     for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
     {
-        army->experience.at(i) = session->report.rank.at(i);
+        army->experience.at(i) = session->view.report.rank.at(i);
 
         if (session->owner != 0)
         {
@@ -196,7 +196,7 @@ void selectForce(Session * session, int index)
     }
 
     memcpy(session->regiment.data(), force->name.data(), sizeof force->name);
-    memcpy(session->report.labels.data(), force->labels.data(), sizeof force->labels);
+    memcpy(session->view.report.labels.data(), force->labels.data(), sizeof force->labels);
     Army & army = session->armies.front();
     army.cards = force->cards;
     army.company = force->company;
@@ -436,7 +436,7 @@ bool settleRegion(Game * game)
         Reader source = home->garrison;
 
         if ((storage::at(source.remaining(), regiment_field::actions) >= 2) || (session->awarded_army.p != nullptr) ||
-            !readRegiment(&source, &session->report.reward, &game->catalog) || (source.left != 0U))
+            !readRegiment(&source, &session->view.report.reward, &game->catalog) || (source.left != 0U))
         {
             return false;
         }
@@ -504,7 +504,7 @@ bool assembleReinforcements(Game * game, Session * session)
         memcpy(army->leader.at(i).data(),
                std::span{leaders.p, leaders.left}.subspan(record_size::companyLeaderBytes * 4 * i).data(),
                map_limits::leaderBytes);
-        auto & label = session->report.labels.at(i);
+        auto & label = session->view.report.labels.at(i);
         label.front().front() = static_cast<char>('1' + i);
         label.front().at(1) = 0;
         ok = message(names, strategic_map_rules::leaderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
@@ -814,7 +814,7 @@ bool openStrategicMap(Game * game, bool reinforce)
         return false;
     }
 
-    if ((session->small_font.bytes == nullptr) && !readAsset(game->root, "char77.fnt", &session->small_font))
+    if ((session->view.small_font.bytes == nullptr) && !readAsset(game->root, "char77.fnt", &session->view.small_font))
     {
         return false;
     }
@@ -955,13 +955,13 @@ bool reserveAttack(Game * game)
     const size_t title = strlen(label.data());
     const size_t suffix = strlen(&format.at(2));
 
-    if (title + suffix >= sizeof session->caption)
+    if (title + suffix >= sizeof session->view.caption)
     {
         return false;
     }
 
-    memcpy(session->caption.data(), label.data(), title);
-    memcpy(&session->caption.at(title), &format.at(2), suffix + 1);
+    memcpy(session->view.caption.data(), label.data(), title);
+    memcpy(&session->view.caption.at(title), &format.at(2), suffix + 1);
 
     if (!campaign_view::prepareNotice(game))
     {
@@ -1272,8 +1272,8 @@ void confirmOrders(Game * game, int region)
 
     if (!message(resource(strategicMap->strings.asFile(), "StratMapStr"),
                  strategic_map_rules::reserveMessage + lists,
-                 session->caption.data(),
-                 sizeof session->caption))
+                 session->view.caption.data(),
+                 sizeof session->view.caption))
     {
         return;
     }
@@ -1542,8 +1542,8 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
         {
             if (!message(resource(strategicMap->strings.asFile(), "StratMapStr"),
                          strategic_map_rules::attackMessage,
-                         session->caption.data(),
-                         sizeof session->caption) ||
+                         session->view.caption.data(),
+                         sizeof session->view.caption) ||
                 !campaign_view::prepareNotice(game))
             {
                 return true;
@@ -1734,19 +1734,19 @@ void map_input::scrollStrategicMap(Session & session, int horizontal, int vertic
 
     if (((horizontal == 0) && (vertical == 0)) || (view.width == canvas::width))
     {
-        session.edgeTicks = 0;
+        session.view.edgeTicks = 0;
         return;
     }
 
-    if (session.edgeTicks > dwellTicks)
+    if (session.view.edgeTicks > dwellTicks)
     {
-        const int speed = 7 + ((session.edgeTicks - dwellTicks) / speedInterval);
+        const int speed = 7 + ((session.view.edgeTicks - dwellTicks) / speedInterval);
         view.x -= horizontal * speed;
         view.y -= vertical * speed;
         boundStrategicMap(&view);
     }
 
-    session.edgeTicks = std::min(session.edgeTicks + 1, maximumTicks);
+    session.view.edgeTicks = std::min(session.view.edgeTicks + 1, maximumTicks);
 }
 
 void handleStrategicMapInput(Game * game, Input input)

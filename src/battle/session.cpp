@@ -63,7 +63,8 @@ bool loadSessionResources(Game * g)
         if (ok)
         {
             const auto commander = session->armies.at(session->owner).commander;
-            ok = snprintf(session->caption.data(), session->caption.size(), "%s%s", commander.data(), &text.at(2)) >= 0;
+            ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) >=
+                 0;
         }
     }
 

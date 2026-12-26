@@ -58,7 +58,7 @@ void startPose(Unit & unit)
 
     for (int i = 0; (i < board::directions) && (poses.at(i).count != 0); i++)
     {
-        unit.recoil_time += 2 * (poses.at(i).duration + unit.rolls.at(4));
+        unit.recoil_time += 2 * (poses.at(i).duration + unit.memberDelays.at(4));
     }
 
     unit.recoil_pending = true;

@@ -52,12 +52,12 @@ struct Impact : test_support::Skirmish
     {
         foe.flags = unit_type_flag::infantry;
         target->flags |= unit_flag::squad;
-        target->rolls = {1, 1, 1, 1, 1};
+        target->memberDelays = {1, 1, 1, 1, 1};
     }
 
     [[nodiscard]] int members() const
     {
-        return static_cast<int>(std::ranges::count_if(target->rolls, [](int n) { return n != 0; }));
+        return static_cast<int>(std::ranges::count_if(target->memberDelays, [](int n) { return n != 0; }));
     }
     [[nodiscard]] bool destroyed() const { return (target->flags & unit_flag::destroyed) != 0U; }
 };
@@ -197,7 +197,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_KillWholeSquadBelow_If_Lifte
     const UnitType infantry{.price = 100, .flags = unit_type_flag::infantry};
     Unit & squad = add(infantry, 0, target->position);
     squad.flags |= unit_flag::squad;
-    squad.rolls = {1, 1, 1, 1, 1};
+    squad.memberDelays = {1, 1, 1, 1, 1};
     land(Missile::None).lift = true;
     battle->shots.front().collision = session->unitIndex(&squad);
     resolve();

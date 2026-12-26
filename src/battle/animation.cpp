@@ -76,7 +76,7 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool cov
             frame = 1;
         }
 
-        delay = duration(frame) + unit->rolls.at(i);
+        delay = duration(frame) + unit->memberDelays.at(i);
     }
     else
     {
@@ -90,7 +90,7 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool cov
             frame = 0;
         }
 
-        delay += duration(frame) + unit->rolls.at(i);
+        delay += duration(frame) + unit->memberDelays.at(i);
     }
 
     unitView.pose_frame.at(i) = frame;
@@ -146,7 +146,7 @@ void tickPose(Unit * unit, UnitView & unitView, int elapsed)
 
     for (int i = infantry ? 0 : 4; i < board::squadMembers; i++)
     {
-        if ((infantry && (unit->rolls.at(i) == 0U)) || (unit->arrived && unit->members.at(i).walking))
+        if ((infantry && !unit->isAlive(i)) || (unit->arrived && unit->members.at(i).walking))
         {
             continue;
         }
@@ -465,7 +465,7 @@ void tickDeployment(Session & session, int elapsed)
 
             if (delay == 0)
             {
-                delay = sequence.front().duration + unit.rolls.at(member);
+                delay = sequence.front().duration + unit.memberDelays.at(member);
                 continue;
             }
 
@@ -480,7 +480,7 @@ void tickDeployment(Session & session, int elapsed)
                     frame = 0;
                 }
 
-                delay += sequence.at(frame).duration + unit.rolls.at(member);
+                delay += sequence.at(frame).duration + unit.memberDelays.at(member);
             }
         }
     }

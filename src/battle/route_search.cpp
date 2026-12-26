@@ -28,7 +28,7 @@ constexpr int priorityLimit = 254;
 
 int chooseStep(const Session * session, const Unit * unit, int x, int y, int preferred, bool project)
 {
-    const auto & scores = session->battle->scores;
+    const auto & scores = session->search.routeCosts;
     const int here = scores.at(cellIndex(session->map, x, y));
 
     if (here <= 1)
@@ -104,7 +104,7 @@ bool rejectCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & sc
 
     if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalize))
     {
-        const int value = session->battle->influence.at(idx);
+        const int value = session->search.influence.at(idx);
         const int pressure = binary::masked(value, 127U);
         total += pressure > search_rules::highPressure
                      ? ((pressure - search_rules::highPressureBias) / search_rules::highPressureStep) + 4
@@ -122,7 +122,7 @@ bool rejectCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & sc
 bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int total, int cost, int & fallback)
 {
     const Map * map = &session->map;
-    const int value = session->battle->influence.at(idx);
+    const int value = session->search.influence.at(idx);
 
     if (binary::masked(value, board::visibleTile) != 0)
     {
@@ -152,8 +152,8 @@ bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int tot
 bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool field, Occupancy mode, int & fallback)
 {
     Map * map = &session->map;
-    auto & scores = session->battle->scores;
-    RouteHeap * heap = &session->battle->heap;
+    auto & scores = session->search.routeCosts;
+    RouteHeap * heap = &session->search.heap;
     const Position position = unit->position;
     const int x = node.x;
     const int y = binary::signExtend(node.y);
@@ -230,9 +230,9 @@ int routes::search(Session * session, Unit * unit, int tx, int ty, bool field, O
         return 0;
     }
 
-    auto & scores = session->battle->scores;
+    auto & scores = session->search.routeCosts;
     memset(scores.data(), UINT8_MAX, static_cast<size_t>(map->width) * map->height);
-    RouteHeap * heap = &session->battle->heap;
+    RouteHeap * heap = &session->search.heap;
     heap->count = 0;
     const int start = cellIndex(*map, position.x, position.y);
     const int h = field ? 0 : staggeredDistance(position.x, position.y, tx, ty);
@@ -327,7 +327,7 @@ bool withinMovement(Session * session, int x, int y)
         routes::search(session, unit, unit->position.x, unit->position.y, true, Occupancy::Live);
     }
 
-    return session->battle->scores.at(cellIndex(session->map, x, y)) <= unit->movement + 1;
+    return session->search.routeCosts.at(cellIndex(session->map, x, y)) <= unit->movement + 1;
 }
 
 int findRoute(Session * session, Unit * unit, int x, int y, bool field, bool project)

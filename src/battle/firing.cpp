@@ -156,10 +156,10 @@ void recoil(Unit * unit, UnitView & unitView, int bank)
     {
         for (int i = 0; i < board::squadMembers; i++)
         {
-            unitView.pose_delay.at(i) = -unit->recoil_time - (length * unit->rolls.at(i));
+            unitView.pose_delay.at(i) = -unit->recoil_time - (length * unit->memberDelays.at(i));
         }
 
-        unit->recoil_time += length * unit->rolls.at(4);
+        unit->recoil_time += length * unit->memberDelays.at(4);
     }
 }
 

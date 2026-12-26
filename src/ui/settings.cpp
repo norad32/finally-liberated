@@ -260,7 +260,7 @@ void drawSettings(Game * game)
 
         if (c->type == option_kind::sliderControl)
         {
-            const Image * bar = &game->session.scroll;
+            const Image * bar = &game->session.view.scroll;
             bevel(surface, rect, 1, focus);
             fill(surface, rect, c->paper);
             blit(surface, bar, static_cast<int>(focus), rect.x, rect.y, false);

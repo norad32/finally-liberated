@@ -355,7 +355,7 @@ void freeGame(Game * game)
 
 bool loadWallpaper(Game & game, bool ork)
 {
-    auto & image = game.session.wallpapers.at(static_cast<size_t>(ork));
+    auto & image = game.session.view.wallpapers.at(static_cast<size_t>(ork));
     return (image.pixels != nullptr) || imageLoad(game.root, ork ? "tga/or1.tga" : "tga/im1.tga", &image, true);
 }
 
@@ -364,7 +364,7 @@ const Bitmap & wallpaper(const Session & session)
     // Four armies leave no valid owner after the battle.
     const auto owner = static_cast<size_t>(session.owner);
     const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).faction == faction_id::ork);
-    return session.wallpapers.at(static_cast<size_t>(ork));
+    return session.view.wallpapers.at(static_cast<size_t>(ork));
 }
 
 void framePanel(Game * game, Rect rect, const Image * wall)
@@ -373,7 +373,7 @@ void framePanel(Game * game, Rect rect, const Image * wall)
     const int right = rect.x + rect.w;
     const int bottom = rect.y + rect.h;
     Session * session = &game->session;
-    const bool ork = (wall == &game->ork_panel) || (wall == &session->wallpapers.at(1));
+    const bool ork = (wall == &game->ork_panel) || (wall == &session->view.wallpapers.at(1));
     const Image * corner = ork ? &game->ork_corner : &game->corner;
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
@@ -522,12 +522,12 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
 
     if (game->screen == Screen::Leave)
     {
-        drawPrompt(game, game->session.leave.data());
+        drawPrompt(game, game->session.view.leave.data());
     }
 
     if (game->screen == Screen::ZoneLimit)
     {
-        drawPrompt(game, game->session.zone_warning.data());
+        drawPrompt(game, game->session.view.zone_warning.data());
     }
 
     if (game->screen == Screen::EndTurn)
@@ -544,7 +544,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
 
     if (game->screen == Screen::Vanquished)
     {
-        drawPrompt(game, game->session.caption.data());
+        drawPrompt(game, game->session.view.caption.data());
     }
 
     if (game->screen == Screen::Disabled)
@@ -573,7 +573,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         };
         const int index = game->session.pointer;
         blit(surface,
-             &game->session.pointers,
+             &game->session.view.pointers,
              index,
              game->x - hotspots.at(index).front(),
              game->y - hotspots.at(index).at(1),
@@ -799,7 +799,7 @@ void activate(Game * game, int command)
             unit->shields_down = unit->capacity;
         }
 
-        message(resource(game->session.messages.asFile(), "MouseMess"),
+        message(resource(game->session.view.messages.asFile(), "MouseMess"),
                 menu_layout::tutorialMessage,
                 game->notice.data(),
                 sizeof game->notice);
@@ -1139,7 +1139,7 @@ void press(Game & game, Rect bar, int index, int count, int page, ScrollHold::Se
     };
     hold.step = stepAt(game, hold);
     hold.delay = abs(hold.step) == 1 ? arrowDelayMs : pageDelayMs;
-    game.session.pointerOnMap = false;
+    game.session.view.pointerOnMap = false;
 
     if (hold.step == 0)
     {
@@ -1230,8 +1230,8 @@ void handleInput(Game * game, Input input)
     {
         scroll_bar::cancel(*game);
         game->keyboard_focus = input.key != 0;
-        game->session.pointerOnMap = false;
-        game->session.edgeTicks = 0;
+        game->session.view.pointerOnMap = false;
+        game->session.view.edgeTicks = 0;
         return;
     }
 
@@ -1248,7 +1248,7 @@ void handleInput(Game * game, Input input)
     if (input.type == EventType::Move)
     {
         game->pointer_moved = true;
-        game->session.pointerOnMap =
+        game->session.view.pointerOnMap =
             (game->screen == Screen::Deploy) || (game->screen == Screen::Battle) || (game->screen == Screen::StrategicMap);
     }
 

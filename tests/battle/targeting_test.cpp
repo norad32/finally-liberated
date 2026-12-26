@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "support/skirmish.hpp"
@@ -60,7 +61,7 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
-    target->rolls = {1, 1, 0, 0, 1};
+    target->memberDelays = {1, 1, 0, 0, 1};
     CHECK(targetValue(game.get(), shooter, target, 0) == 3066);
 }
 

@@ -1,7 +1,6 @@
 #pragma once
 
 struct Catalog;
-struct MatchState;
 struct Reader;
 struct Session;
 
@@ -12,6 +11,6 @@ struct Writer;
 
 void writeCampaignRosters(Writer & writer, const Session & session);
 void writeQuickRosters(Writer & writer, const Session & session);
-[[nodiscard]] bool readQuickRosters(Reader & reader, MatchState & match, const Catalog & catalog);
+[[nodiscard]] bool readQuickRosters(Reader & reader, Session & match, const Catalog & catalog);
 
 } // namespace save_io

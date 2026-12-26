@@ -18,10 +18,10 @@ struct AiTurn : test_support::Skirmish
     {
         session->flags = match_flag::quickBattle;
         session->turn = 1;
-        battle->scores.allocate(size_t{size} * size);
-        battle->influence.allocate(size_t{size} * size);
-        REQUIRE(battle->scores);
-        REQUIRE(battle->influence);
+        session->search.routeCosts.allocate(size_t{size} * size);
+        session->search.influence.allocate(size_t{size} * size);
+        REQUIRE(session->search.routeCosts);
+        REQUIRE(session->search.influence);
         battle->lastUnitIndex = -1;
         session->armies.front().points = session->armies.at(1).points = 100;
         session->armies.at(1).cards.front() = &expensive;

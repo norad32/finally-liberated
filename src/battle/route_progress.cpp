@@ -78,7 +78,7 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
 
             for (int j = 0; j < 4; j++)
             {
-                if ((unit->rolls.at(j) != 0U) && unit->members.at(j).walking)
+                if (unit->isAlive(j) && unit->members.at(j).walking)
                 {
                     r->finishing = true;
                 }
@@ -265,8 +265,7 @@ void snapDestination(Session & session, const Unit * unit, CosmeticRandom random
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            if ((unit->rolls.at(i) == 0U) || (unitView.pose_delay.at(i) <= 0) ||
-                ((i != 4) && (unitView.child_cover != unit->covered)))
+            if (!unit->isAlive(i) || (unitView.pose_delay.at(i) <= 0) || ((i != 4) && (unitView.child_cover != unit->covered)))
             {
                 continue;
             }

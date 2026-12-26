@@ -265,8 +265,8 @@ void closeSetup(Game * game)
         auto & session = game->session;
         if (game->setup.borrowedCache)
         {
-            session.pages = std::move(game->setup.parentPages);
-            session.sheets = std::move(game->setup.parentSheets);
+            session.view.pages = std::move(game->setup.parentPages);
+            session.view.sheets = std::move(game->setup.parentSheets);
         }
 
         freeSetup(&game->setup);
@@ -395,8 +395,8 @@ void codex::openFromMap(Game & game, const UnitType * unit)
     game.setup.parent = game.screen;
     game.setup.borrowedCache = true;
     game.setup.codexUnit = unit;
-    game.setup.parentPages = std::move(game.session.pages);
-    game.setup.parentSheets = std::move(game.session.sheets);
+    game.setup.parentPages = std::move(game.session.view.pages);
+    game.setup.parentSheets = std::move(game.session.view.sheets);
     game.pressed = 0;
     openSetup(&game, Screen::Codex);
 }

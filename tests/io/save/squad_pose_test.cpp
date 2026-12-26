@@ -59,13 +59,13 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteSignedSquadCoordinatesByAxis",
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountLeader_If_AllOtherMembersAreLost", "[io][save][squad]")
 {
-    squad.rolls.back() = 3;
+    squad.memberDelays.back() = 3;
     CHECK(savedPose().substr(30, 2) == "\x01\0"sv);
 }
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_KeepGapsInSurvivingSquadMembers", "[io][save][squad]")
 {
-    squad.rolls = {2, 0, 0, 3, 1};
+    squad.memberDelays = {2, 0, 0, 3, 1};
     CHECK(savedPose().ends_with("\x0f\xf0"sv));
 }
 

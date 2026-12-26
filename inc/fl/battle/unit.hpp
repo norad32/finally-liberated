@@ -151,8 +151,6 @@ struct Unit
     int uses{};
     int snapFireShots{}; // Packed per-bank counters for the manual’s Opportunity Fire.
     int engagements{};
-    int action{};
-    int score{};
     int target{};
     int recoil{};
     int recoil_time{};
@@ -174,7 +172,8 @@ struct Unit
     int transfer_dx{};
     int transfer_dy{};
     bool embarked_pose{};
-    std::array<uint8_t, game_limits::squadMembers> rolls{};
+    // Extra milliseconds per animation step of each squad member. Zero marks a dead one.
+    std::array<uint8_t, game_limits::squadMembers> memberDelays{};
     std::array<Member, game_limits::squadMembers> members{};
     bool arrived{};
     bool reserved{};
@@ -188,4 +187,6 @@ struct Unit
     bool unmarked_turn{};
     bool detached{};
     int recall_frame{};
+
+    [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
 };

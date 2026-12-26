@@ -41,7 +41,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveCover", "[battle
 {
     shooter->flags |= unit_flag::squad;
     shooter->covered = true;
-    shooter->rolls.at(4) = 1;
+    shooter->memberDelays.at(4) = 1;
     shooter->route.next = {.x = 10, .y = 9};
     startWalk(session, shooter, CosmeticRandom{game->rng}, false, 0);
     CHECK_FALSE(shooter->covered);

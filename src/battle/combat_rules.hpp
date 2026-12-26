@@ -24,7 +24,7 @@ inline constexpr int missileRise = 24;
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        n += static_cast<int>(unit->rolls.at(i) != 0);
+        n += static_cast<int>(unit->isAlive(i));
     }
 
     return n;

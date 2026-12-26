@@ -69,9 +69,6 @@ struct Battle
     std::array<CloseCombatScore, 2> duel{};
     std::array<int, 2> combatant{};
     std::array<int, 2> pose_time{};
-    storage::Buffer<uint8_t> scores;
-    storage::Buffer<uint8_t> influence;
-    int pressure{};
     std::array<Projectile, game_limits::projectileSlots> shots{};
     std::array<Projectile, game_limits::projectileSlots> trails{};
     std::array<Pulse, game_limits::maxUnits> pulses{};
@@ -116,6 +113,5 @@ struct Battle
     // The last target the AI rated for a later weapon, as a one-based unit ID. Only saves use it.
     uint32_t laterTarget{};
     bool thinking{};
-    RouteHeap heap{};
     const Unit * approached{};
 };

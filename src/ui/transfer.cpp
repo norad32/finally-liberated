@@ -536,7 +536,7 @@ void removeCompany(Game & game, int slot, bool store)
     army.current_slot.at(slot) = 0;
     auto & force = session.forces.at(session.force_index);
     force.originals.at(slot) = {};
-    force.labels.at(slot) = session.report.labels.at(slot) = {};
+    force.labels.at(slot) = session.view.report.labels.at(slot) = {};
 
     if (!store)
     {
@@ -636,7 +636,7 @@ void assignCompany(Game & game, int slot, int index)
     record.bytes.insert(record.bytes.begin() + 1, static_cast<uint8_t>('1' + slot));
     record.bytes.front() = 1;
     record.header = record.header + 1 - oldLength;
-    session.report.labels.at(slot) = force.labels.at(slot) = source.labels.at(slot);
+    session.view.report.labels.at(slot) = force.labels.at(slot) = source.labels.at(slot);
     record.bytes.resize(record.header + regiment_field::companyBytes);
     force.originals.at(slot) = std::move(record);
     records.erase(records.begin() + index);

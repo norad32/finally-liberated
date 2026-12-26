@@ -148,7 +148,7 @@ namespace
 
 bool turnMessages(const Game * game, BattleView & view)
 {
-    const Reader table = resource(game->session.messages.asFile(), "MouseMess");
+    const Reader table = resource(game->session.view.messages.asFile(), "MouseMess");
     std::array<char, game_limits::messageBytes> text{};
 
     if (!message(table, tactical_layout::titleMessage, text.data(), sizeof text) ||
@@ -266,7 +266,7 @@ bool controls(const Game * game)
 {
     const Session * session = &game->session;
     BattleView & view = *session->battleView;
-    Reader reader = resource(session->messages.asFile(), "Main");
+    Reader reader = resource(session->view.messages.asFile(), "Main");
     const bool ork =
         ((session->flags & match_flag::quickBattle) != 0) &&
         std::ranges::any_of(session->armies, [](const Army & army) { return army.human && (army.faction == faction_id::ork); });
@@ -329,6 +329,8 @@ void endBattle(Game * game)
     }
 
     game->session.battle.reset();
+    game->session.search.routeCosts = {};
+    game->session.search.influence = {};
     game->session.battleView = std::make_unique<BattleView>();
 }
 
@@ -737,7 +739,7 @@ void hint(Game * game)
     session->battleView->rejectedOrderHint = false;
     session->pointer = 0;
     game->notice.front() = 0;
-    const Reader text = resource(session->messages.asFile(), "MouseMess");
+    const Reader text = resource(session->view.messages.asFile(), "MouseMess");
 
     if (panelHover(game))
     {
@@ -852,11 +854,11 @@ bool prepareBattle(Game * game)
         }
     }
 
-    battle->scores.allocate(static_cast<size_t>(session->map.width) * session->map.height);
-    battle->influence = createSight(session->map.width, session->map.height);
+    session->search.routeCosts.allocate(static_cast<size_t>(session->map.width) * session->map.height);
+    session->search.influence = createSight(session->map.width, session->map.height);
 
-    if (!battle->scores || !battle->influence || !turnMessages(game, *session->battleView) || !controls(game) ||
-        !loadWalk(game))
+    if (!session->search.routeCosts || !session->search.influence || !turnMessages(game, *session->battleView) ||
+        !controls(game) || !loadWalk(game))
     {
         endBattle(game);
         return false;
@@ -1015,8 +1017,8 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 void enterBattle(Game * game)
 {
     Session * session = &game->session;
-    session->edgeTicks = 0;
-    session->pointerOnMap = false;
+    session->view.edgeTicks = 0;
+    session->view.pointerOnMap = false;
     Battle * b = session->battle.get();
     BattleView & view = *session->battleView;
     session->deploy_timer.cancel();
@@ -1166,10 +1168,10 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
 
         text::write(text, "%d", score);
         paintText(out,
-                  session->small_font.asFile(),
+                  session->view.small_font.asFile(),
                   text.data(),
                   tactical_layout::scoreX + (i % 2 * tactical_layout::scorePitch) -
-                      textWidth(session->small_font.asFile(), text.data()),
+                      textWidth(session->view.small_font.asFile(), text.data()),
                   tactical_layout::scoreY + (i / 2 * tactical_layout::scoreRow),
                   palette::armies.at(i));
     }
@@ -1187,12 +1189,16 @@ bool drawTurnStatus(Game * game,
                     std::array<char, tactical_layout::captionBytes> & text,
                     bool dismissed)
 {
-    const Reader table = resource(session->messages.asFile(), "MouseMess");
+    const Reader table = resource(session->view.messages.asFile(), "MouseMess");
 
     if (message(table, tactical_layout::ownerMessage, text.data(), sizeof text))
     {
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::titleY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::titleY,
+                  palette::light);
     }
 
     const bool current = (session->turn != session->owner) && (game->screen != Screen::Vanquished);
@@ -1207,7 +1213,7 @@ bool drawTurnStatus(Game * game,
     if (message(table, tactical_layout::scoreMessage, text.data(), sizeof text))
     {
         paintText(out,
-                  session->small_font.asFile(),
+                  session->view.small_font.asFile(),
                   text.data(),
                   tactical_layout::textX,
                   tactical_layout::scoreTitleY,
@@ -1317,7 +1323,7 @@ void drawStatus(Game * game)
     {
         const int id = session->battle->pending == field_action::turnEffects ? 0x275a : 0x275b;
 
-        if (!message(resource(session->messages.asFile(), "MouseMess"), id, text.data(), sizeof text))
+        if (!message(resource(session->view.messages.asFile(), "MouseMess"), id, text.data(), sizeof text))
         {
             return;
         }
@@ -1425,9 +1431,11 @@ void drawMovementStatus(Session * session,
     const int slot = session->armies.at(unit->side).slots.at(unit->detachment);
     text::write(
         text, "%c%d %s", 'A' + session->armies.at(unit->side).company.at(unit->detachment), slot, unitType->name.data());
-    paintText(out, session->small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::titleY, palette::white);
+    paintText(
+        out, session->view.small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::titleY, palette::white);
     formatAllowance(text, *unitType, movement, uses);
-    paintText(out, session->small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::nameY, palette::white);
+    paintText(
+        out, session->view.small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::nameY, palette::white);
     const std::array<int, 4> slots = {{0, unitType->split, unitType->mount.front(), unitType->mount.back()}};
     int bank = 0;
 
@@ -1458,7 +1466,7 @@ void drawMovementStatus(Session * session,
         const int quantity = ((unit->flags & unit_flag::titan) != 0U) ? unit->quantity.at(i) : unitType->first.at(i);
         text::write(text, "%d %s", quantity, weapon->name.data());
         paintText(out,
-                  session->small_font.asFile(),
+                  session->view.small_font.asFile(),
                   text.data(),
                   tactical_layout::textX,
                   tactical_layout::detailY + (i * tactical_layout::linePitch),
@@ -1476,16 +1484,20 @@ void drawDefenseStatus(bool dismissed,
     if ((unit->flags & unit_flag::shielded) != 0U)
     {
         text::write(text, "%d/%d hits/Move ", unitType->limit - unit->damage, unitType->limit);
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::statusY, palette::light);
-        int x = tactical_layout::textX + textWidth(session->small_font.asFile(), text.data());
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::statusY,
+                  palette::light);
+        int x = tactical_layout::textX + textWidth(session->view.small_font.asFile(), text.data());
 
         for (int i = 0; i < 2; i++)
         {
             const bool disabled = (unit->disabled_slots & (0x8000U >> static_cast<unsigned>(i))) != 0U;
             const char * status = disabled ? "XX" : "OK";
             paintText(out,
-                      session->small_font.asFile(),
+                      session->view.small_font.asFile(),
                       status,
                       x,
                       tactical_layout::statusY,
@@ -1493,9 +1505,9 @@ void drawDefenseStatus(bool dismissed,
 
             if (i == 0)
             {
-                x += textWidth(session->small_font.asFile(), status);
-                paintText(out, session->small_font.asFile(), "/Sys ", x, tactical_layout::statusY, palette::light);
-                x += textWidth(session->small_font.asFile(), "/Sys ");
+                x += textWidth(session->view.small_font.asFile(), status);
+                paintText(out, session->view.small_font.asFile(), "/Sys ", x, tactical_layout::statusY, palette::light);
+                x += textWidth(session->view.small_font.asFile(), "/Sys ");
             }
         }
     }
@@ -1505,19 +1517,27 @@ void drawDefenseStatus(bool dismissed,
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            count += static_cast<int>(!(unit->rolls.at(i) == 0U));
+            count += static_cast<int>(unit->isAlive(i));
         }
 
         text::write(text, "%d/5 team members", count);
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::statusY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::statusY,
+                  palette::light);
     }
     else if ((unit->flags & unit_flag::aircraft) != 0U)
     {
         const int height = (unit->flight_delta != 0) ? unit->flight_start : unit->altitude;
         text::write(text, "Height %d", height / board::elevationStep);
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::statusY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::statusY,
+                  palette::light);
     }
 
     const int losses =
@@ -1537,14 +1557,22 @@ void drawDefenseStatus(bool dismissed,
             text::write(text, "%d/%d Shields", up, unit->capacity);
         }
 
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::orderY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::orderY,
+                  palette::light);
     }
     else if (losses != 0)
     {
         text::write(text, "%d%% Suppression", losses);
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::orderY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::orderY,
+                  palette::light);
     }
 }
 
@@ -1589,8 +1617,12 @@ void drawUnitStatus(Game * game, bool dismissed)
     if (view.displayedPassengerCount != 0)
     {
         text::write(text, "Transporting %d Unit(s).", view.displayedPassengerCount);
-        paintText(
-            out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::footerY, palette::light);
+        paintText(out,
+                  session->view.small_font.asFile(),
+                  text.data(),
+                  tactical_layout::textX,
+                  tactical_layout::footerY,
+                  palette::light);
     }
 }
 
@@ -1876,8 +1908,10 @@ void orderError(Game * game, int messageId)
 
     if (messageId != 0)
     {
-        if (!message(
-                resource(session->messages.asFile(), "MouseMess"), messageId, view.order_error.data(), sizeof view.order_error))
+        if (!message(resource(session->view.messages.asFile(), "MouseMess"),
+                     messageId,
+                     view.order_error.data(),
+                     sizeof view.order_error))
         {
             return;
         }
@@ -2273,7 +2307,7 @@ bool handleBattleExit(Game * game, Input input, Session * session, const Battle 
     {
         game->pressed = game->focus = 0;
 
-        if (layoutPrompt(game, session->leave.data()))
+        if (layoutPrompt(game, session->view.leave.data()))
         {
             game->screen = Screen::Leave;
         }

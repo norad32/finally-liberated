@@ -439,9 +439,9 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
     if (image.unitType != unitType)
     {
         // Keep the first hotseat player's deployment pages alive while browsing the second army.
-        roster.previewPages.swap(game->session.pages);
+        roster.previewPages.swap(game->session.view.pages);
         art::loadPreview(game, image, unitType);
-        roster.previewPages.swap(game->session.pages);
+        roster.previewPages.swap(game->session.view.pages);
         image.started = tick;
     }
 
@@ -919,8 +919,8 @@ void openCard(Game * game, const DetachmentCard * card)
     game->setup.update.cancel();
     *roster->parent = std::move(game->setup);
     game->setup = Setup{};
-    roster->pages = std::move(game->session.pages);
-    roster->sheets = std::move(game->session.sheets);
+    roster->pages = std::move(game->session.view.pages);
+    roster->sheets = std::move(game->session.view.sheets);
     roster->codex_unit = (card == nullptr) || (card->key / roster_layout::classStride % roster_layout::decimalBase == 2)
                              ? nullptr
                              : card->unitTypes.front();
@@ -952,8 +952,8 @@ bool closeRosterCodex(Game * game)
     Roster * roster = &game->quick->roster;
     freePages(&game->session);
     freeSetup(&game->setup);
-    game->session.pages = std::move(roster->pages);
-    game->session.sheets = std::move(roster->sheets);
+    game->session.view.pages = std::move(roster->pages);
+    game->session.view.sheets = std::move(roster->sheets);
     game->setup = std::move(*roster->parent);
     roster->parent.reset();
     roster->repaint_list = true;

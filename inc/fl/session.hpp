@@ -5,6 +5,7 @@
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
@@ -13,18 +14,14 @@
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/render/sprites.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/button.hpp"
-#include "fl/ui/controls.hpp"
+#include "fl/ui/match_view.hpp"
 #include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <list>
 #include <memory>
 #include <vector>
 
@@ -35,12 +32,10 @@ namespace game_limits
 
 inline constexpr size_t campaignPathBytes = 260;
 inline constexpr size_t departureSlots = 16;
-inline constexpr size_t deploymentControls = 18;
 inline constexpr size_t detachmentBytes = regiment_field::detachmentBytes;
 inline constexpr size_t forceSlots = 16;
 inline constexpr size_t reserveEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
-inline constexpr size_t warningBytes = 256;
 
 } // namespace game_limits
 
@@ -75,10 +70,6 @@ inline constexpr uint32_t defense = 0x40U;
 
 struct MatchState
 {
-    int edgeTicks{};
-    bool pointerOnMap{};
-    bool loadingTransport{};
-    bool placingObjective{};
     int difficulty{};
     int budget{};
     int side{};
@@ -93,6 +84,7 @@ struct MatchState
     Armies armies = imperialVersusOrk();
     int army_count{2};
     std::unique_ptr<Battle> battle;
+    SearchWorkspace search;
     std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
@@ -117,25 +109,6 @@ struct MatchState
     bool resumed_loop{};
     int review{};
     int last_pending{};
-    struct
-    {
-        Button done;
-        Bitmap background;
-        Bitmap banner;
-        std::array<char, game_limits::labelBytes> title{};
-        std::array<std::array<char, game_limits::labelBytes>, game_limits::armySlots> players{};
-        std::array<char, game_limits::labelBytes> reward_title{};
-        std::array<std::array<char, game_limits::labelBytes>, 4> reward_leader{};
-        Regiment reward{};
-        std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels{};
-        std::array<int, 4> rows{};
-        int count{};
-        std::array<int, map_limits::detachmentSlots> lost{};
-        std::array<int, map_limits::detachmentSlots> rank{};
-        int track{};
-        int selected{};
-        int first{};
-    } report;
     int scenario{};
     int enemy_region{};
     std::array<char, record_size::mapPathBytes> quick_map{};
@@ -148,11 +121,7 @@ struct MatchState
     std::array<Unit, game_limits::maxUnits> units;
     std::array<UnitView, game_limits::maxUnits> unitViews;
     Map map;
-    Bitmap announcement;
-    Bitmap setup;
     storage::Buffer<uint8_t> usedNames; // Detachment leaders can't serve in two armies.
-    std::array<Bitmap, 2> wallpapers;   // Imperial and Ork
-    std::array<char, game_limits::messageBytes> caption{};
     int left{};
     int top{};
     int zoom{};
@@ -161,21 +130,7 @@ struct MatchState
     int direction{};
     int formation_width{};
     bool moveInFormation{};
-    int deploymentFocus{}; // Button command, focus on the unit list, or zero for the map.
-    int first_row{};
-    int compass_front{};
-    std::array<Button, game_limits::deploymentControls> controls;
-    Asset small_font;
-    Asset messages;
-    Bitmap scroll;
-    Bitmap pointers;
     int pointer{};
-    std::list<Page> pages;
-    storage::Buffer<SpritePixel> overlay;
-    std::array<bool, game_limits::fieldHeight> active_rows{};
-    storage::Buffer<uint16_t> color;
-    storage::Buffer<uint8_t> depth;
-    std::list<DeploymentArt> sheets;
     struct Departure
     {
         Position at;
@@ -184,8 +139,6 @@ struct MatchState
     };
     std::array<Departure, game_limits::departureSlots> departures{};
     int departures_count{};
-    std::array<char, game_limits::messageBytes> leave{};
-    std::array<char, game_limits::warningBytes> zone_warning{};
 
     // The compact tactical order uses signed indices with -1 for no unit.
     // Callers pass a member of this session's fixed unit array.
@@ -195,6 +148,7 @@ struct MatchState
         return static_cast<int>(unit - units.data());
     }
 
+    [[nodiscard]] UnitRating & ratingOf(const Unit & unit) { return search.ratings.at(unitIndex(&unit)); }
     [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(&unit)); }
     [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(&unit)); }
 };
@@ -207,6 +161,7 @@ struct Session : MatchState
     int region_count{};
     std::array<Region, map_limits::regionCount> regions{};
     std::array<char, record_size::titleBytes> regiment{};
+    MatchView view;
 
     void reset(bool retainRegions) noexcept
     {
@@ -214,6 +169,8 @@ struct Session : MatchState
         auto * match = static_cast<MatchState *>(this);
         std::destroy_at(match);
         std::construct_at(match);
+        std::destroy_at(&view);
+        std::construct_at(&view);
 
         if (!retainRegions)
         {

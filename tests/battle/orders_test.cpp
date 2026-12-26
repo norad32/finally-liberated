@@ -17,8 +17,8 @@ struct Orders : test_support::Skirmish
 {
     Orders()
     {
-        battle->scores.allocate(size_t{size} * size);
-        REQUIRE(battle->scores);
+        session->search.routeCosts.allocate(size_t{size} * size);
+        REQUIRE(session->search.routeCosts);
         type.flags = unit_type_flag::launcher;
         type.speed = 4;
         shooter->movement = 8;
@@ -143,8 +143,8 @@ struct WatchedMove : Orders
 {
     WatchedMove()
     {
-        battle->influence.allocate(size_t{size} * size);
-        REQUIRE(battle->influence);
+        session->search.influence.allocate(size_t{size} * size);
+        REQUIRE(session->search.influence);
         session->zoom = 2;
         game->options.watch_ai = 1;
         session->turn = 0;

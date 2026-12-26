@@ -90,7 +90,7 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
     writeRosterCompanies(writer, session, source, present);
 }
 
-bool readHuman(Reader & reader, MatchState & match, const Catalog & catalog, int side)
+bool readHuman(Reader & reader, Session & match, const Catalog & catalog, int side)
 {
     const auto header = reader.remaining();
     Regiment army{};
@@ -117,7 +117,7 @@ bool readHuman(Reader & reader, MatchState & match, const Catalog & catalog, int
 
     if (side == match.owner)
     {
-        match.report.labels = army.labels;
+        match.view.report.labels = army.labels;
     }
 
     // Only the name prefix of each leader is restored into the editable roster.
@@ -164,7 +164,7 @@ void writeQuickRosters(Writer & writer, const Session & session)
     }
 }
 
-bool readQuickRosters(Reader & reader, MatchState & match, const Catalog & catalog)
+bool readQuickRosters(Reader & reader, Session & match, const Catalog & catalog)
 {
     bool anyHuman = false;
 

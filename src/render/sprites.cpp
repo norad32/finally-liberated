@@ -96,7 +96,7 @@ const SpritePixel * pickUnit(const Session * session, int x, int y)
             continue;
         }
 
-        const SpritePixel * pixel = &session->overlay.at((y * canvas::width) + col);
+        const SpritePixel * pixel = &session->view.overlay.at((y * canvas::width) + col);
 
         if (pixel->pick_depth == 0U)
         {
@@ -262,7 +262,7 @@ void paintBuildingPixel(Game * game, int x, int y, int value, int mode, uint16_t
         return;
     }
 
-    uint16_t * dst = &game->session.color.at((y * canvas::width) + x);
+    uint16_t * dst = &game->session.view.color.at((y * canvas::width) + x);
 
     if (binary::masked(v, sprite_art::filterBit) == 0)
     {
@@ -312,7 +312,7 @@ void paintRun(Game * game, const Sprite & sprite, int pickCode, int mode, std::s
         const uint16_t v =
             static_cast<uint16_t>(storage::at(pixels, sizeof(uint16_t) * j) |
                                   (unsigned{storage::at(pixels, (sizeof(uint16_t) * j) + 1)} << binary::byteBits));
-        uint8_t * depth = &game->session.depth.at((py * canvas::width) + px + i);
+        uint8_t * depth = &game->session.view.depth.at((py * canvas::width) + px + i);
 
         if (pickCode == -2)
         {
@@ -322,7 +322,7 @@ void paintRun(Game * game, const Sprite & sprite, int pickCode, int mode, std::s
         {
             /* Pick from projected runs. Buildings occlude the final color, not the unit's hit area. */
             const bool visible = ((*depth) == 0U) || (sprite.depth - dy >= 2 * *depth);
-            SpritePixel * pixel = &game->session.overlay.at((py * canvas::width) + px + i);
+            SpritePixel * pixel = &game->session.view.overlay.at((py * canvas::width) + px + i);
             overlayPixel(pixel, v, sprite.depth - dy, pickCode, visible);
         }
     }
@@ -412,7 +412,7 @@ void paint(Game * game, Sprite sprite, int x, int y, int pickCode, int mode, int
 
         if (pickCode != -2)
         {
-            game->session.active_rows.at(py) = true;
+            game->session.view.active_rows.at(py) = true;
         }
 
         const int offset = sprite.direction < 0 ? sprite.width - dx - n : dx;
@@ -503,7 +503,7 @@ void structureRange(Game * game, int left, int top, int first, int end)
 
 void structures(Game * game, int left, int top)
 {
-    std::fill_n(game->session.depth.data(), canvas::width * viewport::height, 0);
+    std::fill_n(game->session.view.depth.data(), canvas::width * viewport::height, 0);
     structureRange(game, left, top, 0, game->session.map.structures);
 }
 
@@ -919,7 +919,7 @@ void drawBacking(Game * game)
         {
             /* The map control paints at the origin before centering.
                Subsequent terrain paints leave off-viewport color intact. */
-            std::ranges::fill(session->color.view(), 0);
+            std::ranges::fill(session->view.color.view(), 0);
             structures(game, 0, 0);
             structures(game, 0, 0);
         }
@@ -928,7 +928,7 @@ void drawBacking(Game * game)
         {
             std::copy_n(game->surface.pixels.at(y).data(),
                         session->map.viewWidth(),
-                        session->color.view().subspan(static_cast<size_t>(y) * canvas::width).data());
+                        session->view.color.view().subspan(static_cast<size_t>(y) * canvas::width).data());
         }
 
         structures(game, session->left, session->top);
@@ -959,7 +959,7 @@ void drawBattleTerrain(Game * game)
     {
         for (int y = 0; y < viewport::height; y++)
         {
-            std::copy_n(session->color.view().subspan(static_cast<size_t>(y) * canvas::width).data(),
+            std::copy_n(session->view.color.view().subspan(static_cast<size_t>(y) * canvas::width).data(),
                         session->map.viewWidth(),
                         game->surface.pixels.at(y).data());
         }
@@ -1393,7 +1393,7 @@ void selectMemberPose(const Unit * unit,
 
         for (int h = 0; (h < sprite_art::driveFrames) && (poses.at(h).count != 0); h++)
         {
-            cycle += poses.at(h).duration + unit->rolls.at(k);
+            cycle += poses.at(h).duration + unit->memberDelays.at(k);
         }
 
         if ((cycle != 0) && ((k == 4) || (unitView.displayed_time > cycle)))
@@ -1407,7 +1407,7 @@ void selectMemberPose(const Unit * unit,
                     continue;
                 }
 
-                left -= poses.at(h).duration + unit->rolls.at(k);
+                left -= poses.at(h).duration + unit->memberDelays.at(k);
 
                 if (left < 0)
                 {
@@ -1752,7 +1752,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
             continue;
         }
 
-        if ((hidden && (unit->transfer_action == 0)) || unitView.pose_pending || ((n > 1) && (unit->rolls.at(k) == 0U)))
+        if ((hidden && (unit->transfer_action == 0)) || unitView.pose_pending || ((n > 1) && !unit->isAlive(k)))
         {
             continue;
         }
@@ -1932,8 +1932,8 @@ void drawSprites(Game * game)
     Session * session = &game->session;
     const Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
-    std::fill_n(session->overlay.data(), viewport::paddedArea, SpritePixel{});
-    memset(session->active_rows.data(), 0, sizeof session->active_rows);
+    std::fill_n(session->view.overlay.data(), viewport::paddedArea, SpritePixel{});
+    memset(session->view.active_rows.data(), 0, sizeof session->view.active_rows);
     drawBacking(game);
 
     if ((battle != nullptr) && (session->zoom == 4))
@@ -1955,9 +1955,9 @@ void drawSprites(Game * game)
     {
         for (int x = 0; x < session->map.viewWidth(); x++)
         {
-            const SpritePixel * pixel = &session->overlay.at((y * canvas::width) + x);
+            const SpritePixel * pixel = &session->view.overlay.at((y * canvas::width) + x);
             uint16_t * dst = &game->surface.pixels.at(y).at(x);
-            *dst = session->color.at((y * canvas::width) + x);
+            *dst = session->view.color.at((y * canvas::width) + x);
 
             /* After reprojecting, flush merged run spans rather than the full rectangle. The inclusive
                source tail rounds down to zero output width at half scale. */
@@ -1980,7 +1980,7 @@ void drawSprites(Game * game)
                       [session](const CoveredTerrain & pixel)
                       {
                           return (pixel.x >= session->map.viewWidth()) ||
-                                 (session->overlay.at((pixel.y * canvas::width) + pixel.x).pick_depth != 0U);
+                                 (session->view.overlay.at((pixel.y * canvas::width) + pixel.x).pick_depth != 0U);
                       });
 
         // Newer overlapping writes retain the oldest unexposed color.

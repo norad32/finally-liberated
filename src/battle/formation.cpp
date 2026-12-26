@@ -18,8 +18,7 @@ constexpr int flightClearance = 32;
 
 } // namespace formation_rules
 
-/* The lowest roll gets the leader slot. The rolls pick the members' sprites, but the rules also
-   read them: zero means that the member is dead. */
+/* The member with the lowest delay gets the leader slot. */
 void makeSquad(Unit * unit, CosmeticRandom random)
 {
     int lowest = 0;
@@ -27,24 +26,24 @@ void makeSquad(Unit * unit, CosmeticRandom random)
 
     for (int i = 0; i < children; i++)
     {
-        unit->rolls.at(i) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
+        unit->memberDelays.at(i) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
 
-        if (unit->rolls.at(i) < unit->rolls.at(lowest))
+        if (unit->memberDelays.at(i) < unit->memberDelays.at(lowest))
         {
             lowest = i;
         }
     }
 
-    unit->rolls.at(4) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
+    unit->memberDelays.at(4) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
 
-    if (unit->rolls.at(4) <= unit->rolls.at(lowest))
+    if (unit->memberDelays.at(4) <= unit->memberDelays.at(lowest))
     {
         return;
     }
 
-    const uint8_t best = unit->rolls.at(lowest);
-    unit->rolls.at(lowest) = unit->rolls.at(4);
-    unit->rolls.at(4) = best;
+    const uint8_t best = unit->memberDelays.at(lowest);
+    unit->memberDelays.at(lowest) = unit->memberDelays.at(4);
+    unit->memberDelays.at(4) = best;
 }
 
 void ownerVisibility(Session * session, unsigned sides)

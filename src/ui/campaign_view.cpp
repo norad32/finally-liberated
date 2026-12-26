@@ -136,8 +136,13 @@ void drawArticle(Game * game, const StrategicMap * strategicMap, int & x, int & 
 
         if (x < strategic_map_rules::articleRight)
         {
-            x += briefLetter(
-                &game->surface, game->session.small_font.asFile(), ch, x, y, highlight ? palette::light : palette::white, 0);
+            x += briefLetter(&game->surface,
+                             game->session.view.small_font.asFile(),
+                             ch,
+                             x,
+                             y,
+                             highlight ? palette::light : palette::white,
+                             0);
         }
     }
 
@@ -271,19 +276,19 @@ void drawStrategicMapControls(Game * game,
          palette::paper);
     const int ink = (a->actions != 0) ? 0x738e : 0x39c7;
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               force->name.data(),
               strategic_map_rules::companyLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               a->status.at(static_cast<size_t>(a->actions == 0)).data(),
               strategic_map_rules::actionLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               home->label.data(),
               strategic_map_rules::regionLeft,
               strategic_map_rules::statusBaseline,
@@ -331,7 +336,7 @@ void drawStrategicMapControls(Game * game,
     if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapOrders) ||
         (game->screen == Screen::StrategicMapSpent))
     {
-        drawPrompt(game, session->caption.data());
+        drawPrompt(game, session->view.caption.data());
     }
 }
 
@@ -432,7 +437,7 @@ bool loadControls(const char * root, StrategicMap * strategicMap, Reader & dialo
 
 bool prepareNotice(Game * game)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return false;
     }
@@ -443,7 +448,7 @@ bool prepareNotice(Game * game)
 
 void offerOrders(Game * game, StrategicMap * strategicMap, int region)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return;
     }

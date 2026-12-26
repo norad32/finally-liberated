@@ -46,7 +46,7 @@ struct Barrage : test_support::Skirmish
 
         for (int i = 0; i < session->count; i++)
         {
-            session->units.at(i).rolls.fill(1);
+            session->units.at(i).memberDelays.fill(1);
         }
 
         game->root = FL_TEST_DIRECTORY;

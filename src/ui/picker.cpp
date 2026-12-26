@@ -219,7 +219,7 @@ void openPicker(Game * game, bool saving)
 
         for (size_t i = 0; i < viewport::paddedArea; i++)
         {
-            picker->owners.at(i) = game->session.overlay.at(i).owner;
+            picker->owners.at(i) = game->session.view.overlay.at(i).owner;
         }
 
         game->session.flags |= match_flag::tacticalSave;
@@ -293,7 +293,7 @@ void exposeRow(Game * game,
     {
         const int pos = (y * canvas::width) + x;
         const int before = picker->owners.at(pos);
-        const int after = game->session.overlay.at(pos).owner;
+        const int after = game->session.view.overlay.at(pos).owner;
 
         if (((before == 0) || !picker->changed.at(before - 1)) && ((after == 0) || !picker->changed.at(after - 1)))
         {

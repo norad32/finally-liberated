@@ -190,7 +190,7 @@ void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool secon
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        if (unit->rolls.at(i) == 0U)
+        if (!unit->isAlive(i))
         {
             continue;
         }
@@ -337,7 +337,7 @@ void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, c
     member->frame = index + 1;
     member->x += step->layers.front().dx;
     member->y += step->layers.front().dy;
-    member->delay += step->duration + unit->rolls.at(i);
+    member->delay += step->duration + unit->memberDelays.at(i);
 }
 
 void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool ready)
@@ -375,7 +375,7 @@ bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
        the four children precede it in the linked list. */
     for (int i = 3; (elapsed != 0) && (i >= 0); i--)
     {
-        if (unit->rolls.at(i) == 0U)
+        if (!unit->isAlive(i))
         {
             continue;
         }

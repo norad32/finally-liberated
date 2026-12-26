@@ -113,7 +113,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_DoNothing_If_TransportIsEmpty", "[b
 
 TEST_CASE_METHOD(Boarding, "TransferTick_Should_FinishBoarding", "[battle][transport]")
 {
-    squad->rolls.at(4) = 1;
+    squad->memberDelays.at(4) = 1;
     REQUIRE(board(*squad));
     REQUIRE(squad->transfer_action != 0);
     transferTick(game.get(), squad, 1000);

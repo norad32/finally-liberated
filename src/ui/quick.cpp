@@ -825,7 +825,7 @@ void leaderPreview(Game * game)
 void companyTitle(const Game * game, int slot, char * text, size_t size)
 {
     const Session * session = &game->session;
-    const char * name = session->strategicMap ? session->report.labels.at(slot).at(1).data() : "";
+    const char * name = session->strategicMap ? session->view.report.labels.at(slot).at(1).data() : "";
     text::write({text, size}, "Company %d%s%s", slot + 1, ((*name) != 0) ? "    " : "", name);
 }
 
@@ -851,7 +851,7 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
            top + quick_layout::rankTop,
            palette::white);
     companyTitle(game, i, label.data(), sizeof label);
-    const bool named = game->session.strategicMap && (game->session.report.labels.at(i).at(1).front() != 0);
+    const bool named = game->session.strategicMap && (game->session.view.report.labels.at(i).at(1).front() != 0);
     center(game,
            game->setup.small_font.asFile(),
            label.data(),
@@ -1247,7 +1247,7 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
         session->selected = first;
     }
 
-    session->first_row = session->direction = session->departures_count = session->compass_front = 0;
+    session->view.first_row = session->direction = session->departures_count = session->view.compass_front = 0;
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_ui::lineBytes> text{};
@@ -1256,8 +1256,9 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
         deployForce(session, side, &game->rng, game->shared_turn != 0) &&
         message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
-        ((side != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
-        imageLoad(game->root, session->side == faction_id::ork ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
+        ((side != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true)) &&
+        imageLoad(
+            game->root, session->side == faction_id::ork ? "tga/o_setup.tga" : "tga/setup.tga", &session->view.setup, true) &&
         loadSprites(game);
     game->quick.reset();
     freeSetup(d);
@@ -1272,9 +1273,9 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
 
     const auto commander = session->armies.at(side).commander;
 
-    if (snprintf(session->caption.data(), session->caption.size(), "%s%s", commander.data(), &text.at(2)) < 0)
+    if (snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) < 0)
     {
-        session->caption.front() = '\0';
+        session->view.caption.front() = '\0';
     }
 
     for (int i = first; i < session->count; i++)

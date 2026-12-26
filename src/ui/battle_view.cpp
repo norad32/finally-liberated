@@ -121,8 +121,8 @@ void drawSession(Game * game)
 
     if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
     {
-        blit(out, &session->announcement, 0, 0, 0, false);
-        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->caption.data()) / 2);
+        blit(out, &session->view.announcement, 0, 0, 0, false);
+        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->view.caption.data()) / 2);
         /* Shaded edge pixels overlap, so the clockwise order is visible. */
         static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
         static constexpr std::array<int, 4> dy = {{-1, 0, 1, 0}};
@@ -131,13 +131,13 @@ void drawSession(Game * game)
         {
             paintText(out,
                       game->font.asFile(),
-                      session->caption.data(),
+                      session->view.caption.data(),
                       x + dx.at(i),
                       battle_layout::captionY + dy.at(i),
                       battle_layout::captionShadow);
         }
 
-        paintText(out, game->font.asFile(), session->caption.data(), x, battle_layout::captionY, palette::light);
+        paintText(out, game->font.asFile(), session->view.caption.data(), x, battle_layout::captionY, palette::light);
         blit(out,
              &game->answers.front().art,
              (game->pressed != 0) ? 2 : 1,
@@ -169,8 +169,8 @@ bool loadArtwork(Game * g)
 {
     Session * session = &g->session;
 
-    if (!imageLoad(g->root, "tga/batt_1.tga", &session->announcement, true) ||
-        !imageLoad(g->root, "tga/setup.tga", &session->setup, true))
+    if (!imageLoad(g->root, "tga/batt_1.tga", &session->view.announcement, true) ||
+        !imageLoad(g->root, "tga/setup.tga", &session->view.setup, true))
     {
         return false;
     }
@@ -206,7 +206,7 @@ void enterDeployment(Game * game, Position selected)
 {
     center(&game->session, selected);
     game->pressed = 0;
-    game->session.deploymentFocus = deploymentListFocus;
+    game->session.view.deploymentFocus = deploymentListFocus;
     deploymentInput(game,
                     Input{
                         .type = EventType::Move,
@@ -300,8 +300,8 @@ void announcePlayer(Game * game)
     const char * format = session->battleView->player_format.data();
     const char * round = strstr(format, "%d");
     const auto commander = session->armies.at(session->turn).commander;
-    const int written = snprintf(session->caption.data(),
-                                 session->caption.size(),
+    const int written = snprintf(session->view.caption.data(),
+                                 session->view.caption.size(),
                                  "%s%.*s%d",
                                  commander.data(),
                                  static_cast<int>(round - format - 2),
@@ -310,7 +310,7 @@ void announcePlayer(Game * game)
 
     if (written < 0)
     {
-        session->caption.front() = '\0';
+        session->view.caption.front() = '\0';
     }
 
     game->pressed = 0;
@@ -345,7 +345,7 @@ namespace
 bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes> & text, const char * name)
 {
     Session * session = &game->session;
-    auto & out = session->caption;
+    auto & out = session->view.caption;
     size_t used = 0;
     size_t line = 0;
     size_t space = 0;
@@ -359,7 +359,7 @@ bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes
 
         if ((text.at(i) == '%') && (text.at(i + 1) == 's'))
         {
-            if (used + strlen(name) >= sizeof session->caption)
+            if (used + strlen(name) >= sizeof session->view.caption)
             {
                 return false;
             }
@@ -370,7 +370,7 @@ bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes
         }
         else
         {
-            if (used + 1 >= sizeof session->caption)
+            if (used + 1 >= sizeof session->view.caption)
             {
                 return false;
             }
@@ -393,7 +393,7 @@ bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes
         if ((space > line) &&
             (textWidth(game->font.asFile(), &out.at(line)) > canvas::width * battle_layout::captionPercent / board::percent))
         {
-            if (used + 1 >= sizeof session->caption)
+            if (used + 1 >= sizeof session->view.caption)
             {
                 return false;
             }
@@ -423,7 +423,7 @@ bool announceResult(Game * game, const Army * winner)
     std::array<char, battle_layout::captionBytes> text{};
     std::array<char, battle_layout::winnerBytes> name{};
 
-    if (!message(resource(game->session.messages.asFile(), "MouseMess"),
+    if (!message(resource(game->session.view.messages.asFile(), "MouseMess"),
                  winner == nullptr ? battle_layout::drawMessage : battle_layout::victoryMessage,
                  text.data(),
                  sizeof text))

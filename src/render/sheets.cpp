@@ -996,12 +996,12 @@ bool loadBattleSheets(Game * game, Session * session)
             break;
         }
 
-        const auto found = std::ranges::find(session->sheets, unit->unitType, &DeploymentArt::unitType);
-        DeploymentArt * sheet = found == session->sheets.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(session->view.sheets, unit->unitType, &DeploymentArt::unitType);
+        DeploymentArt * sheet = found == session->view.sheets.end() ? nullptr : &*found;
 
         if (sheet == nullptr)
         {
-            sheet = sprite_art::prepend(session->sheets);
+            sheet = sprite_art::prepend(session->view.sheets);
 
             if (sheet == nullptr)
             {
@@ -1075,22 +1075,22 @@ bool loadSprites(Game * game)
 {
     Session * session = &game->session;
 
-    if (!session->overlay)
+    if (!session->view.overlay)
     {
-        session->overlay.allocate(viewport::paddedArea);
+        session->view.overlay.allocate(viewport::paddedArea);
     }
 
-    if (!session->color)
+    if (!session->view.color)
     {
-        session->color.allocate(viewport::paddedArea);
+        session->view.color.allocate(viewport::paddedArea);
     }
 
-    if (!session->depth)
+    if (!session->view.depth)
     {
-        session->depth.allocate(viewport::paddedArea);
+        session->view.depth.allocate(viewport::paddedArea);
     }
 
-    if (!session->overlay || !session->color || !session->depth)
+    if (!session->view.overlay || !session->view.color || !session->view.depth)
     {
         return false;
     }

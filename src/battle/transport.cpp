@@ -181,7 +181,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
 {
     for (int i = 0; i < board::squadMembers; i++)
     {
-        if (unit->rolls.at(i) == 0U)
+        if (!unit->isAlive(i))
         {
             continue;
         }
@@ -207,7 +207,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
                 member->frame = 0;
             }
 
-            member->delay += steps.at(member->frame++).duration + unit->rolls.at(i);
+            member->delay += steps.at(member->frame++).duration + unit->memberDelays.at(i);
         }
     }
 

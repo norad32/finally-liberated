@@ -48,7 +48,7 @@ void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitVie
 
     for (size_t i = 0; i < memberMasks.size(); i++)
     {
-        if (unit.rolls.at(i) != 0U)
+        if (unit.isAlive(i))
         {
             live++;
             mask |= memberMasks.at(i);
@@ -121,7 +121,7 @@ bool readSquadPose(Reader & reader, Unit & unit, UnitView & unitView, int size)
 
         if (bits == 0U)
         {
-            unit.rolls.at(i) = 0;
+            unit.memberDelays.at(i) = 0;
         }
         else if ((bits == member) && std::cmp_less(i, size - 1))
         {

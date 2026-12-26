@@ -27,7 +27,7 @@ struct Duel
 TEST_CASE("CloseCombatRating_Should_ReduceInfantryStrengthForMissingMembers", "[battle][combat]")
 {
     const UnitType infantry{.flags = unit_type_flag::infantry, .closeAssaultFactor = 5};
-    const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .rolls = {1, 0, 1, 0}};
+    const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .memberDelays = {1, 0, 1, 0}};
     CHECK(closeCombatRating(&squad).score == 3);
 }
 

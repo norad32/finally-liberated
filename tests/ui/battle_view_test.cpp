@@ -38,10 +38,10 @@ struct Battlefield
         auto & session = game->session;
         session.battle = std::make_unique<Battle>();
         session.zoom = board::fullZoom;
-        session.color.allocate(viewport::paddedArea);
-        session.depth.allocate(viewport::paddedArea);
-        REQUIRE(session.color);
-        REQUIRE(session.depth);
+        session.view.color.allocate(viewport::paddedArea);
+        session.view.depth.allocate(viewport::paddedArea);
+        REQUIRE(session.view.color);
+        REQUIRE(session.view.depth);
         session.map.width = 64;
         session.map.height = 64;
         session.map.cells.allocate(4096);

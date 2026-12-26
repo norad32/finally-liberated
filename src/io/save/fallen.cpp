@@ -104,7 +104,7 @@ void subtractSurvivors(const Session * session, LossLedger & ledger, int unitTyp
             {
                 for (int j = 0; j < 4; j++)
                 {
-                    ledger.at(k).missing -= static_cast<int>(!(unit->rolls.at(j) == 0U));
+                    ledger.at(k).missing -= static_cast<int>(unit->isAlive(j));
                 }
             }
         }

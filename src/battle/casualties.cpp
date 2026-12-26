@@ -105,7 +105,7 @@ int loseMember(Game & game, Unit * target, bool armed)
 
         for (int i = 0; i < 4; i++)
         {
-            if ((target->rolls.at(i) != 0U) && ((rank--) == 0))
+            if (target->isAlive(i) && ((rank--) == 0))
             {
                 member = i;
                 break;
@@ -183,7 +183,7 @@ void showCasualty(Game & game, Unit * target, int member)
 
     if (squad)
     {
-        target->rolls.at(member) = 0;
+        target->memberDelays.at(member) = 0;
 
         /* A reused child sprite stays hidden until reload. A falling leader, by contrast, becomes
            visible immediately. */
@@ -260,7 +260,7 @@ void removePassengers(Game & game, Unit * target)
         {
             if (frame.transport != target)
             {
-                frame.transport->rolls.at(frame.member) = 0;
+                frame.transport->memberDelays.at(frame.member) = 0;
             }
 
             pending.pop_back();
@@ -285,7 +285,7 @@ void removePassengers(Game & game, Unit * target)
                 break;
             }
 
-            current->rolls.at(member) = 0;
+            current->memberDelays.at(member) = 0;
         }
     }
 }
@@ -312,7 +312,7 @@ void combat::removeMember(Game & game, Unit * target, bool armed)
     }
     else
     {
-        target->rolls.at(member) = 0;
+        target->memberDelays.at(member) = 0;
     }
 }
 

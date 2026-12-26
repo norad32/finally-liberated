@@ -75,7 +75,7 @@ TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[ba
     auto & step = art->walk.front().front();
     step.count = 1;
     step.duration = 10;
-    const Unit unit{.art = art.get(), .flags = unit_flag::squad, .rolls = {8, 0, 0, 0, 1}};
+    const Unit unit{.art = art.get(), .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
     Projectile shot{.steps = 2};
     REQUIRE(advanceDrop(&unit, &shot, 21));
     CHECK_FALSE(advanceDrop(&unit, &shot, 1));

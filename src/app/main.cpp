@@ -224,8 +224,8 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
 
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             scroll_bar::cancel(game);
-            game.session.pointerOnMap = false;
-            game.session.edgeTicks = 0;
+            game.session.view.pointerOnMap = false;
+            game.session.view.edgeTicks = 0;
             break;
 
         case SDL_EVENT_WINDOW_FOCUS_GAINED:

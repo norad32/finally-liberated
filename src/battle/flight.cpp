@@ -85,7 +85,7 @@ bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
 
     for (int i = squad ? 0 : 4; i < board::squadMembers; i++)
     {
-        if (squad && (unit->rolls.at(i) == 0U))
+        if (squad && !unit->isAlive(i))
         {
             continue;
         }
@@ -105,7 +105,7 @@ bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
 
             projectile->drop_frame.at(i) = index;
             projectile->drop_steps.at(i)++;
-            projectile->drop_delay.at(i) += poses.at(index).duration + unit->rolls.at(i);
+            projectile->drop_delay.at(i) += poses.at(index).duration + unit->memberDelays.at(i);
         }
     }
 
