@@ -79,7 +79,7 @@ add_game_tests(game_tests fl_game
     battle/area_damage_test.cpp
     battle/casualties_test.cpp
     battle/close_combat_test.cpp
-    battle/combat_test.cpp
+    battle/damage_test.cpp
     battle/deploy_test.cpp
     battle/firing_test.cpp
     battle/impact_test.cpp

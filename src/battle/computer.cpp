@@ -19,7 +19,7 @@ constexpr int positionTrials = 152;
 constexpr int edgeTrials = 36;
 constexpr int blockedCost = 254;
 constexpr int initialDistance = 99;
-constexpr unsigned unavailable = 0x300010U;
+constexpr unsigned outOfAction = unit_flag::inactive | 0x10U;
 constexpr int neighborRadius = 8;
 constexpr int positionWeight = 50;
 constexpr int nearbyBonus = 7;
@@ -502,7 +502,7 @@ void scoreNeighbors(const Session * session, Position position, const Unit * uni
         const Unit * other = &session->units.at(i);
 
         if ((other == unit) || (other->side != unit->side) || (other->position.y < 0) ||
-            ((other->flags & computer_rules::unavailable) != 0U))
+            ((other->flags & computer_rules::outOfAction) != 0U))
         {
             continue;
         }

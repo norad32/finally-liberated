@@ -22,6 +22,7 @@ struct Skirmish : BattleFeedback
     Battle * battle = session->battle.get();
     Unit * shooter = &session->units.front();
     Unit * target = &session->units.at(1);
+    uint32_t nextId{};
 
     Skirmish()
     {
@@ -49,14 +50,14 @@ struct Skirmish : BattleFeedback
 
     Unit & add(const UnitType & unitType, int side, Position position)
     {
-        Unit & unit = session->units.at(session->count);
+        Unit & unit = session->units.at(session->count++);
         unit = Unit{};
         unit.unitType = &unitType;
         unit.art = art.get();
         unit.side = side;
         unit.position = position;
         unit.target = -1;
-        unit.id = UnitId{static_cast<uint32_t>(session->count++)};
+        unit.id = UnitId{++nextId};
         return unit;
     }
 };

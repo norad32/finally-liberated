@@ -16,7 +16,7 @@ namespace routes_rules
 {
 
 constexpr int vehicleCategory = 8;
-constexpr unsigned unavailable = 0x340000U;
+constexpr unsigned cannotEngage = unit_flag::inactive | 0x40000U;
 constexpr unsigned parked = 0x400000U;
 constexpr int outerCells = 24;
 constexpr unsigned hiddenTag = 0x20000000U;
@@ -142,7 +142,7 @@ Position ringCell(Position center, int parity, int i)
 
 bool inContact(const Unit * attacker, const Unit * target)
 {
-    if ((attacker->side == target->side) || ((attacker->flags & routes_rules::unavailable) != 0U) ||
+    if ((attacker->side == target->side) || ((attacker->flags & routes_rules::cannotEngage) != 0U) ||
         ((target->flags & unit_flag::inactive) != 0U) ||
         (((attacker->flags & unit_flag::aircraft) != 0U) &&
          (((attacker->flags & routes_rules::parked) != 0U) || (attacker->altitude > board::elevationStep))) ||

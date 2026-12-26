@@ -71,7 +71,7 @@ constexpr int boardingHint = 0x272c;
 constexpr int mapCommand = 1020;
 constexpr int shootHint = 3011;
 constexpr int fieldUnit = 3120;
-constexpr unsigned unavailable = 0x380000U;
+constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
 constexpr unsigned footprintPending = 0x20U;
 constexpr int mapMs = 250;
 constexpr int phaseMs = 200;
@@ -932,7 +932,7 @@ int eligibleUnit(const Session * session, int previous, bool shared)
             continue;
         }
 
-        if ((unit->side == session->owner) && ((unit->flags & tactical_layout::unavailable) == 0U) &&
+        if ((unit->side == session->owner) && ((unit->flags & tactical_layout::offTheMap) == 0U) &&
             ((unit->movement != 0) || (unit->uses != 0)))
         {
             return i;

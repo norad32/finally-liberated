@@ -47,7 +47,7 @@ constexpr int trainingLeader = 0x414;
 constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
 constexpr int visibleRows = 7;
-constexpr unsigned unavailable = 0x380000U;
+constexpr unsigned offTheMap = unit_flag::inactive | unit_flag::cargo;
 constexpr unsigned spentDetachment = 0x80U;
 constexpr int targetPointer = 9;
 constexpr int mapTickMs = 250;
@@ -1150,7 +1150,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
         {
             const Unit * candidate = &session->units.at(i);
 
-            if ((candidate->side != session->owner) || ((candidate->flags & training_rules::unavailable) != 0U) ||
+            if ((candidate->side != session->owner) || ((candidate->flags & training_rules::offTheMap) != 0U) ||
                 ((game->shared_turn != 0) && ((session->detachmentFlags.at(candidate->side).at(candidate->detachment) &
                                                training_rules::spentDetachment) != 0U)) ||
                 ((candidate->movement == 0) && (candidate->uses == 0)))
