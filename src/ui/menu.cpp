@@ -480,7 +480,7 @@ void drawButtons(Game * game, std::span<const Button> buttons, int count, bool a
 void drawPrompt(Game * game, const char * text)
 {
     panel(game, text);
-    std::span<const Button> buttons = game->screen == Screen::EndTurn ? game->session.battle->arrows : game->answers;
+    std::span<const Button> buttons = game->screen == Screen::EndTurn ? game->session.battleView->arrows : game->answers;
 
     if (game->screen == Screen::Unspent)
     {
@@ -533,12 +533,13 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
     if (game->screen == Screen::EndTurn)
     {
         const Battle * battle = game->session.battle.get();
-        drawPrompt(game, (battle->no_selection ? battle->spent_question : battle->end_question).data());
+        const BattleView & view = *game->session.battleView;
+        drawPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data());
     }
 
     if (game->screen == Screen::ShutdownField)
     {
-        drawPrompt(game, game->session.battle->field_question.data());
+        drawPrompt(game, game->session.battleView->field_question.data());
     }
 
     if (game->screen == Screen::Vanquished)
@@ -548,7 +549,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
 
     if (game->screen == Screen::Disabled)
     {
-        drawPrompt(game, game->session.battle->order_error.data());
+        drawPrompt(game, game->session.battleView->order_error.data());
     }
 
     if (((game->screen == Screen::Deploy) || (game->screen == Screen::Battle)) && (game->session.pointer != 0))
@@ -821,12 +822,12 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::Disabled)
     {
-        if (strcmp(game->session.battle->order_error.data(), game->disabled.data()) != 0)
+        if (strcmp(game->session.battleView->order_error.data(), game->disabled.data()) != 0)
         {
             game->notice.front() = 0;
         }
 
-        game->session.battle->exposed = game->prompt;
+        game->session.battleView->exposed = game->prompt;
         game->screen = Screen::Battle;
     }
     else
@@ -1035,7 +1036,7 @@ bool handleRightButton(Game & game, Input input)
     else if (direction != board::heading(unit.position.facing))
     {
         // The compass repaints on right-down, the old button highlight on the next hover poll.
-        session.battle->key_hover = session.battle->displayedHover;
+        session.battle->key_hover = session.battleView->displayedHover;
         session.battle->await_hover = true;
         map_input::turnSelected(session, direction);
     }
@@ -1177,7 +1178,7 @@ void cancel(Game & game)
 
     if (game.session.battle)
     {
-        game.session.battle->settings.dragging = 0;
+        game.session.battleView->settings.dragging = 0;
     }
 }
 
@@ -1283,7 +1284,7 @@ void handleInput(Game * game, Input input)
 
     if (game->screen == Screen::EndTurn)
     {
-        buttons = game->session.battle->arrows;
+        buttons = game->session.battleView->arrows;
     }
 
     const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) ||

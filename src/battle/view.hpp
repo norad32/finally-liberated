@@ -42,7 +42,7 @@ void aimSelected(Session & session);
 void announcePlayer(Game * game);
 void confirmEndTurn(Game * game);
 
-// Opens the message about the winner, or about a draw without one. False if its text is missing.
+// A null winner means a draw.
 [[nodiscard]] bool announceResult(Game * game, const Army * winner);
 void review(Game * game);
 

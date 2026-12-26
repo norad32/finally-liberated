@@ -16,6 +16,7 @@
 #include "fl/render/sprites.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "fl/ui/button.hpp"
 #include "fl/ui/controls.hpp"
 #include <algorithm>
@@ -91,6 +92,7 @@ struct MatchState
     Armies armies = imperialVersusOrk();
     int army_count{2};
     std::unique_ptr<Battle> battle;
+    std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
     uint32_t scenes_requested{};

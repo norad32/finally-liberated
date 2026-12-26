@@ -275,8 +275,10 @@ void advanceSecondaryBlasts(int elapsed, Battle * battle)
     battle->secondary_count = visible;
 }
 
-void advanceFlashes(int elapsed, Battle * battle)
+void advanceFlashes(int elapsed, Session & session)
 {
+    Battle * battle = session.battle.get();
+
     /* Each center flash owns its callback. An active casualty keeps its completion delay even
        if the flash ends first. */
     int active = 0;
@@ -289,7 +291,7 @@ void advanceFlashes(int elapsed, Battle * battle)
         if (blast.remaining == 0)
         {
             blast.remaining = battle->flash.front().duration;
-            exposeImpact(*battle, blast);
+            exposeImpact(session, blast);
         }
         else
         {
@@ -299,7 +301,7 @@ void advanceFlashes(int elapsed, Battle * battle)
         while ((blast.remaining <= 0) && (++blast.frame < effectFrames))
         {
             blast.remaining += battle->flash.at(blast.frame).duration;
-            exposeImpact(*battle, blast);
+            exposeImpact(session, blast);
         }
 
         if (blast.frame < effectFrames)
@@ -476,7 +478,7 @@ void advanceProjectiles(Game * game, int elapsed)
     advanceSmoke(elapsed, battle);
     advanceTrails(elapsed, battle);
     advanceSecondaryBlasts(elapsed, battle);
-    advanceFlashes(elapsed, battle);
+    advanceFlashes(elapsed, game->session);
     advanceVolley(game, elapsed, battle);
 
     /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest

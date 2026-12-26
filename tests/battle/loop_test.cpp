@@ -17,7 +17,6 @@
 namespace
 {
 
-// A gunner with two different barrage weapons fires at a line of vehicles.
 struct Barrage : test_support::Skirmish
 {
     Weapon howitzer{.flags = weapon_flag::indirectClass, .range = 20, .penetration = 80, .multiplier = 6};
@@ -68,7 +67,6 @@ struct Barrage : test_support::Skirmish
         fireSelected(game.get(), "test");
     }
 
-    // Poll the game after each of the given times in turn.
     void advance(const std::vector<uint32_t> & frames, uint32_t duration)
     {
         const uint32_t end = now + duration;
@@ -80,7 +78,6 @@ struct Barrage : test_support::Skirmish
         }
     }
 
-    // Returns the state after each of three attacks.
     std::vector<uint64_t> play(const std::vector<uint32_t> & frames)
     {
         std::vector<uint64_t> hashes;

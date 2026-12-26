@@ -16,7 +16,7 @@ struct CloseCombatScore
 };
 
 [[nodiscard]] CloseCombatScore closeCombatRating(const Unit * unit);
-// Without dice, this is the estimate used by the AI player.
+// Pass std::nullopt for the AI's estimate.
 void resolveCloseCombat(const Unit * left,
                         const Unit * right,
                         std::optional<Dice> dice,

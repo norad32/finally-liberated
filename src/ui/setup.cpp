@@ -276,7 +276,7 @@ void closeSetup(Game * game)
         if (parent == Screen::Battle)
         {
             session.battle->repaint = true;
-            session.battle->picked = false;
+            session.battleView->picked = false;
             updateRange(&session);
         }
 

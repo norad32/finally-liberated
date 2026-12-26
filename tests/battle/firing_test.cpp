@@ -15,7 +15,6 @@ struct Firing : test_support::Skirmish
     Firing()
     {
         session->pointer = 0;
-        battle->settings = {};
         shooter->target = 1;
         shooter->movement = 6;
         shooter->position.facing = board::standing(4);

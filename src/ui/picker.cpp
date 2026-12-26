@@ -1,7 +1,9 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -282,7 +284,7 @@ void exposeRow(Game * game,
                const Rect & rect,
                const Rect & edit,
                const Rect & prompt,
-               const Battle * battle,
+               const BattleView & view,
                int y)
 {
     int last = -picker_layout::initialOffset;
@@ -313,7 +315,7 @@ void exposeRow(Game * game,
                 continue;
             }
 
-            game->surface.pixels.at(y).at(i) = battle->map_pixels.at(y).at(i);
+            game->surface.pixels.at(y).at(i) = view.map_pixels.at(y).at(i);
         }
 
         last = x;
@@ -329,11 +331,11 @@ void exposeChanges(Game * game)
     const Rect rect = picker->bounds;
     const Rect edit = picker->edit;
     const Rect prompt = game->prompt;
-    const Battle * battle = game->session.battle.get();
+    const BattleView & view = *game->session.battleView;
 
     for (int y = rect.y; (y < rect.y + rect.h) && (y < viewport::height); y++)
     {
-        exposeRow(game, picker, rect, edit, prompt, battle, y);
+        exposeRow(game, picker, rect, edit, prompt, view, y);
     }
 }
 

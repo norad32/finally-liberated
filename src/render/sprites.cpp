@@ -6,6 +6,7 @@
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "render/actions.hpp"
 #include "render/sheets.hpp"
 #include <algorithm>
@@ -186,15 +187,15 @@ void overlayPixel(SpritePixel * pixel, uint16_t v, int depth, int pickCode, bool
     }
 }
 
-bool markHalfCoverage(int dx, int n, int py, int & px, Battle * battle, int start)
+bool markHalfCoverage(int dx, int n, int py, int & px, const Battle * battle, BattleView & view, int start)
 {
     const bool odd = (binary::parity(start) != 0) && (static_cast<unsigned>(start) < 2 * canvas::width);
 
-    if ((battle != nullptr) && battle->collecting_runs)
+    if ((battle != nullptr) && view.collecting_runs)
     {
         if (odd && (binary::parity(dx) != 0))
         {
-            battle->odd_starts.at(py).at(start / 2)++;
+            view.odd_starts.at(py).at(start / 2)++;
         }
 
         if (battle->projected_spans)
@@ -208,7 +209,7 @@ bool markHalfCoverage(int dx, int n, int py, int & px, Battle * battle, int star
 
             if (end > a)
             {
-                memset(std::span{battle->run_coverage.at(py)}.subspan(a).data(), 1, end - a);
+                memset(std::span{view.run_coverage.at(py)}.subspan(a).data(), 1, end - a);
             }
         }
 
@@ -223,7 +224,7 @@ bool markHalfCoverage(int dx, int n, int py, int & px, Battle * battle, int star
 
            for a tie. An odd-phase start delays every equal-X
            run behind it until the next sampled column. */
-        uint8_t * later = &battle->odd_starts.at(py).at(start / 2);
+        uint8_t * later = &view.odd_starts.at(py).at(start / 2);
 
         if (binary::parity(dx) != 0)
         {
@@ -272,11 +273,12 @@ void paintBuildingPixel(Game * game, int x, int y, int value, int mode, uint16_t
     }
 
     const uint16_t color = composite(v, *dst);
-    Battle * battle = game->session.battle.get();
+    const Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
-    if ((battle != nullptr) && battle->paintingImpact && (color != *dst))
+    if ((battle != nullptr) && view.paintingImpact && (color != *dst))
     {
-        battle->coveredTerrain.push_back({.x = x, .y = y, .color = *dst});
+        view.coveredTerrain.push_back({.x = x, .y = y, .color = *dst});
     }
 
     *dst = color;
@@ -345,10 +347,10 @@ bool projectRun(const Game * game, const Sprite & sprite, int pickCode, int x, i
     }
     else if (zoom == 4)
     {
-        Battle * battle = game->session.battle.get();
+        const Battle * battle = game->session.battle.get();
         const int start = x + left;
 
-        if (markHalfCoverage(dx, n, run.py, px, battle, start))
+        if (markHalfCoverage(dx, n, run.py, px, battle, *game->session.battleView, start))
         {
             return false;
         }
@@ -511,32 +513,35 @@ void paintCrater(Game * game, int index)
 {
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
 
-    if (!battle->terrain_dirty && (session->left == battle->backing_left) && (session->top == battle->backing_top) &&
-        (session->zoom == battle->backing_zoom) && (static_cast<int>(battle->backing_grid) == game->options.grid))
+    if (!battle->terrain_dirty && (session->left == view.backing_left) && (session->top == view.backing_top) &&
+        (session->zoom == view.backing_zoom) && (static_cast<int>(view.backing_grid) == game->options.grid))
     {
         // The building painter updates the backing immediately. The display
         // only flushes the scanline spans crossed by the impact animation.
-        battle->paintingImpact = (battle->blast_count != 0) && (session->zoom == board::fullZoom);
+        view.paintingImpact = (battle->blast_count != 0) && (session->zoom == board::fullZoom);
         structureRange(game, session->left, session->top, index, index + 1);
-        battle->paintingImpact = false;
+        view.paintingImpact = false;
         battle->map_stale = true;
     }
 }
 
-void exposeImpact(Battle & battle, const Blast & blast)
+void exposeImpact(Session & session, const Blast & blast)
 {
-    if (battle.coveredTerrain.empty())
+    BattleView & view = *session.battleView;
+
+    if (view.coveredTerrain.empty())
     {
         return;
     }
 
-    const Sprite & sprite = battle.flash.at(blast.frame).layers.front();
+    const Sprite & sprite = session.battle->flash.at(blast.frame).layers.front();
     Reader runs = sprite.runs;
-    const int x = blast.x - (battle.backing_left * board::tilePixels);
-    const int y = blast.y - (battle.backing_top * board::tilePixels);
+    const int x = blast.x - (view.backing_left * board::tilePixels);
+    const int y = blast.y - (view.backing_top * board::tilePixels);
 
-    while ((runs.left != 0U) && !battle.coveredTerrain.empty())
+    while ((runs.left != 0U) && !view.coveredTerrain.empty())
     {
         const int offset = static_cast<int16_t>(word(&runs));
         const int row = y + static_cast<int16_t>(word(&runs));
@@ -548,7 +553,7 @@ void exposeImpact(Battle & battle, const Blast & blast)
         }
 
         const int left = x + (sprite.direction < 0 ? -offset - length : offset);
-        std::erase_if(battle.coveredTerrain,
+        std::erase_if(view.coveredTerrain,
                       [left, row, length](const CoveredTerrain & pixel)
                       { return (pixel.y == row) && (pixel.x >= left) && (pixel.x < left + length); });
     }
@@ -898,12 +903,13 @@ void drawBacking(Game * game)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
 
-    if ((battle == nullptr) || battle->terrain_dirty || (session->left != battle->backing_left) ||
-        (session->top != battle->backing_top) || (session->zoom != battle->backing_zoom) ||
-        (game->options.grid != static_cast<int>(battle->backing_grid)))
+    if ((battle == nullptr) || battle->terrain_dirty || (session->left != view.backing_left) ||
+        (session->top != view.backing_top) || (session->zoom != view.backing_zoom) ||
+        (game->options.grid != static_cast<int>(view.backing_grid)))
     {
-        if ((battle != nullptr) && (battle->backing_zoom == 0))
+        if ((battle != nullptr) && (view.backing_zoom == 0))
         {
             /* The map control paints at the origin before centering.
                Subsequent terrain paints leave off-viewport color intact. */
@@ -923,12 +929,12 @@ void drawBacking(Game * game)
 
         if (battle != nullptr)
         {
-            battle->backing_left = session->left;
-            battle->backing_top = session->top;
-            battle->backing_zoom = session->zoom;
-            battle->backing_grid = (game->options.grid != 0);
+            view.backing_left = session->left;
+            view.backing_top = session->top;
+            view.backing_zoom = session->zoom;
+            view.backing_grid = (game->options.grid != 0);
             battle->terrain_dirty = battle->map_stale = battle->redraw_due = false;
-            battle->coveredTerrain.clear();
+            view.coveredTerrain.clear();
         }
     }
 }
@@ -943,7 +949,7 @@ void drawBattleTerrain(Game * game)
 
     /* Adjacent raised diamonds can leave gaps. Retain the previous terrain there, without
        mobile sprites or the panel's white background. */
-    if (session->battle->backing_zoom != 0)
+    if (session->battleView->backing_zoom != 0)
     {
         for (int y = 0; y < viewport::height; y++)
         {
@@ -1006,13 +1012,13 @@ void drawBurst(Game * game, const Battle & battle, const VehicleBurst & burst, i
     paint(game, effect, x, y, -1, 0, 0);
 }
 
-void drawWreck(Game * game, const Session * session, Battle * battle, const Fallen * item)
+void drawWreck(Game * game, const Session * session, const Battle * battle, const Fallen * item)
 {
     const std::array<Pose, record_size::directions> * poses = nullptr;
 
     for (int side = 0; (side < game->session.army_count) && (poses == nullptr); side++)
     {
-        for (const auto & art : battle->art.at(side))
+        for (const auto & art : session->battleView->art.at(side))
         {
             if (art.unitType->key != item->key)
             {
@@ -1131,6 +1137,8 @@ void overviewDot(Game * game, int x, int y, int color)
 
 void drawExplosions(Game * game, const Session * session, Battle * battle)
 {
+    const BattleView & view = *session->battleView;
+
     for (int i = 0; (battle != nullptr) && (i < battle->blast_count); i++)
     {
         const Blast * blast = &battle->blasts.at(i);
@@ -1167,8 +1175,8 @@ void drawExplosions(Game * game, const Session * session, Battle * battle)
         target.depth += sprite_art::targetDepth;
         paint(game,
               target,
-              battle->target_x - (board::tilePixels * session->left),
-              battle->target_y - (board::tilePixels * session->top),
+              view.target_x - (board::tilePixels * session->left),
+              view.target_y - (board::tilePixels * session->top),
               -1,
               0,
               0);
@@ -1901,22 +1909,23 @@ void drawMobile(Game * game)
 void drawSprites(Game * game)
 {
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    const Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
     std::fill_n(session->overlay.data(), viewport::paddedArea, SpritePixel{});
     memset(session->active_rows.data(), 0, sizeof session->active_rows);
     drawBacking(game);
 
     if ((battle != nullptr) && (session->zoom == 4))
     {
-        battle->collecting_runs = true;
+        view.collecting_runs = true;
 
         if (battle->projected_spans)
         {
-            memset(battle->run_coverage.data(), 0, sizeof battle->run_coverage);
+            memset(view.run_coverage.data(), 0, sizeof view.run_coverage);
         }
 
         drawMobile(game);
-        battle->collecting_runs = false;
+        view.collecting_runs = false;
     }
 
     drawMobile(game);
@@ -1932,8 +1941,8 @@ void drawSprites(Game * game)
             /* After reprojecting, flush merged run spans rather than the full rectangle. The inclusive
                source tail rounds down to zero output width at half scale. */
             if ((battle != nullptr) && (session->zoom == 4) && battle->projected_spans &&
-                (battle->run_coverage.at(y).at(size_t{2} * x) != 0U) &&
-                (memchr(std::span{battle->run_coverage.at(y)}.subspan((size_t{2} * x) + 1).data(),
+                (view.run_coverage.at(y).at(size_t{2} * x) != 0U) &&
+                (memchr(std::span{view.run_coverage.at(y)}.subspan((size_t{2} * x) + 1).data(),
                         1,
                         game_limits::coverageLookahead) == nullptr))
             {
@@ -1944,9 +1953,9 @@ void drawSprites(Game * game)
         }
     }
 
-    if ((battle != nullptr) && !battle->coveredTerrain.empty())
+    if ((battle != nullptr) && !view.coveredTerrain.empty())
     {
-        std::erase_if(battle->coveredTerrain,
+        std::erase_if(view.coveredTerrain,
                       [session](const CoveredTerrain & pixel)
                       {
                           return (pixel.x >= session->map.viewWidth()) ||
@@ -1954,7 +1963,7 @@ void drawSprites(Game * game)
                       });
 
         // Newer overlapping writes retain the oldest unexposed color.
-        for (const auto & pixel : std::views::reverse(battle->coveredTerrain))
+        for (const auto & pixel : std::views::reverse(view.coveredTerrain))
         {
             game->surface.pixels.at(pixel.y).at(pixel.x) = pixel.color;
         }

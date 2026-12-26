@@ -11,8 +11,6 @@
 #include "fl/render/sprites.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
-#include "fl/ui/button.hpp"
-#include "fl/ui/controls.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,18 +25,11 @@ inline constexpr size_t blastSlots = 32;
 inline constexpr size_t cloudSlots = 256;
 inline constexpr size_t collapseStages = 7;
 inline constexpr size_t effectFrames = 5;
-inline constexpr size_t fieldHeight = viewport::height;
-inline constexpr size_t fieldWidth = canvas::width;
-inline constexpr size_t coverageLookahead = 10;
 inline constexpr size_t objectiveFrames = 20;
-inline constexpr size_t orderBytes = 256;
-inline constexpr size_t panelButtons = 26;
-inline constexpr size_t playerFormatBytes = 80;
 inline constexpr size_t projectileSlots = 32;
 inline constexpr size_t pulseFrames = 24;
 inline constexpr size_t pulseSheets = 6;
 inline constexpr size_t smokeSlots = 64;
-inline constexpr size_t speedLevels = 5;
 inline constexpr size_t wreckFrames = 6;
 inline constexpr size_t maxFallen = maxUnits * squadMembers;
 
@@ -67,20 +58,11 @@ inline constexpr int firstBank = 15;
 
 struct Battle
 {
-    Bitmap background;
-    Bitmap ork_background;
-    Bitmap badges;
-    Settings settings;
-    std::array<Button, game_limits::panelButtons> buttons;
-    std::array<Button, game_limits::panelButtons> ork_buttons;
-    std::array<Button, 2> arrows;
     std::array<int, game_limits::armySlots> displayed_score{};
     int review_movement{};
     int review_uses{};
     int review_losses{};
-    std::array<Rect, game_limits::speedLevels> speeds{};
     int speed{};
-    int speed_button{};
     int range{};
     int bank{};
     int marker_time{};
@@ -89,24 +71,17 @@ struct Battle
     int marker_dz{};
     Position charge_origin{};
     int panel_direction{};
-    int displayedHover{};
     int key_hover{};
     int local_direction{};
     bool combat_hover{};
     bool turn_pending{};
     bool local_undo{};
-    bool boarding{};
     bool markAllStructures{};
-    bool board_clicked{};
     std::array<int, game_limits::squadMembers> pre_pan_frame{};
     bool cell_order{};
-    bool shifted{};
     bool fields{};
     Position area_focus{};
     int passengerPanelUnit{};
-    int displayedPassengerCount{};
-    Rect exposed{};
-    std::array<char, game_limits::orderBytes> order_error{};
     std::array<int, map_limits::objectiveSlots> objective_frame{};
     std::array<int, map_limits::objectiveSlots> objective_delay{};
     std::list<AreaAnimation> areas;
@@ -115,51 +90,27 @@ struct Battle
     int field_frame{};
     int field_delay{};
     std::array<Pose, game_limits::effectFrames> target_marker{};
-    int target_x{};
-    int target_y{};
     int target_frame{};
     int target_delay{};
     int target_cycles{};
-    int backing_left{};
-    int backing_top{};
-    int backing_zoom{};
-    bool backing_grid{};
     bool zoom_changed{};
     bool projected_spans{};
     bool terrain_dirty{};
     bool map_stale{};
     bool redraw_due{};
-    bool paintingImpact{};
-    std::vector<CoveredTerrain> coveredTerrain;
-    std::array<std::array<uint8_t, (2 * game_limits::fieldWidth) + game_limits::coverageLookahead>, game_limits::fieldHeight>
-        run_coverage{};
-    std::array<std::array<uint8_t, game_limits::fieldWidth>, game_limits::fieldHeight> odd_starts{};
-    bool collecting_runs{};
-    int pick_x{};
-    int pick_y{};
-    int pick_col{};
-    int pick_row{};
-    bool picked{};
     bool repaint{};
     bool refresh_hint{};
     bool hide_hint{};
     bool await_hover{};
     bool rejectedOrderHint{};
     bool finishing_step{};
-    std::array<std::array<uint16_t, game_limits::fieldWidth>, game_limits::fieldHeight> map_pixels{};
-    std::array<std::list<UnitArt>, game_limits::armySlots> art;
     Timer phase;
     Timer animation;
     Timer music;
-    int music_delay{};
     int pending{};
     std::array<CloseCombatScore, 2> duel{};
     std::array<int, 2> combatant{};
     std::array<int, 2> pose_time{};
-    std::array<char, game_limits::messageBytes> end_question{};
-    std::array<char, game_limits::messageBytes> spent_question{};
-    std::array<char, game_limits::messageBytes> field_question{};
-    std::array<char, game_limits::playerFormatBytes> player_format{};
     storage::Buffer<uint8_t> scores;
     storage::Buffer<uint8_t> influence;
     int pressure{};

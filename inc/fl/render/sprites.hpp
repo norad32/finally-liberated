@@ -230,7 +230,7 @@ const SpritePixel * pickUnit(const Session * session, int x, int y);
 void refreshBacking(Game * game);
 void drawBattleTerrain(Game * game);
 void paintCrater(Game * game, int index);
-void exposeImpact(Battle & battle, const Blast & blast);
+void exposeImpact(Session & session, const Blast & blast);
 void drawSprites(Game * game);
 
 namespace art

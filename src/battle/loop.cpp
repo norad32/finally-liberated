@@ -342,7 +342,6 @@ bool isBattleRunning(const Game & game)
            game.session.battle->animation.isScheduled();
 }
 
-// After a long stutter, the battle continues later instead of rushing through the missed time.
 void limitBacklog(Battle & battle, uint32_t now)
 {
     constexpr uint32_t maxBacklogMs = 250;

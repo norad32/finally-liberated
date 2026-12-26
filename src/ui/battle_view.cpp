@@ -207,7 +207,12 @@ void enterDeployment(Game * game, Position selected)
     center(&game->session, selected);
     game->pressed = 0;
     game->session.deploymentFocus = deploymentListFocus;
-    deploymentInput(game, Input{.type = EventType::Move, .x = game->x, .y = game->y});
+    deploymentInput(game,
+                    Input{
+                        .type = EventType::Move,
+                        .x = game->x,
+                        .y = game->y,
+                    });
 }
 
 void resetHoverOutsidePanel(Game * game)
@@ -235,9 +240,13 @@ void idleHover(Game * game)
         }
     }
 
-    battleInput(
-        game,
-        Input{.type = EventType::Move, .key = battle->shifted ? pointer_button::pointerShift : 0, .x = game->x, .y = game->y});
+    battleInput(game,
+                Input{
+                    .type = EventType::Move,
+                    .key = game->session.battleView->shifted ? pointer_button::pointerShift : 0,
+                    .x = game->x,
+                    .y = game->y,
+                });
 
     /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
     if (battle->route_preview && (battle->pending == 0))
@@ -287,7 +296,7 @@ void announcePlayer(Game * game)
     Session * session = &game->session;
 
     /* NewPlayer's validated format has a single name and round number. */
-    const char * format = session->battle->player_format.data();
+    const char * format = session->battleView->player_format.data();
     const char * round = strstr(format, "%d");
     const auto commander = session->armies.at(session->turn).commander;
     const int written = snprintf(session->caption.data(),
@@ -295,7 +304,7 @@ void announcePlayer(Game * game)
                                  "%s%.*s%d",
                                  commander.data(),
                                  static_cast<int>(round - format - 2),
-                                 &session->battle->player_format.at(2),
+                                 &session->battleView->player_format.at(2),
                                  session->round);
 
     if (written < 0)
@@ -312,15 +321,16 @@ void announcePlayer(Game * game)
 void confirmEndTurn(Game * game)
 {
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    const Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
 
-    if (layoutPrompt(game, (battle->no_selection ? battle->spent_question : battle->end_question).data()))
+    if (layoutPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data()))
     {
         /* Prompt style 3 registers Right first, but places it on the right. */
         for (int i = 0; i < 2; i++)
         {
-            session->battle->arrows.at(i).command = game->answers.at(i).command;
-            session->battle->arrows.at(i).rect = game->answers.at(1 - i).rect;
+            session->battleView->arrows.at(i).command = game->answers.at(i).command;
+            session->battleView->arrows.at(i).rect = game->answers.at(1 - i).rect;
         }
 
         game->focus = game->pressed = 0;

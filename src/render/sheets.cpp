@@ -645,7 +645,7 @@ bool loadAreas(Game * game, File set)
     return true;
 }
 
-void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle * battle, bool & ok, int i)
+void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool & ok, int i)
 {
     for (int side = 0; ok && (side < session->army_count); side++)
     {
@@ -660,12 +660,12 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle
         {
             const UnitType * unitType = card->unitTypes.at(j);
 
-            if (std::ranges::contains(battle->art.at(side), unitType, &UnitArt::unitType))
+            if (std::ranges::contains(session->battleView->art.at(side), unitType, &UnitArt::unitType))
             {
                 continue;
             }
 
-            auto * art = sprite_art::prepend(battle->art.at(side));
+            auto * art = sprite_art::prepend(session->battleView->art.at(side));
 
             if (art == nullptr)
             {
@@ -875,7 +875,7 @@ void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & 
     for (int i = 0; ok && (i < session->count); i++)
     {
         Unit * unit = &session->units.at(i);
-        const auto & cache = battle->art.at(unit->side);
+        const auto & cache = session->battleView->art.at(unit->side);
         const auto found = std::ranges::find(cache, unit->unitType, &UnitArt::unitType);
 
         if (found == cache.end())
@@ -1053,7 +1053,7 @@ bool loadWalk(Game * game)
 
     for (int i = 0; ok && (i < sprite_art::areaFrames); i++)
     {
-        loadDetachmentArt(game, set, session, battle, ok, i);
+        loadDetachmentArt(game, set, session, ok, i);
     }
 
     loadBlastArt(battle, ok);

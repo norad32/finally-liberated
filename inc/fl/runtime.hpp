@@ -66,7 +66,7 @@ int drawAt(Random * rng, const char * site);
 int battleDraw(Random * rng);
 int battleDrawAt(Random * rng, const char * site);
 
-// The dice of a battle. They depend only on Random::counter, so cosmetic draws never change them.
+// Each roll starts from Random::counter.
 class Dice
 {
     Random * rng_;
@@ -76,8 +76,7 @@ public:
     int roll(const char * site) const { return battleDrawAt(rng_, site); }
 };
 
-// Draws for the look and sound of a battle. Each battle roll also restarts this stream, so both
-// have to share one Random.
+// Each battle roll restarts this stream, so both share one Random.
 class CosmeticRandom
 {
     Random * rng_;

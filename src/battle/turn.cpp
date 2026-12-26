@@ -597,7 +597,6 @@ bool scoreTurn(Game * game)
         }
     }
 
-    // Armies without units lose their points.
     for (int side = 0; side < session->army_count; side++)
     {
         checkPlayer(session, side);

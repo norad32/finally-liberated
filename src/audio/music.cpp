@@ -267,7 +267,7 @@ void startTrack(Game * game, int track)
     if (game->session.battle)
     {
         constexpr int mutedTicks = 3;
-        game->session.battle->music_delay = (game->requested_volume == 0) ? mutedTicks : 0;
+        game->session.battleView->music_delay = (game->requested_volume == 0) ? mutedTicks : 0;
     }
 
     if (game->audio_unavailable || (game->requested_volume == 0))
@@ -289,7 +289,7 @@ void startTrack(Game * game, int track)
 void pollPlaylist(Game * game, int ticks)
 {
     constexpr int afterTrackTicks = 2;
-    int & delay = game->session.battle->music_delay;
+    int & delay = game->session.battleView->music_delay;
 
     if (delay == 0)
     {

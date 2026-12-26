@@ -17,7 +17,7 @@
 namespace
 {
 
-// 64-bit FNV-1a over whole values. Structs have padding and pointers, so list their fields.
+// Structs have padding and pointers, so list their fields.
 class Hash
 {
     uint64_t value_{0xcbf29ce484222325U};
