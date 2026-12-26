@@ -89,22 +89,22 @@ bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
             continue;
         }
 
-        const UnitArt * art = memberArt(unit->art, i);
-        const auto & poses = squad ? art->walk.at(projectile->angle) : art->drive.front().at(projectile->angle);
+        const UnitTiming & timing = memberTiming(unit->timing, i);
+        const auto & steps = squad ? timing.walk.at(projectile->angle) : timing.drive.front().at(projectile->angle);
         projectile->drop_delay.at(i) -= elapsed;
 
         while ((projectile->drop_delay.at(i) <= 0) && (projectile->drop_steps.at(i) < projectile->steps))
         {
             int index = (projectile->drop_steps.at(i) != 0) ? projectile->drop_frame.at(i) + 1 : 0;
 
-            if (std::cmp_equal(index, poses.size()) || (poses.at(index).count == 0))
+            if (index >= steps.count)
             {
                 index = 0;
             }
 
             projectile->drop_frame.at(i) = index;
             projectile->drop_steps.at(i)++;
-            projectile->drop_delay.at(i) += poses.at(index).duration + unit->memberDelays.at(i);
+            projectile->drop_delay.at(i) += steps.steps.at(index).ms + unit->memberDelays.at(i);
         }
     }
 

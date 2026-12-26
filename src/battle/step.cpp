@@ -4,6 +4,7 @@
 #include "battle/travel_cost.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/unit_view.hpp"
@@ -16,7 +17,6 @@ namespace step_rules
 
 constexpr int halfStep = 8;
 constexpr int flightClearance = 32;
-constexpr int driveFrames = 8;
 
 } // namespace step_rules
 
@@ -117,7 +117,7 @@ void routes::driveHalf(const Map * map, Unit * unit, Position from, Position pos
     const int d = board::heading(position.facing);
     int bank = routes::stepBank(map, from, position, second);
 
-    if (unit->art->drive.at(bank).at(d).front().count == 0)
+    if (unit->timing->drive.at(bank).at(d).count == 0)
     {
         bank = 0;
     }
@@ -442,7 +442,7 @@ bool routes::driveTick(Unit * unit, int elapsed)
 {
     Route * route = &unit->route;
     Member * member = &unit->members.at(4);
-    const auto & steps = unit->art->drive.at(route->drive_bank).at(board::heading(unit->position.facing));
+    const auto & steps = unit->timing->drive.at(route->drive_bank).at(board::heading(unit->position.facing));
 
     if (route->elapsed != 0)
     {
@@ -456,15 +456,15 @@ bool routes::driveTick(Unit * unit, int elapsed)
             return true;
         }
 
-        if ((route->frame == step_rules::driveFrames) || (steps.at(route->frame).count == 0))
+        if (route->frame >= steps.count)
         {
             route->frame = 0;
         }
 
-        const Pose * pose = &steps.at(route->frame++);
-        member->x += pose->layers.front().dx;
-        member->y += pose->layers.front().dy;
-        route->elapsed += pose->duration;
+        const MotionStep & step = steps.steps.at(route->frame++);
+        member->x += step.dx;
+        member->y += step.dy;
+        route->elapsed += step.ms;
     }
 
     return false;

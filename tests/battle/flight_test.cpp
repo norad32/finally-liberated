@@ -1,9 +1,8 @@
 #include "fl/battle/effects.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
-#include "fl/render/sprites.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
-#include <memory>
 
 namespace
 {
@@ -57,13 +56,9 @@ TEST_CASE("ProjectilePosition_Should_UseExplicitStrideAndEndHeight_If_MissileIsL
 
 TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
 {
-    auto art = std::make_unique<UnitArt>();
-    auto & drive = art->drive.front().front();
-    drive.front().count = 1;
-    drive.front().duration = 8;
-    drive.at(1).count = 1;
-    drive.at(1).duration = 12;
-    const Unit unit{.art = art.get()};
+    UnitTiming timing;
+    timing.drive.front().front() = {.steps = {{{.ms = 8}, {.ms = 12}}}, .count = 2};
+    const Unit unit{.timing = &timing};
     Projectile shot{.steps = 2};
     REQUIRE(advanceDrop(&unit, &shot, 19));
     CHECK_FALSE(advanceDrop(&unit, &shot, 1));
@@ -71,11 +66,9 @@ TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
 
 TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
 {
-    auto art = std::make_unique<UnitArt>();
-    auto & step = art->walk.front().front();
-    step.count = 1;
-    step.duration = 10;
-    const Unit unit{.art = art.get(), .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
+    UnitTiming timing;
+    timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
+    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
     Projectile shot{.steps = 2};
     REQUIRE(advanceDrop(&unit, &shot, 21));
     CHECK_FALSE(advanceDrop(&unit, &shot, 1));

@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include <cstdint>
@@ -187,8 +188,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
         }
 
         Member * member = &unit->members.at(i);
-        const UnitArt * art = memberArt(unit->art, i);
-        const auto & steps = art->walk.at(board::heading(member->action));
+        const auto & steps = memberTiming(unit->timing, i).walk.at(board::heading(member->action));
         member->delay -= elapsed;
 
         while (member->walking && (member->delay <= 0))
@@ -202,12 +202,12 @@ void transferTick(Game * game, Unit * unit, int elapsed)
             member->wait--;
             movePassenger(unit, member);
 
-            if ((member->frame == board::directions) || (steps.at(member->frame).count == 0))
+            if (member->frame >= steps.count)
             {
                 member->frame = 0;
             }
 
-            member->delay += steps.at(member->frame++).duration + unit->memberDelays.at(i);
+            member->delay += steps.steps.at(member->frame++).ms + unit->memberDelays.at(i);
         }
     }
 

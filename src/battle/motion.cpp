@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -144,8 +145,8 @@ void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool secon
     const Position q = unit->route.next;
     const int d = board::heading(q.facing);
 
-    if ((bank != 0) && ((unit->art->drive.at(bank).at(d).front().count == 0) ||
-                        (memberArt(unit->art, 0)->drive.at(bank).at(d).front().count == 0)))
+    if ((bank != 0) &&
+        ((unit->timing->drive.at(bank).at(d).count == 0) || (memberTiming(unit->timing, 0).drive.at(bank).at(d).count == 0)))
     {
         bank = 0;
     }
@@ -284,13 +285,12 @@ namespace
 
 /* A new run consumes its first SET frame immediately. Re-entering the callback does not
    charge the same elapsed time twice. */
-void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, const UnitArt * art, Member * member)
+void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, const UnitTiming & timing, Member * member)
 {
     if ((member->x == member->end_x) && (member->y == member->end_y))
     {
         const int action = member->action;
-        const int frame =
-            (member->frame < board::directions) && (walkingSteps(art, action).at(member->frame).count != 0) ? member->frame : 0;
+        const int frame = member->frame < walkingSteps(timing, action).count ? member->frame : 0;
         /* Poll at the leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
         const int bearing =
@@ -312,17 +312,17 @@ void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, c
         if ((i == 4) && !member->walking && (unit->second_half != 0))
         {
             const int dir = board::heading(unit->position.facing);
-            const Pose * idle = &art->idle.at(art->start.at(dir) + frame);
+            const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
 
             /* A waiting leader installs the idle step even with a route remaining. Its
                displacement changes the origin of the next run. A direct chain skips it. */
             if ((unit->route.count == 0) || !ready)
             {
-                member->x += idle->layers.front().dx;
-                member->y += idle->layers.front().dy;
+                member->x += idle.dx;
+                member->y += idle.dy;
             }
 
-            unitView.next_pose.at(i) = (frame < art->frames.at(dir)) && (frame == 1);
+            unitView.next_pose.at(i) = (frame < timing.idleCount.at(dir)) && (frame == 1);
             /* Check the action length after consuming this step, even if the step belongs to the next
                contiguous action. */
             unitView.pose_frame.at(i) = frame;
@@ -331,18 +331,18 @@ void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, c
         return;
     }
 
-    const auto & steps = walkingSteps(art, member->action);
-    const int index = (member->frame < board::directions) && (steps.at(member->frame).count != 0) ? member->frame : 0;
-    const Pose * step = &steps.at(index);
+    const auto & steps = walkingSteps(timing, member->action);
+    const int index = member->frame < steps.count ? member->frame : 0;
+    const MotionStep & step = steps.steps.at(index);
     member->frame = index + 1;
-    member->x += step->layers.front().dx;
-    member->y += step->layers.front().dy;
-    member->delay += step->duration + unit->memberDelays.at(i);
+    member->x += step.dx;
+    member->y += step.dy;
+    member->delay += step.ms + unit->memberDelays.at(i);
 }
 
 void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool ready)
 {
-    const UnitArt * art = memberArt(unit->art, i);
+    const UnitTiming & timing = memberTiming(unit->timing, i);
     Member * member = &unit->members.at(i);
 
     if (member->delay != 0)
@@ -352,7 +352,7 @@ void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool re
 
     while (member->walking && (member->delay <= 0))
     {
-        advanceWalkingMember(unit, unitView, i, ready, art, member);
+        advanceWalkingMember(unit, unitView, i, ready, timing, member);
     }
 }
 
@@ -360,7 +360,7 @@ void advancePollPose(const Unit * unit, UnitView & unitView)
 {
     const int dir = board::heading(unit->position.facing);
     const int next = unitView.pose_frame.at(4) + 1;
-    unitView.pose_frame.at(4) = next < unit->art->frames.at(dir) ? next : 0;
+    unitView.pose_frame.at(4) = next < unit->timing->idleCount.at(dir) ? next : 0;
     unitView.next_pose.at(4) = false;
 }
 

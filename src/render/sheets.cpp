@@ -834,6 +834,43 @@ UnitTiming::Directions directionTimes(const UnitArt::Directions & directions)
     return times;
 }
 
+MotionStep motionStep(const Pose & pose)
+{
+    const Sprite & layer = pose.layers.front();
+    return {.ms = pose.duration, .dx = layer.dx, .dy = layer.dy};
+}
+
+MotionSteps motionSteps(const UnitArt::Steps & poses)
+{
+    MotionSteps motion{.count = frameTimes(poses).count};
+    std::ranges::transform(poses, motion.steps.begin(), motionStep);
+    return motion;
+}
+
+UnitTiming::Motion motionOf(const UnitArt::Directions & directions)
+{
+    UnitTiming::Motion motion;
+    std::ranges::transform(directions, motion.begin(), motionSteps);
+    return motion;
+}
+
+UnitTiming unitTiming(const UnitArt & art)
+{
+    UnitTiming times{.unitType = art.unitType, .walk = motionOf(art.walk), .idleStart = art.start, .idleCount = art.frames};
+    std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
+    std::ranges::transform(art.coveredRecoil, times.coveredRecoil.begin(), directionTimes);
+    std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
+    std::ranges::transform(art.drive, times.drive.begin(), motionOf);
+    std::ranges::transform(art.idle, times.idle.begin(), motionStep);
+
+    for (size_t down = 0; down < art.flight.size(); down++)
+    {
+        std::ranges::transform(art.flight.at(down), times.altitude.at(down).begin(), motionStep);
+    }
+
+    return times;
+}
+
 const UnitTiming & timingOf(BattleTiming & timing, const UnitArt & art)
 {
     const auto found = std::ranges::find(timing.units, art.unitType, &UnitTiming::unitType);
@@ -843,10 +880,13 @@ const UnitTiming & timingOf(BattleTiming & timing, const UnitArt & art)
         return *found;
     }
 
-    UnitTiming & times = timing.units.emplace_back(UnitTiming{.unitType = art.unitType});
-    std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
-    std::ranges::transform(art.coveredRecoil, times.coveredRecoil.begin(), directionTimes);
-    std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
+    UnitTiming & times = timing.units.emplace_back(unitTiming(art));
+
+    if (art.children)
+    {
+        times.members = std::make_unique<UnitTiming>(unitTiming(*art.children));
+    }
+
     return times;
 }
 

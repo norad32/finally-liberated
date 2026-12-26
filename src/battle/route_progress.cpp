@@ -2,6 +2,7 @@
 #include "battle/sound.hpp"
 #include "battle/step.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -18,8 +19,7 @@ namespace
 void flightTick(Unit * unit, int elapsed)
 {
     const int dir = board::heading(unit->position.facing);
-    const UnitArt * art = unit->art;
-    const Pose * step = &art->flight.at(static_cast<size_t>(unit->flight_delta < 0)).at(dir);
+    const MotionStep & step = unit->timing->altitude.at(static_cast<size_t>(unit->flight_delta < 0)).at(dir);
 
     if (unit->flight_delay != 0)
     {
@@ -28,8 +28,8 @@ void flightTick(Unit * unit, int elapsed)
 
     while ((unit->flight_delay <= 0) && (unit->flight_delta != 0))
     {
-        unit->flight_delta += step->layers.front().dy;
-        unit->flight_delay += step->duration;
+        unit->flight_delta += step.dy;
+        unit->flight_delay += step.ms;
     }
 }
 

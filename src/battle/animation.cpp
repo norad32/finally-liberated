@@ -3,6 +3,7 @@
 #include "battle/loop.hpp"
 #include "battle/sound.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -295,20 +296,19 @@ void tickObjectives(Game * game, int delta)
 void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
 {
     auto & flight = unitView.returning;
-    const auto & poses = unit.art->drive.front().at(board::heading(unit.recall_frame));
+    const auto & steps = unit.timing->drive.front().at(board::heading(unit.recall_frame));
     flight.delay -= elapsed;
 
     while ((flight.remaining > 0) && (flight.delay <= 0))
     {
-        if (std::cmp_greater_equal(flight.frame, poses.size()) || (poses.at(flight.frame).count == 0))
+        if (flight.frame >= steps.count)
         {
             flight.frame = 0;
         }
 
-        const Pose & pose = poses.at(flight.frame++);
         constexpr int speed = 4;
         flight.x += board::heading(unit.recall_frame) == board::west ? -speed : speed;
-        flight.delay += pose.duration;
+        flight.delay += steps.steps.at(flight.frame++).ms;
         flight.remaining -= speed;
     }
 }

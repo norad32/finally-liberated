@@ -1,10 +1,13 @@
 #pragma once
 
+#include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
 #include <cstddef>
 #include <list>
+#include <memory>
 #include <numeric>
 #include <span>
 
@@ -29,15 +32,63 @@ struct MissileTiming
     std::array<FrameTimes<missile_art::missileFrames>, record_size::directions> flight{};
 };
 
+// One animation step and how far it moves the sprite.
+struct MotionStep
+{
+    int ms{};
+    int dx{};
+    int dy{};
+};
+
+struct MotionSteps
+{
+    static constexpr size_t maxSteps = 8;
+    std::array<MotionStep, maxSteps> steps{};
+    int count{};
+};
+
 struct UnitTiming
 {
     static constexpr size_t actionFrames = 8;
+    static constexpr size_t idleBanks = 9;
     using Directions = std::array<FrameTimes<actionFrames>, record_size::directions>;
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
     std::array<Directions, 2> coveredRecoil{};
     std::array<Directions, 2> closeCombat{}; // The second one is for units in cover.
+    using Motion = std::array<MotionSteps, record_size::directions>;
+    Motion walk{};
+    std::array<Motion, 3> drive{};                                             // Level, uphill and downhill
+    std::array<std::array<MotionStep, record_size::directions>, 2> altitude{}; // Up and down
+    std::array<MotionStep, idleBanks * actionFrames> idle{};
+    std::array<int, idleBanks> idleStart{};
+    std::array<int, idleBanks> idleCount{};
+    std::unique_ptr<UnitTiming> members; // Null if they move like their leader.
 };
+
+[[nodiscard]] inline const UnitTiming & memberTiming(const UnitTiming * timing, int member)
+{
+    return (member != 4) && timing->members ? *timing->members : *timing;
+}
+
+[[nodiscard]] inline const MotionSteps & walkingSteps(const UnitTiming & timing, int action)
+{
+    constexpr unsigned climbing = 0x2000U;
+    constexpr unsigned descending = 0x4000U;
+    const auto heading = static_cast<size_t>(board::heading(action));
+
+    if (binary::masked(action, climbing) != 0)
+    {
+        return timing.drive.at(1).at(heading);
+    }
+
+    if (binary::masked(action, descending) != 0)
+    {
+        return timing.drive.at(2).at(heading);
+    }
+
+    return timing.walk.at(heading);
+}
 
 // Loaded from the artwork. In the original, animations decide when a shot lands or a unit arrives.
 struct BattleTiming
