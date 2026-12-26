@@ -14,6 +14,19 @@ The diagram leaves out links already implied by a longer path. The
 - No library may depend on `fl_game`. Of the libraries, only `fl_media` and `fl_game` need FFmpeg.
 - The battle, campaign, save and interface code inside `fl_game` is still mutually dependent. Some calls into drawing and sound must stay synchronous because their timing affects random rolls and event order.
 
+## Battle phases
+
+`Battle::pending` holds the current phase of a battle. A phase timer checks it every
+200 ms and starts the next action. Animations run on their own 10 ms timer and end most
+phases.
+
+![Battle phases and what leads from one to the next](images/battle-phases.png)
+
+- **Losses can happen in any phase.** That's why their transitions start at the border. After "Unit done", landing shots no longer cause a pause.
+- **The delay runs on its own.** It isn't reset when the phase changes, and only its end releases a pause.
+- **Short redirected shots and Vortex missiles** keep the phase and delay they started from.
+- **Saves** only hold idle, withdrawing, handover and active fields.
+
 ## Source layout
 
 | Path | Contents |
@@ -52,4 +65,5 @@ UMLET_HOME=~/umlet docs/images/export.sh
 
 The PNG files have a transparent background. Keep the grey lines and the light boxes
 with dark text, so they can be read in light and dark mode. Draw connectors straight or
-with right angles.
+with right angles, and follow UML: components with dashed dependencies, states with
+transitions labelled `event [condition] / action`.

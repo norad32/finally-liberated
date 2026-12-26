@@ -93,6 +93,7 @@ add_game_tests(game_tests fl_game
     battle/morale_test.cpp
     battle/occupancy_test.cpp
     battle/orders_test.cpp
+    battle/phase_test.cpp
     battle/projectiles_test.cpp
     battle/pulse_test.cpp
     battle/route_search_test.cpp
