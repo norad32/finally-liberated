@@ -4,12 +4,12 @@
 #include "battle/damage.hpp"
 #include "battle/flight.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
 
@@ -61,7 +61,7 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
 {
     Session & session = game.session;
     Battle & battle = *session.battle;
-    const int count = 1 + (combat::roll(game, "special_attack:1") % 10);
+    const int count = 1 + (Dice{game.rng}.roll("special_attack:1") % 10);
 
     if (count == 1)
     {
@@ -79,7 +79,7 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
     {
         Point aim = combat::tilePoint(session.map, target->position);
 
-        if (combat::roll(game, "special_attack:9") % board::percent <= hitChance(&session, left, target, 0))
+        if (Dice{game.rng}.roll("special_attack:9") % board::percent <= hitChance(&session, left, target, 0))
         {
             result = combat::impact(game, left, target, weapon, aim);
         }
@@ -116,9 +116,8 @@ namespace
 
 /* The two rings are centered on the lifted unit but indexed by the shooter's parity. The
    last lookup survives an empty search. */
-const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * target)
+const Unit * landingVictim(const Session & session, Dice dice, const Unit * attacker, const Unit * target)
 {
-    const Session * session = &game.session;
     std::array<const Unit *, combat_rules::outerCells> options{};
     const Unit * victim = nullptr;
     int count = 0;
@@ -126,10 +125,10 @@ const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * targ
     for (int i = 0; i < combat_rules::outerCells; i++)
     {
         const Position tile = ringCell(target->position, binary::parity(attacker->position.x), i);
-        victim = routeBlocker(session, target, tile.x, tile.y);
+        victim = routeBlocker(&session, target, tile.x, tile.y);
 
         if ((victim == nullptr) || ((victim->flags & unit_flag::inactive) != 0U) || (victim->detachment < 0) ||
-            !hostile(*session, victim->side, attacker->side) ||
+            !hostile(session, victim->side, attacker->side) ||
             (combat::protection(victim->unitType, 1, 0) > combat::protection(target->unitType, 1, 0)))
         {
             continue;
@@ -143,14 +142,13 @@ const Unit * landingVictim(Game & game, const Unit * attacker, const Unit * targ
         return victim;
     }
 
-    return options.at(count == 1 ? 0 : combat::roll(game, "special_attack:2") % count);
+    return options.at(count == 1 ? 0 : dice.roll("special_attack:2") % count);
 }
 
-Position scatterLanding(Game & game, const Unit & victim)
+Position scatterLanding(const Session & session, Dice dice, const Unit & victim)
 {
-    const Session & session = game.session;
-    int steps = 1 + (combat::roll(game, "special_attack:4") % 3);
-    const int direction = combat::roll(game, "special_attack:5") % board::directions;
+    int steps = 1 + (dice.roll("special_attack:4") % 3);
+    const int direction = dice.roll("special_attack:5") % board::directions;
     Position dest = victim.position;
 
     while ((steps--) != 0)
@@ -169,19 +167,19 @@ struct Drop
     int collision{-1};
 };
 
-Drop chooseDrop(Game & game, const Unit & attacker, const Unit & victim)
+Drop chooseDrop(const Session & session, Dice dice, const Unit & attacker, const Unit & victim)
 {
-    const Unit * other = landingVictim(game, &attacker, &victim);
+    const Unit * other = landingVictim(session, dice, &attacker, &victim);
 
-    if ((other != nullptr) && (combat::roll(game, "special_attack:3") % 3 == 0))
+    if ((other != nullptr) && (dice.roll("special_attack:3") % 3 == 0))
     {
         Position cell = victim.position;
         cell.x = other->position.x;
         cell.y = other->position.y;
-        return {.cell = cell, .collision = game.session.unitIndex(other)};
+        return {.cell = cell, .collision = session.unitIndex(other)};
     }
 
-    return {.cell = scatterLanding(game, victim)};
+    return {.cell = scatterLanding(session, dice, victim)};
 }
 
 } // namespace
@@ -204,14 +202,14 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
     Drop drop;
     int beams = 1;
     int facing = board::heading(unitFrame(t));
-    const bool hit = combat::roll(game, "special_attack:7") % board::dieSides <= ((kind == 4) || (kind == 6) ? 1 : 2);
+    const bool hit = Dice{game.rng}.roll("special_attack:7") % board::dieSides <= ((kind == 4) || (kind == 6) ? 1 : 2);
 
     if (hit)
     {
-        drop = chooseDrop(game, *left, *t);
+        drop = chooseDrop(session, Dice{game.rng}, *left, *t);
         t->position = t->route.goal = drop.cell;
         t->stripped = false;
-        facing = board::heading(facing + (((combat::roll(game, "special_attack:6") % 2) != 0) ? 1 : -1));
+        facing = board::heading(facing + (((Dice{game.rng}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
         beams = std::clamp(staggeredDistance(start.x, start.y, target.x, target.y) / 2, 2, combat_rules::burstLimit);
     }
 

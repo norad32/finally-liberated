@@ -8,6 +8,7 @@
 #include "fl/runtime.hpp"
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace
@@ -110,15 +111,18 @@ CloseCombatScore closeCombatRating(const Unit * unit)
 
 /* Estimates never roll. Resolve the pair of base dice before either trait die, then apply
    each opponent's prior engagements. */
-void resolveCloseCombat(const Unit * left, const Unit * right, Random * rng, std::array<CloseCombatScore, 2> & result)
+void resolveCloseCombat(const Unit * left,
+                        const Unit * right,
+                        std::optional<Dice> dice,
+                        std::array<CloseCombatScore, 2> & result)
 {
     result.front() = closeCombatRating(left);
     result.at(1) = closeCombatRating(right);
 
-    if (rng != nullptr)
+    if (dice)
     {
-        result.front().score += battleDrawAt(rng, "assault_strength:1") % board::dieSides;
-        result.at(1).score += battleDrawAt(rng, "assault_strength:2") % board::dieSides;
+        result.front().score += dice->roll("assault_strength:1") % board::dieSides;
+        result.at(1).score += dice->roll("assault_strength:2") % board::dieSides;
     }
 
     for (int i = 0; i < 2; i++)
@@ -126,9 +130,7 @@ void resolveCloseCombat(const Unit * left, const Unit * right, Random * rng, std
         if ((result.at(i).traits & 1U) != 0U)
         {
             result.at(i).score +=
-                (rng != nullptr)
-                    ? 1 + (battleDrawAt(rng, (i != 0) ? "assault_strength:4" : "assault_strength:3") % board::dieSides)
-                    : 3;
+                dice ? 1 + (dice->roll((i != 0) ? "assault_strength:4" : "assault_strength:3") % board::dieSides) : 3;
         }
     }
 
@@ -137,9 +139,8 @@ void resolveCloseCombat(const Unit * left, const Unit * right, Random * rng, std
         for (int j = ((i != 0) ? left : right)->engagements; j > 0; j--)
         {
             result.at(i).score +=
-                (rng != nullptr)
-                    ? 1 + (battleDrawAt(rng, (i != 0) ? "assault_strength:6" : "assault_strength:5") % board::dieSides)
-                    : 3 + binary::parity(j);
+                dice ? 1 + (dice->roll((i != 0) ? "assault_strength:6" : "assault_strength:5") % board::dieSides)
+                     : 3 + binary::parity(j);
         }
     }
 }
@@ -154,7 +155,7 @@ int closeCombatValue(const Unit * left, const Unit * right)
     }
 
     std::array<CloseCombatScore, 2> pair{};
-    resolveCloseCombat(left, right, nullptr, pair);
+    resolveCloseCombat(left, right, std::nullopt, pair);
     const int weight = pair.front().score + 5 - pair.at(1).score;
 
     if (weight < 0)

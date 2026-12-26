@@ -111,7 +111,7 @@ bool prepareRestoredUnits(const Reader & reader, Session & session, Random & rng
     {
         for (int i = 0; i < session.count; i++)
         {
-            scatterSquadMembers(&session.units.at(i), &rng);
+            scatterSquadMembers(&session.units.at(i), CosmeticRandom{rng});
         }
     }
 

@@ -1,12 +1,12 @@
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -100,7 +100,7 @@ int loseMember(Game & game, Unit * target, bool armed)
     if (((target->flags & unit_flag::squad) != 0U) && (children > 0))
     {
         *loss = chargeLoss(*loss, target, 3);
-        int rank = combat::roll(game, "remove_figure:1") % children;
+        int rank = Dice{game.rng}.roll("remove_figure:1") % children;
 
         for (int i = 0; i < 4; i++)
         {
@@ -168,7 +168,7 @@ void showCasualty(Game & game, Unit * target, int member)
     const Session * session = &game.session;
     Battle * battle = session->battle.get();
     battle_sound::casualty(game, *target);
-    const int turn = combat::roll(game, member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
+    const int turn = Dice{game.rng}.roll(member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = (target->flags & unit_flag::squad) != 0U;
     Fallen * item = &battle->fallen.at(battle->fallen_count);
     item->in_squad = squad;

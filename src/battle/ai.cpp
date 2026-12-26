@@ -382,7 +382,7 @@ Unit * launchAircraft(Game * game)
         for (int trial = 0; trial < ai_rules::positionTrials * ai_rules::edgeTrials; trial++)
         {
             const char * site = edge.x == board::wildcard ? "launch_aircraft:1" : "launch_aircraft:2";
-            const int axis = 10 + (battleDrawAt(&game->rng, site) % 50);
+            const int axis = 10 + (Dice{game->rng}.roll(site) % 50);
 
             if (edge.x == board::wildcard)
             {
@@ -657,7 +657,7 @@ void rankMove(Game * game, Unit * unit)
         (unit->movement >= unit->unitType->speed) && coverAllowed(&session->map, best.x, best.y))
     {
         unit->digging = true;
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
         unit->movement = 0;
         session->action_mode = 1;
     }

@@ -221,7 +221,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
         }
         else
         {
-            scatterSquadMembers(unit, &game->rng);
+            scatterSquadMembers(unit, CosmeticRandom{game->rng});
         }
     }
 }

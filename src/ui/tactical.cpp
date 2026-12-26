@@ -932,7 +932,7 @@ void prepareBattlePoses(Game * game, Session * session)
 
         std::array<std::array<int8_t, 2>, board::squadMembers> deployed{};
         memcpy(deployed.data(), unit->scatter.data(), sizeof deployed);
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
 
         /* Keep the next SET frame if the action and anchor are unchanged. The stopped clock has
            not painted a frame yet. */
@@ -949,7 +949,7 @@ void prepareBattlePoses(Game * game, Session * session)
     {
         for (int i = 0; i < session->count; i++)
         {
-            refreshAllowance(&session->units.at(i), session->round, &game->rng);
+            refreshAllowance(&session->units.at(i), session->round, Dice{game->rng});
         }
     }
 
@@ -2189,7 +2189,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, U
     else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
     {
         unit->position.facing = board::standing(id - tactical_id::north);
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
     }
     else if (id != 0)
     {

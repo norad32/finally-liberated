@@ -1,12 +1,12 @@
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/damage.hpp"
-#include "battle/roll.hpp"
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <cstddef>
 
 namespace
@@ -42,7 +42,7 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
     {
         attacker->position.facing = board::standing(d);
         attacker->arrived = false;
-        scatterSquadMembers(attacker, &game.rng);
+        scatterSquadMembers(attacker, CosmeticRandom{game.rng});
         return false;
     }
 
@@ -97,11 +97,11 @@ void startCloseCombat(Game * game, Unit * left)
     battle->pending = field_action::fighting;
     battle->marker_time = marker_state::markerAbsent;
     left->position.facing = board::withHeading(board::defending, board::heading(left->position.facing));
-    resolveCloseCombat(left, right, &game->rng, battle->duel);
+    resolveCloseCombat(left, right, Dice{game->rng}, battle->duel);
 
     if (((battle->duel.front().traits & combat_rules::specialTrait) != 0U) &&
         ((right->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) &&
-        (binary::parity(combat::roll(*game, "start_assault:1")) != 0))
+        (binary::parity(Dice{game->rng}.roll("start_assault:1")) != 0))
     {
         battle->duel.at(1).score = -defeatScore;
     }
@@ -134,7 +134,7 @@ bool closeCombatLoss(Game & game, Unit * unit, int margin, unsigned traits)
 {
     if ((traits & 2U) != 0U)
     {
-        margin += (combat::roll(game, "assault_loss:1") % board::dieSides) + 1;
+        margin += (Dice{game.rng}.roll("assault_loss:1") % board::dieSides) + 1;
     }
 
     if (combat::absorbDamage(game, unit, margin) && (((traits & 4U) == 0U) || combat::absorbDamage(game, unit, 0)))
@@ -228,7 +228,7 @@ void advanceCloseCombat(Game * game, int elapsed)
         {
             unit->position.facing = board::standing(board::heading(unit->position.facing));
             unit->arrived = false;
-            scatterSquadMembers(unit, &game->rng);
+            scatterSquadMembers(unit, CosmeticRandom{game->rng});
         }
     }
 

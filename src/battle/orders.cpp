@@ -344,7 +344,7 @@ void undoOrder(Game * game)
         unit->flags = unit->undo.flags;
         unit->undo.valid = false;
         routes::stop(game, unit);
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
 
         if ((unit == lead) && unit->arrived && (session->battle->marker_time >= marker_state::markerDurationMs))
         {

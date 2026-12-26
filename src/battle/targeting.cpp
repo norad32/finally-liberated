@@ -103,9 +103,8 @@ namespace
 /* The tower draws power from nearby allies on each evaluation. Zero charge deliberately
    enters the second bracket. Preview suppresses the sparks, but equipped allies and
    overload still consume draws. */
-int towerPreview(Game & game, const Unit * unit, Weapon * preview)
+int towerPreview(const Session * session, Dice dice, const Unit * unit, Weapon * preview)
 {
-    const Session * session = &game.session;
     int charge = 0;
 
     for (int i = 0; i < session->count; i++)
@@ -134,11 +133,11 @@ int towerPreview(Game & game, const Unit * unit, Weapon * preview)
         }
         else if ((ally->flags & unit_flag::titan) != 0U)
         {
-            charge += 1 + (battleDrawAt(&game.rng, "special_parameters:1") % chargeChoices);
+            charge += 1 + (dice.roll("special_parameters:1") % chargeChoices);
         }
     }
 
-    if ((charge > chargeThreshold) && (battleDrawAt(&game.rng, "special_parameters:3") % chargeChoices == 0))
+    if ((charge > chargeThreshold) && (dice.roll("special_parameters:3") % chargeChoices == 0))
     {
         return 0;
     }
@@ -217,7 +216,7 @@ int targetValue(Game * game, const Unit * attacker, const Unit * target, int slo
     if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::weirdboyTower)
     {
         preview = *weapon;
-        chance = towerPreview(*game, attacker, &preview);
+        chance = towerPreview(&game->session, Dice{game->rng}, attacker, &preview);
         weapon = &preview;
     }
     else if (((weapon->flags & weapon_flag::effectClass) == 0U) && (weapon->key == weapon_key::bubbleChukka))

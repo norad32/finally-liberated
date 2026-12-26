@@ -231,7 +231,7 @@ void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
     if (rotate || isSnapFire || (session.turn != session.owner))
     {
         unit.arrived = false;
-        scatterSquadMembers(&unit, &game.rng);
+        scatterSquadMembers(&unit, CosmeticRandom{game.rng});
     }
 }
 

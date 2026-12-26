@@ -70,10 +70,9 @@ namespace
 
 /* Each failed search shifts the wildcard axis in the same randomly
    chosen direction, even after the last of six attempts. */
-Position exitGoal(Game * game, Unit * unit)
+Position exitGoal(Session * session, Dice dice, Unit * unit)
 {
-    Session * session = &game->session;
-    const int step = (binary::parity(battleDrawAt(&game->rng, "exit_goal:1")) != 0) ? 3 : -3;
+    const int step = (binary::parity(dice.roll("exit_goal:1")) != 0) ? 3 : -3;
     const Position edge = playerEdge(session, unit->side);
     Position goal = edge;
 
@@ -221,7 +220,7 @@ void withdrawUnits(Game * game)
         f->movement = 2 * f->unitType->speed;
         session->selected = i;
         battle->no_selection = false;
-        const Position goal = exitGoal(game, f);
+        const Position goal = exitGoal(session, Dice{game->rng}, f);
 
         if (game->observeRoute != nullptr)
         {

@@ -50,7 +50,7 @@ constexpr int overlayDepth = 6;
 
 } // namespace sprite_art
 
-void scatterSquadMembers(Unit * unit, Random * rng)
+void scatterSquadMembers(Unit * unit, CosmeticRandom random)
 {
     unit->child_cover = unit->covered;
     memset(unit->next_pose.data(), 0, sizeof unit->next_pose);
@@ -68,8 +68,8 @@ void scatterSquadMembers(Unit * unit, Random * rng)
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        unit->scatter.at(i).front() = static_cast<int8_t>((drawAt(rng, "jitter_figures:1") % ((2 * w) + 1)) - w);
-        unit->scatter.at(i).at(1) = static_cast<int8_t>((drawAt(rng, "jitter_figures:2") % ((2 * h) + 1)) - h);
+        unit->scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
+        unit->scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
     }
 }
 

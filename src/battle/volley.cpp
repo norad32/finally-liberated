@@ -3,11 +3,11 @@
 #include "battle/flight.hpp"
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/special_attacks.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <algorithm>
 
 namespace
@@ -22,23 +22,23 @@ namespace
 {
 
 /* Consume the direction even for a zero-length scatter. */
-void scatterAim(Game & game, Position & cell)
+void scatterAim(const Map & map, Dice dice, Position & cell)
 {
-    if ((combat::roll(game, "scatter_aim:1") % 3) == 0)
+    if ((dice.roll("scatter_aim:1") % 3) == 0)
     {
         return;
     }
 
-    const int first = combat::roll(game, "scatter_aim:2");
-    int steps = binary::masked(first + 1, static_cast<unsigned>(combat::roll(game, "scatter_aim:3") + 3) & 3U);
-    const int direction = binary::masked(combat::roll(game, "scatter_aim:4"), board::directionMask);
+    const int first = dice.roll("scatter_aim:2");
+    int steps = binary::masked(first + 1, static_cast<unsigned>(dice.roll("scatter_aim:3") + 3) & 3U);
+    const int direction = binary::masked(dice.roll("scatter_aim:4"), board::directionMask);
 
     while ((steps--) != 0)
     {
         cell = board::adjacent(cell, direction);
     }
 
-    cell = combat::clampToMap(game.session.map, cell);
+    cell = combat::clampToMap(map, cell);
 }
 
 void flyPulsa(const Session & session, Projectile & shot)
@@ -114,7 +114,7 @@ combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, 
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
-        if (combat::roll(game, shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
+        if (Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
         {
             accumulateHits(shot, combat::impact(game, &left, &target, weapon, aim));
         }
@@ -143,11 +143,11 @@ combat::Point aimBarrage(Game & game, const Unit & left, const Unit * target, in
                      shot.cell.y,
                      (target != nullptr) ? sightHeight(*target) : 0))
     {
-        scatterAim(game, shot.cell);
+        scatterAim(game.session.map, Dice{game.rng}, shot.cell);
     }
 
     shot.redirected = session.battle->fields && ((left.flags & unit_flag::titan) == 0U) &&
-                      combat::coveredByField(&session.map, shot.cell) && ((combat::roll(game, "intercept_cell:1") % 3) != 0);
+                      combat::coveredByField(&session.map, shot.cell) && ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
     return combat::tilePoint(session.map, shot.cell);
 }
 
@@ -225,7 +225,7 @@ void launchMissile(Game & game, const Unit & unit, Projectile & shot)
     else
     {
         // Warp uses the Barrage hop count as the last critical hit's severity.
-        shot.payload = 3 + (combat::roll(game, "launch_special:2") % 4);
+        shot.payload = 3 + (Dice{game.rng}.roll("launch_special:2") % 4);
     }
 
     const auto end = shot.cell;

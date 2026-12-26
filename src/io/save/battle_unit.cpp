@@ -116,7 +116,7 @@ bool readPoseExtension(Reader & reader,
 
     if (size > 1)
     {
-        makeSquad(unit, &rng);
+        makeSquad(unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
         unit->covered = binary::masked(header.frame, slot_rules::coveredPose) != 0;
         return readSquadPose(reader, *unit, size);
@@ -130,7 +130,7 @@ bool readPoseExtension(Reader & reader,
     if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
-        equipUnit(unit, &rng);
+        equipUnit(unit, Dice{rng});
         return readEquipment(reader, *unit, catalog);
     }
 

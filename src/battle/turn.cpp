@@ -227,6 +227,7 @@ void finishOrders(Session * session, int detachment)
    depleted shield, even after a successful roll. */
 void combat_effects::repairExtended(Game * game, Unit * unit)
 {
+    const Dice dice{game->rng};
     const int mode = unit->unitType->shield_mode;
 
     if ((mode == 4) && (unit->shields_down < unit->capacity))
@@ -235,12 +236,12 @@ void combat_effects::repairExtended(Game * game, Unit * unit)
 
         for (int i = 0; i < game->session.round; i++)
         {
-            total += 1 + (battleDrawAt(&game->rng, "repair_extended:1") % board::dieSides);
+            total += 1 + (dice.roll("repair_extended:1") % board::dieSides);
         }
 
         if (total >= turn_rules::repairThreshold)
         {
-            const int failure = battleDrawAt(&game->rng, "repair_extended:3") % 3;
+            const int failure = dice.roll("repair_extended:3") % 3;
 
             if (failure != 0)
             {
@@ -249,7 +250,7 @@ void combat_effects::repairExtended(Game * game, Unit * unit)
 
             if (failure == 2)
             {
-                unit->damage = 1 + (battleDrawAt(&game->rng, "repair_extended:2") % 3);
+                unit->damage = 1 + (dice.roll("repair_extended:2") % 3);
             }
         }
     }
@@ -258,7 +259,7 @@ void combat_effects::repairExtended(Game * game, Unit * unit)
     {
         for (int i = unit->shields_down; i > 0; i--)
         {
-            if ((battleDrawAt(&game->rng, "repair_extended:4") % 3) == 0)
+            if ((dice.roll("repair_extended:4") % 3) == 0)
             {
                 unit->shields_down--;
             }
@@ -268,13 +269,12 @@ void combat_effects::repairExtended(Game * game, Unit * unit)
     /* The per-mount loop in the reference starts with a zero bit mask. */
     if (unit->marked_slots != unit->disabled_slots)
     {
-        if (((unit->disabled_slots & drive_flag::destroyed) != 0U) &&
-            ((battleDrawAt(&game->rng, "repair_extended:6") % 3) == 0))
+        if (((unit->disabled_slots & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
         {
             unit->disabled_slots &= ~drive_flag::destroyed;
         }
 
-        if (((unit->disabled_slots & drive_flag::damaged) != 0U) && ((battleDrawAt(&game->rng, "repair_extended:7") % 3) == 0))
+        if (((unit->disabled_slots & drive_flag::damaged) != 0U) && ((dice.roll("repair_extended:7") % 3) == 0))
         {
             unit->disabled_slots &= ~drive_flag::damaged;
         }
@@ -336,7 +336,7 @@ void prepareRound(Game * game)
                 continue;
             }
 
-            checkSuppression(game, side, j);
+            checkSuppression(*session, Dice{game->rng}, side, j);
         }
     }
 
@@ -390,10 +390,10 @@ bool refreshRound(Game * game)
         {
             f->digging = false;
             f->covered = true;
-            scatterSquadMembers(f, &game->rng);
+            scatterSquadMembers(f, CosmeticRandom{game->rng});
         }
 
-        refreshAllowance(f, session->round, &game->rng);
+        refreshAllowance(f, session->round, Dice{game->rng});
 
         if ((f->unitType->flags & unit_type_flag::transport) != 0U)
         {

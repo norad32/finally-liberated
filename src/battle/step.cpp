@@ -352,11 +352,15 @@ bool routes::beginStep(Game * game, Unit * unit)
     {
         unit->arrived = false;
         unit->position.facing = route->next.facing;
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {
-        startWalk(&game->session, unit, &game->rng, false, routes::stepBank(&game->session.map, position, route->next, false));
+        startWalk(&game->session,
+                  unit,
+                  CosmeticRandom{game->rng},
+                  false,
+                  routes::stepBank(&game->session.map, position, route->next, false));
     }
     else
     {
@@ -410,7 +414,7 @@ bool continueTurn(Game * game, Unit * unit)
         unit->route.turning = false;
         unit->route.active = true;
         unit->route.next = unit->position;
-        startWalk(&game->session, unit, &game->rng, true, 0);
+        startWalk(&game->session, unit, CosmeticRandom{game->rng}, true, 0);
         /* The detachment projects onto its final bearing, but the saved pose records just the
            first octant of the turn. */
         unit->squad_pose =
@@ -567,13 +571,17 @@ bool routes::followAi(Game * game, Unit * unit)
         {
             if ((unit->flags & unit_flag::squad) != 0U)
             {
-                startWalk(session, unit, &game->rng, true, routes::stepBank(&session->map, from, unit->position, true));
+                startWalk(session,
+                          unit,
+                          CosmeticRandom{game->rng},
+                          true,
+                          routes::stepBank(&session->map, from, unit->position, true));
             }
 
             break;
         }
 
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
         unit->route.active = false;
         routes::restartIdle(*unit);
         /* Synchronous movement relocates the unit before the animation

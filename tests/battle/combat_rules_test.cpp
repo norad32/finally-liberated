@@ -5,6 +5,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -36,13 +37,13 @@ TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "
     const Unit attacker{.unitType = &infantry};
     const Unit defender{.unitType = &infantry, .engagements = 1};
     std::array<CloseCombatScore, 2> estimate{};
-    resolveCloseCombat(&attacker, &defender, nullptr, estimate);
+    resolveCloseCombat(&attacker, &defender, std::nullopt, estimate);
     CHECK(estimate.front().score - estimate.back().score == 4);
 }
 
 TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_ApplyArmourAndPriorEngagementRolls", "[battle][combat]")
 {
-    resolveCloseCombat(&attacker, &defender, &rng, result);
+    resolveCloseCombat(&attacker, &defender, Dice{rng}, result);
     CHECK(std::array{result.front().score, result.back().score} == std::array{20, 11});
 }
 
@@ -51,7 +52,7 @@ TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeArmourAn
     static std::vector<std::string_view> draws;
     draws.clear();
     rng.observe = [](const char * site, uint32_t, uint32_t, int) { draws.emplace_back(site); };
-    resolveCloseCombat(&attacker, &defender, &rng, result);
+    resolveCloseCombat(&attacker, &defender, Dice{rng}, result);
     const std::vector<std::string_view> expected{
         "next_seeded:1",
         "assault_strength:1",

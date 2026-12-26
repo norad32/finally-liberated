@@ -155,7 +155,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
         for (int i = 0; i < session->count; i++)
         {
-            scatterSquadMembers(&session->units.at(i), &game->rng);
+            scatterSquadMembers(&session->units.at(i), CosmeticRandom{game->rng});
         }
 
         session->selected = session->count;
@@ -175,7 +175,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
         for (int i = session->selected; i < session->count; i++)
         {
-            scatterSquadMembers(&session->units.at(i), &game->rng);
+            scatterSquadMembers(&session->units.at(i), CosmeticRandom{game->rng});
         }
 
         return true;
@@ -193,7 +193,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(&session->units.at(i), &game->rng);
+        scatterSquadMembers(&session->units.at(i), CosmeticRandom{game->rng});
     }
 
     if (!regionalForce(game, 1, enemy, session->armies.front().points))
@@ -255,7 +255,7 @@ bool startSkirmish(Game * game)
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(&session->units.at(i), &game->rng);
+        scatterSquadMembers(&session->units.at(i), CosmeticRandom{game->rng});
     }
 
     return battle_view::start(game);

@@ -37,11 +37,6 @@ constexpr int effectDelayMs = 750;
 namespace
 {
 
-int draw(Game * game, const char * site)
-{
-    return battleDrawAt(&game->rng, site);
-}
-
 bool inField(const Map * map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
@@ -53,13 +48,13 @@ bool inField(const Map * map, Position position)
 namespace
 {
 
-void tracePulse(Game * game, Projectile * projectile, const Map * map, Position & end, int range, int & direction)
+void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & end, int range, int & direction)
 {
     int distance = pulse_rules::minimumRange;
 
     for (int i = 0; i < 2 * (range - pulse_rules::minimumRange) / pulse_rules::rangeDivisor; i++)
     {
-        distance += (draw(game, "launch_special:1") % board::dieSides) + 1;
+        distance += (dice.roll("launch_special:1") % board::dieSides) + 1;
     }
 
     if (distance < range)
@@ -87,11 +82,11 @@ void tracePulse(Game * game, Projectile * projectile, const Map * map, Position 
         end.x = x;
     }
 
-    if (((draw(game, "launch_special:5") % 3) != 0) || inField(map, end))
+    if (((dice.roll("launch_special:5") % 3) != 0) || inField(map, end))
     {
-        draw(game, "launch_special:6");
-        draw(game, "launch_special:7");
-        int d = binary::masked(draw(game, "launch_special:8"), board::directionMask);
+        dice.roll("launch_special:6");
+        dice.roll("launch_special:7");
+        int d = binary::masked(dice.roll("launch_special:8"), board::directionMask);
 
         for (int n = map->width + map->height; (n != 0) && inField(map, end); n--)
         {
@@ -151,7 +146,7 @@ void launchPulsa(Game * game, Unit * unit, Projectile * projectile)
     }
 
     int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
-    tracePulse(game, projectile, map, end, range, direction);
+    tracePulse(Dice{game->rng}, projectile, map, end, range, direction);
 
     if (end.y > map->height - pulse_rules::bottomMargin)
     {
@@ -233,7 +228,7 @@ void markField(Map * map, Position position)
 
 /* Use the blast column's parity even after the moving unit crosses into a different
    column. */
-void displace(Game * game, const Pulse * p, int index, int distance, int reach)
+void displace(Session * session, Dice dice, const Pulse * p, int index, int distance, int reach)
 {
     static constexpr std::array<int, 24> dx = {
         {0, -1, 1, 1, 0, 2, 2, 1, 1, 1, 2, 0, 0, 1, -1, -1, -1, -2, -2, -1, -1, -1, -2, 0},
@@ -244,15 +239,14 @@ void displace(Game * game, const Pulse * p, int index, int distance, int reach)
             {-1, -1, -1, -1, -1, 0, 0, -1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, -1, 0, -1, 0, -1},
         },
     };
-    Session * session = &game->session;
     const Map * map = &session->map;
     Unit * unit = &session->units.at(index);
     const Position position = p->center;
     const Position start = unit->position;
     const int d = (start.x == position.x) && (start.y == position.y)
-                      ? draw(game, "impact_event:2") % 8
+                      ? dice.roll("impact_event:2") % 8
                       : tileDirection(position.x, position.y, start.x, start.y, 0);
-    const int variant = (d * 3) + (draw(game, "impact_event:3") % 3);
+    const int variant = (d * 3) + (dice.roll("impact_event:3") % 3);
     bool fixed = (unit->flags & unit_flag::titan) != 0U;
 
     while (!fixed && (staggeredDistance(position.x, position.y, unit->position.x, unit->position.y) <= reach))
@@ -308,13 +302,13 @@ void displace(Game * game, const Pulse * p, int index, int distance, int reach)
     motion->steps = (abs(motion->dx) > abs(motion->dy) ? abs(motion->dx) : abs(motion->dy)) / pulse_rules::pixelsPerStep;
     motion->pulsa = true;
     motion->height = ((unit->flags & unit_flag::squad) != 0U) ? 0 : pulse_rules::vehicleHeight;
-    push->hit = draw(game, "impact_event:4");
-    push->impactRoll = draw(game, "impact_event:5");
+    push->hit = dice.roll("impact_event:4");
+    push->impactRoll = dice.roll("impact_event:5");
     push->heading = board::heading(unitFrame(unit));
 
     if ((unit->flags & unit_flag::titan) == 0U)
     {
-        push->heading = binary::masked((push->heading + ((binary::parity(draw(game, "impact_event:6")) != 0) ? 1 : -1)),
+        push->heading = binary::masked((push->heading + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)),
                                        board::directionMask);
     }
 
@@ -355,7 +349,7 @@ void detonate(Game * game, Pulse * p)
 
         if (distance <= reach)
         {
-            displace(game, p, i, distance, reach);
+            displace(session, Dice{game->rng}, p, i, distance, reach);
         }
     }
 
@@ -397,7 +391,7 @@ void startPulse(Game * game, const Projectile * shot)
         .weapon = shot->weapon,
         .center = shot->cell,
         .owner = game->session.turn,
-        .state = draw(game, "pulsa_launch:1") % board::dieSides,
+        .state = Dice{game->rng}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
         .direction = d,
         .action = (binary::masked(d, 3U) == 0) ? 3 : 1 + static_cast<int>(d >= 4),
@@ -416,13 +410,13 @@ void combat_effects::scatterVortex(Game & game, Projectile & shot)
     auto & map = game.session.map;
     auto & end = shot.cell;
 
-    if (((draw(&game, "launch_special:5") % 3) != 0) || inField(&map, end))
+    if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || inField(&map, end))
     {
         constexpr unsigned scatterMask = 9U;
-        const auto first = static_cast<unsigned>(draw(&game, "launch_special:6") + 7);
-        const auto second = static_cast<unsigned>(draw(&game, "launch_special:7"));
+        const auto first = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:6") + 7);
+        const auto second = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:7"));
         int steps = static_cast<int>((first & second & scatterMask) >> 2U);
-        const int direction = draw(&game, "launch_special:8") % board::directions;
+        const int direction = Dice{game.rng}.roll("launch_special:8") % board::directions;
 
         if (inField(&map, end) && (steps == 0))
         {
@@ -474,8 +468,8 @@ void driftVortex(Game & game, Pulse & field)
 {
     auto & map = game.session.map;
     const auto from = field.center;
-    const int direction = draw(&game, "barrage_event:1") % board::directions;
-    const int distance = 1 + (draw(&game, "barrage_event:2") % 3);
+    const int direction = Dice{game.rng}.roll("barrage_event:1") % board::directions;
+    const int distance = 1 + (Dice{game.rng}.roll("barrage_event:2") % 3);
     snapshot(&map, from, field.snapshot, false);
 
     for (int i = 0; i < distance; i++)
@@ -541,7 +535,7 @@ void resolveVortex(Game & game, Pulse & field)
         return;
     }
 
-    field.state = draw(&game, "barrage_event:3") % board::dieSides;
+    field.state = Dice{game.rng}.roll("barrage_event:3") % board::dieSides;
     field.phase = PulsePhase::Settling;
 }
 
@@ -635,7 +629,7 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
             }
 
             p->radius = 2;
-            p->state = draw(game, "impact_event:1") % pulse_rules::finalState;
+            p->state = Dice{game->rng}.roll("impact_event:1") % pulse_rules::finalState;
             p->phase = PulsePhase::Settling;
         }
         else

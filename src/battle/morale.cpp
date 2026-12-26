@@ -1,10 +1,10 @@
 #include "battle/combat_rules.hpp"
-#include "battle/roll.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <span>
@@ -33,26 +33,26 @@ bool hasSupport(const Session & session, const Unit & unit)
 }
 
 // Two rolls for steadfast units, keeping the better one.
-int rollMorale(Game & game, const Unit & unit)
+int rollMorale(Dice dice, const Unit & unit)
 {
-    const int test = combat_rules::lossThreshold + (combat::roll(game, "check_suppression:1") % suppressionRange);
+    const int test = combat_rules::lossThreshold + (dice.roll("check_suppression:1") % suppressionRange);
 
     if ((unit.unitType->flags & unit_type_flag::moraleTrait) == 0U)
     {
         return test;
     }
 
-    return std::max(test, combat_rules::lossThreshold + (combat::roll(game, "check_suppression:2") % suppressionRange));
+    return std::max(test, combat_rules::lossThreshold + (dice.roll("check_suppression:2") % suppressionRange));
 }
 
-void testMorale(Game & game, Unit & unit, int percent, int losses)
+void testMorale(const Session & session, Dice dice, Unit & unit, int percent, int losses)
 {
-    if ((percent > combat_rules::lossThreshold) && hasSupport(game.session, unit))
+    if ((percent > combat_rules::lossThreshold) && hasSupport(session, unit))
     {
         percent -= allyBonus;
     }
 
-    const int test = percent > combat_rules::lossThreshold ? rollMorale(game, unit) : combat_rules::lossThreshold;
+    const int test = percent > combat_rules::lossThreshold ? rollMorale(dice, unit) : combat_rules::lossThreshold;
 
     if (test >= percent)
     {
@@ -66,15 +66,14 @@ void testMorale(Game & game, Unit & unit, int percent, int losses)
 
 } // namespace
 
-void checkSuppression(Game * game, int side, int detachment)
+void checkSuppression(Session & session, Dice dice, int side, int detachment)
 {
-    Session * session = &game->session;
-    int16_t * loss = &session->armies.at(side).losses.at(detachment);
-    const int baseline = session->armies.at(side).baseline.at(detachment);
+    int16_t * loss = &session.armies.at(side).losses.at(detachment);
+    const int baseline = session.armies.at(side).baseline.at(detachment);
     const int percent = lossPercent(*loss, baseline);
     bool first = true;
 
-    for (Unit & unit : std::span{session->units}.first(session->count))
+    for (Unit & unit : std::span{session.units}.first(session.count))
     {
         if ((unit.side != side) || (unit.detachment != detachment) || unit.detached)
         {
@@ -88,10 +87,10 @@ void checkSuppression(Game * game, int side, int detachment)
         }
 
         first = false;
-        testMorale(*game, unit, percent, *loss);
+        testMorale(session, dice, unit, percent, *loss);
     }
 
     /* Use the saved experience level even for rank-zero recruits. */
-    const int recovery = baseline * (detachmentExperience(session, side, detachment) + 1) / 10;
+    const int recovery = baseline * (detachmentExperience(&session, side, detachment) + 1) / 10;
     *loss = first || (recovery > *loss) ? 0 : static_cast<int16_t>(static_cast<unsigned>(*loss - recovery) & ~1U);
 }

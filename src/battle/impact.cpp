@@ -6,13 +6,13 @@
 #include "battle/flight.hpp"
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/sound.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -90,7 +90,7 @@ bool combat::dropVictim(Game & game, Projectile * projectile, int elapsed)
 
     if (squad)
     {
-        scatterSquadMembers(unit, &game.rng);
+        scatterSquadMembers(unit, CosmeticRandom{game.rng});
         // The lookup expects a tile, but gets pixels.
         const Point point = combat::tilePoint(session.map, unit->position);
 
@@ -159,14 +159,13 @@ struct Leg
     Position to;
 };
 
-Leg traceLeg(Game & game, const Projectile & shot, int direction, int range)
+Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction, int range)
 {
-    const Map & map = game.session.map;
     Leg leg{.from = shot.cell, .to = board::adjacent(shot.cell, direction)};
 
     if ((range >= 0) && (shot.area != 0))
     {
-        int steps = 1 + (combat::roll(game, "deflect_projectile:2") % redirectSpread);
+        int steps = 1 + (dice.roll("deflect_projectile:2") % redirectSpread);
 
         while ((steps--) != 0)
         {
@@ -206,7 +205,7 @@ bool findRedirectTarget(Game & game, Projectile & shot, Leg & leg)
     if (shot.area != 0)
     {
         shot.cell = leg.to;
-        shot.redirected = combat::coveredByField(&map, leg.to) && ((combat::roll(game, "deflect_projectile:3") % 3) != 0);
+        shot.redirected = combat::coveredByField(&map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
         return true;
     }
 
@@ -215,7 +214,7 @@ bool findRedirectTarget(Game & game, Projectile & shot, Leg & leg)
     if (traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &tile.x, &tile.y, true))
     {
         leg.to = Position{.x = tile.x, .y = tile.y, .facing = 0};
-        shot.redirected = (combat::roll(game, "deflect_projectile:4") % 3) != 0;
+        shot.redirected = (Dice{game.rng}.roll("deflect_projectile:4") % 3) != 0;
         return shot.redirected;
     }
 
@@ -257,7 +256,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
     Projectile & shot = *projectile;
     const Position origin = shot.cell;
     const Position muzzle = session.units.at(shot.source).position;
-    const int direction = combat::roll(game, "deflect_projectile:1") % board::directions;
+    const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle.x, muzzle.y, origin.x, origin.y);
     const Point from = combat::tilePoint(session.map, origin);
     shot.x = from.x;
@@ -266,7 +265,7 @@ void combat::redirectShot(Game & game, Projectile * projectile)
     shot.delay = redirectDelayMs;
     shot.redirected = false;
 
-    Leg leg = traceLeg(game, shot, direction, range);
+    Leg leg = traceLeg(game.session.map, Dice{game.rng}, shot, direction, range);
     const bool miss = (range < 0) || !findRedirectTarget(game, shot, leg);
 
     if (shot.redirected)
@@ -352,7 +351,7 @@ bool barrageImpact(Game & game, Projectile & shot)
     }
 
     shot.payload--;
-    const int direction = combat::roll(game, "missile_flight:1") % board::directions;
+    const int direction = Dice{game.rng}.roll("missile_flight:1") % board::directions;
     auto end = shot.cell;
 
     for (int i = 0; i < 3; i++)
@@ -518,7 +517,7 @@ void vortexLoss(Game & game, Unit & unit)
 
 void vortexHits(Game & game, Unit & titan, const Weapon * weapon)
 {
-    const int rolls = 1 + (combat::roll(game, "barrage_event:4") % 5);
+    const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
     combat::Point point;
 
     for (int i = 0; i < rolls; i++)

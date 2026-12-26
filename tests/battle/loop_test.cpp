@@ -150,3 +150,21 @@ TEST_CASE("StateHash_Should_Change_If_UnitIsDamaged", "[battle][loop]")
     battle.target->damage++;
     CHECK(stateHash(*battle.session, battle.game->rng) != before);
 }
+
+TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][loop]")
+{
+    const uint32_t seed = GENERATE(range(0U, 20U));
+    Barrage plain{seed};
+    Barrage decorated{seed};
+    plain.fire();
+    decorated.fire();
+
+    for (int i = 0; i < 500; i++)
+    {
+        plain.advance({10}, 10);
+        decorated.advance({10}, 10);
+        CosmeticRandom{decorated.game->rng}.draw("test");
+    }
+
+    CHECK(stateHash(*decorated.session, decorated.game->rng) == stateHash(*plain.session, plain.game->rng));
+}

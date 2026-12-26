@@ -4,7 +4,6 @@
 #include "battle/damage.hpp"
 #include "battle/footprint.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/data.hpp"
@@ -157,8 +156,9 @@ void crushOccupants(Game & game, const Structure * structure)
 
     /* Even at zero effects volume, choose and request a sample. Both draws share the runtime
        RNG. */
-    drawAt(&game.rng, "collapse:1");
-    drawAt(&game.rng, "dispatch_sample:1");
+    const CosmeticRandom random{game.rng};
+    random.draw("collapse:1");
+    random.draw("dispatch_sample:1");
 }
 
 } // namespace
@@ -190,7 +190,7 @@ void damageRing(Game & game, int x, int y, int power, bool center)
     if ((structure == nullptr) || (memcmp(&structure->name.at(1), "_HOLE", holeSuffixBytes) == 0))
     {
         if (center && ((structure != nullptr) ||
-                       ((board::terrainKind(cell->terrain) == 0) && ((combat::roll(game, "update_crater:1") % 4) == 0))))
+                       ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
             const int index = (structure != nullptr) ? static_cast<int>(structure - map->objects.data()) : map->structures;
 
@@ -213,8 +213,8 @@ void damageRing(Game & game, int x, int y, int power, bool center)
         return;
     }
 
-    int score = combat::roll(game, "damage_ring:1") % board::dieSides;
-    score += (combat::roll(game, "damage_ring:2") % board::dieSides) + structure->resistance - (power / powerScale);
+    int score = Dice{game.rng}.roll("damage_ring:1") % board::dieSides;
+    score += (Dice{game.rng}.roll("damage_ring:2") % board::dieSides) + structure->resistance - (power / powerScale);
 
     if (score < 2)
     {
@@ -254,7 +254,7 @@ void blastUnit(Game & game, Unit * unit, const Projectile & shot)
     int members = ((unit->flags & unit_flag::squad) != 0U) ? combat_rules::survivors(unit) : 1;
     combat::Point point;
 
-    while ((combat::roll(game, "area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
+    while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
     {
         const auto result = combat::impact(game, nullptr, unit, shot.weapon, point);
 
@@ -316,7 +316,7 @@ void combat::areaHit(Game & game, const Projectile * projectile)
 
         const int distance = staggeredDistance(center.x, center.y, unit->position.x, unit->position.y) + unit->altitude;
 
-        if ((distance < radius) || ((distance == radius) && (binary::parity(combat::roll(game, "area_hit:1")) != 0)))
+        if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
         {
             blastUnit(game, unit, *projectile);
         }
@@ -389,7 +389,7 @@ void landPush(Game * game, Unit * unit, const Push * push)
 
     if ((unit->flags & unit_flag::squad) != 0U)
     {
-        scatterSquadMembers(unit, &game->rng);
+        scatterSquadMembers(unit, CosmeticRandom{game->rng});
 
         if (!final && (binary::parity(push->impactRoll) == 0))
         {

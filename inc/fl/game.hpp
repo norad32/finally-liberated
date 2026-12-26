@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <list>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace game_limits
@@ -348,12 +349,12 @@ bool startSkirmish(Game * g);
 // Musters the AI's armies in turn, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int side);
-void refreshAllowance(Unit * unit, int round, Random * rng);
+void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice);
 bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
 [[nodiscard]] bool withinZoneLimits(const Session & session, int side);
 void clearMarker(Game * game);
-void startWalk(const Session * session, Unit * unit, Random * rng, bool second, int bank);
+void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
 bool walkTick(Unit * unit, int elapsed);
 int embark(Session * s, Unit * unit, Unit * transport);
 bool disembark(Session * session, const Unit * transport);
@@ -420,7 +421,7 @@ void fireCell(Game * g, Position cell);
 bool snapFire(Game * g, Unit * target);
 void rebuildFields(Session * s);
 void releaseMisses(Battle * b);
-void checkSuppression(Game * g, int side, int detachment);
+void checkSuppression(Session & session, Dice dice, int side, int detachment);
 void drawBattle(Game * game);
 void advanceRoutes(Game * game, int elapsed);
 void pollRoutes(Game * game);

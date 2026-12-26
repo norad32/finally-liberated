@@ -2,7 +2,6 @@
 #include "battle/combat_rules.hpp"
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
-#include "battle/roll.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
@@ -34,7 +33,7 @@ constexpr int smokeBias = 5;
 namespace
 {
 
-void varyOffset(Game & game, int heading, int & x, int & y)
+void varyOffset(Dice dice, int heading, int & x, int & y)
 {
     static const std::array<const char *, 16> sites = {
         {
@@ -67,8 +66,8 @@ void varyOffset(Game & game, int heading, int & x, int & y)
         y = 1;
     }
 
-    const int n = combat::roll(game, sites.at(size_t{2} * heading));
-    const int sign = (binary::parity(combat::roll(game, sites.at((2 * heading) + 1))) != 0) ? -1 : 1;
+    const int n = dice.roll(sites.at(size_t{2} * heading));
+    const int sign = (binary::parity(dice.roll(sites.at((2 * heading) + 1))) != 0) ? -1 : 1;
 
     if (binary::parity(heading) != 0)
     {
@@ -99,10 +98,10 @@ void varyOffset(Game & game, int heading, int & x, int & y)
     }
 }
 
-int rollArmour(Game & game, const Unit * attacker, const Unit * target, combat::Point & point)
+int rollArmour(Dice dice, const Unit * attacker, const Unit * target, combat::Point & point)
 {
     const int heading = combat::relativeHeading(attacker, target);
-    const int hit = 1 + (combat::roll(game, "roll_armor:1") % 5);
+    const int hit = 1 + (dice.roll("roll_armor:1") % 5);
     int row = 0;
 
     while ((row < 3) && (hit > static_cast<int8_t>(target->unitType->armour.at(row).at(1))))
@@ -121,17 +120,17 @@ int rollArmour(Game & game, const Unit * attacker, const Unit * target, combat::
 
     if (binary::masked(facing, 3U) == 2)
     {
-        varyOffset(game, heading, offset.y, offset.x);
+        varyOffset(dice, heading, offset.y, offset.x);
     }
     else
     {
-        varyOffset(game, heading, offset.x, offset.y);
+        varyOffset(dice, heading, offset.x, offset.y);
     }
 
     point.x += offset.x;
     point.y += offset.y - z;
-    return (armourBase + (combat::roll(game, "roll_armor:2") % armourSpread)) *
-           combat::protection(target->unitType, row, heading) / board::percent;
+    return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(target->unitType, row, heading) /
+           board::percent;
 }
 
 } // namespace
@@ -148,7 +147,7 @@ bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, 
 
     if (unit->unitType->shield_mode == 4)
     {
-        if (combat::roll(*game, apply ? "shield_hit:1" : "shield_hit:2") == 0)
+        if (Dice{game->rng}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
         {
             return false;
         }
@@ -197,14 +196,14 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
         const bool hit = indirect ? combat::coveredByField(map, end)
                                   : traceField(map, start.x, start.y, end.x, end.y, &field.x, &field.y, true);
 
-        if (hit && ((combat::roll(game, indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        if (hit && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
         {
             point = field;
             return ImpactResult::Deflected;
         }
     }
 
-    const int armour = rollArmour(game, attacker, target, point);
+    const int armour = rollArmour(Dice{game.rng}, attacker, target, point);
 
     if (((target->flags & shieldMask) == unit_flag::shielded) && combat_effects::shieldHit(&game, target, weapon, false))
     {
@@ -217,20 +216,20 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
 namespace
 {
 
-void damageChannel(Game & game, Unit & target, unsigned channel)
+void damageChannel(Session & session, Unit & target, unsigned channel)
 {
     target.damaged_channels |= binary::bit(channel);
     // A permanent critical has its own attached burst, independent of the
     // longer smoke plume at the original point of impact.
-    game.session.battle->leaks.push_back(HullSmoke{
-        .unitIndex = game.session.unitIndex(&target),
+    session.battle->leaks.push_back(HullSmoke{
+        .unitIndex = session.unitIndex(&target),
         .cycles = combat_rules::smokeCycles,
         .channel = static_cast<int>(channel),
         .bursting = true,
     });
 }
 
-void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(Session & session, Unit & target, int mount, bool permanent, unsigned channel)
 {
     if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
     {
@@ -259,7 +258,7 @@ void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsign
         return;
     }
 
-    damageChannel(game, target, channel);
+    damageChannel(session, target, channel);
     // Refresh the damaged channel with the next idle step, preserving
     // the time left on the current one.
     const int dir = board::heading(target.position.facing);
@@ -271,10 +270,10 @@ void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsign
     }
 }
 
-bool resolveCritical(Unit * target, Game & game)
+bool resolveCritical(Session & session, Dice dice, Unit * target)
 {
-    int index = 1 + (combat::roll(game, "critical_hit:2") % board::dieSides);
-    index += combat::roll(game, "critical_hit:3") % board::dieSides;
+    int index = 1 + (dice.roll("critical_hit:2") % board::dieSides);
+    index += dice.roll("critical_hit:3") % board::dieSides;
     const uint32_t entry = target->unitType->damage.at(index);
     const bool permanent = (entry & 0xff00U) != 0;
     const int mount = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
@@ -289,7 +288,7 @@ bool resolveCritical(Unit * target, Game & game)
 
                 if ((mount != 0) && (channel < channels))
                 {
-                    damageChannel(game, *target, channel);
+                    damageChannel(session, *target, channel);
                 }
             }
 
@@ -297,7 +296,7 @@ bool resolveCritical(Unit * target, Game & game)
             break;
 
         case 2:
-            disableWeapon(game, *target, mount, permanent, channel);
+            disableWeapon(session, *target, mount, permanent, channel);
             break;
 
         case 3:
@@ -323,10 +322,22 @@ bool resolveCritical(Unit * target, Game & game)
     return true;
 }
 
+void addSmoke(Session & session, CosmeticRandom random, const Unit & target)
+{
+    const unsigned offset = target.unitType->damage.front();
+    HullSmoke smoke = {
+        .unitIndex = session.unitIndex(&target),
+        .depth = static_cast<int>(offset >> binary::highByteShift),
+        .cycles = leakCycles,
+    };
+    smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (random.draw("critical_hit:1") % smokeSpread) - 4;
+    /* The one-pixel offset forces a refresh of the first channel. */
+    smoke.dx = static_cast<int8_t>(offset >> binary::byteBits) + (random.draw("critical_hit:2") % smokeSpread) - smokeBias;
+    session.battle->leaks.push_back(smoke);
+}
+
 } // namespace
 
-/* The two smoke offsets consume runtime draws, independently of the battle counter used
-   for the critical table. */
 bool combat::absorbDamage(Game & game, Unit * target, int damage)
 {
     if ((target->flags & unit_flag::shielded) == 0U)
@@ -343,22 +354,13 @@ bool combat::absorbDamage(Game & game, Unit * target, int damage)
 
     if (damage != 0)
     {
-        Battle * battle = game.session.battle.get();
-        const unsigned offset = target->unitType->damage.front();
-        HullSmoke smoke = {
-            .unitIndex = static_cast<int>(target - game.session.units.data()),
-            .depth = static_cast<int>(offset >> binary::highByteShift),
-            .cycles = leakCycles,
-        };
-        smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (drawAt(&game.rng, "critical_hit:1") % smokeSpread) - 4;
-        /* The one-pixel offset forces a refresh of the first channel. */
-        smoke.dx =
-            static_cast<int8_t>(offset >> binary::byteBits) + (drawAt(&game.rng, "critical_hit:2") % smokeSpread) - smokeBias;
-        battle->leaks.push_back(smoke);
+        addSmoke(game.session, CosmeticRandom{game.rng}, *target);
     }
 
+    const Dice dice{game.rng};
+
     if (((target->unitType->flags & unit_type_flag::criticalTable) != 0U) &&
-        ((combat::roll(game, "critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(target, game))
+        ((dice.roll("critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(game.session, dice, target))
     {
         return false;
     }

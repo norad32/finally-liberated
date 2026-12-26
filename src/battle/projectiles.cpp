@@ -21,10 +21,10 @@ constexpr int impactDelayMs = 200;
 
 /* Event 7 belongs to the first falling frame. Resolve all missile, splash and crater rolls
    for the tick before advancing the falling unit. */
-void startBlasts(Game * game, Fallen * item)
+void startBlasts(Session & session, CosmeticRandom random, Fallen * item)
 {
-    Battle * battle = game->session.battle.get();
-    const Unit * unit = &game->session.units.at(item->blast_owner - 1);
+    Battle * battle = session.battle.get();
+    const Unit * unit = &session.units.at(item->blast_owner - 1);
     const UnitArt * art = unit->art;
     const Pose * pose = &art->idle.at(art->start.at(board::heading(unitFrame(unit))) + unit->pose_frame.at(4));
     item->blast_owner = 0;
@@ -32,7 +32,7 @@ void startBlasts(Game * game, Fallen * item)
     for (int i = 1; i < art->channels; i++)
     {
         const Sprite * part = &pose->layers.at(i);
-        const int delay = 100 + (drawAt(&game->rng, "death_event:1") % 200);
+        const int delay = 100 + (random.draw("death_event:1") % 200);
 
         if (std::cmp_equal(battle->secondary_count, battle->secondary.size()))
         {
@@ -497,7 +497,7 @@ void advanceProjectiles(Game * game, int elapsed)
 
         if (item->blast_owner != 0)
         {
-            startBlasts(game, item);
+            startBlasts(game->session, CosmeticRandom{game->rng}, item);
         }
 
         if (item->falling_ms <= 0)

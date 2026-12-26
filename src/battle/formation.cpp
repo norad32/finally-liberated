@@ -18,15 +18,16 @@ constexpr int flightClearance = 32;
 
 } // namespace formation_rules
 
-/* The lowest roll gets the leader slot. */
-void makeSquad(Unit * unit, Random * rng)
+/* The lowest roll gets the leader slot. The rolls pick the members' sprites, but the rules also
+   read them: zero means that the member is dead. */
+void makeSquad(Unit * unit, CosmeticRandom random)
 {
     int lowest = 0;
     const int children = squadSize(unit->unitType) - 1;
 
     for (int i = 0; i < children; i++)
     {
-        unit->rolls.at(i) = 1 + (drawAt(rng, "roll_sprite:1") % formation_rules::spriteChoices);
+        unit->rolls.at(i) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
 
         if (unit->rolls.at(i) < unit->rolls.at(lowest))
         {
@@ -34,7 +35,7 @@ void makeSquad(Unit * unit, Random * rng)
         }
     }
 
-    unit->rolls.at(4) = 1 + (drawAt(rng, "roll_sprite:1") % formation_rules::spriteChoices);
+    unit->rolls.at(4) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
 
     if (unit->rolls.at(4) <= unit->rolls.at(lowest))
     {
@@ -62,7 +63,7 @@ void ownerVisibility(Session * session, unsigned sides)
 
 /* A negative capacity is a base plus a seeded D6. Only Titans own a mutable copy of the
    weapon banks. */
-void equipUnit(Unit * unit, Random * rng)
+void equipUnit(Unit * unit, Dice dice)
 {
     const UnitType * unitType = unit->unitType;
     const int kind = unit_type_flag::kind(unitType->flags);
@@ -83,7 +84,7 @@ void equipUnit(Unit * unit, Random * rng)
     if (unit->capacity < 0)
     {
         const char * site = kind == unit_kind::titan ? "make_titan:1" : "make_shielded:1";
-        unit->capacity = 1 - unit->capacity + (battleDrawAt(rng, site) % board::dieSides);
+        unit->capacity = 1 - unit->capacity + (dice.roll(site) % board::dieSides);
     }
 
     if (kind != unit_kind::titan)
@@ -169,7 +170,7 @@ void addDetachment(Game * game, int side, const DetachmentCard * card, int detac
             armAiUnit(game->catalog, *unit, game->rng);
         }
 
-        equipUnit(unit, &game->rng);
+        equipUnit(unit, Dice{game->rng});
 
         /* Retain the strip anchor but construct strike craft on the off-map row, above its
            terrain. */
@@ -191,7 +192,7 @@ void addDetachment(Game * game, int side, const DetachmentCard * card, int detac
         if (squadSize(unit->unitType) > 1)
         {
             unit->flags |= unit_flag::squad;
-            makeSquad(unit, &game->rng);
+            makeSquad(unit, CosmeticRandom{game->rng});
         }
     }
 

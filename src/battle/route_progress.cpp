@@ -227,7 +227,8 @@ void advanceRoutes(Game * game, int elapsed)
 
         if ((unit->flags & unit_flag::squad) != 0U)
         {
-            startWalk(session, unit, &game->rng, true, routes::stepBank(&session->map, from, unit->position, true));
+            startWalk(
+                session, unit, CosmeticRandom{game->rng}, true, routes::stepBank(&session->map, from, unit->position, true));
 
             if (r->finishing)
             {
@@ -249,7 +250,7 @@ namespace
 
 /* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
    next SET step for sprites whose action and coordinates did not change. */
-void snapDestination(Unit * unit, Random * rng)
+void snapDestination(Unit * unit, CosmeticRandom random)
 {
     std::array<int, board::squadMembers> next = {};
     std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
@@ -277,7 +278,7 @@ void snapDestination(Unit * unit, Random * rng)
         }
     }
 
-    scatterSquadMembers(unit, rng);
+    scatterSquadMembers(unit, random);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
@@ -387,7 +388,7 @@ void finishRoutePoll(Game * game)
 
         if (!routes::isWatched(*game, *f))
         {
-            snapDestination(f, &game->rng);
+            snapDestination(f, CosmeticRandom{game->rng});
         }
 
         return;

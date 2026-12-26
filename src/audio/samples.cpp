@@ -212,14 +212,14 @@ namespace
     return true;
 }
 
-[[nodiscard]] int selectVariant(Game & game, const char * site, Variants variants)
+[[nodiscard]] int selectVariant(CosmeticRandom random, const char * site, Variants variants)
 {
     if (variants.count <= 1)
     {
         return variants.first;
     }
 
-    return variants.first + (drawAt(&game.rng, site) % variants.count);
+    return variants.first + (random.draw(site) % variants.count);
 }
 
 unsigned requestSample(Game & game, const char * site, int key, int level)
@@ -288,7 +288,7 @@ unsigned audio::playSample(Game & game, int key, int level)
     if (rate == randomPitch)
     {
         const int range = std::max(1, sample->high - sample->low);
-        rate = sample->low + (drawAt(&game.rng, "dispatch_sample:1") % range);
+        rate = sample->low + (CosmeticRandom{game.rng}.draw("dispatch_sample:1") % range);
     }
 
     Mixer & mixer = *game.mixer;
@@ -552,7 +552,7 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
 
     if ((game->options.voices != 0) && (soundGroup != 0) && (soundGroup < speech.size()))
     {
-        const int key = selectVariant(*game, "selection_voice:1", speech.at(soundGroup));
+        const int key = selectVariant(CosmeticRandom{game->rng}, "selection_voice:1", speech.at(soundGroup));
         requestSample(*game, "selection_voice:1", key, game->options.voices);
     }
 
@@ -745,7 +745,7 @@ void lossSound(Game * game, const Unit * unit)
         return;
     }
 
-    const int key = selectVariant(*game, "loss_sound:1", lossVariants(*game, *unit));
+    const int key = selectVariant(CosmeticRandom{game->rng}, "loss_sound:1", lossVariants(*game, *unit));
     requestSample(*game, "loss_sound:3", key, game->options.effects);
 }
 
@@ -770,7 +770,7 @@ void impactSound(Game * game, bool shield)
     }
 
     const char * site = shield ? "shield_sound:1" : "impact_sound:1";
-    const int key = selectVariant(*game, site, shield ? shields : impacts);
+    const int key = selectVariant(CosmeticRandom{game->rng}, site, shield ? shields : impacts);
     requestSample(*game, site, key, game->options.effects);
 }
 
@@ -784,6 +784,7 @@ void areaSound(Game * game, const Weapon * weapon)
         return;
     }
 
-    const int key = selectVariant(*game, "area_hit:1", (weapon->key == weapon_key::explosiveGutbuster) ? fixed : blasts);
+    const int key = selectVariant(
+        CosmeticRandom{game->rng}, "area_hit:1", (weapon->key == weapon_key::explosiveGutbuster) ? fixed : blasts);
     requestSample(*game, "area_hit:1", key, game->options.effects);
 }

@@ -136,7 +136,7 @@ void map_input::turnSelected(Session & session, int direction)
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets a fresh scatter. */
-void startWalk(const Session * session, Unit * unit, Random * rng, bool second, int bank)
+void startWalk(const Session * session, Unit * unit, CosmeticRandom random, bool second, int bank)
 {
     unit->covered = false;
     const Position position = unit->position;
@@ -185,7 +185,7 @@ void startWalk(const Session * session, Unit * unit, Random * rng, bool second, 
 
     unit->position.facing = q.facing;
     unit->arrived = false;
-    scatterSquadMembers(unit, rng);
+    scatterSquadMembers(unit, random);
 
     for (int i = 0; i < board::squadMembers; i++)
     {

@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <ranges>
 #include <span>
 
@@ -226,7 +227,7 @@ int score(const Session * session, const Unit * sample, int x, int y, int radius
 
 /* The undamaged ground units in the tutorial have up to four banks. The third is a single-use
    mount and never allows Snap Fire. */
-void refreshAllowance(Unit * unit, int round, Random * rng)
+void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit->unitType;
     const std::array<int, 4> slots = {{0, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
@@ -271,9 +272,9 @@ void refreshAllowance(Unit * unit, int round, Random * rng)
 
     unit->movement = unitType->speed * 2;
 
-    if ((rng != nullptr) && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
+    if (dice && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
     {
-        unit->movement += (battleDrawAt(rng, "update_pose:1") % board::dieSides) + 1;
+        unit->movement += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }
 
     if ((unit->disabled_slots & drive_flag::destroyed) != 0U)
@@ -384,10 +385,11 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
 
     if (placement.rng != nullptr)
     {
-        scatterSquadMembers(unit, placement.rng);
+        scatterSquadMembers(unit, CosmeticRandom{*placement.rng});
     }
 
-    refreshAllowance(unit, 0, placement.ready ? placement.rng : nullptr);
+    const bool rollsMovement = placement.ready && (placement.rng != nullptr);
+    refreshAllowance(unit, 0, rollsMovement ? std::optional{Dice{*placement.rng}} : std::nullopt);
 
     // The other armies get their orders when the battle starts.
     if (!placement.ready)
