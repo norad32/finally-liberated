@@ -102,7 +102,7 @@ Split a large feature into sub-issues that can be finished one at a time.
    ```
 
    If a fixed bug is also in the Windows game, write `([#12](…), original)`.
-6. Open a pull request that covers one topic and explains how you tested it. Write `Fixes #12` in its description to link the bug or feature. GitHub closes the issue once the change reaches `main`.
+6. Open a pull request that covers one topic and explains how you tested it. Mention the bug or feature in its description, for example `#12`, and write `Fixes #12` in the commit message. GitHub closes the issue once that commit reaches `main`.
 
 ### Style
 
