@@ -31,7 +31,7 @@ bool readSkirmish(Reader & reader, Session & session, const Catalog & catalog, u
 {
     constexpr unsigned quickSave = match_flag::quickBattle | match_flag::tacticalSave;
     constexpr unsigned firstSkirmish = 0x1000;
-    constexpr unsigned pastSkirmish = 0x3000;
+    constexpr unsigned pastSkirmish = 0x5000;
     constexpr unsigned scenarioMask = 255U;
     const unsigned edge = scenario >> 8U & 15U;
 

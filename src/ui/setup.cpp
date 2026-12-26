@@ -4,6 +4,7 @@
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
+#include "fl/ui/text_rows.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -494,7 +495,7 @@ fail:
 namespace
 {
 
-int wrap(const Game * game, std::span<char> text, std::array<char *, 4> & lines, int width, bool edit)
+int wrap(const Game * game, std::span<char> text, std::array<char *, 4> & lines, int width)
 {
     size_t row = 0;
     size_t start = 0;
@@ -508,11 +509,6 @@ int wrap(const Game * game, std::span<char> text, std::array<char *, 4> & lines,
         while (storage::at(text, start) != 0)
         {
             const bool space = storage::at(text, start) == ' ';
-
-            if (!edit && space)
-            {
-                last = start;
-            }
 
             auto & next = storage::at(text, start + 1);
             const char ch = next;
@@ -575,7 +571,7 @@ void drawCampaign(Game * game)
             std::array<char *, 4> lines{};
             strcpy(text.data(), setup->hint.data());
             /* Reserve a wide caret cell even in help fields. */
-            const int n = wrap(game, text, lines, rect.w - textWidth(game->font.asFile(), "W"), true);
+            const int n = wrap(game, text, lines, rect.w - textWidth(game->font.asFile(), "W"));
             const int h = art::fontHeight(game->font);
 
             for (int j = 0; (j < n) && ((j + 1) * h <= rect.h); j++)
@@ -611,7 +607,6 @@ bool scenarioChoice(const Setup * setup, int n)
 void description(Game * game, Rect rect)
 {
     std::array<char, setup_layout::descriptionBytes> text{};
-    std::array<char *, 4> lines{};
     const Setup * setup = &game->setup;
 
     if (!message(setup->strings,
@@ -622,21 +617,23 @@ void description(Game * game, Rect rect)
         return;
     }
 
-    const int n = wrap(game, text, lines, rect.w, false);
-    const int h = art::fontHeight(game->font);
-    fill(&game->surface, rect, palette::paper);
+    int count = 0;
 
-    for (int i = 0; i < n; i++)
+    if (!forEachTextRow(game->font.asFile(), text.data(), rect.w, [&count](const char *) { count++; }))
     {
-        /* The wrapper includes the separator in the preceding line. */
-        const int w = textWidth(game->font.asFile(), lines.at(i)) + (i < n - 1 ? textWidth(game->font.asFile(), " ") : 0);
-        paintText(&game->surface,
-                  game->font.asFile(),
-                  lines.at(i),
-                  rect.x + (rect.w / 2) - (w / 2),
-                  rect.y + ((rect.h - (n * h)) / 2) + (i * h),
-                  palette::white);
+        return;
     }
+
+    const int h = art::fontHeight(game->font);
+    int y = rect.y + ((rect.h - (count * h)) / 2);
+    fill(&game->surface, rect, palette::paper);
+    const auto paint = [&](const char * row)
+    {
+        const int x = rect.x + (rect.w / 2) - (textWidth(game->font.asFile(), row) / 2);
+        paintText(&game->surface, game->font.asFile(), row, x, y, palette::white);
+        y += h;
+    };
+    forEachTextRow(game->font.asFile(), text.data(), rect.w, paint);
 }
 
 void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)

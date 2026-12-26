@@ -4,7 +4,9 @@
 #include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
+#include <new>
 
 namespace
 {
@@ -87,4 +89,66 @@ TEST_CASE_METHOD(Patrol, "CanLand_Should_RejectCrossing_If_DestinationDoesNotAll
 {
     crossing().crossings = 1U << 2U;
     CHECK_FALSE(canLand(session.get(), &session->units.front(), 4, 0, 2));
+}
+
+namespace
+{
+
+// A vehicle needs free ground beside its path. The other unit stands diagonally ahead.
+struct Assault : Patrol
+{
+    static constexpr uint32_t vehicle = 0x50U;
+    UnitType tank{.flags = vehicle};
+
+    Assault()
+    {
+        session->count = 2;
+        auto & attacker = session->units.front();
+        attacker.unitType = &tank;
+        attacker.position = {.x = 2, .y = 3};
+        attacker.movement = 16;
+        attacker.route.goal = attacker.position;
+        auto & defender = session->units.at(1);
+        defender.unitType = &tank;
+        defender.side = 1;
+        defender.position = {.x = 4, .y = 2};
+        defender.route.goal = defender.position;
+    }
+
+    [[nodiscard]] int approach() { return routeCost(session.get(), &session->units.front(), 4, 2, true); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Assault, "RouteCost_Should_IgnoreTargetAlongWholePath_If_VehicleCharges", "[battle][routes]")
+{
+    const int charge = approach();
+    session->count = 1;
+    CHECK(charge == approach());
+}
+
+TEST_CASE_METHOD(Assault, "RouteCost_Should_LeaveTargetInPlace_If_ChargeWasPlanned", "[battle][routes]")
+{
+    REQUIRE(approach() > 0);
+    CHECK(routeBlocker(session.get(), &session->units.front(), 4, 2) == &session->units.at(1));
+}
+
+TEST_CASE_METHOD(Assault, "RouteBlocker_Should_IgnoreUnitWithoutTile", "[battle][routes]")
+{
+    session->units.at(1).unplaced = true;
+    CHECK(routeBlocker(session.get(), &session->units.front(), 4, 2) == nullptr);
+}
+
+TEST_CASE_METHOD(Assault, "ChargeTarget_Should_KeepLastPath", "[battle][routes]")
+{
+    const std::unique_ptr<Game> game{new (std::nothrow) Game{}};
+    REQUIRE(game);
+    game->session.battle = std::make_unique<Battle>();
+    game->session.turn = 1;
+    auto & attacker = game->session.units.front();
+    attacker = session->units.front();
+    game->session.units.at(1) = session->units.at(1);
+    attacker.route.runs.front() = Run{.length = 2, .direction = 1};
+    chargeTarget(game.get(), &attacker, &game->session.units.at(1));
+    CHECK(attacker.route.runs.front().length == 2);
 }

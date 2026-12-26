@@ -96,6 +96,13 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
         return;
     }
 
+    // Deployment redraws the whole view every frame.
+    if (!session->battle)
+    {
+        battle_view::center(session, position);
+        return;
+    }
+
     battle_view::focus(game, position);
     session->battle->repaint = true;
 }
@@ -195,6 +202,7 @@ void enterDeployment(Game * game, Position selected)
 {
     center(&game->session, selected);
     game->pressed = 0;
+    game->session.deploymentFocus = deploymentListFocus;
     deploymentInput(game, Input{.type = EventType::Move, .x = game->x, .y = game->y});
 }
 

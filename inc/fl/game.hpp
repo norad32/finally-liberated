@@ -79,6 +79,7 @@ enum class Screen : uint8_t
     RemoveCard,
     TransferCard,
     StrategicMapSpent,
+    ZoneLimit,
     Closed,
 };
 
@@ -344,6 +345,7 @@ bool startSkirmish(Game * g);
 void refreshAllowance(Unit * unit, int round, Random * rng);
 bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
+[[nodiscard]] bool withinZoneLimits(const Session & session, int side);
 void clearMarker(Game * game);
 void startWalk(const Session * session, Unit * unit, Random * rng, bool second, int bank);
 bool walkTick(Unit * unit, int elapsed);
@@ -352,6 +354,7 @@ bool disembark(Session * session, const Unit * transport);
 bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);
 bool restorePassengers(Session * s);
 void transferTick(Game * game, Unit * unit, int elapsed);
+inline constexpr int deploymentListFocus = -1;
 bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
 void deploymentInput(Game * game, Input input);

@@ -29,7 +29,6 @@ constexpr int westRegion = 0x329;
 constexpr int northRegion = 0x32a;
 constexpr int southRegion = 0x32b;
 
-constexpr int unlimited = 100;
 constexpr int flankLimit = 25;
 constexpr int reliefEdgeLimit = 85;
 constexpr int reliefCenterLimit = 25;
@@ -102,13 +101,7 @@ constexpr Rect reliefCenter = {.x = 25, .y = 25, .w = 20, .h = 20};
 const DeploymentZone * DeploymentZones::find(int x, int y) const noexcept
 {
     const auto zones = active();
-    const auto match =
-        std::ranges::find_if(zones,
-                             [x, y](const DeploymentZone & zone)
-                             {
-                                 const Rect & area = zone.area;
-                                 return (x >= area.x) && (y >= area.y) && (x < area.x + area.w) && (y < area.y + area.h);
-                             });
+    const auto match = std::ranges::find_if(zones, [x, y](const DeploymentZone & zone) { return zone.contains(x, y); });
     return match != zones.end() ? &*match : nullptr;
 }
 
@@ -150,7 +143,7 @@ DeploymentZones deploymentZones(int scenario, int side)
     const bool defender = side != 0;
 
     DeploymentZones zones{
-        .entries = {{{.area = edgeAreas.at(edge), .facing = facing, .percentLimit = unlimited}}},
+        .entries = {{{.area = edgeAreas.at(edge), .facing = facing, .percentLimit = DeploymentZone::unlimited}}},
         .count = 1,
     };
     DeploymentZone & home = zones.entries.front();

@@ -254,9 +254,7 @@ void drawList(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
-    /* The list gets focus before the first pointer motion. Empty panel pixels and the overview
-       do not claim it. */
-    const bool hover = (game->x >= 480) && (buttonAt(session->controls.data(), 18, game->x, game->y) == 0);
+    const bool hover = session->deploymentFocus == deploymentListFocus;
     const int light = hover ? 0x5248 : 0x3da6;
     const int dark = hover ? 0x3da6 : 0x5248;
     fill(out,
@@ -433,7 +431,8 @@ void drawDeployment(Game * game)
     drawSprites(game);
     drawList(game);
     const int active = deployment_id::north + board::heading(session->units.at(session->selected).position.facing);
-    const int hover = buttonAt(session->controls.data(), 18, game->x, game->y);
+    // Controls lose their highlight behind the zone warning.
+    const int hover = game->screen == Screen::ZoneLimit ? 0 : session->deploymentFocus;
     const Button * front = nullptr;
 
     for (int i = 0; i < deployment_layout::controlCount; i++)
@@ -685,10 +684,40 @@ void toggleTransport(Session & session, const Unit & selected)
     }
 }
 
+bool warnZoneLimit(Game & game)
+{
+    constexpr int limitMessage = 5002;
+    auto & warning = game.session.zone_warning;
+    Asset strings;
+
+    if (!readAsset(game.root, "globstr.res", &strings) ||
+        !message(resource(strings.asFile(), "Strings"), limitMessage, warning.data(), warning.size()) ||
+        !layoutPrompt(&game, warning.data()))
+    {
+        return false;
+    }
+
+    auto & answer = game.answers.front().rect;
+    answer.x = (canvas::width - answer.w) / 2;
+    game.focus = game.pressed = 0;
+    game.screen = Screen::ZoneLimit;
+    return true;
+}
+
 void finishDeployment(Game * game)
 {
     auto & session = game->session;
     session.loadingTransport = session.placingObjective = false;
+
+    if (!withinZoneLimits(session, session.owner))
+    {
+        if (!warnZoneLimit(*game))
+        {
+            strcpy(game->notice.data(), "Too many points in one deployment zone.");
+        }
+
+        return;
+    }
 
     if ((session.flags & match_flag::quickBattle) == 0)
     {
@@ -978,6 +1007,7 @@ void selectDeploymentIndex(Game & game, int row)
         clearMarker(&game);
         selectUnit(&session, index);
         session.first_row = std::clamp(first, row - 2, row);
+        followUnit(&game, &session.units.at(session.selected), false);
     }
 }
 
@@ -991,6 +1021,20 @@ void selectDeploymentRow(Game * game, const Session * s, int x, int y)
     else
     {
         selectDeploymentIndex(*game, ((y - deployment_layout::listY) / deployment_layout::rowHeight) + s->first_row);
+    }
+}
+
+/* The list starts with the focus. Empty panel pixels and the overview leave it on the last
+   control under the pointer. */
+void updateFocus(Session & session, int x, int y, int button)
+{
+    const bool list = (x >= viewport::mapLeft) && (x < viewport::mapLeft + deployment_layout::frameWidth) &&
+                      (y >= deployment_layout::frameTop) && (y < deployment_layout::frameTop + deployment_layout::frameHeight);
+    const bool map = (x < viewport::width) && (y < viewport::height);
+
+    if (list || map || (button != 0))
+    {
+        session.deploymentFocus = list ? deploymentListFocus : button;
     }
 }
 
@@ -1128,6 +1172,8 @@ void deploymentInput(Game * game, Input input)
         {
             s->compass_front = prior;
         }
+
+        updateFocus(*s, x, y, id);
 
         int column{};
         int row{};

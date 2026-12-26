@@ -38,6 +38,7 @@ inline constexpr size_t detachmentBytes = regiment_field::detachmentBytes;
 inline constexpr size_t forceSlots = 16;
 inline constexpr size_t reserveEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
+inline constexpr size_t warningBytes = 256;
 
 } // namespace game_limits
 
@@ -175,6 +176,7 @@ struct MatchState
     int direction{};
     int formation_width{};
     bool moveInFormation{};
+    int deploymentFocus{}; // Button command, focus on the unit list, or zero for the map.
     int first_row{};
     int compass_front{};
     std::array<Button, game_limits::deploymentControls> controls;
@@ -198,6 +200,7 @@ struct MatchState
     std::array<Departure, game_limits::departureSlots> departures{};
     int departures_count{};
     std::array<char, game_limits::messageBytes> leave{};
+    std::array<char, game_limits::warningBytes> zone_warning{};
 };
 
 struct Session : MatchState

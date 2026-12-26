@@ -10,6 +10,13 @@ struct DeploymentZone
     Rect area;
     int facing;
     int percentLimit; // Largest share of the army's points allowed inside.
+
+    static constexpr int unlimited = 100;
+
+    [[nodiscard]] constexpr bool contains(int x, int y) const noexcept
+    {
+        return (x >= area.x) && (y >= area.y) && (x < area.x + area.w) && (y < area.y + area.h);
+    }
 };
 
 struct DeploymentZones

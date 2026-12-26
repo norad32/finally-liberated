@@ -213,4 +213,5 @@ struct Battle
     bool strikeUsed{};
     bool thinking{};
     RouteHeap heap{};
+    const Unit * approached{};
 };

@@ -1175,7 +1175,7 @@ bool advanceTrainingTurn(Game * game, Session * session)
 
         session->battle->bank = weapon_bank::selection(session->units.at(session->selected).uses);
         session->battle->range = 0;
-        chooseTarget(session, &session->units.at(session->selected), false);
+        battle_view::aimSelected(*session);
         battle_sound::selectForBattle(*game, session->units.at(session->selected));
         battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
         updateRange(session);

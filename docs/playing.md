@@ -82,6 +82,6 @@ stored in the `[Options]` section of your settings file:
 
 - **Upper-case save names:** if a slot's file is named `1.DAT`, saving to that slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
 - **Long lines in the settings file:** a line over 255 characters can be misread as a setting. Keep comments short.
-- **Missing modes:** network play, Flank Attack and Relief are unavailable.
+- **Missing modes:** network play is unavailable.
 
 For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).

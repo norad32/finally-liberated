@@ -5,6 +5,7 @@
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
+#include "fl/ui/text_rows.hpp"
 #include "fl/version.hpp"
 #include "ui/button_art.hpp"
 #include <algorithm>
@@ -14,7 +15,6 @@
 #include <cstring>
 #include <print>
 #include <span>
-#include <string_view>
 
 namespace menu_layout
 {
@@ -147,41 +147,14 @@ void fitPanel(Rect * rect)
 namespace
 {
 
-// Both sizing and painting keep empty lines and consume leading spaces
-// after a newline. A trailing newline contributes one final empty line.
-bool nextLine(std::string_view & remaining, std::array<char, game_limits::messageBytes> & line)
+bool forEachPromptRow(const Game & game, const char * text, const auto & callback)
 {
-    const auto part = remaining.substr(0, remaining.find('\n'));
-
-    if (part.size() >= line.size())
-    {
-        return false;
-    }
-
-    memcpy(line.data(), part.data(), part.size());
-    line.at(part.size()) = 0;
-    remaining.remove_prefix(part.size());
-    return true;
-}
-
-bool advanceLine(std::string_view & remaining)
-{
-    if (remaining.empty())
-    {
-        return false;
-    }
-
-    remaining.remove_prefix(1);
-
-    while (remaining.starts_with(' '))
-    {
-        remaining.remove_prefix(1);
-    }
-
-    return true;
+    constexpr int widest = canvas::width * 85 / 100;
+    return forEachTextRow(game.font.asFile(), text, widest, callback);
 }
 
 } // namespace
+
 bool layoutPrompt(Game * game, const char * text)
 {
     const int advance = textWidth(game->font.asFile(), "W");
@@ -191,27 +164,17 @@ bool layoutPrompt(Game * game, const char * text)
         return false;
     }
 
-    int lines = 1;
+    int lines = 0;
     int widest = 0;
-    std::array<char, game_limits::messageBytes> line{};
-
-    std::string_view remaining{text};
-
-    for (;;)
+    const auto measure = [&](const char * line)
     {
-        if (!nextLine(remaining, line))
-        {
-            return false;
-        }
-
-        widest = std::max(widest, textWidth(game->font.asFile(), line.data()));
-
-        if (!advanceLine(remaining))
-        {
-            break;
-        }
-
         lines++;
+        widest = std::max(widest, textWidth(game->font.asFile(), line));
+    };
+
+    if (!forEachPromptRow(*game, text, measure))
+    {
+        return false;
     }
 
     const int columns = widest / advance;
@@ -468,31 +431,28 @@ void panel(Game * game, const char * question)
     }
 
     framePanel(game, rect, wall);
-    std::string_view remaining{question};
-    const int count = 1 + static_cast<int>(std::ranges::count(remaining, '\n'));
-    int y = rect.y + ((rect.h - menu_layout::footerHeight - (count * art::fontHeight(game->font))) / 2);
+    int count = 0;
 
-    for (int i = 0; i < count; i++)
+    if (!forEachPromptRow(*game, question, [&count](const char *) { count++; }))
     {
-        std::array<char, game_limits::messageBytes> line{};
+        return;
+    }
 
-        if (!nextLine(remaining, line))
-        {
-            return;
-        }
-
-        advanceLine(remaining);
-        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), line.data()) / 2);
+    int y = rect.y + ((rect.h - menu_layout::footerHeight - (count * art::fontHeight(game->font))) / 2);
+    const auto paint = [&](const char * line)
+    {
+        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), line) / 2);
 
         for (int d = -1; d <= 1; d += 2)
         {
-            paintText(surface, game->font.asFile(), line.data(), x + d, y, 0);
-            paintText(surface, game->font.asFile(), line.data(), x, y + d, 0);
+            paintText(surface, game->font.asFile(), line, x + d, y, 0);
+            paintText(surface, game->font.asFile(), line, x, y + d, 0);
         }
 
-        paintText(surface, game->font.asFile(), line.data(), x, y, palette::white);
+        paintText(surface, game->font.asFile(), line, x, y, palette::white);
         y += art::fontHeight(game->font);
-    }
+    };
+    forEachPromptRow(*game, question, paint);
 }
 
 void drawButtons(Game * game, std::span<const Button> buttons, int count, bool active)
@@ -528,7 +488,7 @@ void drawPrompt(Game * game, const char * text)
                 (game->screen == Screen::Disabled) || (game->screen == Screen::SlotError) ||
                         (game->screen == Screen::SoundError) || (game->screen == Screen::Vanquished) ||
                         (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapSpent) ||
-                        (game->screen == Screen::EmptyArmy)
+                        (game->screen == Screen::EmptyArmy) || (game->screen == Screen::ZoneLimit)
                     ? 1
                     : 2,
                 true);
@@ -554,6 +514,11 @@ void drawTrainingScreen(Game * game, Surface * surface, bool picker)
     if (game->screen == Screen::Leave)
     {
         drawPrompt(game, game->session.leave.data());
+    }
+
+    if (game->screen == Screen::ZoneLimit)
+    {
+        drawPrompt(game, game->session.zone_warning.data());
     }
 
     if (game->screen == Screen::EndTurn)
@@ -700,9 +665,9 @@ void drawGame(Game * game)
     }
     else if ((game->screen == Screen::Training) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
-             (game->screen == Screen::Disabled) || (game->screen == Screen::Settings) || (game->screen == Screen::EndTurn) ||
-             (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn) || (game->screen == Screen::Vanquished) ||
-             (picker && game->session.battle))
+             (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) || (game->screen == Screen::Settings) ||
+             (game->screen == Screen::EndTurn) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn) ||
+             (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawTrainingScreen(game, surface, picker);
     }
@@ -829,6 +794,10 @@ void activate(Game * game, int command)
                 game->notice.data(),
                 sizeof game->notice);
         game->screen = Screen::Battle;
+    }
+    else if (game->screen == Screen::ZoneLimit)
+    {
+        game->screen = Screen::Deploy;
     }
     else if (game->screen == Screen::EndTurn)
     {
@@ -1294,9 +1263,10 @@ void handleInput(Game * game, Input input)
         buttons = game->session.battle->arrows;
     }
 
-    const int answers =
-        (game->screen == Screen::Disabled) || (game->screen == Screen::Vanquished) || (game->screen == Screen::SoundError) ? 1
-                                                                                                                           : 2;
+    const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) ||
+                                (game->screen == Screen::Vanquished) || (game->screen == Screen::SoundError)
+                            ? 1
+                            : 2;
     const int n = game->screen == Screen::Menu ? static_cast<int>(game->buttons.size()) : answers;
 
     if (input.type == EventType::Quit)
