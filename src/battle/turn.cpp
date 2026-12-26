@@ -143,7 +143,7 @@ bool survivors(Game * game)
         checkPlayer(session, side);
     }
 
-    if (((game->shared_turn == 0) && (session->turn != session->owner) && !session->hotseat) || isContested(*session))
+    if (((game->shared_turn == 0) && !isHuman(*session, session->turn)) || isContested(*session))
     {
         return true;
     }
@@ -327,7 +327,7 @@ void changePlayer(Game * game, Session * session, Battle * b)
 
     /* Keep cycling even when no deployed unit is eligible. A side with zero points but live
        troops still receives its normal handover. */
-    b->skipped_opponent = (session->turn != session->owner) && !session->hotseat && (session->review == 0);
+    b->skipped_opponent = !isHuman(*session, session->turn) && (session->review == 0);
 
     for (int i = 0; b->skipped_opponent && (i < session->count); i++)
     {
@@ -620,7 +620,7 @@ void handOverRound(Game * game, bool withdrawing)
 
     /* Only the incoming local player gets a map cursor on review.
        Handing the empty field to the computer retains the button arrow. */
-    if ((session->turn == session->owner) && (session->review != 0) && !session->hotseat && !b->skipped_opponent)
+    if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skipped_opponent)
     {
         if (b->no_selection || (session->units.at(session->selected).side == session->owner) ||
             (session->restored && (session->armies.at(1).points == 0)))
@@ -721,7 +721,7 @@ void playerDialog(Game * game)
 {
     Session * session = &game->session;
 
-    if ((session->review != 0) && (session->turn != session->owner) && !session->hotseat)
+    if ((session->review != 0) && !isHuman(*session, session->turn))
     {
         session->battle->pending = field_action::idle;
         return;

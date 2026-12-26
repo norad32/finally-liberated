@@ -5,6 +5,24 @@
 #include <ranges>
 #include <span>
 
+bool isHuman(const MatchState & match, int side)
+{
+    return match.armies.at(side).human;
+}
+
+bool isHotseat(const MatchState & match)
+{
+    return std::ranges::count(match.armies, true, &Army::human) > 1;
+}
+
+void setOnlyHuman(MatchState & match, int side)
+{
+    for (int i = 0; Army & army : match.armies)
+    {
+        army.human = i++ == side;
+    }
+}
+
 bool hostile(const MatchState & match, int left, int right)
 {
     return match.armies.at(left).faction != match.armies.at(right).faction;

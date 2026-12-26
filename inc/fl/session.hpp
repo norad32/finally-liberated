@@ -88,7 +88,7 @@ struct MatchState
     int turn{};
     int owner{};
     std::array<int, map_limits::objectiveSlots> objective_owner{};
-    Armies armies{};
+    Armies armies{Army{.human = true}};
     std::unique_ptr<Battle> battle;
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
@@ -136,7 +136,6 @@ struct MatchState
     int enemy_region{};
     int enemy_budget{};
     std::array<char, record_size::mapPathBytes> quick_map{};
-    bool hotseat{};
     Region skirmish{};
     int placement_progress{};
     Timer overview_timer;
@@ -223,11 +222,6 @@ struct Session : MatchState
         }
     }
 };
-
-[[nodiscard]] inline bool isHuman(const MatchState & match, int side) noexcept
-{
-    return match.hotseat || (side == match.owner);
-}
 
 inline const Region * battleRegion(const Session * session)
 {

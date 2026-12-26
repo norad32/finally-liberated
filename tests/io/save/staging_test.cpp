@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
@@ -54,7 +55,7 @@ struct QuickBattle : test_support::BattleFiles
         game->catalog.detachmentCardCount = cards.size();
         auto & session = game->session;
         session.flags = match_flag::quickBattle;
-        session.hotseat = true;
+        session.armies.at(1).human = true;
         session.scenario = 0x1100;
         session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
         session.side = faction_id::imperial;
@@ -152,7 +153,7 @@ struct SecondPlayer : QuickBattle
     SecondPlayer()
     {
         auto & session = game->session;
-        session.hotseat = false;
+        setOnlyHuman(session, 1);
         session.owner = session.turn = 1;
         session.selected = 1;
         session.enemy_budget = 1000;

@@ -1169,7 +1169,7 @@ namespace
 
 bool reviewing(const Session * session)
 {
-    return (session->turn == session->owner) && (session->review != 0) && !session->hotseat &&
+    return (session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) &&
            ((session->battle->pending == field_action::handover) || (session->battle->pending == field_action::withdraw));
 }
 
@@ -1185,10 +1185,10 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
         const bool parked = !session->battle->no_selection && (session->units.at(session->selected).recall_frame != 0) &&
                             (session->units.at(session->selected).side == i);
 
-        if (((session->hotseat || (session->owner != 0) || parked) && (game->screen == Screen::Vanquished)) ||
+        if (((isHotseat(*session) || (session->owner != 0) || parked) && (game->screen == Screen::Vanquished)) ||
             (((session->owner != 0) || parked) && reviewing(session)) ||
             ((game->screen == Screen::Battle) &&
-             ((session->hotseat ? session->turn : static_cast<int>(session->turn != session->owner)) != 0) &&
+             ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->owner)) != 0) &&
              ((session->battle->pending == field_action::handover) || (session->battle->pending == field_action::withdraw))))
         {
             score = session->battle->displayed_score.at(i);
@@ -1362,9 +1362,9 @@ void drawStatus(Game * game)
     }
 
     /* The announcement covers the remote panel before the new local selection takes effect. */
-    if (!session->hotseat && (dismissed || ((session->turn != session->owner) && (game->screen != Screen::Battle)) ||
-                              ((game->screen == Screen::Vanquished) && !session->battle->skipped_opponent) ||
-                              ((session->turn != session->owner) && (session->battle->pending != field_action::handover))))
+    if (!isHotseat(*session) && (dismissed || ((session->turn != session->owner) && (game->screen != Screen::Battle)) ||
+                                 ((game->screen == Screen::Vanquished) && !session->battle->skipped_opponent) ||
+                                 ((session->turn != session->owner) && (session->battle->pending != field_action::handover))))
     {
         if (drawTurnStatus(game, session, out, text, dismissed))
         {
@@ -1803,9 +1803,9 @@ void drawPanelControls(Game * game,
         /* The remote panel keeps the compass in dialog traversal order. The local panel repaints
            in ascending control ID order. */
         const bool remote =
-            !session->hotseat && (((session->turn != session->owner) && (session->review == 0) &&
-                                   ((battle->pending != field_action::handover) || (game->screen != Screen::Battle))) ||
-                                  ((game->screen == Screen::Vanquished) && !battle->skipped_opponent));
+            !isHotseat(*session) && (((session->turn != session->owner) && (session->review == 0) &&
+                                      ((battle->pending != field_action::handover) || (game->screen != Screen::Battle))) ||
+                                     ((game->screen == Screen::Vanquished) && !battle->skipped_opponent));
         const bool restore = i >= tactical_id::buttons;
         const bool reverse = detached || (remote && (battle->pending != field_action::withdraw) &&
                                           (battle->pending != field_action::turnEffects));

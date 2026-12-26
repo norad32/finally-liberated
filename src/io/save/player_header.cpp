@@ -19,16 +19,11 @@ namespace
 constexpr int defaultPoints = 1000;
 constexpr int minimumComputerBudget = 500;
 
-bool isComputer(const MatchState & match, int side)
-{
-    return !isHuman(match, side);
-}
-
 // The same eight words identify the player on disk and validate the
 // deployment edge, controller and faction against the staged session.
 auto playerIdentity(const MatchState & match, int side, Position edge)
 {
-    return std::array{0, side, edge.x, edge.y, isComputer(match, side) ? 2 : 0, 0, match.armies.at(side).faction, side};
+    return std::array{0, side, edge.x, edge.y, isHuman(match, side) ? 0 : 2, 0, match.armies.at(side).faction, side};
 }
 
 bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
@@ -37,7 +32,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 
     // Quick setup leaves the last human's unspent points in the session.
     // In hotseat each player also retains a separate roster budget.
-    if (match.hotseat)
+    if (isHotseat(match))
     {
         if ((static_cast<unsigned>(budget) > slot_rules::maxBudget) || ((side != 0) && (budget != match.budget)))
         {
@@ -48,7 +43,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
         return true;
     }
 
-    if (quick && isComputer(match, side))
+    if (quick && !isHuman(match, side))
     {
         if ((budget < minimumComputerBudget) || (budget > slot_rules::maxBudget))
         {
@@ -67,8 +62,8 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge)
 {
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
-    const int singleBudget = isComputer(match, side) ? match.enemy_budget : match.budget;
-    const int budget = match.hotseat ? match.armies.at(side).roster.budget : singleBudget;
+    const int singleBudget = isHuman(match, side) ? match.budget : match.enemy_budget;
+    const int budget = isHotseat(match) ? match.armies.at(side).roster.budget : singleBudget;
     put32(&writer, match.armies.at(side).companies);
 
     for (const int value : playerIdentity(match, side, edge))
@@ -85,7 +80,7 @@ void writePlayerHeader(Writer & writer, const MatchState & match, int side, Posi
 std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge)
 {
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
-    const bool computer = isComputer(session, side);
+    const bool computer = !isHuman(session, side);
     const unsigned companies = dword(&reader);
     unsigned expected = quick || (session.force_count != 0) ? static_cast<unsigned>(session.armies.at(side).companies) : 1;
 
@@ -100,7 +95,7 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
     }
 
     session.armies.at(side).companies = static_cast<int>(companies);
-    const int lastHuman = session.hotseat ? 1 : session.owner;
+    const int lastHuman = isHotseat(session) ? 1 : session.owner;
     session.armies.at(side).faction = side == lastHuman ? session.side : slot_rules::factionSum - session.side;
 
     for (const int value : playerIdentity(session, side, edge))

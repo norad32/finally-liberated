@@ -349,7 +349,7 @@ void reviewResult(Game * game)
 {
     endBattle(game);
     game->session.turn = 0;
-    showReport(game, game->session.hotseat ? 0 : game->session.owner);
+    showReport(game, isHotseat(game->session) ? 0 : game->session.owner);
 }
 
 namespace
@@ -420,7 +420,7 @@ void companyRow(Game * game, int company, int y, bool selected)
           y + result_layout::lineGap,
           text.data(),
           ink);
-    const int number = (session->restored && !session->hotseat) || (session->force_count != 0)
+    const int number = (session->restored && !isHotseat(*session)) || (session->force_count != 0)
                            ? static_cast<int>(strtol(session->report.labels.at(company).front().data(), nullptr, 10))
                            : company + 1;
     text::write(text, "Company %d    %s", number, session->report.labels.at(company).at(1).data());
@@ -803,7 +803,7 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        if (session->hotseat && (session->owner == 0) && (input.type != EventType::Quit))
+        if (isHotseat(*session) && (session->owner == 0) && (input.type != EventType::Quit))
         {
             session->report.done.art = {};
             session->report.background = {};

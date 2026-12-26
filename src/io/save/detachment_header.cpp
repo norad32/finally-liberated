@@ -274,7 +274,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
     }
 
     const DetachmentCard * card = findDetachmentCard(&catalog, word(&reader));
-    const bool computer = (side != session.owner) && !session.hotseat;
+    const bool computer = !isHuman(session, side);
 
     if ((card == nullptr) || (card->count == 0) || (header.count > card->count) || (baseline == 0) ||
         !assignSlot(session, context, rosterIndex, slot, *card, computer))

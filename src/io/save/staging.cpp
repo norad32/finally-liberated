@@ -1,4 +1,5 @@
 #include "io/save/staging.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
@@ -105,8 +106,8 @@ bool validateSlot(Game & game, File contents, int slot)
     const Session & session = game.session;
     const bool checkBattle =
         session.battle &&
-        (session.hotseat || ((session.force_count != 0) && (((session.flags & match_flag::defense) != 0) ||
-                                                            ((session.flags & slot_rules::reinforcedFlag) == 0))));
+        (isHotseat(session) || ((session.force_count != 0) && (((session.flags & match_flag::defense) != 0) ||
+                                                               ((session.flags & slot_rules::reinforcedFlag) == 0))));
 
     if ((slot == 0) || (!checkBattle && !session.strategicMap))
     {

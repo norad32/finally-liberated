@@ -1,5 +1,6 @@
 #include "io/save/battle_header.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -64,7 +65,7 @@ constexpr int weaponBanks = 4;
 bool validTurn(const MatchState & match, unsigned pending, unsigned fields, bool shared)
 {
     if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) > 1) ||
-        ((match.turn != match.owner) && (pending == field_action::idle) && !match.hotseat) ||
+        (!isHuman(match, match.turn) && (pending == field_action::idle)) ||
         (!shared && (match.turn == 0) && (match.round == 1) && (pending != field_action::idle)) || (fields > 1))
     {
         return false;
@@ -73,7 +74,7 @@ bool validTurn(const MatchState & match, unsigned pending, unsigned fields, bool
     // If the other player already passed, a shared round can restart on
     // the outgoing viewer's side. The new round still shows a player card.
     const bool sameViewer = shared && (match.round > 1) && (match.turn == 0) && (pending == field_action::handover);
-    return !match.hotseat || sameViewer || ((pending == field_action::idle) == (match.turn == match.owner));
+    return !isHotseat(match) || sameViewer || ((pending == field_action::idle) == (match.turn == match.owner));
 }
 
 bool validBattleMap(const Session & session, bool quick, int regionId)
@@ -106,7 +107,7 @@ bool validBattleMap(const Session & session, bool quick, int regionId)
 
 bool validReview(const MatchState & match, unsigned review)
 {
-    if ((review > 1) || ((review != 0U) && !match.hotseat && ((match.turn != match.owner) || (match.round < 2))))
+    if ((review > 1) || ((review != 0U) && !isHotseat(match) && ((match.turn != match.owner) || (match.round < 2))))
     {
         return false;
     }
@@ -119,11 +120,15 @@ bool validReview(const MatchState & match, unsigned review)
 std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared)
 {
     const unsigned viewer = dword(&reader);
-    // Quick Battle rosters already name the human. A campaign defender always moves second.
+    // Quick Battle rosters already name the humans. A campaign defender always moves second.
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
-    const int human = quick ? session.owner : static_cast<int>((session.flags & match_flag::defense) != 0);
 
-    if ((viewer > 1) || (!session.hotseat && std::cmp_not_equal(viewer, human)))
+    if (!quick)
+    {
+        setOnlyHuman(session, static_cast<int>((session.flags & match_flag::defense) != 0));
+    }
+
+    if ((viewer > 1) || !isHuman(session, static_cast<int>(viewer)))
     {
         return std::nullopt;
     }

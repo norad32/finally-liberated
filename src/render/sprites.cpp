@@ -1576,7 +1576,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     auto & py = view.py;
     auto & pose = view.pose;
 
-    const bool automatic = session->hotseat ? unit->side != 0 : !isHuman(*session, unit->side);
+    const bool automatic = isHotseat(*session) ? unit->side != 0 : !isHuman(*session, unit->side);
 
     selectAutomaticPose(battle, unit, dir, k, art, pose, automatic);
 
@@ -1606,7 +1606,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     {
         pose = &art->dig.at(unit->pose_frame.at(k));
     }
-    else if ((battle != nullptr) && (!automatic || (session->hotseat && (n == 1))) &&
+    else if ((battle != nullptr) && (!automatic || (isHotseat(*session) && (n == 1))) &&
              ((unit->pose_delay.at(k) > 0) || ((n > 1) && unit->recoil_pending)) && !unit->arrived &&
              ((unit->flags & sprite_art::suppressMarker) == 0U))
     {

@@ -521,6 +521,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
     if ((session->flags & match_flag::defense) != 0)
     {
         session->owner = 1;
+        setOnlyHuman(*session, session->owner);
         session->armies.front().faction = faction_id::ork;
         session->armies.at(1).faction = faction_id::imperial;
         const CampaignForce * force = &session->forces.at(session->force_index);
@@ -636,9 +637,9 @@ bool startSkirmish(Game * game)
 {
     Session * session = &game->session;
 
-    if (session->hotseat || (session->owner != 0))
+    if (isHotseat(*session) || (session->owner != 0))
     {
-        session->owner = session->hotseat ? 0 : session->owner;
+        session->owner = isHotseat(*session) ? 0 : session->owner;
 
         for (int i = 0; i < session->count; i++)
         {
@@ -983,7 +984,7 @@ void endTraining(Game * game)
     const int round = s->round;
     const int stage = s->stage;
     const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, 0x40U) != 0);
-    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->hotseat;
+    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !isHotseat(*s);
     const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->owner : 0;
     const int phase = leaveDefense || leaveQuick ? s->turn : 0;
     const bool retain = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->restored;
@@ -1073,7 +1074,7 @@ void restoreOccupancy(Session & session)
 
 bool advanceTrainingTurn(Game * game, Session * session)
 {
-    if ((session->turn == session->owner) || session->hotseat)
+    if (isHuman(*session, session->turn))
     {
         /* The outgoing player still owns the announcement
            and autosave. Only acknowledgement changes viewer. */
@@ -1428,7 +1429,7 @@ PhaseResult dispatchPhase(Game * game)
 
     if (battle->pending == field_action::handover)
     {
-        if ((game->session.review == 0) || (game->session.turn == game->session.owner) || game->session.hotseat)
+        if ((game->session.review == 0) || isHuman(game->session, game->session.turn))
         {
             return PhaseResult::Handover;
         }
@@ -1437,8 +1438,7 @@ PhaseResult dispatchPhase(Game * game)
         return PhaseResult::Stop;
     }
 
-    if ((game->session.turn == game->session.owner) || game->session.hotseat || (battle->pending != field_action::idle) ||
-        battle->thinking)
+    if (isHuman(game->session, game->session.turn) || (battle->pending != field_action::idle) || battle->thinking)
     {
         return PhaseResult::Continue;
     }

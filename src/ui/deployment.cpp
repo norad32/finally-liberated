@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
@@ -103,7 +104,7 @@ bool loadDeployment(Game * game, File resources)
     take(&reader, deployment_layout::dialogTail);
     /* Player two reuses shared assets during sequential deployment,
        but a staged restart has no player-one deployment to borrow from. */
-    const bool reuse = (session->owner != 0) && session->hotseat && !session->restored;
+    const bool reuse = (session->owner != 0) && isHotseat(*session) && !session->restored;
 
     if (reuse)
     {
@@ -723,7 +724,7 @@ void finishDeployment(Game * game)
             strcpy(game->notice.data(), "Cannot start battle. Check deployment and game data.");
         }
     }
-    else if (session.hotseat && (session.owner == 0))
+    else if (isHotseat(session) && (session.owner == 0))
     {
         nextArmy(game);
     }

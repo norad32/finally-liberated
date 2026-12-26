@@ -181,7 +181,8 @@ bool readQuickRosters(Reader & reader, MatchState & match, const Catalog & catal
         return false;
     }
 
-    match.hotseat = first + second == 2U;
+    match.armies.front().human = first != 0U;
+    match.armies.at(1).human = second != 0U;
 
     for (int i = 2; i < playerSlots; i++)
     {

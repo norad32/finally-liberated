@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
@@ -366,8 +367,7 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
         placeAircraft(session, unit);
     }
 
-    if ((unit->side != session->owner) && !session->hotseat && (squadSize(unit->unitType) == board::squadMembers) &&
-        !session->map.city)
+    if (!isHuman(*session, unit->side) && (squadSize(unit->unitType) == board::squadMembers) && !session->map.city)
     {
         const int ground = board::terrainKind(mapCell(&session->map, chosen.x, chosen.y)->terrain);
         unit->covered = (ground != 2) && (ground != deploy_rules::openTerrain);
@@ -543,7 +543,7 @@ bool deployForce(Session * session, int side)
 
     /* Only manual deployment paints the zones. Painting it during automatic placement would
        replace saved building flags on the opposing edge. */
-    if ((side == session->owner) || session->hotseat)
+    if (isHuman(*session, side))
     {
         for (int i = 0; i < size; i++)
         {

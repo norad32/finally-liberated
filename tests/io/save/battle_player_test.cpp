@@ -16,7 +16,7 @@ struct HotseatSave : TacticalSave
 {
     HotseatSave()
     {
-        session.hotseat = true;
+        session.armies.at(1).human = true;
         session.armies.at(1).roster.mask = 8;
     }
 

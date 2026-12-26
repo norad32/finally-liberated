@@ -1,5 +1,6 @@
 #include "battle/view.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
@@ -171,7 +172,7 @@ bool loadArtwork(Game * g)
 
     /* A resumed hotseat game bypasses the editor that would normally
        retain the first player's dialog background for handovers. */
-    if (session->hotseat && session->restored &&
+    if (isHotseat(*session) && session->restored &&
         !imageLoad(g->root,
                    session->armies.front().faction == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
                    &session->first_wallpaper,
@@ -300,7 +301,7 @@ void announcePlayer(Game * game)
     }
 
     game->pressed = 0;
-    game->screen = ((session->hotseat ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
+    game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
                        ? Screen::AiTurn
                        : Screen::HumanTurn;
 }

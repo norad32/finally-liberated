@@ -206,7 +206,7 @@ void observeVolley(const Game & game, const Unit & unit, bool isSnapFire)
 {
     const Session & session = game.session;
 
-    if ((game.observeAttack != nullptr) && (isSnapFire || (!session.hotseat && (unit.side != session.owner))))
+    if ((game.observeAttack != nullptr) && (isSnapFire || !isHuman(session, unit.side)))
     {
         game.observeAttack(isSnapFire ? "reserve_fire:1" : "computer_order:1", std::to_underlying(unit.id), unit.uses);
     }

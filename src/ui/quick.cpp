@@ -1270,7 +1270,7 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
         armed && (item == quick->armory.count) && (detachmentCount != 0) && deployForce(session, side) &&
         message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
-        (((side != 0) && session->hotseat) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
+        (((side != 0) && isHotseat(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
         imageLoad(game->root, session->side == 1701 ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
         loadSprites(game);
     game->quick.reset();
@@ -1305,12 +1305,13 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
 namespace
 {
 
-void nameCommanders(Session & session, const Setup & setup)
+void assignPlayers(Session & session, const Setup & setup)
 {
     for (int i = 0; i < game_limits::armies; i++)
     {
         Army & army = session.armies.at(i);
         army.faction = faction_id::imperial + setup.side.at(i);
+        army.human = setup.computer.at(i) == 0;
         memcpy(army.commander.data(), setup.names.at(i).data(), sizeof army.commander);
     }
 }
@@ -1331,11 +1332,10 @@ bool beginArmy(Game & game)
     }
 
     session.owner = 1;
-    session.hotseat = false;
     session.scenario = setup.scenario;
     session.enemy_region = game.quick->region;
     session.enemy_budget = setup.points.front();
-    nameCommanders(session, setup);
+    assignPlayers(session, setup);
     return musterComputer(&game);
 }
 
@@ -1376,7 +1376,7 @@ void finishArmy(Game * game)
         return;
     }
 
-    if (session->hotseat || (side == 0))
+    if (isHotseat(*session) || (side == 0))
     {
         session->scenario = d->scenario;
         session->enemy_region = quick->region;
@@ -1389,8 +1389,7 @@ void finishArmy(Game * game)
 
     if (side == 0)
     {
-        session->hotseat = (d->computer.at(1) == 0);
-        nameCommanders(*session, *d);
+        assignPlayers(*session, *d);
     }
 
     const int first = session->count;

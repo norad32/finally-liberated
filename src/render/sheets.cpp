@@ -982,7 +982,7 @@ bool loadBattleSheets(Game * game, Session * session)
 
         /* A hotseat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
-        if ((unit->side != session->owner) && !(session->restored && session->hotseat))
+        if ((unit->side != session->owner) && !(session->restored && isHuman(*session, unit->side)))
         {
             continue;
         }

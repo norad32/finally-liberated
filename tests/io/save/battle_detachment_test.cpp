@@ -1,3 +1,4 @@
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/session.hpp"
 #include "support/tactical_save.hpp"
@@ -63,6 +64,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_UseDefenderExperience_If_Campaig
     session.scenes_seen = 3;
     session.difficulty = 75;
     session.owner = 1;
+    setOnlyHuman(session, 1);
     session.armies.at(1).roster.mask = 1;
     session.armies.at(1).roster.experience.front() = 2;
     REQUIRE(saveSlot(game.get(), 0, "Battle"));

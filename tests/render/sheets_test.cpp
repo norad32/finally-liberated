@@ -55,7 +55,7 @@ TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RejectZeroDurationIdleFrame", "
 
 TEST_CASE_METHOD(Deployment, "LoadSprites_Should_SkipOtherSide_If_StartingHotseatDeployment", "[render][sheets]")
 {
-    game->session.hotseat = true;
+    game->session.armies.at(1).human = true;
     game->session.units.front().side = 1;
     directions(7);
     CHECK(loadSprites(game.get()));
@@ -63,7 +63,7 @@ TEST_CASE_METHOD(Deployment, "LoadSprites_Should_SkipOtherSide_If_StartingHotsea
 
 TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RequireOtherSide_If_RestoringHotseat", "[render][sheets]")
 {
-    game->session.hotseat = true;
+    game->session.armies.at(1).human = true;
     game->session.restored = true;
     game->session.units.front().side = 1;
     directions(7);

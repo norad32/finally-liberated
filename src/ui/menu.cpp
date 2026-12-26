@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -402,7 +403,8 @@ void drawSlotPanel(Game * game)
 
     if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.owner).faction == faction_id::ork))
     {
-        wall = game->session.hotseat && (game->session.owner == 0) ? &game->session.first_wallpaper : &game->session.wallpaper;
+        wall =
+            isHotseat(game->session) && (game->session.owner == 0) ? &game->session.first_wallpaper : &game->session.wallpaper;
     }
 
     framePanel(game, picker->bounds, wall);
@@ -420,7 +422,7 @@ void panel(Game * game, const char * question)
                              ? &game->panel
                              : &game->session.wallpaper;
 
-    if (game->session.battle && game->session.hotseat && (game->session.owner == 0))
+    if (game->session.battle && isHotseat(game->session) && (game->session.owner == 0))
     {
         wall = &game->session.first_wallpaper;
     }

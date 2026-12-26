@@ -24,6 +24,7 @@ struct Army
 {
     int points{};
     int faction{};
+    bool human{};
     int companies{};
     std::array<char, game_limits::commanderBytes> commander{};
     PlayerRoster roster{};
@@ -42,6 +43,10 @@ struct Army
 
 using Armies = std::array<Army, game_limits::armySlots>;
 
+[[nodiscard]] bool isHuman(const MatchState & match, int side);
+// Several humans take turns at the same screen.
+[[nodiscard]] bool isHotseat(const MatchState & match);
+void setOnlyHuman(MatchState & match, int side);
 [[nodiscard]] bool hostile(const MatchState & match, int left, int right);
 [[nodiscard]] int nextArmy(int side);
 // The points of an army and its allies.

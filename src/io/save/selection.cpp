@@ -1,4 +1,5 @@
 #include "io/save/selection.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -52,7 +53,7 @@ bool validSelectionSide(const MatchState & match, unsigned pending, int side)
         return true;
     }
 
-    return side == (!match.hotseat && handover ? static_cast<int>(match.turn == 0) : match.owner);
+    return side == (!isHotseat(match) && handover ? static_cast<int>(match.turn == 0) : match.owner);
 }
 
 } // namespace

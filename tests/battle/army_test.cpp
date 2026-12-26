@@ -20,6 +20,34 @@ struct TwoArmies
 
 } // namespace
 
+TEST_CASE("IsHuman_Should_BeTrueOnlyForFirstArmy_If_MatchIsNew", "[battle][army]")
+{
+    const auto match = std::make_unique<MatchState>();
+    CHECK(isHuman(*match, 0));
+    CHECK_FALSE(isHuman(*match, 1));
+}
+
+TEST_CASE("SetOnlyHuman_Should_HandOtherArmiesToComputer", "[battle][army]")
+{
+    const auto match = std::make_unique<MatchState>();
+    setOnlyHuman(*match, 1);
+    CHECK_FALSE(isHuman(*match, 0));
+    CHECK(isHuman(*match, 1));
+}
+
+TEST_CASE("IsHotseat_Should_BeFalse_If_OneHumanPlays", "[battle][army]")
+{
+    const auto match = std::make_unique<MatchState>();
+    CHECK_FALSE(isHotseat(*match));
+}
+
+TEST_CASE("IsHotseat_Should_BeTrue_If_HumansAreNotNeighbours", "[battle][army]")
+{
+    const auto match = std::make_unique<MatchState>();
+    match->armies.at(3).human = true;
+    CHECK(isHotseat(*match));
+}
+
 TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeTrue_If_FactionsDiffer", "[battle][army]")
 {
     CHECK(hostile(*match, 0, 1));

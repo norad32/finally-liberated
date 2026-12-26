@@ -135,7 +135,7 @@ bool checkBattleFields(Session & session, const BattleHeader & header)
     }
 
     // Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
-    const bool handover = session.hotseat && ((session.turn != session.owner) || (header.pending == field_action::handover));
+    const bool handover = isHotseat(session) && ((session.turn != session.owner) || (header.pending == field_action::handover));
     battle.pending = handover ? field_action::handover : field_action::idle;
     return true;
 }

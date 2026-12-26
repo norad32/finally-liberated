@@ -1,3 +1,4 @@
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -96,6 +97,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecon
 {
     const std::array<uint8_t, 2> second{13, 14};
     session.owner = 1;
+    setOnlyHuman(session, 1);
     session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
@@ -104,7 +106,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_Playing
 {
     const std::array<uint8_t, 3> first{11, 0, 17};
     const std::array<uint8_t, 2> second{13, 14};
-    session.hotseat = true;
+    session.armies.at(1).human = true;
     session.armies.front().source = {.p = first.data(), .left = first.size()};
     session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x0b\0\x11\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
