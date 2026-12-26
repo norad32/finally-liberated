@@ -9,7 +9,6 @@
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include <algorithm>
-#include <cstdlib>
 
 namespace
 {
@@ -152,29 +151,6 @@ combat::Point aimBarrage(Game & game, const Unit & left, const Unit * target, in
     return combat::tilePoint(session.map, shot.cell);
 }
 
-int shotHeading(combat::Point from, combat::Point to)
-{
-    const int dx = abs(to.x - from.x) / 2;
-    const int dy = abs(to.y - from.y);
-
-    if (dy > 2 * dx)
-    {
-        return to.y < from.y ? 0 : 4;
-    }
-
-    if (dx > 2 * dy)
-    {
-        return to.x < from.x ? board::west : 2;
-    }
-
-    if (to.y < from.y)
-    {
-        return to.x < from.x ? board::west + 1 : 1;
-    }
-
-    return to.x < from.x ? board::west - 1 : 3;
-}
-
 void projectVolley(const Session & session, const Unit & left, int slot, Projectile & shot, combat::Point aim)
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
@@ -197,7 +173,7 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
     const auto & mount = left.unitType->offsets.at(slot);
     const combat::Point offset = combat::project(board::heading(left.position.facing), {.x = mount.at(0), .y = mount.at(1)});
     const combat::Point muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y - mount.at(2)};
-    const int angle = shotHeading(anchor, aim);
+    const int angle = board::shotDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
     shot.x = muzzle.x;
     shot.y = muzzle.y;

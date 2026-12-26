@@ -19,6 +19,37 @@ TEST_CASE("TileDirection_Should_FaceSouthEast_If_MovingRightFromOddColumnOnSameR
     CHECK(tileDirection(5, 5, 6, 5, 0) == 3);
 }
 
+TEST_CASE("PointDirection_Should_FaceNorth_If_OffsetIsOnePixelSideways", "[battle][grid]")
+{
+    CHECK(board::pointDirection(GENERATE(-1, 0, 1), 0) == 0);
+}
+
+TEST_CASE("ShotDirection_Should_FaceSouthEast_If_ShotHasNoOffset", "[battle][grid]")
+{
+    CHECK(board::shotDirection(0, 0) == 3);
+}
+
+TEST_CASE("ShotDirection_Should_FollowCompass_If_OffsetPointsInEachDirection", "[battle][grid]")
+{
+    struct Example
+    {
+        int dx;
+        int dy;
+        int direction;
+    };
+
+    const auto example = GENERATE(Example{0, -100, 0},
+                                  Example{200, -100, 1},
+                                  Example{500, 0, 2},
+                                  Example{200, 100, 3},
+                                  Example{0, 100, 4},
+                                  Example{-200, 100, 5},
+                                  Example{-500, 0, 6},
+                                  Example{-200, -100, 7});
+    CHECK(board::shotDirection(example.dx, example.dy) == example.direction);
+    CHECK(board::pointDirection(example.dx, example.dy) == example.direction);
+}
+
 TEST_CASE("StaggeredDistance_Should_CountOneStep_If_TargetIsLowerDiagonalNeighbour", "[battle][grid]")
 {
     CHECK(staggeredDistance(4, 5, 5, 6) == 1);

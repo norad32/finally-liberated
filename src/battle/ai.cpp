@@ -551,7 +551,7 @@ int scoreTile(const Session * session,
 
     const int terrain = board::terrainKind(map->cells.at(idx).terrain);
 
-    if ((terrain == 1) || (terrain == 3) || (terrain == board::openTerrain))
+    if ((terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain))
     {
         score += placement_rules::terrainBonus;
     }

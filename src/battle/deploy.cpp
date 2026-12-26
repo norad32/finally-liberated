@@ -155,7 +155,7 @@ void scoreTerrain(const Unit * sample, const Session * session, int x, int y, in
     value = value < 0 ? 0 : value * placement_rules::inwardWeight;
     const int terrain = board::terrainKind(mapCell(&session->map, x, y)->terrain);
 
-    if ((terrain == 1) || (terrain == 3) || (terrain == board::openTerrain))
+    if ((terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain))
     {
         value += placement_rules::terrainBonus;
     }
@@ -379,7 +379,7 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
     if (!isHuman(*session, unit->side) && (squadSize(unit->unitType) == board::squadMembers) && !session->map.city)
     {
         const int ground = board::terrainKind(mapCell(&session->map, chosen.x, chosen.y)->terrain);
-        unit->covered = (ground != 2) && (ground != board::openTerrain);
+        unit->covered = (ground != 2) && (ground != board::buildingTerrain);
     }
 
     if (placement.rng != nullptr)

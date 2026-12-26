@@ -62,14 +62,12 @@ int staggeredDistance(int x, int y, int targetX, int targetY)
 int board::pointDirection(int dx, int dy)
 {
     // Halving first makes a one-pixel horizontal offset count as no motion.
-    const int horizontal = abs(dx) / 2;
+    return ((abs(dx) / 2 == 0) && (dy == 0)) ? 0 : shotDirection(dx, dy);
+}
 
-    if ((horizontal == 0) && (dy == 0))
-    {
-        return 0;
-    }
-
-    return compassDirection(horizontal, abs(dy), dx < 0, dy < 0);
+int board::shotDirection(int dx, int dy)
+{
+    return compassDirection(abs(dx) / 2, abs(dy), dx < 0, dy < 0);
 }
 
 int tileDirection(int x, int y, int targetX, int targetY, int fallback)

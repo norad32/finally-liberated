@@ -170,7 +170,7 @@ namespace board
 {
 
 inline constexpr int blockedTerrain = 5;
-inline constexpr int openTerrain = 6;
+inline constexpr int buildingTerrain = 6;
 inline constexpr int fieldTerrain = 7;
 
 // The low three bits select a heading; higher bits carry pose flags.

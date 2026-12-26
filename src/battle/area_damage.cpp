@@ -121,7 +121,7 @@ void crushOccupants(Game & game, const Structure * structure)
         placeClouds(game.session, *structure);
     }
 
-    if ((structure->cost != board::blockedTerrain) && (structure->cost != board::openTerrain))
+    if ((structure->cost != board::blockedTerrain) && (structure->cost != board::buildingTerrain))
     {
         return;
     }

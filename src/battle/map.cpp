@@ -257,7 +257,7 @@ bool coverAllowed(const Map * map, int x, int y)
 {
     const Cell * cell = mapCell(map, x, y);
     return !map->city && (cell != nullptr) && (board::terrainKind(cell->terrain) != 2) &&
-           (board::terrainKind(cell->terrain) != board::openTerrain);
+           (board::terrainKind(cell->terrain) != board::buildingTerrain);
 }
 
 namespace
