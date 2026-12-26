@@ -50,20 +50,59 @@ bug gets two labels:
 | Original behaviour that stays | Closed as not planned, `kept`, with the reason |
 | Not a bug | Closed as not planned, `invalid`, with the reason |
 
+## Request a feature
+
+1. [Search the features](https://github.com/norad32/finally-liberated/issues?q=is%3Aissue%20type%3AFeature), including closed ones. Yours may be planned, finished or declined already.
+2. [Fill in the feature form](https://github.com/norad32/finally-liberated/issues/new?template=feature_request.yml), with one feature per issue.
+
+| Field | What to write |
+| --- | --- |
+| Title | What players will be able to do, in one short sentence |
+| Problem | What you can't do today or what is awkward, and when it matters |
+| Idea | How it could work for the player, not how to program it |
+| Original game | Whether the Windows game has it, if you know |
+| Anything else | Other solutions you thought of, links, sketches or screenshots |
+
+For example:
+
+> **Fight Quick Battles with three or four armies**
+>
+> **Problem:** Quick Battle setup has four slots, but only two can be used. We
+> can't play two against two.
+>
+> **Idea:** Slots three and four can be filled too. Armies of the same faction
+> fight as a team.
+>
+> **Original game:** Yes, with up to four armies.
+
+### Planned features
+
+Planned features use the same form, so all of them are in one place. Each one
+gets an area label, like bugs do.
+
+| State | On GitHub |
+| --- | --- |
+| Suggested | Open, without a milestone |
+| Planned | Open, with the version as its milestone |
+| Finished | Closed as completed |
+| Declined | Closed as not planned, with the reason |
+
+Split a large feature into sub-issues that can be finished one at a time.
+
 ## Change the code
 
 1. [Build](docs/building.md) the `debug` preset.
 2. Read the [architecture overview](docs/architecture.md) to find the right library.
 3. Add a [test](docs/testing.md) for the behaviour you change.
 4. Run `clang-format` on the files you changed, then build and [run the tests](docs/testing.md#run-the-tests) with `debug` and `sanitized`.
-5. Add changes that players notice to `Unreleased` in the [changelog](CHANGELOG.md). End each bug fix with a link to its issue:
+5. Add changes that players notice to `Unreleased` in the [changelog](CHANGELOG.md). End each entry with a link to its issue:
 
    ```markdown
    - Units can no longer end up on the same tile after Undo. ([#12](https://github.com/norad32/finally-liberated/issues/12))
    ```
 
-   If the Windows game has the bug too, write `([#12](…), original)`.
-6. Open a pull request that covers one topic and explains how you tested it. Write `Fixes #12` in its description to link the bug. GitHub closes the issue once the fix reaches `main`.
+   If a fixed bug is also in the Windows game, write `([#12](…), original)`.
+6. Open a pull request that covers one topic and explains how you tested it. Write `Fixes #12` in its description to link the bug or feature. GitHub closes the issue once the change reaches `main`.
 
 ### Style
 
