@@ -73,6 +73,9 @@ struct UnitTiming
     std::array<MotionStep, idleBanks * actionFrames> idle{};
     std::array<int, idleBanks> idleStart{};
     std::array<int, idleBanks> idleCount{};
+    Directions cover{};
+    FrameTimes<idleBanks> dig{};
+    int channels{}; // Separately drawn parts of a vehicle.
     std::unique_ptr<UnitTiming> members; // Null if they move like their leader.
 };
 

@@ -218,7 +218,7 @@ void showCasualty(Game & game, Unit * target, int member)
         item->falling_ms = casualtyDelayMs;
     }
 
-    if (!item->in_squad && (target->art->channels > 1))
+    if (!item->in_squad && (target->timing->channels > 1))
     {
         item->blast_owner = 1 + session->unitIndex(target);
     }

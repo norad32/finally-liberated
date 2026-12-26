@@ -5,6 +5,7 @@
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -263,7 +264,7 @@ void disableWeapon(Session & session, Unit & target, int mount, bool permanent, 
     // Refresh the damaged channel with the next idle step, preserving
     // the time left on the current one.
     const int dir = board::heading(target.position.facing);
-    const int length = target.art->frames.at(dir);
+    const int length = target.timing->idleCount.at(dir);
 
     UnitView & unitView = session.viewOf(target);
 

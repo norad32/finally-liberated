@@ -1,3 +1,4 @@
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -48,14 +49,14 @@ struct EquipmentSave : test_support::BattleSave
 
 struct ImpactSave : EquipmentSave
 {
-    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    UnitTiming timing;
 
     ImpactSave()
     {
         type.flags = 0x60U;
         type.limit = 5;
         unit.flags = unit_flag::shielded;
-        unit.art = art.get();
+        unit.timing = &timing;
         unit.damage = 2;
         game->screen = Screen::Battle;
         auto & battle = *game->session.battle;

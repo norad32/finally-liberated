@@ -1,12 +1,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/state_hash.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/render/sprites.hpp"
 #include "fl/surface.hpp"
 #include "support/skirmish.hpp"
-#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -42,7 +41,7 @@ struct Barrage : test_support::Skirmish
         }
 
         // A zero-length idle pose would never advance.
-        std::ranges::for_each(art->idle, [](Pose & pose) { pose.duration = 100; });
+        timing->idle.fill({.ms = 100});
 
         for (int i = 0; i < session->count; i++)
         {

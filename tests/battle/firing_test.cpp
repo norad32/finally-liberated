@@ -185,7 +185,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
     shooter->flags |= unit_flag::titan;
     shooter->uses = weapon_bank::cost(thirdBank);
     battle->bank = thirdBank;
-
+    shooter->art = target->art = nullptr;
     timing->recoil.at(thirdBank).fill({.ms = {10}, .count = 1});
     // A zero-length idle pose would never advance.
     shooter->memberDelays.fill(1);

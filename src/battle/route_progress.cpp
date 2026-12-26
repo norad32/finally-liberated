@@ -270,8 +270,8 @@ void snapDestination(Session & session, const Unit * unit, CosmeticRandom random
                 continue;
             }
 
-            const UnitArt * art = memberArt(unit->art, i);
-            const int length = unit->covered ? art->cover_frames.at(dir) : art->frames.at(dir);
+            const UnitTiming & timing = memberTiming(unit->timing, i);
+            const int length = unit->covered ? timing.cover.at(dir).count : timing.idleCount.at(dir);
 
             if (length != 0)
             {

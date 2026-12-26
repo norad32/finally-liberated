@@ -115,6 +115,24 @@ void releaseMisses(Battle * battle)
     battle->shot_count = active;
 }
 
+void combat::tickRecoil(Unit & unit, int elapsed)
+{
+    unit.recoil_pending = false;
+
+    if (unit.recoil == 0)
+    {
+        return;
+    }
+
+    unit.recoil_time -= elapsed;
+
+    if (unit.recoil_time <= 0)
+    {
+        finishLaunch(unit);
+        unit.recoil = unit.recoil_time = 0;
+    }
+}
+
 namespace
 {
 

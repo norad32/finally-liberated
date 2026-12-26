@@ -1,11 +1,14 @@
 #include "fl/battle.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
+#include "fl/surface.hpp"
 #include "support/patrol.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <new>
 
@@ -168,4 +171,34 @@ TEST_CASE_METHOD(WatchedMove, "AiMove_Should_MoveStepByStep_If_PlayerSeesTheUnit
     shooter->flags |= 2U;
     aiMove(game.get(), shooter, 10, 7);
     CHECK(shooter->position.y > 7);
+}
+
+TEST_CASE_METHOD(Orders, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoaded", "[battle][orders]")
+{
+    constexpr int south = 4;
+    add(foe, 1, {.x = 20, .y = 20});
+    shooter->art = target->art = nullptr;
+    shooter->position.facing = board::standing(south);
+    shooter->target = 1;
+    type.closeAssaultFactor = 20;
+    timing->idle.fill({.ms = 100});
+    timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+    timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
+    session->zoom = 2; // The whole map fits, so the view never pans.
+    game->x = canvas::width - 1;
+    game->y = canvas::height - 1;
+    game->screen = Screen::Battle;
+    battle->speed = 1;
+    game->timers.schedule(battle->phase, battle, 200, 0);
+    game->timers.schedule(battle->animation, battle, 10, 0);
+    chargeTarget(game.get(), shooter, target);
+
+    const auto isLost = [this] { return (target->flags & unit_flag::destroyed) != 0U; };
+
+    for (uint32_t now = 10; (now <= 5000) && !isLost(); now += 10)
+    {
+        pollGame(game.get(), now);
+    }
+
+    CHECK(isLost());
 }

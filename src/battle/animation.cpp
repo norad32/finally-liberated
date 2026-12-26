@@ -19,31 +19,31 @@ namespace
 
 void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool covered, int elapsed)
 {
-    const UnitArt * art = memberArt(unit->art, i);
-    int length = art->frames.at(dir);
+    const UnitTiming & timing = memberTiming(unit->timing, i);
+    int length = timing.idleCount.at(dir);
 
     if (unit->digging)
     {
-        length = art->dig_frames;
+        length = timing.dig.count;
     }
     else if (covered)
     {
-        length = art->cover_frames.at(dir);
+        length = timing.cover.at(dir).count;
     }
 
-    const auto duration = [art, dir, covered, digging = unit->digging](int index)
+    const auto duration = [&timing, dir, covered, digging = unit->digging](int index)
     {
         if (digging)
         {
-            return art->dig.at(index).duration;
+            return timing.dig.ms.at(index);
         }
 
         if (covered)
         {
-            return art->cover.at(dir).at(index).duration;
+            return timing.cover.at(dir).ms.at(index);
         }
 
-        return art->idle.at(art->start.at(dir) + index).duration;
+        return timing.idle.at(timing.idleStart.at(dir) + index).ms;
     };
     int frame = unitView.pose_frame.at(i);
     int delay = unitView.pose_delay.at(i);
@@ -98,29 +98,10 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool cov
     unitView.pose_delay.at(i) = delay;
 }
 
-void tickPose(Unit * unit, UnitView & unitView, int elapsed)
+void tickPose(const Unit * unit, UnitView & unitView, int elapsed)
 {
     constexpr unsigned recoilLock = 0x100U;
     constexpr unsigned skipIdle = unit_flag::destroyed | unit_flag::inTransit;
-
-    // The first tick only installs the recoil frame.
-    if (unit->recoil_pending)
-    {
-        elapsed = 0;
-    }
-
-    unit->recoil_pending = false;
-
-    if (unit->recoil != 0)
-    {
-        unit->recoil_time -= elapsed;
-    }
-
-    if ((unit->recoil != 0) && (unit->recoil_time <= 0))
-    {
-        combat::finishLaunch(*unit);
-        unit->recoil = unit->recoil_time = 0;
-    }
 
     /* A second shot can pan the camera before its first animation tick.
        Until then the previously installed channels still supply the image. */
@@ -140,7 +121,7 @@ void tickPose(Unit * unit, UnitView & unitView, int elapsed)
     /* A multi-channel vehicle's passengers resume their idle sequence
        after recoil too. Vehicles have no per-child delay rolls. */
     if (!infantry && ((unit->flags & unit_flag::titan) == 0U) && (unitView.pose_delay.at(4) == 0) &&
-        (unit->art->frames.at(dir) <= 1))
+        (unit->timing->idleCount.at(dir) <= 1))
     {
         return;
     }
@@ -354,19 +335,15 @@ void tickUnits(Game * game, int delta)
             }
         }
 
-        if (!game->picker.owners)
-        {
-            tickPose(unit, unitView, delta);
-        }
-        else
-        {
-            const auto previous = unitView.pose_frame;
-            tickPose(unit, unitView, delta);
+        // The first tick only installs the recoil frame.
+        const int elapsed = unit->recoil_pending ? 0 : delta;
+        combat::tickRecoil(*unit, elapsed);
+        const auto previous = unitView.pose_frame;
+        tickPose(unit, unitView, elapsed);
 
-            if (previous != unitView.pose_frame)
-            {
-                game->picker.changed.at(i) = true;
-            }
+        if (game->picker.owners && (previous != unitView.pose_frame))
+        {
+            game->picker.changed.at(i) = true;
         }
     }
 }

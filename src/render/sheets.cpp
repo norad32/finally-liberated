@@ -860,7 +860,15 @@ CrashStep crashStep(const Pose & aircraft, const Pose & shadow)
 
 UnitTiming unitTiming(const UnitArt & art)
 {
-    UnitTiming times{.unitType = art.unitType, .walk = motionOf(art.walk), .idleStart = art.start, .idleCount = art.frames};
+    UnitTiming times{
+        .unitType = art.unitType,
+        .walk = motionOf(art.walk),
+        .idleStart = art.start,
+        .idleCount = art.frames,
+        .cover = directionTimes(art.cover),
+        .dig = frameTimes(art.dig),
+        .channels = art.channels,
+    };
     std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
     std::ranges::transform(art.coveredRecoil, times.coveredRecoil.begin(), directionTimes);
     std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
