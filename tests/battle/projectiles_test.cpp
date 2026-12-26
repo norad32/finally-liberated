@@ -14,7 +14,8 @@ struct Volley
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
     UnitType type{.shield_mode = 4, .limit = 5};
     Weapon weapon{};
-    static constexpr int intercepted = -2;
+    static constexpr auto intercepted = combat::ImpactResult::Intercepted;
+    static constexpr auto penetrated = combat::ImpactResult::Penetrated;
 
     Volley()
     {
@@ -26,17 +27,18 @@ struct Volley
         game->options.effects = 0;
     }
 
-    Projectile & launch(int hits, int delay)
+    Projectile & launch(combat::ImpactResult result, int delay)
     {
         auto & battle = *game->session.battle;
         auto & shot = battle.shots.at(battle.shot_count++);
-        shot = Projectile{.weapon = &weapon, .remaining = delay, .hits = hits, .sheet = -1};
+        shot = Projectile{.weapon = &weapon, .remaining = delay, .sheet = -1};
+        shot.land(result);
         return shot;
     }
 
     void launchAnimated(int delay, int steps)
     {
-        auto & shot = launch(1, delay);
+        auto & shot = launch(penetrated, delay);
         shot.sheet = 0;
         shot.steps = steps;
         auto & battle = *game->session.battle;
@@ -63,7 +65,7 @@ struct Volley
 
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastMountFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
 {
-    launch(1, 10);
+    launch(penetrated, 10);
     launch(intercepted, 10);
     CHECK(events(10) == "next_seeded:1;shield_hit:1;critical_hit:1;critical_hit:2;");
 }
@@ -71,8 +73,8 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastMountFirst_If_Hit
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_PreserveHitOrder_If_MiddleShotExpiresEarly", "[battle][projectiles]")
 {
     launch(intercepted, 20);
-    launch(0, 10);
-    launch(1, 20);
+    launch(combat::ImpactResult::None, 10);
+    launch(penetrated, 20);
     REQUIRE(events(10).empty());
     CHECK(events(10) == "critical_hit:1;critical_hit:2;next_seeded:1;shield_hit:1;");
 }
@@ -95,13 +97,13 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ApplyOverrunToFlight_If_Laun
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_SkipImpact_If_TargetIsDestroyed", "[battle][projectiles]")
 {
     game->session.units.front().flags |= unit_flag::destroyed;
-    launch(1, 5);
+    launch(penetrated, 5);
     CHECK(events(5).empty());
 }
 
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveHitOnlyOnce", "[battle][projectiles]")
 {
-    launch(1, 10);
+    launch(penetrated, 10);
     REQUIRE(events(10) == "critical_hit:1;critical_hit:2;");
     CHECK(events(10).empty());
 }

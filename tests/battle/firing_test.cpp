@@ -112,7 +112,7 @@ TEST_CASE_METHOD(Firing, "SnapFire_Should_StaySilent_If_EnemyDidNothing", "[batt
 TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][firing]")
 {
     battle->shot_count = 2;
-    battle->shots.at(1).hits = 1;
+    battle->shots.at(1).land(combat::ImpactResult::Penetrated);
     releaseMisses(battle);
     CHECK(battle->shot_count == 1);
 }
@@ -120,7 +120,7 @@ TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][
 TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firing]")
 {
     battle->shot_count = 2;
-    battle->shots.at(1).hits = 1;
+    battle->shots.at(1).land(combat::ImpactResult::Penetrated);
     releaseMisses(battle);
     CHECK(battle->trail_count == 1);
 }

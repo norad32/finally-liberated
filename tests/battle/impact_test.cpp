@@ -34,9 +34,9 @@ struct Impact : test_support::Skirmish
         return shot;
     }
 
-    void hit(int hits)
+    void hit(combat::ImpactResult result = combat::ImpactResult::Penetrated)
     {
-        land(Missile::None).hits = hits;
+        land(Missile::None).land(result);
         resolve();
     }
 
@@ -66,33 +66,36 @@ struct Impact : test_support::Skirmish
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_DestroyVehicle_If_ShotPenetrates", "[battle][impact]")
 {
-    hit(1);
+    hit();
     CHECK(destroyed());
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_KillOneMemberPerHit", "[battle][impact]")
 {
     makeSquad();
-    hit(3);
+    auto & shot = land(Missile::None);
+    shot.land(combat::ImpactResult::Penetrated);
+    shot.hits = 3;
+    resolve();
     CHECK(members() == 2);
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_LeaveTargetIntact_If_ArmourHolds", "[battle][impact]")
 {
-    hit(-1);
+    hit(combat::ImpactResult::Stopped);
     CHECK_FALSE(destroyed());
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_ShakeDetachment_If_ArmourBarelyHolds", "[battle][impact]")
 {
-    hit(-1);
+    hit(combat::ImpactResult::Stopped);
     CHECK(session->armies.at(1).losses.front() > 0);
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_WearDownTitan", "[battle][impact]")
 {
     makeTitan();
-    hit(1);
+    hit();
     CHECK((!destroyed() && (target->damage == 1)));
 }
 
@@ -100,7 +103,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_DestroyTitan_If_HullIsSpent"
 {
     makeTitan();
     target->damage = 9;
-    hit(1);
+    hit();
     CHECK(destroyed());
 }
 
@@ -115,7 +118,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_CrashAircraft_If_Destroyed",
 
     target->flags |= unit_flag::aircraft;
     target->altitude = 64;
-    hit(1);
+    hit();
     CHECK((battle->pending == field_action::crashing));
 }
 

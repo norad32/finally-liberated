@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/core/input.hpp"
+#include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
@@ -24,6 +25,11 @@ constexpr int captionShadow = 0x421;
 constexpr int buttonX = 300;
 constexpr int buttonY = 240;
 constexpr int captionPercent = 85;
+constexpr int victoryMessage = 10059;
+constexpr int drawMessage = 10060;
+constexpr int factionName = 1013;
+constexpr size_t captionBytes = 160;
+constexpr size_t winnerBytes = 32;
 
 } // namespace battle_layout
 
@@ -322,7 +328,10 @@ void confirmEndTurn(Game * game)
     }
 }
 
-bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
+namespace
+{
+
+bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes> & text, const char * name)
 {
     Session * session = &game->session;
     auto & out = session->caption;
@@ -339,13 +348,13 @@ bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
 
         if ((text.at(i) == '%') && (text.at(i + 1) == 's'))
         {
-            if (used + strlen(name.data()) >= sizeof session->caption)
+            if (used + strlen(name) >= sizeof session->caption)
             {
                 return false;
             }
 
-            memcpy(&out.at(used), name.data(), strlen(name.data()));
-            used += strlen(name.data());
+            memcpy(&out.at(used), name, strlen(name));
+            used += strlen(name);
             i++;
         }
         else
@@ -394,6 +403,38 @@ bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
     game->focus = game->pressed = 0;
     game->screen = Screen::Vanquished;
     return true;
+}
+
+} // namespace
+
+bool announceResult(Game * game, const Army * winner)
+{
+    std::array<char, battle_layout::captionBytes> text{};
+    std::array<char, battle_layout::winnerBytes> name{};
+
+    if (!message(resource(game->session.messages.asFile(), "MouseMess"),
+                 winner == nullptr ? battle_layout::drawMessage : battle_layout::victoryMessage,
+                 text.data(),
+                 sizeof text))
+    {
+        return false;
+    }
+
+    if (winner != nullptr)
+    {
+        Asset strings;
+
+        if (!readAsset(game->root, "globstr.res", &strings) ||
+            !message(resource(strings.asFile(), "Strings"),
+                     battle_layout::factionName + winner->faction - faction_id::imperial,
+                     name.data(),
+                     sizeof name))
+        {
+            return false;
+        }
+    }
+
+    return showVictory(game, text, name.data());
 }
 
 void review(Game * game)

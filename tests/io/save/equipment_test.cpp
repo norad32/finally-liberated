@@ -66,11 +66,12 @@ struct ImpactSave : EquipmentSave
         game->timers.schedule(battle.animation, &battle, 10, 0);
     }
 
-    void resolveShot(int hits) const
+    void resolveShot(combat::ImpactResult result) const
     {
         auto & battle = *game->session.battle;
         battle.shot_count = 1;
-        battle.shots.front() = {.weapon = &gun, .remaining = 10, .hits = hits, .sheet = -1};
+        battle.shots.front() = {.weapon = &gun, .remaining = 10, .sheet = -1};
+        battle.shots.front().land(result);
         advanceProjectiles(game.get(), 10);
     }
 };
@@ -79,17 +80,16 @@ struct ImpactSave : EquipmentSave
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetratingHit", "[battle][combat][save]")
 {
-    resolveShot(1);
+    resolveShot(combat::ImpactResult::Penetrated);
     REQUIRE(pollOnce(game.get(), 750));
     CHECK(savedEquipment().at(2) == 3);
 }
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
 {
-    constexpr int intercepted = -2;
     unit.capacity = 4;
     unit.shields_down = 1;
-    resolveShot(intercepted);
+    resolveShot(combat::ImpactResult::Intercepted);
     REQUIRE(pollOnce(game.get(), 750));
     CHECK(savedEquipment().substr(1, 2) == "\x02\x02"sv);
 }
@@ -97,7 +97,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", "[battle][combat][save]")
 {
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
-    resolveShot(1);
+    resolveShot(combat::ImpactResult::Penetrated);
     REQUIRE(pollOnce(game.get(), 749));
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }

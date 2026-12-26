@@ -21,8 +21,6 @@ constexpr int objectivePoints = 25;
 constexpr unsigned snapFireMask = 0xf0ffU;
 constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
-constexpr int drawMessage = 10060;
-constexpr int victoryMessage = 10059;
 constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
 constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
@@ -130,55 +128,11 @@ void finishUses(Unit * unit)
     unit->snapFireShots = snapFireShots;
 }
 
-/* Victory interrupts scoring before the new round is numbered, allowances refreshed or the
-   autosave published. */
-bool survivors(Game * game)
+// During a turn of the AI, the battle goes on until a human's turn starts.
+bool isBattleOver(const Game & game)
 {
-    Session * session = &game->session;
-    for (int side = 0; side < session->army_count; side++)
-    {
-        checkPlayer(session, side);
-    }
-
-    if (((game->shared_turn == 0) && !isHuman(*session, session->turn)) || isContested(*session))
-    {
-        return true;
-    }
-
-    session->review = 1;
-    battle_view::VictoryText text{};
-    battle_view::WinnerName name{};
-    const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
-    const bool draw = winner == session->armies.end();
-
-    if (!message(resource(session->messages.asFile(), "MouseMess"),
-                 draw ? turn_rules::drawMessage : turn_rules::victoryMessage,
-                 text.data(),
-                 sizeof text))
-    {
-        return true;
-    }
-
-    if (!draw)
-    {
-        Asset res;
-
-        if (!readAsset(game->root, "globstr.res", &res))
-        {
-            return true;
-        }
-
-        const bool ok =
-            message(resource(res.asFile(), "Strings"), 1013 + winner->faction - faction_id::imperial, name.data(), sizeof name);
-        res = {};
-
-        if (!ok)
-        {
-            return true;
-        }
-    }
-
-    return !battle_view::showVictory(game, text, name);
+    const Session & session = game.session;
+    return ((game.shared_turn != 0) || isHuman(session, session.turn)) && !isContested(session);
 }
 
 } // namespace
@@ -643,7 +597,22 @@ bool scoreTurn(Game * game)
         }
     }
 
-    return survivors(game);
+    // Armies without units lose their points.
+    for (int side = 0; side < session->army_count; side++)
+    {
+        checkPlayer(session, side);
+    }
+
+    if (!isBattleOver(*game))
+    {
+        return true;
+    }
+
+    /* Victory interrupts scoring before the new round is numbered, allowances refreshed or the
+       autosave published. */
+    session->review = 1;
+    const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
+    return !battle_view::announceResult(game, winner == session->armies.end() ? nullptr : winner);
 }
 
 void closeReview(Game * game)

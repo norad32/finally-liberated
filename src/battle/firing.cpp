@@ -99,8 +99,8 @@ void releaseMisses(Battle * battle)
     {
         const Projectile projectile = battle->shots.at(i);
 
-        if ((projectile.hits != 0) || (projectile.area != 0) || projectile.lift || projectile.pulsa ||
-            (projectile.missile != Missile::None))
+        if ((projectile.result != combat::ImpactResult::None) || (projectile.area != 0) || projectile.lift ||
+            projectile.pulsa || (projectile.missile != Missile::None))
         {
             battle->shots.at(active++) = projectile;
         }

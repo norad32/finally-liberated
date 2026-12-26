@@ -23,6 +23,20 @@ enum class Missile : uint8_t
     Vortex,
 };
 
+namespace combat
+{
+
+enum class ImpactResult : uint8_t
+{
+    None,
+    Deflected,
+    Intercepted,
+    Stopped,
+    Penetrated,
+};
+
+} // namespace combat
+
 struct FieldSnapshot
 {
     std::array<uint8_t, game_limits::pulseCells> terrain;
@@ -37,6 +51,8 @@ struct Projectile
     int source;
     int target;
     int remaining;
+    combat::ImpactResult result;
+    // Penetrating hits. Only squads can take more than one.
     int hits;
     int area;
     Position cell;
@@ -69,6 +85,12 @@ struct Projectile
     std::array<int, game_limits::squadMembers> drop_steps;
     std::array<int, game_limits::squadMembers> drop_delay;
     std::array<int, game_limits::squadMembers> drop_frame;
+
+    void land(combat::ImpactResult impact)
+    {
+        result = impact;
+        hits = static_cast<int>(impact == combat::ImpactResult::Penetrated);
+    }
 };
 
 namespace missile_art

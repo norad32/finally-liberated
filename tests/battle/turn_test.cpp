@@ -157,3 +157,21 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_AiMoves", "[ba
     requestEndTurn(game.get());
     CHECK(session->turn == 1);
 }
+
+TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_StartReview_If_OneTeamIsLeft", "[battle][turn]")
+{
+    // With alternating activations, every turn may end the battle.
+    game->shared_turn = 1;
+    target->flags |= unit_flag::destroyed;
+    third->flags |= unit_flag::destroyed;
+    advancePlayer(game.get());
+    CHECK(session->review == 1);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_ContinueBattle_If_TwoTeamsAreLeft", "[battle][turn]")
+{
+    game->shared_turn = 1;
+    third->flags |= unit_flag::destroyed;
+    advancePlayer(game.get());
+    CHECK(session->review == 0);
+}

@@ -145,7 +145,7 @@ const Unit * strikeBystander(Game & game, Projectile & shot, combat::Point tile)
         }
 
         shot.target = i;
-        shot.hits = static_cast<int>(combat::impact(game, nullptr, unit, shot.weapon, tile));
+        shot.land(combat::impact(game, nullptr, unit, shot.weapon, tile));
         shot.height = redirectHeight;
         return unit;
     }
@@ -280,7 +280,8 @@ void combat::redirectShot(Game & game, Projectile * projectile)
     if (miss)
     {
         to = combat::extendRay(session.map, from, to);
-        shot.hits = shot.area = 0;
+        shot.land(combat::ImpactResult::None);
+        shot.area = 0;
     }
 
     const int pending = battle.pending;
@@ -378,12 +379,12 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
 {
     Session & session = game.session;
 
-    if (shot.hits == static_cast<int>(combat::ImpactResult::Intercepted))
+    if (shot.result == combat::ImpactResult::Intercepted)
     {
         battle_sound::hitShield(game);
         combat_effects::shieldHit(&game, target, shot.weapon, true);
     }
-    else if (shot.hits == static_cast<int>(combat::ImpactResult::Stopped))
+    else if (shot.result == combat::ImpactResult::Stopped)
     {
         battle_sound::hitArmour(game);
 
@@ -443,7 +444,7 @@ bool combat::resolveProjectile(Game & game, Projectile & shot)
         return false;
     }
 
-    if (shot.hits == 0)
+    if (shot.result == combat::ImpactResult::None)
     {
         return false;
     }

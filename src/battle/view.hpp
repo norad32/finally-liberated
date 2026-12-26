@@ -1,9 +1,8 @@
 #pragma once
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 
+struct Army;
 struct File;
 struct Game;
 struct Input;
@@ -43,11 +42,8 @@ void aimSelected(Session & session);
 void announcePlayer(Game * game);
 void confirmEndTurn(Game * game);
 
-inline constexpr size_t captionBytes = 160;
-inline constexpr size_t winnerBytes = 32;
-using VictoryText = std::array<char, captionBytes>;
-using WinnerName = std::array<char, winnerBytes>;
-[[nodiscard]] bool showVictory(Game * game, const VictoryText & text, const WinnerName & name);
+// Opens the message about the winner, or about a draw without one. False if its text is missing.
+[[nodiscard]] bool announceResult(Game * game, const Army * winner);
 void review(Game * game);
 
 } // namespace battle_view

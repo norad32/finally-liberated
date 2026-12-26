@@ -67,9 +67,9 @@ int shotCount(const Unit & unit, int slot)
 
 void accumulateHits(Projectile & shot, combat::ImpactResult result)
 {
-    if (shot.hits <= 0)
+    if (shot.hits == 0)
     {
-        shot.hits = static_cast<int>(result);
+        shot.land(result);
     }
     else if (result == combat::ImpactResult::Penetrated)
     {
@@ -112,7 +112,7 @@ combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, 
 
     const int chance = hitChance(&session, &left, &target, slot);
 
-    while ((shots-- > 0) && (multi || (shot.hits <= 0)))
+    while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
         if (combat::roll(game, shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
         {
@@ -120,7 +120,7 @@ combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, 
         }
     }
 
-    if (shot.hits == static_cast<int>(combat::ImpactResult::Deflected))
+    if (shot.result == combat::ImpactResult::Deflected)
     {
         shot.redirected = true;
         shot.cell = Position{.x = aim.x, .y = aim.y, .facing = 0};
@@ -179,7 +179,8 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
     shot.y = muzzle.y;
     shot.height = binary::signExtend(mount.at(2));
 
-    if ((shot.hits == 0) && (shot.area == 0) && ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))
+    if ((shot.result == combat::ImpactResult::None) && (shot.area == 0) &&
+        ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))
     {
         aim = combat::extendRay(session.map, muzzle, aim);
     }

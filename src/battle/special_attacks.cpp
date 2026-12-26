@@ -73,7 +73,7 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
     const auto & mount = left->unitType->offsets.front();
     const Point offset = combat::project(facing, {.x = mount.at(0), .y = mount.at(1)});
     const Point origin = combat::tilePoint(session.map, left->position);
-    int hits = 0;
+    ImpactResult result = ImpactResult::None;
 
     for (int i = 0; i < count; i++)
     {
@@ -81,10 +81,10 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
 
         if (combat::roll(game, "special_attack:9") % board::percent <= hitChance(&session, left, target, 0))
         {
-            hits = static_cast<int>(combat::impact(game, left, target, weapon, aim));
+            result = combat::impact(game, left, target, weapon, aim);
         }
 
-        if (hits == 0)
+        if (result == ImpactResult::None)
         {
             aim = combat::extendRay(session.map, origin, aim);
         }
@@ -94,13 +94,13 @@ void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon 
             .weapon = weapon,
             .source = session.unitIndex(left),
             .target = session.unitIndex(target),
-            .hits = hits,
             .cell = target->position,
             .x = origin.x + offset.x,
             .y = origin.y + offset.y - mount.at(2),
-            .delay = (hits != 0) ? hitSpacingMs * i : 1,
+            .delay = (result != ImpactResult::None) ? hitSpacingMs * i : 1,
             .height = mount.at(2),
         };
+        shot.land(result);
         flight::fly(&battle, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
     }
 
