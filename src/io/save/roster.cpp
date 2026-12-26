@@ -154,7 +154,7 @@ void writeQuickRosters(Writer & writer, const Session & session)
     // appear only in the tactical records.
     for (int side = 0; side < playerSlots; side++)
     {
-        const bool human = (side < game_limits::armies) && isHuman(session, side);
+        const bool human = (side < session.army_count) && isHuman(session, side);
         put32(&writer, static_cast<uint32_t>(human));
 
         if (human)
@@ -166,33 +166,32 @@ void writeQuickRosters(Writer & writer, const Session & session)
 
 bool readQuickRosters(Reader & reader, MatchState & match, const Catalog & catalog)
 {
-    const unsigned first = dword(&reader);
-    match.owner = first != 0U ? 0 : 1;
+    bool anyHuman = false;
 
-    if ((first > 1U) || ((first != 0U) && !readHuman(reader, match, catalog, 0)))
+    for (int side = 0; side < playerSlots; side++)
     {
-        return false;
-    }
+        const unsigned human = dword(&reader);
+        match.armies.at(side).human = human != 0U;
 
-    const unsigned second = dword(&reader);
+        if (human == 0U)
+        {
+            continue;
+        }
 
-    if ((second > 1U) || (first + second == 0U) || ((second != 0U) && !readHuman(reader, match, catalog, 1)))
-    {
-        return false;
-    }
+        if (!anyHuman)
+        {
+            match.owner = side;
+        }
 
-    match.armies.front().human = first != 0U;
-    match.armies.at(1).human = second != 0U;
+        anyHuman = true;
 
-    for (int i = 2; i < playerSlots; i++)
-    {
-        if (dword(&reader) != 0U)
+        if ((human > 1U) || !readHuman(reader, match, catalog, side))
         {
             return false;
         }
     }
 
-    return !reader.failed;
+    return anyHuman && !reader.failed;
 }
 
 } // namespace save_io

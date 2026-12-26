@@ -169,7 +169,7 @@ bool combat_effects::loadFields(Game * game, Reader * reader, unsigned pending)
 
         p->owner = binary::signedDword(reader);
 
-        if (static_cast<unsigned>(p->owner) > 1)
+        if (static_cast<unsigned>(p->owner) >= game_limits::armySlots)
         {
             return false;
         }

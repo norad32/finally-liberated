@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <memory>
 #include <new>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -156,7 +157,7 @@ struct SecondPlayer : QuickBattle
         setOnlyHuman(session, 1);
         session.owner = session.turn = 1;
         session.selected = 1;
-        session.enemy_budget = 1000;
+        session.armies.front().budget = 1000;
         session.armies.front().detachmentFlags.front() = 0x80U;
     }
 };
@@ -187,6 +188,59 @@ TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExist
     damaged.at(firstRoster + 4) = 0;
     write("2.dat", damaged);
     CHECK_FALSE(loadSlot(game.get(), 2));
+}
+
+namespace
+{
+
+// Two humans on different teams, each with a computer ally.
+struct FourArmies : QuickBattle
+{
+    FourArmies()
+    {
+        auto & session = game->session;
+        session.army_count = 4;
+
+        for (int side = 2; side < 4; side++)
+        {
+            auto & army = session.armies.at(side);
+            army = {.points = 100, .budget = 1000, .faction = session.armies.at(side - 2).faction, .companies = 1};
+            army.cards.front() = &cards.front();
+            army.slots.front() = 1;
+            army.baseline.front() = 100;
+            army.detachmentFlags.front() = 0x80U;
+            auto & unit = session.units.at(side) = session.units.at(side - 2);
+            unit.side = side;
+            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
+            unit.position.x = unit.route.goal.x = 50;
+            unit.movement = 0;
+        }
+
+        for (Unit & unit : std::span{session.units}.first(4))
+        {
+            unit.flags = 0xf; // All four players see every vehicle.
+        }
+
+        session.count = 4;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FourArmies, "LoadSlot_Should_RetainSave_If_FourArmiesFight", "[io][save][staging][roundtrip]")
+{
+    saveAndExit();
+    const auto original = read("2.dat");
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.army_count == 4);
+    CHECK(std::ranges::equal(resave(), original));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AcceptVehicle_If_ItsChargeFailed", "[io][save][staging]")
+{
+    game->session.units.front().position.facing = board::charging;
+    saveAndExit();
+    CHECK(loadSlot(game.get(), 2));
 }
 
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][aircraft]")

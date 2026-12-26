@@ -173,7 +173,7 @@ bool readFallen(Session * session, Reader * reader)
     LossLedger ledger = {};
     int unitTypeCount = 0;
 
-    for (int side = 0; side < game_limits::armies; side++)
+    for (int side = 0; side < session->army_count; side++)
     {
         countRosterLosses(session, ledger, unitTypeCount, side);
     }

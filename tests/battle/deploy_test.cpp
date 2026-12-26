@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/game.hpp"
@@ -100,6 +101,25 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenZones", "[battle
     session->scenario = flankAttack;
     REQUIRE(deployForce(session.get(), 0));
     CHECK(cell(60, 35).outside);
+}
+
+TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[battle][deployment]")
+{
+    session->scenario = 0x1200;
+    session->army_count = 3;
+    session->armies.front().faction = session->armies.at(2).faction = faction_id::imperial;
+    session->armies.at(1).faction = faction_id::ork;
+    session->armies.at(2).cards.front() = &card;
+    session->units.front().side = 2;
+
+    // Cover makes every tile worth defending.
+    for (Cell & tile : session->map.cells.view())
+    {
+        tile.terrain = 1;
+    }
+
+    REQUIRE(deployForce(session.get(), 2));
+    CHECK(session->units.front().position.y >= 35);
 }
 
 namespace

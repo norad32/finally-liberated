@@ -136,7 +136,6 @@ struct QuickGame
     int first;
     int focus;
     int player;
-    int region;
     int slot;
     Bitmap preview;
     Bitmap background;
@@ -149,7 +148,6 @@ struct QuickGame
     Asset pool;
     Reader strings;
     Reader names;
-    storage::Buffer<uint8_t> used;
     storage::Buffer<Leader> leaders;
     std::array<Leader, 4> imported;
     int total;

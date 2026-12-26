@@ -34,6 +34,9 @@ struct DeploymentZones
     [[nodiscard]] bool contains(int x, int y) const noexcept { return find(x, y) != nullptr; }
 };
 
+// The share of the map where an army is placed automatically if its allies use the same zones.
+[[nodiscard]] Rect deploymentStrip(int facing, int position, int allies);
+
 // Side zero attacks. The army's own map edge always comes first.
 [[nodiscard]] DeploymentZones deploymentZones(int scenario, int side);
 [[nodiscard]] int deploymentFacing(int scenario, int side);

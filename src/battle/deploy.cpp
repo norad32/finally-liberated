@@ -8,6 +8,7 @@
 #include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -103,6 +104,15 @@ struct Placement
 {
     std::span<uint8_t> scores;
     ZoneBudget budget;
+    Rect strip;
+    Random * rng;
+    bool ready;
+
+    [[nodiscard]] bool allows(int x, int y, int price) const
+    {
+        return (x >= strip.x) && (y >= strip.y) && (x < strip.x + strip.w) && (y < strip.y + strip.h) &&
+               budget.affords(x, y, price);
+    }
 };
 
 /* A zero-length move still checks live occupancy. */
@@ -261,7 +271,7 @@ void refreshAllowance(Unit * unit, int round, Random * rng)
 
     unit->movement = unitType->speed * 2;
 
-    if ((round != 0) && ((unitType->flags & deploy_rules::variableSpeed) != 0U))
+    if ((rng != nullptr) && ((unitType->flags & deploy_rules::variableSpeed) != 0U))
     {
         unit->movement += (battleDrawAt(rng, "update_pose:1") % board::dieSides) + 1;
     }
@@ -373,10 +383,15 @@ bool placeUnit(const Session * session, Unit * unit, Placement & placement)
         unit->covered = (ground != 2) && (ground != deploy_rules::openTerrain);
     }
 
-    refreshAllowance(unit, 0, nullptr);
+    if (placement.rng != nullptr)
+    {
+        scatterSquadMembers(unit, placement.rng);
+    }
 
-    // Only the first army is ready to act. The other gets its orders when the battle starts.
-    if (unit->side != 0)
+    refreshAllowance(unit, 0, placement.ready ? placement.rng : nullptr);
+
+    // The other armies get their orders when the battle starts.
+    if (!placement.ready)
     {
         unit->flags &= ~deploy_rules::initialOrders;
     }
@@ -418,7 +433,7 @@ Position playerEdge(const Session * session, int side)
             {.x = 68, .y = 35, .facing = 0},
         },
     };
-    return anchor.at(deploymentFacing(session->scenario, side) / 2);
+    return anchor.at(deploymentFacing(session->scenario, static_cast<int>(defends(*session, side))) / 2);
 }
 
 namespace
@@ -462,7 +477,7 @@ void scorePositions(const Session * session,
     {
         for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
         {
-            if (placement.budget.affords(x, y, unit->unitType->price) && available(session, unit, x, y))
+            if (placement.allows(x, y, unit->unitType->price) && available(session, unit, x, y))
             {
                 storage::at(placement.scores, (x * map->height) + y + map_limits::rowBias) =
                     score(session, unit, x, y, radius, minimum, seen);
@@ -524,9 +539,9 @@ void releaseTiles(Session & session, int side)
 
 } // namespace
 
-bool deployForce(Session * session, int side)
+bool deployForce(Session * session, int side, Random * rng, bool sharedTurn)
 {
-    session->zones = deploymentZones(session->scenario, side);
+    session->zones = deploymentZones(session->scenario, static_cast<int>(defends(*session, side)));
     session->placement_progress = 0;
     session->formation_width = 2;
     Map * map = &session->map;
@@ -575,7 +590,16 @@ bool deployForce(Session * session, int side)
     }
 
     releaseTiles(*session, side);
-    Placement placement{.scores = scores, .budget = {session->zones, armyPoints}};
+    const unsigned team = teamMask(*session, side);
+    const int position = std::popcount(team & (binary::bit(side) - 1U));
+    const Rect strip = deploymentStrip(session->zones.entries.front().facing, position, std::popcount(team));
+    Placement placement{
+        .scores = scores,
+        .budget = {session->zones, armyPoints},
+        .strip = strip,
+        .rng = rng,
+        .ready = sharedTurn || (side == 0),
+    };
 
     for (;;)
     {

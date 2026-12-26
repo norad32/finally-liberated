@@ -62,7 +62,7 @@ To buy a detachment:
 ## Quick Battle
 
 Fight a standalone battle as the Imperials or Orks. Choose the map, scenario
-and direction of attack. Set a budget of 500 to 8,000 points per side.
+and direction of attack. Set a budget of 500 to 8,000 points per army.
 Use equal budgets for an even match or give the attacker more points.
 
 Choose company commanders, buy detachments and customise weapon loadouts.
@@ -78,11 +78,23 @@ If no units are in range, the last owner keeps control.
 | Relief | The defender places 15–25% of the army's points in the centre of the map and the rest on the edge. |
 
 Play against the computer or take turns on one computer in hotseat mode.
-The computer can take either slot. Player one attacks and moves first, so give
+The computer can take any slot. Player one attacks and moves first, so give
 that slot to the computer to defend against it. At least one player must be human.
-
-The current build supports two armies.
 Network play is unavailable.
+
+### Three or four armies
+
+Players one and two always oppose each other. Open slot three or four to add
+an Imperial or Ork army. It joins the side that already has its faction, so you can
+play two against two or one against three.
+
+- Players buy and deploy their armies in order. Allies share the same deployment zones.
+- Every army takes its own turn, in order. A destroyed army is skipped.
+- Each army sees only what its own units see. Allies don't share spotted enemies,
+  and their units disappear when none of yours can see them.
+- An objective belongs to a side. Each opposing army loses 25 points for it every round.
+- The battle ends when all armies of one side are out of points. Every human player
+  then sees their own report.
 
 ## Turn order
 

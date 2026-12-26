@@ -1,5 +1,6 @@
 #include "io/save/aircraft_pose.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -37,7 +38,7 @@ bool restoreParkedPose(const MatchState & match, Unit & unit, int frame, uint32_
     // Recalled craft retain their return pose independently of logical facing.
     constexpr int east = 2;
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
-    const int returning = board::standing(quick && (unit.side == 0) ? board::west : east);
+    const int returning = board::standing(quick && !defends(match, unit.side) ? board::west : east);
 
     if ((frame == returning) && (quick || (match.round >= 2)) && (altitude == board::cruiseAltitude))
     {

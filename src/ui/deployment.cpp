@@ -102,9 +102,8 @@ bool loadDeployment(Game * game, File resources)
     }
 
     take(&reader, deployment_layout::dialogTail);
-    /* Player two reuses shared assets during sequential deployment,
-       but a staged restart has no player-one deployment to borrow from. */
-    const bool reuse = (session->owner != 0) && isHotseat(*session) && !session->restored;
+    // Later humans reuse the first one's shared assets, but a restored battle has none yet.
+    const bool reuse = (session->owner != firstHuman(*session)) && !session->restored;
 
     if (reuse)
     {
@@ -526,10 +525,21 @@ void zoomView(Session * session, bool closer)
 namespace
 {
 
+std::span<Unit> placedTogether(Session & session)
+{
+    const auto units = std::span{session.units}.first(static_cast<size_t>(session.count)).subspan(session.selected);
+    const Unit & first = units.front();
+    const auto end = std::ranges::find_if(
+        units, [&first](const Unit & unit) { return (unit.side != first.side) || (unit.detachment != first.detachment); });
+    return session.moveInFormation ? std::span{units.begin(), end} : units.first(1);
+}
+
 void move(Game * game, int x, int y, int dir)
 {
     Session * session = &game->session;
-    const int old = board::heading(session->units.at(session->selected).position.facing);
+    const auto units = placedTogether(*session);
+    std::array<int, record_size::unitsPerCard> headings{};
+    std::ranges::transform(units, headings.begin(), [](const Unit & unit) { return board::heading(unit.position.facing); });
 
     if (!placeSelected(session, x, y, dir))
     {
@@ -538,33 +548,18 @@ void move(Game * game, int x, int y, int dir)
         return;
     }
 
-    const Unit * first = &session->units.at(session->selected);
-
-    if (session->moveInFormation && (old != dir))
+    // In formation, a squad that turns scatters twice.
+    for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
-        for (int i = session->selected; (i < session->count) && (session->units.at(i).side == first->side) &&
-                                        (session->units.at(i).detachment == first->detachment);
-             i++)
+        if (headings.at(i) != dir)
         {
-            scatterSquadMembers(&session->units.at(i), &game->rng);
+            scatterSquadMembers(&units.subspan(i).front(), &game->rng);
         }
     }
 
-    for (int i = session->selected; i < session->count; i++)
+    for (Unit & unit : units)
     {
-        Unit * unit = &session->units.at(i);
-
-        if ((unit->side != first->side) || (unit->detachment != first->detachment))
-        {
-            break;
-        }
-
-        scatterSquadMembers(unit, &game->rng);
-
-        if (!session->moveInFormation)
-        {
-            break;
-        }
+        scatterSquadMembers(&unit, &game->rng);
     }
 }
 
@@ -660,9 +655,16 @@ bool needsObjective(const Session & session)
         return false;
     }
 
-    const int points = session.armies.at(session.owner).points;
-    constexpr int pointsPerMarker = 2000;
-    const int required = std::max(1, (points + (pointsPerMarker / 2)) / pointsPerMarker);
+    // Allies who deployed earlier have placed their own share.
+    int required = 0;
+
+    for (int side = 0; side <= session.owner; side++)
+    {
+        constexpr int pointsPerMarker = 2000;
+        const int share = (session.armies.at(side).points + (pointsPerMarker / 2)) / pointsPerMarker;
+        required += hostile(session, side, session.owner) ? 0 : std::max(1, share);
+    }
+
     const auto owners = std::span{session.objective_owner}.first(session.skirmish.objective_count);
     return std::ranges::count(owners, session.armies.at(session.owner).faction - faction_id::imperial) < required;
 }
@@ -724,14 +726,12 @@ void finishDeployment(Game * game)
             strcpy(game->notice.data(), "Cannot start battle. Check deployment and game data.");
         }
     }
-    else if (isHotseat(session) && (session.owner == 0))
+    else if (!prepareArmies(*game, session.owner + 1))
     {
-        nextArmy(game);
-    }
-    else if (!startSkirmish(game))
-    {
+        closeSetup(game);
         endTraining(game);
-        strcpy(game->notice.data(), "Cannot prepare the opposing army or its battle resources.");
+        game->hover = -1;
+        strcpy(game->notice.data(), "Cannot prepare the next army or its battle resources.");
     }
 }
 

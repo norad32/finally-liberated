@@ -15,7 +15,6 @@ inline constexpr unsigned coveredPose = 0x1000U;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;
 
-inline constexpr int factionSum = 3401;
 inline constexpr int maxBudget = 8000;
 inline constexpr int defaultMap = 800;
 

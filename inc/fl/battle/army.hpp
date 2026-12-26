@@ -11,18 +11,25 @@
 struct DetachmentCard;
 struct MatchState;
 
+namespace faction_id
+{
+
+inline constexpr int imperial = 1700;
+inline constexpr int ork = 1701;
+
+} // namespace faction_id
+
 namespace game_limits
 {
 
-inline constexpr size_t armySlots = 4;
 inline constexpr size_t commanderBytes = 16;
-inline constexpr int armies = 2; // Slots three and four are still unused.
 
 } // namespace game_limits
 
 struct Army
 {
     int points{};
+    int budget{}; // The limit chosen on the setup screen.
     int faction{};
     bool human{};
     int companies{};
@@ -43,12 +50,25 @@ struct Army
 
 using Armies = std::array<Army, game_limits::armySlots>;
 
+// A human leads the first army against the computer.
+[[nodiscard]] inline Armies imperialVersusOrk()
+{
+    return {Army{.faction = faction_id::imperial, .human = true}, Army{.faction = faction_id::ork}};
+}
+
 [[nodiscard]] bool isHuman(const MatchState & match, int side);
 // Several humans take turns at the same screen.
 [[nodiscard]] bool isHotseat(const MatchState & match);
+[[nodiscard]] int firstHuman(const MatchState & match);
+// The number of armies if no human follows.
+[[nodiscard]] int nextHuman(const MatchState & match, int side);
 void setOnlyHuman(MatchState & match, int side);
 [[nodiscard]] bool hostile(const MatchState & match, int left, int right);
-[[nodiscard]] int nextArmy(int side);
+// The first army and its allies attack. Their enemies defend.
+[[nodiscard]] bool defends(const MatchState & match, int side);
+[[nodiscard]] unsigned teamMask(const MatchState & match, int side);
+[[nodiscard]] int nextArmy(const MatchState & match, int side);
+[[nodiscard]] int previousArmy(const MatchState & match, int side);
 // The points of an army and its allies.
 [[nodiscard]] int teamPoints(const MatchState & match, int side);
 // False as soon as one team has no points left.

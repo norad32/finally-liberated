@@ -19,6 +19,13 @@ inline constexpr int regionCount = 40;
 
 } // namespace map_limits
 
+namespace game_limits
+{
+
+inline constexpr size_t armySlots = 4;
+
+} // namespace game_limits
+
 namespace board
 {
 

@@ -88,7 +88,8 @@ struct MatchState
     int turn{};
     int owner{};
     std::array<int, map_limits::objectiveSlots> objective_owner{};
-    Armies armies{Army{.human = true}};
+    Armies armies = imperialVersusOrk();
+    int army_count{2};
     std::unique_ptr<Battle> battle;
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
@@ -119,7 +120,7 @@ struct MatchState
         Bitmap background;
         Bitmap banner;
         std::array<char, game_limits::labelBytes> title{};
-        std::array<std::array<char, game_limits::labelBytes>, 2> players{};
+        std::array<std::array<char, game_limits::labelBytes>, game_limits::armySlots> players{};
         std::array<char, game_limits::labelBytes> reward_title{};
         std::array<std::array<char, game_limits::labelBytes>, 4> reward_leader{};
         Regiment reward{};
@@ -134,7 +135,6 @@ struct MatchState
     } report;
     int scenario{};
     int enemy_region{};
-    int enemy_budget{};
     std::array<char, record_size::mapPathBytes> quick_map{};
     Region skirmish{};
     int placement_progress{};
@@ -146,8 +146,8 @@ struct MatchState
     Map map;
     Bitmap announcement;
     Bitmap setup;
-    Bitmap wallpaper;
-    Bitmap first_wallpaper;
+    storage::Buffer<uint8_t> usedNames; // Detachment leaders can't serve in two armies.
+    std::array<Bitmap, 2> wallpapers;   // Imperial and Ork
     std::array<char, game_limits::messageBytes> caption{};
     int left{};
     int top{};

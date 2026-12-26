@@ -10,6 +10,7 @@
 #include "render/sheets.hpp"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -38,8 +39,8 @@ constexpr int targetDepth = 0x100;
 constexpr int departureMs = 450;
 constexpr int objectiveDepth = 32;
 constexpr unsigned sideMask = 0xf0U;
+constexpr unsigned sideShift = 4U;
 constexpr unsigned hidden = 0x200U;
-constexpr unsigned enemy = 0x20U;
 constexpr int markerDelayMs = 300;
 constexpr int lastDriveFrame = 7;
 constexpr unsigned closeCombatBit = 0x100U;
@@ -1010,7 +1011,7 @@ void drawWreck(Game * game, const Session * session, Battle * battle, const Fall
 {
     const std::array<Pose, record_size::directions> * poses = nullptr;
 
-    for (int side = 0; (side < game_limits::armies) && (poses == nullptr); side++)
+    for (int side = 0; (side < game->session.army_count) && (poses == nullptr); side++)
     {
         for (const auto & art : battle->art.at(side))
         {
@@ -1250,7 +1251,9 @@ void drawOverviewColumn(Game * game, const Session * session, int x)
 
         if (((tags & sprite_art::sideMask) != 0U) && ((tags & sprite_art::hidden) == 0U))
         {
-            overviewDot(game, x, y, ((tags & sprite_art::enemy) != 0U) ? palette::red : palette::blue);
+            // The last army wins if two stand on the same tile.
+            const int side = std::bit_width((tags & sprite_art::sideMask) >> sprite_art::sideShift) - 1;
+            overviewDot(game, x, y, palette::armies.at(side));
         }
     }
 }
@@ -1443,7 +1446,7 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
 {
     if (!hidden)
     {
-        const int color = (unit->side != 0) ? 0x7c00 : 31;
+        const int color = palette::armies.at(unit->side);
         position = unit->position;
         overviewDot(game, position.x, position.y, color);
 
@@ -1576,7 +1579,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     auto & py = view.py;
     auto & pose = view.pose;
 
-    const bool automatic = isHotseat(*session) ? unit->side != 0 : !isHuman(*session, unit->side);
+    const bool automatic = unit->side != firstHuman(*session);
 
     selectAutomaticPose(battle, unit, dir, k, art, pose, automatic);
 
@@ -1787,7 +1790,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
         paintPose(game, &shadow, x - 1, y + unit->altitude + 3, -3 - i);
     }
 
-    if ((battle == nullptr) && (unit->side != session->owner))
+    if ((battle == nullptr) && hostile(*session, unit->side, session->owner))
     {
         return;
     }

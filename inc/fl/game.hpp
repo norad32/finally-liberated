@@ -340,10 +340,15 @@ void endTraining(Game * game);
 void drawTraining(Game * game);
 void trainingInput(Game * game, Input input);
 bool deployTraining(Session * session);
-void addDetachment(Game * g, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
-bool deployForce(Session * s, int side);
-bool musterComputer(Game * game);
+void addDetachment(Game * g, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
+// With a random stream, squads scatter as they are placed. Armies that are ready to act also
+// roll their movement.
+bool deployForce(Session * s, int side, Random * rng = nullptr, bool sharedTurn = false);
+bool musterComputer(Game * game, int side);
 bool startSkirmish(Game * g);
+// Musters the computer's armies in turn, up to the next human who has to buy one. After the
+// last army the battle starts.
+bool prepareArmies(Game & game, int side);
 void refreshAllowance(Unit * unit, int round, Random * rng);
 bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
@@ -441,6 +446,9 @@ bool layoutPrompt(Game * game, const char * text);
 void fitPanel(Rect * rect);
 void drawPanel(Game * game, Rect rect);
 void framePanel(Game * game, Rect rect, const Image * wall);
+bool loadWallpaper(Game & game, bool ork);
+// The dialog background of the current viewer.
+[[nodiscard]] const Bitmap & wallpaper(const Session & session);
 void openSetup(Game * g, Screen screen);
 void closeSetup(Game * g);
 void freeSetup(Setup * setup);
@@ -449,7 +457,7 @@ void setupInput(Game * g, Input input);
 bool openMaps(Game * g);
 bool editCompany(Game * g, int index);
 void closeQuick(Game * g);
-void nextArmy(Game * g);
+bool editArmy(Game & game, int side);
 void quickInput(Game * g, Input in);
 void drawQuickGame(Game * g);
 bool openCodex(Game * g);

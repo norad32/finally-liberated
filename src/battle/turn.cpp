@@ -6,6 +6,7 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <print>
 #include <span>
@@ -138,7 +139,7 @@ void finishUses(Unit * unit)
 bool survivors(Game * game)
 {
     Session * session = &game->session;
-    for (int side = 0; side < game_limits::armies; side++)
+    for (int side = 0; side < session->army_count; side++)
     {
         checkPlayer(session, side);
     }
@@ -241,140 +242,7 @@ void finishOrders(Session * session, int detachment)
     session->action_mode = 0;
 }
 
-// A confirmed end-turn prompt finishes the whole side. After committing
-// an order in shared mode only that detachment gives up its activation.
-bool passActivation(Game * game, Session * session, Battle * battle)
-{
-    const int other = nextArmy(session->turn);
-
-    if (hasOrders(*session, other))
-    {
-        // Keep the outgoing scores on the field until the handover card.
-        rememberScores(*session);
-        session->turn = other;
-        battle->pending = field_action::handover;
-    }
-    else if (hasOrders(*session, session->turn))
-    {
-        battle->pending = field_action::idle;
-        battle->no_selection = true;
-
-        if (session->turn == session->owner)
-        {
-            battle_view::cycleSelection(game, -1);
-        }
-    }
-    else
-    {
-        return false;
-    }
-
-    game->screen = Screen::Battle;
-
-    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-    {
-        std::println(stderr, "Could not write activation autosave");
-    }
-
-    return true;
-}
-
-void changePlayer(Game * game, Session * session, Battle * b)
-{
-    const bool shared = game->shared_turn != 0;
-    const bool committed = shared && (session->action_mode == 1) && (session->count > 0);
-    finishOrders(session, committed ? session->units.at(session->selected).detachment : -1);
-    // The computer's repeat guard survives the human turn. A stationary
-    // unit with the same movement and allowances is held on its next poll.
-
-    if (shared && (session->review == 0) && passActivation(game, session, b))
-    {
-        return;
-    }
-
-    session->turn = shared ? 0 : nextArmy(session->turn);
-
-    /* After the result was announced, return to player zero closes the battle before charging
-       objectives or refreshing units. */
-    if ((session->review != 0) && (session->turn == 0))
-    {
-        session->review = 2;
-        b->pending = field_action::handover;
-
-        if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-        {
-            std::println(stderr, "Could not write final battle autosave");
-        }
-
-        battle_view::review(game);
-        return;
-    }
-
-    /* The result dialog covers the old panel until the next refresh. */
-    rememberScores(*session);
-    std::array<int, 2> scores = {};
-    scoreObjectives(session, scores);
-
-    if (session->review == 0)
-    {
-        chargeObjectives(session->armies.at(session->turn), scores);
-    }
-
-    if (shared)
-    {
-        chargeObjectives(session->armies.at(1), scores);
-    }
-
-    /* Keep cycling even when no deployed unit is eligible. A side with zero points but live
-       troops still receives its normal handover. */
-    b->skipped_opponent = !isHuman(*session, session->turn) && (session->review == 0);
-
-    for (int i = 0; b->skipped_opponent && (i < session->count); i++)
-    {
-        if ((session->units.at(i).side == session->turn) && ((session->units.at(i).flags & unit_flag::inactive) == 0U))
-        {
-            b->skipped_opponent = false;
-        }
-    }
-
-    if (survivors(game))
-    {
-        finishRound(game);
-    }
-}
-
 } // namespace
-
-/* The phase and incoming allowances change before autosave, independently
-   of which human owns the display. */
-void advancePlayer(Game * game)
-{
-    Session * session = &game->session;
-    Battle * b = session->battle.get();
-    b->strikeUsed = false;
-
-    if ((session->turn == session->owner) && !b->no_selection)
-    {
-        b->local_direction = board::heading(session->units.at(session->selected).position.facing);
-        const Unit * unit = &session->units.at(session->selected);
-
-        if (unit->route.turning && (unit->route.count != 0) && !unit->route.active && unit->undo.valid)
-        {
-            b->local_direction = b->panel_direction;
-        }
-
-        b->local_undo = session->units.at(session->selected).undo.valid;
-    }
-
-    if ((session->turn == session->owner) && !b->no_selection && (b->marker_time >= 0))
-    {
-        battle_view::clearSelectionMarker(game);
-    }
-
-    b->marker_time = marker_state::markerAbsent;
-
-    changePlayer(game, session, b);
-}
 
 /* Field overload uses the outgoing round number. Regeneration rolls once per initially
    depleted shield, even after a successful roll. */
@@ -464,7 +332,7 @@ void prepareRound(Game * game)
         }
     }
 
-    for (int side = 0; side < game_limits::armies; side++)
+    for (int side = 0; side < session->army_count; side++)
     {
         if ((game->shared_turn == 0) && (side != session->turn))
         {
@@ -620,7 +488,7 @@ void handOverRound(Game * game, bool withdrawing)
 
     /* Only the incoming local player gets a map cursor on review.
        Handing the empty field to the computer retains the button arrow. */
-    if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skipped_opponent)
+    if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skippedOpponents)
     {
         if (b->no_selection || (session->units.at(session->selected).side == session->owner) ||
             (session->restored && (session->armies.at(1).points == 0)))
@@ -636,9 +504,15 @@ void handOverRound(Game * game, bool withdrawing)
 
     /* On return to the outgoing human, start selection from scratch before autosaving. Ending
        the turn then selects the next unit. */
-    if (b->skipped_opponent)
+    const bool cycle = b->skippedOpponents && (session->turn == session->owner);
+
+    if (b->skippedOpponents)
     {
         b->pending = field_action::idle;
+    }
+
+    if (cycle)
+    {
         battle_view::cycleSelection(game, -1);
     }
 
@@ -647,7 +521,7 @@ void handOverRound(Game * game, bool withdrawing)
         std::println(stderr, "Could not write battle autosave");
     }
 
-    if (b->skipped_opponent)
+    if (cycle)
     {
         battle_view::cycleSelection(game, session->selected);
     }
@@ -657,28 +531,185 @@ void handOverRound(Game * game, bool withdrawing)
 
 void finishRound(Game * game)
 {
-    Session * session = &game->session;
+    Session & session = game->session;
     prepareRound(game);
-    bool withdrawing = refreshRound(game);
+    const bool withdrawing = refreshRound(game);
 
-    if (session->battle->skipped_opponent && (session->turn != 0))
+    // Alternating activations start with the first army that can act.
+    for (int side = 0; (game->shared_turn != 0) && (session.review == 0) && (side < session.army_count); side++)
     {
-        session->turn = 0;
-        std::array<int, 2> scores{};
-        scoreObjectives(session, scores);
-        chargeObjectives(session->armies.front(), scores);
+        if (hasOrders(session, side))
+        {
+            session.turn = side;
+            break;
+        }
+    }
 
-        if (!survivors(game))
+    handOverRound(game, withdrawing);
+}
+
+namespace
+{
+
+// Alternating activations: the next army with a detachment left moves. False ends the round.
+bool passActivation(Game * game, Session * session, Battle * battle)
+{
+    int next = nextArmy(*session, session->turn);
+
+    while ((next != session->turn) && !hasOrders(*session, next))
+    {
+        next = nextArmy(*session, next);
+    }
+
+    if (next != session->turn)
+    {
+        // Keep the outgoing scores on the field until the handover card.
+        rememberScores(*session);
+        session->turn = next;
+        battle->pending = field_action::handover;
+    }
+    else if (hasOrders(*session, session->turn))
+    {
+        battle->pending = field_action::idle;
+        battle->no_selection = true;
+
+        if (session->turn == session->owner)
+        {
+            battle_view::cycleSelection(game, -1);
+        }
+    }
+    else
+    {
+        return false;
+    }
+
+    game->screen = Screen::Battle;
+
+    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
+    {
+        std::println(stderr, "Could not write activation autosave");
+    }
+
+    return true;
+}
+
+bool hasUnits(const Session & session, int side)
+{
+    return std::ranges::any_of(std::span{session.units}.first(static_cast<size_t>(session.count)),
+                               [side](const Unit & unit)
+                               { return (unit.side == side) && ((unit.flags & unit_flag::inactive) == 0U); });
+}
+
+// False while the victory prompt is open. Closing it finishes the round.
+bool scoreTurn(Game * game)
+{
+    Session * session = &game->session;
+    // The result dialog covers the old panel until the next refresh.
+    rememberScores(*session);
+    std::array<int, 2> scores = {};
+    scoreObjectives(session, scores);
+
+    for (int side = 0; (session->review == 0) && (side < session->army_count); side++)
+    {
+        if ((game->shared_turn != 0) || (side == session->turn))
+        {
+            chargeObjectives(session->armies.at(side), scores);
+        }
+    }
+
+    return survivors(game);
+}
+
+void closeReview(Game * game)
+{
+    game->session.review = 2;
+    game->session.battle->pending = field_action::handover;
+
+    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
+    {
+        std::println(stderr, "Could not write final battle autosave");
+    }
+
+    battle_view::review(game);
+}
+
+void changePlayer(Game * game, Session * session, Battle * b)
+{
+    const bool shared = game->shared_turn != 0;
+    const bool committed = shared && (session->action_mode == 1) && (session->count > 0);
+    const int outgoing = session->turn;
+    b->outgoing = outgoing;
+    finishOrders(session, committed ? session->units.at(session->selected).detachment : -1);
+    // The computer's repeat guard survives the human turn. A stationary
+    // unit with the same movement and allowances is held on its next poll.
+
+    if (shared && (session->review == 0) && passActivation(game, session, b))
+    {
+        return;
+    }
+
+    for (;;)
+    {
+        session->turn = shared ? 0 : nextArmy(*session, session->turn);
+
+        // Once the result is known, the battle closes on the first army's turn.
+        if ((session->review != 0) && (session->turn == 0))
+        {
+            closeReview(game);
+            return;
+        }
+
+        b->skippedOpponents = !shared && (session->turn == outgoing);
+
+        if (!scoreTurn(game))
         {
             return;
         }
 
-        // The skipped opponent hands back to side zero before autosave.
+        // An army without units still pays for objectives and starts a round, but can't play it.
+        if (shared || (session->review != 0) || hasUnits(*session, session->turn))
+        {
+            break;
+        }
+
         prepareRound(game);
-        withdrawing = refreshRound(game);
+        refreshRound(game);
     }
 
-    handOverRound(game, withdrawing);
+    finishRound(game);
+}
+
+} // namespace
+
+/* The phase and incoming allowances change before autosave, independently
+   of which human owns the display. */
+void advancePlayer(Game * game)
+{
+    Session * session = &game->session;
+    Battle * b = session->battle.get();
+    b->strikeUsed = false;
+
+    if ((session->turn == session->owner) && !b->no_selection)
+    {
+        b->local_direction = board::heading(session->units.at(session->selected).position.facing);
+        const Unit * unit = &session->units.at(session->selected);
+
+        if (unit->route.turning && (unit->route.count != 0) && !unit->route.active && unit->undo.valid)
+        {
+            b->local_direction = b->panel_direction;
+        }
+
+        b->local_undo = session->units.at(session->selected).undo.valid;
+    }
+
+    if ((session->turn == session->owner) && !b->no_selection && (b->marker_time >= 0))
+    {
+        battle_view::clearSelectionMarker(game);
+    }
+
+    b->marker_time = marker_state::markerAbsent;
+
+    changePlayer(game, session, b);
 }
 
 void endPlayerTurn(Game * game)

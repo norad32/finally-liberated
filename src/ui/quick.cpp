@@ -199,16 +199,41 @@ namespace
 {
 
 // The data marks a few Ork names as taken. Only the first session honours that.
-void reserveNames(QuickGame & quick, bool firstSession)
+void reserveNames(Session & session, Reader names, bool firstSession)
 {
     constexpr uint32_t taken = 0x80000000U;
-    Reader names = quick.names;
 
-    for (uint8_t & used : quick.used.view())
+    for (uint8_t & used : session.usedNames.view())
     {
         used = static_cast<uint8_t>(firstSession && ((dword(&names) & taken) != 0U));
         take(&names, record_size::titleBytes);
     }
+}
+
+bool loadNames(Game * game, QuickGame * quick)
+{
+    if (!readAsset(game->root, "dat/dtchldr.dat", &quick->pool))
+    {
+        return false;
+    }
+
+    quick->names = Reader{.p = quick->pool.bytes, .left = quick->pool.size, .failed = false};
+    const size_t count = dword(&quick->names);
+
+    if ((count == 0U) || (count * quick_layout::mapBytes != quick->names.left))
+    {
+        return false;
+    }
+
+    auto & session = game->session;
+
+    if (session.owner == firstHuman(session))
+    {
+        session.usedNames.allocate(count);
+        reserveNames(session, quick->names, game->sessions_begun == 1);
+    }
+
+    return static_cast<bool>(session.usedNames);
 }
 
 bool loadLeaders(Game * game, QuickGame * quick, bool ork)
@@ -221,7 +246,7 @@ bool loadLeaders(Game * game, QuickGame * quick, bool ork)
     }
 
     Reader reader = {.p = asset.bytes, .left = asset.size, .failed = false};
-    size_t count = dword(&reader);
+    const size_t count = dword(&reader);
 
     if ((count != 0U) && (count * quick_layout::leaderBytes == reader.left))
     {
@@ -268,24 +293,7 @@ bool loadLeaders(Game * game, QuickGame * quick, bool ork)
         quick->leaders.at(quick->total++) = leader;
     }
 
-    asset = {};
-
-    if ((quick->total == 0) || !readAsset(game->root, "dat/dtchldr.dat", &quick->pool))
-    {
-        return false;
-    }
-
-    quick->names = Reader{.p = quick->pool.bytes, .left = quick->pool.size, .failed = false};
-    count = dword(&quick->names);
-
-    if ((count == 0U) || (count * quick_layout::mapBytes != quick->names.left))
-    {
-        return false;
-    }
-
-    quick->used.allocate(count);
-    reserveNames(*quick, game->sessions_begun == 1);
-    return static_cast<bool>(quick->used);
+    return (quick->total != 0) && loadNames(game, quick);
 }
 
 int controlHit(Game * game, Input input);
@@ -297,9 +305,7 @@ bool openArmy(Game * game)
     const bool ork = game->setup.side.at(quick->player) == 1;
     Rect bounds{};
 
-    if (!readAsset(root, "spmarine.res", &quick->resources) ||
-        ((game->session.wallpaper.pixels == nullptr) &&
-         !imageLoad(root, ork ? "tga/or1.tga" : "tga/im1.tga", &game->session.wallpaper, true)) ||
+    if (!readAsset(root, "spmarine.res", &quick->resources) || !loadWallpaper(*game, ork) ||
         !readAsset(root, "globstr.res", &quick->global) || !readAsset(root, "char77.fnt", &game->setup.small_font) ||
         (game->setup.small_font.size < 4) ||
         !readControls(quick->army.data(),
@@ -325,17 +331,6 @@ bool openArmy(Game * game)
         {
             return false;
         }
-    }
-
-    if (!quick->rows.empty())
-    {
-        if (!loadMap(root, quick->rows.at(quick->index).name.data(), &game->session.map))
-        {
-            return false;
-        }
-
-        strcpy(game->session.quick_map.data(), quick->rows.at(quick->index).name.data());
-        quick->region = (drawAt(&game->rng, "quick_menu:1") % quick_layout::mapCount) + 1;
     }
 
     quick->strings = resource(quick->global.asFile(), "Strings");
@@ -522,44 +517,34 @@ int insertCard(Game * game, const Company * c, int slot)
     return i;
 }
 
-/* The next local player inherits the map, first deployment and region selection. Each
-   faction owns its artwork. */
-void nextArmy(Game * game)
+/* Every human after the first inherits the map and the armies deployed so far. The setup
+   screen's data is gone by then. */
+bool editArmy(Game & game, int side)
 {
-    Session * session = &game->session;
-    session->deploy_timer.cancel();
-    session->overview_timer.cancel();
-    session->first_wallpaper = std::move(session->wallpaper);
-    session->wallpaper = {};
-    Setup * setup = &game->setup;
-    session->owner = 1;
-    setup->side.at(1) = session->armies.at(1).faction - faction_id::imperial;
-    setup->points.at(1) = session->enemy_budget;
-    setup->scenario = session->scenario;
-    game->pressed = game->focus = 0;
-    game->quick.reset(new (std::nothrow) QuickGame{});
-    auto * quick = game->quick.get();
+    auto & session = game.session;
+    auto & setup = game.setup;
+    const Army & army = session.armies.at(side);
+    session.deploy_timer.cancel();
+    session.overview_timer.cancel();
+    session.owner = side;
+    setup.side.at(side) = army.faction - faction_id::imperial;
+    setup.points.at(side) = army.budget;
+    setup.scenario = session.scenario;
+    game.pressed = game.focus = 0;
 
-    if (quick != nullptr)
+    if (!game.quick)
     {
-        quick->player = 1;
-        quick->region = session->enemy_region;
+        game.quick.reset(new (std::nothrow) QuickGame{});
 
-        if (mapControls(game, quick) && imageLoad(game->root, "bin/scroll.img", &setup->scroll, false) && openArmy(game))
+        if (!game.quick || !mapControls(&game, game.quick.get()) ||
+            !imageLoad(game.root, "bin/scroll.img", &setup.scroll, false))
         {
-            return;
+            return false;
         }
     }
 
-    closeSetup(game);
-
-    if (session->count != 0)
-    {
-        endTraining(game);
-    }
-
-    game->hover = -1;
-    strcpy(game->notice.data(), "Cannot open the second regiment editor.");
+    game.quick->player = side;
+    return openArmy(&game);
 }
 
 void center(Game * game, File font, const char * text, int x, int y, int ink)
@@ -1103,7 +1088,7 @@ int buyCard(Game * game, const DetachmentCard * card)
             company->cards.at(j) = card;
             company->serial.at(j) = ++company->assigned;
             company->current = j;
-            const auto name = chooseName(&game->rng, quick->names, quick->used, card->type_mask);
+            const auto name = chooseName(&game->rng, quick->names, game->session.usedNames, card->type_mask);
             text::write(company->names.at(j), "%s", name.data());
             game->setup.points.at(quick->player) -= card->price;
 
@@ -1201,7 +1186,7 @@ void assembleCompanies(Game * game, QuickGame * quick, Session * session, int si
             army->serial.at(detachmentCount) = company->serial.at(j);
 
             memcpy(army->names.at(detachmentCount).data(), company->names.at(j).data(), sizeof army->names.at(detachmentCount));
-            addDetachment(game, card, detachmentCount++, nullptr);
+            addDetachment(game, side, card, detachmentCount++, nullptr);
         }
     }
 }
@@ -1266,13 +1251,13 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_ui::lineBytes> text{};
-    const bool ok =
-        armed && (item == quick->armory.count) && (detachmentCount != 0) && deployForce(session, side) &&
-        message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
-        (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
-        (((side != 0) && isHotseat(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
-        imageLoad(game->root, session->side == 1701 ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
-        loadSprites(game);
+    const bool ok = armed && (item == quick->armory.count) && (detachmentCount != 0) &&
+                    deployForce(session, side, &game->rng, game->shared_turn != 0) &&
+                    message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
+                    (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
+                    ((side != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->announcement, true)) &&
+                    imageLoad(game->root, session->side == 1701 ? "tga/o_setup.tga" : "tga/setup.tga", &session->setup, true) &&
+                    loadSprites(game);
     game->quick.reset();
     freeSetup(d);
     game->pressed = game->focus = 0;
@@ -1294,7 +1279,6 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
     for (int i = first; i < session->count; i++)
     {
         session->units.at(i).id = UnitId{game->nextUnitId++};
-        scatterSquadMembers(&session->units.at(i), &game->rng);
     }
 
     game->screen = Screen::Training;
@@ -1305,38 +1289,47 @@ void deployCompanies(Game * game, QuickGame * quick, Setup * d, Session * sessio
 namespace
 {
 
-void assignPlayers(Session & session, const Setup & setup)
+// Empty slots are closed up, so the fourth slot can become the third army.
+void assignArmies(Session & session, const Setup & setup)
 {
-    for (int i = 0; i < game_limits::armies; i++)
+    constexpr int empty = 2;
+    session.army_count = 0;
+
+    for (Army & army : session.armies)
     {
-        Army & army = session.armies.at(i);
-        army.faction = faction_id::imperial + setup.side.at(i);
-        army.human = setup.computer.at(i) == 0;
-        memcpy(army.commander.data(), setup.names.at(i).data(), sizeof army.commander);
+        army.human = false;
+    }
+
+    for (size_t slot = 0; slot < setup.side.size(); slot++)
+    {
+        if (setup.side.at(slot) == empty)
+        {
+            continue;
+        }
+
+        Army & army = session.armies.at(session.army_count++);
+        army.faction = faction_id::imperial + setup.side.at(slot);
+        army.human = setup.computer.at(slot) == 0;
+        army.budget = setup.points.at(slot);
+        memcpy(army.commander.data(), setup.names.at(slot).data(), sizeof army.commander);
     }
 }
 
-bool beginArmy(Game & game)
+bool beginArmies(Game & game)
 {
     auto & session = game.session;
-    const auto & setup = game.setup;
+    const auto & map = game.quick->rows.at(game.quick->index).name;
 
-    if (!openArmy(&game))
+    if (!loadMap(game.root, map.data(), &session.map))
     {
         return false;
     }
 
-    if (game.quick->player == 0)
-    {
-        return true;
-    }
-
-    session.owner = 1;
-    session.scenario = setup.scenario;
-    session.enemy_region = game.quick->region;
-    session.enemy_budget = setup.points.front();
-    assignPlayers(session, setup);
-    return musterComputer(&game);
+    strcpy(session.quick_map.data(), map.data());
+    session.enemy_region = (drawAt(&game.rng, "quick_menu:1") % quick_layout::mapCount) + 1;
+    session.scenario = game.setup.scenario;
+    assignArmies(session, game.setup);
+    return prepareArmies(game, 0);
 }
 
 } // namespace
@@ -1376,21 +1369,9 @@ void finishArmy(Game * game)
         return;
     }
 
-    if (isHotseat(*session) || (side == 0))
-    {
-        session->scenario = d->scenario;
-        session->enemy_region = quick->region;
-        session->enemy_budget = d->points.at(1);
-    }
-
     PlayerRoster * army = &session->armies.at(side).roster;
     army->current_company = quick->slot;
     army->budget = session->budget;
-
-    if (side == 0)
-    {
-        assignPlayers(*session, *d);
-    }
 
     const int first = session->count;
     int detachmentCount = 0;
@@ -1607,7 +1588,7 @@ void command(Game * game, int id)
         {
             closeSetup(game);
         }
-        else if ((id == quick_ui::continueButton) && !beginArmy(*game))
+        else if ((id == quick_ui::continueButton) && !beginArmies(*game))
         {
             closeSetup(game);
             game->hover = -1;

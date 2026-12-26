@@ -240,7 +240,7 @@ bool resultAssets(Game * game)
         return false;
     }
 
-    for (int i = 0; i < game_limits::armies; i++)
+    for (int i = 0; i < session->army_count; i++)
     {
         text::write(session->report.players.at(i),
                     "%.*s%d%s",
@@ -250,12 +250,10 @@ bool resultAssets(Game * game)
                     &label.at(static_cast<size_t>(number - label.data()) + 2));
     }
 
-    const int faction = session->armies.at(won(session) ? session->owner : nextArmy(session->owner)).faction;
+    // The two factions always oppose each other.
+    const bool imperial = (session->armies.at(session->owner).faction == faction_id::imperial) == won(session);
 
-    if (!imageLoad(game->root,
-                   faction == faction_id::imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga",
-                   &session->report.background,
-                   true))
+    if (!imageLoad(game->root, imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga", &session->report.background, true))
     {
         return false;
     }
@@ -349,7 +347,7 @@ void reviewResult(Game * game)
 {
     endBattle(game);
     game->session.turn = 0;
-    showReport(game, isHotseat(game->session) ? 0 : game->session.owner);
+    showReport(game, firstHuman(game->session));
 }
 
 namespace
@@ -612,11 +610,11 @@ void drawResult(Game * game)
 
     label(game, result_layout::scoreX, result_layout::titleTop, session->report.title.data(), palette::bevelCorner);
 
-    for (int i = 0; i < game_limits::armies; i++)
+    for (int i = 0; i < session->army_count; i++)
     {
         std::array<char, result_layout::scoreBytes> score{};
         const int y = 60 + (i * 15);
-        const int ink = (i != 0) ? 0x7c00 : 31;
+        const int ink = palette::armies.at(i);
         label(game, result_layout::scoreX, y, session->report.players.at(i).data(), ink);
         text::write(score, "%d", session->armies.at(i).points);
         label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
@@ -803,23 +801,26 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        if (isHotseat(*session) && (session->owner == 0) && (input.type != EventType::Quit))
+        const int viewer = nextHuman(*session, session->owner);
+
+        if ((viewer < session->army_count) && (input.type != EventType::Quit))
         {
             session->report.done.art = {};
             session->report.background = {};
             session->report.banner = {};
             session->report = {};
-            showReport(game, 1);
+            showReport(game, viewer);
             return;
         }
 
         const bool quick = (game->session.flags & match_flag::quickBattle) != 0;
+        const int armies = session->army_count;
         endTraining(game);
 
-        /* After Quick Battle, the first vacant slot follows the human and computer players. */
+        // The original leaves the first vacant slot selected.
         if (quick)
         {
-            game->session.owner = 2;
+            game->session.owner = armies;
         }
 
         game->hover = -1;

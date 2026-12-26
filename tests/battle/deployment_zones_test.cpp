@@ -1,4 +1,5 @@
 #include "fl/battle/deployment_zones.hpp"
+#include "fl/surface.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <vector>
@@ -30,6 +31,11 @@ struct Layout
     int scenario;
     std::vector<ZoneRecord> zones;
 };
+
+bool covers(const Rect & area, int x, int y)
+{
+    return (x >= area.x) && (y >= area.y) && (x < area.x + area.w) && (y < area.y + area.h);
+}
 
 std::vector<ZoneRecord> layout(int scenario, int side)
 {
@@ -153,4 +159,27 @@ TEST_CASE("Find_Should_ReturnZoneAtTile_If_ArmyHasSeveral", "[battle][deployment
     const auto * zone = zones.find(50, 60);
     REQUIRE(zone != nullptr);
     CHECK(zone->facing == north);
+}
+
+TEST_CASE("DeploymentStrip_Should_CoverWholeMap_If_ArmyHasNoAllies", "[battle][deployment]")
+{
+    const auto strip = deploymentStrip(east, 0, 1);
+    CHECK(covers(strip, 0, 0));
+    CHECK(covers(strip, 69, 69));
+}
+
+TEST_CASE("DeploymentStrip_Should_SplitRows_If_AlliesStartOnSideEdge", "[battle][deployment]")
+{
+    const auto strip = deploymentStrip(east, 1, 2);
+    CHECK_FALSE(covers(strip, 0, 34));
+    CHECK(covers(strip, 0, 35));
+    CHECK(covers(strip, 69, 68));
+}
+
+TEST_CASE("DeploymentStrip_Should_SplitColumns_If_AlliesStartOnTopOrBottomEdge", "[battle][deployment]")
+{
+    const auto strip = deploymentStrip(south, 2, 3);
+    CHECK_FALSE(covers(strip, 45, 0));
+    CHECK(covers(strip, 46, 0));
+    CHECK(covers(strip, 67, 69));
 }

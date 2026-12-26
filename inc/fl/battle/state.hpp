@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <optional>
 #include <vector>
 
 namespace game_limits
@@ -146,7 +147,7 @@ struct Battle
     bool rejectedOrderHint{};
     bool finishing_step{};
     std::array<std::array<uint16_t, game_limits::fieldWidth>, game_limits::fieldHeight> map_pixels{};
-    std::array<std::list<UnitArt>, 2> art;
+    std::array<std::list<UnitArt>, game_limits::armySlots> art;
     Timer phase;
     Timer animation;
     Timer music;
@@ -179,7 +180,8 @@ struct Battle
     int delay{};
     bool reacting{};
     bool no_selection{};
-    bool skipped_opponent{};
+    std::optional<int> outgoing; // The army that moved last, unless the battle was just loaded.
+    bool skippedOpponents{};     // The turn came straight back to the same army.
     std::array<Fallen, game_limits::maxFallen> fallen{};
     std::array<uint16_t, game_limits::maxFallen> loss_order{};
     int fallen_count{};

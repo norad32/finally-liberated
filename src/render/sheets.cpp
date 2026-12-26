@@ -650,7 +650,7 @@ bool loadAreas(Game * game, File set)
 
 void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle * battle, bool & ok, int i)
 {
-    for (int side = 0; ok && (side < game_limits::armies); side++)
+    for (int side = 0; ok && (side < session->army_count); side++)
     {
         const DetachmentCard * card = session->armies.at(side).cards.at(i);
 
@@ -982,7 +982,7 @@ bool loadBattleSheets(Game * game, Session * session)
 
         /* A hotseat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
-        if ((unit->side != session->owner) && !(session->restored && isHuman(*session, unit->side)))
+        if (hostile(*session, unit->side, session->owner) && !(session->restored && isHuman(*session, unit->side)))
         {
             continue;
         }

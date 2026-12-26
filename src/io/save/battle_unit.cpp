@@ -78,8 +78,8 @@ bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const 
     const int frame = header.frame;
     const int stance = unitFrame(&unit);
     const bool recoil =
-        (kind == titan) ||
-        ((kind != 1) && ((match.force_count != 0) || (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
+        (kind == titan) || ((kind != 1) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
+                                            (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
     const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
     const bool contact = (match.force_count != 0) && ((kind == 2) || (kind == launcherKind)) && (frame == pose(contactPose));
 
@@ -245,6 +245,8 @@ bool readUnit(Reader & reader,
 
 bool canSaveUnits(const Session & session, int slot, bool regional)
 {
+    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+
     for (int i = 0; i < session.count; i++)
     {
         const Unit * unit = &session.units.at(i);
@@ -278,7 +280,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
              ((unit->recoil != launcherRecoil) || (kind != titan)) &&
              (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
             ((unit->recoil != 0) && (kind != titan) &&
-             ((kind == 1) || (!regional && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
+             ((kind == 1) || (!regional && !quick && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
         {
             return false;
         }

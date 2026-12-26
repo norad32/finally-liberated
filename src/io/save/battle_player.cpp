@@ -182,7 +182,7 @@ bool validDeployment(const Session & session, int side, const PlayerHeader & hea
 bool readPlayer(Reader & reader, Game & game, int side)
 {
     Session & session = game.session;
-    const auto header = readPlayerHeader(reader, session, side, playerEdge(&session, side));
+    const auto header = readPlayerHeader(reader, session, side);
 
     if (!header)
     {
@@ -218,9 +218,9 @@ bool readPlayer(Reader & reader, Game & game, int side)
 
 void writePlayers(Writer & writer, const Session & session)
 {
-    put32(&writer, game_limits::armies);
+    put32(&writer, session.army_count);
 
-    for (int side = 0; side < game_limits::armies; side++)
+    for (int side = 0; side < session.army_count; side++)
     {
         writePlayer(writer, session, side);
     }
@@ -228,12 +228,23 @@ void writePlayers(Writer & writer, const Session & session)
 
 bool readPlayers(Reader & reader, Game & game)
 {
-    if (dword(&reader) != game_limits::armies)
+    Session & session = game.session;
+    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const unsigned armies = dword(&reader);
+
+    if ((armies < 2) || (armies > (quick ? session.armies.size() : 2)))
     {
         return false;
     }
 
-    for (int side = 0; side < game_limits::armies; side++)
+    session.army_count = static_cast<int>(armies);
+
+    if ((session.turn >= session.army_count) || std::ranges::any_of(std::span{session.armies}.subspan(armies), &Army::human))
+    {
+        return false;
+    }
+
+    for (int side = 0; side < session.army_count; side++)
     {
         if (!readPlayer(reader, game, side))
         {

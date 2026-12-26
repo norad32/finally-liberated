@@ -164,21 +164,18 @@ bool loadArtwork(Game * g)
     Session * session = &g->session;
 
     if (!imageLoad(g->root, "tga/batt_1.tga", &session->announcement, true) ||
-        !imageLoad(g->root, "tga/setup.tga", &session->setup, true) ||
-        !imageLoad(g->root, session->side == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga", &session->wallpaper, true))
+        !imageLoad(g->root, "tga/setup.tga", &session->setup, true))
     {
         return false;
     }
 
-    /* A resumed hotseat game bypasses the editor that would normally
-       retain the first player's dialog background for handovers. */
-    if (isHotseat(*session) && session->restored &&
-        !imageLoad(g->root,
-                   session->armies.front().faction == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
-                   &session->first_wallpaper,
-                   true))
+    // Every human sees dialogs in the style of their own faction.
+    for (const Army & army : session->armies)
     {
-        return false;
+        if (army.human && !loadWallpaper(*g, army.faction == faction_id::ork))
+        {
+            return false;
+        }
     }
 
     return loadSprites(g);

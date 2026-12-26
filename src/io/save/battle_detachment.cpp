@@ -35,7 +35,7 @@ bool checkOrders(const Session & session, bool shared, int side, const Detachmen
         return true;
     }
 
-    if ((side != session.turn) && ((session.round > 1) || (session.turn != 0)))
+    if ((side != session.turn) && ((session.round > 1) || (side < session.turn)))
     {
         return spent;
     }

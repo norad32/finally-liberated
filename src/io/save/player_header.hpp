@@ -22,6 +22,6 @@ struct PlayerHeader
 };
 
 void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge);
-[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge);
+[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side);
 
 } // namespace save_io

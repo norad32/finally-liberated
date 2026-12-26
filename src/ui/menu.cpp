@@ -353,14 +353,27 @@ void freeGame(Game * game)
     closeSamples(game);
 }
 
+bool loadWallpaper(Game & game, bool ork)
+{
+    auto & image = game.session.wallpapers.at(static_cast<size_t>(ork));
+    return (image.pixels != nullptr) || imageLoad(game.root, ork ? "tga/or1.tga" : "tga/im1.tga", &image, true);
+}
+
+const Bitmap & wallpaper(const Session & session)
+{
+    // Four armies leave no valid owner after the battle.
+    const auto owner = static_cast<size_t>(session.owner);
+    const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).faction == faction_id::ork);
+    return session.wallpapers.at(static_cast<size_t>(ork));
+}
+
 void framePanel(Game * game, Rect rect, const Image * wall)
 {
     Surface * surface = &game->surface;
     const int right = rect.x + rect.w;
     const int bottom = rect.y + rect.h;
     Session * session = &game->session;
-    const bool ork = (wall == &game->ork_panel) || ((wall == &session->wallpaper) && (session->side == 1701)) ||
-                     ((wall == &session->first_wallpaper) && (session->armies.front().faction == 1701));
+    const bool ork = (wall == &game->ork_panel) || (wall == &session->wallpapers.at(1));
     const Image * corner = ork ? &game->ork_corner : &game->corner;
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
@@ -392,7 +405,7 @@ void framePanel(Game * game, Rect rect, const Image * wall)
 
 void drawPanel(Game * game, Rect rect)
 {
-    framePanel(game, rect, &game->session.wallpaper);
+    framePanel(game, rect, &wallpaper(game->session));
 }
 
 void drawSlotPanel(Game * game)
@@ -403,8 +416,7 @@ void drawSlotPanel(Game * game)
 
     if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.owner).faction == faction_id::ork))
     {
-        wall =
-            isHotseat(game->session) && (game->session.owner == 0) ? &game->session.first_wallpaper : &game->session.wallpaper;
+        wall = &wallpaper(game->session);
     }
 
     framePanel(game, picker->bounds, wall);
@@ -420,12 +432,7 @@ void panel(Game * game, const char * question)
     const Image * wall = (game->screen == Screen::Confirm) || (game->screen == Screen::StrategicMapAttack) ||
                                  (game->screen == Screen::SoundError)
                              ? &game->panel
-                             : &game->session.wallpaper;
-
-    if (game->session.battle && isHotseat(game->session) && (game->session.owner == 0))
-    {
-        wall = &game->session.first_wallpaper;
-    }
+                             : &wallpaper(game->session);
 
     if (game->screen == Screen::SlotError)
     {

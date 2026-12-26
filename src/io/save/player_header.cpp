@@ -1,14 +1,18 @@
 #include "io/save/player_header.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/formation.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
 #include "io/save/writer.hpp"
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
 
 namespace save_io
 {
@@ -17,6 +21,7 @@ namespace
 {
 
 constexpr int defaultPoints = 1000;
+constexpr size_t factionField = 6;
 constexpr int minimumComputerBudget = 500;
 
 // The same eight words identify the player on disk and validate the
@@ -26,22 +31,22 @@ auto playerIdentity(const MatchState & match, int side, Position edge)
     return std::array{0, side, edge.x, edge.y, isHuman(match, side) ? 0 : 2, 0, match.armies.at(side).faction, side};
 }
 
+bool isLastHuman(const MatchState & match, int side)
+{
+    return isHuman(match, side) && std::ranges::none_of(std::span{match.armies}.subspan(side + 1), &Army::human);
+}
+
+// Slots one and two always oppose each other. Later armies can join either faction.
+bool validFaction(const MatchState & match, int side)
+{
+    const int faction = match.armies.at(side).faction;
+    return ((faction == faction_id::imperial) || (faction == faction_id::ork)) && ((side != 1) || defends(match, side)) &&
+           (!isLastHuman(match, side) || (faction == match.side));
+}
+
 bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 {
     const int budget = binary::signedDword(&reader);
-
-    // Quick setup leaves the last human's unspent points in the session.
-    // In hotseat each player also retains a separate roster budget.
-    if (isHotseat(match))
-    {
-        if ((static_cast<unsigned>(budget) > slot_rules::maxBudget) || ((side != 0) && (budget != match.budget)))
-        {
-            return false;
-        }
-
-        match.armies.at(side).roster.budget = budget;
-        return true;
-    }
 
     if (quick && !isHuman(match, side))
     {
@@ -50,7 +55,20 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
             return false;
         }
 
-        match.enemy_budget = budget;
+        match.armies.at(side).budget = budget;
+        return true;
+    }
+
+    // Quick setup leaves the last human's unspent points in the session.
+    // In hotseat each player also retains a separate roster budget.
+    if (isHotseat(match))
+    {
+        if ((static_cast<unsigned>(budget) > slot_rules::maxBudget) || (isLastHuman(match, side) && (budget != match.budget)))
+        {
+            return false;
+        }
+
+        match.armies.at(side).roster.budget = budget;
         return true;
     }
 
@@ -62,8 +80,9 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge)
 {
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
-    const int singleBudget = isHuman(match, side) ? match.budget : match.enemy_budget;
-    const int budget = isHotseat(match) ? match.armies.at(side).roster.budget : singleBudget;
+    const Army & army = match.armies.at(side);
+    const int remaining = isHotseat(match) ? army.roster.budget : match.budget;
+    const int budget = army.human ? remaining : army.budget;
     put32(&writer, match.armies.at(side).companies);
 
     for (const int value : playerIdentity(match, side, edge))
@@ -77,7 +96,7 @@ void writePlayerHeader(Writer & writer, const MatchState & match, int side, Posi
     append(&writer, match.armies.at(side).commander.data(), game_limits::commanderBytes);
 }
 
-std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge)
+std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side)
 {
     const bool quick = (session.flags & match_flag::quickBattle) != 0;
     const bool computer = !isHuman(session, side);
@@ -95,15 +114,13 @@ std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session,
     }
 
     session.armies.at(side).companies = static_cast<int>(companies);
-    const int lastHuman = isHotseat(session) ? 1 : session.owner;
-    session.armies.at(side).faction = side == lastHuman ? session.side : slot_rules::factionSum - session.side;
+    decltype(playerIdentity(session, side, {})) identity{};
+    std::ranges::generate(identity, [&reader] { return binary::signedDword(&reader); });
+    session.armies.at(side).faction = identity.at(factionField);
 
-    for (const int value : playerIdentity(session, side, edge))
+    if (!validFaction(session, side) || (identity != playerIdentity(session, side, playerEdge(&session, side))))
     {
-        if (dword(&reader) != static_cast<unsigned>(value))
-        {
-            return std::nullopt;
-        }
+        return std::nullopt;
     }
 
     if (!readBudget(reader, session, side, quick) ||

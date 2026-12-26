@@ -1,4 +1,5 @@
 #include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -849,16 +850,19 @@ void acceptCampaign(Game * game)
     }
 }
 
-const char * playerProblem(const Setup & setup)
+bool hasHuman(const Setup & setup)
 {
     constexpr int empty = 2;
 
-    if ((setup.side.at(2) != empty) || (setup.side.at(3) != empty))
+    for (size_t i = 0; i < setup.side.size(); i++)
     {
-        return "Three and four armies are not supported yet.";
+        if ((setup.side.at(i) != empty) && (setup.computer.at(i) == 0))
+        {
+            return true;
+        }
     }
 
-    return (setup.computer.front() != 0) && (setup.computer.at(1) != 0) ? "Choose at least one human player." : nullptr;
+    return false;
 }
 
 void chooseMatchOption(Game * game, Setup * setup, int id)
@@ -886,9 +890,9 @@ void chooseMatchOption(Game * game, Setup * setup, int id)
     }
     else if ((id == setup_id::accept) && (game->screen == Screen::Quick))
     {
-        if (const char * problem = playerProblem(*setup); problem != nullptr)
+        if (!hasHuman(*setup))
         {
-            strcpy(setup->hint.data(), problem);
+            strcpy(setup->hint.data(), "Choose at least one human player.");
         }
         else if (!openMaps(game))
         {

@@ -819,7 +819,7 @@ bool openStrategicMap(Game * game, bool reinforce)
         return false;
     }
 
-    if ((session->wallpaper.pixels == nullptr) && !imageLoad(game->root, "tga/im1.tga", &session->wallpaper, true))
+    if (!loadWallpaper(*game, false))
     {
         return false;
     }

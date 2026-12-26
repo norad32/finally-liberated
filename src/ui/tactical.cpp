@@ -81,6 +81,8 @@ constexpr int listMs = 1000;
 constexpr int captionBytes = 96;
 constexpr int scoreX = 592;
 constexpr int scorePitch = 31;
+constexpr int scoreRow = 11;
+constexpr int remoteScoreRow = 10;
 constexpr int scoreY = 163;
 constexpr int ownerMessage = 10058;
 constexpr int textX = 492;
@@ -267,9 +269,9 @@ bool controls(const Game * game)
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
     Reader reader = resource(session->messages.asFile(), "Main");
-    const auto playsOrks = [session](int side)
-    { return isHuman(*session, side) && (session->armies.at(side).faction == faction_id::ork); };
-    const bool ork = ((session->flags & match_flag::quickBattle) != 0) && (playsOrks(0) || playsOrks(1));
+    const bool ork =
+        ((session->flags & match_flag::quickBattle) != 0) &&
+        std::ranges::any_of(session->armies, [](const Army & army) { return army.human && (army.faction == faction_id::ork); });
     take(&reader, tactical_layout::dialogBytes);
 
     if (word(&reader) != tactical_id::buttons + tactical_layout::speedLevels)
@@ -1096,11 +1098,10 @@ void enterBattle(Game * game)
         b->key_hover = tactical_id::zoomIn;
     }
 
-    /* Restored occupancy retains saved visibility until the structure check has inspected the
-       loaded units. */
-    if (!session->restored)
+    // In Quick Battle, buildings and trees still react to the allies seen during deployment.
+    if (!session->restored && ((session->flags & match_flag::quickBattle) == 0))
     {
-        ownerVisibility(session, 3);
+        ownerVisibility(session, binary::bit(session->army_count) - 1);
     }
 
     checkStructures(session);
@@ -1177,7 +1178,7 @@ void drawUnitStatus(Game * game, bool dismissed);
 
 void drawScores(const Game * game, Session * session, Surface * out, std::array<char, tactical_layout::captionBytes> & text)
 {
-    for (int i = 0; i < game_limits::armies; i++)
+    for (int i = 0; i < session->army_count; i++)
     {
         int score = session->armies.at(i).points;
         /* The victory prompt covers the last painted scores. An army whose last aircraft just
@@ -1198,11 +1199,17 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
         paintText(out,
                   session->small_font.asFile(),
                   text.data(),
-                  tactical_layout::scoreX + (i * tactical_layout::scorePitch) -
+                  tactical_layout::scoreX + (i % 2 * tactical_layout::scorePitch) -
                       textWidth(session->small_font.asFile(), text.data()),
-                  tactical_layout::scoreY,
-                  (i != 0) ? palette::red : palette::blue);
+                  tactical_layout::scoreY + (i / 2 * tactical_layout::scoreRow),
+                  palette::armies.at(i));
     }
+}
+
+// The victory prompt opens before the panel changes to the next army.
+bool keepsRemotePanel(const Session & session)
+{
+    return session.battle->outgoing != session.owner;
 }
 
 bool drawTurnStatus(Game * game,
@@ -1219,12 +1226,14 @@ bool drawTurnStatus(Game * game,
             out, session->small_font.asFile(), text.data(), tactical_layout::textX, tactical_layout::titleY, palette::light);
     }
 
+    const bool current = (session->turn != session->owner) && (game->screen != Screen::Vanquished);
+    const int side = current ? session->turn : session->battle->outgoing.value_or(previousArmy(*session, session->turn));
     paintText(out,
               game->font.asFile(),
-              session->armies.at(nextArmy(session->owner)).commander.data(),
+              session->armies.at(side).commander.data(),
               tactical_layout::textX,
               tactical_layout::nameY,
-              (session->owner != 0) ? palette::blue : palette::red);
+              palette::armies.at(side));
 
     if (message(table, tactical_layout::scoreMessage, text.data(), sizeof text))
     {
@@ -1236,7 +1245,7 @@ bool drawTurnStatus(Game * game,
                   palette::light);
     }
 
-    for (int i = 0; i < game_limits::armies; i++)
+    for (int i = 0; i < session->army_count; i++)
     {
         text::write(text, "%d", session->armies.at(i).points);
         /* Measure all four positions, including padding spaces, but stop painting at the
@@ -1252,9 +1261,9 @@ bool drawTurnStatus(Game * game,
         paintText(out,
                   game->font.asFile(),
                   text.data(),
-                  tactical_layout::columnX + (tactical_layout::columnPitch * i) - width,
-                  tactical_layout::valueY,
-                  (i != 0) ? palette::red : palette::blue);
+                  tactical_layout::columnX + (tactical_layout::columnPitch * (i % 2)) - width,
+                  tactical_layout::valueY + (i / 2 * tactical_layout::remoteScoreRow),
+                  palette::armies.at(i));
     }
 
     text::write(text, "Turn %d", session->round);
@@ -1362,9 +1371,12 @@ void drawStatus(Game * game)
     }
 
     /* The announcement covers the remote panel before the new local selection takes effect. */
-    if (!isHotseat(*session) && (dismissed || ((session->turn != session->owner) && (game->screen != Screen::Battle)) ||
-                                 ((game->screen == Screen::Vanquished) && !session->battle->skipped_opponent) ||
-                                 ((session->turn != session->owner) && (session->battle->pending != field_action::handover))))
+    const bool remote = game->screen == Screen::Vanquished
+                            ? keepsRemotePanel(*session)
+                            : (session->turn != session->owner) &&
+                                  ((game->screen != Screen::Battle) || (session->battle->pending != field_action::handover));
+
+    if (dismissed || remote)
     {
         if (drawTurnStatus(game, session, out, text, dismissed))
         {
@@ -1779,7 +1791,7 @@ void drawPanelButton(Game * game,
 void drawBattleHint(Game * game, const Session * session, const Battle * battle)
 {
     if ((session->painted || session->show_hint) && !battle->hide_hint &&
-        ((game->screen != Screen::Vanquished) || battle->skipped_opponent))
+        ((game->screen != Screen::Vanquished) || battle->skippedOpponents))
     {
         drawHint(game);
     }
@@ -1802,10 +1814,9 @@ void drawPanelControls(Game * game,
     {
         /* The remote panel keeps the compass in dialog traversal order. The local panel repaints
            in ascending control ID order. */
-        const bool remote =
-            !isHotseat(*session) && (((session->turn != session->owner) && (session->review == 0) &&
-                                      ((battle->pending != field_action::handover) || (game->screen != Screen::Battle))) ||
-                                     ((game->screen == Screen::Vanquished) && !battle->skipped_opponent));
+        const bool remote = ((session->turn != session->owner) && (session->review == 0) &&
+                             ((battle->pending != field_action::handover) || (game->screen != Screen::Battle))) ||
+                            ((game->screen == Screen::Vanquished) && keepsRemotePanel(*session));
         const bool restore = i >= tactical_id::buttons;
         const bool reverse = detached || (remote && (battle->pending != field_action::withdraw) &&
                                           (battle->pending != field_action::turnEffects));

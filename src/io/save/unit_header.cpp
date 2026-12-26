@@ -75,11 +75,18 @@ bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & 
         return true;
     }
 
+    // A failed charge or an order that ends before the first step leaves the mode unchanged.
+    const bool squad = squadSize(unit.unitType) > 1;
+
+    if ((unit.route.count == 0) && ((mode == board::charging) || (squad && (mode == board::advancing))))
+    {
+        return true;
+    }
+
     // A vehicle can finish its last run in advancing mode with an idle pose.
     const bool arrived = (match.force_count != 0) && (unit.route.goal.x == unit.position.x) &&
                          (unit.route.goal.y == unit.position.y) && (header.frame == heading);
-    return (mode == board::advancing) && (squadSize(unit.unitType) == 1) &&
-           (((unit.flags & acted) != 0U) || arrived || header.turning);
+    return (mode == board::advancing) && !squad && (((unit.flags & acted) != 0U) || arrived || header.turning);
 }
 
 } // namespace
@@ -209,6 +216,13 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     if (!validRoute(session, unit, header, mode))
     {
         return std::nullopt;
+    }
+
+    // The squad had turned its order, but not its figures.
+    if ((squadSize(unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
+    {
+        unit.route.heading = frame;
+        unit.route.turning = frame != board::heading(unit.position.facing);
     }
 
     return header;

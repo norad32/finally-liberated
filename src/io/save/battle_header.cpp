@@ -64,17 +64,14 @@ constexpr int weaponBanks = 4;
 
 bool validTurn(const MatchState & match, unsigned pending, unsigned fields, bool shared)
 {
-    if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) > 1) ||
-        (!isHuman(match, match.turn) && (pending == field_action::idle)) ||
+    if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) >= match.armies.size()) ||
         (!shared && (match.turn == 0) && (match.round == 1) && (pending != field_action::idle)) || (fields > 1))
     {
         return false;
     }
 
-    // If the other player already passed, a shared round can restart on
-    // the outgoing viewer's side. The new round still shows a player card.
-    const bool sameViewer = shared && (match.round > 1) && (match.turn == 0) && (pending == field_action::handover);
-    return !isHotseat(match) || sameViewer || ((pending == field_action::idle) == (match.turn == match.owner));
+    // Only the viewer can be in the middle of a turn.
+    return (pending != field_action::idle) || (match.turn == match.owner);
 }
 
 bool validBattleMap(const Session & session, bool quick, int regionId)
@@ -128,7 +125,7 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
         setOnlyHuman(session, static_cast<int>((session.flags & match_flag::defense) != 0));
     }
 
-    if ((viewer > 1) || !isHuman(session, static_cast<int>(viewer)))
+    if ((viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(viewer)))
     {
         return std::nullopt;
     }

@@ -330,11 +330,9 @@ void positionUnit(const Regiment::Strip * strip,
 
 } // namespace
 
-void addDetachment(Game * game, const DetachmentCard * card, int detachment, const Regiment::Strip * strip)
+void addDetachment(Game * game, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip)
 {
     Session * session = &game->session;
-    const int side = (strip != nullptr) ? nextArmy(session->owner) : session->owner;
-
     session->armies.at(side).cards.at(detachment) = card;
     const Position anchor = (strip != nullptr) ? strip->front() : Position{.x = 0, .y = -2, .facing = 0};
     session->armies.at(side).anchors.at(detachment) = anchor;
@@ -359,7 +357,7 @@ void addDetachment(Game * game, const DetachmentCard * card, int detachment, con
         unit->detachment = detachment;
         unit->side = side;
         positionUnit(strip, session, anchor, offset, first, j, unit);
-        unit->flags = binary::bit(unit->side);
+        unit->flags = teamMask(*session, unit->side);
 
         if (strip != nullptr)
         {
@@ -468,7 +466,7 @@ int deploymentCards(const Game * game,
 namespace
 {
 
-bool regionalForce(Game * game, const Regiment * enemy, int budget)
+bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
 {
     Session * session = &game->session;
     std::array<int, map_limits::detachmentSlots> indices{};
@@ -500,14 +498,14 @@ bool regionalForce(Game * game, const Regiment * enemy, int budget)
             }
         }
 
-        Army & army = session->armies.at(nextArmy(session->owner));
+        Army & army = session->armies.at(side);
         army.company.at(i) = enemy->company.at(i);
         army.slots.at(i) = enemy->slots.at(i);
-        addDetachment(game, card, i, &cells);
+        addDetachment(game, side, card, i, &cells);
         spent += card->price;
     }
 
-    session->armies.at(nextArmy(session->owner)).points = spent;
+    session->armies.at(side).points = spent;
 
     return spent > 0;
 }
@@ -530,7 +528,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
         session->armies.at(1).companies = force->companies;
         session->armies.front().cards.fill(nullptr);
 
-        if (!regionalForce(game, enemy, 0) || !deployForce(session, 0))
+        if (!regionalForce(game, 0, enemy, 0) || !deployForce(session, 0))
         {
             return false;
         }
@@ -547,7 +545,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
             Army & army = session->armies.at(1);
             army.company.at(i) = force->company.at(i);
             army.slots.at(i) = force->slots.at(i);
-            addDetachment(game, force->cards.at(i), i, nullptr);
+            addDetachment(game, 1, force->cards.at(i), i, nullptr);
         }
 
         if ((session->selected == session->count) || !deployForce(session, 1))
@@ -565,7 +563,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
 
     for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
-        addDetachment(game, session->armies.front().cards.at(i), i, nullptr);
+        addDetachment(game, 0, session->armies.front().cards.at(i), i, nullptr);
     }
 
     if (!deployTraining(session))
@@ -578,7 +576,7 @@ bool trainingForces(Game * game, const Regiment * enemy)
         scatterSquadMembers(&session->units.at(i), &game->rng);
     }
 
-    if (!regionalForce(game, enemy, session->armies.front().points))
+    if (!regionalForce(game, 1, enemy, session->armies.front().points))
     {
         return false;
     }
@@ -602,10 +600,9 @@ bool trainingForces(Game * game, const Regiment * enemy)
 
 } // namespace
 
-bool musterComputer(Game * game)
+bool musterComputer(Game * game, int side)
 {
     Session * session = &game->session;
-    const int side = nextArmy(session->owner);
     const int faction = session->armies.at(side).faction;
 
     if ((faction != faction_id::ork) && (faction != faction_id::imperial))
@@ -614,11 +611,12 @@ bool musterComputer(Game * game)
     }
 
     const Regiment & region = session->regions.at(session->enemy_region).enemy;
-    const Regiment army = computerArmy(game->catalog, region, faction, session->enemy_budget, game->rng);
+    const Regiment army = computerArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
     const int first = session->count;
     session->armies.at(side).companies = army.companies;
 
-    if (!regionalForce(game, &army, session->enemy_budget) || !deployForce(session, side))
+    if (!regionalForce(game, side, &army, session->armies.at(side).budget) ||
+        !deployForce(session, side, &game->rng, game->shared_turn != 0))
     {
         return false;
     }
@@ -626,7 +624,6 @@ bool musterComputer(Game * game)
     for (Unit & unit : std::span{session->units}.first(session->count).subspan(first))
     {
         unit.id = UnitId{game->nextUnitId++};
-        scatterSquadMembers(&unit, &game->rng);
     }
 
     session->enemy_region = (drawAt(&game->rng, "quick_menu:2") % training_rules::mapCount) + 1;
@@ -636,23 +633,7 @@ bool musterComputer(Game * game)
 bool startSkirmish(Game * game)
 {
     Session * session = &game->session;
-
-    if (isHotseat(*session) || (session->owner != 0))
-    {
-        session->owner = isHotseat(*session) ? 0 : session->owner;
-
-        for (int i = 0; i < session->count; i++)
-        {
-            scatterSquadMembers(&session->units.at(i), &game->rng);
-        }
-
-        return battle_view::start(game);
-    }
-
-    if (!musterComputer(game))
-    {
-        return false;
-    }
+    session->owner = firstHuman(*session);
 
     for (int i = 0; i < session->count; i++)
     {
@@ -660,6 +641,24 @@ bool startSkirmish(Game * game)
     }
 
     return battle_view::start(game);
+}
+
+bool prepareArmies(Game & game, int side)
+{
+    for (; side < game.session.army_count; side++)
+    {
+        if (isHuman(game.session, side))
+        {
+            return editArmy(game, side);
+        }
+
+        if (!musterComputer(&game, side))
+        {
+            return false;
+        }
+    }
+
+    return startSkirmish(&game);
 }
 
 bool loadSessionRegions(Game * game)
@@ -700,6 +699,8 @@ bool beginPreset(Game * game, bool opening)
     }
 
     session->owner = 0;
+    session->armies = imperialVersusOrk();
+    session->army_count = 2;
     session->budget = opening ? 0 : training_rules::openingBudget;
     session->side = faction_id::imperial;
     session->flags = (opening ? match_flag::opening : match_flag::tutorial) | match_flag::deployment;
@@ -946,7 +947,7 @@ bool trainingResources(Game * g)
                      sizeof session->armies.front().commander) &&
              message(names,
                      training_rules::enemyRegiment,
-                     session->armies.at(nextArmy(session->owner)).commander.data(),
+                     session->armies.at(nextArmy(*session, session->owner)).commander.data(),
                      sizeof session->armies.at(1).commander) &&
              message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
@@ -984,7 +985,7 @@ void endTraining(Game * game)
     const int round = s->round;
     const int stage = s->stage;
     const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, 0x40U) != 0);
-    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !isHotseat(*s);
+    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0);
     const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->owner : 0;
     const int phase = leaveDefense || leaveQuick ? s->turn : 0;
     const bool retain = (game->screen == Screen::Leave) && (binary::masked(flags, 2U) != 0) && !s->restored;
@@ -1321,8 +1322,8 @@ void tickPose(Unit * unit, int elapsed)
     constexpr unsigned recoilLock = 0x100U;
     constexpr unsigned skipIdle = unit_flag::destroyed | 0x2000U;
 
-    /* The initial delay is zero. Install the recoil frame before charging elapsed time. */
-    if (unit->recoil_pending && (((unit->flags & unit_flag::titan) != 0U) || (binary::masked(unit->recoil, recoilLock) != 0)))
+    // The first tick only installs the recoil frame.
+    if (unit->recoil_pending)
     {
         elapsed = 0;
     }

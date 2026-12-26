@@ -53,7 +53,8 @@ bool validSelectionSide(const MatchState & match, unsigned pending, int side)
         return true;
     }
 
-    return side == (!isHotseat(match) && handover ? static_cast<int>(match.turn == 0) : match.owner);
+    // At a handover the outgoing army is still selected.
+    return (side == match.owner) || (handover && (side != match.turn));
 }
 
 } // namespace

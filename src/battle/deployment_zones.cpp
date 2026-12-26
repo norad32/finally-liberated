@@ -135,6 +135,22 @@ int deploymentFacing(int scenario, int side)
     return side != 0 ? board::opposite(facing) : facing;
 }
 
+Rect deploymentStrip(int facing, int position, int allies)
+{
+    constexpr int tiles = 70;
+
+    // The gaps between the strips are the original's.
+    if ((allies < 2) || (allies > 3))
+    {
+        return {.x = 0, .y = 0, .w = tiles, .h = tiles};
+    }
+
+    const int pitch = allies == 2 ? 35 : 23;
+    const bool rows = (facing == east) || (facing == board::west);
+    return rows ? Rect{.x = 0, .y = pitch * position, .w = tiles, .h = pitch - 1}
+                : Rect{.x = pitch * position, .y = 0, .w = pitch - 1, .h = tiles};
+}
+
 DeploymentZones deploymentZones(int scenario, int side)
 {
     const int facing = deploymentFacing(scenario, side);

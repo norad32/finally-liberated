@@ -50,14 +50,14 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterBudget_If_Hotseat",
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_QuickBattle", "[io][save][player]")
 {
     game->session.budget = 635;
-    game->session.enemy_budget = 1500;
+    game->session.armies.at(1).budget = 1500;
     CHECK(savedPlayers().substr(64 + 36, 4) == "\xdc\x05\0\0"sv);
 }
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_WriteOpponentScoreSeparatelyFromBudget", "[io][save][player]")
 {
     game->session.armies.front().points = 315;
-    game->session.enemy_budget = 1000;
+    game->session.armies.at(1).budget = 1000;
     game->session.armies.at(1).points = 940;
     CHECK(savedPlayers().substr(64 + 44, 4) == "\xac\x03\0\0"sv);
 }
@@ -80,6 +80,6 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerBudget_If_HumanPlaysSe
     game->session.owner = 1;
     setOnlyHuman(game->session, 1);
     game->session.budget = 635;
-    game->session.enemy_budget = 1500;
+    game->session.armies.front().budget = 1500;
     CHECK(savedPlayers().substr(36, 4) == "\xdc\x05\0\0"sv);
 }

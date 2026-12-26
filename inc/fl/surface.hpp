@@ -63,6 +63,8 @@ namespace palette
 
 inline constexpr int red = 0x7c00;
 inline constexpr int blue = 31;
+// Blue, red, cyan and yellow, in the order of the armies.
+inline constexpr std::array<int, 4> armies{blue, red, 0x2739, 0x7fe0};
 inline constexpr int white = 0x7fff;
 inline constexpr int light = 0x738e;
 inline constexpr int paper = 0x421;

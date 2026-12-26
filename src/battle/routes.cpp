@@ -142,7 +142,10 @@ Position ringCell(Position center, int parity, int i)
 
 bool inContact(const Unit * attacker, const Unit * target)
 {
-    if ((attacker->side == target->side) || ((attacker->flags & routes_rules::cannotEngage) != 0U) ||
+    // As in the original, only the first two armies can be engaged.
+    const int engageable = binary::parity(attacker->side) != 0 ? 0 : 1;
+
+    if ((target->side != engageable) || ((attacker->flags & routes_rules::cannotEngage) != 0U) ||
         ((target->flags & unit_flag::inactive) != 0U) ||
         (((attacker->flags & unit_flag::aircraft) != 0U) &&
          (((attacker->flags & routes_rules::parked) != 0U) || (attacker->altitude > board::elevationStep))) ||
@@ -1663,6 +1666,16 @@ void midpoint(Session * session, Unit * unit)
     refreshRectangle(session, from, unit->position);
 }
 
+// The crew of a vehicle starts its idle animation again on every tile.
+void restartIdle(Unit & unit)
+{
+    if ((unit.flags & unit_flag::squad) == 0U)
+    {
+        unit.pose_frame.at(4) = 0;
+        unit.pose_delay.at(4) = 0;
+    }
+}
+
 /* Off-camera movement delivers both pose callbacks synchronously. Each
    half still scatters the squad, and arrival can interrupt the whole run. */
 bool followComputer(Game * game, Unit * unit)
@@ -1694,6 +1707,7 @@ bool followComputer(Game * game, Unit * unit)
 
         scatterSquadMembers(unit, &game->rng);
         unit->route.active = false;
+        restartIdle(*unit);
         /* Synchronous movement relocates the unit before the animation
            callback installs the new sprite runs, even on a camera pan. */
         unit->pose_pending = true;
@@ -1720,8 +1734,10 @@ bool followComputer(Game * game, Unit * unit)
             break;
         }
 
+        // A charge that ends without contact needs a new order.
         if (unit->route.count == 0)
         {
+            unit->route.charging = false;
             unit->position.facing = board::standing(board::heading(unit->position.facing));
             break;
         }
@@ -1759,6 +1775,35 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
     }
 }
 
+namespace
+{
+
+bool canAffordStep(const Session & session, const Unit & unit)
+{
+    if (unit.route.count == 0)
+    {
+        return true;
+    }
+
+    const int direction = unit.route.runs.front().direction;
+    const int cost = stepCost(&session, &unit, unit.position.x, unit.position.y, direction, true);
+    return (cost <= unit.movement) || (cost >= route_flag::blocked);
+}
+
+void leaveHalfTurned(Unit & unit, int heading)
+{
+    const int goal = board::heading(unit.position.facing);
+    unit.position.facing = board::withHeading(board::advancing, goal);
+
+    if (((unit.flags & unit_flag::squad) != 0U) && (goal != heading))
+    {
+        unit.route.heading = heading;
+        unit.route.turning = true;
+    }
+}
+
+} // namespace
+
 bool computerMove(Game * game, Unit * unit, int x, int y)
 {
     Session * session = &game->session;
@@ -1779,11 +1824,21 @@ bool computerMove(Game * game, Unit * unit, int x, int y)
 
     encodeRoute(session, unit, false);
     session->action_mode = 1;
+    const int heading = board::heading(unit->position.facing);
+    const bool affordable = canAffordStep(*session, *unit);
 
     /* Keep the destination even if movement must wait for the gunner's recoil to finish. */
     if (unit->recoil == 0)
     {
         followComputer(game, unit);
+    }
+
+    // The search can underrate the first step. The order then ends at once, with the unit only
+    // half turned.
+    if (!affordable && (unit->recoil == 0))
+    {
+        leaveHalfTurned(*unit, heading);
+        return true;
     }
 
     /* Reselect the mover only after routing. A lingering blast can clear the selection during
@@ -2139,6 +2194,7 @@ bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
     if ((unit->flags & route_flag::inTransit) == 0U)
     {
         unit->arrived = (unit->flags & unit_flag::squad) != 0;
+        restartIdle(*unit);
 
         if (r->finishing)
         {
@@ -2170,6 +2226,7 @@ bool advanceTravel(Game * game, int elapsed, Unit * unit, Route * r)
             battle_sound::stopMotion(*game, *unit);
             r->active = false;
             r->resume = true;
+            r->charging = false;
             unit->position.facing = board::standing(board::heading(unit->position.facing));
         }
         else if (beginStep(game, unit))

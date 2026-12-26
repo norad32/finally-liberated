@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/army.hpp"
 #include "fl/battle/grid.hpp"   // IWYU pragma: export
 #include "fl/battle/limits.hpp" // IWYU pragma: export
 #include "fl/buffer.hpp"
@@ -85,14 +86,6 @@ inline int squadSize(const UnitType * unitType)
 
     return ((kind == 3) || (kind == mountedPair)) ? 2 : 1;
 }
-
-namespace faction_id
-{
-
-inline constexpr int imperial = 1700;
-inline constexpr int ork = 1701;
-
-} // namespace faction_id
 
 struct TileSet
 {

@@ -40,10 +40,10 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectDetachedSelection", "[io][
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectVehicleRecoilInQuickBattle", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_AcceptVehicleRecoil_If_QuickBattleIsAutosaved", "[io][save][tactical]")
 {
     first.recoil = 0x20;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalCombatantIsAutosaved", "[io][save][tactical]")

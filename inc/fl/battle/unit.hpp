@@ -17,7 +17,7 @@ namespace game_limits
 inline constexpr size_t routeSegments = 8;
 inline constexpr size_t spritePages = 10;
 inline constexpr size_t squadMembers = board::squadMembers;
-inline constexpr size_t maxUnits = 2 * map_limits::detachmentSlots * record_size::unitsPerCard;
+inline constexpr size_t maxUnits = armySlots * map_limits::detachmentSlots * record_size::unitsPerCard;
 
 } // namespace game_limits
 
