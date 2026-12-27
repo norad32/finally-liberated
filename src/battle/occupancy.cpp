@@ -111,8 +111,7 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
     unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit->side);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
        turn or half-step reapplies the viewer's sight to their footprint. */
-    const bool hidden =
-        unit->stripped ? (unit->unitType->flags & unit_type_flag::wide) != 0 : ((unit->flags & binary::bit(viewer)) == 0U);
+    const bool hidden = unit->stripped ? (unit->unitType->flags & unit_type_flag::wide) != 0 : !isSeenBy(*unit, viewer);
 
     if (hidden)
     {

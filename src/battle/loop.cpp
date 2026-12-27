@@ -1,210 +1,14 @@
-#include "battle/loop.hpp"
 #include "battle/animation.hpp"
 #include "battle/view.hpp"
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/army.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
-#include <array>
 #include <bit>
 #include <cstdint>
-
-namespace
-{
-
-enum class PhaseResult : uint8_t
-{
-    Continue,
-    Stop,
-    Decide, // The computer gives its next order.
-    Handover,
-    Vanquished,
-};
-
-PhaseResult giveAiOrder(Game * game)
-{
-    game->session.battle->thinking = true;
-    aiOrder(game);
-
-    if (!game->session.battle)
-    {
-        return PhaseResult::Stop;
-    }
-
-    game->session.battle->thinking = false;
-
-    if (game->screen == Screen::Vanquished)
-    {
-        game->screen = Screen::Battle;
-        return PhaseResult::Vanquished;
-    }
-
-    return PhaseResult::Stop;
-}
-
-PhaseResult dispatchPhase(Game * game)
-{
-    Battle * battle = game->session.battle.get();
-
-    if (battle->phase.turningWith(battle->bank))
-    {
-        battle->phase.rest();
-
-        if (battle->cell_order)
-        {
-            fireCell(game, battle->area_focus);
-        }
-        else
-        {
-            fireSelected(game, "battle_dispatch:1");
-        }
-
-        return PhaseResult::Continue;
-    }
-
-    if (battle->phase.is(Phase::FieldsActive))
-    {
-        pollPulses(game);
-
-        return PhaseResult::Continue;
-    }
-
-    if (battle->phase.is(Phase::Withdrawing))
-    {
-        withdrawUnits(game);
-
-        return PhaseResult::Continue;
-    }
-
-    if (battle->phase.is(Phase::Moving) || battle->phase.is(Phase::FacingEnemy))
-    {
-        pollRoutes(game);
-
-        return PhaseResult::Continue;
-    }
-
-    if (battle->phase.is(Phase::Handover))
-    {
-        if ((game->session.review == 0) || isHuman(game->session, game->session.turn))
-        {
-            return PhaseResult::Handover;
-        }
-
-        playerDialog(game);
-        return PhaseResult::Stop;
-    }
-
-    if (isHuman(game->session, game->session.turn) || !battle->phase.idle() || battle->thinking)
-    {
-        return PhaseResult::Continue;
-    }
-
-    // Animations that are due now finish before the computer decides. With Game::searchStep they
-    // run during its search instead.
-    return game->searchStep == nullptr ? PhaseResult::Decide : giveAiOrder(game);
-}
-
-void releaseContact(Game * game)
-{
-    Battle * battle = game->session.battle.get();
-    releaseMisses(battle);
-    const bool complete = battle->phase.is(Phase::UnitDone);
-
-    if (battle->phase.is(Phase::Moving) && (game->session.turn == game->session.owner))
-    {
-        /* Contact ends before the slow route poll, so the departing unit gets no new entering
-           marker. */
-        battle->marker_time = marker_state::markerAbsent;
-        battle->route_preview = true;
-
-        bool walking = false;
-
-        /* Existing drive callbacks continue chaining
-           until the next turn needs a phase poll. */
-        for (int i = 0; i < game->session.count; i++)
-        {
-            Route * r = &game->session.units.at(i).route;
-
-            if (r->active && !r->turning)
-            {
-                r->independent = battle->finishing_step = true;
-                walking = true;
-            }
-        }
-
-        game->events(battle_event::MoveInterrupted{.walking = walking});
-    }
-
-    battle->phase.rest();
-    const bool reacting = battle->reacting;
-    battle->reacting = false;
-
-    if (complete || reacting || !snapFire(game, &game->session.units.at(game->session.selected)))
-    {
-        const Session * session = &game->session;
-
-        if (session->turn != session->owner)
-        {
-            battle->no_selection = true;
-        }
-        else if ((complete || reacting) && !battle->no_selection && session->units.at(session->selected).detached)
-        {
-            /* Sequential play restarts at the first eligible local unit. */
-            battle->no_selection = true;
-            cycleUnit(game, -1);
-
-            if (battle->no_selection)
-            {
-                advancePlayer(game);
-            }
-            else
-            {
-                game->events(battle_event::OrdersChanged{});
-            }
-        }
-    }
-}
-
-} // namespace
-
-void expireDelay(Game * game)
-{
-    Battle * battle = game->session.battle.get();
-    bool contact = false;
-
-    for (int i = battle->volley_start; i < battle->shot_count; i++)
-    {
-        if ((battle->shots.at(i).result != combat::ImpactResult::None) || (battle->shots.at(i).area != 0) ||
-            battle->shots.at(i).lift)
-        {
-            contact = true;
-        }
-    }
-
-    if (battle->phase.is(Phase::FollowingShot) && (battle->volley_start < battle->shot_count) &&
-        (battle->shots.at(battle->volley_start).target >= 0))
-    {
-        game->events(battle_event::UnitActed{.unitIndex = battle->shots.at(battle->volley_start).target});
-    }
-
-    if (battle->phase.is(Phase::FollowingShotToTile))
-    {
-        game->events(battle_event::ImpactAwaited{.tile = battle->area_focus});
-        constexpr int focusDelayMs = 10000;
-        battle->phase.pause(focusDelayMs);
-    }
-    else if (battle->phase.is(Phase::FollowingShot) && contact)
-    {
-        battle->phase.awaitImpact();
-    }
-    else
-    {
-        releaseContact(game);
-    }
-}
 
 namespace
 {
@@ -276,6 +80,11 @@ bool pollBattle(Game * game, uint32_t now, bool single)
         else if (timer == &battle->phaseTimer)
         {
             modal = dispatchPhase(game);
+
+            if (modal == PhaseResult::Vanquished)
+            {
+                game->screen = Screen::Battle;
+            }
 
             if (modal == PhaseResult::Stop)
             {

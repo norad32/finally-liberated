@@ -1,64 +1,68 @@
 add_fl_library(fl_battle
+    ai.cpp
     ai_army.cpp
+    area_damage.cpp
     army.cpp
-    grid.cpp
-    map.cpp
-    mounts.cpp
-    geometry.cpp
-    deployment_zones.cpp
-    sight.cpp
-    state_hash.cpp
-    threat.cpp
-    weapons.cpp
-    flight.cpp
+    casualties.cpp
+    close_combat.cpp
     combat_rules.cpp
+    command.cpp
+    damage.cpp
+    deploy.cpp
+    deployment_zones.cpp
+    firing.cpp
+    flight.cpp
+    force_field.cpp
+    formation.cpp
+    geometry.cpp
+    grid.cpp
+    impact.cpp
+    map.cpp
+    morale.cpp
+    motion.cpp
+    mounts.cpp
+    occupancy.cpp
+    orders.cpp
+    projectiles.cpp
+    route_progress.cpp
+    route_search.cpp
+    selection.cpp
+    sight.cpp
+    simulation.cpp
+    squad_layout.cpp
+    state_hash.cpp
+    step.cpp
+    structures.cpp
+    targeting.cpp
+    threat.cpp
+    transport.cpp
+    travel_cost.cpp
+    turn.cpp
+    weapons.cpp
+    weapons/area_shot.cpp
+    weapons/barrage_missile.cpp
+    weapons/kustom_kannon.cpp
+    weapons/launch.cpp
+    weapons/lifta_droppa.cpp
+    weapons/missile.cpp
+    weapons/pulsa_rokkit.cpp
+    weapons/pulse_field.cpp
+    weapons/shot.cpp
+    weapons/volley.cpp
+    weapons/vortex_missile.cpp
+    weapons/warp_missile.cpp
+    withdraw.cpp
 )
 target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
+# These set up a battle or show it.
 if(FL_BUILD_GAME)
     target_sources(fl_game PRIVATE
-        ai.cpp
         animation.cpp
-        area_damage.cpp
-        casualties.cpp
-        close_combat.cpp
-        command.cpp
-        damage.cpp
-        deploy.cpp
-        firing.cpp
-        force_field.cpp
-        formation.cpp
-        impact.cpp
         loop.cpp
-        morale.cpp
-        motion.cpp
         muster.cpp
-        occupancy.cpp
-        orders.cpp
+        playback.cpp
         preset_battle.cpp
-        projectiles.cpp
-        route_progress.cpp
-        route_search.cpp
-        selection.cpp
         session.cpp
-        step.cpp
-        structures.cpp
-        targeting.cpp
-        transport.cpp
-        travel_cost.cpp
-        turn.cpp
-        weapons/area_shot.cpp
-        weapons/barrage_missile.cpp
-        weapons/kustom_kannon.cpp
-        weapons/launch.cpp
-        weapons/lifta_droppa.cpp
-        weapons/missile.cpp
-        weapons/pulsa_rokkit.cpp
-        weapons/pulse_field.cpp
-        weapons/shot.cpp
-        weapons/volley.cpp
-        weapons/vortex_missile.cpp
-        weapons/warp_missile.cpp
-        withdraw.cpp
     )
 endif()

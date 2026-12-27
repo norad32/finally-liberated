@@ -1,9 +1,8 @@
 #include "battle/animation.hpp"
-#include "battle/firing.hpp"
-#include "battle/loop.hpp"
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/data.hpp"
@@ -296,29 +295,12 @@ void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
     }
 }
 
+// Shows each unit after its rules have moved on.
 void tickUnits(Game * game, int delta)
 {
-    const Battle * battle = game->session.battle.get();
-    BattleView & view = *game->session.battleView;
-
-    if (view.zoom_changed)
-    {
-        view.projected_spans = game->session.zoom == 4;
-        view.key_hover = 0;
-        view.zoom_changed = false;
-    }
-
-    game->session.painted = true;
-    view.repaint = true;
-
-    if ((battle->phase.is(Phase::Moving) || battle->phase.is(Phase::Withdrawing) || battle->finishing_step) && (delta > 0))
-    {
-        advanceRoutes(game, delta);
-    }
-
     for (int i = 0; i < game->session.count; i++)
     {
-        Unit * unit = &game->session.units.at(i);
+        const Unit * unit = &game->session.units.at(i);
         UnitView & unitView = game->session.viewOf(*unit);
 
         if (unitView.returning.remaining > 0)
@@ -328,19 +310,11 @@ void tickUnits(Game * game, int delta)
 
         if (unit->transfer_action != 0)
         {
-            transferTick(game, unit, delta);
-
-            if (unit->transfer_action != 0)
-            {
-                continue;
-            }
+            continue;
         }
 
-        // The first tick only installs the recoil frame.
-        const int elapsed = unit->recoil_pending ? 0 : delta;
-        combat::tickRecoil(*unit, elapsed);
         const auto previous = unitView.pose_frame;
-        tickPose(unit, unitView, elapsed);
+        tickPose(unit, unitView, unit->recoil_began ? 0 : delta);
 
         if (game->picker.owners && (previous != unitView.pose_frame))
         {
@@ -349,63 +323,68 @@ void tickUnits(Game * game, int delta)
     }
 }
 
+class GameView : public StepView
+{
+    Game * game_;
+    uint32_t now_;
+
+public:
+    GameView(Game & game, uint32_t now) : game_{&game}, now_{now} {}
+
+    void begin(int ms) override
+    {
+        const Session & session = game_->session;
+        const Battle & battle = *session.battle;
+        BattleView & view = *session.battleView;
+
+        // The engine gains one step per animation tick, even between orders.
+        if (!battle.phase.idle() && !battle.no_selection && (session.selected >= 0) && (session.selected < session.count))
+        {
+            battle_sound::raiseMotion(*game_, session.units.at(session.selected));
+        }
+
+        if (game_->observeTick != nullptr)
+        {
+            game_->observeTick(now_ - game_->initial_counter, ms);
+        }
+
+        view.terrain_dirty |= std::exchange(view.redraw_due, false);
+    }
+
+    void beforeFields(int ms) override { battle_effects::beforeFields(*game_, ms); }
+    void afterFields(int ms) override { battle_effects::afterFields(*game_, ms); }
+    void afterShots() override { battle_effects::afterShots(*game_); }
+
+    void beforeUnits(int ms) override
+    {
+        Session & session = game_->session;
+        BattleView & view = *session.battleView;
+        tickMarkers(game_, ms);
+        tickTarget(view, ms);
+        tickAreas(*session.battle, view, ms);
+        tickObjectives(game_, ms);
+
+        if (view.zoom_changed)
+        {
+            view.projected_spans = session.zoom == 4;
+            view.key_hover = 0;
+            view.zoom_changed = false;
+        }
+
+        session.painted = true;
+        view.repaint = true;
+    }
+
+    void afterUnits(int ms) override { tickUnits(game_, ms); }
+};
+
 } // namespace
 
 void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
 {
-    Battle * battle = game->session.battle.get();
-    BattleView & view = *game->session.battleView;
-    battle->step++;
-    const int delta = static_cast<int>((battle->speed + 1U) * static_cast<uint32_t>(elapsed)) / 2;
-
-    if (battle->phase.countDown(delta))
-    {
-        expireDelay(game);
-
-        // The last unit to act may be gone during the review, which closes the battle.
-        if (!game->session.battle)
-        {
-            return;
-        }
-    }
-
-    // The engine gains one step per animation tick, even between orders.
-    if (!battle->phase.idle() && !battle->no_selection && (game->session.selected >= 0) &&
-        (game->session.selected < game->session.count))
-    {
-        battle_sound::raiseMotion(*game, game->session.units.at(game->session.selected));
-    }
-
-    if (game->observeTick != nullptr)
-    {
-        game->observeTick(now - game->initial_counter, delta);
-    }
-
-    battle->turn_pending = false;
-    view.terrain_dirty |= std::exchange(view.redraw_due, false);
-
-    if ((battle->pose_time.front() != 0) || (battle->pose_time.at(1) != 0))
-    {
-        advanceCloseCombat(game, delta);
-    }
-
-    if ((battle->pulse_count != 0) || (battle->push_count != 0) || (battle->shot_count != 0) || (battle->blast_count != 0) ||
-        (battle->trail_count != 0) || (battle->recorded_count < battle->fallen_count) || view.effects.active())
-    {
-        battle_effects::advance(*game, delta);
-
-        if ((battle->shot_count == 0) && (battle->blast_count == 0) && battle->phase.is(Phase::AwaitingImpact))
-        {
-            constexpr int pauseMs = 750;
-            battle->phase.pause(pauseMs);
-        }
-    }
-
-    tickMarkers(game, delta);
-    tickTarget(*game->session.battleView, delta);
-    tickAreas(*game->session.battle, *game->session.battleView, delta);
-    tickObjectives(game, delta);
-    tickUnits(game, delta);
+    GameView view{*game, now};
+    const Battle & battle = *game->session.battle;
+    stepBattle(*game, static_cast<int>((battle.speed + 1U) * static_cast<uint32_t>(elapsed)) / 2, view);
 }
 
 void tickDeployment(Session & session, int elapsed)

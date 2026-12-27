@@ -2,6 +2,7 @@
 #include "battle/occupancy.hpp"
 #include "battle/travel_cost.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -20,7 +21,7 @@ constexpr int flightClearance = 32;
 
 bool routes::isWatched(const Game & game, const Unit & unit)
 {
-    return (game.options.watch_ai != 0) && ((unit.flags & binary::bit(game.session.owner)) != 0U);
+    return (game.options.watch_ai != 0) && isSeenBy(unit, game.session.owner);
 }
 
 void routes::stop(const Game * game, Unit * unit)

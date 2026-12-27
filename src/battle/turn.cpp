@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
@@ -125,7 +126,8 @@ void finishUses(Unit * unit)
 bool isBattleOver(const Game & game)
 {
     const Session & session = game.session;
-    return ((game.shared_turn != 0) || isHuman(session, session.turn)) && !isContested(session);
+    const bool human = std::ranges::any_of(session.armies, &Army::human);
+    return ((game.shared_turn != 0) || !human || isHuman(session, session.turn)) && !isContested(session);
 }
 
 } // namespace
@@ -468,7 +470,7 @@ void handOverRound(Game * game, bool withdrawing)
         game->events(battle_event::RoundStarted{.blocked = blocked});
     }
 
-    game->screen = Screen::Battle;
+    game->events(battle_event::TurnPassed{});
 
     /* On return to the outgoing human, start selection from scratch before autosaving. Ending
        the turn then selects the next unit. */
@@ -497,6 +499,7 @@ void handOverRound(Game * game, bool withdrawing)
 void finishRound(Game * game)
 {
     Session & session = game->session;
+    session.battle->awaitingAnswer = false;
     prepareRound(game);
     const bool withdrawing = refreshRound(game);
 
@@ -548,7 +551,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
         return false;
     }
 
-    game->screen = Screen::Battle;
+    game->events(battle_event::TurnPassed{});
 
     game->events(battle_event::AutosaveDue{});
 
@@ -603,8 +606,9 @@ bool scoreTurn(Game * game)
     session->review = 1;
     const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
     const auto side = static_cast<int>(winner - session->armies.begin());
+    session->battle->awaitingAnswer = false;
     game->events(battle_event::BattleDecided{.winner = winner == session->armies.end() ? std::nullopt : std::optional{side}});
-    return game->screen != Screen::Vanquished;
+    return !session->battle->awaitingAnswer;
 }
 
 void closeReview(Game * game)
@@ -691,8 +695,9 @@ void endPlayerTurn(Game * game)
     // with a handover card for the same viewer.
     const auto & session = game->session;
 
-    if ((game->shared_turn != 0) && (game->screen == Screen::Battle) && (session.turn == session.owner) &&
-        !session.battle->no_selection && (session.battle->phase.idle() || session.battle->phase.is(Phase::Handover)))
+    if ((game->shared_turn != 0) && session.battle && !session.battle->awaitingAnswer && (session.review != 2) &&
+        (session.turn == session.owner) && !session.battle->no_selection &&
+        (session.battle->phase.idle() || session.battle->phase.is(Phase::Handover)))
     {
         cycleUnit(game, session.selected);
     }
@@ -708,5 +713,6 @@ void playerDialog(Game * game)
         return;
     }
 
+    session->battle->awaitingStart = true;
     game->events(battle_event::TurnAnnounced{});
 }

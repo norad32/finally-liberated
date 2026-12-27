@@ -3,6 +3,7 @@
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 

@@ -98,7 +98,10 @@ struct BattleEffects
 namespace battle_effects
 {
 
-void listen(Game & game);               // Shows an effect for each battle event.
-void advance(Game & game, int elapsed); // Includes the shots, which start and end effects.
+void listen(Game & game); // Shows an effect for each battle event.
+void beforeFields(const Game & game, int elapsed);
+void afterFields(Game & game, int elapsed);
+void afterShots(Game & game);
+void advance(Game & game, int elapsed); // All of these, with the fields and shots in between.
 
 } // namespace battle_effects

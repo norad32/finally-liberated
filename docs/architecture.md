@@ -12,7 +12,15 @@ The diagram leaves out links already implied by a longer path. The
 
 - Only `src/app/main.cpp` includes SDL headers, and only `src/media/movie.cpp` includes FFmpeg headers.
 - No library may depend on `fl_game`. Of the libraries, only `fl_media` and `fl_game` need FFmpeg.
-- The battle, campaign, save and interface code inside `fl_game` is still mutually dependent. Some calls into drawing and sound must stay synchronous because their timing affects random rolls and event order.
+- `fl_battle` holds all battle rules and runs without a screen. `tests/headless/` links to it alone and plays a battle between two computer armies.
+- The rules report what happens as events (`inc/fl/battle/event.hpp`). `src/battle_view/` and the battle sounds listen and run at once, because their timing affects random rolls.
+- The campaign, save and interface code inside `fl_game` is still mutually dependent.
+
+## Battle steps
+
+`stepBattle()` advances a battle by one step of 10 ms, and `dispatchPhase()` starts the next
+action every 200 ms. In the game, `loop.cpp` calls both on time and `animation.cpp` draws
+between the rules of a step through `StepView`. Without a screen, `advanceBattle()` does both.
 
 ## Battle phases
 
@@ -44,7 +52,7 @@ under `build/<preset>/generated/fl/`.
 ### Add a source file
 
 Add the file to the `CMakeLists.txt` beside it. Independent code belongs in
-the folder's own library. Code that needs the live session goes in `fl_game`
+the folder's own library. Battle rules go in `fl_battle`. Code that needs the interface goes in `fl_game`
 through `target_sources`. Prefer small inputs over passing the whole `Game`.
 
 ### Add a weapon effect

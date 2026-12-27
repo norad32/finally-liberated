@@ -2,6 +2,7 @@
 #include "battle/view.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
+#include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <variant>
 
@@ -28,6 +29,11 @@ void watch(Game & game, const battle_event::CellActed & event)
 void watch(Game & game, const battle_event::ImpactAwaited & event)
 {
     battle_view::focus(&game, event.tile);
+}
+
+void watch(Game & game, const battle_event::CraterChanged & event)
+{
+    paintCrater(&game, event.structureIndex);
 }
 
 void watch(const Game & game, const battle_event::TerrainChanged & /*event*/)

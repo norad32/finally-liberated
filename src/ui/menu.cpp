@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"

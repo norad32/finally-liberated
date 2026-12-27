@@ -3,6 +3,7 @@
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -185,7 +186,7 @@ void showCasualty(Game & game, Unit * target, int member)
 
         /* A reused child sprite stays hidden until reload. A falling leader, by contrast, becomes
            visible immediately. */
-        if ((member == 4) || ((target->flags & binary::bit(session->owner)) != 0U))
+        if ((member == 4) || isSeenBy(*target, session->owner))
         {
             unitView.fallen.at(member) = battle->fallen_count;
         }

@@ -466,24 +466,40 @@ void battle_effects::listen(Game & game)
                     { std::visit([&game](const auto & occurred) { show(game, occurred); }, event); });
 }
 
-// A pulse can start effects that already move in the same tick.
-// Those of a shot start with the next one.
-void battle_effects::advance(Game & game, int elapsed)
+void battle_effects::beforeFields(const Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
-    const Battle & battle = *game.session.battle;
     advanceShields(view, elapsed);
     advanceFires(view, elapsed);
+}
+
+// A pulse can start effects that already move in the same tick.
+// Those of a shot start with the next one.
+void battle_effects::afterFields(Game & game, int elapsed)
+{
+    BattleView & view = *game.session.battleView;
+    advanceDust(view, elapsed);
+    advanceHullSmoke(game.session, elapsed);
+    advanceSmoke(game.session.battle->timing, view, elapsed);
+    advanceExplosions(view, elapsed);
+}
+
+void battle_effects::afterShots(Game & game)
+{
+    explodeDoomed(game);
+}
+
+void battle_effects::advance(Game & game, int elapsed)
+{
+    const Battle & battle = *game.session.battle;
+    beforeFields(game, elapsed);
 
     if ((battle.pulse_count != 0) || (battle.push_count != 0))
     {
         advancePulses(&game, elapsed);
     }
 
-    advanceDust(view, elapsed);
-    advanceHullSmoke(game.session, elapsed);
-    advanceSmoke(battle.timing, view, elapsed);
-    advanceExplosions(view, elapsed);
+    afterFields(game, elapsed);
     advanceProjectiles(&game, elapsed);
-    explodeDoomed(game);
+    afterShots(game);
 }

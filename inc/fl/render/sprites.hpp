@@ -221,8 +221,6 @@ void freePages(Session * session);
 bool loadSprites(Game * game);
 bool loadWalk(Game * game);
 
-void scatterSquadMembers(Session & session, const Unit & unit, CosmeticRandom random);
-void memberOffset(const Unit & unit, const UnitView & unitView, int k, int * x, int * y);
 const SpritePixel * pickUnit(const Session * session, int x, int y);
 void refreshBacking(Game * game);
 void drawBattleTerrain(Game * game);

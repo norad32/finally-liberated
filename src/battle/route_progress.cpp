@@ -2,6 +2,7 @@
 #include "battle/step.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"

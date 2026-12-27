@@ -12,6 +12,7 @@ struct Announcement : test_support::BattleFeedback
     Announcement()
     {
         game->screen = Screen::HumanTurn;
+        game->session.battle->awaitingStart = true;
         game->session.units.front().target = -1;
         game->session.units.front().movement = 1;
     }

@@ -4,6 +4,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
@@ -38,8 +39,7 @@ bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
     }
 
     if (((attacker->flags & unit_flag::retreating) == 0U) &&
-        (((session->turn != session->owner) && (game.options.watch_ai == 0)) ||
-         ((attacker->flags & binary::bit(session->owner)) == 0U)))
+        (((session->turn != session->owner) && (game.options.watch_ai == 0)) || !isSeenBy(*attacker, session->owner)))
     {
         attacker->position.facing = board::standing(d);
         attacker->arrived = false;

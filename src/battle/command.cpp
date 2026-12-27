@@ -3,6 +3,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/unit.hpp"
@@ -14,9 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <optional>
 #include <span>
-#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -286,13 +285,14 @@ Result carryOut(Game & game, const battle_command::StartTurn & /*order*/)
     Session & session = game.session;
     Battle & battle = *session.battle;
 
-    if (game.screen == Screen::Battle)
+    if (!battle.awaitingStart)
     {
         return std::unexpected{Rejection::Refused};
     }
 
+    battle.awaitingStart = false;
     battle.phase.rest();
-    game.screen = Screen::Battle;
+    game.events(battle_event::TurnStarted{});
 
     if (!isHuman(session, session.turn))
     {
@@ -485,36 +485,4 @@ std::expected<void, Rejection> submit(Game & game, const Command & command)
     }
 
     return result;
-}
-
-std::optional<size_t> playBack(Game & game, std::span<const RecordedCommand> log)
-{
-    const auto & battle = game.session.battle;
-
-    size_t i = 0;
-
-    for (const RecordedCommand & entry : log)
-    {
-        while (battle && (battle->step < entry.step))
-        {
-            const uint32_t step = battle->step;
-            pollGame(&game, battle->animation.start() + static_cast<uint32_t>(battle->animation.period()));
-
-            if (battle && (battle->step == step))
-            {
-                return i;
-            }
-        }
-
-        std::ignore = submit(game, entry.command);
-
-        if (stateHash(game.session, game.rng) != entry.hash)
-        {
-            return i;
-        }
-
-        i++;
-    }
-
-    return std::nullopt;
 }

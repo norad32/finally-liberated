@@ -102,7 +102,7 @@ void damageRing(Game & game, int x, int y, int power, bool center)
 
             if (updateCrater(map, x, y, structure, map->city ? 'B' : 'A'))
             {
-                paintCrater(&game, index);
+                game.events(battle_event::CraterChanged{.structureIndex = index});
             }
         }
 

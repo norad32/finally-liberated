@@ -81,5 +81,7 @@ struct Battle
     // The last target the AI rated for a later weapon, as a one-based unit ID. Only saves use it.
     uint32_t laterTarget{};
     bool thinking{};
+    bool awaitingStart{};  // A card announces the next army.
+    bool awaitingAnswer{}; // A prompt shows the result.
     const Unit * approached{};
 };

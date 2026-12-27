@@ -2,6 +2,7 @@
 
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
 #include <cstddef>
@@ -183,6 +184,7 @@ struct Unit
     bool digging{};
     bool dugIn{};
     bool recoil_pending{};
+    bool recoil_began{}; // With this step.
     /* Parked strike craft share bit 0x200000 with casualties, but
        still belong to the detachment and take part in turn refresh. */
     bool unmarked_turn{};
@@ -197,3 +199,11 @@ struct Unit
         return members.at(member).walking && ((member == leader) || isAlive(member));
     }
 };
+
+// Session::owner of a battle that nobody watches.
+inline constexpr int nobody = -1;
+
+[[nodiscard]] inline bool isSeenBy(const Unit & unit, int side)
+{
+    return (side != nobody) && ((unit.flags & binary::bit(side)) != 0U);
+}

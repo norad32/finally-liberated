@@ -150,6 +150,12 @@ struct CellActed
     bool operator==(const CellActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
 };
 
+struct CraterChanged
+{
+    int structureIndex{};
+    bool operator==(const CraterChanged &) const = default;
+};
+
 struct TerrainChanged
 {
     bool operator==(const TerrainChanged &) const = default;
@@ -314,6 +320,17 @@ struct TurnAnnounced
     bool operator==(const TurnAnnounced &) const = default;
 };
 
+struct TurnStarted
+{
+    bool operator==(const TurnStarted &) const = default;
+};
+
+// The battle goes on after a prompt.
+struct TurnPassed
+{
+    bool operator==(const TurnPassed &) const = default;
+};
+
 struct AutosaveDue
 {
     bool operator==(const AutosaveDue &) const = default;
@@ -369,6 +386,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::BlastSpread,
                            battle_event::UnitActed,
                            battle_event::CellActed,
+                           battle_event::CraterChanged,
                            battle_event::TerrainChanged,
                            battle_event::ChargeOrdered,
                            battle_event::MovePlanned,
@@ -396,6 +414,8 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::AiDecides,
                            battle_event::RoundStarted,
                            battle_event::TurnAnnounced,
+                           battle_event::TurnStarted,
+                           battle_event::TurnPassed,
                            battle_event::AutosaveDue,
                            battle_event::BattleDecided,
                            battle_event::ReviewEnded,

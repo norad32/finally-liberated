@@ -73,6 +73,9 @@ add_game_tests(component_tests fl_audio
 )
 target_link_libraries(component_tests PRIVATE fl_ui fl_render)
 
+# Plays battles with the rules alone. It must not link to any other part of the game.
+add_game_tests(headless_tests fl_battle headless/battle_test.cpp)
+
 if(NOT FL_BUILD_GAME)
     return()
 endif()

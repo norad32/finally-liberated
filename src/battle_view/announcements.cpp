@@ -22,6 +22,17 @@ void announce(Game & game, const battle_event::TurnAnnounced & /*event*/)
 void announce(Game & game, const battle_event::BattleDecided & event)
 {
     battle_view::announceResult(&game, event.winner ? &game.session.armies.at(*event.winner) : nullptr);
+    game.session.battle->awaitingAnswer = game.screen == Screen::Vanquished;
+}
+
+void announce(Game & game, const battle_event::TurnStarted & /*event*/)
+{
+    game.screen = Screen::Battle;
+}
+
+void announce(Game & game, const battle_event::TurnPassed & /*event*/)
+{
+    game.screen = Screen::Battle;
 }
 
 void announce(Game & game, const battle_event::ReviewEnded & /*event*/)

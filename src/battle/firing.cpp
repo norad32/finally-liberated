@@ -5,6 +5,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
