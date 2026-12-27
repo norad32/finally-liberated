@@ -24,6 +24,19 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillOneMemberP
     CHECK(members() == 2);
 }
 
+TEST_CASE_METHOD(test_support::Impact,
+                 "AdvanceProjectiles_Should_KillOneModelPerVolley_If_SquadRidesBikes",
+                 "[battle][weapons]")
+{
+    makeSquad();
+    foe.flags = 0x80U;
+    auto & shot = land(Missile::None);
+    shot.land(combat::ImpactResult::Penetrated);
+    shot.hits = 3;
+    resolve();
+    CHECK(members() == 4);
+}
+
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_LeaveTargetIntact_If_ArmourHolds", "[battle][weapons]")
 {
     hit(combat::ImpactResult::Stopped);

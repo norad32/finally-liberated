@@ -220,6 +220,11 @@ void showCasualty(BattleGame & game, Unit & target, int member)
         item.fallingMs = casualtyDelayMs;
     }
 
+    if (target.unitType->unitClass() == UnitClass::Bike)
+    {
+        game.events(battle_event::BikeDestroyed{.x = item.x, .y = item.y});
+    }
+
     if (!item.inSquad && (target.timing->channels > 1))
     {
         game.events(

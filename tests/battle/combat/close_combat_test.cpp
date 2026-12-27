@@ -1,12 +1,15 @@
 #include "battle/combat/close_combat.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <variant>
 
 namespace
 {
@@ -74,6 +77,40 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_DestroyAttacker_If_Defe
     foe.closeAssaultFactor = 20;
     fight();
     CHECK((lost(*shooter) && !lost(*target)));
+}
+
+TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StrikeTwice_If_AnimationHasMark", "[battle][close-combat]")
+{
+    auto & times = timing->closeCombat.front();
+    times.fill({.ms = {10, 10}, .count = 2, .marks = 2U});
+    type.split = 1;
+    type.count = 2;
+    const Weapon blade{};
+    type.weapon.at(1) = &blade;
+    recordEvents();
+    startCloseCombat(*game, *shooter);
+    shooter->recoilPending = target->recoilPending = false;
+    const battle_event::CloseCombatStrike strike{.unitIndex = 0, .weapon = &blade};
+
+    advanceCloseCombat(*game, 5);
+    CHECK(std::ranges::count(events, Event{strike}) == 0);
+    advanceCloseCombat(*game, 5);
+    CHECK(std::ranges::count(events, Event{strike}) == 1);
+
+    for (int step = 0; step < 6; step++)
+    {
+        advanceCloseCombat(*game, 5);
+    }
+
+    CHECK(std::ranges::count(events, Event{strike}) == 2);
+}
+
+TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StayQuiet_If_AnimationHasNoMark", "[battle][close-combat]")
+{
+    recordEvents();
+    fight();
+    CHECK(std::ranges::none_of(
+        events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatStrike>(event); }));
 }
 
 TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_CountEngagements", "[battle][close-combat]")

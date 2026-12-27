@@ -33,6 +33,13 @@ struct ShotFired
     bool operator==(const ShotFired &) const = default;
 };
 
+struct CloseCombatStrike
+{
+    int unitIndex{};
+    const Weapon * weapon{};
+    bool operator==(const CloseCombatStrike &) const = default;
+};
+
 struct ShieldHit
 {
     int unitIndex{};
@@ -86,6 +93,13 @@ struct PartDestroyed
     int unitIndex{};
     int channel{};
     bool operator==(const PartDestroyed &) const = default;
+};
+
+struct BikeDestroyed
+{
+    int x{};
+    int y{};
+    bool operator==(const BikeDestroyed &) const = default;
 };
 
 struct VehicleWrecked
@@ -388,6 +402,7 @@ struct RouteTraced
 using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MotionStopped,
                            battle_event::ShotFired,
+                           battle_event::CloseCombatStrike,
                            battle_event::ShieldHit,
                            battle_event::ArmourHit,
                            battle_event::BlastLanded,
@@ -397,6 +412,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ForceFieldLost,
                            battle_event::HullDamaged,
                            battle_event::PartDestroyed,
+                           battle_event::BikeDestroyed,
                            battle_event::VehicleWrecked,
                            battle_event::WreckIgnited,
                            battle_event::VehicleSwallowed,

@@ -116,10 +116,37 @@ TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_AnotherUnitCanActAfterLos
     CHECK(session->selected == reserve);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_LastUnitThatCouldActIsLost", "[battle][phase]")
+TEST_CASE_METHOD(Phases, "Phase_Should_StayWithDetachment_If_ItsRemainingUnitsHaveActed", "[battle][phase]")
 {
     launch(0, penetrated, 10);
     REQUIRE(runUntil(Phase::UnitDone));
+    REQUIRE(runUntil(Phase::Idle));
+    CHECK(session->selected == reserve);
+}
+
+TEST_CASE_METHOD(Phases, "Phase_Should_SelectSecondRemainingUnit_If_SelectedUnitIsLost", "[battle][phase]")
+{
+    readyReserve();
+    add(type, 0, {.x = 4, .y = 20}).movement = 8;
+    launch(0, penetrated, 10);
+    REQUIRE(runUntil(Phase::UnitDone));
+    REQUIRE(runUntil(Phase::Idle));
+    CHECK(session->selected == reserve + 1);
+}
+
+TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_LastDetachmentThatCouldActIsLost", "[battle][phase]")
+{
+    session->units.at(reserve).detachment = 1;
+    launch(0, penetrated, 10);
+    REQUIRE(runUntil(Phase::UnitDone));
+    CHECK(runUntil(Phase::Handover));
+}
+
+TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_WithdrawalOfNextPlayerIsInterrupted", "[battle][phase]")
+{
+    session->armies.front().human = session->armies.at(1).human = true;
+    session->turn = 1;
+    battle->phase.rest();
     CHECK(runUntil(Phase::Handover));
 }
 

@@ -36,9 +36,11 @@ int unitFrame(const Unit & unit)
         return board::withHeading(unit.flightDelta > 0 ? climbing : descending, board::heading(unit.position.facing));
     }
 
+    const bool walking = unit.isSquad() && unit.route.active;
+
     if (unit.route.rotating)
     {
-        return unit.route.heading;
+        return walking ? board::standing(unit.route.heading) : unit.route.heading;
     }
 
     if (unit.route.active && !unit.isSquad())
@@ -63,7 +65,7 @@ int unitFrame(const Unit & unit)
         return board::withHeading(board::dugIn, board::heading(unit.position.facing));
     }
 
-    if (unit.isSquad() && unit.route.active)
+    if (walking)
     {
         return unit.members.at(board::leader).action;
     }

@@ -468,7 +468,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
     const int direction = tileDirection(from.x, from.y, cell.x, cell.y, board::heading(unitFrame(unit)));
 
-    if (!unit.isSquad() && rotateUnit(unit, direction, false))
+    if (rotateUnit(unit, direction, false))
     {
         battle.phase.rotateToFire(bank);
         battle.rotationPending = battle.cellOrder = true;
@@ -563,13 +563,14 @@ bool fireSelected(BattleGame & game, const char * site)
     const int direction = tileDirection(
         attacker.position.x, attacker.position.y, target.position.x, target.position.y, board::heading(unitFrame(attacker)));
 
-    if (!attacker.isSquad() && rotateUnit(attacker, direction, false))
+    if (rotateUnit(attacker, direction, false))
     {
         /* A turn consumes no ammunition. The slow phase timer retries
            the attack with the same weapon bank after each octant. */
         battle->phase.rotateToFire(battle->bank);
         game.events(battle_event::AttackPending{});
         battle->rotationPending = true;
+        battle->cellOrder = false;
         return true;
     }
 
@@ -660,6 +661,8 @@ bool snapFire(BattleGame & game, Unit & target)
         rateSnapFireBanks(game, target, attacker, best);
     }
 
+    const bool moving = battlefield.battle->phase.is(Phase::Moving);
+
     if ((best.unit == nullptr) || !fireBank(game, *best.unit, target, best.bank, true))
     {
         return false;
@@ -670,7 +673,11 @@ bool snapFire(BattleGame & game, Unit & target)
     if (battlefield.turn == battlefield.viewer)
     {
         cancelUndo(battlefield);
-        battlefield.battle->markerTime = marker_state::markerAbsent;
+
+        if (moving)
+        {
+            battlefield.battle->markerTime = marker_state::markerAbsent;
+        }
     }
 
     return true;

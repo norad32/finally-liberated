@@ -3,6 +3,7 @@
 #include "fl/battle/command.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/unit.hpp"
@@ -112,8 +113,38 @@ TEST_CASE_METHOD(Orders, "Move_Should_KeepFormation_If_Refused", "[battle][comma
     CHECK_FALSE(session->moveInFormation);
 }
 
+TEST_CASE_METHOD(Orders, "Fire_Should_HitUnit_If_EarlierShotAtTileWasInterrupted", "[battle][command]")
+{
+    type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
+    shooter->position.facing = board::standing(0);
+    battle->cellOrder = true;
+    battle->areaFocus = {.x = 2, .y = 2};
+    REQUIRE(order(Fire{.target = 1}));
+    REQUIRE(battle->phase.is(Phase::RotatingToFire));
+
+    for (int i = 0; (i < 500) && (battle->shotCount == 0); i++)
+    {
+        advanceBattle(*game);
+    }
+
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().target == 1);
+}
+
+TEST_CASE_METHOD(Orders, "Fire_Should_TurnSquadFirst_If_TargetIsBehindIt", "[battle][command]")
+{
+    shooter->flags |= unit_flag::squad;
+    shooter->position.facing = board::standing(0);
+    timing->idleCount.fill(1);
+    CHECK(order(Fire{.bank = 0, .target = 1}));
+    CHECK(battle->phase.is(Phase::RotatingToFire));
+    CHECK(battle->shotCount == 0);
+    CHECK(shooter->uses == 1);
+}
+
 TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndBankOfCommand", "[battle][command]")
 {
+    shooter->position.facing = board::standing(4);
     shooter->flags |= unit_flag::squad;
     type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
     battle->bank = 3;

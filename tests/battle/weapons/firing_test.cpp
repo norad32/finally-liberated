@@ -154,6 +154,46 @@ TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firi
 namespace
 {
 
+// Two models have two shots each. Every shot hits and penetrates.
+struct SquadFire : Firing
+{
+    int hitsBy(uint32_t unitClass)
+    {
+        type.flags = unitClass;
+        type.first.front() = 4;
+        type.second.front() = 120;
+        gun.penetration = 100;
+        foe.flags = unit_type_flag::infantry;
+        shooter->flags |= unit_flag::squad;
+        shooter->memberDelays = {1, 0, 0, 0, 1};
+        target->flags |= unit_flag::squad;
+        target->memberDelays.fill(1);
+        fire();
+        REQUIRE(battle->shotCount == 1);
+        return battle->shots.front().hits;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireOneShotPerModel_If_SquadIsInfantry", "[battle][firing]")
+{
+    CHECK(hitsBy(unit_type_flag::infantry) == 2);
+}
+
+TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireEveryShot_If_SquadRidesBikes", "[battle][firing]")
+{
+    CHECK(hitsBy(0x80U) == 4);
+}
+
+TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireEveryShot_If_SquadIsCavalry", "[battle][firing]")
+{
+    CHECK(hitsBy(0x30U) == 4);
+}
+
+namespace
+{
+
 struct MissileLaunch : Firing
 {
     Projectile & launch(uint32_t kind)

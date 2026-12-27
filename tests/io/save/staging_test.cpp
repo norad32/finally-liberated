@@ -147,6 +147,22 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
     CHECK(std::ranges::equal(restored, original));
 }
 
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_KeepSelection_If_NoBattleIsRunning", "[io][save][staging]")
+{
+    game->session.units.front().movement = 0;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK_FALSE(game->session.battle->noSelection);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ForgetSelection_If_BattleIsRunning", "[io][save][staging]")
+{
+    game->session.units.front().movement = 0;
+    REQUIRE(saveSlot(game.get(), 2, "Battle"));
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.battle->noSelection);
+}
+
 namespace
 {
 

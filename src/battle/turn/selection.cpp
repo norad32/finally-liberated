@@ -8,6 +8,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -54,6 +55,42 @@ void aimSelected(BattleGame & game)
     }
 }
 
+namespace
+{
+
+void selectUnit(BattleGame & game, int index)
+{
+    Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+    battlefield.selected = index;
+    battle.noSelection = false;
+    battle.markerTime = marker_state::markerDue;
+    battle.bank = weapon_bank::selection(battlefield.units.at(index).uses);
+    aimSelected(game);
+    game.events(battle_event::UnitSelected{.unitIndex = index});
+}
+
+} // namespace
+
+void replaceSelected(BattleGame & game)
+{
+    Battlefield & battlefield = game.battlefield;
+    const auto units = battlefield.allUnits();
+    const Unit & lost = battlefield.units.at(battlefield.selected);
+    const auto first =
+        std::ranges::find_if(units, [&lost](const Unit & unit) { return !unit.detached && sameDetachment(unit, lost); });
+
+    if ((battlefield.battle->priorSelection >= 0) || (first == units.end()))
+    {
+        cycleUnit(game, -1);
+        return;
+    }
+
+    const int index = battlefield.unitIndex(*first);
+    const int next = eligibleUnit(battlefield, index, game.sharedTurn != 0);
+    selectUnit(game, next < 0 ? index : next);
+}
+
 void cycleUnit(BattleGame & game, int previous)
 {
     Battlefield & battlefield = game.battlefield;
@@ -75,13 +112,7 @@ void cycleUnit(BattleGame & game, int previous)
         game.events(battle_event::SelectionLeft{});
     }
 
-    Battle & battle = *battlefield.battle;
-    battlefield.selected = next;
-    battle.noSelection = false;
-    battle.markerTime = marker_state::markerDue;
-    battle.bank = weapon_bank::selection(battlefield.units.at(next).uses);
-    aimSelected(game);
-    game.events(battle_event::UnitSelected{.unitIndex = next});
+    selectUnit(game, next);
 }
 
 /* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
