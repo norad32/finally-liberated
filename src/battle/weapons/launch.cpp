@@ -93,12 +93,19 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
         }
 
+        case WeaponEffect::DestroyerRockets:
+            if (!weapon::launchDestroyerRocket(game, attacker, addShot(battlefield, attacker, target, *weapon, cell)))
+            {
+                battle.shotCount--;
+            }
+
+            return;
+
         // These should have effects of their own. Until then, they fire ordinary shots.
         case WeaponEffect::WeirdboyTower:
         case WeaponEffect::BubbleChukka:
         case WeaponEffect::Flame:
         case WeaponEffect::Snapper:
-        case WeaponEffect::DestroyerRockets:
         case WeaponEffect::Shot:
             weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, cell));
             return;

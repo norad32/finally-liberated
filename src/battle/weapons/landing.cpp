@@ -27,6 +27,10 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landAreaShot(game, shot);
             break;
 
+        case WeaponEffect::DestroyerRockets:
+            weapon::landDestroyerRocket(game, shot);
+            break;
+
         case WeaponEffect::LiftaDroppa:
             // Only the last beam has an effect, and dropVictim() has already handled it.
             break;
@@ -36,7 +40,6 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
         case WeaponEffect::BubbleChukka:
         case WeaponEffect::Flame:
         case WeaponEffect::Snapper:
-        case WeaponEffect::DestroyerRockets:
         case WeaponEffect::Shot:
             weapon::landShot(game, shot);
             break;

@@ -10,10 +10,8 @@ using test_support::Skirmish;
 
 TEST_CASE_METHOD(Skirmish, "Launch_Should_FireOrdinaryShot_If_EffectIsMissing", "[battle][weapons]")
 {
-    gun.flags = GENERATE(weapon_flag::effectClass | weapon_flag::weirdboyTower,
-                         weapon_flag::specialClass | 3U,
-                         weapon_flag::specialClass | 5U,
-                         weapon_flag::specialClass | 6U);
+    gun.flags = GENERATE(
+        weapon_flag::effectClass | weapon_flag::weirdboyTower, weapon_flag::specialClass | 3U, weapon_flag::specialClass | 5U);
     weapon::launch(*game, *shooter, target, 0, -1, nullptr);
     REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();

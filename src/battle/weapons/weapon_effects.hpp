@@ -19,6 +19,10 @@ void landAreaShot(BattleGame & game, const Projectile & shot);
 [[nodiscard]] bool launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot);
 void landPulsaRokkit(BattleGame & game, const Projectile & shot);
 
+// Returns false if the rocket is a dud.
+[[nodiscard]] bool launchDestroyerRocket(BattleGame & game, const Unit & unit, Projectile & shot);
+void landDestroyerRocket(BattleGame & game, const Projectile & shot);
+
 void launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot);
 // Returns true if the missile flies on to another tile.
 [[nodiscard]] bool landBarrage(BattleGame & game, Projectile & shot);

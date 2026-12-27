@@ -2,6 +2,7 @@ if(FL_BUILD_GAME)
     target_sources(game_tests PRIVATE
         area_shot_test.cpp
         barrage_missile_test.cpp
+        destroyer_rockets_test.cpp
         firing_test.cpp
         launch_test.cpp
         lifta_droppa_test.cpp
