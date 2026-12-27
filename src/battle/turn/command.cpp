@@ -1,6 +1,7 @@
 #include "fl/battle/command.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/movement/altitude.hpp"
+#include "battle/movement/motion.hpp"
 #include "battle/movement/orders.hpp"
 #include "battle/turn/air_support.hpp"
 #include "battle/units/undo.hpp"
@@ -12,6 +13,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/selection.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -68,14 +70,21 @@ Result carryOut(BattleGame & game, const battle_command::Move & move)
     return {};
 }
 
+Result fired(BattleGame & game, int priorHeading, bool accepted)
+{
+    turnSquadToFire(game, priorHeading);
+    return require(accepted, Rejection::Refused);
+}
+
 Result carryOut(BattleGame & game, const battle_command::Fire & fire)
 {
     Unit & unit = select(game.battlefield, fire.unitIndex);
+    const int heading = board::heading(unitFrame(unit));
     game.battlefield.battle->bank = fire.bank;
 
     if (fire.target == battle_command::Fire::chooseTarget)
     {
-        return require(fireSelected(game, "battle_dispatch:2"), Rejection::Refused);
+        return fired(game, heading, fireSelected(game, "battle_dispatch:2"));
     }
 
     if (fire.target >= game.battlefield.count)
@@ -84,14 +93,14 @@ Result carryOut(BattleGame & game, const battle_command::Fire & fire)
     }
 
     unit.target = fire.target;
-    return require(fireSelected(game, "battle_input:1"), Rejection::Refused);
+    return fired(game, heading, fireSelected(game, "battle_input:1"));
 }
 
 Result carryOut(BattleGame & game, const battle_command::FireAtTile & fire)
 {
-    select(game.battlefield, fire.unitIndex);
+    const int heading = board::heading(unitFrame(select(game.battlefield, fire.unitIndex)));
     game.battlefield.battle->bank = fire.bank;
-    return require(fireCell(game, fire.tile), Rejection::Refused);
+    return fired(game, heading, fireCell(game, fire.tile));
 }
 
 Result carryOut(BattleGame & game, const battle_command::Charge & charge)

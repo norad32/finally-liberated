@@ -112,8 +112,20 @@ TEST_CASE_METHOD(Orders, "Move_Should_KeepFormation_If_Refused", "[battle][comma
     CHECK_FALSE(session->moveInFormation);
 }
 
+TEST_CASE_METHOD(Orders, "Fire_Should_TurnSquadFirst_If_TargetIsBehindIt", "[battle][command]")
+{
+    shooter->flags |= unit_flag::squad;
+    shooter->position.facing = board::standing(0);
+    timing->idleCount.fill(1);
+    CHECK(order(Fire{.bank = 0, .target = 1}));
+    CHECK(battle->phase.is(Phase::RotatingToFire));
+    CHECK(battle->shotCount == 0);
+    CHECK(shooter->uses == 1);
+}
+
 TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndBankOfCommand", "[battle][command]")
 {
+    shooter->position.facing = board::standing(4);
     shooter->flags |= unit_flag::squad;
     type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
     battle->bank = 3;

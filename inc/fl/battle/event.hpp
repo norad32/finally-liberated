@@ -88,6 +88,13 @@ struct PartDestroyed
     bool operator==(const PartDestroyed &) const = default;
 };
 
+struct BikeDestroyed
+{
+    int x{};
+    int y{};
+    bool operator==(const BikeDestroyed &) const = default;
+};
+
 struct VehicleWrecked
 {
     int unitIndex{};
@@ -397,6 +404,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ForceFieldLost,
                            battle_event::HullDamaged,
                            battle_event::PartDestroyed,
+                           battle_event::BikeDestroyed,
                            battle_event::VehicleWrecked,
                            battle_event::WreckIgnited,
                            battle_event::VehicleSwallowed,

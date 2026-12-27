@@ -134,6 +134,7 @@ bool restoreSlot(Game & game, Asset file)
         return false;
     }
 
+    const bool duringBattle = game.session.battle != nullptr;
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
     next->session.regionFile = std::move(file);
@@ -144,6 +145,12 @@ bool restoreSlot(Game & game, Asset file)
     if (game.session.battle && (game.session.battle->priorSelection >= 0))
     {
         game.session.battle->sortie = &game.session.units.at(game.session.selected);
+    }
+
+    // As in the original, loading during a battle forgets the selected unit.
+    if (duringBattle && game.session.battle && (game.session.battle->priorSelection < 0))
+    {
+        game.session.battle->noSelection = true;
     }
 
     if (game.session.strategicMap)

@@ -53,7 +53,7 @@ constexpr int objectiveDepth = 32;
 constexpr unsigned sideMask = 0xf0U;
 constexpr unsigned sideShift = 4U;
 constexpr unsigned hidden = 0x200U;
-constexpr int markerDelayMs = 300;
+constexpr int markerFrameMs = 150;
 constexpr int lastDriveFrame = 7;
 constexpr unsigned closeCombatBit = 0x100U;
 constexpr int mapCells = 70;
@@ -1034,7 +1034,7 @@ void drawFallen(Game * game)
         return;
     }
 
-    for (const auto & burst : session->battleView->effects.vortexBursts)
+    for (const auto & burst : session->battleView->effects.looseBursts)
     {
         drawBurst(
             game, burst.animation, burst.x - (board::tilePixels * session->left), burst.y - (board::tilePixels * session->top));
@@ -1267,13 +1267,13 @@ void drawSquadMarker(Game * game,
                      Position position,
                      bool marked)
 {
-    if (marked && (battle != nullptr) && (unit->altitude == 0) && (battle->markerTime >= sprite_art::markerDelayMs))
+    if (marked && (battle != nullptr) && (unit->altitude == 0))
     {
         squadMarker = unit;
     }
     else if (marked && (unit->altitude == 0))
     {
-        const int frame = session->battle ? session->battle->markerTime / 150 : 2;
+        const int frame = session->battle ? session->battle->markerTime / sprite_art::markerFrameMs : 2;
         marker(game, position, unit, frame < 2 ? frame : 2, unit->altitude);
     }
 }
@@ -1414,7 +1414,7 @@ void drawUnitMarker(Game * game, const Battle * battle, const Unit * unit, Posit
 {
     if (marked)
     {
-        const int frame = (battle != nullptr) ? battle->markerTime / 150 : 2;
+        const int frame = (battle != nullptr) ? battle->markerTime / sprite_art::markerFrameMs : 2;
         marker(game, position, unit, frame < 2 ? frame : 2, level);
     }
 }
@@ -1864,7 +1864,7 @@ void drawMobile(Game * game)
        than the live units and aircraft shadow; let their runs win ties before the marker. */
     if (squadMarker != nullptr)
     {
-        marker(game, squadMarker->position, squadMarker, 2, 0);
+        marker(game, squadMarker->position, squadMarker, std::min(battle->markerTime / sprite_art::markerFrameMs, 2), 0);
     }
 
     drawFallen(game);

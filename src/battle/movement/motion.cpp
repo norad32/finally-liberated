@@ -1,4 +1,5 @@
 #include "battle/movement/motion.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/geometry.hpp"
@@ -6,8 +7,10 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
@@ -220,6 +223,59 @@ void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bo
     unit.secondHalf = static_cast<int16_t>(second);
     unit.squadPose = static_cast<int16_t>(pose);
     unit.squadFlags = restingSquad;
+}
+
+void turnSquadToFire(BattleGame & game, int priorHeading)
+{
+    Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+    Unit & unit = battlefield.units.at(battlefield.selected);
+
+    if (!unit.isSquad() || unit.dugIn)
+    {
+        return;
+    }
+
+    if (!battle.phase.is(Phase::RotatingToFire))
+    {
+        // The leader fires from where it is. The others still go to their places.
+        if (unit.route.inPlace && unit.route.active)
+        {
+            Member & leader = unit.members.at(board::leader);
+            leader.goalX = leader.endX = leader.x;
+            leader.goalY = leader.endY = leader.y;
+            leader.walking = false;
+            unit.route.active = false;
+            unit.arrived = true;
+            unit.route.finishing = battle.finishingStep = unit.areFollowersWalking();
+        }
+
+        return;
+    }
+
+    const int facing = unit.position.facing;
+
+    if (!unit.arrived && !unit.isWalking())
+    {
+        unit.position.facing = board::standing(priorHeading);
+        captureSquadPositions(battlefield, unit);
+        unit.position.facing = facing;
+    }
+
+    /* The models go straight to their places for the final facing. Only the leader's pose shows the
+       first step of the turn. */
+    const int heading = unit.route.heading;
+    unit.route = Route{
+        .heading = heading,
+        .goal = unit.position,
+        .next = unit.position,
+        .active = true,
+        .inPlace = true,
+    };
+    startWalk(battlefield, unit, CosmeticRandom{game.rng}, true, 0);
+    unit.route.rotating = true; // Only now: the places depend on it.
+    unit.squadPose = static_cast<int16_t>(board::standing(heading));
+    unit.position.facing = facing;
 }
 
 namespace

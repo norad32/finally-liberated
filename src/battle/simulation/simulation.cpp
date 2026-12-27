@@ -1,6 +1,7 @@
 #include "fl/battle/simulation.hpp"
 #include "battle/ai/ai.hpp"
 #include "battle/combat/close_combat.hpp"
+#include "battle/movement/motion.hpp"
 #include "battle/movement/route_progress.hpp"
 #include "battle/movement/withdraw.hpp"
 #include "battle/weapons/firing.hpp"
@@ -8,12 +9,14 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/selection.hpp"
 #include "fl/battle/state.hpp"
@@ -44,6 +47,7 @@ PhaseResult dispatchPhase(BattleGame & game)
 
     if (battle->phase.rotatingWith(battle->bank))
     {
+        const int heading = board::heading(unitFrame(game.battlefield.units.at(game.battlefield.selected)));
         battle->phase.rest();
 
         if (battle->cellOrder)
@@ -54,6 +58,8 @@ PhaseResult dispatchPhase(BattleGame & game)
         {
             fireSelected(game, "battle_dispatch:1");
         }
+
+        turnSquadToFire(game, heading);
 
         return PhaseResult::Continue;
     }
@@ -77,6 +83,13 @@ PhaseResult dispatchPhase(BattleGame & game)
         pollRoutes(game);
 
         return PhaseResult::Continue;
+    }
+
+    // A shot that lands late can interrupt the withdrawal before the next player's turn.
+    if (battle->phase.idle() && (game.battlefield.turn != game.battlefield.viewer) &&
+        isHuman(game.battlefield, game.battlefield.turn) && (game.battlefield.review == 0))
+    {
+        battle->phase.handOver();
     }
 
     if (battle->phase.is(Phase::Handover))
@@ -148,9 +161,8 @@ void releaseContact(BattleGame & game)
         }
         else if ((complete || reacting) && !battle->noSelection && battlefield.units.at(battlefield.selected).detached)
         {
-            /* Sequential play restarts at the first eligible local unit. */
             battle->noSelection = true;
-            cycleUnit(game, -1);
+            replaceSelected(game);
 
             if (battle->noSelection)
             {
@@ -206,7 +218,9 @@ void advanceUnits(BattleGame & game, int ms)
     Battlefield & battlefield = game.battlefield;
     const Battle & battle = *battlefield.battle;
 
-    if ((battle.phase.is(Phase::Moving) || battle.phase.is(Phase::Withdrawing) || battle.finishingStep) && (ms > 0))
+    if ((battle.phase.is(Phase::Moving) || battle.phase.is(Phase::Withdrawing) || battle.phase.is(Phase::RotatingToFire) ||
+         battle.finishingStep) &&
+        (ms > 0))
     {
         advanceRoutes(game, ms);
     }

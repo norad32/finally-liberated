@@ -69,7 +69,8 @@ bool tickIndependent(Battlefield & battlefield, Unit & unit, int elapsed)
     {
         battlefield.battle->finishingStep = true;
     }
-    else if (!battlefield.battle->phase.is(Phase::Moving) && !battlefield.battle->phase.is(Phase::Withdrawing))
+    else if (!battlefield.battle->phase.is(Phase::Moving) && !battlefield.battle->phase.is(Phase::Withdrawing) &&
+             !battlefield.battle->phase.is(Phase::RotatingToFire))
     {
         return true;
     }
@@ -125,7 +126,7 @@ void advanceSquadRotation(BattleGame & game, Unit & unit, int elapsed)
     if (walkTick(unit, game.battlefield.viewOf(unit), elapsed))
     {
         unit.arrived = true;
-        unit.route.active = false;
+        unit.route.active = unit.route.rotating = false;
     }
 
     game.events(battle_event::SquadRotated{.dx = leader.x - x, .dy = leader.y - y});
@@ -174,6 +175,8 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         if ((!route.charging || !unit.isSquad()) && snapFire(game, unit))
         {
             routes::stop(game, unit);
+            // The other models still go to their places.
+            route.finishing = game.battlefield.battle->finishingStep = unit.areFollowersWalking();
         }
         else if ((route.count == 0) && !sameTile(unit.position, route.goal))
         {

@@ -175,10 +175,19 @@ void show(Game & game, const battle_event::WreckIgnited & event)
         {.fallenIndex = event.fallenIndex, .animation = {.cycles = smokeCycles}});
 }
 
+void show(Game & game, const battle_event::BikeDestroyed & event)
+{
+    game.session.battleView->effects.looseBursts.push_back(LooseBurst{
+        .x = event.x,
+        .y = event.y,
+        .animation = {.cycles = smokeCycles},
+    });
+}
+
 void show(Game & game, const battle_event::VehicleSwallowed & event)
 {
     const Position position = game.session.units.at(event.unitIndex).position;
-    game.session.battleView->effects.vortexBursts.push_back(VortexBurst{
+    game.session.battleView->effects.looseBursts.push_back(LooseBurst{
         .x = position.x * board::tilePixels,
         .y = screenY(game.session.map, position),
         .animation = {.cycles = smokeCycles},
@@ -265,7 +274,7 @@ void advanceFires(BattleView & view, int elapsed)
     };
 
     std::erase_if(view.effects.wreckFires, burnsOut);
-    std::erase_if(view.effects.vortexBursts, burnsOut);
+    std::erase_if(view.effects.looseBursts, burnsOut);
 }
 
 void advanceDust(BattleView & view, int elapsed)

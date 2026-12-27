@@ -65,7 +65,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     {
         shots *= weapon->multiplier;
 
-        if (attacker.isSquad())
+        if (attacker.unitType->isInfantry())
         {
             shots = std::min(shots, combat::survivors(attacker));
         }
@@ -122,7 +122,7 @@ void resolveImpact(BattleGame & game, const Projectile & shot, Unit & target)
     else
     {
         combat::impactLoss(game, target, "resolve_projectile:1");
-        const int members = target.isSquad() ? shot.hits : 1;
+        const int members = target.unitType->isInfantry() ? shot.hits : 1;
 
         for (int i = 1; i < members; i++)
         {

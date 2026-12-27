@@ -13,7 +13,7 @@ struct VehicleBurst
     int cycles{};
 };
 
-struct VortexBurst
+struct LooseBurst
 {
     int x{};
     int y{};
@@ -85,13 +85,13 @@ struct BattleEffects
     std::vector<Smoke> smoke;
     std::vector<Blast> explosions;
     std::vector<WreckFire> wreckFires;
-    std::vector<VortexBurst> vortexBursts;
+    std::vector<LooseBurst> looseBursts;
     std::vector<DoomedVehicle> doomed; // Their parts explode at the end of the tick.
 
     [[nodiscard]] bool active() const
     {
         return !shields.empty() || !hullSmoke.empty() || !dust.empty() || !smoke.empty() || !explosions.empty() ||
-               !wreckFires.empty() || !vortexBursts.empty();
+               !wreckFires.empty() || !looseBursts.empty();
     }
 };
 

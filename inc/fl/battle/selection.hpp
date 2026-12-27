@@ -10,6 +10,10 @@ void aimSelected(BattleGame & game);
 
 void cycleUnit(BattleGame & game, int previous);
 
+/* After a loss, goes on with the detachment. The search starts behind its first unit, which is only
+   chosen if no other unit can act. */
+void replaceSelected(BattleGame & game);
+
 namespace air_support
 {
 

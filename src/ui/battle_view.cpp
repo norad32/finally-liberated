@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace battle_layout
 {
@@ -283,6 +284,13 @@ void idleHover(Game * game)
             drawSprites(game);
             break;
         }
+    }
+
+    // After loading, wait until the units are drawn. Only then can the pointer find them.
+    if (std::exchange(view.skipHover, false))
+    {
+        view.await_hover = true;
+        return;
     }
 
     battleInput(game,

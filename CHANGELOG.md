@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Quick Battle setup says when a human player is missing. ([#92](https://github.com/norad32/finally-liberated/issues/92))
+- Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
 
 ### Fixed
 
@@ -62,6 +63,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Units no longer stop behind another one that is still moving. They wait for it, or go around it if it stays. ([#37](https://github.com/norad32/finally-liberated/issues/37))
 - Vehicles that move in formation set off together. Each one used to wait until the one before it had arrived. ([#37](https://github.com/norad32/finally-liberated/issues/37))
 - The compass follows the selected unit while it moves, not only at the end. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- Bike and cavalry squads fire all their shots, and one volley removes only one of their models. ([#40](https://github.com/norad32/finally-liberated/issues/40))
+- Squads turn towards their target before they fire. ([#127](https://github.com/norad32/finally-liberated/issues/127))
+- If the selected unit is destroyed, the game goes on with the right unit of its detachment. ([#128](https://github.com/norad32/finally-liberated/issues/128))
+- Destroyed bikes explode and smoke, and the panel shows how many models a bike squad really has. ([#129](https://github.com/norad32/finally-liberated/issues/129))
+- The arrows around the selected unit stay after return fire. ([#130](https://github.com/norad32/finally-liberated/issues/130))
+- Clicking a unit moves the map so that its target is visible too. ([#140](https://github.com/norad32/finally-liberated/issues/140))
+- After loading, the pointer and the hint line fit the unit below the pointer at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))
+- Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))
 
 ## [0.1.0] - 2026-12-25
 

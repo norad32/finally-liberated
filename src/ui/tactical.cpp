@@ -792,6 +792,12 @@ void hint(Game * game)
         session->pointer = tactical_layout::boardingPointer;
         message(text, tactical_layout::boardingHint, game->notice.data(), sizeof game->notice);
     }
+    else if (session->restored && !session->painted && (x < session->map.viewWidth()) && (y < viewport::height))
+    {
+        // The units aren't drawn yet, so look again with the next tick.
+        session->battleView->await_hover = session->battleView->skipHover = true;
+        return;
+    }
     else if ((x < session->map.viewWidth()) && (y < viewport::height) && battleCell(session, x, y, &col, &row))
     {
         if (hintCell(game, session, unit, col, row, text))
@@ -1526,7 +1532,7 @@ void drawDefenseStatus(bool dismissed,
             count += static_cast<int>(unit->isAlive(i));
         }
 
-        text::write(text, "%d/5 team members", count);
+        text::write(text, "%d/%d team members", count, squadSize(*unit->unitType));
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
@@ -2443,6 +2449,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         std::ignore = submit(*game, battle_command::Select{.unitIndex = unitIndex});
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
         selectionSound(game, &session->units.at(unitIndex), true);
+        battle_view::follow(game, &session->units.at(unitIndex), battle_view::Framing::IncludeTarget);
         refreshSelection(session);
     }
 }
