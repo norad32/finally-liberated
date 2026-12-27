@@ -15,6 +15,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
@@ -59,6 +60,47 @@ void startPose(Unit & unit)
     unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
     unit.recoilTime = 2 * (times.total() + (times.count * unit.memberDelays.at(board::leader)));
     unit.recoilPending = true;
+}
+
+const Weapon * closeCombatWeapon(const Unit & unit)
+{
+    const UnitType & type = *unit.unitType;
+
+    if ((type.flags & unit_type_flag::strikesWithSecondWeapon) != 0U)
+    {
+        return unitWeapon(unit, 1);
+    }
+
+    return unitWeapon(unit, type.mount.at(1) != 0 ? type.mount.at(1) : type.split);
+}
+
+// The animation runs twice. Reports each mark that is reached within the elapsed time.
+void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
+{
+    const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
+    const int delay = unit.memberDelays.at(board::leader);
+    const int cycle = times.total() + (times.count * delay);
+    const int before = (2 * cycle) - remaining;
+
+    for (int run = 0; run < 2; run++)
+    {
+        int time = run * cycle;
+
+        for (int frame = 0; frame <= times.count; frame++)
+        {
+            const bool reached = (time <= before + elapsed) && ((time > before) || ((time == 0) && (before == 0)));
+
+            if (reached && ((times.marks & binary::bit(frame)) != 0U))
+            {
+                game.events(battle_event::CloseCombatStrike{
+                    .unitIndex = game.battlefield.unitIndex(unit),
+                    .weapon = closeCombatWeapon(unit),
+                });
+            }
+
+            time += frame < times.count ? times.ms.at(frame) + delay : 0;
+        }
+    }
 }
 
 } // namespace
@@ -206,6 +248,7 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
             continue;
         }
 
+        strikeAtMarks(game, unit, battle->poseTime.at(i), elapsed);
         battle->poseTime.at(i) -= elapsed;
 
         if (battle->poseTime.at(i) > 0)

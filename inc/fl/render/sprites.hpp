@@ -67,6 +67,8 @@ struct Pose
     std::array<Sprite, game_limits::poseLayers> layers;
     int count;
     int duration;
+    bool markBefore; // A mark in the animation, for example for a sound.
+    bool markAfter;
 };
 
 struct UnitPreview

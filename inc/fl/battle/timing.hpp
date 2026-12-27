@@ -19,6 +19,7 @@ struct FrameTimes
 {
     std::array<int, Frames> ms{};
     int count{};
+    unsigned marks{}; // Bit n is set if there is a mark after n frames.
 
     [[nodiscard]] int total() const
     {
@@ -65,7 +66,7 @@ struct UnitTiming
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
     std::array<Directions, 2> dugInRecoil{};
-    std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units.
+    std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units. Weapons sound at the marks.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
     std::array<Motion, 3> drive{};                                                    // Level, uphill and downhill

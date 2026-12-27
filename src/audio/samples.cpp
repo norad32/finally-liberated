@@ -551,6 +551,21 @@ void weaponSound(Game * game, const Weapon * weapon, bool preview)
     }
 }
 
+void closeCombatSound(Game * game, const Weapon * weapon)
+{
+    // Two weapons sound different at close range.
+    constexpr std::array<int, 2> bladedWeapons{1'012, 1'054};
+    constexpr int bladeSample = 2'007;
+
+    if ((weapon == nullptr) || (weapon->sound == 0) || (game->options.effects == 0))
+    {
+        return;
+    }
+
+    const bool bladed = std::ranges::contains(bladedWeapons, weapon->key);
+    requestSample(*game, "weapon_sound:3", bladed ? bladeSample : weapon->sound, game->options.effects);
+}
+
 void selectionSound(Game * game, const Unit * unit, bool audition)
 {
     const size_t soundGroup = unit->unitType->voice;

@@ -36,6 +36,7 @@ inline constexpr uint32_t strikeCraft = 0x4000U;
 inline constexpr uint32_t armoured = 0x8000U;
 inline constexpr uint32_t closeCombatTrait = 0x10000U;
 inline constexpr uint32_t moraleTrait = 0x20000U;
+inline constexpr uint32_t strikesWithSecondWeapon = 0x40000U; // In Close Combat.
 inline constexpr uint32_t noWreck = 0x80000U;
 inline constexpr uint32_t moraleSupport = 0x20000000U;
 inline constexpr uint32_t lowCost = 0x40000000U;

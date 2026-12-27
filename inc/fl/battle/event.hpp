@@ -33,6 +33,13 @@ struct ShotFired
     bool operator==(const ShotFired &) const = default;
 };
 
+struct CloseCombatStrike
+{
+    int unitIndex{};
+    const Weapon * weapon{};
+    bool operator==(const CloseCombatStrike &) const = default;
+};
+
 struct ShieldHit
 {
     int unitIndex{};
@@ -395,6 +402,7 @@ struct RouteTraced
 using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MotionStopped,
                            battle_event::ShotFired,
+                           battle_event::CloseCombatStrike,
                            battle_event::ShieldHit,
                            battle_event::ArmourHit,
                            battle_event::BlastLanded,

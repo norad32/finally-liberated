@@ -168,7 +168,7 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
         const int damaged = byte(&first);
         const int z = static_cast<int16_t>(word(&first));
 
-        /* Negative durations signal callbacks, not CELs. */
+        // A negative duration is a mark, not a frame.
         if (static_cast<int16_t>(duration) < 0)
         {
             if (variant.page != 0)
@@ -176,6 +176,7 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
                 return false;
             }
 
+            (pose->count == 0 ? pose->markBefore : pose->markAfter) = true;
             continue;
         }
 

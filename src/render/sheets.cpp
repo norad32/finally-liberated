@@ -749,8 +749,11 @@ FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
 
     while (std::cmp_less(times.count, Frames) && (poses.at(times.count).count != 0))
     {
-        times.ms.at(times.count) = poses.at(times.count).duration;
+        const Pose & pose = poses.at(times.count);
+        times.ms.at(times.count) = pose.duration;
+        times.marks |= pose.markBefore ? binary::bit(times.count) : 0U;
         times.count++;
+        times.marks |= pose.markAfter ? binary::bit(times.count) : 0U;
     }
 
     return times;
