@@ -141,6 +141,7 @@ struct Queue : Orders
     {
         ahead->route.goal = {.x = 10, .y = y};
         ahead->route.resume = true;
+        session->moveInFormation = true;
     }
 };
 
@@ -165,6 +166,15 @@ TEST_CASE_METHOD(Queue, "BeginStep_Should_MoveOn_If_WayIsClearAgain", "[battle][
     CHECK_FALSE(isWaiting(*shooter));
     CHECK(shooter->route.active);
     CHECK(shooter->route.next.y == 9);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_GoAround_If_NothingMovesUnitAheadOn", "[battle][orders]")
+{
+    drive(6);
+    session->moveInFormation = false;
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.runs.front().direction != 0);
 }
 
 TEST_CASE_METHOD(Queue, "BeginStep_Should_GoAround_If_UnitAheadStandsStill", "[battle][orders]")

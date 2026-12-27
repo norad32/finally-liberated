@@ -16,6 +16,9 @@ void stop(const BattleGame & game, Unit & unit);
 [[nodiscard]] int stepBank(const Map & map, Position from, Position position, bool second);
 void driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second);
 bool reachedContact(BattleGame & game, Unit & unit);
+// Whether the current order moves this unit. Another squad can still be finishing an earlier withdrawal.
+[[nodiscard]] bool isPolled(const Battlefield & battlefield, const Unit & unit);
+
 bool beginStep(BattleGame & game, Unit & unit);
 bool driveTick(Unit & unit, int elapsed);
 void midpoint(Battlefield & battlefield, Unit & unit);

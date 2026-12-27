@@ -270,10 +270,12 @@ void snapHeading(Unit & unit, int direction)
     }
 }
 
-bool isUnderWay(const Unit & unit)
+// An interrupted move can leave a unit with a goal, although nothing moves it on.
+bool isUnderWay(const Battlefield & battlefield, const Unit & unit)
 {
     const Route & route = unit.route;
-    return (route.active || route.rotating || route.resume) && ((unit.flags & unit_flag::waiting) == 0U) &&
+    const bool movesOn = routes::isPolled(battlefield, unit) || route.independent || route.finishing;
+    return movesOn && (route.active || route.rotating || route.resume) && ((unit.flags & unit_flag::waiting) == 0U) &&
            !sameTile(unit.position, route.goal);
 }
 
@@ -376,7 +378,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
 
     if (const Unit * blocker = unitInTheWay(game.battlefield, unit, d); blocker != nullptr)
     {
-        if (!animate || !isUnderWay(*blocker))
+        if (!animate || !isUnderWay(game.battlefield, *blocker))
         {
             return StepStart::Blocked;
         }
@@ -417,6 +419,12 @@ StepStart tryStep(BattleGame & game, Unit & unit)
 }
 
 } // namespace
+
+bool routes::isPolled(const Battlefield & battlefield, const Unit & unit)
+{
+    const Unit & selected = battlefield.units.at(battlefield.selected);
+    return (&unit == &selected) || (battlefield.moveInFormation && sameDetachment(unit, selected));
+}
 
 bool routes::beginStep(BattleGame & game, Unit & unit)
 {
