@@ -89,3 +89,9 @@ TEST_CASE("Adjacent_Should_ReturnToStart_If_SteppingBack", "[battle][grid]")
     CHECK(tile.x == column);
     CHECK(tile.y == 5);
 }
+
+TEST_CASE("SameTile_Should_IgnoreFacing", "[battle][grid]")
+{
+    CHECK(sameTile({.x = 3, .y = 4, .facing = 1}, {.x = 3, .y = 4, .facing = 6}));
+    CHECK_FALSE(sameTile({.x = 3, .y = 4}, {.x = 4, .y = 3}));
+}

@@ -18,7 +18,7 @@ void scatterSquadMembers(MatchState & session, const Unit & unit, CosmeticRandom
     memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
     memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
 
-    if ((unit.flags & unit_flag::squad) == 0U)
+    if (!unit.isSquad())
     {
         return;
     }

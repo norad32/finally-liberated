@@ -127,7 +127,7 @@ bool foundCover(MatchState * session, Unit * unit, int idx, int nx, int ny, int 
     const Map * map = &session->map;
     const int value = session->search.influence.at(idx);
 
-    if (binary::masked(value, board::visibleTile) != 0)
+    if (binary::masked(value, board::inLineOfSight) != 0)
     {
         const bool covered = coverValue(&map->cells.at(idx)) != 0;
 
@@ -297,14 +297,12 @@ int routeCost(MatchState * session, Unit * unit, int x, int y, bool closeCombat)
     {
         /* As at the origin, preserve only the goal's occupant bits. Extended defenders get their
            footprint stamped again. */
-        for (int i = 0; i < session->count; i++)
+        for (Unit & goal : session->allUnits())
         {
-            Unit * goal = &session->units.at(i);
-
-            if ((goal->position.x == x) && (goal->position.y == y) && ((goal->flags & unit_flag::inactive) == 0U))
+            if ((goal.position.x == x) && (goal.position.y == y) && goal.isActive())
             {
-                goal->stripped = true;
-                approached = goal;
+                goal.stripped = true;
+                approached = &goal;
             }
         }
     }
@@ -366,12 +364,9 @@ bool updateRange(MatchState * session)
     {
         // The movement search projects detachment mates even with the
         // overlay off. Restoring a displaced mate re-marks its current cell.
-        for (int i = 0; i < session->count; i++)
+        for (Unit & mate : session->allUnits())
         {
-            Unit & mate = session->units.at(i);
-
-            if ((unit != &mate) && routes::sameDetachment(unit, &mate) &&
-                ((mate.position.x != mate.route.goal.x) || (mate.position.y != mate.route.goal.y)))
+            if ((unit != &mate) && sameDetachment(*unit, mate) && !sameTile(mate.position, mate.route.goal))
             {
                 mate.reserved = false;
                 mate.stripped = false;
@@ -406,7 +401,7 @@ bool routes::backtrack(MatchState * session, Unit * unit, Position * goal)
     {
         *goal = board::adjacent(*goal, board::opposite(dir));
 
-        if ((goal->x == position.x) && (goal->y == position.y))
+        if (sameTile(*goal, position))
         {
             break;
         }

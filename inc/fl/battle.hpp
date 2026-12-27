@@ -61,7 +61,7 @@ inline constexpr int elevationStep = 16;
     return bank == 2 ? halfStep : 0;
 }
 inline constexpr unsigned heightMask = 0xf0U;
-inline constexpr unsigned visibleTile = 128U; // In a map filled by a sight or influence scan.
+inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or influence scan.
 
 [[nodiscard]] constexpr int opposite(int heading) noexcept
 {
@@ -80,16 +80,12 @@ inline constexpr unsigned visibleTile = 128U; // In a map filled by a sight or i
    first child and the leader. */
 inline int squadSize(const UnitType * unitType)
 {
-    constexpr unsigned mountedPair = 8;
-    constexpr unsigned kindMask = 15U;
-    const unsigned kind = (unitType->flags >> 4U) & kindMask;
-
-    if (kind == 1)
+    if (unitType->isInfantry())
     {
         return board::squadMembers;
     }
 
-    return ((kind == 3) || (kind == mountedPair)) ? 2 : 1;
+    return unitType->isSquad() ? 2 : 1;
 }
 
 struct TileSet
@@ -347,11 +343,12 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
 // Both return unscaled map pixels. Only ground placement checks the terrain set kind on slopes.
 [[nodiscard]] int groundY(const Map * map, Position position);
 [[nodiscard]] int screenY(const Map * map, Position position);
-bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
+bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
+[[nodiscard]] bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to);
 
-void scanVisibility(MatchState * session, Unit * movingUnit);
+void updateLinesOfSight(MatchState * session, Unit * movingUnit);
 
-// The height in elevation levels from which a unit sees and is seen.
+// The height in elevation levels that counts for lines of sight.
 int sightHeight(const Unit & unit);
 void drawTerrain(Surface * s, const Map * map, int left, int top, int zoom, bool grid, File font);
 bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int * x, int * y);

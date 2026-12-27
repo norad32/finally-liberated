@@ -32,8 +32,6 @@
 namespace deploy_rules
 {
 
-constexpr int firstVehicleKind = 4;
-constexpr int lastVehicleKind = 7;
 constexpr int centerWeight = 21;
 constexpr int minimumWeight = 12;
 constexpr unsigned initialOrders = unit_flag::moveOrFire | unit_flag::fireAndMove;
@@ -130,14 +128,14 @@ int spacingScore(const MatchState & session, const Unit & unit, Position positio
     int nearby = 0;
 
     // Direct neighbours use up the same three places, so the order matters.
-    for (const Unit & other : std::span{session.units}.first(session.count) | std::views::reverse)
+    for (const Unit & other : session.allUnits() | std::views::reverse)
     {
         if ((&other == &unit) || (other.side != unit.side) || (other.position.y < 0) || ((other.flags & ignored) != 0U))
         {
             continue;
         }
 
-        const int distance = staggeredDistance(position.x, position.y, other.position.x, other.position.y);
+        const int distance = staggeredDistance(position, other.position);
 
         if (distance > neighborRadius)
         {
@@ -159,60 +157,74 @@ int spacingScore(const MatchState & session, const Unit & unit, Position positio
     return score;
 }
 
-namespace
+int terrainScore(const Cell & cell)
 {
+    const int terrain = board::terrainKind(cell.terrain);
+    const bool useful = (terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain);
+    return useful ? placement_rules::terrainBonus : 0;
+}
 
-void scoreTerrain(const Unit * sample, const MatchState * session, int x, int y, int side, int & value)
+int objectiveScore(const MatchState & session, int side, Position position, OwnObjectives own)
 {
-    value = value < 0 ? 0 : value * placement_rules::inwardWeight;
-    const int terrain = board::terrainKind(mapCell(&session->map, x, y)->terrain);
+    const Region & region = *battleRegion(&session);
+    int score = 0;
 
-    if ((terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain))
+    for (size_t i = 0; i < region.objective_count; i++)
     {
-        value += placement_rules::terrainBonus;
-    }
-
-    value += spacingScore(*session, *sample, {.x = x, .y = y}, 0);
-    const Region * region = battleRegion(session);
-
-    for (uint32_t i = 0; i < region->objective_count; i++)
-    {
+        const auto & objective = region.objectives.at(i);
         const int distance = staggeredDistance(
-            x, y, static_cast<int32_t>(region->objectives.at(i).front()), static_cast<int32_t>(region->objectives.at(i).at(1)));
-
-        if (((session->flags & match_flag::quickBattle) == 0) ||
-            (session->objective_owner.at(i) != session->armies.at(side).faction - faction_id::imperial))
-        {
-            if (distance <= placement_rules::outerRadius)
-            {
-                value += placement_rules::positionWeight;
-            }
-
-            if (distance <= placement_rules::middleRadius)
-            {
-                value += placement_rules::positionWeight;
-            }
-        }
+            position.x, position.y, static_cast<int32_t>(objective.front()), static_cast<int32_t>(objective.at(1)));
+        const bool held = session.objective_owner.at(i) == session.armies.at(side).faction - faction_id::imperial;
 
         if (distance <= placement_rules::objectiveRadius)
         {
-            value += placement_rules::positionWeight;
+            score += placement_rules::positionWeight;
+        }
+
+        if (held && (own == OwnObjectives::CountLess))
+        {
+            continue;
+        }
+
+        if (distance <= placement_rules::middleRadius)
+        {
+            score += placement_rules::positionWeight;
+        }
+
+        if (distance <= placement_rules::outerRadius)
+        {
+            score += placement_rules::positionWeight;
         }
     }
+
+    return score;
 }
+
+namespace
+{
 
 /* Rank from the selected edge. The first Quick Battle detachment can create a friendly
    objective before the next type is scored. */
-int score(const MatchState * session, const Unit * sample, int x, int y, int radius, int minimum, std::span<uint8_t> seen)
+int score(const MatchState * session,
+          const Unit * sample,
+          int x,
+          int y,
+          int radius,
+          int minimum,
+          std::span<uint8_t> linesOfSight)
 {
     const int side = sample->side;
     int value = deploy_rules::centerWeight -
                 abs(((binary::masked(session->zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
-    scoreTerrain(sample, session, x, y, side, value);
+    const Position position{.x = x, .y = y};
+    const bool quick = (session->flags & match_flag::quickBattle) != 0;
+    value = (value < 0 ? 0 : value * placement_rules::inwardWeight) + terrainScore(*mapCell(&session->map, x, y)) +
+            spacingScore(*session, *sample, position, 0) +
+            objectiveScore(*session, side, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
 
     if (value >= deploy_rules::minimumWeight)
     {
-        const int area = tileSight(&session->map, x, y, radius, minimum, seen.data());
+        const int area = tileSight(&session->map, x, y, radius, minimum, linesOfSight.data());
 
         if (area != 0)
         {
@@ -220,14 +232,14 @@ int score(const MatchState * session, const Unit * sample, int x, int y, int rad
 
             for (int i = 0; i < session->map.width * session->map.height; i++)
             {
-                if (binary::masked(storage::at(seen, i), board::visibleTile) != 0)
+                if (binary::masked(storage::at(linesOfSight, i), board::inLineOfSight) != 0)
                 {
                     visible++;
                 }
             }
 
             value += board::percent * visible / area;
-            value += visibleThreat(session, side, seen.data());
+            value += threatInLineOfSight(session, side, linesOfSight.data());
         }
     }
 
@@ -241,7 +253,6 @@ int score(const MatchState * session, const Unit * sample, int x, int y, int rad
 void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit->unitType;
-    const std::array<int, 4> slots = {{0, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
     unit->uses = 0;
 
     if (round == 1)
@@ -252,7 +263,7 @@ void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
 
     for (int i = 0; i < 4; i++)
     {
-        const int index = slots.at(i);
+        const int index = unitType->firstSlot(i);
         const Weapon * weapon = unitWeapon(unit, index);
 
         if (((i != 0) && (index == 0)) || (weapon == nullptr) || ((unit->disabled_slots & binary::bit(index)) != 0U))
@@ -260,22 +271,21 @@ void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
             continue;
         }
 
-        const unsigned kind = weapon->flags >> 24U;
         const unsigned ready = binary::bit(static_cast<int>(binary::highByteShift) + i);
 
-        if (((kind & 4U) != 0U) && ((unit->flags & ready) == 0U))
+        if (((weapon->flags & weapon_flag::reloads) != 0U) && ((unit->flags & ready) == 0U))
         {
             unit->flags |= ready;
             continue;
         }
 
-        const int limited = static_cast<int>((i == 2) || ((unit->disabled_slots & drive_flag::damaged) != 0U) ||
-                                             ((unitType->flags & unit_type_flag::strikeCraft) != 0U) ||
-                                             (((kind & 0x20U) != 0U) && ((kind & 0xc0U) == 0U)));
-        unit->uses =
-            static_cast<int>(static_cast<unsigned>(unit->uses) | (((limited != 0) ? 1U : 2U) << weapon_bank::shift(i)));
+        constexpr uint32_t otherClasses = weapon_flag::effectClass | weapon_flag::specialClass;
+        const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
+        const bool singleShot = (i == 2) || ((unit->disabled_slots & drive_flag::damaged) != 0U) ||
+                                ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
+        unit->uses = static_cast<int>(static_cast<unsigned>(unit->uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
 
-        if ((limited == 0) && (round == 1))
+        if (!singleShot && (round == 1))
         {
             unit->snapFireShots = static_cast<int>(static_cast<unsigned>(unit->snapFireShots) | (1U << weapon_bank::shift(i)));
         }
@@ -308,7 +318,7 @@ namespace
    them again. */
 void placeAircraft(const MatchState * session, Unit * unit)
 {
-    if ((unit->flags & unit_flag::aircraft) == 0U)
+    if (!unit->isAircraft())
     {
         return;
     }
@@ -379,7 +389,7 @@ bool placeUnit(MatchState * session, Unit * unit, Placement & placement)
         clearZone(session->map, scores, session->zones.find(chosen.x, chosen.y)->area);
     }
 
-    if ((unit->flags & unit_flag::aircraft) != 0U)
+    if (unit->isAircraft())
     {
         /* Placement overwrites the altitude but retains the flight floor calculated at
            construction. */
@@ -478,7 +488,7 @@ void chooseCard(const std::array<const DetachmentCard *, map_limits::detachmentS
 void scorePositions(const MatchState * session,
                     const Map * map,
                     const Placement & placement,
-                    std::span<uint8_t> seen,
+                    std::span<uint8_t> linesOfSight,
                     const Unit * unit,
                     int radius,
                     int minimum)
@@ -489,7 +499,8 @@ void scorePositions(const MatchState * session,
         {
             if (placement.allows(x, y, unit->unitType->price) && available(session, unit, x, y))
             {
-                storage::at(placement.scores, cellIndex(*map, x, y)) = score(session, unit, x, y, radius, minimum, seen);
+                storage::at(placement.scores, cellIndex(*map, x, y)) =
+                    score(session, unit, x, y, radius, minimum, linesOfSight);
             }
         }
     }
@@ -505,33 +516,31 @@ bool deployMatchingUnits(MatchState * session,
 {
     int lastDetachment = -1;
 
-    for (int j = 0; j < session->count; j++)
+    for (Unit & candidate : session->allUnits())
     {
-        Unit * candidate = &session->units.at(j);
-
-        if ((candidate->side != side) || (cards.at(candidate->detachment) != card) || (candidate->unitType != unit->unitType))
+        if ((candidate.side != side) || (cards.at(candidate.detachment) != card) || (candidate.unitType != unit->unitType))
         {
             continue;
         }
 
-        if (!placeUnit(session, candidate, placement))
+        if (!placeUnit(session, &candidate, placement))
         {
             return false;
         }
 
         session->placement_progress++;
 
-        if (((session->flags & match_flag::quickBattle) != 0) && (markers != 0) && (lastDetachment != candidate->detachment) &&
+        if (((session->flags & match_flag::quickBattle) != 0) && (markers != 0) && (lastDetachment != candidate.detachment) &&
             (session->skirmish.objective_count < session->skirmish.objectives.size()))
         {
             const auto index = session->skirmish.objective_count++;
-            session->skirmish.objectives.at(index).front() = candidate->position.x;
-            session->skirmish.objectives.at(index).at(1) = candidate->position.y;
+            session->skirmish.objectives.at(index).front() = candidate.position.x;
+            session->skirmish.objectives.at(index).at(1) = candidate.position.y;
             session->objective_owner.at(index) = session->armies.at(side).faction - faction_id::imperial;
             markers--;
         }
 
-        lastDetachment = candidate->detachment;
+        lastDetachment = candidate.detachment;
     }
 
     return true;
@@ -541,7 +550,7 @@ bool deployMatchingUnits(MatchState * session,
    the tiles until each unit is placed. */
 void releaseTiles(MatchState & session, int side)
 {
-    for (Unit & unit : std::span{session.units}.first(session.count))
+    for (Unit & unit : session.allUnits())
     {
         unit.unplaced = (unit.side == side) && ((unit.flags & unit_flag::cargo) == 0U);
     }
@@ -564,7 +573,7 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
     }
 
     const auto scores = buffer.view().first(size);
-    const auto seen = buffer.view().last(size);
+    const auto linesOfSight = buffer.view().last(size);
 
     /* Only manual deployment paints the zones. Painting it during automatic placement would
        replace saved building flags on the opposing edge. */
@@ -624,23 +633,21 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
 
         chooseCard(cards, pending, card);
 
-        for (int i = 0; i < session->count; i++)
+        for (const Unit & unit : session->allUnits())
         {
-            const Unit * unit = &session->units.at(i);
-
-            if ((unit->side != side) || (unit->detachment != detachment) || ((unit->flags & unit_flag::cargo) != 0U))
+            if ((unit.side != side) || (unit.detachment != detachment) || ((unit.flags & unit_flag::cargo) != 0U))
             {
                 continue;
             }
 
             int radius{};
             int minimum{};
-            weaponBounds(unit, &radius, &minimum);
+            weaponBounds(&unit, &radius, &minimum);
             memset(scores.data(), 0, scores.size());
 
-            scorePositions(session, map, placement, seen, unit, radius, minimum);
+            scorePositions(session, map, placement, linesOfSight, &unit, radius, minimum);
 
-            if (!deployMatchingUnits(session, side, placement, markers, cards, card, unit))
+            if (!deployMatchingUnits(session, side, placement, markers, cards, card, &unit))
             {
                 return false;
             }
@@ -655,7 +662,7 @@ bool withinZoneLimits(const MatchState & session, int side)
     std::array<int, DeploymentZones::capacity> points{};
     int total = 0;
 
-    for (const Unit & unit : std::span{session.units}.first(session.count))
+    for (const Unit & unit : session.allUnits())
     {
         if (unit.side != side)
         {
@@ -696,8 +703,7 @@ bool canPlace(const MatchState * session, int x, int y)
     const Unit * unit = &session->units.at(session->selected);
     const Unit * other = routeBlocker(session, unit, x, y);
 
-    if ((other != nullptr) && session->moveInFormation && (other->side == unit->side) &&
-        (other->detachment == unit->detachment))
+    if ((other != nullptr) && session->moveInFormation && sameDetachment(*other, *unit))
     {
         return session->zones.contains(x, y);
     }
@@ -716,9 +722,8 @@ void stride(int dir, int * x, int * y)
 
 bool largeVehicle(const Unit & unit)
 {
-    const int kind = unit_type_flag::kind(unit.unitType->flags);
-    return (kind >= deploy_rules::firstVehicleKind) && (kind <= deploy_rules::lastVehicleKind) &&
-           ((unit.unitType->flags & unit_type_flag::wide) != 0U);
+    const UnitClass unitClass = unit.unitType->unitClass();
+    return (unitClass >= UnitClass::Walker) && (unitClass <= UnitClass::Titan) && unit.unitType->isWide();
 }
 
 /* Lay out rows behind the first unit. A large vehicle takes two cells,

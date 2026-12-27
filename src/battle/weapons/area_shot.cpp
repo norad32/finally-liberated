@@ -37,19 +37,19 @@ combat::Point aimAreaShot(BattleGame & game, const Unit & left, const Unit * tar
     const MatchState & session = game.session;
     shot.area = volley::shotCount(left, slot) * shot.weapon->multiplier;
 
-    if (!lineOfSight(&session.map,
-                     left.position.x,
-                     left.position.y,
-                     sightHeight(left),
-                     shot.cell.x,
-                     shot.cell.y,
-                     (target != nullptr) ? sightHeight(*target) : 0))
+    if (!hasLineOfSight(&session.map,
+                        left.position.x,
+                        left.position.y,
+                        sightHeight(left),
+                        shot.cell.x,
+                        shot.cell.y,
+                        (target != nullptr) ? sightHeight(*target) : 0))
     {
         scatterAim(game.session.map, Dice{game.rng}, shot.cell);
     }
 
-    shot.redirected = session.battle->fields && ((left.flags & unit_flag::titan) == 0U) &&
-                      combat::coveredByField(&session.map, shot.cell) && ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
+    shot.redirected = session.battle->fields && !left.isTitan() && combat::coveredByField(&session.map, shot.cell) &&
+                      ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
     return combat::tilePoint(session.map, shot.cell);
 }
 

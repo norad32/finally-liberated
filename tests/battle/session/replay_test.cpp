@@ -37,7 +37,7 @@ struct Match : test_support::Skirmish
         session->armies.at(1).cards.front() = &card;
         session->round = 1;
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
-        foe.flags = unit_type_flag::launcher;
+        foe.flags = unit_type_flag::vehicle;
         foe.count = 1;
         foe.first.front() = 1;
         foe.second.front() = 80;

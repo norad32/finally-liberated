@@ -9,6 +9,7 @@
 #include "fl/battle/fields.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
@@ -68,11 +69,9 @@ void loseUnit(BattleGame & game, Unit * target, bool armed, int16_t * loss)
     target->undo.valid = false;
     bool empty = session->armies.at(target->side).vacancies.at(target->detachment) == 0U;
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & other : session->allUnits())
     {
-        const Unit * other = &session->units.at(i);
-
-        if ((other->side == target->side) && (other->detachment == target->detachment) && !other->detached)
+        if (sameDetachment(other, *target) && !other.detached)
         {
             empty = false;
         }
@@ -100,7 +99,7 @@ int loseMember(BattleGame & game, Unit * target, bool armed)
     int member = 4;
     const int children = combat_rules::survivors(target) - 1;
 
-    if (((target->flags & unit_flag::squad) != 0U) && (children > 0))
+    if (target->isSquad() && (children > 0))
     {
         *loss = chargeLoss(*loss, target, 3);
         int rank = Dice{game.rng}.roll("remove_figure:1") % children;
@@ -147,7 +146,7 @@ namespace
    projected formation. */
 combat::Point bodyPosition(const MatchState & session, const Unit & unit, int member)
 {
-    const bool squad = (unit.flags & unit_flag::squad) != 0U;
+    const bool squad = unit.isSquad();
 
     if (squad && unit.arrived)
     {
@@ -171,8 +170,8 @@ void showCasualty(BattleGame & game, Unit * target, int member)
     UnitView & unitView = session->viewOf(*target);
     Battle * battle = session->battle.get();
     game.events(battle_event::MemberLost{.unitIndex = session->unitIndex(target)});
-    const int turn = Dice{game.rng}.roll(member == 4 ? "raw_casualty:1" : "remove_figure:2") % 3;
-    const bool squad = (target->flags & unit_flag::squad) != 0U;
+    const int turn = Dice{game.rng}.roll(member == board::leader ? "raw_casualty:1" : "remove_figure:2") % 3;
+    const bool squad = target->isSquad();
     Fallen * item = &battle->fallen.at(battle->fallen_count);
     item->in_squad = squad;
     item->key = target->unitType->key;
@@ -188,7 +187,7 @@ void showCasualty(BattleGame & game, Unit * target, int member)
 
         /* A reused child sprite stays hidden until reload. A falling leader, by contrast, becomes
            visible immediately. */
-        if ((member == 4) || isSeenBy(*target, session->owner))
+        if ((member == board::leader) || hasLineOfSight(session->owner, *target))
         {
             unitView.fallen.at(member) = battle->fallen_count;
         }
@@ -197,11 +196,11 @@ void showCasualty(BattleGame & game, Unit * target, int member)
     const int frame = unitFrame(target);
     constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool dugIn = member == 4 ? binary::masked(frame, dugInBit) != 0 : unitView.childDugIn;
+    const bool dugIn = member == board::leader ? binary::masked(frame, dugInBit) != 0 : unitView.childDugIn;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
     item->frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 
-    if ((target->flags & unit_flag::aircraft) != 0U)
+    if (target->isAircraft())
     {
         combat_effects::beginCrash(game, *target, *item);
         return;
@@ -209,7 +208,7 @@ void showCasualty(BattleGame & game, Unit * target, int member)
 
     /* Record infantry immediately. Vehicles enter the persisted list only after their 500 ms
        pose ends. */
-    if (item->in_squad || ((target->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::mounted))
+    if (item->in_squad || (target->unitType->unitClass() == UnitClass::Cavalry))
     {
         battle->loss_order.at(battle->recorded_count++) = battle->fallen_count - 1;
     }
@@ -227,15 +226,13 @@ void showCasualty(BattleGame & game, Unit * target, int member)
 
 Unit * passenger(MatchState * session, const Unit * transport, int passengerOrder)
 {
-    for (int i = 0; i < session->count; i++)
+    for (Unit & unit : session->allUnits())
     {
-        Unit * unit = &session->units.at(i);
-
-        if ((unit->transportId == transport->id) && (unit->passengerOrder == passengerOrder))
+        if ((unit.transportId == transport->id) && (unit.passengerOrder == passengerOrder))
         {
-            unit->transportId.reset();
-            unit->passengerOrder = unit->transfer_action = 0;
-            return unit;
+            unit.transportId.reset();
+            unit.passengerOrder = unit.transfer_action = 0;
+            return &unit;
         }
     }
 
@@ -276,12 +273,11 @@ void removePassengers(BattleGame & game, Unit * target)
             continue;
         }
 
-        while ((current->flags & unit_flag::destroyed) == 0U)
+        while (!current->isDestroyed())
         {
             const int member = loseMember(game, current, false);
 
-            if (((current->flags & unit_flag::destroyed) != 0U) &&
-                ((current->unitType->flags & unit_type_flag::transport) != 0U))
+            if (current->isDestroyed() && ((current->unitType->flags & unit_type_flag::transport) != 0U))
             {
                 pending.push_back({.transport = current, .passengerOrder = 1, .member = member});
                 break;
@@ -296,14 +292,14 @@ void removePassengers(BattleGame & game, Unit * target)
 
 void combat::removeMember(BattleGame & game, Unit * target, bool armed)
 {
-    if ((target->flags & unit_flag::destroyed) != 0U)
+    if (target->isDestroyed())
     {
         return;
     }
 
     const int member = loseMember(game, target, armed);
 
-    if (((target->flags & unit_flag::destroyed) != 0U) && ((target->unitType->flags & unit_type_flag::transport) != 0U))
+    if (target->isDestroyed() && ((target->unitType->flags & unit_type_flag::transport) != 0U))
     {
         removePassengers(game, target);
     }
@@ -320,7 +316,7 @@ void combat::removeMember(BattleGame & game, Unit * target, bool armed)
 
 void combat::thinSquad(BattleGame & game, Unit * target)
 {
-    while (((target->flags & unit_flag::squad) != 0U) && (combat_rules::survivors(target) > 1))
+    while (target->isSquad() && (combat_rules::survivors(target) > 1))
     {
         combat::removeMember(game, target, true);
     }
@@ -328,7 +324,7 @@ void combat::thinSquad(BattleGame & game, Unit * target)
 
 void combat::removeAllMembers(BattleGame & game, Unit * target, bool armed)
 {
-    while ((target->flags & unit_flag::destroyed) == 0U)
+    while (!target->isDestroyed())
     {
         combat::removeMember(game, target, armed);
     }
@@ -348,7 +344,7 @@ void combat::impactLoss(BattleGame & game, Unit * unit, const char * site)
     combat::casualty(game, unit, site);
 
     if ((battle->fallen_count > before) && ((unit->flags & (unit_flag::squad | unit_flag::aircraft)) == 0U) &&
-        ((unit->unitType->flags & unit_type_flag::kindMask) != unit_type_flag::mounted))
+        (unit->unitType->unitClass() != UnitClass::Cavalry))
     {
         game.events(battle_event::WreckIgnited{.fallenIndex = before});
     }

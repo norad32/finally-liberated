@@ -93,10 +93,10 @@ int heightAt(int from, int to, int step, int span)
 int sightHeight(const Unit & unit)
 {
     constexpr int titanHeight = 3;
-    return (unit.flags & unit_flag::titan) != 0U ? titanHeight : unit.altitude / board::elevationStep;
+    return unit.isTitan() ? titanHeight : unit.altitude / board::elevationStep;
 }
 
-bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
+bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
 {
     /* Canonical direction makes reciprocal shots agree on height ties. */
     if ((x > tx) || ((x == tx) && (y > ty)))
@@ -154,6 +154,13 @@ bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
     }
 }
 
+bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to)
+{
+    const Position a = from.position;
+    const Position b = to.position;
+    return hasLineOfSight(&map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
+}
+
 bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int * hitY, bool field)
 {
     const Cell * from = mapCell(map, x, y);
@@ -208,22 +215,22 @@ bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int *
 namespace
 {
 
-std::span<uint8_t> sightPlane(const Map & map, uint8_t * seen)
+std::span<uint8_t> sightPlane(const Map & map, uint8_t * linesOfSight)
 {
-    return {seen, static_cast<size_t>(map.width) * map.height};
+    return {linesOfSight, static_cast<size_t>(map.width) * map.height};
 }
 
-void markVisible(const Map & map, uint8_t * seen, const Ray & ray, int weight)
+void markLineOfSight(const Map & map, uint8_t * linesOfSight, const Ray & ray, int weight)
 {
     const int index = cellIndex(map, ray.x, ray.y);
-    auto & value = sightPlane(map, seen).subspan(index).front();
+    auto & value = sightPlane(map, linesOfSight).subspan(index).front();
 
-    if (binary::masked(value, board::visibleTile) == 0)
+    if (binary::masked(value, board::inLineOfSight) == 0)
     {
         // The original tests bit seven before truncation, even if the
         // sum also carries into the next byte.
         const unsigned sum = value + static_cast<unsigned>(weight);
-        value = static_cast<uint8_t>(((sum & board::visibleTile) != 0U) ? maxWeight : sum | board::visibleTile);
+        value = static_cast<uint8_t>(((sum & board::inLineOfSight) != 0U) ? maxWeight : sum | board::inLineOfSight);
     }
 }
 
@@ -267,7 +274,7 @@ struct Shadow
 
 } // namespace
 
-bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * seen)
+bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * linesOfSight)
 {
     const Cell * start = mapCell(map, x, y);
 
@@ -291,7 +298,7 @@ bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int ski
         }
         else if (shadow.height <= ground)
         {
-            markVisible(*map, seen, r, weight);
+            markLineOfSight(*map, linesOfSight, r, weight);
         }
 
         if ((r.x == tx) && (r.y == ty))
@@ -317,11 +324,11 @@ bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int ski
     }
 }
 
-int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * seen)
+int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * linesOfSight)
 {
-    for (auto & cell : sightPlane(*map, seen))
+    for (auto & cell : sightPlane(*map, linesOfSight))
     {
-        cell &= board::visibleTile - 1U;
+        cell &= board::inLineOfSight - 1U;
     }
 
     if ((radius < 0) || (radius > maxWeight) || (minimum < 0) || (minimum > maxWeight))
@@ -335,53 +342,48 @@ int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * 
     // Even a zero radius visits the apex twice and both flanks.
     for (int i = 0; i < std::max(1, radius); i++)
     {
-        sightRay(map, x, y, x + span, row, 0, minimum, seen);
-        sightRay(map, x, y, x - span, row, 0, minimum, seen);
+        sightRay(map, x, y, x + span, row, 0, minimum, linesOfSight);
+        sightRay(map, x, y, x - span, row, 0, minimum, linesOfSight);
         span += 2;
         row++;
     }
 
     while (span != 0)
     {
-        sightRay(map, x, y, x + span, row, 0, minimum, seen);
-        sightRay(map, x, y, x - span, row, 0, minimum, seen);
+        sightRay(map, x, y, x + span, row, 0, minimum, linesOfSight);
+        sightRay(map, x, y, x - span, row, 0, minimum, linesOfSight);
         row++;
         span -= 2;
     }
 
-    sightRay(map, x, y, x, row, 0, minimum, seen);
+    sightRay(map, x, y, x, row, 0, minimum, linesOfSight);
     return 4 * (radius - minimum) * (radius + minimum + 1);
 }
 
-void scanVisibility(MatchState * session, Unit * movingUnit)
+void updateLinesOfSight(MatchState * session, Unit * movingUnit)
 {
-    if ((movingUnit->flags & unit_flag::destroyed) != 0U)
+    if (movingUnit->isDestroyed())
     {
         return;
     }
 
-    const Position position = movingUnit->position;
     const unsigned own = binary::bit(movingUnit->side);
-    movingUnit->flags = (movingUnit->flags & ~unit_flag::seenMask) | own;
+    movingUnit->flags = (movingUnit->flags & ~unit_flag::lineOfSightMask) | own;
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & other : session->allUnits())
     {
-        Unit * other = &session->units.at(i);
-
-        if ((other->side == movingUnit->side) || ((other->flags & unit_flag::inactive) != 0U))
+        if ((other.side == movingUnit->side) || !other.isActive())
         {
             continue;
         }
 
-        const Position q = other->position;
-
-        if (!lineOfSight(&session->map, position.x, position.y, sightHeight(*movingUnit), q.x, q.y, sightHeight(*other)))
+        if (!hasLineOfSight(session->map, *movingUnit, other))
         {
             continue;
         }
 
-        other->flags |= own;
-        movingUnit->flags |= binary::bit(other->side);
+        other.flags |= own;
+        movingUnit->flags |= binary::bit(other.side);
     }
 }
 
@@ -424,7 +426,7 @@ int plotRange(Map * map, const Unit * unit, int * bank)
 
                 queries++;
 
-                if (lineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
+                if (hasLineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
                 {
                     cell->feature |= 1U;
                 }

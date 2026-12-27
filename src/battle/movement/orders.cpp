@@ -55,7 +55,7 @@ void leaveHalfTurned(Unit & unit, int heading)
     const int goal = board::heading(unit.position.facing);
     unit.position.facing = board::withHeading(board::advancing, goal);
 
-    if (((unit.flags & unit_flag::squad) != 0U) && (goal != heading))
+    if (unit.isSquad() && (goal != heading))
     {
         unit.route.heading = heading;
         unit.route.turning = true;
@@ -132,8 +132,7 @@ void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSear
 {
     MatchState * session = &game->session;
 
-    if (((f->flags & unit_flag::inactive) != 0U) ||
-        ((f != lead) && (!session->moveInFormation || !routes::sameDetachment(f, lead))))
+    if (!f->isActive() || ((f != lead) && (!session->moveInFormation || !sameDetachment(*f, *lead))))
     {
         return;
     }
@@ -151,7 +150,7 @@ void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSear
        The next formation search re-marks the other moving units. */
     for (int j = 0; session->moveInFormation && (j < session->count); j++)
     {
-        if (routes::sameDetachment(f, &session->units.at(j)) && ((session->units.at(j).flags & unit_flag::inTransit) != 0U))
+        if (sameDetachment(*f, session->units.at(j)) && ((session->units.at(j).flags & unit_flag::inTransit) != 0U))
         {
             session->units.at(j).stripped = false;
         }
@@ -229,7 +228,7 @@ bool issueOrder(BattleGame * game, int x, int y)
     {
         Unit * unit = &session->units.at(i);
 
-        if ((unit == lead) || !routes::sameDetachment(unit, lead) || ((unit->flags & unit_flag::inactive) != 0U))
+        if ((unit == lead) || !sameDetachment(*unit, *lead) || !unit->isActive())
         {
             continue;
         }
@@ -273,7 +272,7 @@ bool issueOrder(BattleGame * game, int x, int y)
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */
-        if ((lead->flags & unit_flag::aircraft) != 0U)
+        if (lead->isAircraft())
         {
             session->battle->turn_pending = true;
         }
@@ -290,9 +289,8 @@ bool adjustFlight(BattleGame * game, Unit * unit, int change)
     const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
     const int goal = unit->altitude + change;
 
-    if (((unit->flags & unit_flag::aircraft) == 0U) || (cell == nullptr) || (change == 0) ||
-        ((change % board::elevationStep) != 0) || (goal >= board::cruiseAltitude) ||
-        ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
+    if (!unit->isAircraft() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
+        (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
     {
         return false;
     }
@@ -317,7 +315,7 @@ void undoOrder(BattleGame * game)
     {
         Unit * unit = &session->units.at(i);
 
-        if (!unit->undo.valid || ((unit != lead) && (!session->moveInFormation || !routes::sameDetachment(unit, lead))))
+        if (!unit->undo.valid || ((unit != lead) && (!session->moveInFormation || !sameDetachment(*unit, *lead))))
         {
             continue;
         }

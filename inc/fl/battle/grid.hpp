@@ -50,7 +50,16 @@ namespace board
 
 } // namespace board
 
+[[nodiscard]] constexpr bool sameTile(Position left, Position right) noexcept
+{
+    return (left.x == right.x) && (left.y == right.y);
+}
+
 int staggeredDistance(int x, int y, int tx, int ty);
+[[nodiscard]] inline int staggeredDistance(Position from, Position to)
+{
+    return staggeredDistance(from.x, from.y, to.x, to.y);
+}
 int tileDirection(int x, int y, int tx, int ty, int fallback);
 
 struct RouteNode

@@ -105,33 +105,32 @@ void targetSight(const Map * map, const Unit * unit, Position target, uint8_t * 
 
 /* Count visible occupied cells, including a large vehicle's secondary cells. The bonus
    saturates after the second cell. */
-int visibleThreat(const MatchState * session, int side, const uint8_t * field)
+int threatInLineOfSight(const MatchState * session, int side, const uint8_t * field)
 {
     const std::span cells{field, static_cast<size_t>(session->map.width) * session->map.height};
     int count = 0;
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & other : session->allUnits())
     {
-        const Unit * other = &session->units.at(i);
-        const Position position = other->position;
+        const Position position = other.position;
 
-        if (!hostile(*session, side, other->side) || ((other->flags & unit_flag::inactive) != 0U) || (position.y < 0))
+        if (!hostile(*session, side, other.side) || !other.isActive() || (position.y < 0))
         {
             continue;
         }
 
-        if (binary::masked(storage::at(cells, cellIndex(session->map, position.x, position.y)), board::visibleTile) != 0)
+        if (binary::masked(storage::at(cells, cellIndex(session->map, position.x, position.y)), board::inLineOfSight) != 0)
         {
             count++;
         }
 
         forEachExtraTile(
-            *other->unitType,
+            *other.unitType,
             position,
             [&](Position tile)
             {
                 if ((mapCell(&session->map, tile.x, tile.y) != nullptr) &&
-                    (binary::masked(storage::at(cells, cellIndex(session->map, tile.x, tile.y)), board::visibleTile) != 0))
+                    (binary::masked(storage::at(cells, cellIndex(session->map, tile.x, tile.y)), board::inLineOfSight) != 0))
                 {
                     count++;
                 }
@@ -154,7 +153,7 @@ void accumulateUnitSight(const Map * map, const Unit * units, int count, uint8_t
     {
         /* Dead units leave the active list, but their native slots remain addressable until the
            session ends. */
-        if ((unit.flags & unit_flag::destroyed) != 0U)
+        if (unit.isDestroyed())
         {
             continue;
         }
@@ -235,19 +234,17 @@ int fieldPressure(const MatchState * session, int viewer, const uint8_t * field)
     int count = 0;
     const int company = firstCompany(session, viewer);
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & unit : session->allUnits())
     {
-        const Unit * unit = &session->units.at(i);
-
         /* The original average counts the first company repeatedly. Repetition cancels out, and
            later companies never contribute. */
-        if ((unit->side != viewer) || ((unit->flags & threat_rules::inactiveMask) != 0U) ||
-            std::cmp_not_equal(session->armies.at(viewer).company.at(unit->detachment), company))
+        if ((unit.side != viewer) || ((unit.flags & threat_rules::inactiveMask) != 0U) ||
+            std::cmp_not_equal(session->armies.at(viewer).company.at(unit.detachment), company))
         {
             continue;
         }
 
-        const Position position = unit->position;
+        const Position position = unit.position;
 
         if (mapCell(&session->map, position.x, position.y) == nullptr)
         {

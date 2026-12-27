@@ -24,18 +24,16 @@ void rebuildFields(MatchState * session)
         map->cells.at(i).feature &= ~fieldBit;
     }
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & unit : session->allUnits())
     {
-        const Unit * unit = &session->units.at(i);
-
-        if ((unit->unitType->key != unit_key::dragster) || ((unit->flags & unit_flag::destroyed) != 0U))
+        if ((unit.unitType->key != unit_key::dragster) || unit.isDestroyed())
         {
             continue;
         }
 
         for (int d = 0; d < board::directions; d += 2)
         {
-            const Position center = board::adjacent(unit->position, d);
+            const Position center = board::adjacent(unit.position, d);
 
             for (int j = 0; j <= board::directions; j++)
             {
@@ -70,8 +68,8 @@ int combat::fieldSource(const MatchState * session, Position position, int fallb
             {
                 const Unit * unit = &session->units.at(i);
 
-                if (((unit->flags & unit_flag::destroyed) == 0U) && (unit->unitType->key == unit_key::dragster) &&
-                    (unit->position.x == q.x) && (unit->position.y == q.y))
+                if (!unit->isDestroyed() && (unit->unitType->key == unit_key::dragster) && (unit->position.x == q.x) &&
+                    (unit->position.y == q.y))
                 {
                     return i;
                 }

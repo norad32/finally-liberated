@@ -6,13 +6,26 @@
 #include <cstddef>
 #include <cstdint>
 
+enum class UnitClass : uint8_t
+{
+    Infantry = 1,
+    LightVehicle = 2, // No unit of the game is one.
+    Cavalry = 3,
+    Walker = 4, // Knight or Stomper.
+    Vehicle = 5,
+    SuperHeavy = 6,
+    Titan = 7, // Or Gargant.
+    Bike = 8,
+    Aircraft = 9,
+};
+
 namespace unit_type_flag
 {
 
-inline constexpr uint32_t kindMask = 0xf0U;
+inline constexpr uint32_t classMask = 0xf0U;
 inline constexpr uint32_t infantry = 0x10U;
-inline constexpr uint32_t mounted = 0x30U;
-inline constexpr uint32_t launcher = 0x50U;
+inline constexpr uint32_t cavalry = 0x30U;
+inline constexpr uint32_t vehicle = 0x50U;
 inline constexpr uint32_t aircraft = 0x90U;
 inline constexpr uint32_t criticalTable = 0x100U;
 inline constexpr uint32_t configurable = 0x200U;
@@ -26,23 +39,8 @@ inline constexpr uint32_t moraleTrait = 0x20000U;
 inline constexpr uint32_t noWreck = 0x80000U;
 inline constexpr uint32_t moraleSupport = 0x20000000U;
 inline constexpr uint32_t lowCost = 0x40000000U;
-[[nodiscard]] constexpr int kind(uint32_t flags) noexcept
-{
-    return static_cast<int>((flags & kindMask) >> 4U);
-}
 
 } // namespace unit_type_flag
-
-// The kinds returned by unit_type_flag::kind().
-namespace unit_kind
-{
-
-inline constexpr int launcher = 5;
-inline constexpr int heavyVehicle = 6;
-inline constexpr int titan = 7;
-inline constexpr int aircraft = 9;
-
-} // namespace unit_kind
 
 namespace weapon_flag
 {
@@ -52,6 +50,7 @@ inline constexpr uint32_t minimumRange = 0x20U;
 inline constexpr uint32_t groupFire = 0x40U;
 inline constexpr uint32_t indirect = 0x80U;
 inline constexpr uint32_t closeCombat = 0x100U;
+inline constexpr uint32_t reloads = 0x4000000U; // Fires every second round.
 inline constexpr uint32_t ignoresCover = 0x8000000U;
 
 inline constexpr uint32_t indirectClass = 0x20000000U;
@@ -236,6 +235,27 @@ struct UnitType
     uint8_t combined_mask;
     std::array<uint8_t, 2> range;
     std::array<const Weapon *, record_size::weaponSlots> weapon;
+
+    [[nodiscard]] constexpr UnitClass unitClass() const
+    {
+        return static_cast<UnitClass>((flags & unit_type_flag::classMask) >> 4U);
+    }
+
+    // Several models on one tile.
+    [[nodiscard]] constexpr bool isSquad() const
+    {
+        return (unitClass() == UnitClass::Infantry) || (unitClass() == UnitClass::Cavalry) || (unitClass() == UnitClass::Bike);
+    }
+
+    // The first weapon slot of a bank, or zero if there is no such bank.
+    [[nodiscard]] constexpr int firstSlot(int bank) const
+    {
+        const std::array<int, 4> slots{0, split, mount.front(), mount.at(1)};
+        return slots.at(bank);
+    }
+
+    [[nodiscard]] constexpr bool isInfantry() const { return unitClass() == UnitClass::Infantry; }
+    [[nodiscard]] constexpr bool isWide() const { return (flags & unit_type_flag::wide) != 0U; } // Covers more than one tile.
 };
 
 // One SUPPORT.DAT entry. A card can mix unit types, including squads and their transports.

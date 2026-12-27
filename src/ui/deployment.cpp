@@ -531,8 +531,7 @@ std::span<Unit> placedTogether(Session & session)
 {
     const auto units = std::span{session.units}.first(static_cast<size_t>(session.count)).subspan(session.selected);
     const Unit & first = units.front();
-    const auto end = std::ranges::find_if(
-        units, [&first](const Unit & unit) { return (unit.side != first.side) || (unit.detachment != first.detachment); });
+    const auto end = std::ranges::find_if(units, [&first](const Unit & unit) { return !sameDetachment(unit, first); });
     return session.moveInFormation ? std::span{units.begin(), end} : units.first(1);
 }
 
@@ -623,8 +622,7 @@ void toggleDigIn(Game & game)
 
     const auto group = [&](const Unit & unit)
     {
-        return ((&unit == &selected) ||
-                (session.moveInFormation && (unit.side == selected.side) && (unit.detachment == selected.detachment))) &&
+        return ((&unit == &selected) || (session.moveInFormation && sameDetachment(unit, selected))) &&
                (squadSize(unit.unitType) == board::squadMembers);
     };
     const auto units = std::span{session.units}.first(session.count);

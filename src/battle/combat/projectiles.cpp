@@ -99,8 +99,7 @@ void updateLiftBeam(MatchState * session, Battle * battle, int first, Projectile
 
     if (p.beam_delay != 0)
     {
-        const auto & beam = battle->timing.liftBeam.at(
-            static_cast<size_t>((session->units.at(p.target).unitType->flags & unit_type_flag::wide) != 0U));
+        const auto & beam = battle->timing.liftBeam.at(static_cast<size_t>(session->units.at(p.target).unitType->isWide()));
 
         if (p.beam_delay < 0)
         {

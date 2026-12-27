@@ -24,7 +24,7 @@ struct Fields : test_support::Skirmish
 
     Fields()
     {
-        foe.flags = unit_type_flag::launcher;
+        foe.flags = unit_type_flag::vehicle;
 
         battle->timing.pulse.fill({.ms = {frameMs}, .count = 1});
 

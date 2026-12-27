@@ -33,5 +33,6 @@ inline constexpr int directions = static_cast<int>(record_size::directions);
 inline constexpr int detachmentSlots = static_cast<int>(map_limits::detachmentSlots);
 inline constexpr int unitsPerCard = static_cast<int>(record_size::unitsPerCard);
 inline constexpr int squadMembers = 5;
+inline constexpr int leader = squadMembers - 1; // The others are its followers.
 
 } // namespace board

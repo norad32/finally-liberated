@@ -7,6 +7,8 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/geometry.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
@@ -113,19 +115,7 @@ Position exitGoal(MatchState * session, Dice dice, Unit * unit)
             goal.y += step;
         }
 
-        goal.x = std::max(goal.x, 0);
-
-        if (goal.x >= session->map.width)
-        {
-            goal.x = session->map.width - 1;
-        }
-
-        goal.y = std::max(goal.y, -map_limits::rowBias);
-
-        if (goal.y >= session->map.height - map_limits::rowBias)
-        {
-            goal.y = session->map.height - map_limits::rowBias - 1;
-        }
+        goal = combat::clampToMap(session->map, goal);
     }
 
     return goal;
@@ -173,17 +163,14 @@ void withdrawUnits(BattleGame * game)
 
         /* A timed first-half wait can outlive the last movement point. Test the displayed action
            and keep its midpoint callback active across the player dialog. */
-        if (unit->route.active && ((unit->movement != 0) || (unit->members.at(4).wait == 0)))
+        if (unit->route.active && ((unit->movement != 0) || (unit->members.at(board::leader).wait == 0)))
         {
             return;
         }
 
-        for (int i = 0; i < board::squadMembers; i++)
+        if (unit->isWalking())
         {
-            if (unit->isWalking(i))
-            {
-                return;
-            }
+            return;
         }
 
         if (unit->route.active)

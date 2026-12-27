@@ -6,6 +6,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
@@ -31,14 +32,12 @@ Unit * lastPassenger(MatchState * session, const Unit * transport)
 {
     Unit * last = nullptr;
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & unit : session->allUnits())
     {
-        Unit * unit = &session->units.at(i);
-
-        if (unit->transportId == transport->id && (unit->passengerOrder != 0) &&
-            ((last == nullptr) || (unit->passengerOrder > last->passengerOrder)))
+        if (unit.transportId == transport->id && (unit.passengerOrder != 0) &&
+            ((last == nullptr) || (unit.passengerOrder > last->passengerOrder)))
         {
-            last = unit;
+            last = &unit;
         }
     }
 
@@ -115,14 +114,14 @@ void transfer(const MatchState * session, Unit * unit, const Unit * transport, i
     {
         if (unit->arrived)
         {
-            x = unit->members.at(4).x;
-            y = unit->members.at(4).y;
+            x = unit->members.at(board::leader).x;
+            y = unit->members.at(board::leader).y;
         }
         else
         {
             int dx{};
             int dy{};
-            memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
+            memberOffset(*unit, session->viewOf(*unit), board::leader, &dx, &dy);
             x += dx;
             y += dy;
         }
@@ -210,7 +209,7 @@ void transferTick(BattleGame * game, Unit * unit, int elapsed)
         }
     }
 
-    if (!unit->members.at(4).walking)
+    if (!unit->members.at(board::leader).walking)
     {
         unit->transfer_action = 0;
 
@@ -233,8 +232,7 @@ void transferTick(BattleGame * game, Unit * unit, int elapsed)
 std::expected<void, Rejection> embark(MatchState * session, Unit * unit, Unit * transport)
 {
     if (((transport->unitType->flags & unit_type_flag::transport) == 0U) || (transport->side != unit->side) ||
-        ((unit->flags & unit_flag::squad) == 0U) || ((unit->flags & unit_flag::inactive) != 0U) ||
-        ((transport->flags & unit_flag::inactive) != 0U))
+        !unit->isSquad() || !unit->isActive() || !transport->isActive())
     {
         return std::unexpected{Rejection::NoTransport};
     }
@@ -254,13 +252,12 @@ std::expected<void, Rejection> embark(MatchState * session, Unit * unit, Unit * 
     const Position position = unit->position;
     const Position c = transport->position;
 
-    if (staggeredDistance(position.x, position.y, c.x, c.y) > 1)
+    if (staggeredDistance(position, c) > 1)
     {
         return std::unexpected{Rejection::TooFar};
     }
 
-    if (((transport->flags & unit_flag::aircraft) != 0U) &&
-        ((transport->altitude - transport->flight_floor) / board::elevationStep > 1))
+    if (transport->isAircraft() && ((transport->altitude - transport->flight_floor) / board::elevationStep > 1))
     {
         return std::unexpected{Rejection::TransportAirborne};
     }
@@ -307,7 +304,8 @@ bool disembark(MatchState * session, const Unit * transport)
     unit->route.goal = unit->position;
     unit->transportId.reset();
     unit->passengerOrder = 0;
-    unit->flags = (unit->flags & ~(unit_flag::cargo | unit_flag::embarked | unit_flag::seenMask)) | binary::bit(unit->side);
+    unit->flags =
+        (unit->flags & ~(unit_flag::cargo | unit_flag::embarked | unit_flag::lineOfSightMask)) | binary::bit(unit->side);
     unit->reserved = unit->stripped = false;
 
     if (!session->battle)
@@ -316,7 +314,7 @@ bool disembark(MatchState * session, const Unit * transport)
         return true;
     }
 
-    scanVisibility(session, unit);
+    updateLinesOfSight(session, unit);
     refreshStructures(session, unit->position, unit->position);
     transfer(session, unit, transport, rear);
     const int percent =

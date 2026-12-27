@@ -2,12 +2,14 @@
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include <cstdlib>
+#include <utility>
 
 namespace
 {
@@ -79,7 +81,7 @@ void projectilePosition(const Projectile * projectile, int frame, int * x, int *
    children and finally its leader. */
 bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
 {
-    const bool squad = (unit->flags & unit_flag::squad) != 0U;
+    const bool squad = unit->isSquad();
 
     for (int i = squad ? 0 : 4; i < board::squadMembers; i++)
     {
@@ -107,7 +109,7 @@ bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
         }
     }
 
-    projectile->remaining = projectile->drop_delay.at(4);
+    projectile->remaining = projectile->drop_delay.at(board::leader);
     return projectile->remaining > 0;
 }
 
@@ -123,6 +125,14 @@ void flight::fly(Battle & battle, Projectile * projectile, int angle, int tx, in
     projectile->steps = (major / Projectile::flightStep) + 1;
     projectile->remaining = projectile->delay;
     battle.phase.followShot(duration * ((span / Projectile::flightStep) + 1) / 2);
+}
+
+void flight::leaveTrail(Battle & battle, const Projectile & shot)
+{
+    if (std::cmp_less(battle.trail_count, battle.trails.size()))
+    {
+        battle.trails.at(battle.trail_count++) = shot;
+    }
 }
 
 void flight::stepProjectile(const Battle & battle, const EventSink & events, Projectile * projectile, int elapsed)

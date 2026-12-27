@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 // Flags stored in the version-1090 session header.
 namespace match_flag
@@ -66,6 +67,10 @@ struct BattleState
         static_assert(game_limits::maxUnits <= INT32_MAX);
         return static_cast<int>(unit - units.data());
     }
+
+    // The units in use, in tactical order.
+    [[nodiscard]] std::span<Unit> allUnits() noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
+    [[nodiscard]] std::span<const Unit> allUnits() const noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
 
     [[nodiscard]] UnitRating & ratingOf(const Unit & unit) { return search.ratings.at(unitIndex(&unit)); }
     [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(&unit)); }

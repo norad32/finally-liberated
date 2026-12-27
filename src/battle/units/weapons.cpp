@@ -24,7 +24,7 @@ const Weapon * unitWeapon(const Unit * unit, int slot)
         return nullptr;
     }
 
-    if ((unit->flags & unit_flag::titan) != 0U)
+    if (unit->isTitan())
     {
         return unit->mounted.at(slot);
     }
@@ -74,8 +74,7 @@ namespace
 bool limits(const Unit * unit, int bank, WeaponProfile * profile)
 {
     const UnitType * unitType = unit->unitType;
-    const std::array<int, 4> first = {{0, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
-    int start = first.at(bank);
+    int start = unitType->firstSlot(bank);
     int end = unitType->count;
 
     if ((bank != 0) && (start <= 0))

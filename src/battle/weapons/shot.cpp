@@ -10,6 +10,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -47,24 +48,23 @@ combat::Point resolveDirectShots(BattleGame & game, const Unit & left, Unit & ta
     combat::Point aim = combat::tilePoint(session.map, shot.cell);
     aim.y -= target.altitude;
 
-    if ((target.flags & unit_flag::squad) != 0U)
+    if (target.isSquad())
     {
         int dx{};
         int dy{};
-        memberOffset(target, session.viewOf(target), 4, &dx, &dy);
+        memberOffset(target, session.viewOf(target), board::leader, &dx, &dy);
         aim.x += dx;
         aim.y += dy;
     }
 
-    const int kind = unit_type_flag::kind(target.unitType->flags);
-    const bool multi = (kind == 1) || (kind == 3) || (kind == 8);
+    const bool multi = target.unitType->isSquad();
     int shots = volley::shotCount(left, slot);
 
     if (multi)
     {
         shots *= weapon->multiplier;
 
-        if ((left.flags & unit_flag::squad) != 0U)
+        if (left.isSquad())
         {
             shots = std::min(shots, combat_rules::survivors(&left));
         }
@@ -117,7 +117,7 @@ void resolveImpact(BattleGame & game, const Projectile & shot, Unit * target)
     else
     {
         combat::impactLoss(game, target, "resolve_projectile:1");
-        const int members = ((target->flags & unit_flag::squad) != 0U) ? shot.hits : 1;
+        const int members = target->isSquad() ? shot.hits : 1;
 
         for (int i = 1; i < members; i++)
         {
@@ -149,7 +149,7 @@ void weapon_effects::landShot(BattleGame & game, const Projectile & shot)
         battle.phase.pause(combat_rules::pauseMs);
     }
 
-    if ((target.flags & unit_flag::destroyed) == 0U)
+    if (!target.isDestroyed())
     {
         resolveImpact(game, shot, &target);
     }

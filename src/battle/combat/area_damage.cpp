@@ -15,14 +15,12 @@
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
-#include <cstring>
 #include <utility>
 
 namespace
 {
 
 constexpr unsigned sideMask = 0xf000000U;
-constexpr int holeSuffixBytes = 5;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int areaScale = 10;
@@ -95,7 +93,7 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
 
     Structure * structure = findStructure(map, x, y);
 
-    if ((structure == nullptr) || (memcmp(&structure->name.at(1), "_HOLE", holeSuffixBytes) == 0))
+    if ((structure == nullptr) || isCrater(*structure))
     {
         if (center && ((structure != nullptr) ||
                        ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
@@ -136,7 +134,7 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
 
 void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
 {
-    int members = ((unit->flags & unit_flag::squad) != 0U) ? combat_rules::survivors(unit) : 1;
+    int members = unit->isSquad() ? combat_rules::survivors(unit) : 1;
     combat::Point point;
 
     while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
@@ -202,20 +200,18 @@ void combat::areaHit(BattleGame & game, const Projectile * projectile)
         }
     }
 
-    for (int i = 0; i < session.count; i++)
+    for (Unit & unit : session.allUnits())
     {
-        Unit * unit = &session.units.at(i);
-
-        if ((unit->flags & unit_flag::inactive) != 0U)
+        if (!unit.isActive())
         {
             continue;
         }
 
-        const int distance = staggeredDistance(center.x, center.y, unit->position.x, unit->position.y) + unit->altitude;
+        const int distance = staggeredDistance(center, unit.position) + unit.altitude;
 
         if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
         {
-            blastUnit(game, unit, *projectile);
+            blastUnit(game, &unit, *projectile);
         }
     }
 

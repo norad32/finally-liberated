@@ -146,7 +146,7 @@ const UnitType * accountLoss(const Session * session, const Fallen & item, LossL
 
     const UnitType * unitType = ledger.at(k).unitType;
 
-    if (((unitType->flags & unit_type_flag::kindMask) != unit_type_flag::infantry) &&
+    if (((unitType->flags & unit_type_flag::classMask) != unit_type_flag::infantry) &&
         (binary::masked(item.frame, slot_rules::dugInPose) != 0))
     {
         return nullptr;

@@ -3,6 +3,7 @@
 #include "fl/battle/grid.hpp"
 #include <cstdint>
 
+struct Cell;
 struct MatchState;
 struct Unit;
 
@@ -23,3 +24,14 @@ inline constexpr int outerRadius = 15;
 // Up to three friendly units nearby raise the score. Direct neighbours lower it.
 // Units with an ignored flag don't count.
 [[nodiscard]] int spacingScore(const MatchState & session, const Unit & unit, Position position, uint32_t ignored);
+
+[[nodiscard]] int terrainScore(const Cell & cell);
+
+// Objectives nearby raise the score. Those the army already holds count less.
+enum class OwnObjectives : uint8_t
+{
+    CountLess,
+    CountFully,
+};
+
+[[nodiscard]] int objectiveScore(const MatchState & session, int side, Position position, OwnObjectives own);

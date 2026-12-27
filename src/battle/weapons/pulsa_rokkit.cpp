@@ -21,7 +21,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
-#include <algorithm>
 #include <array>
 #include <cstdlib>
 
@@ -136,39 +135,25 @@ void displace(MatchState * session, Dice dice, const Pulse * p, int index, int d
     Unit * unit = &session->units.at(index);
     const Position position = p->center;
     const Position start = unit->position;
-    const int d = (start.x == position.x) && (start.y == position.y)
-                      ? dice.roll("impact_event:2") % 8
-                      : tileDirection(position.x, position.y, start.x, start.y, 0);
+    const int d = sameTile(start, position) ? dice.roll("impact_event:2") % 8
+                                            : tileDirection(position.x, position.y, start.x, start.y, 0);
     const int variant = (d * 3) + (dice.roll("impact_event:3") % 3);
-    bool fixed = (unit->flags & unit_flag::titan) != 0U;
+    bool fixed = unit->isTitan();
 
-    while (!fixed && (staggeredDistance(position.x, position.y, unit->position.x, unit->position.y) <= reach))
+    while (!fixed && (staggeredDistance(position, unit->position) <= reach))
     {
-        int x = unit->position.x + dx.at(variant);
-        int y = unit->position.y + dy.at(binary::parity(position.x)).at(variant);
+        Position next = unit->position;
+        next.x += dx.at(variant);
+        next.y += dy.at(binary::parity(position.x)).at(variant);
+        next = combat::clampToMap(*map, next);
 
-        x = std::max(x, 0);
-
-        if (x >= map->width)
-        {
-            x = map->width - 1;
-        }
-
-        y = std::max(y, -map_limits::rowBias);
-
-        if (y >= map->height - map_limits::rowBias)
-        {
-            y = map->height - map_limits::rowBias - 1;
-        }
-
-        if (((x == unit->position.x) && (y == unit->position.y)) || !canLand(session, unit, x, y, d))
+        if (sameTile(next, unit->position) || !canLand(session, unit, next.x, next.y, d))
         {
             fixed = true;
             break;
         }
 
-        unit->position.x = x;
-        unit->position.y = y;
+        unit->position = next;
     }
 
     unit->route.goal = unit->position;
@@ -193,18 +178,18 @@ void displace(MatchState * session, Dice dice, const Pulse * p, int index, int d
     motion->dy = screenY(map, unit->position) + static_cast<int>(fixed) - motion->y;
     motion->steps = (abs(motion->dx) > abs(motion->dy) ? abs(motion->dx) : abs(motion->dy)) / pixelsPerStep;
     motion->pulsa = true;
-    motion->height = ((unit->flags & unit_flag::squad) != 0U) ? 0 : vehicleHeight;
+    motion->height = unit->isSquad() ? 0 : vehicleHeight;
     push->hit = dice.roll("impact_event:4");
     push->impactRoll = dice.roll("impact_event:5");
     push->heading = board::heading(unitFrame(unit));
 
-    if ((unit->flags & unit_flag::titan) == 0U)
+    if (!unit->isTitan())
     {
         push->heading = binary::masked((push->heading + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)),
                                        board::directionMask);
     }
 
-    motion->angle = ((unit->flags & unit_flag::squad) != 0U) ? board::heading(unitFrame(unit)) : push->heading;
+    motion->angle = unit->isSquad() ? board::heading(unitFrame(unit)) : push->heading;
 }
 
 void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
@@ -238,7 +223,7 @@ void resolvePush(BattleGame & game, Unit * unit, const Push & push, int rolls, b
             const int before = battle.fallen_count;
             combat::impactLoss(game, unit, crushed ? "land_push:1" : "land_push:2");
 
-            if (((unit->flags & unit_flag::squad) == 0U) && (battle.fallen_count > before))
+            if (!unit->isSquad() && (battle.fallen_count > before))
             {
                 throwWreck(game.session.battle->fallen.at(before), *unit, push);
             }
@@ -257,7 +242,7 @@ void launchPulsa(BattleGame * game, Unit * unit, Projectile * projectile)
     const Map * map = &game->session.map;
     const Position from = unit->position;
     Position end = projectile->cell;
-    const int range = staggeredDistance(from.x, from.y, end.x, end.y);
+    const int range = staggeredDistance(from, end);
 
     if (range < minimumRange)
     {
@@ -364,12 +349,12 @@ void pulsa::detonate(BattleGame * game, Pulse * p)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((unit->flags & unit_flag::inactive) != 0U)
+        if (!unit->isActive())
         {
             continue;
         }
 
-        const int distance = staggeredDistance(position.x, position.y, unit->position.x, unit->position.y) + unit->altitude;
+        const int distance = staggeredDistance(position, unit->position) + unit->altitude;
 
         if (distance <= reach)
         {
@@ -423,7 +408,7 @@ void landPush(BattleGame * game, Unit * unit, const Push * push)
 {
     const bool final = push->state == 5;
     const bool outer = final && (push->distance >= 3);
-    const bool titan = final && !outer && ((unit->flags & unit_flag::titan) != 0U);
+    const bool titan = final && !outer && unit->isTitan();
     constexpr int titanRolls = 6;
     int rolls = titan ? titanRolls : push->state + 1;
 
@@ -432,7 +417,7 @@ void landPush(BattleGame * game, Unit * unit, const Push * push)
         rolls = static_cast<int>(push->hit % outerRoll > 1);
     }
 
-    if ((unit->flags & unit_flag::squad) != 0U)
+    if (unit->isSquad())
     {
         scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
 
@@ -440,7 +425,7 @@ void landPush(BattleGame * game, Unit * unit, const Push * push)
         {
             rolls = 0;
         }
-        else if (!outer && (!final || ((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)))
+        else if (!outer && (!final || (unit->unitType->unitClass() == UnitClass::Infantry)))
         {
             combat::thinSquad(*game, unit);
             combat::casualty(*game, unit, "land_push:3");

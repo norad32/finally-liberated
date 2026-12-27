@@ -26,7 +26,7 @@ constexpr int baseChance = 25;
 
 int combat::separation(const Unit * attacker, const Unit * target)
 {
-    return staggeredDistance(attacker->position.x, attacker->position.y, target->position.x, target->position.y);
+    return staggeredDistance(attacker->position, target->position);
 }
 
 int combat::relativeHeading(const Unit * attacker, const Unit * target)
@@ -110,31 +110,29 @@ int towerPreview(const MatchState * session, Dice dice, const Unit * unit, Weapo
 {
     int charge = 0;
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & ally : session->allUnits())
     {
-        const Unit * ally = &session->units.at(i);
-
-        if (hostile(*session, ally->side, unit->side) || ((ally->flags & unit_flag::inactive) != 0U))
+        if (hostile(*session, ally.side, unit->side) || !ally.isActive())
         {
             continue;
         }
 
-        const int distance = combat::separation(ally, unit);
+        const int distance = combat::separation(&ally, unit);
 
         if ((distance == 0) || (distance >= chargeRange))
         {
             continue;
         }
 
-        if ((ally->flags & unit_flag::squad) != 0U)
+        if (ally.isSquad())
         {
             charge += 2;
         }
-        else if ((ally->flags & unit_flag::shielded) != 0U)
+        else if ((ally.flags & unit_flag::shielded) != 0U)
         {
             charge++;
         }
-        else if ((ally->flags & unit_flag::titan) != 0U)
+        else if (ally.isTitan())
         {
             charge += 1 + (dice.roll("special_parameters:1") % chargeChoices);
         }
@@ -170,14 +168,14 @@ int liftValue(const UnitType & unitType)
 {
     constexpr int thirdShare = 33;
     constexpr int halfShare = 50;
-    const int kind = unit_type_flag::kind(unitType.flags);
+    const UnitClass unitClass = unitType.unitClass();
 
-    if (kind == unit_kind::titan)
+    if (unitClass == UnitClass::Titan)
     {
         return 0;
     }
 
-    return unitType.price * ((kind == 4) || (kind == unit_kind::heavyVehicle) ? thirdShare : halfShare);
+    return unitType.price * ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? thirdShare : halfShare);
 }
 
 // The percentage of armour rolls that a weapon beats.
@@ -223,7 +221,7 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
     }
     else if (weapon->effect() == WeaponEffect::BubbleChukka)
     {
-        if ((target->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)
+        if (target->unitType->unitClass() == UnitClass::Infantry)
         {
             return 0;
         }
@@ -248,7 +246,7 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
         }
     }
 
-    if ((target->flags & unit_flag::squad) != 0U)
+    if (target->isSquad())
     {
         const int live = combat_rules::survivors(target);
         value = (live != 0) ? value / live * weapon->multiplier : 0;
@@ -262,7 +260,7 @@ namespace
 
 bool inRange(const MatchState * session, const Unit * attacker, const Unit * target, WeaponProfile profile)
 {
-    if ((profile.end < 0) || ((target->flags & unit_flag::inactive) != 0U) || !hostile(*session, attacker->side, target->side))
+    if ((profile.end < 0) || !target->isActive() || !hostile(*session, attacker->side, target->side))
     {
         return false;
     }
@@ -286,13 +284,8 @@ bool inRange(const MatchState * session, const Unit * attacker, const Unit * tar
         return false;
     }
 
-    return (profile.indirect && ((target->flags & binary::bit(attacker->side)) != 0U)) || lineOfSight(&session->map,
-                                                                                                      attacker->position.x,
-                                                                                                      attacker->position.y,
-                                                                                                      sightHeight(*attacker),
-                                                                                                      target->position.x,
-                                                                                                      target->position.y,
-                                                                                                      sightHeight(*target));
+    return (profile.indirect && ((target->flags & binary::bit(attacker->side)) != 0U)) ||
+           hasLineOfSight(session->map, *attacker, *target);
 }
 
 } // namespace

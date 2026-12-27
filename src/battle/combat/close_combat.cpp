@@ -7,6 +7,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -40,7 +41,7 @@ bool faceOpponent(BattleGame & game, Unit * attacker, const Unit * target)
     }
 
     if (((attacker->flags & unit_flag::retreating) == 0U) &&
-        (((session->turn != session->owner) && (game.options.watch_ai == 0)) || !isSeenBy(*attacker, session->owner)))
+        (((session->turn != session->owner) && (game.options.watch_ai == 0)) || !hasLineOfSight(session->owner, *attacker)))
     {
         attacker->position.facing = board::standing(d);
         attacker->arrived = false;
@@ -56,7 +57,7 @@ void startPose(Unit & unit)
     constexpr int closeCombatPose = 0x100;
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
-    unit.recoil_time = 2 * (times.total() + (times.count * unit.memberDelays.at(4)));
+    unit.recoil_time = 2 * (times.total() + (times.count * unit.memberDelays.at(board::leader)));
     unit.recoil_pending = true;
 }
 
@@ -70,7 +71,7 @@ void startCloseCombat(BattleGame * game, Unit * left)
     Battle * battle = session->battle.get();
 
     if ((static_cast<unsigned>(left->target) >= static_cast<unsigned>(session->count)) ||
-        ((session->units.at(left->target).flags & unit_flag::inactive) != 0U))
+        !session->units.at(left->target).isActive())
     {
         battle->phase.rest();
         return;
@@ -96,8 +97,7 @@ void startCloseCombat(BattleGame * game, Unit * left)
     resolveCloseCombat(left, right, Dice{game->rng}, battle->duel);
 
     if (((battle->duel.front().traits & combat_rules::specialTrait) != 0U) &&
-        ((right->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) &&
-        (binary::parity(Dice{game->rng}.roll("start_assault:1")) != 0))
+        (right->unitType->unitClass() == UnitClass::Infantry) && (binary::parity(Dice{game->rng}.roll("start_assault:1")) != 0))
     {
         battle->duel.at(1).score = -defeatScore;
     }
@@ -219,7 +219,7 @@ void advanceCloseCombat(BattleGame * game, int elapsed)
             finishCloseCombat(*game);
         }
 
-        if ((unit->flags & unit_flag::destroyed) == 0U)
+        if (!unit->isDestroyed())
         {
             unit->position.facing = board::standing(board::heading(unit->position.facing));
             unit->arrived = false;

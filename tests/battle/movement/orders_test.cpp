@@ -27,7 +27,7 @@ struct Orders : test_support::Skirmish
     {
         session->search.routeCosts.allocate(size_t{size} * size);
         REQUIRE(session->search.routeCosts);
-        type.flags = unit_type_flag::launcher;
+        type.flags = unit_type_flag::vehicle;
         type.speed = 4;
         shooter->movement = 8;
     }

@@ -51,26 +51,24 @@ void scoreObjectives(MatchState * session, std::array<int, 2> & scores)
         int nearest = turn_rules::initialDistance;
         int owner = session->objective_owner.at(i);
 
-        for (int j = 0; j < session->count; j++)
+        for (const Unit & unit : session->allUnits())
         {
-            const Unit * unit = &session->units.at(j);
-
-            if ((unit->flags & unit_flag::inactive) != 0U)
+            if (!unit.isActive())
             {
                 continue;
             }
 
             const int distance = staggeredDistance(static_cast<int32_t>(region->objectives.at(i).front()),
                                                    static_cast<int32_t>(region->objectives.at(i).at(1)),
-                                                   unit->position.x,
-                                                   unit->position.y);
+                                                   unit.position.x,
+                                                   unit.position.y);
 
             if (distance > turn_rules::objectiveRadius)
             {
                 continue;
             }
 
-            const int bucket = static_cast<int>(session->armies.at(unit->side).faction != faction_id::imperial);
+            const int bucket = static_cast<int>(session->armies.at(unit.side).faction != faction_id::imperial);
 
             if (distance < nearest)
             {
@@ -98,7 +96,7 @@ void checkPlayer(MatchState * session, int side)
 
     for (int i = 0; i < session->count; i++)
     {
-        if ((session->units.at(i).side == side) && ((session->units.at(i).flags & unit_flag::inactive) == 0U))
+        if ((session->units.at(i).side == side) && session->units.at(i).isActive())
         {
             return;
         }
@@ -175,18 +173,13 @@ namespace
 
 bool hasOrders(const MatchState & session, int side)
 {
-    for (int i = 0; i < session.count; i++)
-    {
-        const Unit & unit = session.units.at(i);
-
-        if ((unit.side == side) && !unit.detached && ((unit.flags & unit_flag::inactive) == 0U) &&
-            ((session.armies.at(side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) == 0U))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    const auto & flags = session.armies.at(side).detachmentFlags;
+    return std::ranges::any_of(session.allUnits(),
+                               [&flags, side](const Unit & unit)
+                               {
+                                   return (unit.side == side) && !unit.detached && unit.isActive() &&
+                                          ((flags.at(unit.detachment) & detachment_flag::spent) == 0U);
+                               });
 }
 
 // An army pays for the objectives that its enemies hold.
@@ -205,17 +198,16 @@ void finishOrders(MatchState * session, int detachment)
         }
     }
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & f : session->allUnits())
     {
-        Unit * f = &session->units.at(i);
-        f->undo.valid = false;
+        f.undo.valid = false;
 
-        if ((f->side != session->turn) || f->detached || ((detachment >= 0) && (f->detachment != detachment)))
+        if ((f.side != session->turn) || f.detached || ((detachment >= 0) && (f.detachment != detachment)))
         {
             continue;
         }
 
-        finishUses(f);
+        finishUses(&f);
     }
 
     session->action_mode = 0;
@@ -299,14 +291,12 @@ void prepareRound(BattleGame * game)
         b->review_losses = session->armies.at(selected->side).losses.at(selected->detachment);
     }
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & unit : session->allUnits())
     {
-        Unit * unit = &session->units.at(i);
-
-        if (((game->shared_turn != 0) || (unit->side == session->turn)) &&
-            ((unit->flags & turn_rules::shieldState) == unit_flag::shielded))
+        if (((game->shared_turn != 0) || (unit.side == session->turn)) &&
+            ((unit.flags & turn_rules::shieldState) == unit_flag::shielded))
         {
-            combat_effects::repairExtended(game, unit);
+            combat_effects::repairExtended(game, &unit);
         }
     }
 
@@ -377,41 +367,39 @@ bool refreshRound(BattleGame * game)
     MatchState * session = &game->session;
     bool withdrawing = false;
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & f : session->allUnits())
     {
-        Unit * f = &session->units.at(i);
-
-        if (((game->shared_turn == 0) && (f->side != session->turn)) || f->detached)
+        if (((game->shared_turn == 0) && (f.side != session->turn)) || f.detached)
         {
             continue;
         }
 
-        if (f->digging)
+        if (f.digging)
         {
-            f->digging = false;
-            f->dugIn = true;
-            scatterSquadMembers(game->session, *f, CosmeticRandom{game->rng});
+            f.digging = false;
+            f.dugIn = true;
+            scatterSquadMembers(game->session, f, CosmeticRandom{game->rng});
         }
 
-        refreshAllowance(f, session->round, Dice{game->rng});
+        refreshAllowance(&f, session->round, Dice{game->rng});
 
-        if ((f->unitType->flags & unit_type_flag::transport) != 0U)
+        if ((f.unitType->flags & unit_type_flag::transport) != 0U)
         {
             for (int j = 0; j < session->count; j++)
             {
-                if (session->units.at(j).transportId == f->id)
+                if (session->units.at(j).transportId == f.id)
                 {
-                    session->units.at(j).transportMovementBudget = static_cast<int16_t>(f->movement);
+                    session->units.at(j).transportMovementBudget = static_cast<int16_t>(f.movement);
                 }
             }
         }
 
-        if ((f->flags & unit_flag::retreating) != 0U)
+        if ((f.flags & unit_flag::retreating) != 0U)
         {
-            f->uses = f->movement = f->snapFireShots = 0;
-            f->flags |= turn_rules::retreatOrders;
+            f.uses = f.movement = f.snapFireShots = 0;
+            f.flags |= turn_rules::retreatOrders;
 
-            if ((f->flags & unit_flag::embarked) == 0U)
+            if ((f.flags & unit_flag::embarked) == 0U)
             {
                 withdrawing = true;
             }
@@ -419,7 +407,7 @@ bool refreshRound(BattleGame * game)
             continue;
         }
 
-        applyLossPenalty(session, f);
+        applyLossPenalty(session, &f);
     }
 
     return withdrawing;
@@ -570,9 +558,8 @@ bool passActivation(BattleGame * game, MatchState * session, Battle * battle)
 
 bool hasUnits(const MatchState & session, int side)
 {
-    return std::ranges::any_of(std::span{session.units}.first(static_cast<size_t>(session.count)),
-                               [side](const Unit & unit)
-                               { return (unit.side == side) && ((unit.flags & unit_flag::inactive) == 0U); });
+    return std::ranges::any_of(session.allUnits(),
+                               [side](const Unit & unit) { return (unit.side == side) && unit.isActive(); });
 }
 
 // False while the victory prompt is open. Closing it finishes the round.

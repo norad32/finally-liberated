@@ -95,7 +95,7 @@ void vortexLoss(BattleGame & game, Unit & unit)
 {
     // Vortex victims make the usual loss sound, but never roll a falling
     // direction or enter the saved wreck list. The burst has its own lifetime.
-    const bool infantry = (unit.unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry;
+    const bool infantry = unit.unitType->unitClass() == UnitClass::Infantry;
 
     while (infantry && (combat_rules::survivors(&unit) > 1))
     {
@@ -105,14 +105,14 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
     const char * site = infantry ? "barrage_event:1" : "barrage_event:2";
 
-    if (!infantry && ((unit.flags & unit_flag::titan) != 0U))
+    if (!infantry && unit.isTitan())
     {
         site = "barrage_event:3";
     }
 
     game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.session.unitIndex(&unit)});
 
-    if ((unit.flags & unit_flag::destroyed) == 0U)
+    if (!unit.isDestroyed())
     {
         combat::removeMember(game, &unit, false);
         game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
@@ -202,13 +202,12 @@ void combat_effects::vortexDamage(BattleGame & game, const Pulse & field)
     {
         auto & unit = session.units.at(i);
 
-        if (((unit.flags & unit_flag::inactive) != 0U) ||
-            (staggeredDistance(unit.position.x, unit.position.y, field.center.x, field.center.y) + unit.altitude > 1))
+        if (!unit.isActive() || (staggeredDistance(unit.position, field.center) + unit.altitude > 1))
         {
             continue;
         }
 
-        if ((unit.flags & unit_flag::titan) == 0U)
+        if (!unit.isTitan())
         {
             vortexLoss(game, unit);
         }

@@ -37,9 +37,6 @@ struct Occupant
 namespace routes
 {
 
-[[nodiscard]] bool small(const Unit * movingUnit);
-[[nodiscard]] bool sameDetachment(const Unit * left, const Unit * right);
-
 // The direction in which a large unit at this position reaches the tile, or -1.
 [[nodiscard]] int spoke(const Unit * unit, Position position, int x, int y);
 [[nodiscard]] Occupant occupant(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode);

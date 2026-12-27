@@ -9,6 +9,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
@@ -176,7 +177,7 @@ bool combat_effects::shieldHit(BattleGame * game, Unit * unit, const Weapon * we
 combat::ImpactResult
 combat::impact(BattleGame & game, const Unit * attacker, Unit * target, const Weapon * weapon, Point & point)
 {
-    if ((attacker != nullptr) && game.session.battle->fields && ((target->flags & unit_flag::titan) == 0U))
+    if ((attacker != nullptr) && game.session.battle->fields && !target->isTitan())
     {
         const Map * map = &game.session.map;
         Position start = attacker->position;
@@ -257,9 +258,9 @@ void disableWeapon(BattleGame & game, Unit & target, int mount, bool permanent, 
 
     UnitView & unitView = game.session.viewOf(target);
 
-    if ((unitView.pose_delay.at(4) > 0) && (length > 1))
+    if ((unitView.pose_delay.at(board::leader) > 0) && (length > 1))
     {
-        unitView.pose_frame.at(4) = (unitView.pose_frame.at(4) + 1) % length;
+        unitView.pose_frame.at(board::leader) = (unitView.pose_frame.at(board::leader) + 1) % length;
     }
 }
 

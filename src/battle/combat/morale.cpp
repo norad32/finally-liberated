@@ -10,7 +10,6 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
-#include <span>
 
 namespace
 {
@@ -21,10 +20,10 @@ constexpr int suppressionRange = 75;
 
 bool hasSupport(const MatchState & session, const Unit & unit)
 {
-    return std::ranges::any_of(std::span{session.units}.first(session.count),
+    return std::ranges::any_of(session.allUnits(),
                                [&unit](const Unit & ally)
                                {
-                                   return (ally.side == unit.side) && ((ally.flags & unit_flag::inactive) == 0U) &&
+                                   return (ally.side == unit.side) && ally.isActive() &&
                                           ((ally.unitType->flags & unit_type_flag::moraleSupport) != 0U) &&
                                           (ally.position.y >= 0) && (combat::separation(&unit, &ally) <= allyRadius);
                                });
@@ -71,7 +70,7 @@ void checkSuppression(MatchState & session, Dice dice, int side, int detachment)
     const int percent = lossPercent(*loss, baseline);
     bool first = true;
 
-    for (Unit & unit : std::span{session.units}.first(session.count))
+    for (Unit & unit : session.allUnits())
     {
         if ((unit.side != side) || (unit.detachment != detachment) || unit.detached)
         {

@@ -8,6 +8,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/phase.hpp"
@@ -45,18 +46,7 @@ void flightTick(Unit * unit, int elapsed)
 // Boarding and leaving a transport has its own motion.
 bool isSquadWalking(const Unit & unit)
 {
-    if (((unit.flags & unit_flag::squad) != 0U) && (unit.transfer_action == 0))
-    {
-        for (size_t i = 0; i < unit.members.size(); i++)
-        {
-            if (unit.isWalking(i))
-            {
-                return true;
-            }
-        }
-    }
-
-    return false;
+    return unit.isSquad() && (unit.transfer_action == 0) && unit.isWalking();
 }
 
 bool tickIndependent(MatchState * session, Unit * unit, int elapsed)
@@ -103,15 +93,7 @@ bool tickIndependent(MatchState * session, Unit * unit, int elapsed)
         if (r->finishing)
         {
             /* Stopping the leader for the announcement leaves each child's run callback active. */
-            r->finishing = false;
-
-            for (int j = 0; j < 4; j++)
-            {
-                if (unit->isWalking(j))
-                {
-                    r->finishing = true;
-                }
-            }
+            r->finishing = unit->areFollowersWalking();
         }
 
         return true;
@@ -136,7 +118,7 @@ void finishDelayedStep(const BattleGame * game, Unit * unit)
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
 void advanceSquadTurn(BattleGame & game, Unit & unit, int elapsed)
 {
-    const auto & leader = unit.members.at(4);
+    const auto & leader = unit.members.at(board::leader);
     const int x = leader.x;
     const int y = leader.y;
 
@@ -153,7 +135,7 @@ bool advanceTravel(BattleGame * game, Unit * unit, int elapsed)
 {
     Route * r = &unit->route;
 
-    if ((unit->flags & unit_flag::squad) != 0U)
+    if (unit->isSquad())
     {
         if (!walkTick(unit, game->session.viewOf(*unit), elapsed))
         {
@@ -167,7 +149,7 @@ bool advanceTravel(BattleGame * game, Unit * unit, int elapsed)
 
     if ((unit->flags & unit_flag::inTransit) == 0U)
     {
-        unit->arrived = (unit->flags & unit_flag::squad) != 0;
+        unit->arrived = unit->isSquad();
         routes::restartIdle(*unit, game->session.viewOf(*unit));
 
         if (r->finishing)
@@ -189,11 +171,11 @@ bool advanceTravel(BattleGame * game, Unit * unit, int elapsed)
             return true;
         }
 
-        if ((!r->charging || ((unit->flags & unit_flag::squad) == 0U)) && snapFire(game, unit))
+        if ((!r->charging || !unit->isSquad()) && snapFire(game, unit))
         {
             routes::stop(game, unit);
         }
-        else if ((r->count == 0) && ((unit->position.x != r->goal.x) || (unit->position.y != r->goal.y)))
+        else if ((r->count == 0) && !sameTile(unit->position, r->goal))
         {
             /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
                new search. */
@@ -206,7 +188,7 @@ bool advanceTravel(BattleGame * game, Unit * unit, int elapsed)
         else if (routes::beginStep(game, unit))
         {
             /* Only the leader retries at time zero when its callback chains the next step. */
-            if ((unit->flags & unit_flag::squad) != 0U)
+            if (unit->isSquad())
             {
                 walkTick(unit, game->session.viewOf(*unit), 0);
             }
@@ -253,7 +235,7 @@ void advanceRoutes(BattleGame * game, int elapsed)
         const Position from = unit->position;
         routes::midpoint(session, unit);
 
-        if ((unit->flags & unit_flag::squad) != 0U)
+        if (unit->isSquad())
         {
             startWalk(
                 session, unit, CosmeticRandom{game->rng}, true, routes::stepBank(&session->map, from, unit->position, true));
@@ -285,13 +267,14 @@ void snapDestination(MatchState & session, const Unit * unit, CosmeticRandom ran
     std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
     memcpy(previous.data(), unitView.scatter.data(), sizeof previous);
 
-    if ((unit->flags & unit_flag::squad) != 0U)
+    if (unit->isSquad())
     {
         const int dir = board::heading(unit->position.facing);
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            if (!unit->isAlive(i) || (unitView.pose_delay.at(i) <= 0) || ((i != 4) && (unitView.childDugIn != unit->dugIn)))
+            if (!unit->isAlive(i) || (unitView.pose_delay.at(i) <= 0) ||
+                ((i != board::leader) && (unitView.childDugIn != unit->dugIn)))
             {
                 continue;
             }
@@ -321,8 +304,7 @@ bool isWaitingAtMidpoint(const Unit & unit)
 {
     // A spent squad can finish its order while the leader is idle,
     // before the midpoint callback moves the sprites and logical cell.
-    return ((unit.flags & unit_flag::squad) != 0U) && (unit.movement == 0) && (unit.second_half == 0) &&
-           (unit.members.at(4).wait != 0);
+    return unit.isSquad() && (unit.movement == 0) && (unit.second_half == 0) && (unit.members.at(board::leader).wait != 0);
 }
 
 bool resumeRoutes(BattleGame * game)
@@ -336,7 +318,7 @@ bool resumeRoutes(BattleGame * game)
         /* Poll only the selected route or formation. An unrelated squad can still be finishing a
            previous withdrawal. */
         if ((i != session->selected) &&
-            (!session->moveInFormation || !routes::sameDetachment(unit, &session->units.at(session->selected))))
+            (!session->moveInFormation || !sameDetachment(*unit, session->units.at(session->selected))))
         {
             continue;
         }
@@ -366,12 +348,9 @@ bool resumeRoutes(BattleGame * game)
             return true;
         }
 
-        for (int j = 0; j < board::squadMembers; j++)
+        if (unit->isWalking())
         {
-            if (unit->isWalking(j))
-            {
-                return true;
-            }
+            return true;
         }
 
         if (unit->route.active)
@@ -395,7 +374,7 @@ void finishRoutePoll(BattleGame * game)
     {
         Unit * f = &session->units.at(session->selected);
 
-        if ((f->position.x != f->route.goal.x) || (f->position.y != f->route.goal.y))
+        if (!sameTile(f->position, f->route.goal))
         {
             if (f->movement == 0)
             {

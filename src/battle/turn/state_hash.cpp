@@ -136,7 +136,7 @@ uint64_t stateHash(const MatchState & session, const Random & rng)
         addArmy(hash, army);
     }
 
-    for (const Unit & unit : std::span{session.units}.first(static_cast<size_t>(session.count)))
+    for (const Unit & unit : session.allUnits())
     {
         addUnit(hash, unit);
     }

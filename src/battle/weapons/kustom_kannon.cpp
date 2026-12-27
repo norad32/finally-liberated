@@ -4,6 +4,7 @@
 #include "battle/map/structures.hpp"
 #include "battle/movement/travel_cost.hpp"
 #include "battle/weapons/effects.hpp"
+#include "battle/weapons/volley.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -21,7 +22,7 @@ constexpr int hitSpacingMs = 200;
 
 void misfire(BattleGame & game, Unit & gun, const Weapon * weapon)
 {
-    if ((gun.flags & unit_flag::titan) != 0U)
+    if (gun.isTitan())
     {
         return;
     }
@@ -63,8 +64,7 @@ void weapon_effects::fireKustom(BattleGame & game, Unit * left, Unit * target, c
     }
 
     const int facing = board::heading(left->position.facing);
-    const auto & mount = left->unitType->offsets.front();
-    const combat::Point offset = combat::project(facing, {.x = mount.at(0), .y = mount.at(1)});
+    const combat::Point offset = volley::mountOffset(*left, 0, facing);
     const combat::Point origin = combat::tilePoint(session.map, left->position);
     combat::ImpactResult result = combat::ImpactResult::None;
 
@@ -89,16 +89,16 @@ void weapon_effects::fireKustom(BattleGame & game, Unit * left, Unit * target, c
             .target = session.unitIndex(target),
             .cell = target->position,
             .x = origin.x + offset.x,
-            .y = origin.y + offset.y - mount.at(2),
+            .y = origin.y + offset.y,
             .delay = (result != combat::ImpactResult::None) ? hitSpacingMs * i : 1,
-            .height = mount.at(2),
+            .height = left->unitType->offsets.front().at(2),
         };
         shot.land(result);
         flight::fly(*session.battle, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
     }
 
     // The shots start above the old cell even after a freestanding gun kicks back.
-    if ((left->flags & unit_flag::titan) == 0U)
+    if (!left->isTitan())
     {
         kickBack(session, *left, facing);
     }

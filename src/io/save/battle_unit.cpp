@@ -30,7 +30,7 @@ constexpr int secondaryRecoil = 0x40;
 constexpr int launcherRecoil = 0x80;
 constexpr int contactPose = 0x100;
 
-unsigned unitExtension(int size, int kind)
+unsigned unitExtension(int size, UnitClass unitClass)
 {
     constexpr unsigned titanVehicle = unit_flag::shielded | unit_flag::titan;
 
@@ -39,16 +39,16 @@ unsigned unitExtension(int size, int kind)
         return unit_flag::squad;
     }
 
-    switch (kind)
+    switch (unitClass)
     {
-        case unit_kind::titan:
+        case UnitClass::Titan:
             return titanVehicle;
 
-        case 4:
-        case unit_kind::heavyVehicle:
+        case UnitClass::Walker:
+        case UnitClass::SuperHeavy:
             return unit_flag::shielded;
 
-        case unit_kind::aircraft:
+        case UnitClass::Aircraft:
             return unit_flag::aircraft;
 
         default:
@@ -56,35 +56,38 @@ unsigned unitExtension(int size, int kind)
     }
 }
 
-bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
+bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass unitClass)
 {
-    if (((unit->flags & unit_flag::embarked) == 0U) || (kind == 1))
+    if (((unit->flags & unit_flag::embarked) == 0U) || (unitClass == UnitClass::Infantry))
     {
         return true;
     }
 
-    return (kind == unit_kind::launcher) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
+    return (unitClass == UnitClass::Vehicle) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
            (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~thirdShot) == 0) &&
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool checkUnitPose(const Session & match, const Unit & unit, int kind, const UnitHeader & header)
+bool checkUnitPose(const Session & match, const Unit & unit, UnitClass unitClass, const UnitHeader & header)
 {
     const int frame = header.frame;
     const int stance = unitFrame(&unit);
-    const bool recoil = (kind == unit_kind::titan) ||
-                        ((kind != 1) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
-                                         (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
+    const bool recoil =
+        (unitClass == UnitClass::Titan) ||
+        ((unitClass != UnitClass::Infantry) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
+                                                (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
     const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact =
-        (match.force_count != 0) && ((kind == 2) || (kind == unit_kind::launcher)) && (frame == pose(contactPose));
+    const bool contact = (match.force_count != 0) &&
+                         ((unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle)) &&
+                         (frame == pose(contactPose));
 
     if ((frame == stance) || header.turning || contact || (unit.transportId && (frame == 0)))
     {
         return true;
     }
 
-    const bool launching = (kind == unit_kind::titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
+    const bool launching =
+        (unitClass == UnitClass::Titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
 
     return recoil &&
            ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))) || launching);
@@ -95,12 +98,12 @@ bool readPoseExtension(Reader & reader,
                        const Catalog & catalog,
                        Random & rng,
                        Unit * unit,
-                       int kind,
+                       UnitClass unitClass,
                        const UnitHeader & header)
 {
     const UnitType * unitType = unit->unitType;
     const int size = squadSize(unitType);
-    const unsigned extension = unitExtension(size, kind);
+    const unsigned extension = unitExtension(size, unitClass);
 
     if ((unit->flags & extensionMask) != extension)
     {
@@ -109,7 +112,7 @@ bool readPoseExtension(Reader & reader,
 
     /* Hidden expendable launchers stay in their detachment. Refresh their third bank and
        movement next turn even though they cannot act. */
-    if (!checkSpentLauncher(unitType, unit, kind))
+    if (!checkSpentLauncher(unitType, unit, unitClass))
     {
         return false;
     }
@@ -122,7 +125,7 @@ bool readPoseExtension(Reader & reader,
         return readSquadPose(reader, *unit, session.viewOf(*unit), size);
     }
 
-    if (kind == unit_kind::aircraft)
+    if (unitClass == UnitClass::Aircraft)
     {
         return readAircraftPose(reader, session, *unit, header.frame, header.parked);
     }
@@ -134,12 +137,12 @@ bool readPoseExtension(Reader & reader,
         return readEquipment(reader, *unit, catalog);
     }
 
-    return (kind == 2) || (kind == unit_kind::launcher);
+    return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
 }
 
-bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, int kind)
+bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, UnitClass unitClass)
 {
-    if (kind == unit_kind::aircraft)
+    if (unitClass == UnitClass::Aircraft)
     {
         const bool eligible = canSaveAircraft(*session, *unit, regional, slot);
 
@@ -148,13 +151,13 @@ bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit 
             return eligible;
         }
     }
-    else if ((squadSize(unit->unitType) == 1) && (kind != 2) && (kind != 4) && (kind != unit_kind::launcher) &&
-             (kind != unit_kind::heavyVehicle) && (kind != unit_kind::titan))
+    else if ((squadSize(unit->unitType) == 1) && (unitClass != UnitClass::LightVehicle) && (unitClass != UnitClass::Walker) &&
+             (unitClass != UnitClass::Vehicle) && (unitClass != UnitClass::SuperHeavy) && (unitClass != UnitClass::Titan))
     {
         return false;
     }
 
-    if ((kind == unit_kind::titan) && !validMounts(unit))
+    if ((unitClass == UnitClass::Titan) && !validMounts(unit))
     {
         return false;
     }
@@ -216,21 +219,21 @@ bool readUnit(Reader & reader,
         return false;
     }
 
-    const int kind = unit_type_flag::kind(type.flags);
+    const UnitClass unitClass = type.unitClass();
 
-    if (!readPoseExtension(reader, session, catalog, rng, unit, kind, *header))
+    if (!readPoseExtension(reader, session, catalog, rng, unit, unitClass, *header))
     {
         return false;
     }
 
     /* Weapon and close-combat poses can outlast the combat callback.
        The reload places the vehicle in its stationary pose. */
-    if (!checkUnitPose(session, *unit, kind, *header))
+    if (!checkUnitPose(session, *unit, unitClass, *header))
     {
         return false;
     }
 
-    if (kind == unit_kind::titan)
+    if (unitClass == UnitClass::Titan)
     {
         combat::finishLaunch(*unit);
     }
@@ -248,7 +251,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
         const Unit * unit = &session.units.at(i);
         /* Do not replace a valid slot with a truncated specialist record while the unit extension
            cannot be read. */
-        const int kind = unit_type_flag::kind(unit->unitType->flags);
+        const UnitClass unitClass = unit->unitType->unitClass();
 
         if (unit->detached)
         {
@@ -260,7 +263,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
             continue;
         }
 
-        if (!checkSaveUnit(slot, &session, regional, unit, kind))
+        if (!checkSaveUnit(slot, &session, regional, unit, unitClass))
         {
             return false;
         }
@@ -273,10 +276,11 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
 
         if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
             ((unit->recoil != 0) && (unit->recoil != primaryRecoil) && (unit->recoil != secondaryRecoil) &&
-             ((unit->recoil != launcherRecoil) || (kind != unit_kind::titan)) &&
+             ((unit->recoil != launcherRecoil) || (unitClass != UnitClass::Titan)) &&
              (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
-            ((unit->recoil != 0) && (kind != unit_kind::titan) &&
-             ((kind == 1) || (!regional && !quick && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
+            ((unit->recoil != 0) && (unitClass != UnitClass::Titan) &&
+             ((unitClass == UnitClass::Infantry) ||
+              (!regional && !quick && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
         {
             return false;
         }

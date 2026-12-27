@@ -92,14 +92,9 @@ void pauseSearch(BattleGame & game)
     }
 }
 
-int distance(Position left, Position right)
-{
-    return staggeredDistance(left.x, left.y, right.x, right.y);
-}
-
 bool enemy(const MatchState * session, const Unit * unit, const Unit * other)
 {
-    return ((other->flags & unit_flag::inactive) == 0U) && hostile(*session, other->side, unit->side);
+    return other->isActive() && hostile(*session, other->side, unit->side);
 }
 
 bool canFight(const Unit & unit)
@@ -111,7 +106,7 @@ void closeRating(MatchState * session, Unit * attacker, int i, Choices * c)
 {
     const Unit * target = &session->units.at(i);
 
-    if ((distance(attacker->position, target->position) > attacker->unitType->speed) || !canFight(*attacker) ||
+    if ((staggeredDistance(attacker->position, target->position) > attacker->unitType->speed) || !canFight(*attacker) ||
         !canFight(*target))
     {
         return;
@@ -180,7 +175,7 @@ void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon
             continue;
         }
 
-        const int d = distance(attacker->position, t->position);
+        const int d = staggeredDistance(attacker->position, t->position);
 
         if (!first && !weaponReaches(weapon, d))
         {
@@ -199,13 +194,7 @@ void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon
             continue;
         }
 
-        if (((points > value) || ((points == value) && (d < range))) && lineOfSight(&session->map,
-                                                                                    attacker->position.x,
-                                                                                    attacker->position.y,
-                                                                                    sightHeight(*attacker),
-                                                                                    t->position.x,
-                                                                                    t->position.y,
-                                                                                    sightHeight(*t)))
+        if (((points > value) || ((points == value) && (d < range))) && hasLineOfSight(session->map, *attacker, *t))
         {
             best = i;
             range = d;
@@ -225,7 +214,7 @@ void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon
 
         if (!first)
         {
-            range = distance(attacker->position, session->units.at(best).position);
+            range = staggeredDistance(attacker->position, session->units.at(best).position);
         }
     }
 
@@ -249,7 +238,7 @@ void rateWeapon(MatchState & session, Dice dice, Unit * unit, Choices & c, int b
 
         for (int j = profile.first; j < profile.end; j++)
         {
-            if (((unit->flags & unit_flag::shielded) != 0U) && ((unit->disabled_slots & binary::bit(j)) != 0U))
+            if (weaponDisabled(unit, j))
             {
                 continue;
             }
@@ -345,7 +334,7 @@ Assessment assessUnit(MatchState & session, Dice dice, Unit & unit)
 
     /* The detachment's total includes parked aircraft, but no individual rating is installed
        until the plane enters play. */
-    if (((unit.flags & unit_flag::destroyed) != 0U) && (unit.position.y == -2))
+    if (unit.isDestroyed() && (unit.position.y == -2))
     {
         return {.total = ai_rules::maximumRating};
     }
@@ -418,18 +407,16 @@ Unit * launchAircraft(BattleGame * game)
 {
     MatchState * session = &game->session;
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & unit : session->allUnits())
     {
-        Unit * unit = &session->units.at(i);
-
-        if ((unit->side != session->turn) || unit->detached || ((unit->unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
-            ((unit->flags & unit_flag::destroyed) == 0U) || ((unit->flags & ai_order::held) != 0U) || (unit->uses == 0) ||
-            ((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U))
+        if ((unit.side != session->turn) || unit.detached || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
+            !unit.isDestroyed() || ((unit.flags & ai_order::held) != 0U) || (unit.uses == 0) ||
+            ((session->armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
         {
             continue;
         }
 
-        const Position edge = playerEdge(session, unit->side);
+        const Position edge = playerEdge(session, unit.side);
         Position position = boundaryCell(session, edge);
         int attempts = 0;
 
@@ -447,17 +434,17 @@ Unit * launchAircraft(BattleGame * game)
                 position.y = axis;
             }
 
-            if (placementCost(session, unit, position.x, position.y, true) < placement_rules::blockedCost)
+            if (placementCost(session, &unit, position.x, position.y, true) < placement_rules::blockedCost)
             {
-                position.facing = board::standing(hostile(*session, unit->side, 0) ? board::west : 2);
-                unit->flags &= ~unit_flag::destroyed;
-                unit->position = position;
-                unit->route = Route{.goal = position};
-                unit->recall_frame = 0;
-                session->viewOf(*unit).returning = {};
-                unit->altitude = board::cruiseAltitude;
-                scanVisibility(session, unit);
-                return unit;
+                position.facing = board::standing(hostile(*session, unit.side, 0) ? board::west : 2);
+                unit.flags &= ~unit_flag::destroyed;
+                unit.position = position;
+                unit.route = Route{.goal = position};
+                unit.recall_frame = 0;
+                session->viewOf(unit).returning = {};
+                unit.altitude = board::cruiseAltitude;
+                updateLinesOfSight(session, &unit);
+                return &unit;
             }
 
             widenApproach(edge, position, attempts);
@@ -569,7 +556,7 @@ void objectiveGoal(MatchState * session, Unit * unit)
         };
         const bool friendly = session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial;
 
-        if ((contested || friendly) && (distance(unit->position, goal) >= best))
+        if ((contested || friendly) && (staggeredDistance(unit->position, goal) >= best))
         {
             continue;
         }
@@ -584,40 +571,6 @@ void objectiveGoal(MatchState * session, Unit * unit)
         best = cost - 1;
         contested |= !friendly;
         unit->route.goal = goal;
-    }
-}
-
-void scoreSurroundings(const MatchState * session, Position position, const Unit * unit, int & score)
-{
-    score += spacingScore(*session, *unit, position, ai_rules::outOfAction);
-    const Region * region = battleRegion(session);
-
-    for (unsigned i = 0; i < region->objective_count; i++)
-    {
-        const int d = staggeredDistance(position.x,
-                                        position.y,
-                                        static_cast<int32_t>(region->objectives.at(i).front()),
-                                        static_cast<int32_t>(region->objectives.at(i).at(1)));
-
-        if (d <= placement_rules::objectiveRadius)
-        {
-            score += placement_rules::positionWeight;
-        }
-
-        if (session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial)
-        {
-            continue;
-        }
-
-        if (d <= placement_rules::middleRadius)
-        {
-            score += placement_rules::positionWeight;
-        }
-
-        if (d <= placement_rules::outerRadius)
-        {
-            score += placement_rules::positionWeight;
-        }
     }
 }
 
@@ -640,19 +593,15 @@ int scoreTile(MatchState * session, const Unit * unit, Position position, int ra
         score = inward > 0 ? inward * placement_rules::inwardWeight : 0;
     }
 
-    const int terrain = board::terrainKind(map->cells.at(idx).terrain);
-
-    if ((terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain))
-    {
-        score += placement_rules::terrainBonus;
-    }
+    score += terrainScore(map->cells.at(idx));
 
     if (score + ai_rules::terrainMargin < threshold)
     {
         return -ai_rules::rejectedScore;
     }
 
-    scoreSurroundings(session, position, unit, score);
+    score += spacingScore(*session, *unit, position, ai_rules::outOfAction) +
+             objectiveScore(*session, unit->side, position, OwnObjectives::CountLess);
 
     if (deployment && (score < ai_rules::deploymentThreshold))
     {
@@ -675,7 +624,7 @@ int scoreTile(MatchState * session, const Unit * unit, Position position, int ra
             visible += session->search.influence.at(i) >> ai_rules::visibilityShift;
         }
 
-        score += (board::percent * visible / area) + visibleThreat(session, unit->side, session->search.influence.data());
+        score += (board::percent * visible / area) + threatInLineOfSight(session, unit->side, session->search.influence.data());
     }
 
     return score;
@@ -700,7 +649,7 @@ void rankMove(BattleGame * game, Unit * unit)
     weaponBounds(unit, &radius, &minimum);
     Position best = unit->position;
     const Position goal = unit->route.goal;
-    const int remaining = distance(best, goal);
+    const int remaining = staggeredDistance(best, goal);
     int high = scoreTile(session, unit, best, radius, minimum, -ai_rules::initialScore);
     findRoute(session, unit, best.x, best.y, true, false);
 
@@ -721,7 +670,7 @@ void rankMove(BattleGame * game, Unit * unit)
 
             if (remaining != 0)
             {
-                score += (remaining - distance(position, goal)) * ai_rules::approachWeight;
+                score += (remaining - staggeredDistance(position, goal)) * ai_rules::approachWeight;
             }
 
             if (score > high)
@@ -737,7 +686,7 @@ void rankMove(BattleGame * game, Unit * unit)
         return;
     }
 
-    if ((best.x != unit->position.x) || (best.y != unit->position.y))
+    if (!sameTile(best, unit->position))
     {
         std::ignore = move(*game, *unit, best);
     }
@@ -749,41 +698,37 @@ void rankMove(BattleGame * game, Unit * unit)
 
 void rateDetachment(BattleGame * game, MatchState * session, int detachment, Unit *& best, int & total)
 {
-    for (int i = 0; i < session->count; i++)
+    for (Unit & left : session->allUnits())
     {
-        Unit * left = &session->units.at(i);
-
-        if ((left->side != session->turn) || (left->detachment != detachment) || left->detached)
+        if ((left.side != session->turn) || (left.detachment != detachment) || left.detached)
         {
             continue;
         }
 
         pauseSearch(*game);
-        findRoute(session, left, left->position.x, left->position.y, true, true);
+        findRoute(session, &left, left.position.x, left.position.y, true, true);
 
         /* Restoring projected detachment mates to their live anchors drops the previous step's
            reservation bit. */
-        for (int j = 0; j < session->count; j++)
+        for (Unit & mate : session->allUnits())
         {
-            Unit * mate = &session->units.at(j);
-
-            if ((mate == left) || (mate->side != left->side) || (mate->detachment != detachment))
+            if ((&mate == &left) || !sameDetachment(left, mate))
             {
                 continue;
             }
 
-            if (distance(mate->position, mate->route.goal) != 0)
+            if (!sameTile(mate.position, mate.route.goal))
             {
-                mate->reserved = false;
-                mate->stripped = false;
+                mate.reserved = false;
+                mate.stripped = false;
             }
         }
 
-        total += rateUnit(*game, *left);
+        total += rateUnit(*game, left);
 
-        if (session->ratingOf(*left).score > ((best != nullptr) ? session->ratingOf(*best).score : 0))
+        if (session->ratingOf(left).score > ((best != nullptr) ? session->ratingOf(*best).score : 0))
         {
-            best = left;
+            best = &left;
         }
     }
 }
@@ -833,7 +778,7 @@ void executeOrder(BattleGame * game, MatchState * session, Battle * battle, Unit
         seekCover(session, best);
         const Position goal = best->route.goal;
 
-        if ((distance(goal, best->position) == 0) || !move(*game, *best, goal))
+        if (sameTile(goal, best->position) || !move(*game, *best, goal))
         {
             recall(*game);
         }

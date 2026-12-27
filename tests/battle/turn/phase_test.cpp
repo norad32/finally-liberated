@@ -31,7 +31,7 @@ struct Phases : test_support::Skirmish
         REQUIRE(session->search.routeCosts);
         add(foe, 1, {.x = 20, .y = 20});
         add(type, 0, {.x = 2, .y = 20});
-        type.flags = unit_type_flag::launcher;
+        type.flags = unit_type_flag::vehicle;
         type.speed = 4;
         shooter->movement = 8;
         shooter->position.facing = board::standing(south);

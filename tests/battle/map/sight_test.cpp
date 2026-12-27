@@ -27,26 +27,26 @@ struct Ridge
 
 TEST_CASE_METHOD(Ridge, "LineOfSight_Should_ClearRidge_If_ShotGrazesCrest", "[battle][sight]")
 {
-    CHECK(lineOfSight(&map, 2, 0, 1, 8, 0, 1));
+    CHECK(hasLineOfSight(&map, 2, 0, 1, 8, 0, 1));
 }
 
 TEST_CASE_METHOD(Ridge, "LineOfSight_Should_BeBlocked_If_FeatureRaisesRidgeAboveShot", "[battle][sight]")
 {
     obstacle().feature = 0x10;
-    CHECK_FALSE(lineOfSight(&map, 2, 0, 1, 8, 0, 1));
+    CHECK_FALSE(hasLineOfSight(&map, 2, 0, 1, 8, 0, 1));
 }
 
 TEST_CASE_METHOD(Ridge, "LineOfSight_Should_AllowReciprocalShot_If_RisingShotClearsOnHeightTie", "[battle][sight]")
 {
     map.cells.at((6 * map.height) + map_limits::rowBias).feature = 0x30;
-    REQUIRE(lineOfSight(&map, 2, 0, 1, 8, 0, 4));
-    CHECK(lineOfSight(&map, 8, 0, 4, 2, 0, 1));
+    REQUIRE(hasLineOfSight(&map, 2, 0, 1, 8, 0, 4));
+    CHECK(hasLineOfSight(&map, 8, 0, 4, 2, 0, 1));
 }
 
 TEST_CASE_METHOD(Ridge, "LineOfSight_Should_IgnoreFeatureOnTargetTile", "[battle][sight]")
 {
     obstacle().feature = 0xf0;
-    CHECK(lineOfSight(&map, 2, 0, 1, 4, 0, 1));
+    CHECK(hasLineOfSight(&map, 2, 0, 1, 4, 0, 1));
 }
 
 TEST_CASE_METHOD(Ridge, "TraceField_Should_StopAtFirstFieldAlongRay", "[battle][sight]")
@@ -77,6 +77,6 @@ TEST_CASE_METHOD(Ridge, "LineOfSight_Should_ClearHighRidge_If_TitansFaceEachOthe
     obstacle().flags = 0x20;
     const int infantry = sightHeight(Unit{});
     const int titan = sightHeight(Unit{.flags = unit_flag::titan});
-    CHECK_FALSE(lineOfSight(&map, 2, 0, infantry, 8, 0, infantry));
-    CHECK(lineOfSight(&map, 2, 0, titan, 8, 0, titan));
+    CHECK_FALSE(hasLineOfSight(&map, 2, 0, infantry, 8, 0, infantry));
+    CHECK(hasLineOfSight(&map, 2, 0, titan, 8, 0, titan));
 }

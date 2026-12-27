@@ -1,5 +1,6 @@
 #include "fl/battle/combat_rules.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/units/weapons.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -68,15 +69,14 @@ CloseCombatScore closeCombatRating(const Unit * unit)
     const UnitType * unitType = unit->unitType;
     CloseCombatScore a = {.score = unitType->closeAssaultFactor};
 
-    if ((unit->flags & unit_flag::squad) != 0U)
+    if (unit->isSquad())
     {
-        a.score +=
-            combat_rules::survivors(unit) - ((unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry ? 4 : 2);
+        a.score += combat_rules::survivors(unit) - (unitType->unitClass() == UnitClass::Infantry ? 4 : 2);
     }
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
     {
-        if (((unit->flags & unit_flag::shielded) != 0U) && ((unit->disabled_slots & binary::bit(i)) != 0U))
+        if (weaponDisabled(unit, i))
         {
             continue;
         }
@@ -149,7 +149,7 @@ int closeCombatValue(const Unit * left, const Unit * right)
 {
     static constexpr std::array<int, 11> gain = {{0, 2, 8, 16, 27, 41, 58, 72, 83, 91, 97}};
 
-    if (((right->flags & unit_flag::aircraft) != 0U) && (right->altitude > board::elevationStep))
+    if (right->isAircraft() && (right->altitude > board::elevationStep))
     {
         return -invalidScore;
     }

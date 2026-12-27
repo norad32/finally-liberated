@@ -106,3 +106,11 @@ TEST_CASE_METHOD(Building, "FindStructure_Should_KeepRow_If_BuildingStandsInOddC
     placeAt(1);
     CHECK(findStructure(&map, 2, 2) != nullptr);
 }
+
+TEST_CASE("IsCrater_Should_RecogniseBothThemes", "[battle][map]")
+{
+    CHECK(isCrater(Structure{.name = {"A_HOLE1"}}));
+    CHECK(isCrater(Structure{.name = {"B_HOLE3"}}));
+    CHECK_FALSE(isCrater(Structure{.name = {"HOUSE1"}}));
+    CHECK_FALSE(isCrater(Structure{}));
+}

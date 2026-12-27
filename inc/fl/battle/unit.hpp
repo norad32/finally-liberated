@@ -81,7 +81,7 @@ enum class UnitId : uint32_t
 namespace unit_flag
 {
 
-inline constexpr uint32_t seenMask = 0xfU; // One bit per army that sees the unit.
+inline constexpr uint32_t lineOfSightMask = 0xfU; // One bit per army with a line of sight to the unit.
 inline constexpr uint32_t retreating = 0x10U;
 inline constexpr uint32_t footprintPending = 0x20U;
 inline constexpr uint32_t withdrawing = 0x80U; // A retreating unit that still has to move this turn.
@@ -191,19 +191,44 @@ struct Unit
     bool detached{};
     int recall_frame{};
 
+    [[nodiscard]] bool isSquad() const { return (flags & unit_flag::squad) != 0U; }
+    [[nodiscard]] bool isTitan() const { return (flags & unit_flag::titan) != 0U; }
+    [[nodiscard]] bool isAircraft() const { return (flags & unit_flag::aircraft) != 0U; }
+    [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }     // On the map and not aboard.
+    [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
     [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
     // A model that dies on the move keeps its walking mark.
     [[nodiscard]] bool isWalking(size_t member) const
     {
-        constexpr size_t leader = game_limits::squadMembers - 1;
-        return members.at(member).walking && ((member == leader) || isAlive(member));
+        return members.at(member).walking && ((member == board::leader) || isAlive(member));
+    }
+
+    [[nodiscard]] bool isWalking() const { return areFollowersWalking() || isWalking(board::leader); }
+
+    [[nodiscard]] bool areFollowersWalking() const
+    {
+        for (size_t member = 0; member < board::leader; member++)
+        {
+            if (isWalking(member))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 };
 
 // Session::owner of a battle that nobody watches.
 inline constexpr int nobody = -1;
 
-[[nodiscard]] inline bool isSeenBy(const Unit & unit, int side)
+// The armies' lines of sight are found again when the unit or an enemy moves.
+[[nodiscard]] inline bool hasLineOfSight(int side, const Unit & unit)
 {
     return (side != nobody) && ((unit.flags & binary::bit(side)) != 0U);
+}
+
+[[nodiscard]] inline bool sameDetachment(const Unit & left, const Unit & right)
+{
+    return (left.side == right.side) && (left.detachment == right.detachment);
 }

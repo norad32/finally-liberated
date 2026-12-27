@@ -95,7 +95,7 @@ namespace
 
 int category(const UnitType * unitType)
 {
-    switch (unitType->flags & unit_type_flag::kindMask)
+    switch (unitType->flags & unit_type_flag::classMask)
     {
         case codex_layout::infantry:
         case codex_layout::mounted:

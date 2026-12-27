@@ -26,12 +26,12 @@ void weapon_effects::landWarp(BattleGame & game, const Projectile & shot)
 
     auto & unit = game.session.units.at(shot.target);
 
-    if ((unit.flags & unit_flag::destroyed) != 0U)
+    if (unit.isDestroyed())
     {
         return;
     }
 
-    if ((unit.flags & unit_flag::titan) != 0U)
+    if (unit.isTitan())
     {
         combat::absorbDamage(game, &unit, 0);
         combat::absorbDamage(game, &unit, 0);

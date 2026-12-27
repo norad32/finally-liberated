@@ -24,9 +24,9 @@ struct Threat : test_support::Skirmish
         gun.range = 5;
     }
 
-    void see(const Unit & unit) { at(unit.position) = board::visibleTile; }
+    void see(const Unit & unit) { at(unit.position) = board::inLineOfSight; }
     uint8_t & at(Position position) { return field.at(cellIndex(session->map, position.x, position.y)); }
-    [[nodiscard]] int visible() const { return visibleThreat(session, 1, field.data()); }
+    [[nodiscard]] int visible() const { return threatInLineOfSight(session, 1, field.data()); }
     [[nodiscard]] int pressure() const { return fieldPressure(session, 1, field.data()); }
 
     void hold(int owner) const
@@ -38,7 +38,7 @@ struct Threat : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Threat, "VisibleThreat_Should_CountOnlyVisibleEnemies", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "ThreatInLineOfSight_Should_IgnoreHiddenEnemies", "[battle][ai]")
 {
     CHECK(visible() == 0);
     see(*target);
@@ -47,7 +47,7 @@ TEST_CASE_METHOD(Threat, "VisibleThreat_Should_CountOnlyVisibleEnemies", "[battl
     CHECK(visible() == 25);
 }
 
-TEST_CASE_METHOD(Threat, "VisibleThreat_Should_NotRiseAfterSecondEnemy", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "ThreatInLineOfSight_Should_NotRiseAfterSecondEnemy", "[battle][ai]")
 {
     see(*shooter);
     see(add(type, 0, {.x = 4, .y = 4}));

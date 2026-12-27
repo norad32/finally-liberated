@@ -275,7 +275,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
         return std::nullopt;
     }
 
-    constexpr unsigned aircraftMask = unit_type_flag::kindMask | unit_type_flag::strikeCraft;
+    constexpr unsigned aircraftMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
     const bool strike = ((ai && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
                         ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);

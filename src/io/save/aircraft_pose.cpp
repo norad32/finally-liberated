@@ -21,7 +21,7 @@ constexpr int parkedRow = -2;
 
 bool isStrikeCraft(const Unit & unit)
 {
-    constexpr unsigned mask = unit_type_flag::kindMask | unit_type_flag::strikeCraft;
+    constexpr unsigned mask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
     return ((unit.unitType->flags & mask) == strikeAircraft) && ((unit.flags & unit_flag::strikeCraft) != 0U);
 }

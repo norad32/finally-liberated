@@ -30,7 +30,7 @@ struct AiTurn : test_support::Skirmish
         session->armies.front().points = session->armies.at(1).points = 100;
         session->armies.at(1).cards.front() = &expensive;
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
-        foe.flags = unit_type_flag::launcher;
+        foe.flags = unit_type_flag::vehicle;
         foe.count = 1;
         foe.first.front() = 1;
         foe.second.front() = 80;

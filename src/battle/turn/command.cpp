@@ -22,7 +22,6 @@
 #include "fl/runtime.hpp"
 #include <cstdint>
 #include <expected>
-#include <span>
 #include <utility>
 #include <variant>
 
@@ -268,7 +267,7 @@ Result carryOut(BattleGame & game, const battle_command::FinishDetachment & orde
 void restoreOccupancy(MatchState & session)
 {
     // Route searches strip map tags. Restore occupancy before accepting orders.
-    for (auto & unit : std::span{session.units}.first(session.count))
+    for (auto & unit : session.allUnits())
     {
         unit.stripped = false;
 
@@ -352,7 +351,7 @@ Result carryOutForAi(BattleGame & game, const battle_command::Hold & hold)
 Result carryOutForAi(BattleGame & game, const battle_command::DigIn & order)
 {
     Unit & unit = select(game.session, order.unitIndex);
-    const bool infantry = (unit.unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry;
+    const bool infantry = unit.unitType->unitClass() == UnitClass::Infantry;
 
     if (!infantry || unit.dugIn || (unit.movement < unit.unitType->speed))
     {

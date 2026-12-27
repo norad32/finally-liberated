@@ -1,6 +1,7 @@
 #include "battle/movement/motion.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -129,7 +130,7 @@ void map_input::turnSelected(MatchState & session, int direction)
 {
     Unit & unit = session.units.at(session.selected);
 
-    if (((unit.flags & unit_flag::squad) != 0U) && !unit.arrived && !unit.dugIn)
+    if (unit.isSquad() && !unit.arrived && !unit.dugIn)
     {
         captureSquadPositions(session, unit);
     }
@@ -213,9 +214,9 @@ void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool se
         member->goal_x = x + dx;
         member->goal_y = y + dy;
 
-        if ((i == 4) || !member->walking)
+        if ((i == board::leader) || !member->walking)
         {
-            nextRun(member, d, pose, i == 4);
+            nextRun(member, d, pose, i == board::leader);
         }
 
         unit->squad_x.at(i) = static_cast<int16_t>(member->goal_x);
@@ -255,15 +256,15 @@ int unitFrame(const Unit * unit)
         return unit->route.heading;
     }
 
-    if (unit->route.active && ((unit->flags & unit_flag::squad) == 0U))
+    if (unit->route.active && !unit->isSquad())
     {
         return board::standing(board::heading(unit->position.facing));
     }
 
     if (unit->recoil != 0)
     {
-        const bool addDugIn = unit->dugIn && ((unit->flags & unit_flag::squad) != 0U) &&
-                              (binary::masked(unit->recoil, static_cast<unsigned>(board::dugIn)) == 0);
+        const bool addDugIn =
+            unit->dugIn && unit->isSquad() && (binary::masked(unit->recoil, static_cast<unsigned>(board::dugIn)) == 0);
         return board::withHeading(unit->recoil + (addDugIn ? board::dugIn : 0), board::heading(unit->position.facing));
     }
 
@@ -277,9 +278,9 @@ int unitFrame(const Unit * unit)
         return board::withHeading(board::dugIn, board::heading(unit->position.facing));
     }
 
-    if (((unit->flags & unit_flag::squad) != 0U) && unit->route.active)
+    if (unit->isSquad() && unit->route.active)
     {
-        return unit->members.at(4).action;
+        return unit->members.at(board::leader).action;
     }
 
     return board::heading(unit->position.facing);
@@ -298,13 +299,13 @@ void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, c
         const int frame = member->frame < walkingSteps(timing, action).count ? member->frame : 0;
         /* Poll at the leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
-        const int bearing =
-            (i == 4) && (unit->second_half == 0) ? board::heading(member->action) : board::heading(unit->position.facing);
+        const int bearing = (i == board::leader) && (unit->second_half == 0) ? board::heading(member->action)
+                                                                             : board::heading(unit->position.facing);
         nextRun(member, bearing, unit->squad_pose, false);
 
         /* When the children are ready, skip the idle pose. Continuing on the same bearing retains
            the next SET step. */
-        if ((i == 4) && !member->walking && (unit->second_half == 0) && ready)
+        if ((i == board::leader) && !member->walking && (unit->second_half == 0) && ready)
         {
             member->action = action;
             member->frame = frame;
@@ -314,7 +315,7 @@ void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, c
         unit->squad_y.at(i) = static_cast<int16_t>(member->goal_y);
 
         /* Switching to idle before posing preserves the leader's next walking frame index. */
-        if ((i == 4) && !member->walking && (unit->second_half != 0))
+        if ((i == board::leader) && !member->walking && (unit->second_half != 0))
         {
             const int dir = board::heading(unit->position.facing);
             const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
@@ -364,9 +365,9 @@ void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool re
 void advancePollPose(const Unit * unit, UnitView & unitView)
 {
     const int dir = board::heading(unit->position.facing);
-    const int next = unitView.pose_frame.at(4) + 1;
-    unitView.pose_frame.at(4) = next < unit->timing->idleCount.at(dir) ? next : 0;
-    unitView.next_pose.at(4) = false;
+    const int next = unitView.pose_frame.at(board::leader) + 1;
+    unitView.pose_frame.at(board::leader) = next < unit->timing->idleCount.at(dir) ? next : 0;
+    unitView.next_pose.at(board::leader) = false;
 }
 
 } // namespace
@@ -402,7 +403,7 @@ bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
         }
     }
 
-    Member * leader = &unit->members.at(4);
+    Member * leader = &unit->members.at(board::leader);
 
     if (leader->wait != 0)
     {

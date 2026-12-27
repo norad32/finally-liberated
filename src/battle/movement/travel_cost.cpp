@@ -5,7 +5,9 @@
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace travel_rules
 {
@@ -53,7 +55,7 @@ bool flank(const Map * map, int x, int y, int d, int bend)
     return ((cell->crossings & binary::bit(back)) != 0) && ((cell->crossings & binary::bit(board::heading(back + bend))) != 0);
 }
 
-bool canClearFlank(const Cell & cell, bool wide, unsigned category)
+bool canClearFlank(const Cell & cell, bool wide, UnitClass unitClass)
 {
     if (wide && cell.sealed)
     {
@@ -68,7 +70,7 @@ bool canClearFlank(const Cell & cell, bool wide, unsigned category)
         return true;
     }
 
-    return (ground < board::blockedTerrain) || ((category == unit_kind::titan) && (ground == board::fieldTerrain));
+    return (ground < board::blockedTerrain) || ((unitClass == UnitClass::Titan) && (ground == board::fieldTerrain));
 }
 
 int footprintCost(const MatchState * session,
@@ -77,15 +79,15 @@ int footprintCost(const MatchState * session,
                   int ny,
                   Occupancy mode,
                   bool originMarked,
-                  unsigned category,
+                  UnitClass unitClass,
                   int cost)
 {
-    const bool wide = (unit->unitType->flags & unit_type_flag::wide) != 0U;
+    const bool wide = unit->unitType->isWide();
     unsigned mask = unit->unitType->combined_mask;
 
     if (!wide)
     {
-        mask = routes::small(unit) ? 0U : board::setMask;
+        mask = unit->unitType->isSquad() ? 0U : board::setMask;
     }
 
     for (int i = 0; mask != 0U; i++, mask >>= 1U)
@@ -123,7 +125,7 @@ int footprintCost(const MatchState * session,
             return route_flag::blocked;
         }
 
-        if (!canClearFlank(*c, wide, category))
+        if (!canClearFlank(*c, wide, unitClass))
         {
             return route_flag::impassable;
         }
@@ -146,7 +148,8 @@ int destinationCost(const MatchState * session,
 {
     const Cell * from = mapCell(&session->map, x, y);
     const Cell * cell = mapCell(&session->map, nx, ny);
-    const auto category = static_cast<unsigned>(unit_type_flag::kind(unit->unitType->flags));
+    const UnitClass unitClass = unit->unitType->unitClass();
+    const size_t category = std::to_underlying(unitClass);
 
     if ((from == nullptr) || (cell == nullptr) || (category >= sizeof costs / sizeof costs.front()))
     {
@@ -155,7 +158,7 @@ int destinationCost(const MatchState * session,
 
     int cost = costs.at(category).at(board::terrainKind(cell->terrain));
 
-    if ((unit->flags & unit_flag::aircraft) != 0U)
+    if (unit->isAircraft())
     {
         return binary::masked(cell->feature, board::heightMask) == static_cast<int>(board::heightMask) ? route_flag::impassable
                                                                                                        : cost;
@@ -196,7 +199,7 @@ int destinationCost(const MatchState * session,
         return route_flag::blocked;
     }
 
-    return footprintCost(session, unit, nx, ny, mode, originMarked, category, cost);
+    return footprintCost(session, unit, nx, ny, mode, originMarked, unitClass, cost);
 }
 
 } // namespace

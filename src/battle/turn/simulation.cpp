@@ -21,9 +21,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
-#include <cstddef>
 #include <cstdint>
-#include <span>
 #include <tuple>
 
 PhaseResult giveAiOrder(BattleGame * game)
@@ -214,7 +212,7 @@ void advanceUnits(BattleGame & game, int ms)
         advanceRoutes(&game, ms);
     }
 
-    for (Unit & unit : std::span{session.units}.first(static_cast<size_t>(session.count)))
+    for (Unit & unit : session.allUnits())
     {
         if (unit.transfer_action != 0)
         {

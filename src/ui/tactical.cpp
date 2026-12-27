@@ -648,13 +648,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
         {
             reason = tactical_layout::moveBlocked;
         }
-        else if (!profile.indirect && !lineOfSight(&session->map,
-                                                   unit->position.x,
-                                                   unit->position.y,
-                                                   sightHeight(*unit),
-                                                   hit->position.x,
-                                                   hit->position.y,
-                                                   sightHeight(*hit)))
+        else if (!profile.indirect && !hasLineOfSight(session->map, *unit, *hit))
         {
             reason = tactical_layout::targetBlocked;
         }
@@ -1068,7 +1062,7 @@ void enterBattle(Game * game)
     // In Quick Battle, buildings and trees still react to the allies seen during deployment.
     if (!session->restored && ((session->flags & match_flag::quickBattle) == 0))
     {
-        ownerVisibility(session, binary::bit(session->army_count) - 1);
+        clearLinesOfSight(session, binary::bit(session->army_count) - 1);
     }
 
     session->battleView->terrain_dirty |= checkStructures(session);
@@ -1081,7 +1075,7 @@ void enterBattle(Game * game)
 
         if ((unit.flags & unit_flag::embarked) == 0U)
         {
-            scanVisibility(session, &unit);
+            updateLinesOfSight(session, &unit);
         }
     }
 

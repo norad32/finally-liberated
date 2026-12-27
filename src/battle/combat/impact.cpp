@@ -13,7 +13,6 @@
 #include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
-#include <utility>
 
 namespace
 {
@@ -133,11 +132,7 @@ void releaseMiss(Battle & battle, Projectile & shot)
     battle.phase.stop();
     battle.reacting = false;
 
-    if (std::cmp_less(battle.trail_count, battle.trails.size()))
-    {
-        battle.trails.at(battle.trail_count++) = shot;
-    }
-
+    flight::leaveTrail(battle, shot);
     shot.remaining = 0;
 }
 
@@ -151,7 +146,7 @@ void combat::redirectShot(BattleGame & game, Projectile * projectile)
     const Position origin = shot.cell;
     const Position muzzle = session.units.at(shot.source).position;
     const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
-    const int range = shot.weapon->range - staggeredDistance(muzzle.x, muzzle.y, origin.x, origin.y);
+    const int range = shot.weapon->range - staggeredDistance(muzzle, origin);
     const Point from = combat::tilePoint(session.map, origin);
     shot.x = from.x;
     shot.y = from.y;

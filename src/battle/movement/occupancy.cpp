@@ -11,7 +11,6 @@
 namespace occupancy_rules
 {
 
-constexpr int vehicleCategory = 8;
 constexpr unsigned cannotEngage = unit_flag::inactive | unit_flag::inCloseCombat;
 constexpr unsigned reservedTag = 0x10000000U;
 constexpr unsigned spokeTag = 0x800000U;
@@ -21,22 +20,11 @@ constexpr unsigned spokeMask = 15U;
 
 } // namespace occupancy_rules
 
-bool routes::small(const Unit * movingUnit)
-{
-    const int category = unit_type_flag::kind(movingUnit->unitType->flags);
-    return (category == 1) || (category == 3) || (category == occupancy_rules::vehicleCategory);
-}
-
-bool routes::sameDetachment(const Unit * left, const Unit * right)
-{
-    return (left->detachment == right->detachment) && (left->side == right->side);
-}
-
 /* The ring encodes the direction from the anchor. Only reservations
    exclude column zero, and a reserved anchor can still be in column zero. */
 int routes::spoke(const Unit * unit, Position position, int x, int y)
 {
-    if ((unit->unitType->flags & unit_type_flag::wide) == 0U)
+    if (!unit->unitType->isWide())
     {
         return -1;
     }
@@ -72,16 +60,15 @@ bool inContact(const Unit * attacker, const Unit * target)
     // As in the original, only the first two armies can be engaged.
     const int engageable = binary::parity(attacker->side) != 0 ? 0 : 1;
 
-    if ((target->side != engageable) || ((attacker->flags & occupancy_rules::cannotEngage) != 0U) ||
-        ((target->flags & unit_flag::inactive) != 0U) ||
-        (((attacker->flags & unit_flag::aircraft) != 0U) &&
+    if ((target->side != engageable) || ((attacker->flags & occupancy_rules::cannotEngage) != 0U) || !target->isActive() ||
+        (attacker->isAircraft() &&
          (((attacker->flags & unit_flag::strikeCraft) != 0U) || (attacker->altitude > board::elevationStep))) ||
-        (((target->flags & unit_flag::aircraft) != 0U) && (target->altitude > board::elevationStep)))
+        (target->isAircraft() && (target->altitude > board::elevationStep)))
     {
         return false;
     }
 
-    const bool wide = (attacker->unitType->flags & unit_type_flag::wide) != 0U;
+    const bool wide = attacker->unitType->isWide();
 
     for (int i = 0; i < (wide ? occupancy_rules::outerCells : board::directions); i++)
     {
@@ -93,8 +80,7 @@ bool inContact(const Unit * attacker, const Unit * target)
 
         const Position position = ringCell(attacker->position, binary::parity(attacker->position.x), i);
 
-        if (((position.x == target->position.x) && (position.y == target->position.y)) ||
-            (routes::spoke(target, target->position, position.x, position.y) >= 0))
+        if (sameTile(position, target->position) || (routes::spoke(target, target->position, position.x, position.y) >= 0))
         {
             return true;
         }
@@ -105,7 +91,7 @@ bool inContact(const Unit * attacker, const Unit * target)
 
 uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 {
-    if ((unit->unitType == nullptr) || (unit->detachment < 0) || unit->unplaced || ((unit->flags & unit_flag::inactive) != 0U))
+    if ((unit->unitType == nullptr) || (unit->detachment < 0) || unit->unplaced || !unit->isActive())
     {
         return 0;
     }
@@ -114,7 +100,7 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
     unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit->side);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
        turn or half-step reapplies the viewer's sight to their footprint. */
-    const bool hidden = unit->stripped ? (unit->unitType->flags & unit_type_flag::wide) != 0 : !isSeenBy(*unit, viewer);
+    const bool hidden = unit->stripped ? unit->unitType->isWide() : !hasLineOfSight(viewer, *unit);
 
     if (hidden)
     {
@@ -123,12 +109,12 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 
     if ((position.x == x) && (position.y == y))
     {
-        if ((!project && unit->reserved) || ((unit->unitType->flags & unit_type_flag::wide) != 0U))
+        if ((!project && unit->reserved) || unit->unitType->isWide())
         {
             tag |= occupancy_rules::reservedTag;
         }
 
-        if (!unit->stripped && routes::small(unit))
+        if (!unit->stripped && unit->unitType->isSquad())
         {
             tag |= occupancy_rules::smallTag;
         }
@@ -162,8 +148,7 @@ void retainFootprint(MatchState * session, Unit * unit, int direction)
 {
     const Position position = unit->position;
 
-    if (((unit->unitType->flags & unit_type_flag::wide) == 0U) || unit->unmarked_turn ||
-        (board::heading(position.facing) == direction))
+    if (!unit->unitType->isWide() || unit->unmarked_turn || (board::heading(position.facing) == direction))
     {
         return;
     }
@@ -202,30 +187,27 @@ Occupant routes::occupant(const MatchState * session, const Unit * movingUnit, i
     // A charge plans its whole path as if its target were already gone.
     const Unit * approached = session->battle ? session->battle->approached : nullptr;
 
-    for (int i = 0; i < session->count; i++)
+    for (const Unit & unit : session->allUnits())
     {
-        const Unit * unit = &session->units.at(i);
-
-        if ((unit == movingUnit) || (unit == approached))
+        if ((&unit == movingUnit) || (&unit == approached))
         {
             continue;
         }
 
-        const Position position = unit->position;
+        const Position position = unit.position;
         /* The AI's 0x71 cover flood projects the detachment without placing it at the speculative
            destinations. */
         const bool project = ((mode == Occupancy::Project) || (mode == Occupancy::Vacate) || (mode == Occupancy::Cover)) &&
-                             routes::sameDetachment(unit, movingUnit) &&
-                             ((position.x != unit->route.goal.x) || (position.y != unit->route.goal.y));
+                             sameDetachment(unit, *movingUnit) && !sameTile(position, unit.route.goal);
 
         if (project && (mode != Occupancy::Project))
         {
             continue;
         }
 
-        if (const uint32_t tags = occupancyAt(unit, x, y, project, session->owner); tags != 0U)
+        if (const uint32_t tags = occupancyAt(&unit, x, y, project, session->owner); tags != 0U)
         {
-            return {.unit = unit, .tags = tags};
+            return {.unit = &unit, .tags = tags};
         }
     }
 
@@ -252,7 +234,7 @@ void routes::clearFootprint(MatchState * session, const Unit * unit)
     origin->reserved = false;
     origin->retained_tags = 0;
 
-    if ((unit->unitType->flags & unit_type_flag::wide) == 0U)
+    if (!unit->unitType->isWide())
     {
         return;
     }

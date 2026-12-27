@@ -30,9 +30,7 @@ constexpr int tagBytes = 40;
 constexpr unsigned crossing = 8U;
 constexpr unsigned featureMask = 15U;
 constexpr unsigned crossingMask = 0xfffU;
-constexpr int holeSuffixBytes = 5;
 constexpr int craterStage = 6;
-constexpr int excludedKind = 8;
 constexpr int bottomMargin = 9;
 constexpr unsigned edgeTerrain = board::blockedTerrain;
 constexpr int mapExtent = 128;
@@ -294,6 +292,11 @@ Structure * structureAt(Map * map, int x, int y, bool damageable)
 
 } // namespace
 
+bool isCrater(const Structure & structure)
+{
+    return std::string_view{structure.name.data(), structure.name.size()}.substr(1).starts_with("_HOLE");
+}
+
 Structure * findStructure(Map * map, int x, int y)
 {
     return structureAt(map, x, y, false);
@@ -383,7 +386,7 @@ bool updateCrater(Map * map, int x, int y, Structure * structure, char theme)
         return true;
     }
 
-    if (memcmp(&structure->name.at(1), "_HOLE", map_rules::holeSuffixBytes) != 0)
+    if (!isCrater(*structure))
     {
         return false;
     }
@@ -420,11 +423,11 @@ bool updateCrater(Map * map, int x, int y, Structure * structure, char theme)
    occupy column zero, but the anchor can. */
 void markWreck(Map * map, const UnitType * unitType, Position position, int direction)
 {
-    const int kind = unit_type_flag::kind(unitType->flags);
+    const UnitClass unitClass = unitType->unitClass();
 
     Cell * anchor = mapCell(map, position.x, position.y);
 
-    if ((kind < 4) || (kind == map_rules::excludedKind) || (anchor == nullptr))
+    if ((unitClass < UnitClass::Walker) || (unitClass == UnitClass::Bike) || (anchor == nullptr))
     {
         return;
     }

@@ -1,5 +1,6 @@
 #include "battle/combat/firing.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/combat/flight.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "battle/movement/step.hpp"
@@ -13,6 +14,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -47,7 +49,7 @@ void combat::finishLaunch(Unit & unit)
 
     unit.flags &= ~unit_flag::thirdBankUsed;
 
-    if ((unit.unitType->flags & unit_type_flag::kindMask) == unit_type_flag::launcher)
+    if (unit.unitType->unitClass() == UnitClass::Vehicle)
     {
         // It stays linked for later saves but no longer occupies a tile.
         unit.flags |= spentLauncher;
@@ -82,7 +84,7 @@ void spendWeapon(Unit * unit, int bank, bool isSnapFire)
     const bool last = weapon_bank::value(unit->uses, bank) == 1;
     unit->uses -= cost;
 
-    if ((unit->flags & unit_flag::aircraft) != 0U)
+    if (unit->isAircraft())
     {
         return;
     }
@@ -118,9 +120,9 @@ void releaseMisses(Battle * battle)
         {
             battle->shots.at(active++) = projectile;
         }
-        else if (std::cmp_less(battle->trail_count, battle->trails.size()))
+        else
         {
-            battle->trails.at(battle->trail_count++) = projectile;
+            flight::leaveTrail(*battle, projectile);
         }
     }
 
@@ -180,9 +182,9 @@ void recoil(Unit * unit, UnitView & unitView, int bank)
     constexpr int recoilBit = 5;
     unit->recoil = static_cast<int>(binary::bit(recoilBit + bank));
 
-    if ((unit->flags & unit_flag::squad) == 0U)
+    if (!unit->isSquad())
     {
-        unitView.pose_delay.at(4) = -unit->recoil_time;
+        unitView.pose_delay.at(board::leader) = -unit->recoil_time;
     }
     else
     {
@@ -191,7 +193,7 @@ void recoil(Unit * unit, UnitView & unitView, int bank)
             unitView.pose_delay.at(i) = -unit->recoil_time - (times.count * unit->memberDelays.at(i));
         }
 
-        unit->recoil_time += times.count * unit->memberDelays.at(4);
+        unit->recoil_time += times.count * unit->memberDelays.at(board::leader);
     }
 }
 
@@ -256,7 +258,7 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
     const bool rotate = direction != board::heading(unitFrame(&unit));
     unit.position.facing = board::standing(direction);
 
-    if (((unit.unitType->flags & unit_type_flag::wide) != 0U) && !isSnapFire && (rotate || (session.turn != session.owner)))
+    if (unit.unitType->isWide() && !isSnapFire && (rotate || (session.turn != session.owner)))
     {
         unit.stripped = unit.unmarked_turn = false;
     }
@@ -284,13 +286,11 @@ void spendDetachmentUses(const Unit * left, MatchState * session, const Weapon &
         return;
     }
 
-    for (int j = 0; j < session->count; j++)
+    for (Unit & other : session->allUnits())
     {
-        Unit * other = &session->units.at(j);
-
-        if ((other->side == left->side) && (other->detachment == left->detachment) && !other->detached)
+        if (sameDetachment(other, *left) && !other.detached)
         {
-            other->uses = 0;
+            other.uses = 0;
         }
     }
 }
@@ -315,7 +315,7 @@ bool fireBank(BattleGame * game, Unit * left, Unit * t, int bank, bool isSnapFir
     MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
-    if ((t->flags & unit_flag::inactive) != 0U)
+    if (!t->isActive())
     {
         return false;
     }
@@ -442,7 +442,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
     MatchState & session = game.session;
     Battle & battle = *session.battle;
     const Position from = unit.position;
-    const int distance = staggeredDistance(from.x, from.y, cell.x, cell.y);
+    const int distance = staggeredDistance(from, cell);
     const int count = countCellWeapons(unit, profile, distance);
 
     if (count == 0)
@@ -465,7 +465,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
     const int direction = tileDirection(from.x, from.y, cell.x, cell.y, board::heading(unitFrame(&unit)));
 
-    if (((unit.flags & unit_flag::squad) == 0U) && turnUnit(&unit, direction, false))
+    if (!unit.isSquad() && turnUnit(&unit, direction, false))
     {
         battle.phase.turnToFire(bank);
         battle.turn_pending = battle.cell_order = true;
@@ -538,7 +538,7 @@ bool fireSelected(BattleGame * game, const char * site)
         return false;
     }
 
-    if ((left->uses != 0) || (left->target < 0) || ((session->units.at(left->target).flags & unit_flag::destroyed) != 0U))
+    if ((left->uses != 0) || (left->target < 0) || session->units.at(left->target).isDestroyed())
     {
         chooseTarget(session, left, false);
     }
@@ -560,7 +560,7 @@ bool fireSelected(BattleGame * game, const char * site)
     const int direction = tileDirection(
         left->position.x, left->position.y, target->position.x, target->position.y, board::heading(unitFrame(left)));
 
-    if (((left->flags & unit_flag::squad) == 0U) && turnUnit(left, direction, false))
+    if (!left->isSquad() && turnUnit(left, direction, false))
     {
         /* A turn consumes no ammunition. The slow phase timer retries
            the attack with the same weapon bank after each octant. */
@@ -642,28 +642,19 @@ bool snapFire(BattleGame * game, Unit * target)
     MatchState * session = &game->session;
     Reaction best;
 
-    for (int i = 0; i < session->count; i++)
+    for (Unit & attacker : session->allUnits())
     {
-        Unit * attacker = &session->units.at(i);
-
-        if (!hostile(*session, attacker->side, target->side) || (attacker->snapFireShots == 0) ||
-            ((attacker->flags & unit_flag::inactive) != 0U))
+        if (!hostile(*session, attacker.side, target->side) || (attacker.snapFireShots == 0) || !attacker.isActive())
         {
             continue;
         }
 
-        if (!lineOfSight(&session->map,
-                         target->position.x,
-                         target->position.y,
-                         sightHeight(*target),
-                         attacker->position.x,
-                         attacker->position.y,
-                         sightHeight(*attacker)))
+        if (!hasLineOfSight(session->map, *target, attacker))
         {
             continue;
         }
 
-        rateSnapFireBanks(*game, *target, *attacker, best);
+        rateSnapFireBanks(*game, *target, attacker, best);
     }
 
     if ((best.unit == nullptr) || !fireBank(game, best.unit, target, best.bank, true))

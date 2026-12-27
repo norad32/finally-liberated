@@ -4,6 +4,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/deployment.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
@@ -39,28 +40,27 @@ void makeSquad(Unit * unit, CosmeticRandom random)
         }
     }
 
-    unit->memberDelays.at(4) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
+    unit->memberDelays.at(board::leader) = 1 + (random.draw("roll_sprite:1") % formation_rules::spriteChoices);
 
-    if (unit->memberDelays.at(4) <= unit->memberDelays.at(lowest))
+    if (unit->memberDelays.at(board::leader) <= unit->memberDelays.at(lowest))
     {
         return;
     }
 
     const uint8_t best = unit->memberDelays.at(lowest);
-    unit->memberDelays.at(lowest) = unit->memberDelays.at(4);
-    unit->memberDelays.at(4) = best;
+    unit->memberDelays.at(lowest) = unit->memberDelays.at(board::leader);
+    unit->memberDelays.at(board::leader) = best;
 }
 
-void ownerVisibility(MatchState * session, unsigned sides)
+void clearLinesOfSight(MatchState * session, unsigned sides)
 {
-    for (int i = 0; i < session->count; i++)
+    for (Unit & unit : session->allUnits())
     {
-        Unit * unit = &session->units.at(i);
-        const unsigned owner = binary::bit(unit->side);
+        const unsigned owner = binary::bit(unit.side);
 
         if ((sides & owner) != 0U)
         {
-            unit->flags = (unit->flags & ~unit_flag::seenMask) | owner;
+            unit.flags = (unit.flags & ~unit_flag::lineOfSightMask) | owner;
         }
     }
 }
@@ -70,14 +70,14 @@ void ownerVisibility(MatchState * session, unsigned sides)
 void equipUnit(Unit * unit, Dice dice)
 {
     const UnitType * unitType = unit->unitType;
-    const int kind = unit_type_flag::kind(unitType->flags);
+    const UnitClass unitClass = unitType->unitClass();
 
-    if (kind == unit_kind::aircraft)
+    if (unitClass == UnitClass::Aircraft)
     {
         unit->flags |= unit_flag::aircraft;
     }
 
-    if ((kind != 4) && (kind != unit_kind::heavyVehicle) && (kind != unit_kind::titan))
+    if ((unitClass != UnitClass::Walker) && (unitClass != UnitClass::SuperHeavy) && (unitClass != UnitClass::Titan))
     {
         return;
     }
@@ -87,11 +87,11 @@ void equipUnit(Unit * unit, Dice dice)
 
     if (unit->capacity < 0)
     {
-        const char * site = kind == unit_kind::titan ? "make_titan:1" : "make_shielded:1";
+        const char * site = unitClass == UnitClass::Titan ? "make_titan:1" : "make_shielded:1";
         unit->capacity = 1 - unit->capacity + (dice.roll(site) % board::dieSides);
     }
 
-    if (kind != unit_kind::titan)
+    if (unitClass != UnitClass::Titan)
     {
         return;
     }
@@ -131,7 +131,7 @@ void positionUnit(const Regiment::Strip * strip,
 
     if (session->count != first + 1)
     {
-        offset += ((unit->unitType->flags & unit_type_flag::wide) != 0U) ? 4 : 2;
+        offset += unit->unitType->isWide() ? 4 : 2;
     }
 
     unit->formation_x = static_cast<int16_t>((strip != nullptr) ? strip->at(j).x - anchor.x : offset);
@@ -178,7 +178,7 @@ void addDetachment(BattleGame * game, int side, const DetachmentCard * card, int
 
         /* Retain the strip anchor but construct strike craft on the off-map row, above its
            terrain. */
-        if (((unit->flags & unit_flag::aircraft) != 0U) && ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U))
+        if (unit->isAircraft() && ((unit->unitType->flags & unit_type_flag::strikeCraft) != 0U))
         {
             session->armies.at(side).detachmentFlags.at(detachment) |= detachment_flag::parked;
             unit->flags |= formation_rules::unitParked;

@@ -283,7 +283,7 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
 
 bool loadFlightActions(int key, File set, UnitArt * art, Game * game, const UnitType * unitType)
 {
-    if ((unitType->flags & unit_type_flag::kindMask) == unit_type_flag::aircraft)
+    if ((unitType->flags & unit_type_flag::classMask) == unit_type_flag::aircraft)
     {
         if (!loadCrashActions(key, set, art, game, unitType))
         {
