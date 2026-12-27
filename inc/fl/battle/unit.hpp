@@ -53,6 +53,7 @@ struct Undo
     int movement;
     int uses;
     uint32_t flags;
+    bool dugIn;
     bool valid;
 };
 
@@ -197,6 +198,12 @@ struct Unit
     [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }     // On the map and not aboard.
     [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
     [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
+    // The state to which Undo returns if the unit moves on from here.
+    [[nodiscard]] Undo undoPoint() const
+    {
+        return {.position = position, .movement = movement, .uses = uses, .flags = flags, .dugIn = dugIn, .valid = true};
+    }
+
     // A model that dies on the move keeps its walking mark.
     [[nodiscard]] bool isWalking(size_t member) const
     {

@@ -271,6 +271,12 @@ struct DigInStarted
     bool operator==(const DigInStarted &) const = default;
 };
 
+struct CoverLeft
+{
+    int unitIndex{};
+    bool operator==(const CoverLeft &) const = default;
+};
+
 // The site names the rule that let the unit act or lost it.
 // The unit had no target and found one by itself.
 struct TargetFound
@@ -420,6 +426,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ObjectiveTaken,
                            battle_event::ScoresSettled,
                            battle_event::DigInStarted,
+                           battle_event::CoverLeft,
                            battle_event::TargetFound,
                            battle_event::SelectionLeft,
                            battle_event::UnitSelected,

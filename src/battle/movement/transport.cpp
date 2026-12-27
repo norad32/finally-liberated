@@ -138,7 +138,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     unit.transferDx = boarding ? tx - x : x - tx;
     unit.transferDy = boarding ? ty - y : y - ty;
     const int distance = abs(unit.transferDx) > abs(unit.transferDy) ? abs(unit.transferDx) : abs(unit.transferDy);
-    unit.arrived = unit.embarkedPose = false;
+    unit.arrived = unit.embarkedPose = unit.dugIn = false;
 
     for (int i = 0; i < board::squadMembers; i++)
     {

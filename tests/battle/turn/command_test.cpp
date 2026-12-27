@@ -8,6 +8,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
@@ -29,6 +30,7 @@ using battle_command::Fire;
 using battle_command::Hold;
 using battle_command::Move;
 using battle_command::RecallAircraft;
+using battle_command::Select;
 using battle_command::SelectNext;
 
 struct Orders : test_support::Skirmish
@@ -143,6 +145,16 @@ TEST_CASE_METHOD(Orders, "Undo_Should_ReturnUnitToItsOldTile", "[battle][command
     CHECK(order(battle_command::Undo{}) == rejected(Rejection::NothingToUndo));
 }
 
+TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitWasSelected", "[battle][command]")
+{
+    add(type, 0, {.x = 14, .y = 10});
+    shooter->undo = {.position = {.x = 10, .y = 12}, .movement = 8, .valid = true};
+    CHECK(order(Select{.unitIndex = 2}));
+    CHECK(order(Select{.unitIndex = 0}));
+    CHECK(order(battle_command::Undo{}) == rejected(Rejection::NothingToUndo));
+    CHECK(shooter->position.y == 10);
+}
+
 TEST_CASE_METHOD(Orders, "Disembark_Should_BeRejected_If_TransportIsEmpty", "[battle][command]")
 {
     CHECK(order(Disembark{}) == rejected(Rejection::NoPassengers));
@@ -186,6 +198,26 @@ TEST_CASE_METHOD(Orders, "FinishDetachment_Should_MarkDetachmentAsSpent", "[batt
     CHECK(order(FinishDetachment{.detachment = 1}));
     CHECK((session->armies.front().detachmentFlags.at(1) & detachment_flag::spent) != 0U);
     CHECK(order(FinishDetachment{.detachment = -1}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "DigIn_Should_CommitDetachment", "[battle][command]")
+{
+    timing->idleCount.fill(1);
+    type.flags = unit_type_flag::infantry;
+    REQUIRE(session->actionMode == 0);
+    REQUIRE(order(DigIn{}));
+    CHECK(session->actionMode == 1);
+}
+
+TEST_CASE_METHOD(Orders, "LeaveCover_Should_LetSquadMove", "[battle][command]")
+{
+    timing->idleCount.fill(1);
+    std::ranges::for_each(timing->dugIn, [](auto & steps) { steps.count = 1; });
+    shooter->dugIn = true;
+    CHECK(order(Move{.goal = {.x = 10, .y = 8}}) == rejected(Rejection::Refused));
+    CHECK(order(battle_command::LeaveCover{}));
+    CHECK(order(battle_command::LeaveCover{}) == rejected(Rejection::Refused));
+    CHECK(order(Move{.goal = {.x = 10, .y = 8}}));
 }
 
 TEST_CASE_METHOD(Orders, "DigIn_Should_KeepShots_If_ComputerGivesTheOrder", "[battle][command]")

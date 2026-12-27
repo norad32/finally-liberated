@@ -51,6 +51,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Squads no longer get stuck when a model dies on the move. ([#119](https://github.com/norad32/finally-liberated/issues/119))
 - Squads no longer get stuck when their move is undone or they get a new order during their last step. ([#121](https://github.com/norad32/finally-liberated/issues/121))
 - The game no longer crashes when a unit charges without a target, for example after a charge that stopped short. ([#120](https://github.com/norad32/finally-liberated/issues/120))
+- Undo ends when another unit is selected. Two units can no longer end up on the same tile. ([#35](https://github.com/norad32/finally-liberated/issues/35))
+- Undo only goes back to the tile where a hidden enemy came into view. ([#36](https://github.com/norad32/finally-liberated/issues/36))
+- Undo takes back every move since the unit was selected, not only the last one. ([#122](https://github.com/norad32/finally-liberated/issues/122))
+- War engines stop at once when they lose their drive. ([#38](https://github.com/norad32/finally-liberated/issues/38))
+- The Entrench button also ends entrenchment, so the squad can move again. The hint line says why a dug-in squad doesn't move. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- Digging in counts as an action. With alternating activations, the player can no longer switch to another detachment afterwards. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- Squads that board a transport from cover are no longer dug in when they get out. ([#30](https://github.com/norad32/finally-liberated/issues/30))
 
 ## [0.1.0] - 2026-12-25
 

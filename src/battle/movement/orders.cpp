@@ -175,13 +175,8 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
         return;
     }
 
-    const Undo prior = {
-        .position = unit.position,
-        .movement = unit.movement,
-        .uses = unit.uses,
-        .flags = unit.flags,
-        .valid = true,
-    };
+    // Undo takes back every order since the unit was selected.
+    const Undo prior = unit.undo.valid ? unit.undo : unit.undoPoint();
 
     if (routes::beginStep(game, unit))
     {
@@ -195,7 +190,7 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
 
 DigInResult digIn(const BattleGame & game, Unit & unit)
 {
-    if ((squadSize(*unit.unitType) != board::squadMembers) || (unit.movement < unit.unitType->speed))
+    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.dugIn || (unit.movement < unit.unitType->speed))
     {
         return DigInResult::Refused;
     }
@@ -209,6 +204,18 @@ DigInResult digIn(const BattleGame & game, Unit & unit)
     unit.movement = unit.uses = 0;
     game.events(battle_event::DigInStarted{.unitIndex = game.battlefield.unitIndex(unit)});
     return DigInResult::Started;
+}
+
+bool leaveCover(const BattleGame & game, Unit & unit)
+{
+    if (!unit.dugIn)
+    {
+        return false;
+    }
+
+    unit.dugIn = false;
+    game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
+    return true;
 }
 
 bool issueOrder(BattleGame & game, int x, int y)
@@ -304,6 +311,7 @@ void undoOrder(BattleGame & game)
         unit.movement = unit.undo.movement;
         unit.uses = unit.undo.uses;
         unit.flags = unit.undo.flags;
+        unit.dugIn = unit.undo.dugIn;
         unit.undo.valid = false;
         routes::stop(game, unit);
         unit.route.finishing = false;

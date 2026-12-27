@@ -56,6 +56,12 @@ struct DigIn
     int unitIndex{};
 };
 
+// Costs no movement.
+struct LeaveCover
+{
+    int unitIndex{};
+};
+
 struct Hold
 {
     int unitIndex{};
@@ -150,6 +156,7 @@ using Command = std::variant<battle_command::Move,
                              battle_command::ChangeAltitude,
                              battle_command::Face,
                              battle_command::DigIn,
+                             battle_command::LeaveCover,
                              battle_command::Hold,
                              battle_command::Embark,
                              battle_command::Disembark,

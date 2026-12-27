@@ -20,3 +20,6 @@ enum class DigInResult : uint8_t
 };
 
 [[nodiscard]] DigInResult digIn(const BattleGame & game, Unit & unit);
+
+// Returns false if the unit isn't dug in.
+bool leaveCover(const BattleGame & game, Unit & unit);

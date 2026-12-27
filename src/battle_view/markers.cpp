@@ -6,6 +6,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/range_overlay.hpp"
@@ -108,16 +109,40 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     unitView.posePending = true;
 }
 
-// The leader keeps its next frame while the others start over.
+// The leader keeps its next frame of the previous animation while the others start over.
+void restartPoses(Game & game, const Unit & unit, int previousLength)
+{
+    UnitView & unitView = game.session.viewOf(unit);
+    const int next = unitView.poseFrame.at(board::leader) + 1;
+    unitView.poseFrame.fill(0);
+    unitView.poseDelay.fill(0);
+    unitView.poseFrame.at(board::leader) = next % previousLength;
+    unitView.posePending = true;
+}
+
 void mark(Game & game, const battle_event::DigInStarted & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
+    restartPoses(game, unit, unit.timing->idleCount.at(board::heading(unit.position.facing)));
+}
+
+void mark(Game & game, const battle_event::CoverLeft & event)
+{
+    const Unit & unit = game.session.units.at(event.unitIndex);
+    const int heading = board::heading(unit.position.facing);
     UnitView & unitView = game.session.viewOf(unit);
-    const int next = unitView.poseFrame.at(4) + 1;
-    unitView.poseFrame.fill(0);
-    unitView.poseDelay.fill(0);
-    unitView.poseFrame.at(4) = next % unit.timing->idleCount.at(board::heading(unit.position.facing));
-    unitView.posePending = true;
+    unitView.childDugIn = false;
+    restartPoses(game, unit, unit.timing->dugIn.at(heading).count);
+
+    // As in the original, the leader can run past its idle animation into that of the next heading.
+    int & frame = unitView.poseFrame.at(board::leader);
+
+    if (unit.timing->idle.at(unit.timing->idleStart.at(heading) + frame).ms == 0)
+    {
+        frame = 0;
+    }
+
+    game.session.battleView->await_hover = true;
 }
 
 void mark(const Game & game, const battle_event::AltitudeChanged & event)
