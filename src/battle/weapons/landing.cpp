@@ -1,41 +1,45 @@
 #include "battle/weapons/landing.hpp"
-#include "battle/combat/area_damage.hpp"
-#include "battle/weapons/pulsa_rokkit.hpp"
-#include "battle/weapons/vortex_missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/io/catalog.hpp"
 
 bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 {
-    switch (shot.missile)
+    switch (shot.weapon->effect())
     {
-        case Missile::Barrage:
+        case WeaponEffect::BarrageMissile:
             return weapon::landBarrage(game, shot);
 
-        case Missile::Warp:
+        case WeaponEffect::WarpMissile:
             weapon::landWarp(game, shot);
-            return false;
-
-        case Missile::Vortex:
-            weapon::startVortex(game, shot);
-            return false;
-
-        case Missile::None:
             break;
-    }
 
-    if (shot.pulsa)
-    {
-        startPulse(game, shot);
-    }
-    else if (shot.area != 0)
-    {
-        combat::areaHit(game, shot);
-    }
-    else
-    {
-        weapon::landShot(game, shot);
+        case WeaponEffect::VortexMissile:
+            weapon::landVortex(game, shot);
+            break;
+
+        case WeaponEffect::PulsaRokkit:
+            weapon::landPulsaRokkit(game, shot);
+            break;
+
+        case WeaponEffect::AreaShot:
+            weapon::landAreaShot(game, shot);
+            break;
+
+        case WeaponEffect::LiftaDroppa:
+            // Only the last beam has an effect, and dropVictim() has already handled it.
+            break;
+
+        case WeaponEffect::KustomKannon:
+        case WeaponEffect::WeirdboyTower:
+        case WeaponEffect::BubbleChukka:
+        case WeaponEffect::Flame:
+        case WeaponEffect::Snapper:
+        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::Shot:
+            weapon::landShot(game, shot);
+            break;
     }
 
     return false;

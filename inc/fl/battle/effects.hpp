@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
 #include <array>
@@ -14,14 +15,6 @@ namespace game_limits
 inline constexpr size_t pulseCells = 25;
 
 } // namespace game_limits
-
-enum class Missile : uint8_t
-{
-    None,
-    Barrage,
-    Warp,
-    Vortex,
-};
 
 namespace combat
 {
@@ -39,52 +32,51 @@ enum class ImpactResult : uint8_t
 
 struct FieldSnapshot
 {
-    std::array<uint8_t, game_limits::pulseCells> terrain;
-    std::array<uint8_t, game_limits::pulseCells> height;
+    std::array<uint8_t, game_limits::pulseCells> terrain{};
+    std::array<uint8_t, game_limits::pulseCells> height{};
 };
 
 struct Projectile
 {
     static constexpr int flightStep = 20;
     static constexpr int pulseStep = 25;
-    const Weapon * weapon;
-    int source;
-    int target;
-    int remaining;
-    combat::ImpactResult result;
+    static constexpr int dropStep = 15;
+    const Weapon * weapon{};
+    int source{};
+    int target{};
+    int remaining{};
+    combat::ImpactResult result{};
     // Penetrating hits. Only squads can take more than one.
-    int hits;
-    int area;
-    Position cell;
-    int x;
-    int y;
-    int dx;
-    int dy;
-    int frame;
-    int delay;
-    int sheet;
-    int angle;
-    int steps;
-    int height;
-    int collision;
-    int landingFacing;
-    bool missedBeam;
-    bool firstBeam;
-    bool lift;
-    bool dropping;
-    bool redirected;
-    bool pulsa;
-    bool clipped;
-    Missile missile;
-    int payload;
-    int endHeight;
-    int travelStep;
-    FieldSnapshot snapshot;
-    int beamDelay;
-    int beamFrame;
-    std::array<int, game_limits::squadMembers> dropSteps;
-    std::array<int, game_limits::squadMembers> dropDelay;
-    std::array<int, game_limits::squadMembers> dropFrame;
+    int hits{};
+    int area{};
+    Position cell{};
+    int x{};
+    int y{};
+    int dx{};
+    int dy{};
+    int frame{};
+    int delay{};
+    int sheet{};
+    int angle{};
+    int steps{};
+    int height{};
+    int collision{};
+    int landingFacing{};
+    bool missedBeam{};
+    bool firstBeam{};
+    bool lift{};
+    bool dropping{};
+    bool redirected{};
+    bool clipped{};
+    int payload{};
+    int endHeight{board::elevationStep / 2};
+    int travelStep{flightStep};
+    FieldSnapshot snapshot{};
+    int beamDelay{};
+    int beamFrame{};
+    std::array<int, game_limits::squadMembers> dropSteps{};
+    std::array<int, game_limits::squadMembers> dropDelay{};
+    std::array<int, game_limits::squadMembers> dropFrame{};
 
     void land(combat::ImpactResult impact)
     {
@@ -142,30 +134,30 @@ enum class PulsePhase : uint8_t
 
 struct Pulse
 {
-    const Weapon * weapon;
-    Position center;
-    int owner;
-    int state;
-    int radius;
-    int direction;
-    FieldSnapshot snapshot;
-    bool vortex;
-    Projectile drift;
-    bool marked;
-    PulsePhase phase;
-    int action;
-    int frame;
-    int delay;
+    const Weapon * weapon{};
+    Position center{};
+    int owner{};
+    int state{};
+    int radius{};
+    int direction{};
+    FieldSnapshot snapshot{};
+    bool vortex{};
+    Projectile drift{};
+    bool marked{};
+    PulsePhase phase{};
+    int action{};
+    int frame{};
+    int delay{};
 };
 
 struct Push
 {
-    const Weapon * weapon;
-    int state;
-    int distance;
-    int hit;
-    int impactRoll;
-    int heading;
-    int pause;
-    Projectile motion;
+    const Weapon * weapon{};
+    int state{};
+    int distance{};
+    int hit{};
+    int impactRoll{};
+    int heading{};
+    int pause{};
+    Projectile motion{};
 };

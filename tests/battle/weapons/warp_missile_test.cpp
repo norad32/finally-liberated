@@ -7,7 +7,7 @@
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyWholeSquad_If_WarpMissileHits", "[battle][weapons]")
 {
     makeSquad();
-    land(Missile::Warp);
+    land(warp);
     resolve();
     CHECK(members() == 0);
 }
@@ -15,7 +15,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyWholeSq
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DamageTitanByPayload_If_WarpMissileHits", "[battle][weapons]")
 {
     makeTitan();
-    land(Missile::Warp).payload = 4;
+    land(warp).payload = 4;
     resolve();
     CHECK(target->damage == 4);
 }
@@ -23,7 +23,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DamageTitanByP
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_IgnoreWreck_If_WarpMissileHits", "[battle][weapons]")
 {
     target->flags |= unit_flag::destroyed;
-    land(Missile::Warp);
+    land(warp);
     resolve();
     CHECK(battle->fallenCount == 0);
 }

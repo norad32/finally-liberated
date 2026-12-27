@@ -37,7 +37,6 @@ constexpr int rangeDivisor = 7;
 constexpr int edgeLimit = 67;
 constexpr int longPauseMs = 850;
 constexpr int shortPauseMs = 300;
-constexpr int pixelsPerStep = 15;
 constexpr int vehicleHeight = 8;
 constexpr int pulseRows = 32;
 constexpr int pulseColumns = 16;
@@ -181,8 +180,9 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
     motion.y = screenY(map, start);
     motion.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - motion.x;
     motion.dy = screenY(map, unit.position) + static_cast<int>(fixed) - motion.y;
-    motion.steps = (abs(motion.dx) > abs(motion.dy) ? abs(motion.dx) : abs(motion.dy)) / pixelsPerStep;
-    motion.pulsa = true;
+    motion.steps = (abs(motion.dx) > abs(motion.dy) ? abs(motion.dx) : abs(motion.dy)) / Projectile::dropStep;
+    motion.travelStep = Projectile::dropStep;
+    motion.endHeight = 0;
     motion.height = unit.isSquad() ? 0 : vehicleHeight;
     push.hit = dice.roll("impact_event:4");
     push.impactRoll = dice.roll("impact_event:5");
@@ -242,74 +242,64 @@ void resolvePush(BattleGame & game, Unit & unit, const Push & push, int rolls, b
 
 /* Roll distance first, then scatter. The Pulsa shift by four always clears the scatter
    length, but all three draws still occur. */
-void launchPulsa(BattleGame & game, Unit & unit, Projectile & projectile)
+bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot)
 {
-    const Map & map = game.battlefield.map;
+    const Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+    const Map & map = battlefield.map;
     const Position from = unit.position;
-    Position end = projectile.cell;
+    Position end = shot.cell;
     const int range = staggeredDistance(from, end);
 
     if (range < minimumRange)
     {
         unit.uses = binary::masked((unit.uses + weapon_bank::cost(2)), weapon_bank::all);
-        return;
-    }
-
-    int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
-    tracePulse(Dice{game.rng}, projectile, map, end, range, direction);
-
-    if (end.y > map.height - weapon::bottomMargin)
-    {
-        end.y = map.height - weapon::bottomMargin, projectile.clipped = true;
-    }
-
-    projectile.cell = end;
-    projectile.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
-    projectile.x = from.x * board::tilePixels;
-    projectile.y = screenY(map, from);
-    projectile.dx = (end.x * board::tilePixels) - projectile.x;
-
-    if (projectile.dx == 0)
-    {
-        projectile.dx++;
-    }
-
-    projectile.dy = screenY(map, end) - projectile.y;
-    projectile.pulsa = true;
-    projectile.height = weapon::launchHeight;
-    projectile.delay = weapon::delayMs;
-}
-
-// Returns false if the target is too close.
-bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot)
-{
-    launchPulsa(game, unit, shot);
-
-    if (!shot.pulsa)
-    {
         return false;
     }
 
-    const Battlefield & battlefield = game.battlefield;
-    Battle & battle = *battlefield.battle;
-    const Pixel from{.x = shot.x, .y = shot.y};
+    int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
+    tracePulse(Dice{game.rng}, shot, map, end, range, direction);
+
+    if (end.y > map.height - weapon::bottomMargin)
+    {
+        end.y = map.height - weapon::bottomMargin, shot.clipped = true;
+    }
+
+    shot.cell = end;
+    shot.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
+    shot.x = from.x * board::tilePixels;
+    shot.y = screenY(map, from);
+    shot.dx = (end.x * board::tilePixels) - shot.x;
+
+    if (shot.dx == 0)
+    {
+        shot.dx++;
+    }
+
+    shot.dy = screenY(map, end) - shot.y;
+    shot.height = weapon::launchHeight;
+    shot.endHeight = board::elevationStep;
+    shot.travelStep = Projectile::pulseStep;
+    shot.delay = weapon::delayMs;
+
+    const Pixel muzzle{.x = shot.x, .y = shot.y};
     Pixel to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
-    const int span = combat::longestSide(from, to);
+    const int span = combat::longestSide(muzzle, to);
 
     if (shot.clipped)
     {
-        to = combat::extendRay(battlefield.map, from, to);
+        to = combat::extendRay(map, muzzle, to);
     }
 
-    weapon::fly(*battlefield.battle, shot, shot.angle, to.x, to.y, span);
-    shot.steps = (combat::longestSide(from, to) / Projectile::pulseStep) + 1;
+    weapon::fly(battle, shot, shot.angle, to.x, to.y, span);
+    shot.steps = (combat::longestSide(muzzle, to) / Projectile::pulseStep) + 1;
     battle.phase.followToTile(battle.timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
                               ((span / Projectile::pulseStep) + 1) / 2);
     battle.areaFocus = shot.cell;
     return true;
 }
 
-void startPulse(BattleGame & game, const Projectile & shot)
+void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
 {
     Battle * battle = game.battlefield.battle.get();
     battle->phase.pause(weapon::startDelayMs);

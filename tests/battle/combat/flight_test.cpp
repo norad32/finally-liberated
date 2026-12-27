@@ -37,19 +37,27 @@ TEST_CASE("ProjectilePosition_Should_PreserveRoundingOnWestboundFlight", "[battl
 
 TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]")
 {
-    const Projectile shot{.x = 10, .y = 75, .dx = 20, .dy = -50, .height = 30, .pulsa = true};
+    const Projectile shot{
+        .x = 10,
+        .y = 75,
+        .dx = 20,
+        .dy = -50,
+        .height = 30,
+        .endHeight = 16,
+        .travelStep = Projectile::pulseStep,
+    };
     CHECK(position(shot, 1) == std::array{20, 50, 23});
 }
 
-TEST_CASE("ProjectilePosition_Should_DoubleLandingHeight_If_Dropping", "[battle][flight]")
+TEST_CASE("ProjectilePosition_Should_UseDropStride_If_UnitFalls", "[battle][flight]")
 {
-    const Projectile shot{.dx = 30, .dy = 10, .height = 8, .dropping = true};
+    const Projectile shot{.dx = 30, .dy = 10, .height = 8, .endHeight = 16, .travelStep = Projectile::dropStep};
     CHECK(position(shot, 2) == std::array{30, 10, 16});
 }
 
 TEST_CASE("ProjectilePosition_Should_UseExplicitStrideAndEndHeight_If_MissileIsLaunched", "[battle][flight]")
 {
-    const Projectile shot{.dx = 48, .dy = -12, .height = 36, .missile = Missile::Barrage, .endHeight = 12, .travelStep = 12};
+    const Projectile shot{.dx = 48, .dy = -12, .height = 36, .endHeight = 12, .travelStep = 12};
     CHECK(position(shot, 1) == std::array{12, -3, 30});
 }
 

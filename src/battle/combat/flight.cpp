@@ -1,5 +1,4 @@
 #include "battle/combat/flight.hpp"
-#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/limits.hpp"
@@ -51,27 +50,13 @@ FlightPoint projectilePosition(const Projectile & projectile, int frame)
 
     const int first = horizontal ? projectile.x : projectile.y;
     const int end = first + major;
-    constexpr int dropStep = 15;
-    const int travel = projectile.pulsa ? Projectile::pulseStep : Projectile::flightStep;
-    const int defaultStep = projectile.dropping ? dropStep : travel;
-    const int step = projectile.travelStep != 0 ? projectile.travelStep : defaultStep;
-    const int axis = first + ((major < 0 ? -step : step) * frame);
+    const int step = major < 0 ? -projectile.travelStep : projectile.travelStep;
+    const int axis = first + (step * frame);
     const int other = (horizontal ? projectile.y : projectile.x) + minor + (minor * axis / major) - (minor * end / major);
-    int endZ = projectile.pulsa ? board::elevationStep : board::elevationStep / 2;
-
-    if (projectile.missile != Missile::None)
-    {
-        endZ = projectile.endHeight;
-    }
-    else if (projectile.dropping)
-    {
-        endZ = projectile.pulsa ? 0 : 2 * projectile.height;
-    }
-
-    const int dz = endZ - projectile.height;
+    const int dz = projectile.endHeight - projectile.height;
     return {
         .point = {.x = horizontal ? axis : other, .y = horizontal ? other : axis},
-        .height = endZ + (dz * axis / major) - (dz * end / major),
+        .height = projectile.endHeight + (dz * axis / major) - (dz * end / major),
     };
 }
 
@@ -149,8 +134,7 @@ void weapon::stepProjectile(const Battle & battle, const EventSink & events, Pro
     }
 
     const auto & times = battle.timing.missiles.at(projectile.sheet).flight.at(projectile.angle);
-    const bool trailDisabled =
-        (projectile.missile != Missile::None) || (projectile.weapon->effect() == WeaponEffect::LiftaDroppa);
+    const bool trailDisabled = projectile.weapon->isMissile() || (projectile.weapon->effect() == WeaponEffect::LiftaDroppa);
     const int trail = trailDisabled ? -1 : missileSheet(battle.timing, projectile.weapon->secondary);
 
     /* A new sprite appears at the preceding position and advances on the following animation

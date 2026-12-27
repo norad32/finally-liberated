@@ -7,6 +7,7 @@
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>
+#include <cstdint>
 
 namespace test_support
 {
@@ -23,17 +24,22 @@ struct Impact : Skirmish
         target->flags |= 1U;
     }
 
-    Projectile & land(Missile missile)
+    static constexpr uint32_t shell = weapon_flag::indirectClass;
+    static constexpr uint32_t lifta = weapon_flag::effectClass | weapon_flag::liftaDroppa;
+    static constexpr uint32_t barrage = weapon_flag::specialClass | 1U;
+    static constexpr uint32_t warp = weapon_flag::specialClass | 2U;
+
+    Projectile & land(uint32_t weaponFlags = 0U)
     {
+        gun.flags = weaponFlags;
         Projectile & shot = battle->shots.at(battle->shotCount++);
-        shot =
-            Projectile{.weapon = &gun, .target = 1, .remaining = 1, .cell = target->position, .sheet = -1, .missile = missile};
+        shot = Projectile{.weapon = &gun, .target = 1, .remaining = 1, .cell = target->position, .sheet = -1};
         return shot;
     }
 
     void hit(combat::ImpactResult result = combat::ImpactResult::Penetrated)
     {
-        land(Missile::None).land(result);
+        land().land(result);
         resolve();
     }
 

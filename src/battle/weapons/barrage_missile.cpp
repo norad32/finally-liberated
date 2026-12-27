@@ -23,7 +23,6 @@ constexpr int barrageShots = 7;
 
 void weapon::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.missile = Missile::Barrage;
     shot.payload = weapon::rollPayload(Dice{game.rng}); // How often it goes on to another tile.
     weapon::launchMissile(game, unit, shot);
 }

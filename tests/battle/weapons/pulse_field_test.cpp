@@ -1,6 +1,6 @@
 #include "battle/turn/round.hpp"
-#include "battle/weapons/pulsa_rokkit.hpp"
 #include "battle/weapons/pulse_field.hpp"
+#include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/fields.hpp"
@@ -8,6 +8,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -61,37 +62,36 @@ struct Fields : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
 {
     shooter->uses = 0;
     Projectile shot{.weapon = &gun, .cell = target->position};
-    launchPulsa(*game, *shooter, shot);
-    CHECK_FALSE(shot.pulsa);
+    CHECK_FALSE(weapon::launchPulsaRokkit(*game, *shooter, shot));
     CHECK(shooter->uses == weapon_bank::cost(2));
 }
 
-TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_LandInsideMap", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][weapons]")
 {
     shooter->position = {.x = 1, .y = 1};
     Projectile shot{.weapon = &gun, .cell = {.x = 22, .y = 14}};
-    launchPulsa(*game, *shooter, shot);
-    REQUIRE(shot.pulsa);
+    battle->timing.missiles.front().key = gun.primary = 1;
+    REQUIRE(weapon::launchPulsaRokkit(*game, *shooter, shot));
     CHECK(mapCell(session->map, shot.cell.x, shot.cell.y) != nullptr);
 }
 
-TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center};
-    startPulse(*game, shot);
+    weapon::landPulsaRokkit(*game, shot);
     REQUIRE(battle->pulseCount == 1);
     CHECK(battle->pulses.front().center.x == center.x);
     CHECK(battle->pulses.front().center.y == center.y);
 }
 
-TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center, .clipped = true};
-    startPulse(*game, shot);
+    weapon::landPulsaRokkit(*game, shot);
     CHECK(battle->pulseCount == 0);
 }
 
@@ -185,4 +185,14 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[
     battle->phase.activatePulses(true);
     pollPulses(*game);
     CHECK(battle->phase.is(Phase::Withdrawing));
+}
+
+TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")
+{
+    gun.flags = weapon_flag::specialClass;
+    battle->shots.front() = {.weapon = &gun, .remaining = 1, .cell = center, .sheet = -1};
+    battle->shotCount = 1;
+    advanceProjectiles(*game, 1);
+    CHECK(battle->shotCount == 0);
+    CHECK(battle->pulseCount == 1);
 }

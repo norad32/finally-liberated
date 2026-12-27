@@ -187,7 +187,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay",
 TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][phase]")
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
-    shot.missile = Missile::Barrage;
+    gun.flags = weapon_flag::specialClass | 1U;
     shot.payload = 1;
     advanceProjectiles(*game, 1);
     REQUIRE(battle->shotCount == 1);
@@ -197,7 +197,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][
 TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase]")
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
-    shot.missile = Missile::Barrage;
+    gun.flags = weapon_flag::specialClass | 1U;
     shot.payload = 2;
 
     for (int i = 0; (i < 200) && (battle->shotCount != 0); i++)

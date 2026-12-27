@@ -99,7 +99,12 @@ namespace
 
 struct Gutbuster : AreaDamage
 {
-    Weapon shell{.key = weapon_key::explosiveGutbuster, .range = 20, .penetration = 50};
+    Weapon shell{
+        .key = weapon_key::explosiveGutbuster,
+        .flags = weapon_flag::indirectClass,
+        .range = 20,
+        .penetration = 50,
+    };
 
     void explode(Position cell)
     {

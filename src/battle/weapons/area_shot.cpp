@@ -1,3 +1,4 @@
+#include "battle/combat/area_damage.hpp"
 #include "battle/combat/force_field.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
@@ -63,4 +64,13 @@ Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target,
 void weapon::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
 {
     weapon::project(game.battlefield, unit, slot, shot, aimAreaShot(game, unit, target, slot, shot));
+}
+
+void weapon::landAreaShot(BattleGame & game, const Projectile & shot)
+{
+    // A deflected shell without another target flies off the map.
+    if (shot.area != 0)
+    {
+        combat::areaHit(game, shot);
+    }
 }

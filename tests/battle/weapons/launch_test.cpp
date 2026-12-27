@@ -17,9 +17,9 @@ TEST_CASE_METHOD(Skirmish, "Launch_Should_FireOrdinaryShot_If_EffectIsMissing", 
     weapon::launch(*game, *shooter, target, 0, -1, nullptr);
     REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();
-    CHECK((shot.missile == Missile::None));
     CHECK(shot.area == 0);
-    CHECK_FALSE(shot.pulsa);
+    CHECK(shot.payload == 0);
+    CHECK(shot.travelStep == Projectile::flightStep);
     CHECK_FALSE(shot.lift);
 }
 

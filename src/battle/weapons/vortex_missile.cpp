@@ -24,7 +24,6 @@
 
 void weapon::launchVortex(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.missile = Missile::Vortex;
     weapon::scatterVortex(game, shot);
     weapon::launchMissile(game, unit, shot);
 }
@@ -69,7 +68,7 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
     weapon::snapshot(map, end, shot.snapshot, true);
 }
 
-void weapon::startVortex(BattleGame & game, const Projectile & shot)
+void weapon::landVortex(BattleGame & game, const Projectile & shot)
 {
     auto & battle = *game.battlefield.battle;
 
@@ -183,7 +182,6 @@ void driftVortex(BattleGame & game, Pulse & field)
         .dy = dy,
         .steps = std::max(abs(dx), abs(dy)) / step,
         .height = weapon::launchHeight,
-        .missile = Missile::Vortex,
         .endHeight = board::elevationStep,
         .travelStep = step,
     };

@@ -10,7 +10,6 @@
 
 void weapon::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.missile = Missile::Warp;
     shot.payload = weapon::rollPayload(Dice{game.rng}); // The severity of the last critical hit.
     weapon::launchMissile(game, unit, shot);
 }

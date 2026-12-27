@@ -17,7 +17,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyVehicle
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillOneMemberPerHit", "[battle][weapons]")
 {
     makeSquad();
-    auto & shot = land(Missile::None);
+    auto & shot = land();
     shot.land(combat::ImpactResult::Penetrated);
     shot.hits = 3;
     resolve();
@@ -30,7 +30,7 @@ TEST_CASE_METHOD(test_support::Impact,
 {
     makeSquad();
     foe.flags = 0x80U;
-    auto & shot = land(Missile::None);
+    auto & shot = land();
     shot.land(combat::ImpactResult::Penetrated);
     shot.hits = 3;
     resolve();

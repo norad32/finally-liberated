@@ -34,7 +34,6 @@ constexpr int bottomMargin = 9;
 constexpr int firstDelayMs = 100;
 constexpr int beamSpacingMs = 320;
 constexpr int impactHeight = 8;
-constexpr int pushStep = 15;
 
 /* The two rings are centered on the lifted unit but indexed by the shooter's parity. The
    last lookup survives an empty search. */
@@ -119,7 +118,9 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
     }
 
     shot.height = squad ? 0 : impactHeight;
-    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / pushStep;
+    shot.endHeight = 2 * shot.height;
+    shot.travelStep = Projectile::dropStep;
+    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / shot.travelStep;
     shot.dropping = true;
 
     if (!squad)

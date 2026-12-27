@@ -11,7 +11,7 @@
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillVictim_If_LiftedUnitFalls", "[battle][weapons]")
 {
-    land(Missile::None).lift = true;
+    land(lifta).lift = true;
     battle->shots.front().collision = -1;
     resolve();
     resolve();
@@ -20,7 +20,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillVictim_If_
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillUnitBelow_If_LiftedUnitFallsOnIt", "[battle][weapons]")
 {
-    land(Missile::None).lift = true;
+    land(lifta).lift = true;
     battle->shots.front().collision = 0;
     resolve();
     resolve();
@@ -35,7 +35,7 @@ TEST_CASE_METHOD(test_support::Impact,
     Unit & squad = add(infantry, 0, target->position);
     squad.flags |= unit_flag::squad;
     squad.memberDelays = {1, 1, 1, 1, 1};
-    land(Missile::None).lift = true;
+    land(lifta).lift = true;
     battle->shots.front().collision = session->unitIndex(squad);
     resolve();
     resolve();
@@ -48,7 +48,7 @@ TEST_CASE_METHOD(test_support::Impact,
 {
     // Two 15-pixel steps cover most of the 32 pixels to the next column.
     target->position = {.x = 9, .y = 14};
-    Projectile & lift = land(Missile::None);
+    Projectile & lift = land(lifta);
     lift.lift = true;
     lift.collision = -1;
     lift.cell = {.x = 10, .y = 14};
@@ -60,4 +60,12 @@ TEST_CASE_METHOD(test_support::Impact,
 
     REQUIRE(battle->fallenCount == 1);
     CHECK(battle->fallen.front().x == (10 * board::tilePixels) - 30);
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_SpareTarget_If_LiftaBeamMisses", "[battle][weapons]")
+{
+    land(lifta).missedBeam = true;
+    resolve();
+    CHECK(battle->shotCount == 0);
+    CHECK_FALSE(destroyed());
 }

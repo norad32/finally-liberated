@@ -119,7 +119,7 @@ void releaseMisses(Battle & battle)
         const Projectile projectile = battle.shots.at(i);
 
         if ((projectile.result != combat::ImpactResult::None) || (projectile.area != 0) || projectile.lift ||
-            projectile.pulsa || (projectile.missile != Missile::None))
+            projectile.weapon->isMissile() || (projectile.weapon->effect() == WeaponEffect::PulsaRokkit))
         {
             battle.shots.at(active++) = projectile;
         }

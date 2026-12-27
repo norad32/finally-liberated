@@ -24,7 +24,7 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
 {
     auto & battlefield = game.battlefield;
     auto & battle = *battlefield.battle;
-    const bool vortex = shot.missile == Missile::Vortex;
+    const bool vortex = shot.weapon->effect() == WeaponEffect::VortexMissile;
     const auto from = unit.position;
 
     const auto end = shot.cell;

@@ -200,6 +200,12 @@ struct Weapon
     // Also true for Barrage Missiles and Destroyer Rockets.
     [[nodiscard]] constexpr bool isIndirect() const noexcept { return (flags & weapon_flag::indirectClass) != 0U; }
 
+    [[nodiscard]] constexpr bool isMissile() const noexcept
+    {
+        return (effect() == WeaponEffect::BarrageMissile) || (effect() == WeaponEffect::WarpMissile) ||
+               (effect() == WeaponEffect::VortexMissile);
+    }
+
     [[nodiscard]] constexpr bool needsLineOfSight() const noexcept
     {
         return (effect() != WeaponEffect::AreaShot) && ((flags & weapon_flag::indirect) == 0U);

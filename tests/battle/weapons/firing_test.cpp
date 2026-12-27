@@ -138,6 +138,7 @@ TEST_CASE_METHOD(Firing, "SnapFire_Should_StaySilent_If_EnemyDidNothing", "[batt
 TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][firing]")
 {
     battle->shotCount = 2;
+    battle->shots.front().weapon = battle->shots.at(1).weapon = &gun;
     battle->shots.at(1).land(combat::ImpactResult::Penetrated);
     releaseMisses(*battle);
     CHECK(battle->shotCount == 1);
@@ -146,6 +147,7 @@ TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][
 TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firing]")
 {
     battle->shotCount = 2;
+    battle->shots.front().weapon = battle->shots.at(1).weapon = &gun;
     battle->shots.at(1).land(combat::ImpactResult::Penetrated);
     releaseMisses(*battle);
     CHECK(battle->trailCount == 1);
@@ -211,18 +213,18 @@ struct MissileLaunch : Firing
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchBarrageThatHopsSeveralTimes", "[battle][firing]")
 {
     const Projectile & shot = launch(1);
-    CHECK(((shot.missile == Missile::Barrage) && (shot.payload >= 3) && (shot.payload <= 6)));
+    CHECK(((shot.payload >= 3) && (shot.payload <= 6)));
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchWarpMissileAtTarget", "[battle][firing]")
 {
     const Projectile & shot = launch(2);
-    CHECK(((shot.missile == Missile::Warp) && (shot.target == 1)));
+    CHECK(((shot.payload >= 3) && (shot.target == 1)));
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[battle][firing]")
 {
-    CHECK((launch(4).missile == Missile::Vortex));
+    CHECK(launch(4).endHeight == board::elevationStep);
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")
