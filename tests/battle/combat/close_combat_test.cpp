@@ -21,16 +21,16 @@ struct CloseCombat : test_support::Skirmish
         target->flags |= 1U;
         shooter->target = 1;
         shooter->movement = 4;
-        battle->no_selection = true;
+        battle->noSelection = true;
 
         timing->closeCombat.front().fill({.ms = {10}, .count = 1});
     }
 
     void fight()
     {
-        startCloseCombat(game.get(), shooter);
-        shooter->recoil_pending = target->recoil_pending = false;
-        advanceCloseCombat(game.get(), 1000);
+        startCloseCombat(*game, *shooter);
+        shooter->recoilPending = target->recoilPending = false;
+        advanceCloseCombat(*game, 1000);
     }
 };
 
@@ -44,20 +44,20 @@ bool lost(const Unit & unit)
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_TurnFirst_If_DefenderFacesAway", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
-    startCloseCombat(game.get(), shooter);
+    startCloseCombat(*game, *shooter);
     CHECK(battle->phase.is(Phase::FacingEnemy));
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_GiveUp_If_TargetIsGone", "[battle][close-combat]")
 {
     target->flags |= unit_flag::destroyed;
-    startCloseCombat(game.get(), shooter);
+    startCloseCombat(*game, *shooter);
     CHECK(battle->phase.idle());
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_SpendMovement", "[battle][close-combat]")
 {
-    startCloseCombat(game.get(), shooter);
+    startCloseCombat(*game, *shooter);
     CHECK(shooter->movement == 0);
 }
 
@@ -85,7 +85,7 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_CountEngagements", "[ba
 TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_WaitForAttack", "[battle][close-combat]")
 {
     type.closeAssaultFactor = 20;
-    startCloseCombat(game.get(), shooter);
-    advanceCloseCombat(game.get(), 1000);
+    startCloseCombat(*game, *shooter);
+    advanceCloseCombat(*game, 1000);
     CHECK_FALSE(lost(*target));
 }

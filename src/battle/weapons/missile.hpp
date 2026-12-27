@@ -7,10 +7,10 @@ struct Projectile;
 struct Unit;
 
 // Shared by Barrage, Warp and Vortex Missiles.
-namespace missile
+namespace weapon
 {
 
-void launch(BattleGame & game, const Unit & unit, Projectile & shot);
+void launchMissile(BattleGame & game, const Unit & unit, Projectile & shot);
 [[nodiscard]] int rollPayload(Dice dice);
 
-} // namespace missile
+} // namespace weapon

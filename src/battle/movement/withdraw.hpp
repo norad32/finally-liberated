@@ -1,8 +1,8 @@
 #pragma once
 
 struct BattleGame;
-struct MatchState;
+struct Battlefield;
 struct Position;
 
-Position boundaryCell(const MatchState * s, Position goal);
-void withdrawUnits(BattleGame * g);
+Position boundaryCell(const Battlefield & battlefield, Position goal);
+void withdrawUnits(BattleGame & game);

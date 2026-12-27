@@ -25,6 +25,6 @@ void writeUnitHeader(Writer & writer, const Unit & unit, int frame);
 [[nodiscard]] std::optional<UnitHeader>
 readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot);
 
-[[nodiscard]] bool hasRetainedLeg(const Session & match, const Unit & unit);
+[[nodiscard]] bool hasRetainedLeg(const Session & session, const Unit & unit);
 
 } // namespace save_io

@@ -45,7 +45,7 @@ void startTurn(Game * game, Session * session)
     /* The outgoing player still owns the announcement
        and autosave. Only acknowledgement changes viewer. */
     const bool keepMarker =
-        (game->shared_turn != 0) && (session->owner == session->turn) && !battle.no_selection && (battle.marker_time >= 0);
+        (game->sharedTurn != 0) && (session->viewer == session->turn) && !battle.noSelection && (battle.markerTime >= 0);
     const int previous = session->selected;
 
     if (!submit(*game, battle_command::StartTurn{}) || !isHuman(*session, session->turn))
@@ -53,18 +53,18 @@ void startTurn(Game * game, Session * session)
         return;
     }
 
-    if (keepMarker && !battle.no_selection)
+    if (keepMarker && !battle.noSelection)
     {
         // Win32 clears the active unit but keeps the marker started
         // after autosaving. It attaches at its offset from the new unit.
         const auto from = session->units.at(previous).position;
         const auto to = session->units.at(session->selected).position;
         view.marker_dx = (from.x - to.x) * board::tilePixels;
-        view.marker_dy = groundY(&session->map, from) - groundY(&session->map, to);
+        view.marker_dy = groundY(session->map, from) - groundY(session->map, to);
     }
     else
     {
-        session->battle->marker_time = -1;
+        session->battle->markerTime = -1;
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
     }
 
@@ -73,7 +73,7 @@ void startTurn(Game * game, Session * session)
     view.await_hover = true;
     battle_view::resetHoverOutsidePanel(game);
 
-    if (battle.no_selection)
+    if (battle.noSelection)
     {
         requestEndTurn(game);
         return;

@@ -7,9 +7,9 @@ struct StrategicMap;
 namespace campaign_view
 {
 
-[[nodiscard]] bool loadControls(const char * root, StrategicMap * map, Reader & dialog);
+[[nodiscard]] bool loadControls(const char * root, StrategicMap * strategicMap, Reader & dialog);
 [[nodiscard]] bool prepareNotice(Game * game);
-void offerOrders(Game * game, StrategicMap * map, int region);
+void offerOrders(Game * game, StrategicMap * strategicMap, int region);
 void confirmExit(Game * game);
 void confirmTurn(Game * game);
 void openCompany(Game * game, int index);

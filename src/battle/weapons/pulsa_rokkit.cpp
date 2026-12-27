@@ -9,12 +9,12 @@
 #include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -38,7 +38,7 @@ constexpr int pulseRows = 32;
 constexpr int pulseColumns = 16;
 constexpr int outerRoll = 5;
 
-void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & end, int range, int & direction)
+void tracePulse(Dice dice, Projectile & projectile, const Map & map, Position & end, int range, int & direction)
 {
     int distance = minimumRange;
 
@@ -56,7 +56,7 @@ void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & 
     {
         const int y = end.y + step_y.at(binary::parity(end.x)).at(direction);
 
-        if ((y < -1) || (y > map->height - pulse_field::bottomMargin))
+        if ((y < -1) || (y > map.height - weapon::bottomMargin))
         {
             break;
         }
@@ -64,7 +64,7 @@ void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & 
         end.y = y;
         const int x = end.x + step_x.at(direction);
 
-        if ((x < 0) || (x >= map->width))
+        if ((x < 0) || (x >= map.width))
         {
             break;
         }
@@ -72,13 +72,13 @@ void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & 
         end.x = x;
     }
 
-    if (((dice.roll("launch_special:5") % 3) != 0) || pulse_field::inField(map, end))
+    if (((dice.roll("launch_special:5") % 3) != 0) || weapon::inPulse(map, end))
     {
         dice.roll("launch_special:6");
         dice.roll("launch_special:7");
         int d = binary::masked(dice.roll("launch_special:8"), board::directionMask);
 
-        for (int n = map->width + map->height; (n != 0) && pulse_field::inField(map, end); n--)
+        for (int n = map.width + map.height; (n != 0) && weapon::inPulse(map, end); n--)
         {
             if (end.y < 2)
             {
@@ -104,23 +104,23 @@ void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & 
 
     if (end.x < 0)
     {
-        end.x = 0, projectile->clipped = true;
+        end.x = 0, projectile.clipped = true;
     }
 
-    if (end.x >= map->width)
+    if (end.x >= map.width)
     {
-        end.x = map->width - 1, projectile->clipped = true;
+        end.x = map.width - 1, projectile.clipped = true;
     }
 
     if (end.y < -1)
     {
-        end.y = -1, projectile->clipped = true;
+        end.y = -1, projectile.clipped = true;
     }
 }
 
 /* Use the blast column's parity even after the moving unit crosses into a different
    column. */
-void displace(MatchState * session, Dice dice, const Pulse * p, int index, int distance, int reach)
+void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int index, int distance, int reach)
 {
     static constexpr std::array<int, 24> dx = {
         {0, -1, 1, 1, 0, 2, 2, 1, 1, 1, 2, 0, 0, 1, -1, -1, -1, -2, -2, -1, -1, -1, -2, 0},
@@ -131,65 +131,65 @@ void displace(MatchState * session, Dice dice, const Pulse * p, int index, int d
             {-1, -1, -1, -1, -1, 0, 0, -1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, -1, 0, -1, 0, -1},
         },
     };
-    const Map * map = &session->map;
-    Unit * unit = &session->units.at(index);
-    const Position position = p->center;
-    const Position start = unit->position;
+    const Map & map = battlefield.map;
+    Unit & unit = battlefield.units.at(index);
+    const Position position = pulse.center;
+    const Position start = unit.position;
     const int d = sameTile(start, position) ? dice.roll("impact_event:2") % 8
                                             : tileDirection(position.x, position.y, start.x, start.y, 0);
     const int variant = (d * 3) + (dice.roll("impact_event:3") % 3);
-    bool fixed = unit->isTitan();
+    bool fixed = unit.isTitan();
 
-    while (!fixed && (staggeredDistance(position, unit->position) <= reach))
+    while (!fixed && (staggeredDistance(position, unit.position) <= reach))
     {
-        Position next = unit->position;
+        Position next = unit.position;
         next.x += dx.at(variant);
         next.y += dy.at(binary::parity(position.x)).at(variant);
-        next = combat::clampToMap(*map, next);
+        next = combat::clampToMap(map, next);
 
-        if (sameTile(next, unit->position) || !canLand(session, unit, next.x, next.y, d))
+        if (sameTile(next, unit.position) || !canLand(battlefield, unit, next.x, next.y, d))
         {
             fixed = true;
             break;
         }
 
-        unit->position = next;
+        unit.position = next;
     }
 
-    unit->route.goal = unit->position;
-    Push * push = &session->battle->pushes.at(index);
+    unit.route.goal = unit.position;
+    Push & push = battlefield.battle->pushes.at(index);
 
-    if (push->weapon == nullptr)
+    if (push.weapon == nullptr)
     {
-        session->battle->push_count++;
+        battlefield.battle->pushCount++;
     }
 
-    *push = Push{
-        .weapon = p->weapon,
-        .state = p->state,
+    push = Push{
+        .weapon = pulse.weapon,
+        .state = pulse.state,
         .distance = distance,
-        .pause = (p->state == 0) || (p->state == pulsa::finalState) ? longPauseMs : shortPauseMs,
+        .pause = (pulse.state == 0) || (pulse.state == weapon::finalState) ? longPauseMs : shortPauseMs,
     };
-    Projectile * motion = &push->motion;
-    motion->cell = start;
-    motion->x = start.x * board::tilePixels;
-    motion->y = screenY(map, start);
-    motion->dx = (unit->position.x * board::tilePixels) + static_cast<int>(fixed) - motion->x;
-    motion->dy = screenY(map, unit->position) + static_cast<int>(fixed) - motion->y;
-    motion->steps = (abs(motion->dx) > abs(motion->dy) ? abs(motion->dx) : abs(motion->dy)) / pixelsPerStep;
-    motion->pulsa = true;
-    motion->height = unit->isSquad() ? 0 : vehicleHeight;
-    push->hit = dice.roll("impact_event:4");
-    push->impactRoll = dice.roll("impact_event:5");
-    push->heading = board::heading(unitFrame(unit));
+    Projectile & motion = push.motion;
+    motion.cell = start;
+    motion.x = start.x * board::tilePixels;
+    motion.y = screenY(map, start);
+    motion.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - motion.x;
+    motion.dy = screenY(map, unit.position) + static_cast<int>(fixed) - motion.y;
+    motion.steps = (abs(motion.dx) > abs(motion.dy) ? abs(motion.dx) : abs(motion.dy)) / pixelsPerStep;
+    motion.pulsa = true;
+    motion.height = unit.isSquad() ? 0 : vehicleHeight;
+    push.hit = dice.roll("impact_event:4");
+    push.impactRoll = dice.roll("impact_event:5");
+    push.heading = board::heading(unitFrame(unit));
 
-    if (!unit->isTitan())
+    if (!unit.isTitan())
     {
-        push->heading = binary::masked((push->heading + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)),
-                                       board::directionMask);
+        push.heading = binary::masked((push.heading + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)),
+                                      board::directionMask);
     }
 
-    motion->angle = unit->isSquad() ? board::heading(unitFrame(unit)) : push->heading;
+    motion.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
 }
 
 void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
@@ -201,31 +201,31 @@ void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
         board::withHeading(board::wreck, board::heading(wreck.frame + push.heading - board::heading(unit.position.facing)));
 }
 
-void resolvePush(BattleGame & game, Unit * unit, const Push & push, int rolls, bool crushed)
+void resolvePush(BattleGame & game, Unit & unit, const Push & push, int rolls, bool crushed)
 {
-    const Battle & battle = *game.session.battle;
+    const Battle & battle = *game.battlefield.battle;
 
     while ((rolls--) != 0)
     {
-        const auto hit = crushed ? combat::ImpactResult::Penetrated : combat::impact(game, nullptr, unit, push.weapon).result;
+        const auto hit = crushed ? combat::ImpactResult::Penetrated : combat::impact(game, nullptr, unit, *push.weapon).result;
 
         if (hit == combat::ImpactResult::Intercepted)
         {
-            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(unit)});
-            combat_effects::shieldHit(&game, unit, push.weapon, true);
+            game.events(battle_event::ShieldHit{.unitIndex = game.battlefield.unitIndex(unit)});
+            combat::shieldHit(game, unit, *push.weapon, true);
         }
         else if ((hit == combat::ImpactResult::Penetrated) && !crushed && combat::absorbDamage(game, unit, 1))
         {
-            game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(unit)});
+            game.events(battle_event::ArmourHit{.unitIndex = game.battlefield.unitIndex(unit)});
         }
         else if (hit == combat::ImpactResult::Penetrated)
         {
-            const int before = battle.fallen_count;
+            const int before = battle.fallenCount;
             combat::impactLoss(game, unit, crushed ? "land_push:1" : "land_push:2");
 
-            if (!unit->isSquad() && (battle.fallen_count > before))
+            if (!unit.isSquad() && (battle.fallenCount > before))
             {
-                throwWreck(game.session.battle->fallen.at(before), *unit, push);
+                throwWreck(game.battlefield.battle->fallen.at(before), unit, push);
             }
 
             return;
@@ -237,201 +237,201 @@ void resolvePush(BattleGame & game, Unit * unit, const Push & push, int rolls, b
 
 /* Roll distance first, then scatter. The Pulsa shift by four always clears the scatter
    length, but all three draws still occur. */
-void launchPulsa(BattleGame * game, Unit * unit, Projectile * projectile)
+void launchPulsa(BattleGame & game, Unit & unit, Projectile & projectile)
 {
-    const Map * map = &game->session.map;
-    const Position from = unit->position;
-    Position end = projectile->cell;
+    const Map & map = game.battlefield.map;
+    const Position from = unit.position;
+    Position end = projectile.cell;
     const int range = staggeredDistance(from, end);
 
     if (range < minimumRange)
     {
-        unit->uses = binary::masked((unit->uses + weapon_bank::cost(2)), weapon_bank::all);
+        unit.uses = binary::masked((unit.uses + weapon_bank::cost(2)), weapon_bank::all);
         return;
     }
 
     int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
-    tracePulse(Dice{game->rng}, projectile, map, end, range, direction);
+    tracePulse(Dice{game.rng}, projectile, map, end, range, direction);
 
-    if (end.y > map->height - pulse_field::bottomMargin)
+    if (end.y > map.height - weapon::bottomMargin)
     {
-        end.y = map->height - pulse_field::bottomMargin, projectile->clipped = true;
+        end.y = map.height - weapon::bottomMargin, projectile.clipped = true;
     }
 
-    projectile->cell = end;
-    projectile->angle = tileDirection(from.x, from.y, end.x, end.y, direction);
-    projectile->x = from.x * board::tilePixels;
-    projectile->y = screenY(map, from);
-    projectile->dx = (end.x * board::tilePixels) - projectile->x;
+    projectile.cell = end;
+    projectile.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
+    projectile.x = from.x * board::tilePixels;
+    projectile.y = screenY(map, from);
+    projectile.dx = (end.x * board::tilePixels) - projectile.x;
 
-    if (projectile->dx == 0)
+    if (projectile.dx == 0)
     {
-        projectile->dx++;
+        projectile.dx++;
     }
 
-    projectile->dy = screenY(map, end) - projectile->y;
-    projectile->pulsa = true;
-    projectile->height = pulse_field::launchHeight;
-    projectile->delay = pulse_field::delayMs;
+    projectile.dy = screenY(map, end) - projectile.y;
+    projectile.pulsa = true;
+    projectile.height = weapon::launchHeight;
+    projectile.delay = weapon::delayMs;
 }
 
 // Returns false if the target is too close.
-bool weapon_effects::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot)
+bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot)
 {
-    launchPulsa(&game, &unit, &shot);
+    launchPulsa(game, unit, shot);
 
     if (!shot.pulsa)
     {
         return false;
     }
 
-    const MatchState & session = game.session;
-    Battle & battle = *session.battle;
+    const Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
     const Pixel from{.x = shot.x, .y = shot.y};
     Pixel to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
     const int span = combat::longestSide(from, to);
 
     if (shot.clipped)
     {
-        to = combat::extendRay(session.map, from, to);
+        to = combat::extendRay(battlefield.map, from, to);
     }
 
-    flight::fly(*session.battle, &shot, shot.angle, to.x, to.y, span);
+    weapon::fly(*battlefield.battle, shot, shot.angle, to.x, to.y, span);
     shot.steps = (combat::longestSide(from, to) / Projectile::pulseStep) + 1;
     battle.phase.followToTile(battle.timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
                               ((span / Projectile::pulseStep) + 1) / 2);
-    battle.area_focus = shot.cell;
+    battle.areaFocus = shot.cell;
     return true;
 }
 
-void startPulse(BattleGame * game, const Projectile * shot)
+void startPulse(BattleGame & game, const Projectile & shot)
 {
-    Battle * battle = game->session.battle.get();
-    battle->phase.pause(pulse_field::startDelayMs);
+    Battle * battle = game.battlefield.battle.get();
+    battle->phase.pause(weapon::startDelayMs);
 
-    if (shot->clipped || (battle->pulse_count == pulseRows * pulseColumns))
+    if (shot.clipped || (battle->pulseCount == pulseRows * pulseColumns))
     {
         return;
     }
 
-    const int d = shot->angle;
-    Pulse * p = &battle->pulses.at(battle->pulse_count++);
-    *p = Pulse{
-        .weapon = shot->weapon,
-        .center = shot->cell,
-        .owner = game->session.turn,
-        .state = Dice{game->rng}.roll("pulsa_launch:1") % board::dieSides,
+    const int d = shot.angle;
+    Pulse & pulse = battle->pulses.at(battle->pulseCount++);
+    pulse = Pulse{
+        .weapon = shot.weapon,
+        .center = shot.cell,
+        .owner = game.battlefield.turn,
+        .state = Dice{game.rng}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
         .direction = d,
         .action = (binary::masked(d, 3U) == 0) ? 3 : 1 + static_cast<int>(d >= 4),
     };
-    p->snapshot.terrain.fill(board::fieldTerrain);
-    p->snapshot.height.fill(board::fieldTerrain);
+    pulse.snapshot.terrain.fill(board::fieldTerrain);
+    pulse.snapshot.height.fill(board::fieldTerrain);
 }
 
-void markPulseNeighbors(Map * map, Position center)
+void markPulseNeighbors(Map & map, Position center)
 {
     for (int d = 0; d < board::directions; d += 2)
     {
-        pulse_field::markField(map, ringCell(center, binary::parity(center.x), d));
+        weapon::markPulse(map, ringCell(center, binary::parity(center.x), d));
     }
 }
 
-void pulsa::detonate(BattleGame * game, Pulse * p)
+void weapon::detonatePulsa(BattleGame & game, Pulse & pulse)
 {
-    MatchState * session = &game->session;
-    const int reach = p->radius + static_cast<int>(p->state == 5);
-    const Position position = p->center;
-    pulse_field::snapshot(&session->map, p->center, p->snapshot, true);
-    pulse_field::snapshot(&session->map, p->center, p->snapshot, false);
+    Battlefield & battlefield = game.battlefield;
+    const int reach = pulse.radius + static_cast<int>(pulse.state == 5);
+    const Position position = pulse.center;
+    weapon::snapshot(battlefield.map, pulse.center, pulse.snapshot, true);
+    weapon::snapshot(battlefield.map, pulse.center, pulse.snapshot, false);
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        const Unit * unit = &session->units.at(i);
+        const Unit & unit = battlefield.units.at(i);
 
-        if (!unit->isActive())
+        if (!unit.isActive())
         {
             continue;
         }
 
-        const int distance = staggeredDistance(position, unit->position) + unit->altitude;
+        const int distance = staggeredDistance(position, unit.position) + unit.altitude;
 
         if (distance <= reach)
         {
-            displace(session, Dice{game->rng}, p, i, distance, reach);
+            displace(battlefield, Dice{game.rng}, pulse, i, distance, reach);
         }
     }
 
-    if (!p->marked)
+    if (!pulse.marked)
     {
-        pulse_field::markField(&session->map, position);
+        weapon::markPulse(battlefield.map, position);
     }
 
-    p->marked = true;
+    pulse.marked = true;
 
     if (reach == 2)
     {
-        markPulseNeighbors(&session->map, position);
+        markPulseNeighbors(battlefield.map, position);
     }
 
-    p->phase = PulsePhase::Expanding;
+    pulse.phase = PulsePhase::Expanding;
 
-    const int movingAction = p->state == finalState ? finalState : 0;
-    p->action = p->state == 0 ? 4 : movingAction;
-    p->frame = p->delay = 0;
+    const int movingAction = pulse.state == finalState ? finalState : 0;
+    pulse.action = pulse.state == 0 ? 4 : movingAction;
+    pulse.frame = pulse.delay = 0;
 }
 
-void pulseDamage(BattleGame * game, const Pulse * pulse)
+void pulseDamage(BattleGame & game, const Pulse & pulse)
 {
-    combat::damageGround(*game, pulse->center, binary::signExtend(pulse->weapon->penetration), pulse->radius);
+    combat::damageGround(game, pulse.center, binary::signExtend(pulse.weapon->penetration), pulse.radius);
 }
 
-bool pulsa::finishExpanding(BattleGame * game, Pulse * p)
+bool weapon::finishExpandingPulsa(BattleGame & game, Pulse & pulse)
 {
-    pulseDamage(game, p);
+    pulseDamage(game, pulse);
 
-    if ((p->state == 0) || (p->state == finalState))
+    if ((pulse.state == 0) || (pulse.state == finalState))
     {
-        pulse_field::snapshot(&game->session.map, p->center, p->snapshot, false);
+        weapon::snapshot(game.battlefield.map, pulse.center, pulse.snapshot, false);
         return false;
     }
 
-    p->radius = 2;
-    p->state = Dice{game->rng}.roll("impact_event:1") % finalState;
-    p->phase = PulsePhase::Settling;
+    pulse.radius = 2;
+    pulse.state = Dice{game.rng}.roll("impact_event:1") % finalState;
+    pulse.phase = PulsePhase::Settling;
     return true;
 }
 
 /* Use the two rolls saved at displacement, but resolve armour on landing. A final pulse
    destroys ordinary units outright. */
-void landPush(BattleGame * game, Unit * unit, const Push * push)
+void landPush(BattleGame & game, Unit & unit, const Push & push)
 {
-    const bool final = push->state == 5;
-    const bool outer = final && (push->distance >= 3);
-    const bool titan = final && !outer && unit->isTitan();
+    const bool final = push.state == 5;
+    const bool outer = final && (push.distance >= 3);
+    const bool titan = final && !outer && unit.isTitan();
     constexpr int titanRolls = 6;
-    int rolls = titan ? titanRolls : push->state + 1;
+    int rolls = titan ? titanRolls : push.state + 1;
 
     if (outer)
     {
-        rolls = static_cast<int>(push->hit % outerRoll > 1);
+        rolls = static_cast<int>(push.hit % outerRoll > 1);
     }
 
-    if (unit->isSquad())
+    if (unit.isSquad())
     {
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
 
-        if (!final && (binary::parity(push->impactRoll) == 0))
+        if (!final && (binary::parity(push.impactRoll) == 0))
         {
             rolls = 0;
         }
-        else if (!outer && (!final || (unit->unitType->unitClass() == UnitClass::Infantry)))
+        else if (!outer && (!final || (unit.unitType->unitClass() == UnitClass::Infantry)))
         {
-            combat::thinSquad(*game, unit);
-            combat::casualty(*game, unit, "land_push:3");
+            combat::thinSquad(game, unit);
+            combat::casualty(game, unit, "land_push:3");
             return;
         }
     }
 
-    resolvePush(*game, unit, *push, rolls, final && !outer && !titan);
+    resolvePush(game, unit, push, rolls, final && !outer && !titan);
 }

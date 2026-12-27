@@ -40,7 +40,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_ZeroPadManualTitle", "[io][save][h
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteSharedTurnAfterSession", "[io][save][header]")
 {
-    game->shared_turn = 1;
+    game->sharedTurn = 1;
 
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat").substr(2327, 4) == std::string_view("\x01\0\0\0", 4));

@@ -36,7 +36,7 @@ struct Fields : test_support::Skirmish
 
     Pulse & addField(PulsePhase phase, int owner = 0)
     {
-        Pulse & field = battle->pulses.at(battle->pulse_count++);
+        Pulse & field = battle->pulses.at(battle->pulseCount++);
         field = Pulse{.weapon = &gun, .center = center, .owner = owner, .state = endingState, .radius = 1, .phase = phase};
         field.snapshot.terrain.fill(board::fieldTerrain);
         field.snapshot.height.fill(board::fieldTerrain);
@@ -47,12 +47,12 @@ struct Fields : test_support::Skirmish
     void detonate(Pulse & field)
     {
         field.phase = PulsePhase::Detonate;
-        advancePulses(game.get(), frameMs);
+        advancePulses(*game, frameMs);
     }
 
     [[nodiscard]] int terrain(Position position) const
     {
-        return board::terrainKind(mapCell(&session->map, position.x, position.y)->terrain);
+        return board::terrainKind(mapCell(session->map, position.x, position.y)->terrain);
     }
 };
 
@@ -62,7 +62,7 @@ TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_ReturnShot_If_TargetIsTooClose", "[
 {
     shooter->uses = 0;
     Projectile shot{.weapon = &gun, .cell = target->position};
-    launchPulsa(game.get(), shooter, &shot);
+    launchPulsa(*game, *shooter, shot);
     CHECK_FALSE(shot.pulsa);
     CHECK(shooter->uses == weapon_bank::cost(2));
 }
@@ -71,16 +71,16 @@ TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_LandInsideMap", "[battle][weapons]"
 {
     shooter->position = {.x = 1, .y = 1};
     Projectile shot{.weapon = &gun, .cell = {.x = 22, .y = 14}};
-    launchPulsa(game.get(), shooter, &shot);
+    launchPulsa(*game, *shooter, shot);
     REQUIRE(shot.pulsa);
-    CHECK(mapCell(&session->map, shot.cell.x, shot.cell.y) != nullptr);
+    CHECK(mapCell(session->map, shot.cell.x, shot.cell.y) != nullptr);
 }
 
 TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center};
-    startPulse(game.get(), &shot);
-    REQUIRE(battle->pulse_count == 1);
+    startPulse(*game, shot);
+    REQUIRE(battle->pulseCount == 1);
     CHECK(battle->pulses.front().center.x == center.x);
     CHECK(battle->pulses.front().center.y == center.y);
 }
@@ -88,13 +88,13 @@ TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle]
 TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center, .clipped = true};
-    startPulse(game.get(), &shot);
-    CHECK(battle->pulse_count == 0);
+    startPulse(*game, shot);
+    CHECK(battle->pulseCount == 0);
 }
 
 TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle][weapons]")
 {
-    combat_effects::markVortex(session->map, center);
+    weapon::markVortex(session->map, center);
     CHECK(terrain(center) == board::fieldTerrain);
 
     for (int direction = 0; direction < board::directions; direction++)
@@ -112,8 +112,8 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_CoverGround_If_FieldDetonates", "
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses", "[battle][weapons]")
 {
     detonate(addField(PulsePhase::Touchdown));
-    advancePulses(game.get(), frameMs);
-    CHECK(battle->pulse_count == 0);
+    advancePulses(*game, frameMs);
+    CHECK(battle->pulseCount == 0);
     CHECK(terrain(center) == road);
 }
 
@@ -121,7 +121,7 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesB
 {
     target->position = center;
     detonate(addField(PulsePhase::Touchdown));
-    CHECK(battle->push_count == 1);
+    CHECK(battle->pushCount == 1);
     CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) > 1);
 }
 
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][weapons]")
 {
     const Pulse & own = addField(PulsePhase::Dormant, 0);
     const Pulse & other = addField(PulsePhase::Dormant, 1);
-    CHECK(combat_effects::armFields(*battle, 0, false) == 1);
+    CHECK(armPulses(*battle, 0, false) == 1);
     CHECK(own.phase == PulsePhase::Armed);
     CHECK(other.phase == PulsePhase::Dormant);
 }
@@ -146,7 +146,7 @@ TEST_CASE_METHOD(Fields, "ArmFields_Should_ArmEveryField_If_ActivationsAlternate
 {
     addField(PulsePhase::Dormant, 0);
     addField(PulsePhase::Dormant, 1);
-    CHECK(combat_effects::armFields(*battle, 0, true) == 2);
+    CHECK(armPulses(*battle, 0, true) == 2);
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][weapons]")
@@ -154,8 +154,8 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][wea
     const Pulse & first = addField(PulsePhase::Armed);
     const Pulse & second = addField(PulsePhase::Armed);
     game->now = 1000;
-    pollPulses(game.get());
-    pollPulses(game.get());
+    pollPulses(*game);
+    pollPulses(*game);
     CHECK(first.phase == PulsePhase::Touchdown);
     CHECK(second.phase == PulsePhase::Armed);
 }
@@ -164,22 +164,22 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_PauseBetweenFields", "[battle][weapo
 {
     const Pulse & field = addField(PulsePhase::Armed);
     game->now = 1000;
-    battle->last_effect = 500;
-    pollPulses(game.get());
+    battle->lastEffect = 500;
+    pollPulses(*game);
     CHECK(field.phase == PulsePhase::Armed);
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverTurn_If_NoFieldIsLeft", "[battle][weapons]")
 {
     game->now = 1000;
-    pollPulses(game.get());
+    pollPulses(*game);
     CHECK(battle->phase.is(Phase::Handover));
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][weapons]")
 {
     game->now = 1000;
-    battle->phase.activateFields(true);
-    pollPulses(game.get());
+    battle->phase.activatePulses(true);
+    pollPulses(*game);
     CHECK(battle->phase.is(Phase::Withdrawing));
 }

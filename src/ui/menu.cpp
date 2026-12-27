@@ -375,7 +375,7 @@ bool loadWallpaper(Game & game, bool ork)
 const Bitmap & wallpaper(const Session & session)
 {
     // Four armies leave no valid owner after the battle.
-    const auto owner = static_cast<size_t>(session.owner);
+    const auto owner = static_cast<size_t>(session.viewer);
     const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).faction == faction_id::ork);
     return session.view.wallpapers.at(static_cast<size_t>(ork));
 }
@@ -427,7 +427,7 @@ void drawSlotPanel(Game * game)
     const Image * wall =
         (picker->parent == Screen::Battle) || (picker->parent == Screen::StrategicMap) ? &picker->wallpaper : &game->panel;
 
-    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.owner).faction == faction_id::ork))
+    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.viewer).faction == faction_id::ork))
     {
         wall = &wallpaper(game->session);
     }
@@ -547,7 +547,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
     {
         const Battle * battle = game->session.battle.get();
         const BattleView & view = *game->session.battleView;
-        drawPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data());
+        drawPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data());
     }
 
     if (game->screen == Screen::ShutdownField)
@@ -801,7 +801,7 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::Vanquished)
     {
-        finishRound(game);
+        finishRound(*game);
     }
     else if (game->screen == Screen::ShutdownField)
     {
@@ -809,7 +809,7 @@ void activate(Game * game, int command)
 
         if (command == menu_id::yes)
         {
-            unit->shields_down = unit->capacity;
+            unit->shieldsDown = unit->capacity;
         }
 
         message(resource(game->session.view.messages.asFile(), "MouseMess"),
@@ -969,7 +969,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
 {
     const auto position = unit.position;
     int x = position.x * board::tilePixels;
-    int y = groundY(&session.map, position) - unit.altitude;
+    int y = groundY(session.map, position) - unit.altitude;
 
     if ((unit.flags & unit_flag::squad) != 0U)
     {
@@ -1008,7 +1008,7 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    if (session.battle && (!session.battle->phase.idle() || (session.turn != session.owner)))
+    if (session.battle && (!session.battle->phase.idle() || (session.turn != session.viewer)))
     {
         return true;
     }
@@ -1022,14 +1022,14 @@ bool handleRightButton(Game & game, Input input)
     }
 
     if ((session.selected < 0) || (session.selected >= session.count) || (session.review != 0) ||
-        (session.battle && session.battle->no_selection))
+        (session.battle && session.battle->noSelection))
     {
         return true;
     }
 
     const Unit & unit = session.units.at(session.selected);
 
-    if (mapCell(&session.map, unit.position.x, unit.position.y) == nullptr)
+    if (mapCell(session.map, unit.position.x, unit.position.y) == nullptr)
     {
         return true;
     }
@@ -1038,7 +1038,7 @@ bool handleRightButton(Game & game, Input input)
 
     if (game.screen == Screen::Deploy)
     {
-        map_input::turnDeployment(game, direction);
+        map_input::rotateDeployment(game, direction);
     }
     else if (direction != board::heading(unit.position.facing))
     {
@@ -1046,7 +1046,7 @@ bool handleRightButton(Game & game, Input input)
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
         session.battleView->panel_direction = direction;
-        map_input::turnSelected(session, direction);
+        map_input::rotateSelected(session, direction);
     }
 
     return true;

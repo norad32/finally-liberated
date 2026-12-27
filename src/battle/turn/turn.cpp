@@ -5,11 +5,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -24,7 +24,7 @@
 #include <optional>
 #include <span>
 
-namespace turn_rules
+namespace
 {
 
 constexpr int initialDistance = 6;
@@ -35,23 +35,23 @@ constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
 constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
-constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
+constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::noOrders;
 constexpr int effectOffsetMs = 751;
 
-} // namespace turn_rules
+} // namespace
 
 /* A tie at the closest distance neutralizes the marker. With no eligible unit in range the
    last owner keeps scoring. */
-void scoreObjectives(MatchState * session, std::array<int, 2> & scores)
+void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores)
 {
-    const Region * region = battleRegion(session);
+    const Region * region = battleRegion(battlefield);
 
-    for (unsigned i = 0; i < region->objective_count; i++)
+    for (unsigned i = 0; i < region->objectiveCount; i++)
     {
-        int nearest = turn_rules::initialDistance;
-        int owner = session->objective_owner.at(i);
+        int nearest = initialDistance;
+        int owner = battlefield.objectiveOwner.at(i);
 
-        for (const Unit & unit : session->allUnits())
+        for (const Unit & unit : battlefield.allUnits())
         {
             if (!unit.isActive())
             {
@@ -63,12 +63,12 @@ void scoreObjectives(MatchState * session, std::array<int, 2> & scores)
                                                    unit.position.x,
                                                    unit.position.y);
 
-            if (distance > turn_rules::objectiveRadius)
+            if (distance > objectiveRadius)
             {
                 continue;
             }
 
-            const int bucket = static_cast<int>(session->armies.at(unit.side).faction != faction_id::imperial);
+            const int bucket = static_cast<int>(battlefield.armies.at(unit.side).faction != faction_id::imperial);
 
             if (distance < nearest)
             {
@@ -81,22 +81,22 @@ void scoreObjectives(MatchState * session, std::array<int, 2> & scores)
             }
         }
 
-        session->objective_owner.at(i) = owner;
+        battlefield.objectiveOwner.at(i) = owner;
 
         if (owner >= 0)
         {
-            scores.at(owner) += turn_rules::objectivePoints;
+            scores.at(owner) += objectivePoints;
         }
     }
 }
 
-void checkPlayer(MatchState * session, int side)
+void clearDefeatedArmy(Battlefield & battlefield, int side)
 {
-    int & points = session->armies.at(side).points;
+    int & points = battlefield.armies.at(side).points;
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        if ((session->units.at(i).side == side) && session->units.at(i).isActive())
+        if ((battlefield.units.at(i).side == side) && battlefield.units.at(i).isActive())
         {
             return;
         }
@@ -108,16 +108,16 @@ void checkPlayer(MatchState * session, int side)
 namespace
 {
 
-void finishUses(Unit * unit)
+void finishUses(Unit & unit)
 {
-    int snapFireShots = binary::masked(unit->uses, turn_rules::snapFireMask);
+    int snapFireShots = binary::masked(unit.uses, snapFireMask);
 
-    if (binary::masked(snapFireShots, turn_rules::twoFourthShots) != 0)
+    if (binary::masked(snapFireShots, twoFourthShots) != 0)
     {
         snapFireShots -= weapon_bank::cost(3);
     }
 
-    if (binary::masked(snapFireShots, turn_rules::twoSecondShots) != 0)
+    if (binary::masked(snapFireShots, twoSecondShots) != 0)
     {
         snapFireShots -= weapon_bank::cost(1);
     }
@@ -127,39 +127,40 @@ void finishUses(Unit * unit)
         snapFireShots--;
     }
 
-    unit->snapFireShots = snapFireShots;
+    unit.snapFireShots = snapFireShots;
 }
 
 // During a turn of the AI, the battle goes on until a human's turn starts.
 bool isBattleOver(const BattleGame & game)
 {
-    const MatchState & session = game.session;
-    const bool human = std::ranges::any_of(session.armies, &Army::human);
-    return ((game.shared_turn != 0) || !human || isHuman(session, session.turn)) && !isContested(session);
+    const Battlefield & battlefield = game.battlefield;
+    const bool human = std::ranges::any_of(battlefield.armies, &Army::human);
+    return ((game.sharedTurn != 0) || !human || isHuman(battlefield, battlefield.turn)) && !isContested(battlefield);
 }
 
 } // namespace
 
 /* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
    selection the search starts at the head. */
-int eligibleUnit(const MatchState * session, int previous, bool shared)
+int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
 {
     int i = previous;
 
-    for (int n = 0; n < session->count; n++)
+    for (int n = 0; n < battlefield.count; n++)
     {
-        i = (i + 1) % session->count;
-        const Unit * unit = &session->units.at(i);
+        i = (i + 1) % battlefield.count;
+        const Unit & unit = battlefield.units.at(i);
 
         if (shared &&
-            (((session->armies.at(unit->side).detachmentFlags.at(unit->detachment) & detachment_flag::spent) != 0U) ||
-             ((session->action_mode == 1) && (previous >= 0) && (unit->detachment != session->units.at(previous).detachment))))
+            (((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
+             ((battlefield.actionMode == 1) && (previous >= 0) &&
+              (unit.detachment != battlefield.units.at(previous).detachment))))
         {
             continue;
         }
 
-        if ((unit->side == session->owner) && ((unit->flags & (unit_flag::inactive | unit_flag::cargo)) == 0U) &&
-            ((unit->movement != 0) || (unit->uses != 0)))
+        if ((unit.side == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::noOrders)) == 0U) &&
+            ((unit.movement != 0) || (unit.uses != 0)))
         {
             return i;
         }
@@ -171,10 +172,10 @@ int eligibleUnit(const MatchState * session, int previous, bool shared)
 namespace
 {
 
-bool hasOrders(const MatchState & session, int side)
+bool hasOrders(const Battlefield & battlefield, int side)
 {
-    const auto & flags = session.armies.at(side).detachmentFlags;
-    return std::ranges::any_of(session.allUnits(),
+    const auto & flags = battlefield.armies.at(side).detachmentFlags;
+    return std::ranges::any_of(battlefield.allUnits(),
                                [&flags, side](const Unit & unit)
                                {
                                    return (unit.side == side) && !unit.detached && unit.isActive() &&
@@ -188,87 +189,87 @@ void chargeObjectives(Army & army, const std::array<int, 2> & scores)
     army.points = std::max(0, army.points - scores.at(army.faction == faction_id::imperial ? 1 : 0));
 }
 
-void finishOrders(MatchState * session, int detachment)
+void finishOrders(Battlefield & battlefield, int detachment)
 {
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if (((detachment < 0) || (detachment == i)) && (session->armies.at(session->turn).cards.at(i) != nullptr))
+        if (((detachment < 0) || (detachment == i)) && (battlefield.armies.at(battlefield.turn).cards.at(i) != nullptr))
         {
-            session->armies.at(session->turn).detachmentFlags.at(i) |= detachment_flag::spent;
+            battlefield.armies.at(battlefield.turn).detachmentFlags.at(i) |= detachment_flag::spent;
         }
     }
 
-    for (Unit & f : session->allUnits())
+    for (Unit & f : battlefield.allUnits())
     {
         f.undo.valid = false;
 
-        if ((f.side != session->turn) || f.detached || ((detachment >= 0) && (f.detachment != detachment)))
+        if ((f.side != battlefield.turn) || f.detached || ((detachment >= 0) && (f.detachment != detachment)))
         {
             continue;
         }
 
-        finishUses(&f);
+        finishUses(f);
     }
 
-    session->action_mode = 0;
+    battlefield.actionMode = 0;
 }
 
 } // namespace
 
 /* Field overload uses the outgoing round number. Regeneration rolls once per initially
    depleted shield, even after a successful roll. */
-void combat_effects::repairExtended(BattleGame * game, Unit * unit)
+void repairExtended(BattleGame & game, Unit & unit)
 {
-    const Dice dice{game->rng};
-    const int mode = unit->unitType->shield_mode;
+    const Dice dice{game.rng};
+    const int mode = unit.unitType->shield_mode;
 
-    if ((mode == 4) && (unit->shields_down < unit->capacity))
+    if ((mode == 4) && (unit.shieldsDown < unit.capacity))
     {
         int total = 0;
 
-        for (int i = 0; i < game->session.round; i++)
+        for (int i = 0; i < game.battlefield.round; i++)
         {
             total += 1 + (dice.roll("repair_extended:1") % board::dieSides);
         }
 
-        if (total >= turn_rules::repairThreshold)
+        if (total >= repairThreshold)
         {
             const int failure = dice.roll("repair_extended:3") % 3;
 
             if (failure != 0)
             {
-                unit->shields_down = unit->capacity;
+                unit.shieldsDown = unit.capacity;
             }
 
             if (failure == 2)
             {
-                unit->damage = 1 + (dice.roll("repair_extended:2") % 3);
+                unit.damage = 1 + (dice.roll("repair_extended:2") % 3);
             }
         }
     }
 
     if (mode == 1)
     {
-        for (int i = unit->shields_down; i > 0; i--)
+        for (int i = unit.shieldsDown; i > 0; i--)
         {
             if ((dice.roll("repair_extended:4") % 3) == 0)
             {
-                unit->shields_down--;
+                unit.shieldsDown--;
             }
         }
     }
 
     /* The per-mount loop in the reference starts with a zero bit mask. */
-    if (unit->marked_slots != unit->disabled_slots)
+    if (unit.markedSlots != unit.disabledSlots)
     {
-        if (((unit->disabled_slots & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
+        if (((unit.disabledSlots & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
         {
-            unit->disabled_slots &= ~drive_flag::destroyed;
+            unit.disabledSlots &= ~drive_flag::destroyed;
         }
 
-        if (((unit->disabled_slots & drive_flag::damaged) != 0U) && ((dice.roll("repair_extended:7") % 3) == 0))
+        if (((unit.disabledSlots & drive_flag::damaged) != 0U) && ((dice.roll("repair_extended:7") % 3) == 0))
         {
-            unit->disabled_slots &= ~drive_flag::damaged;
+            unit.disabledSlots &= ~drive_flag::damaged;
         }
     }
 }
@@ -276,40 +277,39 @@ void combat_effects::repairExtended(BattleGame * game, Unit * unit)
 namespace
 {
 
-void prepareRound(BattleGame * game)
+void prepareRound(BattleGame & game)
 {
-    MatchState * session = &game->session;
-    Battle * b = session->battle.get();
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
 
     /* Dismissing the scoring prompt restores the allowances shown before recovery and panel
        refresh. */
-    if ((session->review != 0) && !b->no_selection)
+    if ((battlefield.review != 0) && !battle->noSelection)
     {
-        const Unit * selected = &session->units.at(session->selected);
-        b->review_movement = selected->movement;
-        b->review_uses = selected->uses;
-        b->review_losses = session->armies.at(selected->side).losses.at(selected->detachment);
+        const Unit & selected = battlefield.units.at(battlefield.selected);
+        battle->reviewMovement = selected.movement;
+        battle->reviewUses = selected.uses;
+        battle->reviewLosses = battlefield.armies.at(selected.side).losses.at(selected.detachment);
     }
 
-    for (Unit & unit : session->allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
-        if (((game->shared_turn != 0) || (unit.side == session->turn)) &&
-            ((unit.flags & turn_rules::shieldState) == unit_flag::shielded))
+        if (((game.sharedTurn != 0) || (unit.side == battlefield.turn)) && ((unit.flags & shieldState) == unit_flag::shielded))
         {
-            combat_effects::repairExtended(game, &unit);
+            repairExtended(game, unit);
         }
     }
 
-    for (int side = 0; side < session->army_count; side++)
+    for (int side = 0; side < battlefield.armyCount; side++)
     {
-        if ((game->shared_turn == 0) && (side != session->turn))
+        if ((game.sharedTurn == 0) && (side != battlefield.turn))
         {
             continue;
         }
 
         for (int j = 0; j < board::detachmentSlots; j++)
         {
-            const DetachmentCard * card = session->armies.at(side).cards.at(j);
+            const DetachmentCard * card = battlefield.armies.at(side).cards.at(j);
 
             if (card == nullptr)
             {
@@ -318,58 +318,58 @@ void prepareRound(BattleGame * game)
 
             /* Finish detachments without an actionable unit before withdrawals grant temporary
                movement. */
-            session->armies.at(side).detachmentFlags.at(j) |= detachment_flag::spent;
+            battlefield.armies.at(side).detachmentFlags.at(j) |= detachment_flag::spent;
 
-            if ((session->armies.at(side).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
+            if ((battlefield.armies.at(side).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
             {
-                session->armies.at(side).losses.at(j) = 0;
+                battlefield.armies.at(side).losses.at(j) = 0;
                 continue;
             }
 
-            checkSuppression(*session, Dice{game->rng}, side, j);
+            checkSuppression(battlefield, Dice{game.rng}, side, j);
         }
     }
 
-    if (session->turn == 0)
+    if (battlefield.turn == 0)
     {
-        session->round++;
+        battlefield.round++;
     }
 }
 
-void applyLossPenalty(MatchState * session, Unit * f)
+void applyLossPenalty(Battlefield & battlefield, Unit & unit)
 {
     constexpr int percent = 100;
     constexpr std::array suppressionBanks = {1U, 0x10U, 0x1000U};
-    const int reduction = lossPenalty(lossPercent(session->armies.at(f->side).losses.at(f->detachment),
-                                                  session->armies.at(f->side).baseline.at(f->detachment)));
+    const int reduction = lossPenalty(lossPercent(battlefield.armies.at(unit.side).losses.at(unit.detachment),
+                                                  battlefield.armies.at(unit.side).baseline.at(unit.detachment)));
 
     if (reduction != 0)
     {
         for (const unsigned bit : suppressionBanks)
         {
-            if ((static_cast<unsigned>(f->uses) & (2 * bit)) != 0U)
+            if ((static_cast<unsigned>(unit.uses) & (2 * bit)) != 0U)
             {
-                f->uses -= static_cast<int>(bit);
+                unit.uses -= static_cast<int>(bit);
             }
         }
 
-        f->movement = (percent - reduction) * f->movement / percent;
+        unit.movement = (percent - reduction) * unit.movement / percent;
     }
 
-    if ((f->movement != 0) || (f->uses != 0))
+    if ((unit.movement != 0) || (unit.uses != 0))
     {
-        session->armies.at(f->side).detachmentFlags.at(f->detachment) &= ~detachment_flag::spent;
+        battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) &= ~detachment_flag::spent;
     }
 }
 
-bool refreshRound(BattleGame * game)
+bool refreshRound(BattleGame & game)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
     bool withdrawing = false;
 
-    for (Unit & f : session->allUnits())
+    for (Unit & f : battlefield.allUnits())
     {
-        if (((game->shared_turn == 0) && (f.side != session->turn)) || f.detached)
+        if (((game.sharedTurn == 0) && (f.side != battlefield.turn)) || f.detached)
         {
             continue;
         }
@@ -378,18 +378,18 @@ bool refreshRound(BattleGame * game)
         {
             f.digging = false;
             f.dugIn = true;
-            scatterSquadMembers(game->session, f, CosmeticRandom{game->rng});
+            scatterSquadMembers(game.battlefield, f, CosmeticRandom{game.rng});
         }
 
-        refreshAllowance(&f, session->round, Dice{game->rng});
+        refreshAllowance(f, battlefield.round, Dice{game.rng});
 
         if ((f.unitType->flags & unit_type_flag::transport) != 0U)
         {
-            for (int j = 0; j < session->count; j++)
+            for (int j = 0; j < battlefield.count; j++)
             {
-                if (session->units.at(j).transportId == f.id)
+                if (battlefield.units.at(j).transportId == f.id)
                 {
-                    session->units.at(j).transportMovementBudget = static_cast<int16_t>(f.movement);
+                    battlefield.units.at(j).transportMovementBudget = static_cast<int16_t>(f.movement);
                 }
             }
         }
@@ -397,7 +397,7 @@ bool refreshRound(BattleGame * game)
         if ((f.flags & unit_flag::retreating) != 0U)
         {
             f.uses = f.movement = f.snapFireShots = 0;
-            f.flags |= turn_rules::retreatOrders;
+            f.flags |= retreatOrders;
 
             if ((f.flags & unit_flag::embarked) == 0U)
             {
@@ -407,7 +407,7 @@ bool refreshRound(BattleGame * game)
             continue;
         }
 
-        applyLossPenalty(session, &f);
+        applyLossPenalty(battlefield, f);
     }
 
     return withdrawing;
@@ -415,11 +415,11 @@ bool refreshRound(BattleGame * game)
 
 } // namespace
 
-int combat_effects::armFields(Battle & battle, int turn, bool shared)
+int armPulses(Battle & battle, int turn, bool shared)
 {
     int ready = 0;
 
-    for (auto & field : std::span{battle.pulses}.first(battle.pulse_count))
+    for (auto & field : std::span{battle.pulses}.first(battle.pulseCount))
     {
         if ((shared || (field.owner == turn)) && (field.phase >= PulsePhase::Settling))
         {
@@ -434,49 +434,50 @@ int combat_effects::armFields(Battle & battle, int turn, bool shared)
 namespace
 {
 
-void handOverRound(BattleGame * game, bool withdrawing)
+void handOverRound(BattleGame & game, bool withdrawing)
 {
-    MatchState * session = &game->session;
-    Battle * b = session->battle.get();
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
 
     if (withdrawing)
     {
-        b->phase.withdraw();
+        battle->phase.withdraw();
     }
     else
     {
-        b->phase.handOver();
+        battle->phase.handOver();
     }
 
-    if (combat_effects::armFields(*b, session->turn, game->shared_turn != 0) != 0)
+    if (armPulses(*battle, battlefield.turn, game.sharedTurn != 0) != 0)
     {
-        b->phase.activateFields(withdrawing);
-        b->last_effect = b->animation.start() - turn_rules::effectOffsetMs;
+        battle->phase.activatePulses(withdrawing);
+        battle->lastEffect = battle->animation.start() - effectOffsetMs;
     }
 
-    if (b->phase.is(Phase::Withdrawing))
+    if (battle->phase.is(Phase::Withdrawing))
     {
-        b->no_selection = true;
+        battle->noSelection = true;
     }
 
     /* Only the incoming local player gets a map cursor on review.
        Handing the empty field to the AI retains the button arrow. */
-    if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skippedOpponents)
+    if ((battlefield.turn == battlefield.viewer) && (battlefield.review != 0) && !isHotseat(battlefield) &&
+        !battle->skippedOpponents)
     {
-        const bool blocked = b->no_selection || (session->units.at(session->selected).side == session->owner) ||
-                             (session->restored && (session->armies.at(1).points == 0));
-        game->events(battle_event::RoundStarted{.blocked = blocked});
+        const bool blocked = battle->noSelection || (battlefield.units.at(battlefield.selected).side == battlefield.viewer) ||
+                             (battlefield.restored && (battlefield.armies.at(1).points == 0));
+        game.events(battle_event::RoundStarted{.blocked = blocked});
     }
 
-    game->events(battle_event::TurnPassed{});
+    game.events(battle_event::TurnPassed{});
 
     /* On return to the outgoing human, start selection from scratch before autosaving. Ending
        the turn then selects the next unit. */
-    const bool cycle = b->skippedOpponents && (session->turn == session->owner);
+    const bool cycle = battle->skippedOpponents && (battlefield.turn == battlefield.viewer);
 
-    if (b->skippedOpponents)
+    if (battle->skippedOpponents)
     {
-        b->phase.rest();
+        battle->phase.rest();
     }
 
     if (cycle)
@@ -484,29 +485,29 @@ void handOverRound(BattleGame * game, bool withdrawing)
         cycleUnit(game, -1);
     }
 
-    game->events(battle_event::AutosaveDue{});
+    game.events(battle_event::AutosaveDue{});
 
     if (cycle)
     {
-        cycleUnit(game, session->selected);
+        cycleUnit(game, battlefield.selected);
     }
 }
 
 } // namespace
 
-void finishRound(BattleGame * game)
+void finishRound(BattleGame & game)
 {
-    MatchState & session = game->session;
-    session.battle->awaitingAnswer = false;
+    Battlefield & battlefield = game.battlefield;
+    battlefield.battle->awaitingAnswer = false;
     prepareRound(game);
     const bool withdrawing = refreshRound(game);
 
     // Alternating activations start with the first army that can act.
-    for (int side = 0; (game->shared_turn != 0) && (session.review == 0) && (side < session.army_count); side++)
+    for (int side = 0; (game.sharedTurn != 0) && (battlefield.review == 0) && (side < battlefield.armyCount); side++)
     {
-        if (hasOrders(session, side))
+        if (hasOrders(battlefield, side))
         {
-            session.turn = side;
+            battlefield.turn = side;
             break;
         }
     }
@@ -518,28 +519,28 @@ namespace
 {
 
 // Alternating activations: the next army with a detachment left moves. False ends the round.
-bool passActivation(BattleGame * game, MatchState * session, Battle * battle)
+bool passActivation(BattleGame & game, Battlefield & battlefield, Battle & battle)
 {
-    int next = nextArmy(*session, session->turn);
+    int next = nextArmy(battlefield, battlefield.turn);
 
-    while ((next != session->turn) && !hasOrders(*session, next))
+    while ((next != battlefield.turn) && !hasOrders(battlefield, next))
     {
-        next = nextArmy(*session, next);
+        next = nextArmy(battlefield, next);
     }
 
-    if (next != session->turn)
+    if (next != battlefield.turn)
     {
         // Keep the outgoing scores on the field until the handover card.
-        game->events(battle_event::ScoresSettled{});
-        session->turn = next;
-        battle->phase.handOver();
+        game.events(battle_event::ScoresSettled{});
+        battlefield.turn = next;
+        battle.phase.handOver();
     }
-    else if (hasOrders(*session, session->turn))
+    else if (hasOrders(battlefield, battlefield.turn))
     {
-        battle->phase.rest();
-        battle->no_selection = true;
+        battle.phase.rest();
+        battle.noSelection = true;
 
-        if (session->turn == session->owner)
+        if (battlefield.turn == battlefield.viewer)
         {
             cycleUnit(game, -1);
         }
@@ -549,102 +550,102 @@ bool passActivation(BattleGame * game, MatchState * session, Battle * battle)
         return false;
     }
 
-    game->events(battle_event::TurnPassed{});
+    game.events(battle_event::TurnPassed{});
 
-    game->events(battle_event::AutosaveDue{});
+    game.events(battle_event::AutosaveDue{});
 
     return true;
 }
 
-bool hasUnits(const MatchState & session, int side)
+bool hasUnits(const Battlefield & battlefield, int side)
 {
-    return std::ranges::any_of(session.allUnits(),
+    return std::ranges::any_of(battlefield.allUnits(),
                                [side](const Unit & unit) { return (unit.side == side) && unit.isActive(); });
 }
 
 // False while the victory prompt is open. Closing it finishes the round.
-bool scoreTurn(BattleGame * game)
+bool scoreTurn(BattleGame & game)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
     // The result dialog covers the old panel until the next refresh.
-    game->events(battle_event::ScoresSettled{});
+    game.events(battle_event::ScoresSettled{});
     std::array<int, 2> scores = {};
-    const auto owners = session->objective_owner;
-    scoreObjectives(session, scores);
+    const auto owners = battlefield.objectiveOwner;
+    scoreObjectives(battlefield, scores);
 
     for (size_t i = 0; i < owners.size(); i++)
     {
-        if (owners.at(i) != session->objective_owner.at(i))
+        if (owners.at(i) != battlefield.objectiveOwner.at(i))
         {
-            game->events(battle_event::ObjectiveTaken{.objective = static_cast<int>(i)});
+            game.events(battle_event::ObjectiveTaken{.objective = static_cast<int>(i)});
         }
     }
 
-    for (int side = 0; (session->review == 0) && (side < session->army_count); side++)
+    for (int side = 0; (battlefield.review == 0) && (side < battlefield.armyCount); side++)
     {
-        if ((game->shared_turn != 0) || (side == session->turn))
+        if ((game.sharedTurn != 0) || (side == battlefield.turn))
         {
-            chargeObjectives(session->armies.at(side), scores);
+            chargeObjectives(battlefield.armies.at(side), scores);
         }
     }
 
-    for (int side = 0; side < session->army_count; side++)
+    for (int side = 0; side < battlefield.armyCount; side++)
     {
-        checkPlayer(session, side);
+        clearDefeatedArmy(battlefield, side);
     }
 
-    if (!isBattleOver(*game))
+    if (!isBattleOver(game))
     {
         return true;
     }
 
     /* Victory interrupts scoring before the new round is numbered, allowances refreshed or the
        autosave published. */
-    session->review = 1;
-    const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
-    const auto side = static_cast<int>(winner - session->armies.begin());
-    session->battle->awaitingAnswer = false;
-    game->events(battle_event::BattleDecided{.winner = winner == session->armies.end() ? std::nullopt : std::optional{side}});
-    return !session->battle->awaitingAnswer;
+    battlefield.review = 1;
+    const auto * const winner = std::ranges::find_if(battlefield.armies, [](const Army & army) { return army.points != 0; });
+    const auto side = static_cast<int>(winner - battlefield.armies.begin());
+    battlefield.battle->awaitingAnswer = false;
+    game.events(battle_event::BattleDecided{.winner = winner == battlefield.armies.end() ? std::nullopt : std::optional{side}});
+    return !battlefield.battle->awaitingAnswer;
 }
 
-void closeReview(BattleGame * game)
+void closeReview(BattleGame & game)
 {
-    game->session.review = 2;
-    game->session.battle->phase.handOver();
+    game.battlefield.review = 2;
+    game.battlefield.battle->phase.handOver();
 
-    game->events(battle_event::AutosaveDue{});
+    game.events(battle_event::AutosaveDue{});
 
-    game->events(battle_event::ReviewEnded{});
+    game.events(battle_event::ReviewEnded{});
 }
 
-void changePlayer(BattleGame * game, MatchState * session, Battle * b)
+void startNextTurn(BattleGame & game, Battlefield & battlefield, Battle & battle)
 {
-    const bool shared = game->shared_turn != 0;
-    const bool committed = shared && (session->action_mode == 1) && (session->count > 0);
-    const int outgoing = session->turn;
-    b->outgoing = outgoing;
-    finishOrders(session, committed ? session->units.at(session->selected).detachment : -1);
+    const bool shared = game.sharedTurn != 0;
+    const bool committed = shared && (battlefield.actionMode == 1) && (battlefield.count > 0);
+    const int outgoing = battlefield.turn;
+    battle.outgoing = outgoing;
+    finishOrders(battlefield, committed ? battlefield.units.at(battlefield.selected).detachment : -1);
     // The AI's repeat guard survives the human turn. A stationary
     // unit with the same movement and allowances is held on its next poll.
 
-    if (shared && (session->review == 0) && passActivation(game, session, b))
+    if (shared && (battlefield.review == 0) && passActivation(game, battlefield, battle))
     {
         return;
     }
 
     for (;;)
     {
-        session->turn = shared ? 0 : nextArmy(*session, session->turn);
+        battlefield.turn = shared ? 0 : nextArmy(battlefield, battlefield.turn);
 
         // Once the result is known, the battle closes on the first army's turn.
-        if ((session->review != 0) && (session->turn == 0))
+        if ((battlefield.review != 0) && (battlefield.turn == 0))
         {
             closeReview(game);
             return;
         }
 
-        b->skippedOpponents = !shared && (session->turn == outgoing);
+        battle.skippedOpponents = !shared && (battlefield.turn == outgoing);
 
         if (!scoreTurn(game))
         {
@@ -652,7 +653,7 @@ void changePlayer(BattleGame * game, MatchState * session, Battle * b)
         }
 
         // An army without units still pays for objectives and starts a round, but can't play it.
-        if (shared || (session->review != 0) || hasUnits(*session, session->turn))
+        if (shared || (battlefield.review != 0) || hasUnits(battlefield, battlefield.turn))
         {
             break;
         }
@@ -668,48 +669,48 @@ void changePlayer(BattleGame * game, MatchState * session, Battle * b)
 
 /* The phase and incoming allowances change before autosave, independently
    of which human owns the display. */
-void advancePlayer(BattleGame * game)
+void passTurn(BattleGame & game)
 {
-    MatchState * session = &game->session;
-    Battle * b = session->battle.get();
-    b->strikeUsed = false;
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
+    battle->strikeUsed = false;
 
-    if ((session->turn == session->owner) && !b->no_selection)
+    if ((battlefield.turn == battlefield.viewer) && !battle->noSelection)
     {
-        game->events(battle_event::TurnEnding{});
+        game.events(battle_event::TurnEnding{});
     }
 
-    b->marker_time = marker_state::markerAbsent;
+    battle->markerTime = marker_state::markerAbsent;
 
-    changePlayer(game, session, b);
+    startNextTurn(game, battlefield, *battle);
 }
 
-void endPlayerTurn(BattleGame * game)
+void endPlayerTurn(BattleGame & game)
 {
-    advancePlayer(game);
+    passTurn(game);
 
     // End Turn cycles after the autosave, even if a new round opens
     // with a handover card for the same viewer.
-    const auto & session = game->session;
+    const auto & battlefield = game.battlefield;
 
-    if ((game->shared_turn != 0) && session.battle && !session.battle->awaitingAnswer && (session.review != 2) &&
-        (session.turn == session.owner) && !session.battle->no_selection &&
-        (session.battle->phase.idle() || session.battle->phase.is(Phase::Handover)))
+    if ((game.sharedTurn != 0) && battlefield.battle && !battlefield.battle->awaitingAnswer && (battlefield.review != 2) &&
+        (battlefield.turn == battlefield.viewer) && !battlefield.battle->noSelection &&
+        (battlefield.battle->phase.idle() || battlefield.battle->phase.is(Phase::Handover)))
     {
-        cycleUnit(game, session.selected);
+        cycleUnit(game, battlefield.selected);
     }
 }
 
-void playerDialog(BattleGame * game)
+void announceTurn(BattleGame & game)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    if ((session->review != 0) && !isHuman(*session, session->turn))
+    if ((battlefield.review != 0) && !isHuman(battlefield, battlefield.turn))
     {
-        session->battle->phase.rest();
+        battlefield.battle->phase.rest();
         return;
     }
 
-    session->battle->awaitingStart = true;
-    game->events(battle_event::TurnAnnounced{});
+    battlefield.battle->awaitingStart = true;
+    game.events(battle_event::TurnAnnounced{});
 }

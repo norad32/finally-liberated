@@ -282,7 +282,7 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
 
     if ((unit->unitType->flags & unit_type_flag::configurable) != 0U)
     {
-        if (!validMounts(unit))
+        if (!validMounts(*unit))
         {
             return false;
         }
@@ -424,7 +424,7 @@ bool actions(Game * game, File archive, int key, unsigned base, unsigned length,
 bool unitLayer(Game * game, const Unit * unit, Sprite * layer)
 {
     ChannelStep step = layer->ordinary;
-    const bool damaged = (layer->damaged.page != 0) && ((unit->damaged_channels & (1U << step.channel)) != 0U);
+    const bool damaged = (layer->damaged.page != 0) && ((unit->damagedChannels & (1U << step.channel)) != 0U);
 
     if (damaged)
     {

@@ -21,24 +21,24 @@
 #include <cstdlib>
 #include <utility>
 
-void weapon_effects::launchVortex(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchVortex(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.missile = Missile::Vortex;
-    combat_effects::scatterVortex(game, shot);
-    missile::launch(game, unit, shot);
+    weapon::scatterVortex(game, shot);
+    weapon::launchMissile(game, unit, shot);
 }
 
-void combat_effects::markVortex(Map & map, Position center)
+void weapon::markVortex(Map & map, Position center)
 {
-    pulse_field::markField(&map, center);
+    weapon::markPulse(map, center);
 }
 
-void combat_effects::scatterVortex(BattleGame & game, Projectile & shot)
+void weapon::scatterVortex(BattleGame & game, Projectile & shot)
 {
-    auto & map = game.session.map;
+    auto & map = game.battlefield.map;
     auto & end = shot.cell;
 
-    if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || pulse_field::inField(&map, end))
+    if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || weapon::inPulse(map, end))
     {
         constexpr unsigned scatterMask = 9U;
         const auto first = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:6") + 7);
@@ -46,7 +46,7 @@ void combat_effects::scatterVortex(BattleGame & game, Projectile & shot)
         int steps = static_cast<int>((first & second & scatterMask) >> 2U);
         const int direction = Dice{game.rng}.roll("launch_special:8") % board::directions;
 
-        if (pulse_field::inField(&map, end) && (steps == 0))
+        if (weapon::inPulse(map, end) && (steps == 0))
         {
             steps++;
         }
@@ -54,34 +54,34 @@ void combat_effects::scatterVortex(BattleGame & game, Projectile & shot)
         while (steps > 0)
         {
             end = board::adjacent(end, direction);
-            steps -= static_cast<int>(!pulse_field::inField(&map, end));
+            steps -= static_cast<int>(!weapon::inPulse(map, end));
         }
     }
 
-    const int bottom = map.height - pulse_field::bottomMargin;
+    const int bottom = map.height - weapon::bottomMargin;
     shot.clipped = (end.x < 0) || (end.x >= map.width) || (end.y < -1) || (end.y > bottom);
     end.x = std::clamp(end.x, 0, map.width - 1);
     end.y = end.y < -1 ? -map_limits::rowBias : std::min(end.y, bottom);
     // The original snapshots terrain at launch, before other shots can change it.
     shot.snapshot.terrain.fill(board::fieldTerrain);
     shot.snapshot.height.fill(board::fieldTerrain);
-    pulse_field::snapshot(&map, end, shot.snapshot, true);
+    weapon::snapshot(map, end, shot.snapshot, true);
 }
 
-void combat_effects::startVortex(BattleGame & game, const Projectile & shot)
+void weapon::startVortex(BattleGame & game, const Projectile & shot)
 {
-    auto & battle = *game.session.battle;
+    auto & battle = *game.battlefield.battle;
 
-    if (shot.clipped || std::cmp_greater_equal(battle.pulse_count, battle.pulses.size()))
+    if (shot.clipped || std::cmp_greater_equal(battle.pulseCount, battle.pulses.size()))
     {
         return;
     }
 
-    battle.phase.pause(pulse_field::startDelayMs);
-    battle.pulses.at(battle.pulse_count++) = Pulse{
+    battle.phase.pause(weapon::startDelayMs);
+    battle.pulses.at(battle.pulseCount++) = Pulse{
         .weapon = shot.weapon,
         .center = shot.cell,
-        .owner = game.session.turn,
+        .owner = game.battlefield.turn,
         .state = 3,
         .snapshot = shot.snapshot,
         .vortex = true,
@@ -97,10 +97,10 @@ void vortexLoss(BattleGame & game, Unit & unit)
     // direction or enter the saved wreck list. The burst has its own lifetime.
     const bool infantry = unit.unitType->unitClass() == UnitClass::Infantry;
 
-    while (infantry && (combat_rules::survivors(&unit) > 1))
+    while (infantry && (combat::survivors(unit) > 1))
     {
-        combat::removeMember(game, &unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
+        combat::removeMember(game, unit, false);
+        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     const char * site = infantry ? "barrage_event:1" : "barrage_event:2";
@@ -110,38 +110,38 @@ void vortexLoss(BattleGame & game, Unit & unit)
         site = "barrage_event:3";
     }
 
-    game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.session.unitIndex(&unit)});
+    game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.battlefield.unitIndex(unit)});
 
     if (!unit.isDestroyed())
     {
-        combat::removeMember(game, &unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.session.unitIndex(&unit)});
+        combat::removeMember(game, unit, false);
+        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     if (!infantry)
     {
-        game.events(battle_event::VehicleSwallowed{.unitIndex = game.session.unitIndex(&unit)});
+        game.events(battle_event::VehicleSwallowed{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 }
 
-void vortexHits(BattleGame & game, Unit & titan, const Weapon * weapon)
+void vortexHits(BattleGame & game, Unit & titan, const Weapon & weapon)
 {
     const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
 
     for (int i = 0; i < rolls; i++)
     {
-        const auto result = combat::impact(game, &titan, &titan, weapon).result;
+        const auto result = combat::impact(game, &titan, titan, weapon).result;
 
         if (result == combat::ImpactResult::Intercepted)
         {
-            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(&titan)});
-            combat_effects::shieldHit(&game, &titan, weapon, true);
+            game.events(battle_event::ShieldHit{.unitIndex = game.battlefield.unitIndex(titan)});
+            combat::shieldHit(game, titan, weapon, true);
         }
         else if (result == combat::ImpactResult::Penetrated)
         {
-            if (combat::absorbDamage(game, &titan, 1))
+            if (combat::absorbDamage(game, titan, 1))
             {
-                game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(&titan)});
+                game.events(battle_event::ArmourHit{.unitIndex = game.battlefield.unitIndex(titan)});
             }
             else
             {
@@ -153,17 +153,17 @@ void vortexHits(BattleGame & game, Unit & titan, const Weapon * weapon)
 
 void driftVortex(BattleGame & game, Pulse & field)
 {
-    auto & map = game.session.map;
+    auto & map = game.battlefield.map;
     const auto from = field.center;
     const int direction = Dice{game.rng}.roll("barrage_event:1") % board::directions;
     const int distance = 1 + (Dice{game.rng}.roll("barrage_event:2") % 3);
-    pulse_field::snapshot(&map, from, field.snapshot, false);
+    weapon::snapshot(map, from, field.snapshot, false);
 
     for (int i = 0; i < distance; i++)
     {
         const Position next = board::adjacent(field.center, direction);
 
-        if (mapCell(&map, next.x, next.y) == nullptr)
+        if (mapCell(map, next.x, next.y) == nullptr)
         {
             break;
         }
@@ -171,35 +171,35 @@ void driftVortex(BattleGame & game, Pulse & field)
         field.center = Position{.x = next.x, .y = next.y};
     }
 
-    pulse_field::snapshot(&map, field.center, field.snapshot, true);
+    weapon::snapshot(map, field.center, field.snapshot, true);
     constexpr int step = 10;
     const int dx = (field.center.x - from.x) * board::tilePixels;
-    const int dy = screenY(&map, field.center) - screenY(&map, from);
+    const int dy = screenY(map, field.center) - screenY(map, from);
     field.drift = Projectile{
         .x = from.x * board::tilePixels,
-        .y = screenY(&map, from),
+        .y = screenY(map, from),
         .dx = dx,
         .dy = dy,
         .steps = std::max(abs(dx), abs(dy)) / step,
-        .height = pulse_field::launchHeight,
+        .height = weapon::launchHeight,
         .missile = Missile::Vortex,
         .endHeight = board::elevationStep,
         .travelStep = step,
     };
     field.state = 3;
-    field.delay = pulse_field::delayMs;
+    field.delay = weapon::delayMs;
     field.phase = PulsePhase::Drifting;
 }
 
 } // namespace
 
-void combat_effects::vortexDamage(BattleGame & game, const Pulse & field)
+void weapon::vortexDamage(BattleGame & game, const Pulse & field)
 {
-    auto & session = game.session;
+    auto & battlefield = game.battlefield;
 
-    for (int i = 0; i < session.count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        auto & unit = session.units.at(i);
+        auto & unit = battlefield.units.at(i);
 
         if (!unit.isActive() || (staggeredDistance(unit.position, field.center) + unit.altitude > 1))
         {
@@ -212,33 +212,33 @@ void combat_effects::vortexDamage(BattleGame & game, const Pulse & field)
         }
         else
         {
-            vortexHits(game, unit, field.weapon);
+            vortexHits(game, unit, *field.weapon);
         }
     }
 }
 
-void vortex::resolve(BattleGame & game, Pulse & field)
+void weapon::resolveVortex(BattleGame & game, Pulse & field)
 {
-    auto & battle = *game.session.battle;
-    auto & map = game.session.map;
+    auto & battle = *game.battlefield.battle;
+    auto & map = game.battlefield.map;
 
-    if (!battle.phase.is(Phase::FieldsActive))
+    if (!battle.phase.is(Phase::PulsesActive))
     {
-        battle.phase.pause(pulse_field::startDelayMs);
+        battle.phase.pause(weapon::startDelayMs);
     }
 
     field.frame = field.delay = 0;
 
     if (field.state < 2)
     {
-        pulse_field::snapshot(&map, field.center, field.snapshot, false);
+        weapon::snapshot(map, field.center, field.snapshot, false);
         field.action = 2;
         field.phase = PulsePhase::Expiring;
         return;
     }
 
-    pulse_field::markField(&map, field.center);
-    combat_effects::vortexDamage(game, field);
+    weapon::markPulse(map, field.center);
+    weapon::vortexDamage(game, field);
     field.action = 1;
 
     if (field.state >= 4)
@@ -251,16 +251,16 @@ void vortex::resolve(BattleGame & game, Pulse & field)
     field.phase = PulsePhase::Settling;
 }
 
-void vortex::tickDrift(BattleGame & game, Pulse & field, int elapsed)
+void weapon::tickVortexDrift(BattleGame & game, Pulse & field, int elapsed)
 {
-    const auto & times = game.session.battle->timing.vortex.at(field.action);
+    const auto & times = game.battlefield.battle->timing.vortex.at(field.action);
     field.delay -= elapsed;
 
     while (field.delay <= 0)
     {
         if (field.drift.frame == field.drift.steps)
         {
-            resolve(game, field);
+            resolveVortex(game, field);
             return;
         }
 

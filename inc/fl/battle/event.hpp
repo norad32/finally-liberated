@@ -69,10 +69,10 @@ struct ShieldHeld
     bool operator==(const ShieldHeld &) const = default;
 };
 
-struct FieldLost
+struct ForceFieldLost
 {
     int unitIndex{};
-    bool operator==(const FieldLost &) const = default;
+    bool operator==(const ForceFieldLost &) const = default;
 };
 
 struct HullDamaged
@@ -210,11 +210,11 @@ struct AltitudeChanged
     bool operator==(const AltitudeChanged &) const = default;
 };
 
-struct SquadTurned
+struct SquadRotated
 {
     int dx{};
     int dy{};
-    bool operator==(const SquadTurned &) const = default;
+    bool operator==(const SquadRotated &) const = default;
 };
 
 struct StepFinished
@@ -223,9 +223,9 @@ struct StepFinished
     bool operator==(const StepFinished &) const = default;
 };
 
-struct TurnedInPlace
+struct RotatedInPlace
 {
-    bool operator==(const TurnedInPlace &) const = default;
+    bool operator==(const RotatedInPlace &) const = default;
 };
 
 struct AttackStarted
@@ -388,7 +388,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MemberLost,
                            battle_event::UnitCrashed,
                            battle_event::ShieldHeld,
-                           battle_event::FieldLost,
+                           battle_event::ForceFieldLost,
                            battle_event::HullDamaged,
                            battle_event::PartDestroyed,
                            battle_event::VehicleWrecked,
@@ -409,9 +409,9 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MoveOrdered,
                            battle_event::MoveUndone,
                            battle_event::AltitudeChanged,
-                           battle_event::SquadTurned,
+                           battle_event::SquadRotated,
                            battle_event::StepFinished,
-                           battle_event::TurnedInPlace,
+                           battle_event::RotatedInPlace,
                            battle_event::AttackStarted,
                            battle_event::AttackPending,
                            battle_event::TargetMissing,

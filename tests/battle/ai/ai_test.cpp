@@ -20,7 +20,7 @@ struct AiTurn : test_support::Skirmish
 
     AiTurn()
     {
-        session->flags = match_flag::quickBattle;
+        session->flags = session_flag::quickBattle;
         session->turn = 1;
         session->search.routeCosts.allocate(size_t{size} * size);
         session->search.influence.allocate(size_t{size} * size);
@@ -59,8 +59,8 @@ struct AiTurn : test_support::Skirmish
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
 {
-    aiOrder(game.get());
-    CHECK(battle->shot_count == 1);
+    aiOrder(*game);
+    CHECK(battle->shotCount == 1);
     CHECK(target->target == 0);
     CHECK(target->uses == 0);
 }
@@ -68,22 +68,22 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
 {
     const Unit & second = addDetachment();
-    aiOrder(game.get());
-    CHECK(session->selected == session->unitIndex(&second));
+    aiOrder(*game);
+    CHECK(session->selected == session->unitIndex(second));
 }
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_ActivationsAlternate", "[battle][ai]")
 {
-    game->shared_turn = 1;
+    game->sharedTurn = 1;
     addDetachment();
-    aiOrder(game.get());
-    CHECK(session->selected == session->unitIndex(target));
+    aiOrder(*game);
+    CHECK(session->selected == session->unitIndex(*target));
 }
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][ai]")
 {
     target->uses = 0;
-    aiOrder(game.get());
+    aiOrder(*game);
     CHECK(spent(0));
     CHECK(session->turn == 1);
 }
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_EndTurn_If_EveryDetachmentIsFinished", "[battle][ai]")
 {
     session->armies.at(1).detachmentFlags.front() = detachment_flag::spent;
-    aiOrder(game.get());
+    aiOrder(*game);
     CHECK(session->turn == 0);
 }
 
@@ -101,16 +101,16 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle]
     gun.range = 3;
     target->position = {.x = 10, .y = 18};
     target->movement = 4;
-    aiOrder(game.get());
+    aiOrder(*game);
     const Position goal = target->route.goal;
-    CHECK(battle->shot_count == 0);
+    CHECK(battle->shotCount == 0);
     CHECK(staggeredDistance(goal.x, goal.y, shooter->position.x, shooter->position.y) < 8);
 }
 
 TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
 {
     battle->sortie = target;
-    air_support::recall(session);
+    air_support::recall(*session);
     CHECK(battle->sortie == nullptr);
     CHECK((target->flags & unit_flag::destroyed) != 0U);
     CHECK(target->position.y == -2);

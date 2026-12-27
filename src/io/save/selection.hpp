@@ -18,10 +18,10 @@ enum class SelectionStatus : uint8_t
     Selected,
 };
 
-void writeSelection(Writer & writer, const Session & match);
+void writeSelection(Writer & writer, const Session & session);
 
 // Resolve the unit before battle preparation, then restore the strike on the new Battle.
-[[nodiscard]] SelectionStatus readSelection(Reader & reader, Session & match, Phase phase);
-[[nodiscard]] bool readStrike(Reader & reader, Session & match, SelectionStatus selection);
+[[nodiscard]] SelectionStatus readSelection(Reader & reader, Session & session, Phase phase);
+[[nodiscard]] bool readStrike(Reader & reader, Session & session, SelectionStatus selection);
 
 } // namespace save_io

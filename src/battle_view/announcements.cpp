@@ -32,7 +32,7 @@ void announce(Game & game, const battle_event::TurnStarted & /*event*/)
     Session & session = game.session;
     game.screen = Screen::Battle;
 
-    if (isHuman(session, session.turn) && (session.owner != session.turn))
+    if (isHuman(session, session.turn) && (session.viewer != session.turn))
     {
         session.departures_count = 0;
     }

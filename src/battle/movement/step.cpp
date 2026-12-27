@@ -9,9 +9,9 @@
 #include "battle/movement/travel_cost.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/occupancy.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
@@ -23,35 +23,35 @@
 #include <cstring>
 #include <span>
 
-namespace step_rules
+namespace
 {
 
 constexpr int halfStep = 8;
 constexpr int flightClearance = 32;
 
-} // namespace step_rules
+} // namespace
 
 bool routes::isWatched(const BattleGame & game, const Unit & unit)
 {
-    return (game.options.watch_ai != 0) && hasLineOfSight(game.session.owner, unit);
+    return (game.options.watch_ai != 0) && hasLineOfSight(game.battlefield.viewer, unit);
 }
 
-void routes::stop(const BattleGame * game, Unit * unit)
+void routes::stop(const BattleGame & game, Unit & unit)
 {
-    game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
-    unit->position.facing = board::standing(board::heading(unit->position.facing));
-    unit->flags &= ~unit_flag::inTransit;
+    game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
+    unit.position.facing = board::standing(board::heading(unit.position.facing));
+    unit.flags &= ~unit_flag::inTransit;
 
-    if ((unit->flags & unit_flag::retreating) == 0U)
+    if ((unit.flags & unit_flag::retreating) == 0U)
     {
-        unit->flags &= ~unit_flag::acted;
+        unit.flags &= ~unit_flag::acted;
     }
 
-    unit->route.active = false;
-    unit->route.charging = false;
-    unit->route.turning = false;
-    unit->route.count = 0;
-    unit->route.goal = unit->position;
+    unit.route.active = false;
+    unit.route.charging = false;
+    unit.route.rotating = false;
+    unit.route.count = 0;
+    unit.route.goal = unit.position;
 }
 
 namespace
@@ -68,43 +68,43 @@ int nextHeading(int heading, int goal)
 
 } // namespace
 
-bool turnUnit(Unit * unit, int d, bool moving)
+bool rotateUnit(Unit & unit, int direction, bool moving)
 {
-    Route * route = &unit->route;
-    const int heading = route->turning ? route->heading : board::heading(unit->position.facing);
-    const int delta = heading - d;
-    unit->position.facing = board::withHeading(moving ? board::advancing : unit->position.facing, d);
-    route->turning = delta != 0;
+    Route & route = unit.route;
+    const int heading = route.rotating ? route.heading : board::heading(unit.position.facing);
+    const int delta = heading - direction;
+    unit.position.facing = board::withHeading(moving ? board::advancing : unit.position.facing, direction);
+    route.rotating = delta != 0;
 
     if (delta == 0)
     {
         return false;
     }
 
-    if (unit->unitType->isWide())
+    if (unit.unitType->isWide())
     {
-        unit->stripped = unit->unmarked_turn = false;
+        unit.stripped = unit.unmarkedRotation = false;
     }
 
-    route->heading = nextHeading(heading, d);
-    route->active = moving;
+    route.heading = nextHeading(heading, direction);
+    route.active = moving;
     return true;
 }
 
 /* The departure and arrival halves use their own tile's slope. A level crossing can still
    pass over a half-level lip. */
-int routes::stepBank(const Map * map, Position from, Position position, bool second)
+int routes::stepBank(const Map & map, Position from, Position position, bool second)
 {
-    const Cell * left = mapCell(map, from.x, from.y);
-    const Cell * right = mapCell(map, position.x, position.y);
-    const Cell * here = second ? right : left;
+    const Cell * fromCell = mapCell(map, from.x, from.y);
+    const Cell * toCell = mapCell(map, position.x, position.y);
+    const Cell * here = second ? toCell : fromCell;
     const int shape = here->flags >> 7U;
-    const int opposite = (second ? left : right)->flags >> 7U;
+    const int opposite = (second ? fromCell : toCell)->flags >> 7U;
 
     if ((binary::masked(here->feature, 4U) == 0) && (shape > 0) && (shape < board::firstFlatTile) &&
-        (map->sets.at(binary::masked(here->flags, board::setMask)).kind != 0))
+        (map.sets.at(binary::masked(here->flags, board::setMask)).kind != 0))
     {
-        int rise = binary::masked(right->flags, board::elevationMask) - binary::masked(left->flags, board::elevationMask);
+        int rise = binary::masked(toCell->flags, board::elevationMask) - binary::masked(fromCell->flags, board::elevationMask);
 
         if ((rise == 0) && ((opposite == 0) || (opposite >= board::firstFlatTile)))
         {
@@ -122,22 +122,22 @@ int routes::stepBank(const Map * map, Position from, Position position, bool sec
     return 0;
 }
 
-void routes::driveHalf(const Map * map, Unit * unit, Position from, Position position, bool second)
+void routes::driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second)
 {
-    Member * member = &unit->members.at(board::leader);
+    Member & member = unit.members.at(board::leader);
     const int d = board::heading(position.facing);
     int bank = routes::stepBank(map, from, position, second);
 
-    if (unit->timing->drive.at(bank).at(d).count == 0)
+    if (unit.timing->drive.at(bank).at(d).count == 0)
     {
         bank = 0;
     }
 
-    unit->route.drive_bank = bank;
-    unit->route.elapsed = unit->route.frame = 0;
-    member->end_x = member->x + (step_x.at(d) * board::elevationStep);
-    member->end_y = member->y + ((position.y - from.y) * board::elevationStep) +
-                    ((binary::parity(from.x) - binary::parity(position.x)) * step_rules::halfStep) + board::risePixels(bank);
+    unit.route.driveBank = bank;
+    unit.route.elapsed = unit.route.frame = 0;
+    member.endX = member.x + (step_x.at(d) * board::elevationStep);
+    member.endY = member.y + ((position.y - from.y) * board::elevationStep) +
+                  ((binary::parity(from.x) - binary::parity(position.x)) * halfStep) + board::risePixels(bank);
 }
 
 namespace
@@ -145,25 +145,25 @@ namespace
 
 /* Search the occupied goal first. The fallback ring uses the charger's parity even though
    it is centered on the defender. */
-bool pursue(MatchState * session, Unit * unit)
+bool pursue(Battlefield & battlefield, Unit & unit)
 {
-    const Position goal = session->units.at(unit->target).position;
-    unit->route.runs = {};
+    const Position goal = battlefield.units.at(unit.target).position;
+    unit.route.runs = {};
 
     for (int i = -1; i < occupancy_rules::outerCells; i++)
     {
-        const Position position = i < 0 ? goal : ringCell(goal, binary::parity(unit->position.x), i);
+        const Position position = i < 0 ? goal : ringCell(goal, binary::parity(unit.position.x), i);
 
-        if (routeCost(session, unit, position.x, position.y, true) == 0)
+        if (routeCost(battlefield, unit, position.x, position.y, true) == 0)
         {
             continue;
         }
 
-        encodeRoute(session, unit, false);
+        encodeRoute(battlefield, unit, false);
 
-        if (unit->route.count != 0)
+        if (unit.route.count != 0)
         {
-            unit->route.goal = goal;
+            unit.route.goal = goal;
             return true;
         }
     }
@@ -173,14 +173,14 @@ bool pursue(MatchState * session, Unit * unit)
 
 } // namespace
 
-bool routes::reachedContact(BattleGame * game, Unit * unit)
+bool routes::reachedContact(BattleGame & game, Unit & unit)
 {
-    if (!unit->route.charging || (unit->target < 0) || !inContact(unit, &game->session.units.at(unit->target)))
+    if (!unit.route.charging || (unit.target < 0) || !inContact(unit, game.battlefield.units.at(unit.target)))
     {
         return false;
     }
 
-    unit->route = Route{.goal = unit->position};
+    unit.route = Route{.goal = unit.position};
     startCloseCombat(game, unit);
     return true;
 }
@@ -188,101 +188,101 @@ bool routes::reachedContact(BattleGame * game, Unit * unit)
 namespace
 {
 
-bool pursueContact(BattleGame * game, Unit * unit)
+bool pursueContact(BattleGame & game, Unit & unit)
 {
-    Route * route = &unit->route;
-    const Position position = unit->position;
+    Route & route = unit.route;
+    const Position position = unit.position;
 
     // Selecting the unit again during an interrupted charge can clear its target.
-    if (route->charging && (unit->target < 0))
+    if (route.charging && (unit.target < 0))
     {
         routes::stop(game, unit);
         return false;
     }
 
-    if (route->charging && (route->count == 0))
+    if (route.charging && (route.count == 0))
     {
-        if ((unit->movement == 0) || !pursue(&game->session, unit))
+        if ((unit.movement == 0) || !pursue(game.battlefield, unit))
         {
             routes::stop(game, unit);
             return false;
         }
     }
-    else if ((route->count == 0) && !sameTile(position, route->goal))
+    else if ((route.count == 0) && !sameTile(position, route.goal))
     {
         /* Clear all eight entries, including stale bytes left after a full eight-run segment. */
-        memset(route->runs.data(), 0, sizeof route->runs);
-        unit->stripped = true;
-        findRoute(&game->session, unit, route->goal.x, route->goal.y, false, false);
+        memset(route.runs.data(), 0, sizeof route.runs);
+        unit.stripped = true;
+        findRoute(game.battlefield, unit, route.goal.x, route.goal.y, false, false);
     }
 
     return true;
 }
 
-bool startDrive(BattleGame * game, Unit * unit, int d, bool animate)
+bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 {
-    Route * route = &unit->route;
-    const Position position = unit->position;
-    const int cost = stepCost(&game->session, unit, position.x, position.y, d, true);
+    Route & route = unit.route;
+    const Position position = unit.position;
+    const int cost = stepCost(game.battlefield, unit, position.x, position.y, d, true);
 
-    if ((cost > unit->movement) || (cost >= route_flag::blocked))
+    if ((cost > unit.movement) || (cost >= route_flag::blocked))
     {
         routes::stop(game, unit);
 
         /* Price the step with the squad's new facing while the leader still displays the preceding
            direction. */
-        if (!animate && unit->isSquad())
+        if (!animate && unit.isSquad())
         {
-            unit->position.facing = board::standing(d);
+            unit.position.facing = board::standing(d);
         }
 
-        if (animate && unit->isSquad() && unit->arrived && (d != board::heading(position.facing)))
+        if (animate && unit.isSquad() && unit.arrived && (d != board::heading(position.facing)))
         {
-            unit->position.facing = board::standing(d);
-            route->heading = board::heading(position.facing);
-            route->turning = true;
+            unit.position.facing = board::standing(d);
+            route.heading = board::heading(position.facing);
+            route.rotating = true;
         }
 
         return false;
     }
 
-    const int speed = binary::signExtend(unit->unitType->speed);
-    const int budget = unit->movement + (((unit->flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
+    const int speed = binary::signExtend(unit.unitType->speed);
+    const int budget = unit.movement + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
 
-    if (!unit->isAircraft() && ((((unit->flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
-                                ((budget >= speed) && (budget - cost < speed))))
+    if (!unit.isAircraft() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
+                               ((budget >= speed) && (budget - cost < speed))))
     {
-        unit->flags &= ~unit_flag::moveOrFire;
+        unit.flags &= ~unit_flag::moveOrFire;
 
         for (int bank = 0; bank < 4; bank++)
         {
-            if (weapon_bank::value(unit->uses, bank) != 0)
+            if (weapon_bank::value(unit.uses, bank) != 0)
             {
-                unit->uses -= weapon_bank::cost(bank);
+                unit.uses -= weapon_bank::cost(bank);
             }
         }
 
         /* A step after an immediate turn can consume the last use, leaving the active bank
            selected. */
-        if (unit->uses != 0)
+        if (unit.uses != 0)
         {
-            int & bank = game->session.battle->bank;
-            bank = weaponProfile(*unit, bank).bank;
+            int & bank = game.battlefield.battle->bank;
+            bank = weaponProfile(unit, bank).bank;
         }
     }
 
-    unit->movement -= cost;
-    unit->flags |= unit_flag::inTransit;
-    route->active = true;
-    route->next = board::adjacent(position, d);
-    route->next.facing = board::withHeading(route->charging ? board::charging : board::advancing, d);
-    route->elapsed = 0;
+    unit.movement -= cost;
+    unit.flags |= unit_flag::inTransit;
+    route.active = true;
+    route.next = board::adjacent(position, d);
+    route.next.facing = board::withHeading(route.charging ? board::charging : board::advancing, d);
+    route.elapsed = 0;
 
     /* Unanimated movement keeps a squad dug in through both halves of the step. Animated movement
        starts a walking pose. */
     if (animate)
     {
-        game->events(battle_event::MotionStarted{.unitIndex = game->session.unitIndex(unit)});
+        game.events(battle_event::MotionStarted{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     return true;
@@ -297,21 +297,21 @@ void snapHeading(Unit & unit, int direction)
 
     if (unit.unitType->isWide())
     {
-        unit.stripped = unit.unmarked_turn = false;
+        unit.stripped = unit.unmarkedRotation = false;
     }
 }
 
 } // namespace
 
-bool routes::beginStep(BattleGame * game, Unit * unit)
+bool routes::beginStep(BattleGame & game, Unit & unit)
 {
-    Route * route = &unit->route;
-    route->resume = false;
-    const Position position = unit->position;
+    Route & route = unit.route;
+    route.resume = false;
+    const Position position = unit.position;
 
-    if (unit == &game->session.units.at(game->session.selected))
+    if (&unit == &game.battlefield.units.at(game.battlefield.selected))
     {
-        game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
+        game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     if (!pursueContact(game, unit))
@@ -319,41 +319,41 @@ bool routes::beginStep(BattleGame * game, Unit * unit)
         return false;
     }
 
-    if (route->count == 0)
+    if (route.count == 0)
     {
         routes::stop(game, unit);
         return false;
     }
 
-    const int d = route->runs.front().direction;
-    const bool animate =
-        (game->session.turn == game->session.owner) || ((unit->flags & unit_flag::retreating) != 0U) || isWatched(*game, *unit);
+    const int d = route.runs.front().direction;
+    const bool animate = (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
+                         isWatched(game, unit);
 
-    if (!unit->isSquad())
+    if (!unit.isSquad())
     {
-        if (animate && turnUnit(unit, d, true))
+        if (animate && rotateUnit(unit, d, true))
         {
             return true;
         }
 
         if (!animate)
         {
-            snapHeading(*unit, d);
+            snapHeading(unit, d);
         }
     }
 
-    if (unit->isAircraft())
+    if (unit.isAircraft())
     {
         const Position next = board::adjacent(position, d);
-        const Cell * to = mapCell(&game->session.map, next.x, next.y);
+        const Cell * to = mapCell(game.battlefield.map, next.x, next.y);
         const int obstacle = (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
 
-        if (obstacle > unit->altitude)
+        if (obstacle > unit.altitude)
         {
-            route->active = true;
-            route->frame = 0;
+            route.active = true;
+            route.frame = 0;
 
-            if (adjustFlight(game, unit, obstacle + step_rules::flightClearance - unit->altitude))
+            if (adjustFlight(game, unit, obstacle + flightClearance - unit.altitude))
             {
                 return true;
             }
@@ -370,37 +370,37 @@ bool routes::beginStep(BattleGame * game, Unit * unit)
 
     if (!animate)
     {
-        unit->arrived = false;
-        unit->position.facing = route->next.facing;
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
+        unit.arrived = false;
+        unit.position.facing = route.next.facing;
+        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
     }
-    else if (unit->isSquad())
+    else if (unit.isSquad())
     {
-        startWalk(&game->session,
+        startWalk(game.battlefield,
                   unit,
-                  CosmeticRandom{game->rng},
+                  CosmeticRandom{game.rng},
                   false,
-                  routes::stepBank(&game->session.map, position, route->next, false));
+                  routes::stepBank(game.battlefield.map, position, route.next, false));
     }
     else
     {
-        unit->position.facing = route->next.facing;
-        Member * member = &unit->members.at(board::leader);
-        member->x = position.x * board::tilePixels;
-        member->y = groundY(&game->session.map, position);
-        routes::driveHalf(&game->session.map, unit, position, route->next, false);
+        unit.position.facing = route.next.facing;
+        Member & member = unit.members.at(board::leader);
+        member.x = position.x * board::tilePixels;
+        member.y = groundY(game.battlefield.map, position);
+        routes::driveHalf(game.battlefield.map, unit, position, route.next, false);
     }
 
     return true;
 }
 
-bool continueTurn(BattleGame * game, Unit * unit)
+bool continueRotation(BattleGame & game, Unit & unit)
 {
-    if (unit->route.resume)
+    if (unit.route.resume)
     {
-        unit->route.resume = false;
+        unit.route.resume = false;
 
-        if (unit->movement == 0)
+        if (unit.movement == 0)
         {
             routes::stop(game, unit);
             return false;
@@ -409,78 +409,78 @@ bool continueTurn(BattleGame * game, Unit * unit)
         return routes::beginStep(game, unit);
     }
 
-    if (!unit->route.turning)
+    if (!unit.route.rotating)
     {
         return false;
     }
 
-    if (unit->route.inPlace && (unit->dugIn || !unit->isSquad()))
+    if (unit.route.inPlace && (unit.dugIn || !unit.isSquad()))
     {
-        return turnUnit(unit, board::heading(unit->position.facing), false);
+        return rotateUnit(unit, board::heading(unit.position.facing), false);
     }
 
-    if (unit->isSquad())
+    if (unit.isSquad())
     {
-        if (unit->areFollowersWalking())
+        if (unit.areFollowersWalking())
         {
             return true;
         }
 
         /* Turning in place projects a new second-half pose without reserving or charging another
            step. */
-        unit->route.turning = false;
-        unit->route.active = true;
-        unit->route.next = unit->position;
-        startWalk(&game->session, unit, CosmeticRandom{game->rng}, true, 0);
+        unit.route.rotating = false;
+        unit.route.active = true;
+        unit.route.next = unit.position;
+        startWalk(game.battlefield, unit, CosmeticRandom{game.rng}, true, 0);
         /* The detachment projects onto its final bearing, but the saved pose records just the
            first octant of the turn. */
-        unit->squad_pose =
-            static_cast<int16_t>(board::standing(nextHeading(unit->route.heading, board::heading(unit->position.facing))));
+        unit.squadPose =
+            static_cast<int16_t>(board::standing(nextHeading(unit.route.heading, board::heading(unit.position.facing))));
         return true;
     }
 
-    const int facing = unit->position.facing;
+    const int facing = unit.position.facing;
 
-    if ((unit->movement != 0) && routes::beginStep(game, unit))
+    if ((unit.movement != 0) && routes::beginStep(game, unit))
     {
         return true;
     }
 
     /* A spent vehicle stops without an arrival callback. */
     routes::stop(game, unit);
-    unit->position.facing = facing;
+    unit.position.facing = facing;
     return false;
 }
 
 /* Check the pixel target before each frame. Preserve overshoot within the pose but reset
    the delay at the midpoint. */
-bool routes::driveTick(Unit * unit, int elapsed)
+bool routes::driveTick(Unit & unit, int elapsed)
 {
-    Route * route = &unit->route;
-    Member * member = &unit->members.at(board::leader);
-    const auto & steps = unit->timing->drive.at(route->drive_bank).at(board::heading(unit->position.facing));
+    Route & route = unit.route;
+    Member & member = unit.members.at(board::leader);
+    const auto & steps = unit.timing->drive.at(route.driveBank).at(board::heading(unit.position.facing));
 
-    if (route->elapsed != 0)
+    if (route.elapsed != 0)
     {
-        route->elapsed -= elapsed;
+        route.elapsed -= elapsed;
     }
 
-    while (route->elapsed <= 0)
+    while (route.elapsed <= 0)
     {
-        if ((member->x == member->end_x) && (member->y == member->end_y))
+        if ((member.x == member.endX) && (member.y == member.endY))
         {
             return true;
         }
 
-        if (route->frame >= steps.count)
+        if (route.frame >= steps.count)
         {
-            route->frame = 0;
+            route.frame = 0;
         }
 
-        const MotionStep & step = steps.steps.at(route->frame++);
-        member->x += step.dx;
-        member->y += step.dy;
-        route->elapsed += step.ms;
+        const MotionStep & step = steps.steps.at(route.frame++);
+        member.x += step.dx;
+        member.y += step.dy;
+        route.elapsed += step.ms;
     }
 
     return false;
@@ -488,71 +488,71 @@ bool routes::driveTick(Unit * unit, int elapsed)
 
 /* Check for overlap after clearing the old footprint but before updating coordinates. An
    uncleared spoke resolves to the mover itself and restores the original anchor. */
-void routes::midpoint(MatchState * session, Unit * unit)
+void routes::midpoint(Battlefield & battlefield, Unit & unit)
 {
-    Route * route = &unit->route;
-    const Position from = unit->position;
+    Route & route = unit.route;
+    const Position from = unit.position;
     bool reserved = true;
 
     /* If the phase poll clears the runs during a timed first-half wait, use the displayed
        action. The goal and facing still refer to the interrupted move. */
-    if ((route->count == 0) && route->finishing && unit->isSquad())
+    if ((route.count == 0) && route.finishing && unit.isSquad())
     {
-        const int d = binary::masked(unit->members.at(board::leader).action, 7U);
+        const int d = binary::masked(unit.members.at(board::leader).action, 7U);
         Position next = board::adjacent(from, d);
         next.facing = board::withHeading(board::advancing, d);
 
-        if (mapCell(&session->map, next.x, next.y) == nullptr)
+        if (mapCell(battlefield.map, next.x, next.y) == nullptr)
         {
             next = from;
         }
 
         /* Clear only the origin. The requested cell is already reserved for the second half. */
-        if (!sameTile(next, route->next))
+        if (!sameTile(next, route.next))
         {
-            session->map.cells.at(cellIndex(session->map, route->next.x, route->next.y)).reserved = true;
+            battlefield.map.cells.at(cellIndex(battlefield.map, route.next.x, route.next.y)).reserved = true;
             reserved = false;
         }
 
-        route->next = next;
+        route.next = next;
     }
 
-    routes::clearFootprint(session, unit);
+    routes::clearFootprint(battlefield, unit);
 
     /* Clearing the origin can leave secondary cells reserved. Recompute the overlap flag from
        the remaining reservations. */
-    if (unit->unitType->isWide())
+    if (unit.unitType->isWide())
     {
-        unit->flags &= ~unit_flag::footprintPending;
-        forEachExtraTile(*unit->unitType,
-                         route->next,
+        unit.flags &= ~unit_flag::footprintPending;
+        forEachExtraTile(*unit.unitType,
+                         route.next,
                          [&](Position tile)
                          {
-                             if ((tile.x > 0) && (tile.x < session->map.width) && !sameTile(tile, from) &&
+                             if ((tile.x > 0) && (tile.x < battlefield.map.width) && !sameTile(tile, from) &&
                                  (routes::spoke(unit, from, tile.x, tile.y) < 0))
                              {
-                                 unit->flags |= unit_flag::footprintPending;
+                                 unit.flags |= unit_flag::footprintPending;
                              }
                          });
     }
 
-    unit->position = route->next;
-    unit->unmarked_turn = false;
-    session->map.cells.at(cellIndex(session->map, unit->position.x, unit->position.y)).retained_tags = 0;
-    unit->flags = (unit->flags & ~unit_flag::inTransit) | unit_flag::acted;
-    unit->reserved = reserved;
-    unit->stripped = false;
-    route->elapsed = 0;
+    unit.position = route.next;
+    unit.unmarkedRotation = false;
+    battlefield.map.cells.at(cellIndex(battlefield.map, unit.position.x, unit.position.y)).retainedTags = 0;
+    unit.flags = (unit.flags & ~unit_flag::inTransit) | unit_flag::acted;
+    unit.reserved = reserved;
+    unit.stripped = false;
+    route.elapsed = 0;
 
-    if ((route->count != 0) && ((--route->runs.front().length) == 0U))
+    if ((route.count != 0) && ((--route.runs.front().length) == 0U))
     {
-        route->count--;
-        const auto rest = std::span{route->runs}.subspan(1);
-        memmove(route->runs.data(), rest.data(), rest.size_bytes());
+        route.count--;
+        const auto rest = std::span{route.runs}.subspan(1);
+        memmove(route.runs.data(), rest.data(), rest.size_bytes());
     }
 
-    updateLinesOfSight(session, unit);
-    refreshStructures(session, from, unit->position);
+    updateLinesOfSight(battlefield, unit);
+    refreshStructures(battlefield, from, unit.position);
 }
 
 // The crew of a vehicle starts its idle animation again on every tile.
@@ -560,50 +560,50 @@ void routes::restartIdle(const Unit & unit, UnitView & unitView)
 {
     if (!unit.isSquad())
     {
-        unitView.pose_frame.at(board::leader) = 0;
-        unitView.pose_delay.at(board::leader) = 0;
+        unitView.poseFrame.at(board::leader) = 0;
+        unitView.poseDelay.at(board::leader) = 0;
     }
 }
 
 /* Off-camera movement delivers both pose callbacks synchronously. Each
    half still scatters the squad, and arrival can interrupt the whole run. */
-bool routes::followAi(BattleGame * game, Unit * unit)
+bool routes::followAi(BattleGame & game, Unit & unit)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
     bool started = false;
 
     while (routes::beginStep(game, unit))
     {
         started = true;
 
-        if (isWatched(*game, *unit))
+        if (isWatched(game, unit))
         {
             break;
         }
 
-        const Position from = unit->position;
-        routes::midpoint(session, unit);
+        const Position from = unit.position;
+        routes::midpoint(battlefield, unit);
 
-        if (isWatched(*game, *unit))
+        if (isWatched(game, unit))
         {
-            if (unit->isSquad())
+            if (unit.isSquad())
             {
-                startWalk(session,
+                startWalk(battlefield,
                           unit,
-                          CosmeticRandom{game->rng},
+                          CosmeticRandom{game.rng},
                           true,
-                          routes::stepBank(&session->map, from, unit->position, true));
+                          routes::stepBank(battlefield.map, from, unit.position, true));
             }
 
             break;
         }
 
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
-        unit->route.active = false;
-        routes::restartIdle(*unit, session->viewOf(*unit));
+        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        unit.route.active = false;
+        routes::restartIdle(unit, battlefield.viewOf(unit));
         /* Synchronous movement relocates the unit before the animation
            callback installs the new sprite runs, even on a camera pan. */
-        session->viewOf(*unit).pose_pending = true;
+        battlefield.viewOf(unit).posePending = true;
 
         if (routes::reachedContact(game, unit))
         {
@@ -613,14 +613,14 @@ bool routes::followAi(BattleGame * game, Unit * unit)
         const bool interrupted = snapFire(game, unit);
         /* After Snap Fire only the leader changes action. Child sprites keep their snapped poses
            until the next order. */
-        unit->dugIn = false;
+        unit.dugIn = false;
 
         if (interrupted)
         {
             /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
-            if (unit == &session->units.at(session->selected))
+            if (&unit == &battlefield.units.at(battlefield.selected))
             {
-                game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
+                game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
             }
 
             routes::stop(game, unit);
@@ -628,17 +628,17 @@ bool routes::followAi(BattleGame * game, Unit * unit)
         }
 
         // A charge that ends without contact needs a new order.
-        if (unit->route.count == 0)
+        if (unit.route.count == 0)
         {
-            unit->route.charging = false;
-            unit->position.facing = board::standing(board::heading(unit->position.facing));
+            unit.route.charging = false;
+            unit.position.facing = board::standing(board::heading(unit.position.facing));
             break;
         }
     }
 
-    if (started && !unit->route.active && (unit == &session->units.at(session->selected)))
+    if (started && !unit.route.active && (&unit == &battlefield.units.at(battlefield.selected)))
     {
-        game->events(battle_event::UnitActed{.unitIndex = game->session.unitIndex(unit)});
+        game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     return started;

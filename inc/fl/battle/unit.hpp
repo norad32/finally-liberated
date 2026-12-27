@@ -35,11 +35,11 @@ struct Route
     int elapsed;
     int heading;
     int frame;
-    int drive_bank;
+    int driveBank;
     Position goal;
     Position next;
     bool active;
-    bool turning;
+    bool rotating;
     bool inPlace;
     bool resume;
     bool finishing;
@@ -61,10 +61,10 @@ struct Member
 {
     int x;
     int y;
-    int goal_x;
-    int goal_y;
-    int end_x;
-    int end_y;
+    int goalX;
+    int goalY;
+    int endX;
+    int endY;
     int action;
     int frame;
     int delay;
@@ -93,7 +93,7 @@ inline constexpr uint32_t inTransit = 0x2000U;
 inline constexpr uint32_t moveOrFire = 0x10000U;
 inline constexpr uint32_t fireAndMove = 0x20000U;
 inline constexpr uint32_t inCloseCombat = 0x40000U;
-inline constexpr uint32_t cargo = 0x80000U;
+inline constexpr uint32_t noOrders = 0x80000U;
 inline constexpr uint32_t embarked = 0x100000U;
 inline constexpr uint32_t destroyed = 0x200000U;
 inline constexpr uint32_t inactive = embarked | destroyed;
@@ -132,20 +132,20 @@ struct Unit
     const struct UnitTiming * timing{};
     const Weapon * replacement{};
     std::array<const Weapon *, record_size::weaponSlots> mounted{};
-    unsigned disabled_slots{};
-    unsigned marked_slots{};
-    unsigned damaged_channels{};
+    unsigned disabledSlots{};
+    unsigned markedSlots{};
+    unsigned damagedChannels{};
     int capacity{};
-    int shields_down{};
+    int shieldsDown{};
     int damage{};
     std::array<int, record_size::weaponSlots> quantity{};
-    uint8_t equipment_reserved{};
+    uint8_t equipmentReserved{};
     std::array<int16_t, game_limits::spritePages> pages{};
     int altitude{};
-    int flight_floor{};
-    int flight_start{};
-    int flight_delta{};
-    int flight_delay{};
+    int flightFloor{};
+    int flightStart{};
+    int flightDelta{};
+    int flightDelay{};
     Position position{};
     int side{};
     int detachment{};
@@ -155,25 +155,25 @@ struct Unit
     int engagements{};
     int target{};
     int recoil{};
-    int recoil_time{};
+    int recoilTime{};
     Route route{};
     Undo undo{};
     UnitId id{};
     uint32_t flags{};
-    int16_t formation_x{};
-    int16_t formation_y{};
-    std::array<int16_t, game_limits::squadMembers> squad_x{};
-    std::array<int16_t, game_limits::squadMembers> squad_y{};
-    int16_t second_half{};
-    int16_t squad_pose{};
-    int16_t squad_flags{};
+    int16_t formationX{};
+    int16_t formationY{};
+    std::array<int16_t, game_limits::squadMembers> squadX{};
+    std::array<int16_t, game_limits::squadMembers> squadY{};
+    int16_t secondHalf{};
+    int16_t squadPose{};
+    int16_t squadFlags{};
     int16_t transportMovementBudget{};
     std::optional<UnitId> transportId;
     int passengerOrder{};
-    int transfer_action{};
-    int transfer_dx{};
-    int transfer_dy{};
-    bool embarked_pose{};
+    int transferAction{};
+    int transferDx{};
+    int transferDy{};
+    bool embarkedPose{};
     // Extra milliseconds per animation step of each squad member. Zero marks a dead one.
     std::array<uint8_t, game_limits::squadMembers> memberDelays{};
     std::array<Member, game_limits::squadMembers> members{};
@@ -183,13 +183,13 @@ struct Unit
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool dugIn{};
-    bool recoil_pending{};
-    bool recoil_began{}; // With this step.
+    bool recoilPending{};
+    bool recoilBegan{}; // With this step.
     /* Parked strike craft share bit 0x200000 with casualties, but
        still belong to the detachment and take part in turn refresh. */
-    bool unmarked_turn{};
+    bool unmarkedRotation{};
     bool detached{};
-    int recall_frame{};
+    int recallFrame{};
 
     [[nodiscard]] bool isSquad() const { return (flags & unit_flag::squad) != 0U; }
     [[nodiscard]] bool isTitan() const { return (flags & unit_flag::titan) != 0U; }
@@ -219,7 +219,7 @@ struct Unit
     }
 };
 
-// Session::owner of a battle that nobody watches.
+// The `viewer` of a battle that nobody watches.
 inline constexpr int nobody = -1;
 
 // The armies' lines of sight are found again when the unit or an enemy moves.

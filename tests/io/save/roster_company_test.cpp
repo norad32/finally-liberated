@@ -40,7 +40,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasVa
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepNextSerial_If_CampaignCompanyLostDetachments", "[io][save][roster]")
 {
     useCampaignForce();
-    force.roster.next_serial.front() = 19;
+    force.roster.nextSerial.front() = 19;
     CHECK(savedRoster().at(4132 + 63) == 19);
 }
 
@@ -68,6 +68,6 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateImportedCursorAfterVariableL
     original.header = 7;
     original.bytes = {2, 'I', 'V', 3, 'R', 'e', 'd'};
     original.bytes.resize(73);
-    force.roster.current_slot.front() = 3;
+    force.roster.currentSlot.front() = 3;
     CHECK(savedRoster().at(4137 + 25) == 3);
 }

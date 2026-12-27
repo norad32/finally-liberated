@@ -2,9 +2,9 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/targeting.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -18,38 +18,38 @@ constexpr int allyRadius = 10;
 constexpr int allyBonus = 50;
 constexpr int suppressionRange = 75;
 
-bool hasSupport(const MatchState & session, const Unit & unit)
+bool hasSupport(const Battlefield & battlefield, const Unit & unit)
 {
-    return std::ranges::any_of(session.allUnits(),
+    return std::ranges::any_of(battlefield.allUnits(),
                                [&unit](const Unit & ally)
                                {
                                    return (ally.side == unit.side) && ally.isActive() &&
                                           ((ally.unitType->flags & unit_type_flag::moraleSupport) != 0U) &&
-                                          (ally.position.y >= 0) && (combat::separation(&unit, &ally) <= allyRadius);
+                                          (ally.position.y >= 0) && (combat::separation(unit, ally) <= allyRadius);
                                });
 }
 
 // Two rolls for steadfast units, keeping the better one.
 int rollMorale(Dice dice, const Unit & unit)
 {
-    const int test = combat_rules::lossThreshold + (dice.roll("check_suppression:1") % suppressionRange);
+    const int test = combat::lossThreshold + (dice.roll("check_suppression:1") % suppressionRange);
 
     if ((unit.unitType->flags & unit_type_flag::moraleTrait) == 0U)
     {
         return test;
     }
 
-    return std::max(test, combat_rules::lossThreshold + (dice.roll("check_suppression:2") % suppressionRange));
+    return std::max(test, combat::lossThreshold + (dice.roll("check_suppression:2") % suppressionRange));
 }
 
-void testMorale(const MatchState & session, Dice dice, Unit & unit, int percent, int losses)
+void testMorale(const Battlefield & battlefield, Dice dice, Unit & unit, int percent, int losses)
 {
-    if ((percent > combat_rules::lossThreshold) && hasSupport(session, unit))
+    if ((percent > combat::lossThreshold) && hasSupport(battlefield, unit))
     {
         percent -= allyBonus;
     }
 
-    const int test = percent > combat_rules::lossThreshold ? rollMorale(dice, unit) : combat_rules::lossThreshold;
+    const int test = percent > combat::lossThreshold ? rollMorale(dice, unit) : combat::lossThreshold;
 
     if (test >= percent)
     {
@@ -63,14 +63,14 @@ void testMorale(const MatchState & session, Dice dice, Unit & unit, int percent,
 
 } // namespace
 
-void checkSuppression(MatchState & session, Dice dice, int side, int detachment)
+void checkSuppression(Battlefield & battlefield, Dice dice, int side, int detachment)
 {
-    int16_t * loss = &session.armies.at(side).losses.at(detachment);
-    const int baseline = session.armies.at(side).baseline.at(detachment);
+    int16_t * loss = &battlefield.armies.at(side).losses.at(detachment);
+    const int baseline = battlefield.armies.at(side).baseline.at(detachment);
     const int percent = lossPercent(*loss, baseline);
     bool first = true;
 
-    for (Unit & unit : session.allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
         if ((unit.side != side) || (unit.detachment != detachment) || unit.detached)
         {
@@ -84,10 +84,10 @@ void checkSuppression(MatchState & session, Dice dice, int side, int detachment)
         }
 
         first = false;
-        testMorale(session, dice, unit, percent, *loss);
+        testMorale(battlefield, dice, unit, percent, *loss);
     }
 
     /* Use the saved experience level even for rank-zero recruits. */
-    const int recovery = baseline * (detachmentExperience(&session, side, detachment) + 1) / 10;
+    const int recovery = baseline * (detachmentExperience(battlefield, side, detachment) + 1) / 10;
     *loss = first || (recovery > *loss) ? 0 : static_cast<int16_t>(static_cast<unsigned>(*loss - recovery) & ~1U);
 }

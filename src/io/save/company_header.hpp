@@ -17,8 +17,8 @@ struct CompanyHeader
     unsigned heading;
 };
 
-void writeCompanyHeader(Writer & writer, const Session & match, int side, int company, std::span<const int> detachments);
+void writeCompanyHeader(Writer & writer, const Session & session, int side, int company, std::span<const int> detachments);
 [[nodiscard]] std::optional<CompanyHeader>
-readCompanyHeader(Reader & reader, const Session & match, unsigned company, unsigned compact);
+readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact);
 
 } // namespace save_io

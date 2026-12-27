@@ -54,8 +54,8 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepWeaponUsesSeparateFromSnapFireSh
 
 TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepSignedFormationOffsets", "[io][save][unit]")
 {
-    unit.formation_x = -30;
-    unit.formation_y = -3;
+    unit.formationX = -30;
+    unit.formationY = -3;
     CHECK(savedUnit().substr(16, 4) == "\xe2\xff\xfd\xff"sv);
 }
 

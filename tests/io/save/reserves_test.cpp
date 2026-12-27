@@ -18,7 +18,7 @@ struct ReserveSave : test_support::BattleSave
 
     ReserveSave()
     {
-        session.flags = match_flag::opening;
+        session.flags = session_flag::opening;
         session.difficulty = 75;
         session.armies.front().roster.region = 17;
         session.forces.front().labels.front().front() = {'R', 'e', 'd'};

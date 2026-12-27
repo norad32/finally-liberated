@@ -58,8 +58,8 @@ TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
     timing.drive.front().front() = {.steps = {{{.ms = 8}, {.ms = 12}}}, .count = 2};
     const Unit unit{.timing = &timing};
     Projectile shot{.steps = 2};
-    REQUIRE(advanceDrop(&unit, &shot, 19));
-    CHECK_FALSE(advanceDrop(&unit, &shot, 1));
+    REQUIRE(advanceDrop(unit, shot, 19));
+    CHECK_FALSE(advanceDrop(unit, shot, 1));
 }
 
 TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
@@ -68,6 +68,6 @@ TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[ba
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
     const Unit unit{.timing = &timing, .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
     Projectile shot{.steps = 2};
-    REQUIRE(advanceDrop(&unit, &shot, 21));
-    CHECK_FALSE(advanceDrop(&unit, &shot, 1));
+    REQUIRE(advanceDrop(unit, shot, 21));
+    CHECK_FALSE(advanceDrop(unit, shot, 1));
 }

@@ -76,7 +76,7 @@ void restoreDamagedChannels(Unit & unit)
 
     for (int i = 0; std::cmp_less(i, type.count); i++)
     {
-        if ((unit.marked_slots & binary::bit(i)) == 0U)
+        if ((unit.markedSlots & binary::bit(i)) == 0U)
         {
             continue;
         }
@@ -88,7 +88,7 @@ void restoreDamagedChannels(Unit & unit)
 
             if (((layer & layerMask) != 0U) && (static_cast<int8_t>(layer >> binary::wordBits) == i))
             {
-                unit.damaged_channels |= binary::bit((layer >> binary::highByteShift) & channelMask);
+                unit.damagedChannels |= binary::bit((layer >> binary::highByteShift) & channelMask);
                 break;
             }
         }
@@ -115,7 +115,7 @@ bool readTitanEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
 
         if (configurable)
         {
-            if (!mountWeapon(&catalog, &unit, i, key))
+            if (!mountWeapon(&catalog, unit, i, key))
             {
                 return false;
             }
@@ -140,7 +140,7 @@ bool readTitanEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
     }
 
     restoreDamagedChannels(unit);
-    return !reader.failed && validMounts(&unit);
+    return !reader.failed && validMounts(unit);
 }
 
 } // namespace
@@ -148,11 +148,11 @@ bool readTitanEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
 void writeEquipment(Writer & writer, const Unit & unit)
 {
     put8(&writer, unit.capacity);
-    put8(&writer, unit.shields_down);
+    put8(&writer, unit.shieldsDown);
     put8(&writer, unit.damage);
-    put8(&writer, unit.equipment_reserved);
-    put16(&writer, unit.disabled_slots);
-    put16(&writer, unit.marked_slots);
+    put8(&writer, unit.equipmentReserved);
+    put16(&writer, unit.disabledSlots);
+    put16(&writer, unit.markedSlots);
 
     if ((unit.flags & unit_flag::titan) == 0U)
     {
@@ -180,16 +180,16 @@ bool readEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
     constexpr unsigned driveMask = 0xc000U;
     const UnitType & type = *unit.unitType;
     unit.capacity = byte(&reader);
-    unit.shields_down = byte(&reader);
+    unit.shieldsDown = byte(&reader);
     unit.damage = byte(&reader);
-    unit.equipment_reserved = byte(&reader);
-    unit.disabled_slots = word(&reader);
-    unit.marked_slots = word(&reader);
+    unit.equipmentReserved = byte(&reader);
+    unit.disabledSlots = word(&reader);
+    unit.markedSlots = word(&reader);
 
     const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
 
-    if (!validCapacity(unit.capacity, type) || (unit.shields_down > unit.capacity) ||
-        std::cmp_greater_equal(unit.damage, type.limit) || (((unit.marked_slots | unit.disabled_slots) & ~allowedSlots) != 0U))
+    if (!validCapacity(unit.capacity, type) || (unit.shieldsDown > unit.capacity) ||
+        std::cmp_greater_equal(unit.damage, type.limit) || (((unit.markedSlots | unit.disabledSlots) & ~allowedSlots) != 0U))
     {
         return false;
     }

@@ -90,7 +90,7 @@ void raiseDust(const Session & session, const Structure & structure)
             const int y = bottom + shift - (i < roof ? i : 0);
             const int rise = board::tilePixels * (i < roof ? high : high - 1 - (i - roof));
 
-            if (mapCell(&session.map, x, y) == nullptr)
+            if (mapCell(session.map, x, y) == nullptr)
             {
                 continue;
             }
@@ -105,7 +105,7 @@ void raiseDust(const Session & session, const Structure & structure)
                 .x = point.x,
                 .y = point.y - rise,
                 .height = rise,
-                .action = static_cast<int>(structure.collapse_action),
+                .action = static_cast<int>(structure.collapseAction),
             });
         }
     }
@@ -126,7 +126,7 @@ void show(Game & game, const battle_event::ShieldHeld & event)
 }
 
 // The detached field plays its final sequence at the wreck.
-void show(Game & game, const battle_event::FieldLost & event)
+void show(Game & game, const battle_event::ForceFieldLost & event)
 {
     game.session.battleView->effects.shields.push_back(
         ShieldFlash{.unitIndex = event.unitIndex, .bank = ShieldFlash::dragster});
@@ -177,7 +177,7 @@ void show(Game & game, const battle_event::VehicleSwallowed & event)
     const Position position = game.session.units.at(event.unitIndex).position;
     game.session.battleView->effects.vortexBursts.push_back(VortexBurst{
         .x = position.x * board::tilePixels,
-        .y = screenY(&game.session.map, position),
+        .y = screenY(game.session.map, position),
         .animation = {.cycles = smokeCycles},
     });
 }
@@ -186,7 +186,7 @@ void show(const Game & game, const battle_event::StructureCollapsed & event)
 {
     constexpr int collapsePage = 999;
 
-    if ((event.structure->collapse_set == collapsePage) && (event.structure->collapse_action < game_limits::collapseStages))
+    if ((event.structure->collapseSet == collapsePage) && (event.structure->collapseAction < game_limits::collapseStages))
     {
         raiseDust(game.session, *event.structure);
     }
@@ -433,7 +433,7 @@ void explodeParts(Session & session, CosmeticRandom random, const DoomedVehicle 
     const Fallen & wreck = session.battle->fallen.at(doomed.fallenIndex);
     const Unit & unit = session.units.at(doomed.unitIndex);
     const UnitArt & art = *unit.art;
-    const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(&unit))) + session.viewOf(unit).pose_frame.at(4));
+    const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
 
     for (int i = 1; i < art.channels; i++)
     {
@@ -465,7 +465,7 @@ void battle_effects::listen(Game & game)
                     { std::visit([&game](const auto & occurred) { show(game, occurred); }, event); });
 }
 
-void battle_effects::beforeFields(const Game & game, int elapsed)
+void battle_effects::beforePulses(const Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceShields(view, elapsed);
@@ -474,7 +474,7 @@ void battle_effects::beforeFields(const Game & game, int elapsed)
 
 // A pulse can start effects that already move in the same tick.
 // Those of a shot start with the next one.
-void battle_effects::afterFields(Game & game, int elapsed)
+void battle_effects::afterPulses(Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceDust(view, elapsed);
@@ -491,14 +491,14 @@ void battle_effects::afterShots(Game & game)
 void battle_effects::advance(Game & game, int elapsed)
 {
     const Battle & battle = *game.session.battle;
-    beforeFields(game, elapsed);
+    beforePulses(game, elapsed);
 
-    if ((battle.pulse_count != 0) || (battle.push_count != 0))
+    if ((battle.pulseCount != 0) || (battle.pushCount != 0))
     {
-        advancePulses(&game, elapsed);
+        advancePulses(game, elapsed);
     }
 
-    afterFields(game, elapsed);
-    advanceProjectiles(&game, elapsed);
+    afterPulses(game, elapsed);
+    advanceProjectiles(game, elapsed);
     afterShots(game);
 }

@@ -1,8 +1,8 @@
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -67,10 +67,10 @@ void addPosition(Hash & hash, Position position)
 
 void addUnit(Hash & hash, const Unit & unit)
 {
-    hash.add(unit.id, unit.unitType->key, unit.side, unit.detachment, unit.flags, unit.altitude, unit.flight_floor);
+    hash.add(unit.id, unit.unitType->key, unit.side, unit.detachment, unit.flags, unit.altitude, unit.flightFloor);
     addPosition(hash, unit.position);
     hash.add(unit.movement, unit.uses, unit.snapFireShots, unit.engagements, unit.target);
-    hash.add(unit.disabled_slots, unit.marked_slots, unit.damaged_channels, unit.capacity, unit.shields_down, unit.damage);
+    hash.add(unit.disabledSlots, unit.markedSlots, unit.damagedChannels, unit.capacity, unit.shieldsDown, unit.damage);
     hash.add(keyOf(unit.replacement), unit.quantity, unit.memberDelays, unit.dugIn, unit.digging, unit.detached, unit.unplaced);
 
     for (const Weapon * weapon : unit.mounted)
@@ -80,7 +80,7 @@ void addUnit(Hash & hash, const Unit & unit)
 
     hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementBudget);
     hash.add(unit.undo.valid, unit.arrived, unit.reserved, unit.stripped);
-    hash.add(unit.route.active, unit.route.turning, unit.route.charging, unit.route.resume, unit.route.count);
+    hash.add(unit.route.active, unit.route.rotating, unit.route.charging, unit.route.resume, unit.route.count);
 }
 
 void addArmy(Hash & hash, const Army & army)
@@ -105,13 +105,13 @@ void addMap(Hash & hash, const Map & map)
 
 void addShots(Hash & hash, const Battle & battle)
 {
-    for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shot_count)))
+    for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shotCount)))
     {
         hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, shot.payload);
         addPosition(hash, shot.cell);
     }
 
-    for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulse_count)))
+    for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulseCount)))
     {
         hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.phase);
         addPosition(hash, pulse.center);
@@ -120,33 +120,33 @@ void addShots(Hash & hash, const Battle & battle)
 
 } // namespace
 
-uint64_t stateHash(const MatchState & session, const Random & rng)
+uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
 {
     Hash hash;
     hash.add(rng.counter,
-             session.selected,
-             session.turn,
-             session.round,
-             session.review,
-             session.action_mode,
-             session.objective_owner);
+             battlefield.selected,
+             battlefield.turn,
+             battlefield.round,
+             battlefield.review,
+             battlefield.actionMode,
+             battlefield.objectiveOwner);
 
-    for (const Army & army : std::span{session.armies}.first(static_cast<size_t>(session.army_count)))
+    for (const Army & army : std::span{battlefield.armies}.first(static_cast<size_t>(battlefield.armyCount)))
     {
         addArmy(hash, army);
     }
 
-    for (const Unit & unit : session.allUnits())
+    for (const Unit & unit : battlefield.allUnits())
     {
         addUnit(hash, unit);
     }
 
-    addMap(hash, session.map);
+    addMap(hash, battlefield.map);
 
-    if (session.battle)
+    if (battlefield.battle)
     {
-        hash.add(session.battle->phase.code(), session.battle->bank, session.battle->no_selection);
-        addShots(hash, *session.battle);
+        hash.add(battlefield.battle->phase.code(), battlefield.battle->bank, battlefield.battle->noSelection);
+        addShots(hash, *battlefield.battle);
     }
 
     return hash.value();

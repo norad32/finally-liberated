@@ -234,7 +234,7 @@ void drawStrategicMapControls(Game * game,
     {
         const Button * button = &a->controls.at(i);
         const bool disabled = ((button->command == 100) && !a->back_enabled) ||
-                              ((button->command == 101) && (selected + 1 >= session->force_count));
+                              ((button->command == 101) && (selected + 1 >= session->forceCount));
         const bool focused = (game->screen == Screen::StrategicMap) && (a->focus == button->command);
         const int state = game->pressed == button->command ? 2 : static_cast<int>(focused);
         const int frame = disabled ? 3 : state;
@@ -367,7 +367,7 @@ void drawStrategicMap(Game * game)
     const Region * home = &session->regions.at(force->roster.region);
     std::array<int, map_limits::regionCount> offsets = {};
 
-    for (int j = 0; j < session->force_count; j++)
+    for (int j = 0; j < session->forceCount; j++)
     {
         const int i = a->marker_order.at(j);
         const int region = session->forces.at(i).roster.region;

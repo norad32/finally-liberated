@@ -52,7 +52,7 @@ void play(Game & game, const battle_event::MemberLost & event)
 
 void play(Game & game, const battle_event::UnitCrashed & /*event*/)
 {
-    combat_effects::crashSound(game);
+    crashSound(game);
 }
 
 // The original picks a sample here but never plays it.

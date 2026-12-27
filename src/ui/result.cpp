@@ -85,16 +85,16 @@ void reviewDetachment(Game * game,
                       const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                       int detachment)
 {
-    PlayerRoster * army = &session->armies.at(session->owner).roster;
+    PlayerRoster * army = &session->armies.at(session->viewer).roster;
     int alive = 0;
-    const int count = (session->force_count != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
+    const int count = (session->forceCount != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
     unsigned live = 0;
 
     for (int i = 0; i < session->count; i++)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((unit->side != session->owner) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
+        if ((unit->side != session->viewer) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
@@ -104,7 +104,7 @@ void reviewDetachment(Game * game,
         /* Fill the first unclaimed occurrence of the unit type even on a mixed detachment card. */
         for (int j = 0; j < cards.at(detachment)->count; j++)
         {
-            const unsigned bit = regiment_field::unitBit(j);
+            const unsigned bit = regiment_record::unitBit(j);
 
             if (((live & bit) != 0U) || (cards.at(detachment)->unitTypes.at(j)->key != unit->unitType->key))
             {
@@ -116,15 +116,16 @@ void reviewDetachment(Game * game,
         }
     }
 
-    if (session->force_count != 0)
+    if (session->forceCount != 0)
     {
         army->strength.at(detachment) = alive;
         army->live.at(detachment) = live;
     }
 
     session->view.report.lost.at(detachment) = count - alive;
-    int rank = ((session->flags & match_flag::quickBattle) != 0) ? cards.at(detachment)->experience
-                                                                 : detachmentExperience(session, session->owner, detachment);
+    int rank = ((session->flags & session_flag::quickBattle) != 0)
+                   ? cards.at(detachment)->experience
+                   : detachmentExperience(*session, session->viewer, detachment);
 
     if ((alive <= count / 2) && (rank != 0))
     {
@@ -146,7 +147,7 @@ void reviewDetachment(Game * game,
 void reviewRoster(Game * game)
 {
     Session * session = &game->session;
-    const auto & cards = session->armies.at(session->owner).cards;
+    const auto & cards = session->armies.at(session->viewer).cards;
 
     for (int detachment = 0; (detachment < board::detachmentSlots) && (cards.at(detachment) != nullptr); detachment++)
     {
@@ -156,7 +157,7 @@ void reviewRoster(Game * game)
 
 bool won(const Session * session)
 {
-    return session->armies.at(session->owner).points > 0;
+    return session->armies.at(session->viewer).points > 0;
 }
 
 void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
@@ -243,7 +244,7 @@ bool resultAssets(Game * game)
         return false;
     }
 
-    for (int i = 0; i < session->army_count; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
         text::write(session->view.report.players.at(i),
                     "%.*s%d%s",
@@ -254,7 +255,7 @@ bool resultAssets(Game * game)
     }
 
     // The two factions always oppose each other.
-    const bool imperial = (session->armies.at(session->owner).faction == faction_id::imperial) == won(session);
+    const bool imperial = (session->armies.at(session->viewer).faction == faction_id::imperial) == won(session);
 
     if (!imageLoad(game->root, imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga", &session->view.report.background, true))
     {
@@ -273,10 +274,10 @@ bool resultAssets(Game * game)
 
 void prepareReport(Session * session)
 {
-    if (((session->flags & match_flag::quickBattle) != 0) ||
-        ((((session->flags & match_flag::opening) != 0) || (session->force_count != 0)) && won(session)))
+    if (((session->flags & session_flag::quickBattle) != 0) ||
+        ((((session->flags & session_flag::opening) != 0) || (session->forceCount != 0)) && won(session)))
     {
-        if (((session->flags & match_flag::opening) != 0) && !session->restored)
+        if (((session->flags & session_flag::opening) != 0) && !session->restored)
         {
             session->armies.front().roster.mask = 1;
             memcpy(session->view.report.labels.front().data(), session->company.data(), sizeof session->company);
@@ -291,7 +292,7 @@ void prepareReport(Session * session)
 
         for (int i = 0; i < 4; i++)
         {
-            if ((session->armies.at(session->owner).roster.mask & binary::bit(i)) != 0U)
+            if ((session->armies.at(session->viewer).roster.mask & binary::bit(i)) != 0U)
             {
                 session->view.report.rows.at(session->view.report.count++) = i;
             }
@@ -307,11 +308,11 @@ void prepareReport(Session * session)
 void showReport(Game * game, int viewer)
 {
     Session * session = &game->session;
-    session->owner = viewer;
+    session->viewer = viewer;
     session->view.report.selected = session->view.report.first = session->view.report.count = 0;
     session->victory = won(session);
 
-    if ((session->force_count != 0) && session->victory)
+    if ((session->forceCount != 0) && session->victory)
     {
         session->no_leader = true;
 
@@ -326,7 +327,7 @@ void showReport(Game * game, int viewer)
         }
     }
 
-    if (((session->force_count != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
+    if (((session->forceCount != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
     {
         endSession(game);
         game->hover = -1;
@@ -412,7 +413,7 @@ void companyRow(Game * game, int company, int y, bool selected)
     /* Halve the unconverted 555 white using the display's 565 masks before converting the text
        colour. */
     const int ink = selected ? palette::light : palette::half(palette::white);
-    const PlayerRoster * army = &session->armies.at(session->owner).roster;
+    const PlayerRoster * army = &session->armies.at(session->viewer).roster;
     const auto name = text::field<record_size::titleBytes>(army->leader.at(company));
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
@@ -421,7 +422,7 @@ void companyRow(Game * game, int company, int y, bool selected)
           y + result_layout::lineGap,
           text.data(),
           ink);
-    const int number = (session->restored && !isHotseat(*session)) || (session->force_count != 0)
+    const int number = (session->restored && !isHotseat(*session)) || (session->forceCount != 0)
                            ? static_cast<int>(strtol(session->view.report.labels.at(company).front().data(), nullptr, 10))
                            : company + 1;
     text::write(text, "Company %d    %s", number, session->view.report.labels.at(company).at(1).data());
@@ -431,11 +432,11 @@ void companyRow(Game * game, int company, int y, bool selected)
           text.data(),
           ink);
     y += result_layout::headerHeight;
-    const auto & cards = session->armies.at(session->owner).cards;
+    const auto & cards = session->armies.at(session->viewer).cards;
 
     for (int i = 0; (i < board::detachmentSlots) && (cards.at(i) != nullptr); i++)
     {
-        if (std::cmp_not_equal(session->armies.at(session->owner).company.at(i), company))
+        if (std::cmp_not_equal(session->armies.at(session->viewer).company.at(i), company))
         {
             continue;
         }
@@ -614,7 +615,7 @@ void drawResult(Game * game)
 
     label(game, result_layout::scoreX, result_layout::titleTop, session->view.report.title.data(), palette::bevelCorner);
 
-    for (int i = 0; i < session->army_count; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
         std::array<char, result_layout::scoreBytes> score{};
         const int y = 60 + (i * 15);
@@ -709,7 +710,7 @@ void handleReportPointer(Game * game, Input input, const Rect & rect, bool & dis
 
 bool finishReport(Game * game, Input input, Session * session)
 {
-    if ((input.type != EventType::Quit) && (session->force_count != 0) && won(session))
+    if ((input.type != EventType::Quit) && (session->forceCount != 0) && won(session))
     {
         finishForce(session);
         requestedScenes(game, true);
@@ -726,25 +727,25 @@ bool finishReport(Game * game, Input input, Session * session)
         }
 
         /* Defeating only the mobile guard leaves the fortress in enemy hands. */
-        if ((session->enemy_region == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
+        if ((session->enemyRegion == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
         {
             playMovie(game, session->no_leader ? "video/Scene17.smk" : "video/Scene16.smk");
         }
-        else if ((((session->flags & match_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
+        else if ((((session->flags & session_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
         {
             return true;
         }
     }
 
-    if ((input.type != EventType::Quit) && (session->force_count != 0) && !won(session))
+    if ((input.type != EventType::Quit) && (session->forceCount != 0) && !won(session))
     {
         /* Reserve order and other units' actions survive the return to the map. */
-        session->force_count--;
-        const auto remaining = std::span{session->forces}.first(session->force_count + 1).subspan(session->force_index);
+        session->forceCount--;
+        const auto remaining = std::span{session->forces}.first(session->forceCount + 1).subspan(session->force_index);
         std::ranges::move(remaining.subspan(1), remaining.begin());
         remaining.back() = {};
 
-        if (session->force_count != 0)
+        if (session->forceCount != 0)
         {
             selectForce(session, 0);
 
@@ -787,7 +788,7 @@ void resultInput(Game * game, Input input)
 
         Session * session = &game->session;
 
-        if ((input.type != EventType::Quit) && ((session->flags & match_flag::opening) != 0) && won(session))
+        if ((input.type != EventType::Quit) && ((session->flags & session_flag::opening) != 0) && won(session))
         {
             if ((session->scenes_seen & 1U) == 0U)
             {
@@ -805,9 +806,9 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        const int viewer = nextHuman(*session, session->owner);
+        const int viewer = nextHuman(*session, session->viewer);
 
-        if ((viewer < session->army_count) && (input.type != EventType::Quit))
+        if ((viewer < session->armyCount) && (input.type != EventType::Quit))
         {
             session->view.report.done.art = {};
             session->view.report.background = {};
@@ -817,14 +818,14 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        const bool quick = (game->session.flags & match_flag::quickBattle) != 0;
-        const int armies = session->army_count;
+        const bool quick = (game->session.flags & session_flag::quickBattle) != 0;
+        const int armies = session->armyCount;
         endSession(game);
 
         // The original leaves the first vacant slot selected.
         if (quick)
         {
-            game->session.owner = armies;
+            game->session.viewer = armies;
         }
 
         game->hover = -1;

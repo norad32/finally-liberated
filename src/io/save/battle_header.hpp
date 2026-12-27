@@ -21,8 +21,8 @@ struct BattleHeader
     bool quick;
 };
 
-void writeBattleHeader(Writer & writer, const Session & match);
+void writeBattleHeader(Writer & writer, const Session & session);
 [[nodiscard]] std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared);
-[[nodiscard]] int combatRoundLimit(const Session & match, bool regionalAutosave);
+[[nodiscard]] int combatRoundLimit(const Session & session, bool regionalAutosave);
 
 } // namespace save_io

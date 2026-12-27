@@ -70,10 +70,10 @@ struct ImpactSave : EquipmentSave
     void resolveShot(combat::ImpactResult result) const
     {
         auto & battle = *game->session.battle;
-        battle.shot_count = 1;
+        battle.shotCount = 1;
         battle.shots.front() = {.weapon = &gun, .remaining = 10, .sheet = -1};
         battle.shots.front().land(result);
-        advanceProjectiles(game.get(), 10);
+        advanceProjectiles(*game, 10);
     }
 };
 
@@ -89,7 +89,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetrati
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
 {
     unit.capacity = 4;
-    unit.shields_down = 1;
+    unit.shieldsDown = 1;
     resolveShot(combat::ImpactResult::Intercepted);
     REQUIRE(pollOnce(game.get(), 750));
     CHECK(savedEquipment().substr(1, 2) == "\x02\x02"sv);
@@ -108,21 +108,21 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielde
     type.flags = 0x60U;
     unit.flags = unit_flag::shielded;
     unit.capacity = 4;
-    unit.shields_down = 3;
+    unit.shieldsDown = 3;
     unit.damage = 2;
     CHECK(savedEquipment() == "\x04\x03\x02\0\0\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte", "[io][save][equipment]")
 {
-    unit.equipment_reserved = 41;
+    unit.equipmentReserved = 41;
     CHECK(savedEquipment().at(3) == '\x29');
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSeparate", "[io][save][equipment]")
 {
-    unit.disabled_slots = 0x4001;
-    unit.marked_slots = 0x8002;
+    unit.disabledSlots = 0x4001;
+    unit.markedSlots = 0x8002;
     CHECK(savedEquipment().substr(4, 4) == "\x01\x40\x02\x80"sv);
 }
 

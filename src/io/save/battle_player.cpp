@@ -56,9 +56,9 @@ void writeCompanyDetachments(Writer & writer, const Session & session, int side,
 
 void writePlayer(Writer & writer, const Session & session, int side)
 {
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
-    const bool editable = (quick && isHuman(session, side)) || ((session.force_count != 0) && (side == session.owner));
-    writePlayerHeader(writer, session, side, playerEdge(&session, side));
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool editable = (quick && isHuman(session, side)) || ((session.forceCount != 0) && (side == session.viewer));
+    writePlayerHeader(writer, session, side, armyEdge(session, side));
 
     // Loading compacts the tactical companies, not the original roster.
     for (int i = 0; i < 4; i++)
@@ -113,7 +113,7 @@ bool readCompany(Reader & reader, Game & game, int side, bool ai, unsigned compa
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot, game.shared_turn != 0);
+        const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot, game.sharedTurn != 0);
 
         // Earlier detachments on a regional strip may face a different direction.
         if (!lost || ((j + 1 == count) && std::cmp_not_equal(session.armies.at(side).anchors.at(index).facing, heading)))
@@ -131,7 +131,7 @@ bool readCompany(Reader & reader, Game & game, int side, bool ai, unsigned compa
 bool readCompanies(Reader & reader, Game & game, int side, const PlayerHeader & header, DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse = (header.quick && isHuman(session, side)) || ((session.force_count != 0) && !header.ai);
+    const bool sparse = (header.quick && isHuman(session, side)) || ((session.forceCount != 0) && !header.ai);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)
@@ -185,13 +185,13 @@ bool readPlayer(Reader & reader, Game & game, int side)
 
     DeploymentTotals totals;
 
-    if (header->ai && (session.force_count != 0))
+    if (header->ai && (session.forceCount != 0))
     {
         // Use deployed strength, not the surviving score. In a counterattack
         // the AI buys first, before the human contributes to the cap.
         const auto & baseline = session.armies.front().baseline;
         const int strength = side != 0 ? std::accumulate(baseline.begin(), baseline.end(), 0) : 0;
-        totals.deployed = deploymentCards(&game, &battleRegion(&session)->enemy, strength, totals.indices);
+        totals.deployed = deploymentCards(&game, &battleRegion(session)->enemy, strength, totals.indices);
 
         if (totals.deployed == 0)
         {
@@ -212,9 +212,9 @@ bool readPlayer(Reader & reader, Game & game, int side)
 
 void writePlayers(Writer & writer, const Session & session)
 {
-    put32(&writer, session.army_count);
+    put32(&writer, session.armyCount);
 
-    for (int side = 0; side < session.army_count; side++)
+    for (int side = 0; side < session.armyCount; side++)
     {
         writePlayer(writer, session, side);
     }
@@ -223,7 +223,7 @@ void writePlayers(Writer & writer, const Session & session)
 bool readPlayers(Reader & reader, Game & game)
 {
     Session & session = game.session;
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const unsigned armies = dword(&reader);
 
     if ((armies < 2) || (armies > (quick ? session.armies.size() : 2)))
@@ -231,14 +231,14 @@ bool readPlayers(Reader & reader, Game & game)
         return false;
     }
 
-    session.army_count = static_cast<int>(armies);
+    session.armyCount = static_cast<int>(armies);
 
-    if ((session.turn >= session.army_count) || std::ranges::any_of(std::span{session.armies}.subspan(armies), &Army::human))
+    if ((session.turn >= session.armyCount) || std::ranges::any_of(std::span{session.armies}.subspan(armies), &Army::human))
     {
         return false;
     }
 
-    for (int side = 0; side < session.army_count; side++)
+    for (int side = 0; side < session.armyCount; side++)
     {
         if (!readPlayer(reader, game, side))
         {

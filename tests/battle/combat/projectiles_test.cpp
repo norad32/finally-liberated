@@ -35,7 +35,7 @@ struct Volley
     Projectile & launch(combat::ImpactResult result, int delay)
     {
         auto & battle = *game->session.battle;
-        auto & shot = battle.shots.at(battle.shot_count++);
+        auto & shot = battle.shots.at(battle.shotCount++);
         shot = Projectile{.weapon = &weapon, .remaining = delay, .sheet = -1};
         shot.land(result);
         return shot;
@@ -58,7 +58,7 @@ struct Volley
             draws += site;
             draws += ';';
         };
-        advanceProjectiles(game.get(), elapsed);
+        advanceProjectiles(*game, elapsed);
         game->rng.observe = nullptr;
         return draws;
     }
@@ -119,6 +119,6 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_RequestShieldSoundBeforeShie
     game->observeSample = [](const char * site, int, int, int) { trace += std::string{"play:"} + site + ';'; };
     game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
     launch(intercepted, 10);
-    advanceProjectiles(game.get(), 10);
+    advanceProjectiles(*game, 10);
     CHECK(trace == "roll:shield_sound:1;play:shield_sound:1;roll:next_seeded:1;roll:shield_hit:1;");
 }

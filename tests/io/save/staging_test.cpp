@@ -31,7 +31,7 @@ struct StagedSave : test_support::CampaignSave
     StagedSave()
     {
         session.regions.front().prefix = {.p = prefix.data(), .left = prefix.size()};
-        session.regions.front().retained_count = 1;
+        session.regions.front().retainedCount = 1;
     }
 };
 
@@ -57,14 +57,14 @@ struct QuickBattle : test_support::BattleFiles
         game->catalog.detachmentCards = cards.data();
         game->catalog.detachmentCardCount = cards.size();
         auto & session = game->session;
-        session.flags = match_flag::quickBattle;
+        session.flags = session_flag::quickBattle;
         session.armies.at(1).human = true;
         session.scenario = 0x1100;
         session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
         session.side = faction_id::imperial;
         session.armies.front().faction = faction_id::ork;
         session.armies.at(1).faction = faction_id::imperial;
-        session.enemy_region = 1;
+        session.enemyRegion = 1;
         session.round = 1;
         session.zoom = 8;
         session.battle = std::make_unique<Battle>();
@@ -157,7 +157,7 @@ struct SecondPlayer : QuickBattle
     {
         auto & session = game->session;
         setOnlyHuman(session, 1);
-        session.owner = session.turn = 1;
+        session.viewer = session.turn = 1;
         session.selected = 1;
         session.armies.front().budget = 1000;
         session.armies.front().detachmentFlags.front() = 0x80U;
@@ -178,7 +178,7 @@ TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_ReturnControlToSecondPlayer_If_A
 {
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
-    CHECK(game->session.owner == 1);
+    CHECK(game->session.viewer == 1);
 }
 
 TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExists", "[io][save][staging]")
@@ -201,7 +201,7 @@ struct FourArmies : QuickBattle
     FourArmies()
     {
         auto & session = game->session;
-        session.army_count = 4;
+        session.armyCount = 4;
 
         for (int side = 2; side < 4; side++)
         {
@@ -234,7 +234,7 @@ TEST_CASE_METHOD(FourArmies, "LoadSlot_Should_RetainSave_If_FourArmiesFight", "[
     saveAndExit();
     const auto original = read("2.dat");
     REQUIRE(loadSlot(game.get(), 2));
-    CHECK(game->session.army_count == 4);
+    CHECK(game->session.armyCount == 4);
     CHECK(std::ranges::equal(resave(), original));
 }
 
@@ -295,7 +295,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTim
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     battle_announcements::listen(*game);
-    endPlayerTurn(game.get());
+    endPlayerTurn(*game);
     REQUIRE(saveSlot(game.get(), 0, "Handover"));
     REQUIRE(loadSlot(game.get(), 0));
     pollGame(game.get(), 200);

@@ -48,7 +48,7 @@ void mark(const Game & game, const battle_event::ChargeOrdered & event)
 void mark(const Game & game, const battle_event::MovePlanned & event)
 {
     BattleView & view = *game.session.battleView;
-    view.pre_pan_frame = game.session.unitViews.at(event.unitIndex).pose_frame;
+    view.pre_pan_frame = game.session.unitViews.at(event.unitIndex).poseFrame;
     view.pre_pan_left = game.session.left;
     view.pre_pan_top = game.session.top;
 }
@@ -65,10 +65,10 @@ void mark(Game & game, const battle_event::FirstStepTaken & event)
 
     if (panned && event.leading)
     {
-        session.battle->turn_pending = true;
+        session.battle->rotationPending = true;
     }
 
-    session.viewOf(unit).pose_pending = !panned && ((unit.flags & unit_flag::aircraft) == 0U);
+    session.viewOf(unit).posePending = !panned && ((unit.flags & unit_flag::aircraft) == 0U);
 }
 
 void mark(const Game & game, const battle_event::RangeRefreshed & event)
@@ -91,8 +91,7 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     const Unit & unit = session.units.at(event.unitIndex);
     UnitView & unitView = session.viewOf(unit);
 
-    if ((event.unitIndex == session.selected) && unit.arrived &&
-        (session.battle->marker_time >= marker_state::markerDurationMs))
+    if ((event.unitIndex == session.selected) && unit.arrived && (session.battle->markerTime >= marker_state::markerDurationMs))
     {
         /* The follow marker is attached relative to the leader's
            rounded pixel anchor, not relative to the cell. */
@@ -103,7 +102,7 @@ void mark(Game & game, const battle_event::MoveUndone & event)
         session.battleView->marker_dy += offset.y - (leader.y - (event.from.y * board::tilePixels) - stagger);
     }
 
-    unitView.pose_pending = true;
+    unitView.posePending = true;
 }
 
 // The leader keeps its next frame while the others start over.
@@ -111,11 +110,11 @@ void mark(Game & game, const battle_event::DigInStarted & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     UnitView & unitView = game.session.viewOf(unit);
-    const int next = unitView.pose_frame.at(4) + 1;
-    unitView.pose_frame.fill(0);
-    unitView.pose_delay.fill(0);
-    unitView.pose_frame.at(4) = next % unit.timing->idleCount.at(board::heading(unit.position.facing));
-    unitView.pose_pending = true;
+    const int next = unitView.poseFrame.at(4) + 1;
+    unitView.poseFrame.fill(0);
+    unitView.poseDelay.fill(0);
+    unitView.poseFrame.at(4) = next % unit.timing->idleCount.at(board::heading(unit.position.facing));
+    unitView.posePending = true;
 }
 
 void mark(const Game & game, const battle_event::AltitudeChanged & event)
@@ -132,7 +131,7 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
 
     /* The marker stays at its original center until attachment records the offset from the
        aircraft's new anchor. */
-    if (game.session.battle->marker_time < holdMs)
+    if (game.session.battle->markerTime < holdMs)
     {
         view.marker_dy += event.change - (event.change > 0 ? 1 : -1);
     }
@@ -140,9 +139,9 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
     view.marker_dz += event.change;
 }
 
-void mark(const Game & game, const battle_event::SquadTurned & event)
+void mark(const Game & game, const battle_event::SquadRotated & event)
 {
-    if (game.session.battle->marker_time >= marker_state::markerDurationMs)
+    if (game.session.battle->markerTime >= marker_state::markerDurationMs)
     {
         game.session.battleView->marker_dx += event.dx;
         game.session.battleView->marker_dy += event.dy;
@@ -155,10 +154,10 @@ void mark(const Game & game, const battle_event::StepFinished & event)
     const Unit & unit = game.session.units.at(event.unitIndex);
     const Position next = unit.route.next;
     game.session.battleView->marker_dx = (unit.position.x - next.x) * board::tilePixels;
-    game.session.battleView->marker_dy = groundY(&map, unit.position) - groundY(&map, next);
+    game.session.battleView->marker_dy = groundY(map, unit.position) - groundY(map, next);
 }
 
-void mark(const Game & game, const battle_event::TurnedInPlace & /*event*/)
+void mark(const Game & game, const battle_event::RotatedInPlace & /*event*/)
 {
     game.session.battleView->projected_spans = false;
 }
@@ -167,9 +166,9 @@ void mark(const Game & game, const battle_event::AttackStarted & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
 
-    if (!unit.route.turning)
+    if (!unit.route.rotating)
     {
-        game.session.battleView->panel_direction = board::heading(unitFrame(&unit));
+        game.session.battleView->panel_direction = board::heading(unitFrame(unit));
     }
 }
 
@@ -237,7 +236,7 @@ void mark(Game & game, const battle_event::StrikeEnded & event)
 
     if (!game.session.units.at(event.unitIndex).detached)
     {
-        game.session.battle->marker_time = marker_state::markerDue;
+        game.session.battle->markerTime = marker_state::markerDue;
         showSelection(game, event.unitIndex);
         refreshSelection(&game.session);
     }
@@ -255,11 +254,11 @@ void mark(Game & game, const battle_event::TurnEnding & /*event*/)
 {
     Battle & battle = *game.session.battle;
     const Unit & unit = game.session.units.at(game.session.selected);
-    const bool turning = unit.route.turning && (unit.route.count != 0) && !unit.route.active && unit.undo.valid;
-    battle.local_direction = turning ? game.session.battleView->panel_direction : board::heading(unit.position.facing);
-    battle.local_undo = unit.undo.valid;
+    const bool turning = unit.route.rotating && (unit.route.count != 0) && !unit.route.active && unit.undo.valid;
+    battle.localDirection = turning ? game.session.battleView->panel_direction : board::heading(unit.position.facing);
+    battle.localUndo = unit.undo.valid;
 
-    if (battle.marker_time >= 0)
+    if (battle.markerTime >= 0)
     {
         battle_view::clearSelectionMarker(&game);
     }
@@ -288,7 +287,7 @@ void mark(Game & game, const battle_event::RoundStarted & event)
 
 void showRange(Session & session)
 {
-    if (updateRange(&session))
+    if (updateRange(session))
     {
         BattleView & view = *session.battleView;
         view.terrain_dirty = view.repaint = true;
@@ -297,7 +296,7 @@ void showRange(Session & session)
 
 void refreshSelection(Session * session)
 {
-    redrawMap(*session, updateRange(session));
+    redrawMap(*session, updateRange(*session));
 }
 
 void battle_markers::listen(Game & game)

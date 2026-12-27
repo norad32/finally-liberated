@@ -9,5 +9,5 @@ using test_support::Patrol;
 TEST_CASE_METHOD(Patrol, "CanLand_Should_RejectCrossing_If_DestinationDoesNotAllowEntryFromWest", "[battle][travel_cost]")
 {
     crossing().crossings = 1U << 2U;
-    CHECK_FALSE(canLand(session.get(), &session->units.front(), 4, 0, 2));
+    CHECK_FALSE(canLand(*session, session->units.front(), 4, 0, 2));
 }

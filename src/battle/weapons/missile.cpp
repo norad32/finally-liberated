@@ -20,45 +20,45 @@ constexpr int vortexDelayMs = 80;
 
 } // namespace
 
-void missile::launch(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    auto & session = game.session;
-    auto & battle = *session.battle;
+    auto & battlefield = game.battlefield;
+    auto & battle = *battlefield.battle;
     const bool vortex = shot.missile == Missile::Vortex;
     const auto from = unit.position;
 
     const auto end = shot.cell;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
     const int slot = (vortex || unit.isTitan()) ? 2 : 0;
-    const Pixel offset = volley::mountOffset(unit, slot, angle);
-    const Pixel origin = combat::tilePoint(session.map, from);
+    const Pixel offset = weapon::mountOffset(unit, slot, angle);
+    const Pixel origin = combat::tilePoint(battlefield.map, from);
     shot.height = binary::signExtend(unit.unitType->offsets.at(slot).at(2));
-    shot.endHeight = vortex ? board::elevationStep : shot.height + combat_rules::missileRise;
+    shot.endHeight = vortex ? board::elevationStep : shot.height + combat::missileRise;
     shot.x = origin.x + offset.x;
     shot.y = origin.y + offset.y;
     shot.delay = vortex ? vortexDelayMs : 1;
     const Pixel muzzle{.x = shot.x, .y = shot.y};
-    Pixel aim = combat::tilePoint(session.map, end);
+    Pixel aim = combat::tilePoint(battlefield.map, end);
     aim.x += static_cast<int>(vortex && (from.x == end.x));
     const int span = combat::longestSide(muzzle, aim);
 
     if (shot.clipped)
     {
-        aim = combat::extendRay(session.map, muzzle, aim);
+        aim = combat::extendRay(battlefield.map, muzzle, aim);
     }
 
     const BattlePhase before = battle.phase;
-    flight::fly(*session.battle, &shot, angle, aim.x, aim.y, span);
-    battle.area_focus = end;
+    weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, span);
+    battle.areaFocus = end;
     battle.phase.followToTile();
 
-    if (vortex && (span <= combat_rules::shortSpan))
+    if (vortex && (span <= combat::shortSpan))
     {
         battle.phase.resume(before);
     }
 }
 
-int missile::rollPayload(Dice dice)
+int weapon::rollPayload(Dice dice)
 {
     return 3 + (dice.roll("launch_special:2") % 4);
 }

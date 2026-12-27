@@ -7,9 +7,9 @@
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -27,21 +27,21 @@ constexpr int impactTries = 7;
    separate scatter die. */
 const Unit * strikeBystander(BattleGame & game, Projectile & shot, Tile tile)
 {
-    MatchState & session = game.session;
+    Battlefield & battlefield = game.battlefield;
 
-    for (int i = 0; i < session.count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        Unit * unit = &session.units.at(i);
+        Unit & unit = battlefield.units.at(i);
 
-        if (occupancyAt(unit, tile.column, tile.row, false, session.owner) == 0U)
+        if (occupancyAt(unit, tile.column, tile.row, false, battlefield.viewer) == 0U)
         {
             continue;
         }
 
         shot.target = i;
-        shot.land(combat::impact(game, nullptr, unit, shot.weapon).result);
+        shot.land(combat::impact(game, nullptr, unit, *shot.weapon).result);
         shot.height = redirectHeight;
-        return unit;
+        return &unit;
     }
 
     return nullptr;
@@ -90,12 +90,12 @@ Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction,
 // Returns false if the shot flies off without another target.
 bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
 {
-    const Map & map = game.session.map;
+    const Map & map = game.battlefield.map;
 
     if (shot.area != 0)
     {
         shot.cell = leg.to;
-        shot.redirected = combat::coveredByField(&map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
+        shot.redirected = combat::coveredByForceField(map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
         return true;
     }
 
@@ -128,60 +128,60 @@ void releaseMiss(Battle & battle, Projectile & shot)
     battle.phase.stop();
     battle.reacting = false;
 
-    flight::leaveTrail(battle, shot);
+    weapon::leaveTrail(battle, shot);
     shot.remaining = 0;
 }
 
 } // namespace
 
-void combat::redirectShot(BattleGame & game, Projectile * projectile)
+void combat::redirectShot(BattleGame & game, Projectile & projectile)
 {
-    MatchState & session = game.session;
-    Battle & battle = *session.battle;
-    Projectile & shot = *projectile;
+    Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+    Projectile & shot = projectile;
     const Position origin = shot.cell;
-    const Position muzzle = session.units.at(shot.source).position;
+    const Position muzzle = battlefield.units.at(shot.source).position;
     const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle, origin);
-    const Pixel from = combat::tilePoint(session.map, origin);
+    const Pixel from = combat::tilePoint(battlefield.map, origin);
     shot.x = from.x;
     shot.y = from.y;
     shot.height = shot.frame = 0;
     shot.delay = redirectDelayMs;
     shot.redirected = false;
 
-    Leg leg = traceLeg(game.session.map, Dice{game.rng}, shot, direction, range);
+    Leg leg = traceLeg(game.battlefield.map, Dice{game.rng}, shot, direction, range);
     const bool miss = (range < 0) || !findRedirectTarget(game, shot, leg);
 
     if (shot.redirected)
     {
-        shot.target = combat::fieldSource(&session, leg.to, session.units.at(shot.source).target);
+        shot.target = combat::forceFieldSource(battlefield, leg.to, battlefield.units.at(shot.source).target);
     }
 
-    Pixel to = combat::tilePoint(session.map, leg.to);
+    Pixel to = combat::tilePoint(battlefield.map, leg.to);
     const int span = combat::longestSide(from, to);
 
     if (miss)
     {
-        to = combat::extendRay(session.map, from, to);
+        to = combat::extendRay(battlefield.map, from, to);
         shot.land(combat::ImpactResult::None);
         shot.area = 0;
     }
 
     const BattlePhase before = battle.phase;
-    flight::fly(*session.battle, &shot, direction, to.x, to.y, span);
+    weapon::fly(*battlefield.battle, shot, direction, to.x, to.y, span);
 
     if (miss)
     {
         releaseMiss(battle, shot);
     }
-    else if (span <= combat_rules::shortSpan)
+    else if (span <= combat::shortSpan)
     {
         battle.phase.resume(before);
     }
     else if ((shot.area != 0) && !shot.redirected)
     {
         battle.phase.followToTile();
-        battle.area_focus = leg.to;
+        battle.areaFocus = leg.to;
     }
 }

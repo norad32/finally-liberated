@@ -12,4 +12,4 @@ struct FlightPoint
 };
 
 [[nodiscard]] FlightPoint projectilePosition(const Projectile & projectile, int frame);
-void advanceProjectiles(BattleGame * game, int elapsed);
+void advanceProjectiles(BattleGame & game, int elapsed);

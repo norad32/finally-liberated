@@ -25,7 +25,7 @@ bool canSaveSession(const Session & session, int slot)
 {
     if (session.strategicMap)
     {
-        return (slot != 0) && !session.battle && (session.force_count != 0) &&
+        return (slot != 0) && !session.battle && (session.forceCount != 0) &&
                (session.difficulty == slot_rules::campaignDifficulty);
     }
 
@@ -38,9 +38,9 @@ bool writeSlot(SaveFile & file, Game & game, int slot, const char * title)
     // Region slices cannot exceed their source. Allow for the tutorial roster and all tactical records.
     constexpr size_t fixedBudget = 32768;
     constexpr size_t unitBudget = 152;
-    save_io::Writer writer{session.region_file.size + fixedBudget + (structure_io::recordBytes * session.map.structures) +
+    save_io::Writer writer{session.regionFile.size + fixedBudget + (structure_io::recordBytes * session.map.structures) +
                            (unitBudget * session.count)};
-    save_io::writeSlotHeader(writer, session, title, slot, game.shared_turn);
+    save_io::writeSlotHeader(writer, session, title, slot, game.sharedTurn);
     save_io::writeSessionBody(writer, session);
 
     if (session.battle)

@@ -6,7 +6,7 @@ struct Unit;
 struct Weapon;
 
 // One file for each effect. launch.cpp chooses between them.
-namespace weapon_effects
+namespace weapon
 {
 
 void fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot);
@@ -27,10 +27,10 @@ void landWarp(BattleGame & game, const Projectile & shot);
 void launchVortex(BattleGame & game, const Unit & unit, Projectile & shot);
 
 // The type of the unit's previous target decides whether the beam holds. -1 uses the new target.
-void fireLifta(BattleGame & game, const Unit * left, Unit * t, const Weapon * weapon, int previous);
+void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const Weapon & weapon, int previous);
 // Returns false once the victim has landed.
-[[nodiscard]] bool dropVictim(BattleGame & game, Projectile * projectile, int elapsed);
+[[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
-void fireKustom(BattleGame & game, Unit * left, Unit * target, const Weapon * weapon);
+void fireKustom(BattleGame & game, Unit & attacker, Unit & target, const Weapon & weapon);
 
-} // namespace weapon_effects
+} // namespace weapon

@@ -41,7 +41,7 @@ struct AircraftSave : test_support::BattleSave
         aircraft.route.goal = aircraft.position;
         aircraft.altitude = 256;
         game->session.battle->sortie = &aircraft;
-        game->session.battle->no_selection = false;
+        game->session.battle->noSelection = false;
         game->session.battle->strikeUsed = true;
     }
 
@@ -71,7 +71,7 @@ TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_WriteCruiseAltitude_If_SortieIsA
 TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_SaveReturnPoseIndependentlyOfFacing", "[io][save][aircraft]")
 {
     aircraft.altitude = 256;
-    aircraft.recall_frame = 18;
+    aircraft.recallFrame = 18;
     CHECK(savedAircraft().substr(48, 2) == "\x12\0"sv);
 }
 

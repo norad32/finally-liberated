@@ -42,7 +42,7 @@ namespace
 bool inView(const Session * session, const Unit * unit)
 {
     int x = unit->position.x * board::tilePixels;
-    int y = screenY(&session->map, unit->position) - unit->altitude;
+    int y = screenY(session->map, unit->position) - unit->altitude;
 
     if (((unit->flags & unit_flag::squad) != 0U) && (unit->route.active || unit->arrived))
     {
@@ -75,7 +75,7 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
 {
     Session * session = &game->session;
 
-    if ((unit->flags & binary::bit(session->owner)) == 0U)
+    if ((unit->flags & binary::bit(session->viewer)) == 0U)
     {
         return;
     }
@@ -167,7 +167,7 @@ void confirmEndTurn(Game * game)
     const Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
 
-    if (layoutPrompt(game, (battle->no_selection ? view.spent_question : view.end_question).data()))
+    if (layoutPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data()))
     {
         /* Prompt style 3 registers Right first, but places it on the right. */
         for (int i = 0; i < 2; i++)
@@ -187,12 +187,12 @@ void requestEndTurn(Game * game)
 {
     const Session & session = game->session;
 
-    if ((session.turn != session.owner) || !session.battle->phase.idle())
+    if ((session.turn != session.viewer) || !session.battle->phase.idle())
     {
         return;
     }
 
-    if ((session.action_mode != 1) || !submit(*game, battle_command::EndTurn{}))
+    if ((session.actionMode != 1) || !submit(*game, battle_command::EndTurn{}))
     {
         confirmEndTurn(game);
     }
@@ -206,12 +206,12 @@ bool loadControls(Game * game, File resources)
     return loadDeployment(game, resources);
 }
 
-bool loadArtwork(Game * g)
+bool loadArtwork(Game * game)
 {
-    Session * session = &g->session;
+    Session * session = &game->session;
 
-    if (!imageLoad(g->root, "tga/batt_1.tga", &session->view.announcement, true) ||
-        !imageLoad(g->root, "tga/setup.tga", &session->view.setup, true))
+    if (!imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true) ||
+        !imageLoad(game->root, "tga/setup.tga", &session->view.setup, true))
     {
         return false;
     }
@@ -219,13 +219,13 @@ bool loadArtwork(Game * g)
     // Every human sees dialogs in the style of their own faction.
     for (const Army & army : session->armies)
     {
-        if (army.human && !loadWallpaper(*g, army.faction == faction_id::ork))
+        if (army.human && !loadWallpaper(*game, army.faction == faction_id::ork))
         {
             return false;
         }
     }
 
-    return loadSprites(g);
+    return loadSprites(game);
 }
 
 bool start(Game * game)
@@ -275,7 +275,7 @@ void idleHover(Game * game)
     {
         const Unit * f = &game->session.units.at(i);
 
-        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && view.repaint)
+        if ((((f->transferAction != 0) && !f->transportId) || f->route.independent) && view.repaint)
         {
             drawSprites(game);
             break;
@@ -291,9 +291,9 @@ void idleHover(Game * game)
                 });
 
     /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
-    if (battle->route_preview && battle->phase.idle())
+    if (battle->routePreview && battle->phase.idle())
     {
-        battle->route_preview = view.refresh_hint = false;
+        battle->routePreview = view.refresh_hint = false;
     }
 
     view.combat_hover = false;
@@ -350,7 +350,7 @@ void announcePlayer(Game * game)
     }
 
     game->pressed = 0;
-    game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
+    game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->viewer)) != 0)
                        ? Screen::AiTurn
                        : Screen::HumanTurn;
 }

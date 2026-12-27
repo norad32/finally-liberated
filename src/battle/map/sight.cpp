@@ -1,7 +1,7 @@
 #include "battle/map/sight.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/geometry.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
@@ -77,9 +77,9 @@ void advance(Ray * r)
     r->y = next.y;
 }
 
-int groundHeight(const Cell * cell)
+int groundHeight(const Cell & cell)
 {
-    return binary::masked(cell->flags >> 4U, maxElevation);
+    return binary::masked(cell.flags >> 4U, maxElevation);
 }
 
 /* Interpolate height at the near edge of the cell. Visibility counts a tied crossing once;
@@ -98,7 +98,7 @@ int sightHeight(const Unit & unit)
     return unit.isTitan() ? titanHeight : unit.altitude / board::elevationStep;
 }
 
-bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz)
+bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz)
 {
     /* Canonical direction makes reciprocal shots agree on height ties. */
     if ((x > tx) || ((x == tx) && (y > ty)))
@@ -121,8 +121,8 @@ bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz
         return true;
     }
 
-    z += groundHeight(from);
-    tz += groundHeight(cell);
+    z += groundHeight(*from);
+    tz += groundHeight(*cell);
     Ray r = startRay(x, y, tx, ty);
     int span = 0;
 
@@ -149,7 +149,7 @@ bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz
         const Cell * c = mapCell(map, r.x, r.y);
         const int height = (span != 0) ? heightAt(z, tz, step, span) : z;
 
-        if ((c == nullptr) || (groundHeight(c) + (c->feature >> 4U) > height))
+        if ((c == nullptr) || (groundHeight(*c) + (c->feature >> 4U) > height))
         {
             return false;
         }
@@ -160,13 +160,13 @@ bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to)
 {
     const Position a = from.position;
     const Position b = to.position;
-    return hasLineOfSight(&map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
+    return hasLineOfSight(map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
 }
 
 std::optional<Tile> traceField(const Map & map, Position start, Position end, bool field)
 {
-    const Cell * from = mapCell(&map, start.x, start.y);
-    const Cell * cell = mapCell(&map, end.x, end.y);
+    const Cell * from = mapCell(map, start.x, start.y);
+    const Cell * cell = mapCell(map, end.x, end.y);
 
     if ((from == nullptr) || (cell == nullptr))
     {
@@ -189,10 +189,10 @@ std::optional<Tile> traceField(const Map & map, Position start, Position end, bo
         for (int step = 1;; step++)
         {
             advance(&r);
-            const Cell * c = mapCell(&map, r.x, r.y);
-            const int height = heightAt(groundHeight(from), groundHeight(cell), step, span);
+            const Cell * c = mapCell(map, r.x, r.y);
+            const int height = heightAt(groundHeight(*from), groundHeight(*cell), step, span);
 
-            if ((c == nullptr) || (groundHeight(c) + (c->feature >> 4U) > height))
+            if ((c == nullptr) || (groundHeight(*c) + (c->feature >> 4U) > height))
             {
                 return std::nullopt;
             }
@@ -274,7 +274,7 @@ struct Shadow
 
 } // namespace
 
-bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * linesOfSight)
+bool sightRay(const Map & map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * linesOfSight)
 {
     const Cell * start = mapCell(map, x, y);
 
@@ -283,10 +283,10 @@ bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int ski
         return false;
     }
 
-    tx = std::clamp(tx, 0, map->width - 1);
-    ty = std::clamp(ty, -map_limits::rowBias, map->height - map_limits::rowBias - 1);
+    tx = std::clamp(tx, 0, map.width - 1);
+    ty = std::clamp(ty, -map_limits::rowBias, map.height - map_limits::rowBias - 1);
     Ray r = startRay(x, y, tx, ty);
-    const int origin = groundHeight(start);
+    const int origin = groundHeight(*start);
     int ground = origin;
     Shadow shadow;
 
@@ -298,7 +298,7 @@ bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int ski
         }
         else if (shadow.height <= ground)
         {
-            markLineOfSight(*map, linesOfSight, r, weight);
+            markLineOfSight(map, linesOfSight, r, weight);
         }
 
         if ((r.x == tx) && (r.y == ty))
@@ -319,14 +319,14 @@ bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int ski
             return true;
         }
 
-        ground = groundHeight(cell);
+        ground = groundHeight(*cell);
         shadow.project(ground + (cell->feature >> 4U), origin, distance);
     }
 }
 
-int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * linesOfSight)
+int tileSight(const Map & map, int x, int y, int radius, int minimum, uint8_t * linesOfSight)
 {
-    for (auto & cell : sightPlane(*map, linesOfSight))
+    for (auto & cell : sightPlane(map, linesOfSight))
     {
         cell &= board::inLineOfSight - 1U;
     }
@@ -360,48 +360,48 @@ int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * 
     return 4 * (radius - minimum) * (radius + minimum + 1);
 }
 
-void updateLinesOfSight(MatchState * session, Unit * movingUnit)
+void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
 {
-    if (movingUnit->isDestroyed())
+    if (movingUnit.isDestroyed())
     {
         return;
     }
 
-    const unsigned own = binary::bit(movingUnit->side);
-    movingUnit->flags = (movingUnit->flags & ~unit_flag::lineOfSightMask) | own;
+    const unsigned own = binary::bit(movingUnit.side);
+    movingUnit.flags = (movingUnit.flags & ~unit_flag::lineOfSightMask) | own;
 
-    for (Unit & other : session->allUnits())
+    for (Unit & other : battlefield.allUnits())
     {
-        if ((other.side == movingUnit->side) || !other.isActive())
+        if ((other.side == movingUnit.side) || !other.isActive())
         {
             continue;
         }
 
-        if (!hasLineOfSight(session->map, *movingUnit, other))
+        if (!hasLineOfSight(battlefield.map, movingUnit, other))
         {
             continue;
         }
 
         other.flags |= own;
-        movingUnit->flags |= binary::bit(other.side);
+        movingUnit.flags |= binary::bit(other.side);
     }
 }
 
 /* The overlay tests direct visibility at maximum range, even for indirect weapons with a
    minimum. Both sweeps include the center column. */
-int plotRange(Map * map, const Unit * unit, int * bank)
+int plotRange(Map & map, const Unit & unit, int * bank)
 {
-    const WeaponProfile profile = weaponProfile(*unit, *bank);
+    const WeaponProfile profile = weaponProfile(unit, *bank);
     *bank = profile.bank;
-    const int x = unit->position.x;
-    const int y = unit->position.y;
+    const int x = unit.position.x;
+    const int y = unit.position.y;
     int first = y - profile.maximum;
     int last = y + profile.maximum;
     int queries = 0;
 
-    for (int i = 0; i < map->width * map->height; i++)
+    for (int i = 0; i < map.width * map.height; i++)
     {
-        map->cells.at(i).feature &= ~3U;
+        map.cells.at(i).feature &= ~3U;
     }
 
     for (int dx = 0; first <= last; dx++)
@@ -426,7 +426,7 @@ int plotRange(Map * map, const Unit * unit, int * bank)
 
                 queries++;
 
-                if (hasLineOfSight(map, x, y, sightHeight(*unit), tx, ty, 0))
+                if (hasLineOfSight(map, x, y, sightHeight(unit), tx, ty, 0))
                 {
                     cell->feature |= 1U;
                 }

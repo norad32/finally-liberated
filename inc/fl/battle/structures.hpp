@@ -1,6 +1,6 @@
 #pragma once
 
-struct MatchState;
+struct Battlefield;
 
 // Returns true if a structure has to be drawn differently.
-bool checkStructures(MatchState * s);
+bool checkStructures(Battlefield & battlefield);

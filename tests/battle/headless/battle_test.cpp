@@ -1,8 +1,8 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
@@ -30,16 +30,16 @@ class Arena
     UnitType tank_{};
     DetachmentCard card_{.price = 300, .count = 3, .unitTypes = {&tank_, &tank_, &tank_}};
     std::unique_ptr<UnitTiming> timing_ = std::make_unique<UnitTiming>();
-    std::unique_ptr<MatchState> match_ = std::make_unique<MatchState>();
-    BattleGame game_{.session = *match_};
+    std::unique_ptr<Battlefield> battlefield_ = std::make_unique<Battlefield>();
+    BattleGame game_{.battlefield = *battlefield_};
     std::optional<int> winner_;
 
     void add(int side, Position position)
     {
-        MatchState & session = *match_;
-        Unit & unit = session.units.at(session.count);
+        Battlefield & battlefield = *battlefield_;
+        Unit & unit = battlefield.units.at(battlefield.count);
         unit = Unit{};
-        unit.id = UnitId{static_cast<uint32_t>(++session.count)};
+        unit.id = UnitId{static_cast<uint32_t>(++battlefield.count)};
         unit.unitType = &tank_;
         unit.timing = timing_.get();
         unit.side = side;
@@ -63,18 +63,18 @@ public:
         timing_->idle.fill({.ms = 100});
         timing_->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
 
-        MatchState & session = *match_;
+        Battlefield & battlefield = *battlefield_;
         constexpr size_t cells = size_t{size} * size;
-        session.map.width = session.map.height = size;
-        session.map.cells.allocate(cells);
-        std::ranges::fill(session.map.cells.view(), Cell{.terrain = 1});
-        session.search.routeCosts.allocate(cells);
-        session.search.influence.allocate(cells);
-        session.flags = match_flag::quickBattle;
-        session.owner = nobody;
-        session.round = 1;
-        session.battle = std::make_unique<Battle>();
-        Battle & battle = *session.battle;
+        battlefield.map.width = battlefield.map.height = size;
+        battlefield.map.cells.allocate(cells);
+        std::ranges::fill(battlefield.map.cells.view(), Cell{.terrain = 1});
+        battlefield.search.routeCosts.allocate(cells);
+        battlefield.search.influence.allocate(cells);
+        battlefield.flags = session_flag::quickBattle;
+        battlefield.viewer = nobody;
+        battlefield.round = 1;
+        battlefield.battle = std::make_unique<Battle>();
+        Battle & battle = *battlefield.battle;
         battle.timing.missiles.front().key = gun_.primary;
         battle.timing.missiles.front().flight.fill({.ms = {10}, .count = 1});
         battle.timing.blast = {.ms = {40}, .count = 1};
@@ -84,7 +84,7 @@ public:
 
         for (int side = 0; side < 2; side++)
         {
-            Army & army = session.armies.at(side);
+            Army & army = battlefield.armies.at(side);
             army.faction = side == 0 ? faction_id::imperial : faction_id::ork;
             army.human = false;
             army.points = 1000;
@@ -117,14 +117,14 @@ public:
 
         for (int i = 0; (i < maxSteps) && advanceBattle(game_); i++)
         {
-            if (match_->round != round)
+            if (battlefield_->round != round)
             {
-                round = match_->round;
-                states.push_back(stateHash((*match_), game_.rng));
+                round = battlefield_->round;
+                states.push_back(stateHash((*battlefield_), game_.rng));
             }
         }
 
-        states.push_back(stateHash((*match_), game_.rng));
+        states.push_back(stateHash((*battlefield_), game_.rng));
         return states;
     }
 };

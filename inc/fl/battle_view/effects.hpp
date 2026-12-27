@@ -99,8 +99,8 @@ namespace battle_effects
 {
 
 void listen(Game & game); // Shows an effect for each battle event.
-void beforeFields(const Game & game, int elapsed);
-void afterFields(Game & game, int elapsed);
+void beforePulses(const Game & game, int elapsed);
+void afterPulses(Game & game, int elapsed);
 void afterShots(Game & game);
 void advance(Game & game, int elapsed); // All of these, with the fields and shots in between.
 

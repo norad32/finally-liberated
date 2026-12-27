@@ -157,6 +157,6 @@ void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
             key = rollWeapon(catalog, *mountOptions(type.key, mount), rng, site);
         }
 
-        mountWeapon(&catalog, &unit, slots.at(mount), key);
+        mountWeapon(&catalog, unit, slots.at(mount), key);
     }
 }

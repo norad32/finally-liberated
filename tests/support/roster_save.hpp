@@ -17,7 +17,7 @@ struct RosterSave : BattleSave
 
     void useOpeningBattle()
     {
-        session.flags = match_flag::opening;
+        session.flags = session_flag::opening;
         session.difficulty = 75;
     }
 
@@ -26,7 +26,7 @@ struct RosterSave : BattleSave
         session.flags = 0;
         session.difficulty = 75;
         session.scenes_seen = 3;
-        session.force_count = 1;
+        session.forceCount = 1;
         session.armies.front().companies = 1;
         force.companies = 1;
         force.roster.mask = 1;
@@ -39,7 +39,7 @@ struct RosterSave : BattleSave
         // After the first presence word, or the campaign's empty regions and force count.
         constexpr size_t quickOffset = 2335;
         constexpr size_t campaignOffset = 2383;
-        return data.substr(session.flags == match_flag::quickBattle ? quickOffset : campaignOffset);
+        return data.substr(session.flags == session_flag::quickBattle ? quickOffset : campaignOffset);
     }
 };
 

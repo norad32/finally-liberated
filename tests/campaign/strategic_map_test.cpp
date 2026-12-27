@@ -36,7 +36,7 @@ struct CampaignTurn : test_support::CampaignSave
         session.strategicMap->work.allocate(pixels + 2);
         REQUIRE(session.strategicMap->work);
         session.stage = 2;
-        session.force_count = 2;
+        session.forceCount = 2;
         session.forces.front().companies = 1;
         session.forces.front().roster.mask = 1;
         session.budget = 100;
@@ -46,7 +46,7 @@ struct CampaignTurn : test_support::CampaignSave
         write("txt/home", "Friendly territory");
         session.regions.at(1).income = 30;
         session.regions.at(1).enemy.companies = 1;
-        session.regions.at(1).retained_count = 1;
+        session.regions.at(1).retainedCount = 1;
         game->screen = Screen::StrategicMapTurn;
     }
 
@@ -55,24 +55,24 @@ struct CampaignTurn : test_support::CampaignSave
         handleStrategicMapInput(game.get(), {.type = EventType::Key, .key = key});
         // Start the next offensive with the first regiment's action spent.
         session.strategicMap.reset();
-        session.enemy_region = 1;
+        session.enemyRegion = 1;
         session.forces.front().actions = 0;
         session.battle = std::make_unique<Battle>();
-        session.battle->no_selection = true;
+        session.battle->noSelection = true;
         return autosave();
     }
 };
 
 struct Conquest : test_support::CampaignSave
 {
-    std::array<uint8_t, regiment_field::bytes> resident{};
+    std::array<uint8_t, regiment_record::bytes> resident{};
     Region & region = session.regions.at(1);
 
     Conquest()
     {
-        session.enemy_region = 1;
+        session.enemyRegion = 1;
         region.retained = {.p = resident.data(), .left = resident.size()};
-        region.retained_count = 1;
+        region.retainedCount = 1;
         region.enemy.companies = 1;
     }
 };
@@ -103,7 +103,7 @@ TEST_CASE_METHOD(CampaignTurn, "HandleStrategicMapInput_Should_KeepStage_If_Inco
 
 TEST_CASE_METHOD(Conquest, "SettleRegion_Should_UnlockAwardedImperialCard", "[campaign][conquest]")
 {
-    region.reward_count = 1;
+    region.rewardCount = 1;
     region.rewards.front() = 11017;
     REQUIRE(settleRegion(game.get()));
     CHECK(autosave().at(unlocksOffset + 17) == 1);
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(Conquest, "SettleRegion_Should_PreservePendingScenesWhenAddingC
 
 TEST_CASE_METHOD(Conquest, "SettleRegion_Should_RejectUnknownRewardCard", "[campaign][conquest]")
 {
-    region.reward_count = 1;
+    region.rewardCount = 1;
     region.rewards.front() = 12000;
     CHECK_FALSE(settleRegion(game.get()));
 }

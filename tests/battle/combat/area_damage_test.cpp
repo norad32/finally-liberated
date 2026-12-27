@@ -31,7 +31,7 @@ struct AreaDamage : test_support::Skirmish
     void land(Push push)
     {
         push.weapon = &gun;
-        landPush(game.get(), target, &push);
+        landPush(*game, *target, push);
     }
 
     [[nodiscard]] static bool heard(const std::string & site)
@@ -104,8 +104,8 @@ struct Gutbuster : AreaDamage
     {
         battle->shots.front() = Projectile{.weapon = &shell, .target = -1, .remaining = 1, .cell = cell, .sheet = -1};
         battle->shots.front().area = 10;
-        battle->shot_count = 1;
-        advanceProjectiles(game.get(), 1);
+        battle->shotCount = 1;
+        advanceProjectiles(*game, 1);
     }
 };
 
@@ -136,7 +136,7 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitSomeUnitsTwoTilesAway_
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastIsLarge", "[battle][area-damage]")
 {
     explode(target->position);
-    CHECK(battle->blast_count == 5);
+    CHECK(battle->blastCount == 5);
 }
 
 TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_VehicleIsCrushed", "[battle][area-damage]")

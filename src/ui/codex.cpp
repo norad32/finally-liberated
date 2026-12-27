@@ -287,7 +287,7 @@ void codexSelect(Game * game, int id)
 
     if (id == codex_id::credits)
     {
-        if (game->session.owner == game->session.turn)
+        if (game->session.viewer == game->session.turn)
         {
             playMovie(game, "video/Scene18.smk");
             startTrack(game, game->session.battle ? game->playlist.at(game->track_index) : 1);

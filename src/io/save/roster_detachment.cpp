@@ -25,7 +25,7 @@ void writeRosterDetachment(Writer & writer,
     put8(&writer, campaign ? roster.strength.at(index) : card.count);
 
     // Only the three-byte survivor mask is big-endian. The card key is little-endian.
-    const unsigned live = campaign ? roster.live.at(index) : regiment_field::liveUnits(card.count);
+    const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
     put8(&writer, live >> binary::wordBits);
     put8(&writer, live >> binary::byteBits);
     put8(&writer, live);
@@ -35,10 +35,10 @@ void writeRosterDetachment(Writer & writer,
     put8(&writer, roster.tail.at(index));
 }
 
-bool restoreQuickDetachments(Session & match, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side)
 {
-    Army & target = match.armies.at(side);
-    auto & roster = match.armies.at(side).roster;
+    Army & target = session.armies.at(side);
+    auto & roster = session.armies.at(side).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {

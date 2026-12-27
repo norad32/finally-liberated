@@ -15,6 +15,6 @@ struct CloseCombatScore
     unsigned traits;
 };
 
-[[nodiscard]] CloseCombatScore closeCombatRating(const Unit * unit);
+[[nodiscard]] CloseCombatScore closeCombatRating(const Unit & unit);
 [[nodiscard]] int lossPercent(int losses, int baseline);
-[[nodiscard]] bool weaponReaches(const Weapon * weapon, int distance);
+[[nodiscard]] bool weaponReaches(const Weapon & weapon, int distance);

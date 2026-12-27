@@ -6,14 +6,14 @@ struct Unit;
 
 class EventSink;
 
-namespace flight
+namespace weapon
 {
 
-void fly(Battle & battle, Projectile * projectile, int angle, int tx, int ty, int span);
+void fly(Battle & battle, Projectile & projectile, int angle, int tx, int ty, int span);
 // Shows a missed shot flying on, if there is room.
 void leaveTrail(Battle & battle, const Projectile & shot);
-void stepProjectile(const Battle & battle, const EventSink & events, Projectile * projectile, int elapsed);
+void stepProjectile(const Battle & battle, const EventSink & events, Projectile & projectile, int elapsed);
 
-} // namespace flight
+} // namespace weapon
 
-bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed);
+bool advanceDrop(const Unit & unit, Projectile & projectile, int elapsed);

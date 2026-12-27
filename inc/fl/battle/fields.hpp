@@ -2,16 +2,16 @@
 
 struct BattleGame;
 struct Map;
-struct MatchState;
+struct Battlefield;
 struct Position;
 
-void markPulseNeighbors(Map * map, Position center);
-void advancePulses(BattleGame * g, int elapsed);
-void rebuildFields(MatchState * s);
+void markPulseNeighbors(Map & map, Position center);
+void advancePulses(BattleGame & game, int elapsed);
+void rebuildForceFields(Battlefield & battlefield);
 
-namespace combat_effects
+namespace weapon
 {
 
 void markVortex(Map & map, Position center);
 
-} // namespace combat_effects
+} // namespace weapon

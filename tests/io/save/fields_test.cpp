@@ -58,7 +58,7 @@ struct FieldLoad
     [[nodiscard]] bool load(std::span<const uint8_t> bytes) const
     {
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return combat_effects::loadFields(game.get(), &reader, Phase::FieldsActive);
+        return save_io::loadPulses(game.get(), &reader, Phase::PulsesActive);
     }
 };
 
@@ -67,7 +67,7 @@ struct FieldLoad
 TEST_CASE("SaveFields_Should_EncodeZeroCount_If_NoFieldsAreActive", "[io][save][fields]")
 {
     const auto battle = std::make_unique<Battle>();
-    const auto bytes = combat_effects::saveFields(*battle);
+    const auto bytes = save_io::savePulses(*battle);
 
     CHECK(std::ranges::equal(bytes.contents(), std::array<uint8_t, 4>{}));
 }
@@ -76,10 +76,10 @@ TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][s
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
-    battle->pulse_count = 1;
+    battle->pulseCount = 1;
     battle->pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
 
-    const auto bytes = combat_effects::saveFields(*battle);
+    const auto bytes = save_io::savePulses(*battle);
     REQUIRE(bytes.size == 234);
     constexpr std::array<uint8_t, 10> tail{2, 0, 0, 0, 6, 0, 0, 0, 0x1c, 0x04};
     CHECK(std::ranges::equal(bytes.contents().last(tail.size()), tail));
@@ -89,16 +89,16 @@ TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
-    battle->pulse_count = 1;
+    battle->pulseCount = 1;
     battle->pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
 
-    CHECK(combat_effects::saveFields(*battle).contents().empty());
+    CHECK(save_io::savePulses(*battle).contents().empty());
 }
 
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[io][save][fields]")
 {
     REQUIRE(load(vortexRecord));
-    const auto bytes = combat_effects::saveFields(*game->session.battle);
+    const auto bytes = save_io::savePulses(*game->session.battle);
 
     CHECK(std::ranges::equal(bytes.contents(), vortexRecord));
 }
@@ -110,7 +110,7 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     game->catalog.weapon_count = weapons.size();
     game->session.battle->timing.pulse.front().count = 1;
     const auto original = std::make_unique<Battle>();
-    original->pulse_count = 2;
+    original->pulseCount = 2;
     auto & field = original->pulses.front();
     field.weapon = &weapons.front();
     field.center = {.x = 3, .y = -1};
@@ -127,10 +127,10 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     second.snapshot.terrain.front() = 3;
     second.phase = PulsePhase::Dormant;
 
-    const auto saved = combat_effects::saveFields(*original);
+    const auto saved = save_io::savePulses(*original);
     REQUIRE(saved.size == 456);
     REQUIRE(load(saved.contents()));
-    const auto restored = combat_effects::saveFields(*game->session.battle);
+    const auto restored = save_io::savePulses(*game->session.battle);
     CHECK(std::ranges::equal(restored.contents(), saved.contents()));
 }
 

@@ -9,7 +9,7 @@ enum class Phase : uint8_t
     Idle = 0,
     Moving = 1,
     AwaitingImpact = 2,
-    FieldsActive = 3,
+    PulsesActive = 3,
     FollowingShot = 4,
     FacingEnemy = 5,
     CloseCombat = 6,
@@ -20,7 +20,7 @@ enum class Phase : uint8_t
     Withdrawing = 11,
     Handover = 12,
     Barrage = 13,
-    TurningToFire = 15,
+    RotatingToFire = 15,
 };
 
 // The delay keeps counting down when the phase changes. Only the methods that call enter() set it.
@@ -31,7 +31,7 @@ public:
     [[nodiscard]] bool is(Phase phase) const { return phase_ == phase; }
     [[nodiscard]] bool idle() const { return is(Phase::Idle); }
     [[nodiscard]] int delay() const { return delay_; }
-    [[nodiscard]] bool turningWith(int bank) const { return is(Phase::TurningToFire) && (bank_ == bank); }
+    [[nodiscard]] bool rotatingWith(int bank) const { return is(Phase::RotatingToFire) && (bank_ == bank); }
 
     void rest() { phase_ = Phase::Idle; }
     void move() { phase_ = Phase::Moving; }
@@ -42,19 +42,19 @@ public:
     void withdraw() { phase_ = Phase::Withdrawing; }
     void handOver() { phase_ = Phase::Handover; }
 
-    void turnToFire(int bank)
+    void rotateToFire(int bank)
     {
-        phase_ = Phase::TurningToFire;
+        phase_ = Phase::RotatingToFire;
         bank_ = bank;
     }
 
-    void activateFields(bool withdrawAfterwards)
+    void activatePulses(bool withdrawAfterwards)
     {
-        phase_ = Phase::FieldsActive;
-        withdrawAfterFields_ = withdrawAfterwards;
+        phase_ = Phase::PulsesActive;
+        withdrawAfterPulses_ = withdrawAfterwards;
     }
 
-    void finishFields() { phase_ = withdrawAfterFields_ ? Phase::Withdrawing : Phase::Handover; }
+    void finishPulses() { phase_ = withdrawAfterPulses_ ? Phase::Withdrawing : Phase::Handover; }
 
     void followShot(int ms) { enter(Phase::FollowingShot, ms); }
     void followToTile(int ms) { enter(Phase::FollowingShotToTile, ms); }
@@ -83,7 +83,7 @@ public:
     [[nodiscard]] int code() const
     {
         const unsigned number = std::to_underlying(phase_);
-        return static_cast<int>(is(Phase::TurningToFire) ? number << (4U * static_cast<unsigned>(bank_)) : number);
+        return static_cast<int>(is(Phase::RotatingToFire) ? number << (4U * static_cast<unsigned>(bank_)) : number);
     }
 
 private:
@@ -96,5 +96,5 @@ private:
     Phase phase_{};
     int bank_{};
     int delay_{};
-    bool withdrawAfterFields_{};
+    bool withdrawAfterPulses_{};
 };

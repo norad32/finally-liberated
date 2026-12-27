@@ -566,9 +566,9 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
 
     for (int slot = profile.first; slot < profile.end; slot++)
     {
-        if ((unit->disabled_slots & (1U << static_cast<unsigned>(slot))) == 0)
+        if ((unit->disabledSlots & (1U << static_cast<unsigned>(slot))) == 0)
         {
-            weaponSound(game, unitWeapon(unit, slot), true);
+            weaponSound(game, unitWeapon(*unit, slot), true);
             break;
         }
     }
@@ -582,7 +582,7 @@ void motionSound(Game * game, const Unit * unit)
     const size_t soundGroup = unit->unitType->voice;
     int level = game->options.voices;
 
-    if ((level == 0) || (unitView.motion_level != 0) || (soundGroup == 0) || (soundGroup >= motion.size()))
+    if ((level == 0) || (unitView.motionLevel != 0) || (soundGroup == 0) || (soundGroup >= motion.size()))
     {
         return;
     }
@@ -603,8 +603,8 @@ void motionSound(Game * game, const Unit * unit)
         level = std::min(level, initialLevel);
     }
 
-    unitView.motion_level = level;
-    unitView.motion_token = requestSample(*game, "motion_sound:2", key, level);
+    unitView.motionLevel = level;
+    unitView.motionToken = requestSample(*game, "motion_sound:2", key, level);
 }
 
 void raiseMotionSound(Game * game, const Unit * unit)
@@ -612,14 +612,14 @@ void raiseMotionSound(Game * game, const Unit * unit)
     UnitView & unitView = game->session.viewOf(*unit);
     constexpr int levelStep = 8;
 
-    if ((unitView.motion_level == 0) || (unitView.motion_level >= game->options.voices))
+    if ((unitView.motionLevel == 0) || (unitView.motionLevel >= game->options.voices))
     {
         return;
     }
 
-    unitView.motion_level = std::min(unitView.motion_level + levelStep, game->options.voices);
+    unitView.motionLevel = std::min(unitView.motionLevel + levelStep, game->options.voices);
 
-    audio::setSampleLevel(*game, unitView.motion_token, unitView.motion_level);
+    audio::setSampleLevel(*game, unitView.motionToken, unitView.motionLevel);
 }
 
 void audio::setSampleLevel(Game & game, unsigned token, int level)
@@ -641,7 +641,7 @@ void audio::setSampleLevel(Game & game, unsigned token, int level)
 void stopMotionSound(Game * game, const Unit * unit)
 {
     UnitView & unitView = game->session.viewOf(*unit);
-    if (unitView.motion_level == 0)
+    if (unitView.motionLevel == 0)
     {
         return;
     }
@@ -654,9 +654,9 @@ void stopMotionSound(Game * game, const Unit * unit)
         requestSample(*game, "fade_figure:1", motion.at(soundGroup).loop + 1, game->options.voices);
     }
 
-    audio::stopSample(*game, unitView.motion_token);
-    unitView.motion_level = 0;
-    unitView.motion_token = 0;
+    audio::stopSample(*game, unitView.motionToken);
+    unitView.motionLevel = 0;
+    unitView.motionToken = 0;
 }
 
 void audio::stopSample(Game & game, unsigned token)
@@ -752,7 +752,7 @@ void lossSound(Game * game, const Unit * unit)
     requestSample(*game, "loss_sound:3", key, game->options.effects);
 }
 
-void combat_effects::crashSound(Game & game)
+void crashSound(Game & game)
 {
     constexpr int explosion = 3029;
 

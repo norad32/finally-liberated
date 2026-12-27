@@ -14,7 +14,7 @@ struct UsedSession
     UsedSession()
     {
         std::ranges::fill(session->regiment, 'x');
-        session->region_count = 1;
+        session->regionCount = 1;
         session->regions.front().income = 1;
         session->regions.back().income = 1;
         session->round = 1;
@@ -35,7 +35,7 @@ TEST_CASE_METHOD(UsedSession, "SessionReset_Should_KeepRegionsAndRegiment_If_Ret
     session->reset(true);
     CHECK(startsOver());
     CHECK(std::ranges::count(session->regiment, 'x') == std::ssize(session->regiment));
-    CHECK(session->region_count == 1);
+    CHECK(session->regionCount == 1);
     CHECK(session->regions.front().income == 1);
     CHECK(session->regions.back().income == 1);
 }
@@ -45,6 +45,6 @@ TEST_CASE_METHOD(UsedSession, "SessionReset_Should_ClearRegionsAndRegiment_If_No
     session->reset(false);
     CHECK(startsOver());
     CHECK(session->regiment.front() == '\0');
-    CHECK(session->region_count == 0);
+    CHECK(session->regionCount == 0);
     CHECK(session->regions.back().income == 0);
 }

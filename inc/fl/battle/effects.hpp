@@ -67,9 +67,9 @@ struct Projectile
     int steps;
     int height;
     int collision;
-    int landing_facing;
-    bool missed_beam;
-    bool first_beam;
+    int landingFacing;
+    bool missedBeam;
+    bool firstBeam;
     bool lift;
     bool dropping;
     bool redirected;
@@ -80,11 +80,11 @@ struct Projectile
     int endHeight;
     int travelStep;
     FieldSnapshot snapshot;
-    int beam_delay;
-    int beam_frame;
-    std::array<int, game_limits::squadMembers> drop_steps;
-    std::array<int, game_limits::squadMembers> drop_delay;
-    std::array<int, game_limits::squadMembers> drop_frame;
+    int beamDelay;
+    int beamFrame;
+    std::array<int, game_limits::squadMembers> dropSteps;
+    std::array<int, game_limits::squadMembers> dropDelay;
+    std::array<int, game_limits::squadMembers> dropFrame;
 
     void land(combat::ImpactResult impact)
     {
@@ -109,9 +109,9 @@ struct Fallen
     int x;
     int y;
     Position cell;
-    bool in_squad;
+    bool inSquad;
     bool closeCombatBurst;
-    int falling_ms;
+    int fallingMs;
     int crashingUnit; // One-based until touchdown; zero for persisted wrecks.
     int crashFrame;
     int crashSteps;

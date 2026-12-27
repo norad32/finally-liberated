@@ -28,43 +28,43 @@ struct Hillside
 
 TEST_CASE_METHOD(Hillside, "ScreenY_Should_LiftSlope_If_TerrainKindIsZero", "[battle][geometry]")
 {
-    CHECK(screenY(&map, even) == 72);
+    CHECK(screenY(map, even) == 72);
 }
 
 TEST_CASE_METHOD(Hillside, "GroundY_Should_IgnoreSlope_If_TerrainKindIsZero", "[battle][geometry]")
 {
-    CHECK(groundY(&map, even) == 80);
+    CHECK(groundY(map, even) == 80);
 }
 
 TEST_CASE_METHOD(Hillside, "GroundY_Should_LiftSlope_If_SelectedTerrainKindIsNonzero", "[battle][geometry]")
 {
     map.sets.at(3).kind = 1;
-    CHECK(groundY(&map, even) == 72);
+    CHECK(groundY(map, even) == 72);
 }
 
 TEST_CASE_METHOD(Hillside, "ScreenY_Should_OmitHalfTileOffset_If_ColumnIsOdd", "[battle][geometry]")
 {
-    CHECK(screenY(&map, odd) == 56);
+    CHECK(screenY(map, odd) == 56);
 }
 
 TEST_CASE_METHOD(Hillside, "GroundY_Should_KeepElevationWithoutLift_If_TileIsZero", "[battle][geometry]")
 {
     map.sets.at(3).kind = 1;
     map.cells.at(19).flags = 0x0023;
-    CHECK(groundY(&map, odd) == 64);
+    CHECK(groundY(map, odd) == 64);
 }
 
 TEST_CASE_METHOD(Hillside, "ScreenY_Should_LiftLastSlopeTile", "[battle][geometry]")
 {
     map.cells.at(31).flags = 0x0723;
-    CHECK(screenY(&map, even) == 72);
+    CHECK(screenY(map, even) == 72);
 }
 
 TEST_CASE_METHOD(Hillside, "GroundY_Should_IgnoreSlopeCorrection_If_TileIsFirstFlatTile", "[battle][geometry]")
 {
     map.sets.at(3).kind = 1;
     map.cells.at(31).flags = 0x07a3;
-    CHECK(groundY(&map, even) == 80);
+    CHECK(groundY(map, even) == 80);
 }
 
 TEST_CASE("Tile_Should_NotPassForPixel", "[battle][geometry]")

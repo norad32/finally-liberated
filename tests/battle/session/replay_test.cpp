@@ -30,7 +30,7 @@ struct Match : test_support::Skirmish
         std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
         session->search.routeCosts.allocate(cells);
         session->search.influence.allocate(cells);
-        session->flags = match_flag::quickBattle;
+        session->flags = session_flag::quickBattle;
         session->armies.front().human = true;
         session->armies.at(1).human = false;
         session->armies.front().cards.front() = &own;

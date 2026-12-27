@@ -11,11 +11,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/turn.hpp"
@@ -30,7 +30,7 @@
 #include <tuple>
 #include <utility>
 
-namespace ai_rules
+namespace
 {
 
 constexpr int distancePenalty = 10;
@@ -51,27 +51,21 @@ constexpr int initialScore = 9999;
 constexpr int approachWeight = 25;
 constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::spent;
 
-} // namespace ai_rules
-
 namespace
 {
 
-namespace ai_order
-{
-
-constexpr int hold = 0;
-constexpr int closeCombatOrder = hold + 1;
-constexpr int reposition = closeCombatOrder + 1;
-constexpr int wait = reposition + 1;
-constexpr int fireOrder = wait + 1;
+constexpr int holdOrder = 0;
+constexpr int closeCombatOrder = holdOrder + 1;
+constexpr int repositionOrder = closeCombatOrder + 1;
+constexpr int waitOrder = repositionOrder + 1;
+constexpr int fireOrder = waitOrder + 1;
 constexpr int noScore = -1000000;
-constexpr unsigned held = unit_flag::cargo; // The unit gets no more orders this turn.
 
-} // namespace ai_order
+} // namespace
 
 struct Choices
 {
-    int move{ai_order::noScore};
+    int move{noScore};
     int approach{-1};
     int shot{};
     int target{-1};
@@ -92,9 +86,9 @@ void pauseSearch(BattleGame & game)
     }
 }
 
-bool enemy(const MatchState * session, const Unit * unit, const Unit * other)
+bool enemy(const Battlefield & battlefield, const Unit & unit, const Unit & other)
 {
-    return other->isActive() && hostile(*session, other->side, unit->side);
+    return other.isActive() && hostile(battlefield, other.side, unit.side);
 }
 
 bool canFight(const Unit & unit)
@@ -102,12 +96,12 @@ bool canFight(const Unit & unit)
     return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.dugIn ? 1 : 0).front().count != 0);
 }
 
-void closeRating(MatchState * session, Unit * attacker, int i, Choices * c)
+void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
 {
-    const Unit * target = &session->units.at(i);
+    const Unit & target = battlefield.units.at(i);
 
-    if ((staggeredDistance(attacker->position, target->position) > attacker->unitType->speed) || !canFight(*attacker) ||
-        !canFight(*target))
+    if ((staggeredDistance(attacker.position, target.position) > attacker.unitType->speed) || !canFight(attacker) ||
+        !canFight(target))
     {
         return;
     }
@@ -119,88 +113,87 @@ void closeRating(MatchState * session, Unit * attacker, int i, Choices * c)
         return;
     }
 
-    const int cost = routeCost(session, attacker, target->position.x, target->position.y, true);
+    const int cost = routeCost(battlefield, attacker, target.position.x, target.position.y, true);
 
-    if ((cost != 0) && (cost <= attacker->movement + 1))
+    if ((cost != 0) && (cost <= attacker.movement + 1))
     {
         c->close = value;
         c->contact = i;
     }
 }
 
-void rateFirstTarget(Choices * c, Unit * attacker, MatchState * session, bool first, int i, int d, int points)
+void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bool first, int i, int d, int points)
 {
     if (first)
     {
-        if ((attacker->flags & unit_flag::strikeCraft) == 0U)
+        if ((attacker.flags & unit_flag::strikeCraft) == 0U)
         {
-            closeRating(session, attacker, i, c);
+            closeRating(battlefield, attacker, i, c);
         }
 
-        if (((points != 0) || ((attacker->flags & unit_flag::strikeCraft) == 0U)) &&
-            (points - (ai_rules::distancePenalty * d) > c->move))
+        if (((points != 0) || ((attacker.flags & unit_flag::strikeCraft) == 0U)) && (points - (distancePenalty * d) > c->move))
         {
-            c->move = points - (ai_rules::distancePenalty * d);
+            c->move = points - (distancePenalty * d);
             c->approach = i;
         }
     }
 }
 
-void recordLaterTarget(const MatchState & session, bool first, int target, Choices & c)
+void recordLaterTarget(const Battlefield & battlefield, bool first, int target, Choices & c)
 {
     if (!first)
     {
-        c.laterTarget = target < 0 ? 0 : std::to_underlying(session.units.at(target).id) + 1;
+        c.laterTarget = target < 0 ? 0 : std::to_underlying(battlefield.units.at(target).id) + 1;
     }
 }
 
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
-void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon * weapon, int slot, Choices * c)
+void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const Weapon & weapon, int slot, Choices * c)
 {
-    const bool first = c->move == ai_order::noScore;
-    const bool indirect = !weapon->needsLineOfSight();
+    const bool first = c->move == noScore;
+    const bool indirect = !weapon.needsLineOfSight();
     int best = -1;
     int value = static_cast<int>(!first);
-    int range = weapon->range;
+    int range = weapon.range;
     int fallback = -1;
     int spotted = 0;
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        const Unit * t = &session->units.at(i);
+        const Unit & target = battlefield.units.at(i);
 
-        if (!enemy(session, attacker, t))
+        if (!enemy(battlefield, attacker, target))
         {
             continue;
         }
 
-        const int d = staggeredDistance(attacker->position, t->position);
+        const int d = staggeredDistance(attacker.position, target.position);
 
         if (!first && !weaponReaches(weapon, d))
         {
             continue;
         }
 
-        const int points = targetValue(*session, dice, attacker, t, slot);
+        const int points = targetValue(battlefield, dice, attacker, target, slot);
         /* The initial search rates every enemy. Subsequent searches update the scratch target only
            for enemies in range. */
         c->scanned = i;
 
-        rateFirstTarget(c, attacker, session, first, i, d, points);
+        rateFirstTarget(c, attacker, battlefield, first, i, d, points);
 
         if ((points == 0) || !weaponReaches(weapon, d))
         {
             continue;
         }
 
-        if (((points > value) || ((points == value) && (d < range))) && hasLineOfSight(session->map, *attacker, *t))
+        if (((points > value) || ((points == value) && (d < range))) && hasLineOfSight(battlefield.map, attacker, target))
         {
             best = i;
             range = d;
             value = points;
         }
-        else if (indirect && ((t->flags & binary::bit(attacker->side)) != 0U) && (points > spotted))
+        else if (indirect && ((target.flags & binary::bit(attacker.side)) != 0U) && (points > spotted))
         {
             fallback = i;
             spotted = points;
@@ -214,7 +207,7 @@ void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon
 
         if (!first)
         {
-            range = staggeredDistance(attacker->position, session->units.at(best).position);
+            range = staggeredDistance(attacker.position, battlefield.units.at(best).position);
         }
     }
 
@@ -224,17 +217,17 @@ void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon
         c->shot = value;
     }
 
-    recordLaterTarget(*session, first, best, *c);
+    recordLaterTarget(battlefield, first, best, *c);
     c->score = value;
     c->range = best < 0 ? UINT8_MAX : range;
 }
 
-void rateWeapon(MatchState & session, Dice dice, Unit * unit, Choices & c, int bank)
+void rateWeapon(Battlefield & battlefield, Dice dice, Unit & unit, Choices & c, int bank)
 {
-    if (weapon_bank::value(unit->uses, bank) != 0)
+    if (weapon_bank::value(unit.uses, bank) != 0)
     {
         c.scanned = -1;
-        const WeaponProfile profile = weaponProfile(*unit, bank);
+        const WeaponProfile profile = weaponProfile(unit, bank);
 
         for (int j = profile.first; j < profile.end; j++)
         {
@@ -250,9 +243,9 @@ void rateWeapon(MatchState & session, Dice dice, Unit * unit, Choices & c, int b
                 break;
             }
 
-            if ((c.move == ai_order::noScore) || !weaponReaches(weapon, c.range))
+            if ((c.move == noScore) || !weaponReaches(*weapon, c.range))
             {
-                selectTarget(&session, dice, unit, weapon, j, &c);
+                selectTarget(battlefield, dice, unit, *weapon, j, &c);
 
                 if (c.scanned < 0)
                 {
@@ -265,11 +258,11 @@ void rateWeapon(MatchState & session, Dice dice, Unit * unit, Choices & c, int b
     }
 }
 
-Assessment chooseAction(MatchState & session, Unit & unit, Choices & c, int fireAction)
+Assessment chooseAction(Battlefield & battlefield, Unit & unit, Choices & c, int fireAction)
 {
     Assessment result = {.target = c.scanned, .weaponsRated = true, .laterTarget = c.laterTarget};
 
-    if (c.move == ai_order::noScore)
+    if (c.move == noScore)
     {
         if (unit.movement == 0)
         {
@@ -277,16 +270,16 @@ Assessment chooseAction(MatchState & session, Unit & unit, Choices & c, int fire
             return result;
         }
 
-        for (int i = 0; i < session.count; i++)
+        for (int i = 0; i < battlefield.count; i++)
         {
-            if (enemy(&session, &unit, &session.units.at(i)))
+            if (enemy(battlefield, unit, battlefield.units.at(i)))
             {
-                closeRating(&session, &unit, i, &c);
+                closeRating(battlefield, unit, i, &c);
             }
         }
 
-        result.rating.action = c.close > 0 ? ai_order::closeCombatOrder : ai_order::reposition;
-        result.total = result.rating.score = c.close > 0 ? c.close : ai_rules::defaultScore;
+        result.rating.action = c.close > 0 ? closeCombatOrder : repositionOrder;
+        result.total = result.rating.score = c.close > 0 ? c.close : defaultScore;
         result.target = c.close > 0 ? c.contact : -1;
         return result;
     }
@@ -303,19 +296,19 @@ Assessment chooseAction(MatchState & session, Unit & unit, Choices & c, int fire
 
     if (c.move < 0)
     {
-        c.move = ai_rules::defaultScore;
+        c.move = defaultScore;
     }
 
     if (c.move > c.total)
     {
         c.total = c.move;
-        result.rating = {.action = ai_order::reposition, .score = c.move};
+        result.rating = {.action = repositionOrder, .score = c.move};
         result.target = c.approach;
     }
 
     if (c.close > c.total)
     {
-        result.rating = {.action = ai_order::closeCombatOrder, .score = c.close};
+        result.rating = {.action = closeCombatOrder, .score = c.close};
         result.target = c.contact;
     }
 
@@ -325,9 +318,9 @@ Assessment chooseAction(MatchState & session, Unit & unit, Choices & c, int fire
 
 } // namespace
 
-Assessment assessUnit(MatchState & session, Dice dice, Unit & unit)
+Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
 {
-    if (((unit.flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
+    if (((unit.flags & (unit_flag::noOrders | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
     {
         return {};
     }
@@ -336,15 +329,15 @@ Assessment assessUnit(MatchState & session, Dice dice, Unit & unit)
        until the plane enters play. */
     if (unit.isDestroyed() && (unit.position.y == -2))
     {
-        return {.total = ai_rules::maximumRating};
+        return {.total = maximumRating};
     }
 
     Choices c;
-    int action = ai_order::fireOrder;
+    int action = fireOrder;
 
     for (int bank = 0; bank < 4; bank++)
     {
-        rateWeapon(session, dice, &unit, c, bank);
+        rateWeapon(battlefield, dice, unit, c, bank);
 
         if (c.target < 0)
         {
@@ -352,7 +345,7 @@ Assessment assessUnit(MatchState & session, Dice dice, Unit & unit)
         }
     }
 
-    return chooseAction(session, unit, c, action);
+    return chooseAction(battlefield, unit, c, action);
 }
 
 namespace
@@ -360,28 +353,28 @@ namespace
 
 int rateUnit(BattleGame & game, Unit & unit)
 {
-    MatchState & session = game.session;
-    const Assessment result = assessUnit(session, Dice{game.rng}, unit);
-    session.ratingOf(unit) = result.rating;
+    Battlefield & battlefield = game.battlefield;
+    const Assessment result = assessUnit(battlefield, Dice{game.rng}, unit);
+    battlefield.ratingOf(unit) = result.rating;
     unit.target = result.target;
 
     if (result.holds)
     {
-        unit.flags |= ai_order::held;
+        unit.flags |= unit_flag::noOrders;
     }
 
     if (result.weaponsRated)
     {
-        session.battle->bank = 0;
+        battlefield.battle->bank = 0;
     }
 
-    session.battle->laterTarget = result.laterTarget.value_or(session.battle->laterTarget);
+    battlefield.battle->laterTarget = result.laterTarget.value_or(battlefield.battle->laterTarget);
     return result.total;
 }
 
 void widenApproach(const Position & edge, Position & position, int & attempts)
 {
-    if (attempts > ai_rules::retryLimit)
+    if (attempts > retryLimit)
     {
         if (edge.x == board::wildcard)
         {
@@ -403,27 +396,27 @@ namespace air_support
 
 /* Entry is randomized along the deployment edge, but the initial flight bearing always
    follows player zero's faction. */
-Unit * launchAircraft(BattleGame * game)
+Unit * launchAircraft(BattleGame & game)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    for (Unit & unit : session->allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.side != session->turn) || unit.detached || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
-            !unit.isDestroyed() || ((unit.flags & ai_order::held) != 0U) || (unit.uses == 0) ||
-            ((session->armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
+        if ((unit.side != battlefield.turn) || unit.detached || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
+            !unit.isDestroyed() || ((unit.flags & unit_flag::noOrders) != 0U) || (unit.uses == 0) ||
+            ((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
         {
             continue;
         }
 
-        const Position edge = playerEdge(session, unit.side);
-        Position position = boundaryCell(session, edge);
+        const Position edge = armyEdge(battlefield, unit.side);
+        Position position = boundaryCell(battlefield, edge);
         int attempts = 0;
 
-        for (int trial = 0; trial < ai_rules::positionTrials * ai_rules::edgeTrials; trial++)
+        for (int trial = 0; trial < positionTrials * edgeTrials; trial++)
         {
             const char * site = edge.x == board::wildcard ? "launch_aircraft:1" : "launch_aircraft:2";
-            const int axis = 10 + (Dice{game->rng}.roll(site) % 50);
+            const int axis = 10 + (Dice{game.rng}.roll(site) % 50);
 
             if (edge.x == board::wildcard)
             {
@@ -434,16 +427,16 @@ Unit * launchAircraft(BattleGame * game)
                 position.y = axis;
             }
 
-            if (placementCost(session, &unit, position.x, position.y, true) < placement_rules::blockedCost)
+            if (placementCost(battlefield, unit, position.x, position.y, true) < placement_rules::blockedCost)
             {
-                position.facing = board::standing(hostile(*session, unit.side, 0) ? board::west : 2);
+                position.facing = board::standing(hostile(battlefield, unit.side, 0) ? board::west : 2);
                 unit.flags &= ~unit_flag::destroyed;
                 unit.position = position;
                 unit.route = Route{.goal = position};
-                unit.recall_frame = 0;
-                session->viewOf(unit).returning = {};
+                unit.recallFrame = 0;
+                battlefield.viewOf(unit).returning = {};
                 unit.altitude = board::cruiseAltitude;
-                updateLinesOfSight(session, &unit);
+                updateLinesOfSight(battlefield, unit);
                 return &unit;
             }
 
@@ -459,9 +452,9 @@ Unit * launchAircraft(BattleGame * game)
 }
 
 /* The return pose and the logical facing are independent. */
-void recall(MatchState * session)
+void recall(Battlefield & battlefield)
 {
-    Unit * unit = session->battle->sortie;
+    Unit * unit = battlefield.battle->sortie;
 
     if (unit == nullptr)
     {
@@ -470,15 +463,15 @@ void recall(MatchState * session)
 
     if (!unit->detached)
     {
-        unit->flags |= ai_order::held | unit_flag::destroyed;
-        unit->recall_frame = board::standing(hostile(*session, unit->side, 0) ? 2 : board::west);
+        unit->flags |= unit_flag::noOrders | unit_flag::destroyed;
+        unit->recallFrame = board::standing(hostile(battlefield, unit->side, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;
-        const int edge = board::heading(unit->recall_frame) == board::west ? 0 : eastEdge;
+        const int edge = board::heading(unit->recallFrame) == board::west ? 0 : eastEdge;
         const int distance = abs(x - edge);
-        session->viewOf(*unit).returning = {
+        battlefield.viewOf(*unit).returning = {
             .x = x,
-            .ground = groundY(&session->map, unit->position),
+            .ground = groundY(battlefield.map, unit->position),
             .distance = distance,
             .remaining = distance,
             .delay = 1,
@@ -488,23 +481,23 @@ void recall(MatchState * session)
         unit->route = Route{.goal = unit->position};
     }
 
-    session->battle->sortie = nullptr;
+    battlefield.battle->sortie = nullptr;
 }
 
 bool endStrike(BattleGame & game)
 {
-    MatchState & session = game.session;
-    Battle & battle = *session.battle;
+    Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
 
     if (battle.priorSelection < 0)
     {
         return false;
     }
 
-    recall(&session);
-    session.selected = std::exchange(battle.priorSelection, -1);
-    const Unit & unit = session.units.at(session.selected);
-    battle.no_selection = unit.detached;
+    recall(battlefield);
+    battlefield.selected = std::exchange(battle.priorSelection, -1);
+    const Unit & unit = battlefield.units.at(battlefield.selected);
+    battle.noSelection = unit.detached;
 
     if (!unit.detached)
     {
@@ -512,7 +505,7 @@ bool endStrike(BattleGame & game)
         aimSelected(game);
     }
 
-    game.events(battle_event::StrikeEnded{.unitIndex = session.selected});
+    game.events(battle_event::StrikeEnded{.unitIndex = battlefield.selected});
     return true;
 }
 
@@ -528,7 +521,7 @@ void give(BattleGame & game, const Command & command)
 
 void hold(BattleGame & game, const Unit & unit)
 {
-    give(game, battle_command::Hold{.unitIndex = game.session.unitIndex(&unit)});
+    give(game, battle_command::Hold{.unitIndex = game.battlefield.unitIndex(unit)});
 }
 
 void recall(BattleGame & game)
@@ -538,30 +531,31 @@ void recall(BattleGame & game)
 
 bool move(BattleGame & game, const Unit & unit, Position goal)
 {
-    return submit(game, battle_command::Move{.unitIndex = game.session.unitIndex(&unit), .goal = goal}).has_value();
+    return submit(game, battle_command::Move{.unitIndex = game.battlefield.unitIndex(unit), .goal = goal}).has_value();
 }
 
-void objectiveGoal(MatchState * session, Unit * unit)
+void objectiveGoal(Battlefield & battlefield, Unit & unit)
 {
-    const Region * region = battleRegion(session);
-    int best = ai_rules::initialDistance;
+    const Region * region = battleRegion(battlefield);
+    int best = initialDistance;
     bool contested = false;
 
-    for (int i = static_cast<int>(region->objective_count) - 1; i >= 0; i--)
+    for (int i = static_cast<int>(region->objectiveCount) - 1; i >= 0; i--)
     {
         const Position goal = {
             .x = static_cast<int32_t>(region->objectives.at(i).front()),
             .y = static_cast<int32_t>(region->objectives.at(i).at(1)),
             .facing = 0,
         };
-        const bool friendly = session->objective_owner.at(i) == session->armies.at(unit->side).faction - faction_id::imperial;
+        const bool friendly =
+            battlefield.objectiveOwner.at(i) == battlefield.armies.at(unit.side).faction - faction_id::imperial;
 
-        if ((contested || friendly) && (staggeredDistance(unit->position, goal) >= best))
+        if ((contested || friendly) && (staggeredDistance(unit.position, goal) >= best))
         {
             continue;
         }
 
-        const int cost = routeCost(session, unit, goal.x, goal.y, false);
+        const int cost = routeCost(battlefield, unit, goal.x, goal.y, false);
 
         if ((cost == 0) || ((contested || friendly) && (cost - 1 >= best)))
         {
@@ -570,107 +564,108 @@ void objectiveGoal(MatchState * session, Unit * unit)
 
         best = cost - 1;
         contested |= !friendly;
-        unit->route.goal = goal;
+        unit.route.goal = goal;
     }
 }
 
 /* The pruning thresholds precede the progress bonus. Adjacent allies consume one of the
    same three slots as the spacing bonus. */
-int scoreTile(MatchState * session, const Unit * unit, Position position, int radius, int minimum, int threshold)
+int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, int radius, int minimum, int threshold)
 {
-    const Map * map = &session->map;
-    const int idx = cellIndex(*map, position.x, position.y);
-    int score = -ai_rules::defaultScore *
-                abs(binary::masked(session->search.influence.at(idx), ai_rules::influenceMask) - session->search.pressure);
+    const Map & map = battlefield.map;
+    const int idx = cellIndex(map, position.x, position.y);
+    int score =
+        -defaultScore * abs(binary::masked(battlefield.search.influence.at(idx), influenceMask) - battlefield.search.pressure);
     /* The incumbent score selects the search mode. Two friendly objectives can drive pressure
        to -100, so a movement scan can hit the deployment sentinel on the next candidate. */
     const bool deployment = threshold == -1000;
 
     if (deployment)
     {
-        const Position edge = playerEdge(session, unit->side);
+        const Position edge = armyEdge(battlefield, unit.side);
         const int inward = 21 - abs((edge.x == 35 ? position.y : position.x) - 35);
         score = inward > 0 ? inward * placement_rules::inwardWeight : 0;
     }
 
-    score += terrainScore(map->cells.at(idx));
+    score += terrainScore(map.cells.at(idx));
 
-    if (score + ai_rules::terrainMargin < threshold)
+    if (score + terrainMargin < threshold)
     {
-        return -ai_rules::rejectedScore;
+        return -rejectedScore;
     }
 
-    score += spacingScore(*session, *unit, position, ai_rules::outOfAction) +
-             objectiveScore(*session, unit->side, position, OwnObjectives::CountLess);
+    score += spacingScore(battlefield, unit, position, outOfAction) +
+             objectiveScore(battlefield, unit.side, position, OwnObjectives::CountLess);
 
-    if (deployment && (score < ai_rules::deploymentThreshold))
+    if (deployment && (score < deploymentThreshold))
     {
         return score;
     }
 
-    if (score + ai_rules::visibilityMargin < threshold)
+    if (score + visibilityMargin < threshold)
     {
-        return -ai_rules::rejectedScore;
+        return -rejectedScore;
     }
 
-    const int area = tileSight(map, position.x, position.y, radius, minimum, session->search.influence.data());
+    const int area = tileSight(map, position.x, position.y, radius, minimum, battlefield.search.influence.data());
 
     if (area != 0)
     {
         int visible = 0;
 
-        for (int i = 0; i < map->width * map->height; i++)
+        for (int i = 0; i < map.width * map.height; i++)
         {
-            visible += session->search.influence.at(i) >> ai_rules::visibilityShift;
+            visible += battlefield.search.influence.at(i) >> visibilityShift;
         }
 
-        score += (board::percent * visible / area) + threatInLineOfSight(session, unit->side, session->search.influence.data());
+        score += (board::percent * visible / area) +
+                 threatInLineOfSight(battlefield, unit.side, battlefield.search.influence.data());
     }
 
     return score;
 }
 
-void rankMove(BattleGame * game, Unit * unit)
+void rankMove(BattleGame & game, Unit & unit)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    if (unit->target >= 0)
+    if (unit.target >= 0)
     {
-        targetSight(&session->map, unit, session->units.at(unit->target).position, session->search.influence.data());
-        seekCover(session, unit);
+        targetSight(battlefield.map, unit, battlefield.units.at(unit.target).position, battlefield.search.influence.data());
+        seekCover(battlefield, unit);
     }
     else
     {
-        objectiveGoal(session, unit);
+        objectiveGoal(battlefield, unit);
     }
 
     int radius{};
     int minimum{};
     weaponBounds(unit, &radius, &minimum);
-    Position best = unit->position;
-    const Position goal = unit->route.goal;
+    Position best = unit.position;
+    const Position goal = unit.route.goal;
     const int remaining = staggeredDistance(best, goal);
-    int high = scoreTile(session, unit, best, radius, minimum, -ai_rules::initialScore);
-    findRoute(session, unit, best.x, best.y, true, false);
+    int high = scoreTile(battlefield, unit, best, radius, minimum, -initialScore);
+    findRoute(battlefield, unit, best.x, best.y, true, false);
 
-    for (int y = -map_limits::rowBias; y < session->map.height - map_limits::rowBias; y++)
+    for (int y = -map_limits::rowBias; y < battlefield.map.height - map_limits::rowBias; y++)
     {
-        for (int x = 0; x < session->map.width; x++)
+        for (int x = 0; x < battlefield.map.width; x++)
         {
             const Position position = {.x = x, .y = y, .facing = 0};
-            const int cost = session->search.routeCosts.at(cellIndex(session->map, position.x, position.y));
+            const int cost = battlefield.search.routeCosts.at(cellIndex(battlefield.map, position.x, position.y));
 
-            if ((cost <= 1) || (cost > unit->movement + 1))
+            if ((cost <= 1) || (cost > unit.movement + 1))
             {
                 continue;
             }
 
-            pauseSearch(*game);
-            int score = scoreTile(session, unit, position, radius, minimum, high);
+            pauseSearch(game);
+            int score = scoreTile(battlefield, unit, position, radius, minimum, high);
 
             if (remaining != 0)
             {
-                score += (remaining - staggeredDistance(position, goal)) * ai_rules::approachWeight;
+                score += (remaining - staggeredDistance(position, goal)) * approachWeight;
             }
 
             if (score > high)
@@ -686,33 +681,33 @@ void rankMove(BattleGame * game, Unit * unit)
         return;
     }
 
-    if (!sameTile(best, unit->position))
+    if (!sameTile(best, unit.position))
     {
-        std::ignore = move(*game, *unit, best);
+        std::ignore = move(game, unit, best);
     }
-    else if (!submit(*game, battle_command::DigIn{.unitIndex = session->unitIndex(unit)}))
+    else if (!submit(game, battle_command::DigIn{.unitIndex = battlefield.unitIndex(unit)}))
     {
-        hold(*game, *unit);
+        hold(game, unit);
     }
 }
 
-void rateDetachment(BattleGame * game, MatchState * session, int detachment, Unit *& best, int & total)
+void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment, Unit *& best, int & total)
 {
-    for (Unit & left : session->allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
-        if ((left.side != session->turn) || (left.detachment != detachment) || left.detached)
+        if ((unit.side != battlefield.turn) || (unit.detachment != detachment) || unit.detached)
         {
             continue;
         }
 
-        pauseSearch(*game);
-        findRoute(session, &left, left.position.x, left.position.y, true, true);
+        pauseSearch(game);
+        findRoute(battlefield, unit, unit.position.x, unit.position.y, true, true);
 
         /* Restoring projected detachment mates to their live anchors drops the previous step's
            reservation bit. */
-        for (Unit & mate : session->allUnits())
+        for (Unit & mate : battlefield.allUnits())
         {
-            if ((&mate == &left) || !sameDetachment(left, mate))
+            if ((&mate == &unit) || !sameDetachment(unit, mate))
             {
                 continue;
             }
@@ -724,98 +719,98 @@ void rateDetachment(BattleGame * game, MatchState * session, int detachment, Uni
             }
         }
 
-        total += rateUnit(*game, left);
+        total += rateUnit(game, unit);
 
-        if (session->ratingOf(left).score > ((best != nullptr) ? session->ratingOf(*best).score : 0))
+        if (battlefield.ratingOf(unit).score > ((best != nullptr) ? battlefield.ratingOf(*best).score : 0))
         {
-            best = &left;
+            best = &unit;
         }
     }
 }
 
-void executeOrder(BattleGame * game, MatchState * session, Battle * battle, Unit * best)
+void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle, Unit & best)
 {
-    if ((battle->sortie != nullptr) && (battle->sortie->uses == 0))
+    if ((battle.sortie != nullptr) && (battle.sortie->uses == 0))
     {
-        recall(*game);
+        recall(game);
         return;
     }
 
-    best->route.count = 0;
+    best.route.count = 0;
 
-    if ((battle->lastUnitIndex == session->selected) && (best->uses == battle->last_uses) &&
-        (best->movement == battle->last_movement))
+    if ((battle.lastUnitIndex == battlefield.selected) && (best.uses == battle.lastUses) &&
+        (best.movement == battle.lastMovement))
     {
-        hold(*game, *best);
-        recall(*game);
+        hold(game, best);
+        recall(game);
         return;
     }
 
-    battle->lastUnitIndex = session->selected;
-    battle->last_uses = best->uses;
-    battle->last_movement = best->movement;
+    battle.lastUnitIndex = battlefield.selected;
+    battle.lastUses = best.uses;
+    battle.lastMovement = best.movement;
 
-    if (best == battle->sortie)
+    if (&best == battle.sortie)
     {
-        rateUnit(*game, *best);
+        rateUnit(game, best);
     }
     else
     {
-        recall(*game);
+        recall(game);
     }
 
-    const int action = session->ratingOf(*best).action;
+    const int action = battlefield.ratingOf(best).action;
 
-    if ((action == ai_order::reposition) && (best == battle->sortie))
+    if ((action == repositionOrder) && (&best == battle.sortie))
     {
-        if (best->target < 0)
+        if (best.target < 0)
         {
-            recall(*game);
+            recall(game);
             return;
         }
 
-        targetSight(&session->map, best, session->units.at(best->target).position, session->search.influence.data());
-        seekCover(session, best);
-        const Position goal = best->route.goal;
+        targetSight(battlefield.map, best, battlefield.units.at(best.target).position, battlefield.search.influence.data());
+        seekCover(battlefield, best);
+        const Position goal = best.route.goal;
 
-        if (sameTile(goal, best->position) || !move(*game, *best, goal))
+        if (sameTile(goal, best.position) || !move(game, best, goal))
         {
-            recall(*game);
+            recall(game);
         }
     }
-    else if (action == ai_order::reposition)
+    else if (action == repositionOrder)
     {
         rankMove(game, best);
     }
-    else if ((action == ai_order::closeCombatOrder) && (best->target >= 0))
+    else if ((action == closeCombatOrder) && (best.target >= 0))
     {
-        give(*game, battle_command::Charge{.unitIndex = session->unitIndex(best), .target = best->target});
+        give(game, battle_command::Charge{.unitIndex = battlefield.unitIndex(best), .target = best.target});
     }
-    else if ((action >= ai_order::fireOrder) && (action < ai_order::fireOrder + 4) && (best->target >= 0))
+    else if ((action >= fireOrder) && (action < fireOrder + 4) && (best.target >= 0))
     {
         const battle_command::Fire fire = {
-            .unitIndex = session->unitIndex(best),
-            .bank = action - ai_order::fireOrder,
-            .target = best->target,
+            .unitIndex = battlefield.unitIndex(best),
+            .bank = action - fireOrder,
+            .target = best.target,
         };
 
-        if (!submit(*game, fire))
+        if (!submit(game, fire))
         {
-            hold(*game, *best);
+            hold(game, best);
         }
     }
     else
     {
-        hold(*game, *best);
+        hold(game, best);
     }
 }
 
 // Sequential turns choose the cheapest unlocked detachment, shared turns
 // the most expensive. A tie keeps the first detachment in list order.
-int chooseDetachment(const MatchState & session, bool shared)
+int chooseDetachment(const Battlefield & battlefield, bool shared)
 {
-    const auto & cards = session.armies.at(session.turn).cards;
-    const auto & flags = session.armies.at(session.turn).detachmentFlags;
+    const auto & cards = battlefield.armies.at(battlefield.turn).cards;
+    const auto & flags = battlefield.armies.at(battlefield.turn).detachmentFlags;
     int detachment = -1;
     int price = shared ? 0 : INT_MAX;
 
@@ -823,7 +818,7 @@ int chooseDetachment(const MatchState & session, bool shared)
     {
         const auto * card = cards.at(i);
 
-        if ((card == nullptr) || ((flags.at(i) & ai_rules::skipDetachment) != 0U) ||
+        if ((card == nullptr) || ((flags.at(i) & skipDetachment) != 0U) ||
             (shared ? card->price <= price : card->price >= price))
         {
             continue;
@@ -838,50 +833,51 @@ int chooseDetachment(const MatchState & session, bool shared)
 
 } // namespace
 
-void aiOrder(BattleGame * game)
+void aiOrder(BattleGame & game)
 {
-    MatchState * session = &game->session;
-    Battle * battle = session->battle.get();
-    session->moveInFormation = false;
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
+    battlefield.moveInFormation = false;
 
     /* Check for opposition before every order. A reaction shot can exhaust the AI's
        points during its own turn. */
-    if ((session->review != 0) || !isContested(*session))
+    if ((battlefield.review != 0) || !isContested(battlefield))
     {
-        give(*game, battle_command::EndTurn{});
+        give(game, battle_command::EndTurn{});
         return;
     }
 
     /* Finishing an order restores the default pointer. An early unopposed return leaves the
        outgoing map pointer intact. */
-    game->events(battle_event::AiDecides{});
+    game.events(battle_event::AiDecides{});
 
     if ((battle->sortie != nullptr) && battle->sortie->detached)
     {
         battle->sortie = nullptr;
     }
 
-    enemySight(session, session->turn, session->search.influence.data());
-    session->search.pressure = fieldPressure(session, session->turn, session->search.influence.data());
-    const bool shared = game->shared_turn != 0;
-    const bool committed = shared && (session->action_mode == 1);
-    const int detachment = committed ? session->units.at(session->selected).detachment : chooseDetachment(*session, shared);
+    enemySight(battlefield, battlefield.turn, battlefield.search.influence.data());
+    battlefield.search.pressure = threatPressure(battlefield, battlefield.turn, battlefield.search.influence.data());
+    const bool shared = game.sharedTurn != 0;
+    const bool committed = shared && (battlefield.actionMode == 1);
+    const int detachment =
+        committed ? battlefield.units.at(battlefield.selected).detachment : chooseDetachment(battlefield, shared);
 
     if (detachment < 0)
     {
-        recall(*game);
-        give(*game, battle_command::EndTurn{});
+        recall(game);
+        give(game, battle_command::EndTurn{});
         return;
     }
 
     Unit * best = nullptr;
     int total = 0;
 
-    rateDetachment(game, session, detachment, best, total);
+    rateDetachment(game, battlefield, detachment, best, total);
 
     if ((total <= 0) && !committed)
     {
-        give(*game, battle_command::FinishDetachment{.detachment = detachment});
+        give(game, battle_command::FinishDetachment{.detachment = detachment});
         return;
     }
 
@@ -889,20 +885,20 @@ void aiOrder(BattleGame * game)
     {
         if (battle->sortie == nullptr)
         {
-            give(*game, battle_command::CallAircraft{});
+            give(game, battle_command::CallAircraft{});
         }
 
         best = battle->sortie;
 
         if (best == nullptr)
         {
-            give(*game, battle_command::EndTurn{});
+            give(game, battle_command::EndTurn{});
             return;
         }
     }
 
-    session->selected = session->unitIndex(best);
-    battle->no_selection = false;
+    battlefield.selected = battlefield.unitIndex(*best);
+    battle->noSelection = false;
 
-    executeOrder(game, session, battle, best);
+    executeOrder(game, battlefield, *battle, *best);
 }

@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace briefing_rules
+namespace
 {
 
 constexpr int captionBytes = 80;
@@ -20,7 +20,7 @@ constexpr int tutorialLeader = 0x414;
 constexpr int enemyLeader = 0x420;
 constexpr int enemyRegiment = 0x41f;
 
-} // namespace briefing_rules
+} // namespace
 
 bool loadSessionResources(Game * g)
 {
@@ -32,29 +32,27 @@ bool loadSessionResources(Game * g)
         return false;
     }
 
-    std::array<char, briefing_rules::captionBytes> text{};
+    std::array<char, captionBytes> text{};
     bool ok = battle_view::loadControls(g, res.asFile());
 
     if (ok && !session->restored)
     {
         const Reader names = resource(res.asFile(), "PreGenStr");
-        const bool opening = (session->flags & match_flag::opening) != 0;
-        ok = ((session->force_count != 0) ||
-              (message(names,
-                       opening ? briefing_rules::openingRegiment : briefing_rules::tutorialRegiment,
-                       session->regiment.data(),
-                       sizeof session->regiment) &&
+        const bool opening = (session->flags & session_flag::opening) != 0;
+        ok = ((session->forceCount != 0) ||
+              (message(
+                   names, opening ? openingRegiment : tutorialRegiment, session->regiment.data(), sizeof session->regiment) &&
                message(names,
-                       opening ? briefing_rules::openingLeader : briefing_rules::tutorialLeader,
+                       opening ? openingLeader : tutorialLeader,
                        session->company.at(1).data(),
                        sizeof session->company.at(1)))) &&
              message(names,
-                     briefing_rules::enemyLeader,
-                     session->armies.at(session->owner).commander.data(),
+                     enemyLeader,
+                     session->armies.at(session->viewer).commander.data(),
                      sizeof session->armies.front().commander) &&
              message(names,
-                     briefing_rules::enemyRegiment,
-                     session->armies.at(nextArmy(*session, session->owner)).commander.data(),
+                     enemyRegiment,
+                     session->armies.at(nextArmy(*session, session->viewer)).commander.data(),
                      sizeof session->armies.at(1).commander) &&
              message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
@@ -62,7 +60,7 @@ bool loadSessionResources(Game * g)
 
         if (ok)
         {
-            const auto commander = session->armies.at(session->owner).commander;
+            const auto commander = session->armies.at(session->viewer).commander;
             ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) >=
                  0;
         }
@@ -86,22 +84,23 @@ void endSession(Game * game)
     const int difficulty = s->difficulty;
     const int budget = s->budget;
     const int side = s->side;
-    const int flags = static_cast<int>(s->flags & ~match_flag::deployment);
+    const int flags = static_cast<int>(s->flags & ~session_flag::deployment);
     const int width = s->map.width;
     const int height = s->map.height;
     const int round = s->round;
     const int stage = s->stage;
-    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::defense) != 0);
-    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::quickBattle) != 0);
-    const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->owner : 0;
+    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defense) != 0);
+    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
+    const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->viewer : 0;
     const int phase = leaveDefense || leaveQuick ? s->turn : 0;
     const bool retain =
-        (game->screen == Screen::Leave) && (binary::masked(flags, match_flag::quickBattle) != 0) && !s->restored;
+        (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0) && !s->restored;
     bool needsHover =
-        s->battle && (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
-                      (s->restored && (binary::masked(flags, match_flag::quickBattle) == 0) && (s->battle->fallen_count != 0)));
+        s->battle &&
+        (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
+         (s->restored && (binary::masked(flags, session_flag::quickBattle) == 0) && (s->battle->fallenCount != 0)));
 
-    if (!s->battle && (binary::masked(flags, match_flag::opening) != 0))
+    if (!s->battle && (binary::masked(flags, session_flag::opening) != 0))
     {
         needsHover = true;
     }
@@ -118,7 +117,7 @@ void endSession(Game * game)
     s->flags = flags;
     s->round = round;
     s->stage = stage;
-    s->owner = viewer;
+    s->viewer = viewer;
     s->turn = phase;
     s->last_pending = lastPending;
     s->map.width = width;
@@ -126,7 +125,7 @@ void endSession(Game * game)
     game->screen = Screen::Menu;
     game->hover = needsHover ? -1 : -2;
 
-    if (binary::masked(flags, match_flag::quickBattle) != 0)
+    if (binary::masked(flags, session_flag::quickBattle) != 0)
     {
         constexpr int visibleRows = 7;
 

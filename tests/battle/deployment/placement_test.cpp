@@ -1,7 +1,7 @@
 #include "battle/deployment/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/match.hpp"
+#include "fl/battle/battlefield.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
@@ -11,19 +11,19 @@ namespace
 // One objective, held by the Imperials.
 struct Objective
 {
-    std::unique_ptr<MatchState> match = std::make_unique<MatchState>();
+    std::unique_ptr<Battlefield> battlefield = std::make_unique<Battlefield>();
 
     Objective()
     {
-        match->flags = match_flag::quickBattle;
-        match->skirmish.objective_count = 1;
-        match->skirmish.objectives.front() = {20, 20};
-        match->objective_owner.front() = 0;
+        battlefield->flags = session_flag::quickBattle;
+        battlefield->skirmish.objectiveCount = 1;
+        battlefield->skirmish.objectives.front() = {20, 20};
+        battlefield->objectiveOwner.front() = 0;
     }
 
     [[nodiscard]] int score(int side, int distance, OwnObjectives own) const
     {
-        return objectiveScore(*match, side, {.x = 20, .y = 20 + distance}, own) / placement_rules::positionWeight;
+        return objectiveScore(*battlefield, side, {.x = 20, .y = 20 + distance}, own) / placement_rules::positionWeight;
     }
 };
 

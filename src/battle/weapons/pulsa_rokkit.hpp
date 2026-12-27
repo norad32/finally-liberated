@@ -6,7 +6,7 @@ struct Pulse;
 struct Push;
 struct Unit;
 
-void launchPulsa(BattleGame * g, Unit * unit, Projectile * p);
-void startPulse(BattleGame * g, const Projectile * shot);
-void pulseDamage(BattleGame * g, const Pulse * pulse);
-void landPush(BattleGame * game, Unit * unit, const Push * push);
+void launchPulsa(BattleGame & game, Unit & unit, Projectile & projectile);
+void startPulse(BattleGame & game, const Projectile & shot);
+void pulseDamage(BattleGame & game, const Pulse & pulse);
+void landPush(BattleGame & game, Unit & unit, const Push & push);

@@ -62,20 +62,20 @@ struct Deployment
 TEST_CASE_METHOD(Deployment, "CanPlace_Should_AllowReliefCenter_If_ArmyDefends", "[battle][deployment]")
 {
     session->zones = deploymentZones(relief, 1);
-    CHECK(canPlace(session.get(), 35, 35));
+    CHECK(canPlace(*session, 35, 35));
 }
 
 TEST_CASE_METHOD(Deployment, "CanPlace_Should_RejectGapBetweenZones", "[battle][deployment]")
 {
     session->zones = deploymentZones(relief, 1);
-    CHECK_FALSE(canPlace(session.get(), 50, 35));
+    CHECK_FALSE(canPlace(*session, 50, 35));
 }
 
 TEST_CASE_METHOD(Deployment, "PlaceSelected_Should_MoveUnitBetweenZones", "[battle][deployment]")
 {
     session->zones = deploymentZones(relief, 1);
     session->units.front().position = {.x = 60, .y = 35};
-    REQUIRE(placeSelected(session.get(), 35, 35, 0));
+    REQUIRE(placeSelected(*session, 35, 35, 0));
     CHECK(session->units.front().position.x == 35);
 }
 
@@ -83,7 +83,7 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsZone_If_HomeEdg
 {
     session->scenario = flankAttack;
     blockHomeEdge();
-    REQUIRE(deployForce(session.get(), 0));
+    REQUIRE(deployForce(*session, 0));
     const auto & position = session->units.front().position;
     REQUIRE(position.x >= 50);
     CHECK(board::heading(position.facing) == (position.y < 10 ? 4 : 0));
@@ -92,21 +92,21 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsZone_If_HomeEdg
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_LeaveFlankUnshaded_If_PlayerLeadsFlankAttack", "[battle][deployment]")
 {
     session->scenario = flankAttack;
-    REQUIRE(deployForce(session.get(), 0));
+    REQUIRE(deployForce(*session, 0));
     CHECK_FALSE(cell(60, 5).outside);
 }
 
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenZones", "[battle][deployment]")
 {
     session->scenario = flankAttack;
-    REQUIRE(deployForce(session.get(), 0));
+    REQUIRE(deployForce(*session, 0));
     CHECK(cell(60, 35).outside);
 }
 
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[battle][deployment]")
 {
     session->scenario = 0x1200;
-    session->army_count = 3;
+    session->armyCount = 3;
     session->armies.front().faction = session->armies.at(2).faction = faction_id::imperial;
     session->armies.at(1).faction = faction_id::ork;
     session->armies.at(2).cards.front() = &card;
@@ -118,7 +118,7 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[ba
         tile.terrain = 1;
     }
 
-    REQUIRE(deployForce(session.get(), 2));
+    REQUIRE(deployForce(*session, 2));
     CHECK(session->units.front().position.y >= 35);
 }
 
@@ -203,7 +203,7 @@ TEST_CASE_METHOD(Muster, "DeployForce_Should_RespectFlankLimits", "[battle][depl
 {
     session->scenario = flankAttack;
     enlist(8, 10);
-    REQUIRE(deployForce(session.get(), 0));
+    REQUIRE(deployForce(*session, 0));
     CHECK(withinZoneLimits(*session, 0));
 }
 
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimi
     enlist(1, 100);
     session->units.front().side = 1;
     session->armies.at(1).cards.front() = &card;
-    REQUIRE(deployForce(session.get(), 1));
+    REQUIRE(deployForce(*session, 1));
     CHECK(session->units.front().position.x >= 55);
 }
 
@@ -229,7 +229,7 @@ struct Column : Deployment
         session->zones = deploymentZones(relief, 1);
         session->count = 2;
         session->moveInFormation = true;
-        session->formation_width = 2;
+        session->formationWidth = 2;
 
         for (Unit & unit : std::span{session->units}.first(2))
         {
@@ -238,7 +238,7 @@ struct Column : Deployment
             unit.position = {.x = 60, .y = 35};
         }
 
-        REQUIRE(placeSelected(session.get(), 35, 35, 0));
+        REQUIRE(placeSelected(*session, 35, 35, 0));
     }
 
     [[nodiscard]] int spacing() const { return session->units.at(1).position.y - session->units.front().position.y; }

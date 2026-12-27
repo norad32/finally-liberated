@@ -7,7 +7,7 @@ struct Position;
 struct Pulse;
 
 // Shared by the fields of Pulsa Rokkits and Vortex Missiles.
-namespace pulse_field
+namespace weapon
 {
 
 inline constexpr int bottomMargin = 8;
@@ -15,31 +15,31 @@ inline constexpr int launchHeight = 8;
 inline constexpr int delayMs = 80;
 inline constexpr int startDelayMs = 1000;
 
-[[nodiscard]] bool inField(const Map * map, Position position);
+[[nodiscard]] bool inPulse(const Map & map, Position position);
 
 // Saves the ground below a field or puts it back.
-void snapshot(Map * map, Position position, FieldSnapshot & saved, bool save);
-void markField(Map * map, Position position);
+void snapshot(Map & map, Position position, FieldSnapshot & saved, bool save);
+void markPulse(Map & map, Position position);
 
-} // namespace pulse_field
+} // namespace weapon
 
-namespace pulsa
+namespace weapon
 {
 
 inline constexpr int finalState = 5;
 
-void detonate(BattleGame * game, Pulse * p);
+void detonatePulsa(BattleGame & game, Pulse & pulse);
 // Returns false once the field is gone.
-[[nodiscard]] bool finishExpanding(BattleGame * game, Pulse * p);
+[[nodiscard]] bool finishExpandingPulsa(BattleGame & game, Pulse & pulse);
 
-} // namespace pulsa
+} // namespace weapon
 
-namespace vortex
+namespace weapon
 {
 
-void resolve(BattleGame & game, Pulse & field);
-void tickDrift(BattleGame & game, Pulse & field, int elapsed);
+void resolveVortex(BattleGame & game, Pulse & field);
+void tickVortexDrift(BattleGame & game, Pulse & field, int elapsed);
 
-} // namespace vortex
+} // namespace weapon
 
-void pollPulses(BattleGame * g);
+void pollPulses(BattleGame & game);

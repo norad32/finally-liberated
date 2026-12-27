@@ -8,12 +8,12 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_HopAgain_If_Ba
 {
     land(Missile::Barrage).payload = 2;
     resolve();
-    CHECK(((battle->shot_count == 1) && (battle->shots.front().payload == 1)));
+    CHECK(((battle->shotCount == 1) && (battle->shots.front().payload == 1)));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_EndBarrage_If_PayloadIsSpent", "[battle][weapons]")
 {
     land(Missile::Barrage);
     resolve();
-    CHECK(battle->shot_count == 0);
+    CHECK(battle->shotCount == 0);
 }

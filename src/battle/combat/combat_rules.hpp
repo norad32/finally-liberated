@@ -11,7 +11,7 @@ struct Cell;
 struct CloseCombatScore;
 struct Unit;
 
-namespace combat_rules
+namespace combat
 {
 
 inline constexpr unsigned specialTrait = 8U;
@@ -25,26 +25,26 @@ inline constexpr int lossThreshold = 25;
 inline constexpr int pauseMs = 750;
 inline constexpr int missileRise = 24;
 
-[[nodiscard]] inline int survivors(const Unit * unit)
+[[nodiscard]] inline int survivors(const Unit & unit)
 {
     int n = 0;
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        n += static_cast<int>(unit->isAlive(i));
+        n += static_cast<int>(unit.isAlive(i));
     }
 
     return n;
 }
 
-} // namespace combat_rules
+} // namespace combat
 
 // Pass std::nullopt for the AI's estimate.
-void resolveCloseCombat(const Unit * left,
-                        const Unit * right,
+void resolveCloseCombat(const Unit & left,
+                        const Unit & right,
                         std::optional<Dice> dice,
                         std::array<CloseCombatScore, 2> & result);
-[[nodiscard]] int closeCombatValue(const Unit * left, const Unit * right);
-[[nodiscard]] int16_t chargeLoss(int16_t losses, const Unit * unit, int mode);
+[[nodiscard]] int closeCombatValue(const Unit & left, const Unit & right);
+[[nodiscard]] int16_t chargeLoss(int16_t losses, const Unit & unit, int mode);
 [[nodiscard]] int lossPenalty(int percent);
-[[nodiscard]] int coverValue(const Cell * cell);
+[[nodiscard]] int coverValue(const Cell & cell);

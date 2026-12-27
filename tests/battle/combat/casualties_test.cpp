@@ -29,7 +29,7 @@ struct Casualties : test_support::Skirmish
     Unit & board(int order)
     {
         Unit & squad = add(troops, 0, shooter->position);
-        squad.flags = unit_flag::squad | unit_flag::cargo | unit_flag::embarked;
+        squad.flags = unit_flag::squad | unit_flag::noOrders | unit_flag::embarked;
         squad.memberDelays = {1, 1, 1, 1, 1};
         squad.transportId = shooter->id;
         squad.passengerOrder = order;
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][c
     shooter->unitType = &troops;
     shooter->flags = unit_flag::squad;
     shooter->memberDelays = {1, 1, 1, 1, 1};
-    withdrawLoss(game.get(), shooter);
+    withdrawLoss(*game, *shooter);
     CHECK(shooter->memberDelays == std::array<uint8_t, 5>{});
 }
 
@@ -57,7 +57,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersWithTheirTranspo
 {
     const Unit & first = board(1);
     const Unit & second = board(2);
-    withdrawLoss(game.get(), shooter);
+    withdrawLoss(*game, *shooter);
     CHECK((lost(first) && lost(second)));
 }
 
@@ -65,20 +65,20 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_SubtractPriceOfTransportAndPas
 {
     add(troops, 0, {.x = 2, .y = 2});
     board(1);
-    withdrawLoss(game.get(), shooter);
+    withdrawLoss(*game, *shooter);
     CHECK(session->armies.front().points == 100);
 }
 
 TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_KeepEnemyPassengersAlive", "[battle][casualties]")
 {
-    withdrawLoss(game.get(), shooter);
+    withdrawLoss(*game, *shooter);
     CHECK_FALSE(lost(*target));
 }
 
 TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LeaveNoBody", "[battle][casualties]")
 {
-    withdrawLoss(game.get(), shooter);
-    CHECK(battle->fallen_count == 0);
+    withdrawLoss(*game, *shooter);
+    CHECK(battle->fallenCount == 0);
 }
 
 TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersOfCarriedTransport", "[battle][casualties]")
@@ -87,7 +87,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersOfCarriedTranspo
     inner.unitType = &carrier;
     Unit & squad = board(1);
     squad.transportId = inner.id;
-    withdrawLoss(game.get(), shooter);
+    withdrawLoss(*game, *shooter);
     CHECK(lost(squad));
 }
 
@@ -101,7 +101,7 @@ struct Crash : test_support::BattleFeedback
     Crash()
     {
         game->session.units.front().timing = &timing;
-        game->session.battle->fallen.front() = Fallen{.falling_ms = 20, .crashingUnit = 1};
+        game->session.battle->fallen.front() = Fallen{.fallingMs = 20, .crashingUnit = 1};
     }
 };
 
@@ -109,13 +109,13 @@ struct Crash : test_support::BattleFeedback
 
 TEST_CASE_METHOD(Crash, "AdvanceCrash_Should_PlayExplosionAtTouchdown", "[battle][feedback]")
 {
-    REQUIRE(combat_effects::advanceCrash(*game, 0, 20));
+    REQUIRE(combat::advanceCrash(*game, 0, 20));
     REQUIRE(samples.size() == 1);
     CHECK(samples.front() == test_support::Sample{.site = "death_sound:1", .key = 3029, .volume = 57, .pan = 64});
 }
 
 TEST_CASE_METHOD(Crash, "AdvanceCrash_Should_StaySilentBeforeTouchdown", "[battle][feedback]")
 {
-    REQUIRE_FALSE(combat_effects::advanceCrash(*game, 0, 19));
+    REQUIRE_FALSE(combat::advanceCrash(*game, 0, 19));
     CHECK(samples.empty());
 }

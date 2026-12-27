@@ -3,8 +3,8 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
@@ -24,12 +24,12 @@ constexpr int baseChance = 25;
 
 } // namespace
 
-int combat::separation(const Unit * attacker, const Unit * target)
+int combat::separation(const Unit & attacker, const Unit & target)
 {
-    return staggeredDistance(attacker->position, target->position);
+    return staggeredDistance(attacker.position, target.position);
 }
 
-int combat::relativeHeading(const Unit * attacker, const Unit * target)
+int combat::relativeHeading(const Unit * attacker, const Unit & target)
 {
     if (attacker == nullptr)
     {
@@ -38,26 +38,26 @@ int combat::relativeHeading(const Unit * attacker, const Unit * target)
 
     const int heading = board::heading(unitFrame(target));
     const int direction =
-        tileDirection(target->position.x, target->position.y, attacker->position.x, attacker->position.y, heading);
+        tileDirection(target.position.x, target.position.y, attacker->position.x, attacker->position.y, heading);
     return binary::masked((direction - heading), board::directionMask);
 }
 
-int combat::protection(const UnitType * unitType, int row, int heading)
+int combat::protection(const UnitType & unitType, int row, int heading)
 {
     const int frontOrSide = (heading < 2) || (heading == board::directions - 1) ? 2 : 3;
     const int column = heading == 4 ? 4 : frontOrSide;
-    return static_cast<int8_t>(unitType->armour.at(row).at(column));
+    return static_cast<int8_t>(unitType.armour.at(row).at(column));
 }
 
-int combat::averageArmour(const Unit * attacker, const Unit * target)
+int combat::averageArmour(const Unit & attacker, const Unit & target)
 {
-    const int heading = combat::relativeHeading(attacker, target);
+    const int heading = combat::relativeHeading(&attacker, target);
     int total = 0;
     int n = 0;
 
     for (; n < 4; n++)
     {
-        const int rating = combat::protection(target->unitType, n, heading);
+        const int rating = combat::protection(*target.unitType, n, heading);
 
         if (rating == 0)
         {
@@ -70,26 +70,27 @@ int combat::averageArmour(const Unit * attacker, const Unit * target)
     return (n != 0) ? total / n : 0;
 }
 
-int detachmentExperience(const MatchState * session, int side, int detachment)
+int detachmentExperience(const Battlefield & battlefield, int side, int detachment)
 {
-    return (side == session->owner) && (session->force_count != 0) ? session->armies.at(side).roster.experience.at(detachment)
-                                                                   : 1;
+    return (side == battlefield.viewer) && (battlefield.forceCount != 0)
+               ? battlefield.armies.at(side).roster.experience.at(detachment)
+               : 1;
 }
 
-int hitChance(const MatchState * session, const Unit * attacker, const Unit * target, int slot)
+int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot)
 {
     const Weapon * weapon = unitWeapon(attacker, slot);
-    const Cell * cell = mapCell(&session->map, target->position.x, target->position.y);
+    const Cell * cell = mapCell(battlefield.map, target.position.x, target.position.y);
 
     if ((weapon == nullptr) || (cell == nullptr))
     {
         return 0;
     }
 
-    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(cell) + (target->dugIn ? 20 : 0);
+    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.dugIn ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
-    int chance = (board::percent - penalty) * attacker->unitType->second.at(slot) / board::percent;
-    chance = (board::percent + (rankBonus * (detachmentExperience(session, attacker->side, attacker->detachment) - 1))) *
+    int chance = (board::percent - penalty) * attacker.unitType->second.at(slot) / board::percent;
+    chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.side, attacker.detachment) - 1))) *
              chance / board::percent;
 
     if (weapon->range != 0U)
@@ -106,18 +107,18 @@ namespace
 /* The tower draws power from nearby allies on each evaluation. Zero charge deliberately
    enters the second bracket. Preview suppresses the sparks, but equipped allies and
    overload still consume draws. */
-int towerPreview(const MatchState * session, Dice dice, const Unit * unit, Weapon * preview)
+int towerPreview(const Battlefield & battlefield, Dice dice, const Unit & unit, Weapon & preview)
 {
     int charge = 0;
 
-    for (const Unit & ally : session->allUnits())
+    for (const Unit & ally : battlefield.allUnits())
     {
-        if (hostile(*session, ally.side, unit->side) || !ally.isActive())
+        if (hostile(battlefield, ally.side, unit.side) || !ally.isActive())
         {
             continue;
         }
 
-        const int distance = combat::separation(&ally, unit);
+        const int distance = combat::separation(ally, unit);
 
         if ((distance == 0) || (distance >= chargeRange))
         {
@@ -150,7 +151,7 @@ int towerPreview(const MatchState * session, Dice dice, const Unit * unit, Weapo
     constexpr int highMultiplier = 6;
     constexpr int peakMultiplier = 8;
     const int scale = charge == 0 ? 2 : std::min(peakTier, 1 + ((charge - 1) / tierWidth));
-    preview->penetration = static_cast<int8_t>(penetrationStep * (scale + 1));
+    preview.penetration = static_cast<int8_t>(penetrationStep * (scale + 1));
     int multiplier = scale;
 
     if (scale == peakTier)
@@ -158,8 +159,8 @@ int towerPreview(const MatchState * session, Dice dice, const Unit * unit, Weapo
         multiplier = charge <= maxCharge ? highMultiplier : peakMultiplier;
     }
 
-    preview->multiplier = static_cast<int8_t>(multiplier);
-    return unit->unitType->second.front() / peakTier * scale;
+    preview.multiplier = static_cast<int8_t>(multiplier);
+    return unit.unitType->second.front() / peakTier * scale;
 }
 
 /* Lifting a squad removes all its members, so do not divide by the survivor count or apply
@@ -196,7 +197,7 @@ int penetrationShare(int penetration, int armour)
 
 } // namespace
 
-int targetValue(const MatchState & session, Dice dice, const Unit * attacker, const Unit * target, int slot)
+int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & target, int slot)
 {
     const Weapon * weapon = unitWeapon(attacker, slot);
 
@@ -207,7 +208,7 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
 
     if (weapon->effect() == WeaponEffect::LiftaDroppa)
     {
-        return liftValue(*target->unitType);
+        return liftValue(*target.unitType);
     }
 
     Weapon preview{};
@@ -216,12 +217,12 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
     if (weapon->effect() == WeaponEffect::WeirdboyTower)
     {
         preview = *weapon;
-        chance = towerPreview(&session, dice, attacker, &preview);
+        chance = towerPreview(battlefield, dice, attacker, preview);
         weapon = &preview;
     }
     else if (weapon->effect() == WeaponEffect::BubbleChukka)
     {
-        if (target->unitType->unitClass() == UnitClass::Infantry)
+        if (target.unitType->unitClass() == UnitClass::Infantry)
         {
             return 0;
         }
@@ -230,15 +231,15 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
     }
     else
     {
-        chance = hitChance(&session, attacker, target, slot);
+        chance = hitChance(battlefield, attacker, target, slot);
     }
 
-    int value = target->unitType->price * (chance > board::percent ? board::percent : chance);
+    int value = target.unitType->price * (chance > board::percent ? board::percent : chance);
     value = value * penetrationShare(weapon->penetration, combat::averageArmour(attacker, target)) / board::percent;
 
-    if ((target->flags & unit_flag::shielded) != 0U)
+    if ((target.flags & unit_flag::shielded) != 0U)
     {
-        const int left = target->capacity - target->shields_down + target->unitType->limit - target->damage;
+        const int left = target.capacity - target.shieldsDown + target.unitType->limit - target.damage;
 
         if (left > 1)
         {
@@ -246,9 +247,9 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
         }
     }
 
-    if (target->isSquad())
+    if (target.isSquad())
     {
-        const int live = combat_rules::survivors(target);
+        const int live = combat::survivors(target);
         value = (live != 0) ? value / live * weapon->multiplier : 0;
     }
 
@@ -258,22 +259,22 @@ int targetValue(const MatchState & session, Dice dice, const Unit * attacker, co
 namespace
 {
 
-bool inRange(const MatchState * session, const Unit * attacker, const Unit * target, WeaponProfile profile)
+bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit & target, WeaponProfile profile)
 {
-    if ((profile.end < 0) || !target->isActive() || !hostile(*session, attacker->side, target->side))
+    if ((profile.end < 0) || !target.isActive() || !hostile(battlefield, attacker.side, target.side))
     {
         return false;
     }
 
     int d = combat::separation(attacker, target);
 
-    if ((target->unitType->flags & unit_type_flag::strikeCraft) != 0U)
+    if ((target.unitType->flags & unit_type_flag::strikeCraft) != 0U)
     {
-        if (profile.anti_air)
+        if (profile.antiAir)
         {
             d /= 2;
         }
-        else if (d > combat_rules::strikeRange)
+        else if (d > combat::strikeRange)
         {
             return false;
         }
@@ -284,33 +285,33 @@ bool inRange(const MatchState * session, const Unit * attacker, const Unit * tar
         return false;
     }
 
-    return (profile.indirect && ((target->flags & binary::bit(attacker->side)) != 0U)) ||
-           hasLineOfSight(session->map, *attacker, *target);
+    return (profile.indirect && ((target.flags & binary::bit(attacker.side)) != 0U)) ||
+           hasLineOfSight(battlefield.map, attacker, target);
 }
 
 } // namespace
 
 /* Initial selection retains the last eligible foe. Cycling instead
    stops at the first eligible successor, wrapping to the current foe. */
-void chooseTarget(MatchState * session, Unit * unit, bool cycle)
+void chooseTarget(Battlefield & battlefield, Unit & unit, bool cycle)
 {
-    const WeaponProfile profile = weaponProfile(*unit, session->battle->bank);
-    session->battle->bank = profile.bank;
+    const WeaponProfile profile = weaponProfile(unit, battlefield.battle->bank);
+    battlefield.battle->bank = profile.bank;
 
-    if ((unit->target >= 0) && inRange(session, unit, &session->units.at(unit->target), profile))
+    if ((unit.target >= 0) && inRange(battlefield, unit, battlefield.units.at(unit.target), profile))
     {
         if (!cycle)
         {
             return;
         }
 
-        for (int j = 1; j < session->count; j++)
+        for (int j = 1; j < battlefield.count; j++)
         {
-            const int i = (unit->target + j) % session->count;
+            const int i = (unit.target + j) % battlefield.count;
 
-            if (inRange(session, unit, &session->units.at(i), profile))
+            if (inRange(battlefield, unit, battlefield.units.at(i), profile))
             {
-                unit->target = i;
+                unit.target = i;
                 return;
             }
         }
@@ -318,13 +319,13 @@ void chooseTarget(MatchState * session, Unit * unit, bool cycle)
         return;
     }
 
-    unit->target = -1;
+    unit.target = -1;
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        if (inRange(session, unit, &session->units.at(i), profile))
+        if (inRange(battlefield, unit, battlefield.units.at(i), profile))
         {
-            unit->target = i;
+            unit.target = i;
         }
     }
 }

@@ -7,10 +7,10 @@
 #include "battle/units/weapons.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -29,23 +29,18 @@
 #include <ranges>
 #include <span>
 
-namespace deploy_rules
+namespace
 {
 
 constexpr int centerWeight = 21;
 constexpr int minimumWeight = 12;
 constexpr unsigned initialOrders = unit_flag::moveOrFire | unit_flag::fireAndMove;
-constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
+constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::noOrders;
 constexpr int clearance = 32;
 constexpr int groundAltitude = 48;
 constexpr int occupancyPenalty = 30;
 constexpr int halfMarker = 1000;
 constexpr int pointsPerMarker = 2000;
-
-} // namespace deploy_rules
-
-namespace
-{
 
 // Automatic placement keeps each limited zone within its share of the army.
 class ZoneBudget
@@ -113,14 +108,14 @@ struct Placement
 };
 
 /* A zero-length move still checks live occupancy. */
-bool available(const MatchState * session, const Unit * unit, int x, int y)
+bool available(const Battlefield & battlefield, const Unit & unit, int x, int y)
 {
-    return session->zones.contains(x, y) && (placementCost(session, unit, x, y, true) < placement_rules::blockedCost);
+    return battlefield.zones.contains(x, y) && (placementCost(battlefield, unit, x, y, true) < placement_rules::blockedCost);
 }
 
 } // namespace
 
-int spacingScore(const MatchState & session, const Unit & unit, Position position, uint32_t ignored)
+int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored)
 {
     constexpr int neighborRadius = 8;
     constexpr int nearbyBonus = 7;
@@ -128,7 +123,7 @@ int spacingScore(const MatchState & session, const Unit & unit, Position positio
     int nearby = 0;
 
     // Direct neighbours use up the same three places, so the order matters.
-    for (const Unit & other : session.allUnits() | std::views::reverse)
+    for (const Unit & other : battlefield.allUnits() | std::views::reverse)
     {
         if ((&other == &unit) || (other.side != unit.side) || (other.position.y < 0) || ((other.flags & ignored) != 0U))
         {
@@ -164,17 +159,17 @@ int terrainScore(const Cell & cell)
     return useful ? placement_rules::terrainBonus : 0;
 }
 
-int objectiveScore(const MatchState & session, int side, Position position, OwnObjectives own)
+int objectiveScore(const Battlefield & battlefield, int side, Position position, OwnObjectives own)
 {
-    const Region & region = *battleRegion(&session);
+    const Region & region = *battleRegion(battlefield);
     int score = 0;
 
-    for (size_t i = 0; i < region.objective_count; i++)
+    for (size_t i = 0; i < region.objectiveCount; i++)
     {
         const auto & objective = region.objectives.at(i);
         const int distance = staggeredDistance(
             position.x, position.y, static_cast<int32_t>(objective.front()), static_cast<int32_t>(objective.at(1)));
-        const bool held = session.objective_owner.at(i) == session.armies.at(side).faction - faction_id::imperial;
+        const bool held = battlefield.objectiveOwner.at(i) == battlefield.armies.at(side).faction - faction_id::imperial;
 
         if (distance <= placement_rules::objectiveRadius)
         {
@@ -205,32 +200,32 @@ namespace
 
 /* Rank from the selected edge. The first Quick Battle detachment can create a friendly
    objective before the next type is scored. */
-int score(const MatchState * session,
-          const Unit * sample,
+int score(const Battlefield & battlefield,
+          const Unit & sample,
           int x,
           int y,
           int radius,
           int minimum,
           std::span<uint8_t> linesOfSight)
 {
-    const int side = sample->side;
-    int value = deploy_rules::centerWeight -
-                abs(((binary::masked(session->zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
+    const int side = sample.side;
+    int value =
+        centerWeight - abs(((binary::masked(battlefield.zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
-    const bool quick = (session->flags & match_flag::quickBattle) != 0;
-    value = (value < 0 ? 0 : value * placement_rules::inwardWeight) + terrainScore(*mapCell(&session->map, x, y)) +
-            spacingScore(*session, *sample, position, 0) +
-            objectiveScore(*session, side, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
+    const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
+    value = (value < 0 ? 0 : value * placement_rules::inwardWeight) + terrainScore(*mapCell(battlefield.map, x, y)) +
+            spacingScore(battlefield, sample, position, 0) +
+            objectiveScore(battlefield, side, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
 
-    if (value >= deploy_rules::minimumWeight)
+    if (value >= minimumWeight)
     {
-        const int area = tileSight(&session->map, x, y, radius, minimum, linesOfSight.data());
+        const int area = tileSight(battlefield.map, x, y, radius, minimum, linesOfSight.data());
 
         if (area != 0)
         {
             int visible = 0;
 
-            for (int i = 0; i < session->map.width * session->map.height; i++)
+            for (int i = 0; i < battlefield.map.width * battlefield.map.height; i++)
             {
                 if (binary::masked(storage::at(linesOfSight, i), board::inLineOfSight) != 0)
                 {
@@ -239,7 +234,7 @@ int score(const MatchState * session,
             }
 
             value += board::percent * visible / area;
-            value += threatInLineOfSight(session, side, linesOfSight.data());
+            value += threatInLineOfSight(battlefield, side, linesOfSight.data());
         }
     }
 
@@ -250,15 +245,15 @@ int score(const MatchState * session,
 
 // Gives a unit its movement and shots for a round. The third bank is a single-use mount and
 // never allows Snap Fire.
-void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
+void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice)
 {
-    const UnitType * unitType = unit->unitType;
-    unit->uses = 0;
+    const UnitType * unitType = unit.unitType;
+    unit.uses = 0;
 
     if (round == 1)
     {
-        unit->flags |= weapon_bank::nibble << binary::highByteShift;
-        unit->snapFireShots = 0;
+        unit.flags |= weapon_bank::nibble << binary::highByteShift;
+        unit.snapFireShots = 0;
     }
 
     for (int i = 0; i < 4; i++)
@@ -266,49 +261,49 @@ void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
         const int index = unitType->firstSlot(i);
         const Weapon * weapon = unitWeapon(unit, index);
 
-        if (((i != 0) && (index == 0)) || (weapon == nullptr) || ((unit->disabled_slots & binary::bit(index)) != 0U))
+        if (((i != 0) && (index == 0)) || (weapon == nullptr) || ((unit.disabledSlots & binary::bit(index)) != 0U))
         {
             continue;
         }
 
         const unsigned ready = binary::bit(static_cast<int>(binary::highByteShift) + i);
 
-        if (((weapon->flags & weapon_flag::reloads) != 0U) && ((unit->flags & ready) == 0U))
+        if (((weapon->flags & weapon_flag::reloads) != 0U) && ((unit.flags & ready) == 0U))
         {
-            unit->flags |= ready;
+            unit.flags |= ready;
             continue;
         }
 
         constexpr uint32_t otherClasses = weapon_flag::effectClass | weapon_flag::specialClass;
         const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
-        const bool singleShot = (i == 2) || ((unit->disabled_slots & drive_flag::damaged) != 0U) ||
+        const bool singleShot = (i == 2) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
-        unit->uses = static_cast<int>(static_cast<unsigned>(unit->uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
+        unit.uses = static_cast<int>(static_cast<unsigned>(unit.uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
 
         if (!singleShot && (round == 1))
         {
-            unit->snapFireShots = static_cast<int>(static_cast<unsigned>(unit->snapFireShots) | (1U << weapon_bank::shift(i)));
+            unit.snapFireShots = static_cast<int>(static_cast<unsigned>(unit.snapFireShots) | (1U << weapon_bank::shift(i)));
         }
     }
 
-    unit->movement = unitType->speed * 2;
+    unit.movement = unitType->speed * 2;
 
     if (dice && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
     {
-        unit->movement += (dice->roll("update_pose:1") % board::dieSides) + 1;
+        unit.movement += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }
 
-    if ((unit->disabled_slots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
     {
-        unit->movement = 0;
+        unit.movement = 0;
     }
-    else if ((unit->disabled_slots & drive_flag::damaged) != 0U)
+    else if ((unit.disabledSlots & drive_flag::damaged) != 0U)
     {
-        unit->movement /= 2;
+        unit.movement /= 2;
     }
 
-    unit->flags = (unit->flags & ~deploy_rules::resetOrders) | deploy_rules::initialOrders;
-    unit->engagements = 0;
+    unit.flags = (unit.flags & ~resetOrders) | initialOrders;
+    unit.engagements = 0;
 }
 
 namespace
@@ -316,20 +311,20 @@ namespace
 
 /* Aircraft start three levels up. Only obstructions above their current altitude raise
    them again. */
-void placeAircraft(const MatchState * session, Unit * unit)
+void placeAircraft(const Battlefield & battlefield, Unit & unit)
 {
-    if (!unit->isAircraft())
+    if (!unit.isAircraft())
     {
         return;
     }
 
-    const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
+    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
     const int floor = binary::masked(cell->feature, board::heightMask);
 
-    if (floor > unit->altitude)
+    if (floor > unit.altitude)
     {
-        unit->flight_floor = floor;
-        unit->altitude = floor + deploy_rules::clearance;
+        unit.flightFloor = floor;
+        unit.altitude = floor + clearance;
     }
 }
 
@@ -346,32 +341,32 @@ void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
 
 /* A tile scores zero if it is poor or its zone is full. The original then took the first free
    tile on the map, even outside the zones. Fall back to the army's own edge first. */
-int placementRank(const MatchState & session, int points, int x, int y)
+int placementRank(const Battlefield & battlefield, int points, int x, int y)
 {
     if (points > 0)
     {
         return points + 1;
     }
 
-    return static_cast<int>(session.zones.entries.front().contains(x, y));
+    return static_cast<int>(battlefield.zones.entries.front().contains(x, y));
 }
 
-bool placeUnit(MatchState * session, Unit * unit, Placement & placement)
+bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
 {
     const auto scores = placement.scores;
     int best = -1;
     Position chosen = {};
 
-    for (int x = 0; x < session->map.width; x++)
+    for (int x = 0; x < battlefield.map.width; x++)
     {
-        for (int y = 0; y < session->map.height - (2 * map_limits::rowBias); y++)
+        for (int y = 0; y < battlefield.map.height - (2 * map_limits::rowBias); y++)
         {
-            const int rank = placementRank(*session, storage::at(scores, cellIndex(session->map, x, y)), x, y);
+            const int rank = placementRank(battlefield, storage::at(scores, cellIndex(battlefield.map, x, y)), x, y);
 
-            if ((rank > best) && available(session, unit, x, y))
+            if ((rank > best) && available(battlefield, unit, x, y))
             {
                 best = rank;
-                chosen = Position{.x = x, .y = y, .facing = board::standing(session->zones.find(x, y)->facing)};
+                chosen = Position{.x = x, .y = y, .facing = board::standing(battlefield.zones.find(x, y)->facing)};
             }
         }
     }
@@ -381,32 +376,32 @@ bool placeUnit(MatchState * session, Unit * unit, Placement & placement)
         return false;
     }
 
-    unit->position = chosen;
-    unit->unplaced = false;
+    unit.position = chosen;
+    unit.unplaced = false;
 
-    if (placement.budget.spend(chosen.x, chosen.y, unit->unitType->price))
+    if (placement.budget.spend(chosen.x, chosen.y, unit.unitType->price))
     {
-        clearZone(session->map, scores, session->zones.find(chosen.x, chosen.y)->area);
+        clearZone(battlefield.map, scores, battlefield.zones.find(chosen.x, chosen.y)->area);
     }
 
-    if (unit->isAircraft())
+    if (unit.isAircraft())
     {
         /* Placement overwrites the altitude but retains the flight floor calculated at
            construction. */
-        unit->flight_floor = binary::masked(mapCell(&session->map, 0, 0)->feature, board::heightMask);
-        unit->altitude = deploy_rules::groundAltitude;
-        placeAircraft(session, unit);
+        unit.flightFloor = binary::masked(mapCell(battlefield.map, 0, 0)->feature, board::heightMask);
+        unit.altitude = groundAltitude;
+        placeAircraft(battlefield, unit);
     }
 
-    if (!isHuman(*session, unit->side) && (squadSize(unit->unitType) == board::squadMembers) && !session->map.city)
+    if (!isHuman(battlefield, unit.side) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)
     {
-        const int ground = board::terrainKind(mapCell(&session->map, chosen.x, chosen.y)->terrain);
-        unit->dugIn = (ground != 2) && (ground != board::buildingTerrain);
+        const int ground = board::terrainKind(mapCell(battlefield.map, chosen.x, chosen.y)->terrain);
+        unit.dugIn = (ground != 2) && (ground != board::buildingTerrain);
     }
 
     if (placement.rng != nullptr)
     {
-        scatterSquadMembers(*session, *unit, CosmeticRandom{*placement.rng});
+        scatterSquadMembers(battlefield, unit, CosmeticRandom{*placement.rng});
     }
 
     const bool rollsMovement = placement.ready && (placement.rng != nullptr);
@@ -415,31 +410,31 @@ bool placeUnit(MatchState * session, Unit * unit, Placement & placement)
     // The other armies get their orders when the battle starts.
     if (!placement.ready)
     {
-        unit->flags &= ~deploy_rules::initialOrders;
+        unit.flags &= ~initialOrders;
     }
 
-    unit->flags |= unit_flag::cargo;
+    unit.flags |= unit_flag::noOrders;
 
     for (int d = 0; d < board::directions; d++)
     {
         const Position tile = board::adjacent(chosen, d);
 
-        if ((tile.x <= 0) || (mapCell(&session->map, tile.x, tile.y) == nullptr))
+        if ((tile.x <= 0) || (mapCell(battlefield.map, tile.x, tile.y) == nullptr))
         {
             continue;
         }
 
-        uint8_t * v = &storage::at(scores, cellIndex(session->map, tile.x, tile.y));
-        *v = *v > deploy_rules::occupancyPenalty ? *v - deploy_rules::occupancyPenalty : 0;
+        uint8_t * v = &storage::at(scores, cellIndex(battlefield.map, tile.x, tile.y));
+        *v = *v > occupancyPenalty ? *v - occupancyPenalty : 0;
     }
 
-    storage::at(scores, cellIndex(session->map, chosen.x, chosen.y)) = 0;
+    storage::at(scores, cellIndex(battlefield.map, chosen.x, chosen.y)) = 0;
     return true;
 }
 
 } // namespace
 
-Position playerEdge(const MatchState * session, int side)
+Position armyEdge(const Battlefield & battlefield, int side)
 {
     static const std::array<Position, 4> anchor = {
         {
@@ -449,7 +444,7 @@ Position playerEdge(const MatchState * session, int side)
             {.x = 68, .y = 35, .facing = 0},
         },
     };
-    return anchor.at(deploymentFacing(session->scenario, static_cast<int>(defends(*session, side))) / 2);
+    return anchor.at(deploymentFacing(battlefield.scenario, static_cast<int>(defends(battlefield, side))) / 2);
 }
 
 namespace
@@ -474,69 +469,70 @@ int chooseDetachment(const std::array<const DetachmentCard *, map_limits::detach
 
 void chooseCard(const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                 std::array<bool, map_limits::detachmentSlots> & pending,
-                const DetachmentCard * card)
+                const DetachmentCard & card)
 {
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if (cards.at(i) == card)
+        if (cards.at(i) == &card)
         {
             pending.at(i) = false;
         }
     }
 }
 
-void scorePositions(const MatchState * session,
-                    const Map * map,
+void scorePositions(const Battlefield & battlefield,
+                    const Map & map,
                     const Placement & placement,
                     std::span<uint8_t> linesOfSight,
-                    const Unit * unit,
+                    const Unit & unit,
                     int radius,
                     int minimum)
 {
-    for (int x = 0; x < map->width; x++)
+    for (int x = 0; x < map.width; x++)
     {
-        for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
+        for (int y = 0; y < map.height - (2 * map_limits::rowBias); y++)
         {
-            if (placement.allows(x, y, unit->unitType->price) && available(session, unit, x, y))
+            if (placement.allows(x, y, unit.unitType->price) && available(battlefield, unit, x, y))
             {
-                storage::at(placement.scores, cellIndex(*map, x, y)) =
-                    score(session, unit, x, y, radius, minimum, linesOfSight);
+                storage::at(placement.scores, cellIndex(map, x, y)) =
+                    score(battlefield, unit, x, y, radius, minimum, linesOfSight);
             }
         }
     }
 }
 
-bool deployMatchingUnits(MatchState * session,
+bool deployMatchingUnits(Battlefield & battlefield,
                          int side,
                          Placement & placement,
                          int & markers,
                          const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
-                         const DetachmentCard * card,
-                         const Unit * unit)
+                         const DetachmentCard & card,
+                         const Unit & unit)
 {
     int lastDetachment = -1;
 
-    for (Unit & candidate : session->allUnits())
+    for (Unit & candidate : battlefield.allUnits())
     {
-        if ((candidate.side != side) || (cards.at(candidate.detachment) != card) || (candidate.unitType != unit->unitType))
+        if ((candidate.side != side) || (cards.at(candidate.detachment) != &card) || (candidate.unitType != unit.unitType))
         {
             continue;
         }
 
-        if (!placeUnit(session, &candidate, placement))
+        if (!placeUnit(battlefield, candidate, placement))
         {
             return false;
         }
 
-        session->placement_progress++;
+        battlefield.placementProgress++;
 
-        if (((session->flags & match_flag::quickBattle) != 0) && (markers != 0) && (lastDetachment != candidate.detachment) &&
-            (session->skirmish.objective_count < session->skirmish.objectives.size()))
+        if (((battlefield.flags & session_flag::quickBattle) != 0) && (markers != 0) &&
+            (lastDetachment != candidate.detachment) &&
+            (battlefield.skirmish.objectiveCount < battlefield.skirmish.objectives.size()))
         {
-            const auto index = session->skirmish.objective_count++;
-            session->skirmish.objectives.at(index).front() = candidate.position.x;
-            session->skirmish.objectives.at(index).at(1) = candidate.position.y;
-            session->objective_owner.at(index) = session->armies.at(side).faction - faction_id::imperial;
+            const auto index = battlefield.skirmish.objectiveCount++;
+            battlefield.skirmish.objectives.at(index).front() = candidate.position.x;
+            battlefield.skirmish.objectives.at(index).at(1) = candidate.position.y;
+            battlefield.objectiveOwner.at(index) = battlefield.armies.at(side).faction - faction_id::imperial;
             markers--;
         }
 
@@ -548,23 +544,23 @@ bool deployMatchingUnits(MatchState * session,
 
 /* AI armies start on regional positions. These attract allies but must not block
    the tiles until each unit is placed. */
-void releaseTiles(MatchState & session, int side)
+void releaseTiles(Battlefield & battlefield, int side)
 {
-    for (Unit & unit : session.allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
-        unit.unplaced = (unit.side == side) && ((unit.flags & unit_flag::cargo) == 0U);
+        unit.unplaced = (unit.side == side) && ((unit.flags & unit_flag::noOrders) == 0U);
     }
 }
 
 } // namespace
 
-bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
+bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedTurn)
 {
-    session->zones = deploymentZones(session->scenario, static_cast<int>(defends(*session, side)));
-    session->placement_progress = 0;
-    session->formation_width = 2;
-    Map * map = &session->map;
-    const int size = map->width * map->height;
+    battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, side)));
+    battlefield.placementProgress = 0;
+    battlefield.formationWidth = 2;
+    Map & map = battlefield.map;
+    const int size = map.width * map.height;
     storage::Buffer<uint8_t> buffer{2 * static_cast<size_t>(size)};
 
     if (!buffer)
@@ -577,25 +573,25 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
 
     /* Only manual deployment paints the zones. Painting it during automatic placement would
        replace saved building flags on the opposing edge. */
-    if (isHuman(*session, side))
+    if (isHuman(battlefield, side))
     {
         for (int i = 0; i < size; i++)
         {
-            map->cells.at(i).outside = !session->zones.contains(i / map->height, (i % map->height) - map_limits::rowBias);
+            map.cells.at(i).outside = !battlefield.zones.contains(i / map.height, (i % map.height) - map_limits::rowBias);
         }
 
         markObjects(map);
     }
 
-    const int points = session->armies.at(side).points;
-    int markers = (points + deploy_rules::halfMarker) / deploy_rules::pointsPerMarker;
+    const int points = battlefield.armies.at(side).points;
+    int markers = (points + halfMarker) / pointsPerMarker;
 
     if (markers == 0)
     {
         markers = 1;
     }
 
-    const auto & cards = session->armies.at(side).cards;
+    const auto & cards = battlefield.armies.at(side).cards;
     /* Ties favor the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
@@ -604,17 +600,17 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         pending.at(i) =
-            (cards.at(i) != nullptr) && ((session->armies.at(side).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
+            (cards.at(i) != nullptr) && ((battlefield.armies.at(side).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
         armyPoints += pending.at(i) ? cards.at(i)->price : 0;
     }
 
-    releaseTiles(*session, side);
-    const unsigned team = teamMask(*session, side);
+    releaseTiles(battlefield, side);
+    const unsigned team = teamMask(battlefield, side);
     const int position = std::popcount(team & (binary::bit(side) - 1U));
-    const Rect strip = deploymentStrip(session->zones.entries.front().facing, position, std::popcount(team));
+    const Rect strip = deploymentStrip(battlefield.zones.entries.front().facing, position, std::popcount(team));
     Placement placement{
         .scores = scores,
-        .budget = {session->zones, armyPoints},
+        .budget = {battlefield.zones, armyPoints},
         .strip = strip,
         .rng = rng,
         .ready = sharedTurn || (side == 0),
@@ -631,23 +627,23 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
 
         const DetachmentCard * card = cards.at(detachment);
 
-        chooseCard(cards, pending, card);
+        chooseCard(cards, pending, *card);
 
-        for (const Unit & unit : session->allUnits())
+        for (const Unit & unit : battlefield.allUnits())
         {
-            if ((unit.side != side) || (unit.detachment != detachment) || ((unit.flags & unit_flag::cargo) != 0U))
+            if ((unit.side != side) || (unit.detachment != detachment) || ((unit.flags & unit_flag::noOrders) != 0U))
             {
                 continue;
             }
 
             int radius{};
             int minimum{};
-            weaponBounds(&unit, &radius, &minimum);
+            weaponBounds(unit, &radius, &minimum);
             memset(scores.data(), 0, scores.size());
 
-            scorePositions(session, map, placement, linesOfSight, &unit, radius, minimum);
+            scorePositions(battlefield, map, placement, linesOfSight, unit, radius, minimum);
 
-            if (!deployMatchingUnits(session, side, placement, markers, cards, card, &unit))
+            if (!deployMatchingUnits(battlefield, side, placement, markers, cards, *card, unit))
             {
                 return false;
             }
@@ -657,12 +653,12 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
     return true;
 }
 
-bool withinZoneLimits(const MatchState & session, int side)
+bool withinZoneLimits(const Battlefield & battlefield, int side)
 {
     std::array<int, DeploymentZones::capacity> points{};
     int total = 0;
 
-    for (const Unit & unit : session.allUnits())
+    for (const Unit & unit : battlefield.allUnits())
     {
         if (unit.side != side)
         {
@@ -677,19 +673,19 @@ bool withinZoneLimits(const MatchState & session, int side)
             continue;
         }
 
-        for (size_t i = 0; i < session.zones.count; i++)
+        for (size_t i = 0; i < battlefield.zones.count; i++)
         {
-            if (session.zones.entries.at(i).contains(unit.position.x, unit.position.y))
+            if (battlefield.zones.entries.at(i).contains(unit.position.x, unit.position.y))
             {
                 points.at(i) += unit.unitType->price;
             }
         }
     }
 
-    for (size_t i = 0; i < session.zones.count; i++)
+    for (size_t i = 0; i < battlefield.zones.count; i++)
     {
         // Shares round down, so 25.9% still meets a limit of 25%.
-        if ((total > 0) && (board::percent * points.at(i) / total > session.zones.entries.at(i).percentLimit))
+        if ((total > 0) && (board::percent * points.at(i) / total > battlefield.zones.entries.at(i).percentLimit))
         {
             return false;
         }
@@ -698,17 +694,17 @@ bool withinZoneLimits(const MatchState & session, int side)
     return true;
 }
 
-bool canPlace(const MatchState * session, int x, int y)
+bool canPlace(const Battlefield & battlefield, int x, int y)
 {
-    const Unit * unit = &session->units.at(session->selected);
-    const Unit * other = routeBlocker(session, unit, x, y);
+    const Unit & unit = battlefield.units.at(battlefield.selected);
+    const Unit * other = routeBlocker(battlefield, unit, x, y);
 
-    if ((other != nullptr) && session->moveInFormation && sameDetachment(*other, *unit))
+    if ((other != nullptr) && battlefield.moveInFormation && sameDetachment(*other, unit))
     {
-        return session->zones.contains(x, y);
+        return battlefield.zones.contains(x, y);
     }
 
-    return available(session, unit, x, y);
+    return available(battlefield, unit, x, y);
 }
 
 namespace
@@ -764,39 +760,39 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
             y += cells * dy;
         }
 
-        unit.formation_x = static_cast<int16_t>(x);
-        unit.formation_y = static_cast<int16_t>(y);
+        unit.formationX = static_cast<int16_t>(x);
+        unit.formationY = static_cast<int16_t>(y);
     }
 }
 
-bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * first)
+bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit & first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
     int n = 0;
 
-    for (; (n < board::unitsPerCard) && (session->selected + n < session->count); n++)
+    for (; (n < board::unitsPerCard) && (battlefield.selected + n < battlefield.count); n++)
     {
-        if ((session->units.at(session->selected + n).side != first->side) ||
-            (session->units.at(session->selected + n).detachment != first->detachment))
+        if ((battlefield.units.at(battlefield.selected + n).side != first.side) ||
+            (battlefield.units.at(battlefield.selected + n).detachment != first.detachment))
         {
             break;
         }
 
-        saved.at(n) = session->units.at(session->selected + n).position;
-        session->units.at(session->selected + n).position = Position{.x = 0, .y = -3, .facing = 0};
+        saved.at(n) = battlefield.units.at(battlefield.selected + n).position;
+        battlefield.units.at(battlefield.selected + n).position = Position{.x = 0, .y = -3, .facing = 0};
     }
 
-    arrangeFormation(std::span{session->units}.subspan(static_cast<size_t>(session->selected), static_cast<size_t>(n)),
+    arrangeFormation(std::span{battlefield.units}.subspan(static_cast<size_t>(battlefield.selected), static_cast<size_t>(n)),
                      dir,
-                     session->formation_width);
+                     battlefield.formationWidth);
 
     for (int i = 0; i < n; i++)
     {
-        Unit & unit = session->units.at(session->selected + i);
-        const int tx = x + unit.formation_x;
-        const int ty = y + unit.formation_y;
+        Unit & unit = battlefield.units.at(battlefield.selected + i);
+        const int tx = x + unit.formationX;
+        const int ty = y + unit.formationY;
 
-        if (available(session, &unit, tx, ty))
+        if (available(battlefield, unit, tx, ty))
         {
             unit.position = Position{.x = tx, .y = ty, .facing = board::standing(dir)};
         }
@@ -804,7 +800,7 @@ bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * fi
 
     for (int i = 0; i < n; i++)
     {
-        if (session->units.at(session->selected + i).position.y >= 0)
+        if (battlefield.units.at(battlefield.selected + i).position.y >= 0)
         {
             continue;
         }
@@ -813,19 +809,19 @@ bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * fi
         {
             const Position position = saved.at(j < 0 ? i : j);
 
-            if (available(session, &session->units.at(session->selected + i), position.x, position.y))
+            if (available(battlefield, battlefield.units.at(battlefield.selected + i), position.x, position.y))
             {
-                session->units.at(session->selected + i).position =
+                battlefield.units.at(battlefield.selected + i).position =
                     Position{.x = position.x, .y = position.y, .facing = board::standing(dir)};
                 break;
             }
         }
 
-        if (session->units.at(session->selected + i).position.y < 0)
+        if (battlefield.units.at(battlefield.selected + i).position.y < 0)
         {
             for (int j = 0; j < n; j++)
             {
-                session->units.at(session->selected + j).position = saved.at(j);
+                battlefield.units.at(battlefield.selected + j).position = saved.at(j);
             }
 
             return false;
@@ -834,7 +830,7 @@ bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * fi
 
     for (int i = 0; i < n; i++)
     {
-        placeAircraft(session, &session->units.at(session->selected + i));
+        placeAircraft(battlefield, battlefield.units.at(battlefield.selected + i));
     }
 
     return true;
@@ -844,26 +840,26 @@ bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * fi
 
 /* Vacate the entire detachment before testing offsets. An unavailable cell falls back to
    the unit's old position, then the others' positions. */
-bool placeSelected(MatchState * session, int x, int y, int dir)
+bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
 {
-    Unit * first = &session->units.at(session->selected);
+    Unit & first = battlefield.units.at(battlefield.selected);
 
-    if (!session->zones.contains(x, y))
+    if (!battlefield.zones.contains(x, y))
     {
         return false;
     }
 
-    if (!session->moveInFormation)
+    if (!battlefield.moveInFormation)
     {
-        if (!available(session, first, x, y))
+        if (!available(battlefield, first, x, y))
         {
             return false;
         }
 
-        first->position = Position{.x = x, .y = y, .facing = board::standing(dir)};
-        placeAircraft(session, first);
+        first.position = Position{.x = x, .y = y, .facing = board::standing(direction)};
+        placeAircraft(battlefield, first);
         return true;
     }
 
-    return placeFormation(session, x, y, dir, first);
+    return placeFormation(battlefield, x, y, direction, first);
 }

@@ -41,14 +41,14 @@ bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
     return true;
 }
 
-bool countUnits(DetachmentHeader & header, const Session & match, DetachmentContext context)
+bool countUnits(DetachmentHeader & header, const Session & session, DetachmentContext context)
 {
     // Never rewind: returning to an earlier type would split its run.
     auto * run = header.runs.begin();
 
-    for (int i = 0; i < match.count; i++)
+    for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = match.units.at(i);
+        const Unit & unit = session.units.at(i);
 
         if ((unit.side != context.side) || (unit.detachment != context.index) || unit.detached)
         {
@@ -66,7 +66,7 @@ bool countUnits(DetachmentHeader & header, const Session & match, DetachmentCont
         header.count++;
     }
 
-    header.count += match.armies.at(context.side).vacancies.at(context.index);
+    header.count += session.armies.at(context.side).vacancies.at(context.index);
     return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
@@ -76,7 +76,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     const int index = context.index;
     Army & army = session.armies.at(side);
     const auto & companies = army.company;
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
 
     if (!ai)
     {
@@ -87,7 +87,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     }
     else if (!quick)
     {
-        const Regiment & enemy = battleRegion(&session)->enemy;
+        const Regiment & enemy = battleRegion(session)->enemy;
 
         if ((rosterIndex >= enemy.detachmentCount) || std::cmp_not_equal(slot, enemy.slots.at(rosterIndex)) ||
             (enemy.keys.at(rosterIndex) != card.key) || (enemy.company.at(rosterIndex) != companies.at(index)))
@@ -107,19 +107,19 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     return true;
 }
 
-int deploymentPoints(Session & match,
+int deploymentPoints(Session & session,
                      DetachmentContext context,
                      const DetachmentCard & card,
                      bool ai,
                      DetachmentHeader & header)
 {
-    if (ai || (match.force_count == 0))
+    if (ai || (session.forceCount == 0))
     {
         return card.price;
     }
 
     // Vacancies count towards size, but not towards the suppression baseline.
-    const PlayerRoster & roster = match.armies.at(context.side).roster;
+    const PlayerRoster & roster = session.armies.at(context.side).roster;
     const unsigned live = roster.live.at(context.index);
     int points = 0;
 
@@ -127,7 +127,7 @@ int deploymentPoints(Session & match,
     {
         const UnitType * type = card.unitTypes.at(i);
 
-        if ((live & regiment_field::unitBit(i)) != 0U)
+        if ((live & regiment_record::unitBit(i)) != 0U)
         {
             points += type->price;
         }
@@ -138,7 +138,7 @@ int deploymentPoints(Session & match,
         }
     }
 
-    match.armies.at(context.side).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
+    session.armies.at(context.side).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
     return points;
 }
 
@@ -186,18 +186,18 @@ int DetachmentHeader::missingUnitPoints() const
     return points;
 }
 
-bool writeDetachmentHeader(Writer & writer, const Session & match, DetachmentContext context, const DetachmentCard & card)
+bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [side, index, experience] = context;
-    const int slot = match.armies.at(side).slots.at(index);
-    DetachmentHeader header{.flags = match.armies.at(side).detachmentFlags.at(index)};
+    const int slot = session.armies.at(side).slots.at(index);
+    DetachmentHeader header{.flags = session.armies.at(side).detachmentFlags.at(index)};
 
-    if (!collectUnitTypes(header, card) || !countUnits(header, match, context) || (header.count > card.count))
+    if (!collectUnitTypes(header, card) || !countUnits(header, session, context) || (header.count > card.count))
     {
         return false;
     }
 
-    put16(&writer, board::heading(match.armies.at(side).anchors.at(index).facing));
+    put16(&writer, board::heading(session.armies.at(side).anchors.at(index).facing));
     put16(&writer, header.count);
     put16(&writer, 1);
     put16(&writer, slot_rules::formationWidth);
@@ -205,9 +205,9 @@ bool writeDetachmentHeader(Writer & writer, const Session & match, DetachmentCon
     put16(&writer, side);
     put16(&writer, slot);
     put16(&writer, 0);
-    put16(&writer, match.armies.at(side).baseline.at(index));
+    put16(&writer, session.armies.at(side).baseline.at(index));
     put16(&writer, experience);
-    put16(&writer, match.armies.at(side).losses.at(index));
+    put16(&writer, session.armies.at(side).losses.at(index));
     put16(&writer, card.key);
 
     for (const auto & run : header.runs)
@@ -277,7 +277,7 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
 
     constexpr unsigned aircraftMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
-    const bool strike = ((ai && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
+    const bool strike = ((ai && (session.forceCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
                         ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
 
     if ((((header.flags & detachment_flag::parked) != 0U) != strike) || !collectUnitTypes(header, *card) ||

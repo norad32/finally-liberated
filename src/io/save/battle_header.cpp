@@ -18,44 +18,44 @@
 namespace save_io
 {
 
-void writeBattleHeader(Writer & writer, const Session & match)
+void writeBattleHeader(Writer & writer, const Session & session)
 {
-    put32(&writer, match.owner);
-    put32(&writer, match.battle->phase.code());
-    put32(&writer, match.action_mode);
+    put32(&writer, session.viewer);
+    put32(&writer, session.battle->phase.code());
+    put32(&writer, session.actionMode);
     put32(&writer, 0);
-    put32(&writer, weapon_bank::mask(match.battle->bank));
-    put32(&writer, match.round);
-    put32(&writer, match.turn);
-    put32(&writer, static_cast<uint32_t>(match.battle->fields));
-    put32(&writer, match.enemy_region);
-    put32(&writer, match.review);
-    put32(&writer, match.zoom);
+    put32(&writer, weapon_bank::mask(session.battle->bank));
+    put32(&writer, session.round);
+    put32(&writer, session.turn);
+    put32(&writer, static_cast<uint32_t>(session.battle->forceFields));
+    put32(&writer, session.enemyRegion);
+    put32(&writer, session.review);
+    put32(&writer, session.zoom);
 }
 
 // Points end combat. Bound the work of importing a long offensive: shield
 // repair can roll once per elapsed round per shield. The review is numbered
 // separately on return to side zero.
-int combatRoundLimit(const Session & match, bool regionalAutosave)
+int combatRoundLimit(const Session & session, bool regionalAutosave)
 {
     constexpr int campaignRounds = 4096;
     constexpr int siegeRounds = 16;
     constexpr int openingRounds = 15;
     constexpr int tutorialRounds = 11;
 
-    if ((match.force_count != 0) && ((match.flags & ~match_flag::tacticalSave) == 0) && (match.stage >= 1) &&
-        (match.stage <= slot_rules::defenseStage))
+    if ((session.forceCount != 0) && ((session.flags & ~session_flag::tacticalSave) == 0) && (session.stage >= 1) &&
+        (session.stage <= slot_rules::defenseStage))
     {
         return campaignRounds;
     }
 
-    if (regionalAutosave || ((match.force_count == 1) && (match.stage == 0U) &&
-                             ((match.flags == match_flag::tacticalSave) || (match.enemy_region == board::fortress))))
+    if (regionalAutosave || ((session.forceCount == 1) && (session.stage == 0U) &&
+                             ((session.flags == session_flag::tacticalSave) || (session.enemyRegion == board::fortress))))
     {
         return siegeRounds;
     }
 
-    return (match.force_count != 0) || ((match.flags & match_flag::opening) != 0) ? openingRounds : tutorialRounds;
+    return (session.forceCount != 0) || ((session.flags & session_flag::opening) != 0) ? openingRounds : tutorialRounds;
 }
 
 namespace
@@ -63,28 +63,29 @@ namespace
 
 constexpr int weaponBanks = 4;
 
-bool validTurn(const Session & match, Phase phase, unsigned fields, bool shared)
+bool validTurn(const Session & session, Phase phase, unsigned fields, bool shared)
 {
-    if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) >= match.armies.size()) ||
-        (!shared && (match.turn == 0) && (match.round == 1) && (phase != Phase::Idle)) || (fields > 1))
+    if ((session.saved_bank >= weaponBanks) || (session.round < 1) ||
+        (static_cast<unsigned>(session.turn) >= session.armies.size()) ||
+        (!shared && (session.turn == 0) && (session.round == 1) && (phase != Phase::Idle)) || (fields > 1))
     {
         return false;
     }
 
     // Only the viewer can be in the middle of a turn.
-    return (phase != Phase::Idle) || (match.turn == match.owner);
+    return (phase != Phase::Idle) || (session.turn == session.viewer);
 }
 
 bool validBattleMap(const Session & session, bool quick, int regionId)
 {
     const bool march =
-        (session.force_count == 1) && (session.stage == 0U) && ((session.flags & slot_rules::reinforcedFlag) == 0);
-    const bool offensiveBattle = (session.flags == match_flag::tacticalSave) && (session.stage >= 1) &&
+        (session.forceCount == 1) && (session.stage == 0U) && ((session.flags & slot_rules::reinforcedFlag) == 0);
+    const bool offensiveBattle = (session.flags == session_flag::tacticalSave) && (session.stage >= 1) &&
                                  (session.stage <= slot_rules::lastOffensiveStage);
 
     if (!march && !offensiveBattle)
     {
-        return quick ? ((regionId >= 1) && (regionId <= board::fortress)) : regionId == session.enemy_region;
+        return quick ? ((regionId >= 1) && (regionId <= board::fortress)) : regionId == session.enemyRegion;
     }
 
     // Several regions share an MPP. The header identifies the battlefield
@@ -99,18 +100,18 @@ bool validBattleMap(const Session & session, bool quick, int regionId)
     const bool adjacent = std::ranges::contains(home.neighbors, regionId);
     const auto stored = savedPath(session.saved_session);
     const std::string_view path{stored.data()};
-    return adjacent && (field.enemy.detachmentCount != 0) && (!offensiveBattle || (field.retained_count == 1)) &&
+    return adjacent && (field.enemy.detachmentCount != 0) && (!offensiveBattle || (field.retainedCount == 1)) &&
            std::cmp_equal(field.scenario, session.scenario) && (path.size() >= 4) && (path.substr(4) == field.map.data());
 }
 
-bool validReview(const Session & match, unsigned review)
+bool validReview(const Session & session, unsigned review)
 {
-    if ((review > 1) || ((review != 0U) && !isHotseat(match) && ((match.turn != match.owner) || (match.round < 2))))
+    if ((review > 1) || ((review != 0U) && !isHotseat(session) && ((session.turn != session.viewer) || (session.round < 2))))
     {
         return false;
     }
 
-    return match.round <= combatRoundLimit(match, false) + static_cast<int>((match.force_count != 0) && (review != 0U));
+    return session.round <= combatRoundLimit(session, false) + static_cast<int>((session.forceCount != 0) && (review != 0U));
 }
 
 } // namespace
@@ -119,11 +120,11 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
 {
     const unsigned viewer = dword(&reader);
     // Quick Battle rosters already name the humans. A campaign defender always moves second.
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
 
     if (!quick)
     {
-        setOnlyHuman(session, static_cast<int>((session.flags & match_flag::defense) != 0));
+        setOnlyHuman(session, static_cast<int>((session.flags & session_flag::defense) != 0));
     }
 
     if ((viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(viewer)))
@@ -131,9 +132,9 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
         return std::nullopt;
     }
 
-    session.owner = static_cast<int>(viewer);
+    session.viewer = static_cast<int>(viewer);
     const unsigned number = dword(&reader);
-    constexpr std::array saved = {Phase::Idle, Phase::FieldsActive, Phase::Withdrawing, Phase::Handover};
+    constexpr std::array saved = {Phase::Idle, Phase::PulsesActive, Phase::Withdrawing, Phase::Handover};
 
     if (!std::ranges::contains(saved, number, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }))
     {
@@ -142,9 +143,9 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
 
     const auto phase = static_cast<Phase>(number);
 
-    session.action_mode = binary::signedDword(&reader);
+    session.actionMode = binary::signedDword(&reader);
 
-    if ((static_cast<unsigned>(session.action_mode) > 1) || (dword(&reader) != 0U))
+    if ((static_cast<unsigned>(session.actionMode) > 1) || (dword(&reader) != 0U))
     {
         return std::nullopt;
     }
@@ -172,7 +173,7 @@ std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session,
         return std::nullopt;
     }
 
-    session.enemy_region = regionId;
+    session.enemyRegion = regionId;
     const unsigned review = dword(&reader);
 
     if (!validReview(session, review))

@@ -19,7 +19,7 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_field;
+namespace reg = regiment_record;
 
 constexpr int rearRegion = 16;
 
@@ -29,7 +29,7 @@ constexpr int rearRegion = 16;
 bool friendlyStep(const Session & session, int origin, int target, int conquered)
 {
     if ((target < 0) || (target >= slot_rules::regionLimit) || (session.regions.at(target).enemy.companies != 0U) ||
-        (session.regions.at(target).retained_count != 1) || (session.regions.at(target).retained.left != reg::bytes))
+        (session.regions.at(target).retainedCount != 1) || (session.regions.at(target).retained.left != reg::bytes))
     {
         return false;
     }
@@ -98,7 +98,7 @@ bool checkForceStatus(const CampaignForce * force)
 
 bool onlySelectedForceSpentAction(const Session & session, unsigned index)
 {
-    for (int i = 0; i < session.force_count; i++)
+    for (int i = 0; i < session.forceCount; i++)
     {
         if (session.forces.at(i).actions != static_cast<int>(std::cmp_not_equal(i, index)))
         {
@@ -145,7 +145,7 @@ ForcePosition expectedForce(const Session & session, const CampaignLoad & load, 
         return {.region = rearRegion, .actions = 1};
     }
 
-    int region = load.regional && (i != 0) ? session.enemy_region : static_cast<int>(load.captured);
+    int region = load.regional && (i != 0) ? session.enemyRegion : static_cast<int>(load.captured);
     int actions = load.captured ? session.stage : static_cast<int>(!load.tactical);
 
     if (load.regional)
@@ -226,14 +226,14 @@ void writeCampaignForces(Writer & writer, const Session & session)
 bool readCampaignForces(Reader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load)
 {
     const int earlyForces = 1 + static_cast<int>(load.captured && (load.victory != 0U));
-    session.force_count = load.capturedTurn >= 4 ? 3 : earlyForces;
+    session.forceCount = load.capturedTurn >= 4 ? 3 : earlyForces;
 
-    if (dword(&reader) != static_cast<unsigned>(session.force_count))
+    if (dword(&reader) != static_cast<unsigned>(session.forceCount))
     {
         return false;
     }
 
-    for (int i = 0; i < session.force_count; i++)
+    for (int i = 0; i < session.forceCount; i++)
     {
         if (!readCampaignForce(reader, session, catalog, load, i))
         {
@@ -248,7 +248,7 @@ bool readCampaignForces(Reader & reader, Session & session, const Catalog & cata
 
     const unsigned index = dword(&reader);
 
-    if (reader.failed || std::cmp_greater_equal(index, session.force_count) || (load.siege && load.tactical && (index != 1)))
+    if (reader.failed || std::cmp_greater_equal(index, session.forceCount) || (load.siege && load.tactical && (index != 1)))
     {
         return false;
     }

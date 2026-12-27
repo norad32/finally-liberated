@@ -55,12 +55,12 @@ namespace board
     return (left.x == right.x) && (left.y == right.y);
 }
 
-int staggeredDistance(int x, int y, int tx, int ty);
+int staggeredDistance(int x, int y, int targetX, int targetY);
 [[nodiscard]] inline int staggeredDistance(Position from, Position to)
 {
     return staggeredDistance(from.x, from.y, to.x, to.y);
 }
-int tileDirection(int x, int y, int tx, int ty, int fallback);
+int tileDirection(int x, int y, int targetX, int targetY, int fallback);
 
 struct RouteNode
 {

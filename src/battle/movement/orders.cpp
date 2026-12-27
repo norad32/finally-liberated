@@ -5,31 +5,31 @@
 #include "battle/movement/travel_cost.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <cstring>
 
-void chargeTarget(BattleGame * game, Unit * attacker, const Unit * target)
+void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
 {
-    MatchState * session = &game->session;
-    attacker->target = session->unitIndex(target);
+    Battlefield & battlefield = game.battlefield;
+    attacker.target = battlefield.unitIndex(target);
     // The unit keeps its own tile as its goal until it finds a way to the target.
     // The last path is part of the save, so it stays until a new one is found.
-    const auto runs = attacker->route.runs;
-    attacker->route = Route{.goal = attacker->position, .charging = true};
-    attacker->route.runs = runs;
-    game->events(battle_event::ChargeOrdered{.unitIndex = session->unitIndex(attacker)});
-    attacker->position.facing = board::withHeading(board::charging, board::heading(attacker->position.facing));
-    session->action_mode = 1;
-    session->moveInFormation = false;
-    session->battle->phase.move();
+    const auto runs = attacker.route.runs;
+    attacker.route = Route{.goal = attacker.position, .charging = true};
+    attacker.route.runs = runs;
+    game.events(battle_event::ChargeOrdered{.unitIndex = battlefield.unitIndex(attacker)});
+    attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
+    battlefield.actionMode = 1;
+    battlefield.moveInFormation = false;
+    battlefield.battle->phase.move();
 
-    if (session->turn == session->owner)
+    if (battlefield.turn == battlefield.viewer)
     {
         routes::reachedContact(game, attacker);
     }
@@ -38,7 +38,7 @@ void chargeTarget(BattleGame * game, Unit * attacker, const Unit * target)
 namespace
 {
 
-bool canAffordStep(const MatchState & session, const Unit & unit)
+bool canAffordStep(const Battlefield & battlefield, const Unit & unit)
 {
     if (unit.route.count == 0)
     {
@@ -46,7 +46,7 @@ bool canAffordStep(const MatchState & session, const Unit & unit)
     }
 
     const int direction = unit.route.runs.front().direction;
-    const int cost = stepCost(&session, &unit, unit.position.x, unit.position.y, direction, true);
+    const int cost = stepCost(battlefield, unit, unit.position.x, unit.position.y, direction, true);
     return (cost <= unit.movement) || (cost >= route_flag::blocked);
 }
 
@@ -58,64 +58,64 @@ void leaveHalfTurned(Unit & unit, int heading)
     if (unit.isSquad() && (goal != heading))
     {
         unit.route.heading = heading;
-        unit.route.turning = true;
+        unit.route.rotating = true;
     }
 }
 
 } // namespace
 
-bool aiMove(BattleGame * game, Unit * unit, int x, int y)
+bool aiMove(BattleGame & game, Unit & unit, int x, int y)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    game->events(battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = session->unitIndex(unit), .x = x, .y = y});
+    game.events(battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = battlefield.unitIndex(unit), .x = x, .y = y});
 
-    unit->route = Route{.goal = {.x = x, .y = y, .facing = 0}};
-    unit->stripped = true;
+    unit.route = Route{.goal = {.x = x, .y = y, .facing = 0}};
+    unit.stripped = true;
 
-    if (routes::search(session, unit, x, y, false, Occupancy::Penalize) == 0)
+    if (routes::search(battlefield, unit, x, y, false, Occupancy::Penalize) == 0)
     {
         routes::stop(game, unit);
         return false;
     }
 
-    encodeRoute(session, unit, false);
-    session->action_mode = 1;
-    const int heading = board::heading(unit->position.facing);
-    const bool affordable = canAffordStep(*session, *unit);
+    encodeRoute(battlefield, unit, false);
+    battlefield.actionMode = 1;
+    const int heading = board::heading(unit.position.facing);
+    const bool affordable = canAffordStep(battlefield, unit);
 
     /* Keep the destination even if movement must wait for the gunner's recoil to finish. */
-    if (unit->recoil == 0)
+    if (unit.recoil == 0)
     {
         routes::followAi(game, unit);
     }
 
     // The search can underrate the first step. The order then ends at once, with the unit only
     // half turned.
-    if (!affordable && (unit->recoil == 0))
+    if (!affordable && (unit.recoil == 0))
     {
-        leaveHalfTurned(*unit, heading);
+        leaveHalfTurned(unit, heading);
         return true;
     }
 
     /* Reselect the mover only after routing. A lingering blast can clear the selection during
        the tile scan, and synchronous Snap Fire can take over the phase on arrival. */
-    if (session->battle->phase.idle())
+    if (battlefield.battle->phase.idle())
     {
-        session->selected = session->unitIndex(unit);
-        session->battle->no_selection = false;
-        session->battle->phase.move();
+        battlefield.selected = battlefield.unitIndex(unit);
+        battlefield.battle->noSelection = false;
+        battlefield.battle->phase.move();
     }
 
     return true;
 }
 
-void startWithdrawal(BattleGame * game, Unit * unit, Position goal)
+void startWithdrawal(BattleGame & game, Unit & unit, Position goal)
 {
-    unit->route = Route{.goal = goal};
-    unit->stripped = true;
+    unit.route = Route{.goal = goal};
+    unit.stripped = true;
 
-    if (findRoute(&game->session, unit, goal.x, goal.y, false, false) > 1)
+    if (findRoute(game.battlefield, unit, goal.x, goal.y, false, false) > 1)
     {
         routes::beginStep(game, unit);
     }
@@ -128,42 +128,42 @@ void startWithdrawal(BattleGame * game, Unit * unit, Position goal)
 namespace
 {
 
-void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSearch)
+void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedSearch)
 {
-    MatchState * session = &game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    if (!f->isActive() || ((f != lead) && (!session->moveInFormation || !sameDetachment(*f, *lead))))
+    if (!unit.isActive() || ((&unit != &lead) && (!battlefield.moveInFormation || !sameDetachment(unit, lead))))
     {
         return;
     }
 
-    const Position goal = f->route.goal;
+    const Position goal = unit.route.goal;
 
-    game->events(battle_event::RouteTraced{
-        .site = session->moveInFormation ? "route_group:1" : "battle_input:1",
-        .unitIndex = session->unitIndex(f),
+    game.events(battle_event::RouteTraced{
+        .site = battlefield.moveInFormation ? "route_group:1" : "battle_input:1",
+        .unitIndex = battlefield.unitIndex(unit),
         .x = goal.x,
         .y = goal.y,
     });
 
     /* A route search restores just the occupant bits at its origin.
        The next formation search re-marks the other moving units. */
-    for (int j = 0; session->moveInFormation && (j < session->count); j++)
+    for (int j = 0; battlefield.moveInFormation && (j < battlefield.count); j++)
     {
-        if (sameDetachment(*f, session->units.at(j)) && ((session->units.at(j).flags & unit_flag::inTransit) != 0U))
+        if (sameDetachment(unit, battlefield.units.at(j)) && ((battlefield.units.at(j).flags & unit_flag::inTransit) != 0U))
         {
-            session->units.at(j).stripped = false;
+            battlefield.units.at(j).stripped = false;
         }
     }
 
-    f->stripped = true;
-    memset(f->route.runs.data(), 0, sizeof f->route.runs);
+    unit.stripped = true;
+    memset(unit.route.runs.data(), 0, sizeof unit.route.runs);
 
-    if (findRoute(session, f, goal.x, goal.y, false, true) <= 1)
+    if (findRoute(battlefield, unit, goal.x, goal.y, false, true) <= 1)
     {
-        f->route.goal = f->position;
+        unit.route.goal = unit.position;
 
-        if (f == lead)
+        if (&unit == &lead)
         {
             failedSearch = true;
         }
@@ -172,18 +172,18 @@ void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSear
     }
 
     const Undo prior = {
-        .position = f->position,
-        .movement = f->movement,
-        .uses = f->uses,
-        .flags = f->flags,
+        .position = unit.position,
+        .movement = unit.movement,
+        .uses = unit.uses,
+        .flags = unit.flags,
         .valid = true,
     };
 
-    if (routes::beginStep(game, f))
+    if (routes::beginStep(game, unit))
     {
-        game->events(battle_event::FirstStepTaken{.unitIndex = session->unitIndex(f), .leading = f == lead});
-        f->undo = prior;
-        session->battle->phase.move();
+        game.events(battle_event::FirstStepTaken{.unitIndex = battlefield.unitIndex(unit), .leading = &unit == &lead});
+        unit.undo = prior;
+        battlefield.battle->phase.move();
     }
 }
 
@@ -191,156 +191,156 @@ void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSear
 
 DigInResult digIn(const BattleGame & game, Unit & unit)
 {
-    if ((squadSize(unit.unitType) != board::squadMembers) || (unit.movement < unit.unitType->speed))
+    if ((squadSize(*unit.unitType) != board::squadMembers) || (unit.movement < unit.unitType->speed))
     {
         return DigInResult::Refused;
     }
 
-    if (!canDigIn(&game.session.map, unit.position.x, unit.position.y))
+    if (!canDigIn(game.battlefield.map, unit.position.x, unit.position.y))
     {
         return DigInResult::WrongGround;
     }
 
     unit.digging = true;
     unit.movement = unit.uses = 0;
-    game.events(battle_event::DigInStarted{.unitIndex = game.session.unitIndex(&unit)});
+    game.events(battle_event::DigInStarted{.unitIndex = game.battlefield.unitIndex(unit)});
     return DigInResult::Started;
 }
 
-bool issueOrder(BattleGame * game, int x, int y)
+bool issueOrder(BattleGame & game, int x, int y)
 {
-    MatchState * session = &game->session;
-    Unit * lead = &session->units.at(session->selected);
-    const int dx = x - lead->position.x;
-    const int dy = y - lead->position.y;
+    Battlefield & battlefield = game.battlefield;
+    Unit & lead = battlefield.units.at(battlefield.selected);
+    const int dx = x - lead.position.x;
+    const int dy = y - lead.position.y;
 
-    if (!session->battle->phase.idle() || (lead->movement == 0) || lead->dugIn || (mapCell(&session->map, x, y) == nullptr))
+    if (!battlefield.battle->phase.idle() || (lead.movement == 0) || lead.dugIn || (mapCell(battlefield.map, x, y) == nullptr))
     {
         return false;
     }
 
-    const int direction = lead->route.turning ? lead->route.heading : board::heading(lead->position.facing);
-    game->events(battle_event::MovePlanned{.unitIndex = session->selected});
+    const int direction = lead.route.rotating ? lead.route.heading : board::heading(lead.position.facing);
+    game.events(battle_event::MovePlanned{.unitIndex = battlefield.selected});
     bool failedSearch = false;
-    lead->route.goal = Position{.x = x, .y = y, .facing = lead->position.facing};
+    lead.route.goal = Position{.x = x, .y = y, .facing = lead.position.facing};
 
-    for (int i = 0; session->moveInFormation && (i < session->count); i++)
+    for (int i = 0; battlefield.moveInFormation && (i < battlefield.count); i++)
     {
-        Unit * unit = &session->units.at(i);
+        Unit & unit = battlefield.units.at(i);
 
-        if ((unit == lead) || !sameDetachment(*unit, *lead) || !unit->isActive())
+        if ((&unit == &lead) || !sameDetachment(unit, lead) || !unit.isActive())
         {
             continue;
         }
 
-        Position goal = {.x = unit->position.x + dx, .y = unit->position.y + dy, .facing = unit->position.facing};
+        Position goal = {.x = unit.position.x + dx, .y = unit.position.y + dy, .facing = unit.position.facing};
 
-        if ((routes::search(session, unit, goal.x, goal.y, false, Occupancy::Project) == 0) &&
-            !routes::backtrack(session, unit, &goal))
+        if ((routes::search(battlefield, unit, goal.x, goal.y, false, Occupancy::Project) == 0) &&
+            !routes::backtrack(battlefield, unit, &goal))
         {
-            goal = lead->route.goal;
+            goal = lead.route.goal;
 
-            if (!routes::backtrack(session, unit, &goal))
+            if (!routes::backtrack(battlefield, unit, &goal))
             {
                 continue;
             }
         }
 
-        unit->route.goal = goal;
+        unit.route.goal = goal;
     }
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        orderUnit(game, lead, &session->units.at(i), failedSearch);
+        orderUnit(game, lead, battlefield.units.at(i), failedSearch);
     }
 
     /* A failed search returns zero, unlike a spent route (-1). The next phase poll reattaches
        the marker even though no movement or undo slot was committed. */
-    if (!session->battle->phase.idle())
+    if (!battlefield.battle->phase.idle())
     {
-        session->action_mode = 1;
+        battlefield.actionMode = 1;
     }
     else if (failedSearch)
     {
-        session->battle->phase.move();
+        battlefield.battle->phase.move();
     }
 
-    if (!session->battle->phase.idle())
+    if (!battlefield.battle->phase.idle())
     {
-        game->events(
-            battle_event::MoveOrdered{.direction = session->moveInFormation ? board::heading(unitFrame(lead)) : direction});
+        game.events(
+            battle_event::MoveOrdered{.direction = battlefield.moveInFormation ? board::heading(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */
-        if (lead->isAircraft())
+        if (lead.isAircraft())
         {
-            session->battle->turn_pending = true;
+            battlefield.battle->rotationPending = true;
         }
     }
 
-    return !session->battle->phase.idle();
+    return !battlefield.battle->phase.idle();
 }
 
 /* The logical height changes immediately. Both channels retain the original height until
    the first SET step. */
-bool adjustFlight(BattleGame * game, Unit * unit, int change)
+bool adjustFlight(BattleGame & game, Unit & unit, int change)
 {
-    MatchState * session = &game->session;
-    const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
-    const int goal = unit->altitude + change;
+    Battlefield & battlefield = game.battlefield;
+    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
+    const int goal = unit.altitude + change;
 
-    if (!unit->isAircraft() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
+    if (!unit.isAircraft() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
         (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
     {
         return false;
     }
 
-    unit->flight_start = unit->altitude;
-    unit->flight_floor = binary::masked(cell->feature, board::heightMask);
+    unit.flightStart = unit.altitude;
+    unit.flightFloor = binary::masked(cell->feature, board::heightMask);
 
-    unit->flight_delta = change;
-    unit->flight_delay = 0;
-    unit->altitude = goal;
-    game->events(battle_event::AltitudeChanged{.unitIndex = session->unitIndex(unit), .change = change});
-    session->battle->phase.move();
+    unit.flightDelta = change;
+    unit.flightDelay = 0;
+    unit.altitude = goal;
+    game.events(battle_event::AltitudeChanged{.unitIndex = battlefield.unitIndex(unit), .change = change});
+    battlefield.battle->phase.move();
     return true;
 }
 
-void undoOrder(BattleGame * game)
+void undoOrder(BattleGame & game)
 {
-    MatchState * session = &game->session;
-    const Unit * lead = &session->units.at(session->selected);
+    Battlefield & battlefield = game.battlefield;
+    const Unit & lead = battlefield.units.at(battlefield.selected);
 
-    for (int i = 0; i < session->count; i++)
+    for (int i = 0; i < battlefield.count; i++)
     {
-        Unit * unit = &session->units.at(i);
+        Unit & unit = battlefield.units.at(i);
 
-        if (!unit->undo.valid || ((unit != lead) && (!session->moveInFormation || !sameDetachment(*unit, *lead))))
+        if (!unit.undo.valid || ((&unit != &lead) && (!battlefield.moveInFormation || !sameDetachment(unit, lead))))
         {
             continue;
         }
 
-        const Position old = unit->position;
-        unit->position = unit->undo.position;
-        unit->movement = unit->undo.movement;
-        unit->uses = unit->undo.uses;
-        unit->flags = unit->undo.flags;
-        unit->undo.valid = false;
+        const Position old = unit.position;
+        unit.position = unit.undo.position;
+        unit.movement = unit.undo.movement;
+        unit.uses = unit.undo.uses;
+        unit.flags = unit.undo.flags;
+        unit.undo.valid = false;
         routes::stop(game, unit);
-        unit->route.finishing = false;
+        unit.route.finishing = false;
 
-        for (Member & member : unit->members)
+        for (Member & member : unit.members)
         {
             member.walking = false;
         }
 
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
 
-        game->events(battle_event::MoveUndone{.unitIndex = i, .from = old});
+        game.events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 
-        unit->arrived = unit->reserved = unit->stripped = false;
+        unit.arrived = unit.reserved = unit.stripped = false;
     }
 
-    game->events(battle_event::OrdersChanged{});
-    game->events(battle_event::RangeRefreshed{.changed = updateRange(session)});
+    game.events(battle_event::OrdersChanged{});
+    game.events(battle_event::RangeRefreshed{.changed = updateRange(battlefield)});
 }

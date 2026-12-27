@@ -64,7 +64,7 @@ struct Barrage : test_support::Skirmish
     {
         shooter->uses = 1;
         battle->bank = 0;
-        fireSelected(game.get(), "test");
+        fireSelected(*game, "test");
     }
 
     void advance(const std::vector<uint32_t> & frames, uint32_t duration)
@@ -135,7 +135,7 @@ TEST_CASE("StateHash_Should_IgnorePoses", "[battle][loop]")
 {
     Barrage battle{1};
     const auto before = stateHash(*battle.session, battle.game->rng);
-    battle.session->viewOf(*battle.shooter).pose_frame.fill(3);
+    battle.session->viewOf(*battle.shooter).poseFrame.fill(3);
     CHECK(stateHash(*battle.session, battle.game->rng) == before);
 }
 

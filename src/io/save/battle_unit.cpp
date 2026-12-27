@@ -65,19 +65,19 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass 
 
     return (unitClass == UnitClass::Vehicle) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
            (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~thirdShot) == 0) &&
-           (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
+           (((unit->flags & unit_flag::noOrders) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool checkUnitPose(const Session & match, const Unit & unit, UnitClass unitClass, const UnitHeader & header)
+bool checkUnitPose(const Session & session, const Unit & unit, UnitClass unitClass, const UnitHeader & header)
 {
     const int frame = header.frame;
-    const int stance = unitFrame(&unit);
+    const int stance = unitFrame(unit);
     const bool recoil =
-        (unitClass == UnitClass::Titan) ||
-        ((unitClass != UnitClass::Infantry) && ((match.force_count != 0) || ((match.flags & match_flag::quickBattle) != 0) ||
-                                                (((match.flags & match_flag::opening) != 0) && (unit.side == 0))));
+        (unitClass == UnitClass::Titan) || ((unitClass != UnitClass::Infantry) &&
+                                            ((session.forceCount != 0) || ((session.flags & session_flag::quickBattle) != 0) ||
+                                             (((session.flags & session_flag::opening) != 0) && (unit.side == 0))));
     const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact = (match.force_count != 0) &&
+    const bool contact = (session.forceCount != 0) &&
                          ((unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle)) &&
                          (frame == pose(contactPose));
 
@@ -102,7 +102,7 @@ bool readPoseExtension(Reader & reader,
                        const UnitHeader & header)
 {
     const UnitType * unitType = unit->unitType;
-    const int size = squadSize(unitType);
+    const int size = squadSize(*unitType);
     const unsigned extension = unitExtension(size, unitClass);
 
     if ((unit->flags & extensionMask) != extension)
@@ -119,7 +119,7 @@ bool readPoseExtension(Reader & reader,
 
     if (size > 1)
     {
-        makeSquad(unit, CosmeticRandom{rng});
+        makeSquad(*unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
         unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
         return readSquadPose(reader, *unit, session.viewOf(*unit), size);
@@ -133,7 +133,7 @@ bool readPoseExtension(Reader & reader,
     if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
-        equipUnit(unit, Dice{rng});
+        equipUnit(*unit, Dice{rng});
         return readEquipment(reader, *unit, catalog);
     }
 
@@ -146,18 +146,18 @@ bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit 
     {
         const bool eligible = canSaveAircraft(*session, *unit, regional, slot);
 
-        if (!eligible || ((session->flags & match_flag::quickBattle) != 0))
+        if (!eligible || ((session->flags & session_flag::quickBattle) != 0))
         {
             return eligible;
         }
     }
-    else if ((squadSize(unit->unitType) == 1) && (unitClass != UnitClass::LightVehicle) && (unitClass != UnitClass::Walker) &&
+    else if ((squadSize(*unit->unitType) == 1) && (unitClass != UnitClass::LightVehicle) && (unitClass != UnitClass::Walker) &&
              (unitClass != UnitClass::Vehicle) && (unitClass != UnitClass::SuperHeavy) && (unitClass != UnitClass::Titan))
     {
         return false;
     }
 
-    if ((unitClass == UnitClass::Titan) && !validMounts(unit))
+    if ((unitClass == UnitClass::Titan) && !validMounts(*unit))
     {
         return false;
     }
@@ -174,7 +174,7 @@ bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit 
 
 void writeUnit(Writer & writer, const Unit & unit, const UnitView & unitView)
 {
-    writeUnitHeader(writer, unit, unitFrame(&unit));
+    writeUnitHeader(writer, unit, unitFrame(unit));
 
     if ((unit.flags & unit_flag::aircraft) != 0U)
     {
@@ -244,7 +244,7 @@ bool readUnit(Reader & reader,
 
 bool canSaveUnits(const Session & session, int slot, bool regional)
 {
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
 
     for (int i = 0; i < session.count; i++)
     {
@@ -255,7 +255,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
 
         if (unit->detached)
         {
-            if (!session.battle->no_selection && (i == session.selected))
+            if (!session.battle->noSelection && (i == session.selected))
             {
                 return false;
             }
@@ -272,15 +272,15 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
            the firing bank, but restoration resumes the idle facing. */
         /* A delayed turn can retain the last run across handover.
            No movement callback is live at this point. */
-        const bool paused = regional && (unit->route.turning || session.restored) && hasRetainedLeg(session, *unit);
+        const bool paused = regional && (unit->route.rotating || session.restored) && hasRetainedLeg(session, *unit);
 
-        if ((unit->transfer_action != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
+        if ((unit->transferAction != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
             ((unit->recoil != 0) && (unit->recoil != primaryRecoil) && (unit->recoil != secondaryRecoil) &&
              ((unit->recoil != launcherRecoil) || (unitClass != UnitClass::Titan)) &&
              (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
             ((unit->recoil != 0) && (unitClass != UnitClass::Titan) &&
              ((unitClass == UnitClass::Infantry) ||
-              (!regional && !quick && (((session.flags & match_flag::opening) == 0) || (unit->side != 0))))))
+              (!regional && !quick && (((session.flags & session_flag::opening) == 0) || (unit->side != 0))))))
         {
             return false;
         }

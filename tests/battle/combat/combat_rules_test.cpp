@@ -29,7 +29,7 @@ TEST_CASE("CloseCombatRating_Should_ReduceInfantryStrengthForMissingMembers", "[
 {
     const UnitType infantry{.flags = unit_type_flag::infantry, .closeAssaultFactor = 5};
     const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .memberDelays = {1, 0, 1, 0}};
-    CHECK(closeCombatRating(&squad).score == 3);
+    CHECK(closeCombatRating(squad).score == 3);
 }
 
 TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "[battle][combat]")
@@ -38,13 +38,13 @@ TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "
     const Unit attacker{.unitType = &infantry};
     const Unit defender{.unitType = &infantry, .engagements = 1};
     std::array<CloseCombatScore, 2> estimate{};
-    resolveCloseCombat(&attacker, &defender, std::nullopt, estimate);
+    resolveCloseCombat(attacker, defender, std::nullopt, estimate);
     CHECK(estimate.front().score - estimate.back().score == 4);
 }
 
 TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_ApplyArmourAndPriorEngagementRolls", "[battle][combat]")
 {
-    resolveCloseCombat(&attacker, &defender, Dice{rng}, result);
+    resolveCloseCombat(attacker, defender, Dice{rng}, result);
     CHECK(std::array{result.front().score, result.back().score} == std::array{20, 11});
 }
 
@@ -53,7 +53,7 @@ TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeArmourAn
     static std::vector<std::string_view> draws;
     draws.clear();
     rng.observe = [](const char * site, uint32_t, uint32_t, int) { draws.emplace_back(site); };
-    resolveCloseCombat(&attacker, &defender, Dice{rng}, result);
+    resolveCloseCombat(attacker, defender, Dice{rng}, result);
     const std::vector<std::string_view> expected{
         "next_seeded:1",
         "assault_strength:1",
@@ -77,14 +77,14 @@ TEST_CASE("ChargeLoss_Should_ApportionMemberLossAcrossHits_If_UnitIsShielded", "
 {
     const UnitType type{.price = 145, .limit = 2};
     const Unit unit{.unitType = &type, .flags = unit_flag::shielded};
-    CHECK(chargeLoss(31, &unit, 3) == 43);
+    CHECK(chargeLoss(31, unit, 3) == 43);
 }
 
 TEST_CASE("ChargeLoss_Should_ChargeFullMemberShare_If_UnitIsUnshielded", "[battle][combat]")
 {
     const UnitType type{.price = 145, .limit = 2};
     const Unit unit{.unitType = &type};
-    CHECK(chargeLoss(31, &unit, 3) == 79);
+    CHECK(chargeLoss(31, unit, 3) == 79);
 }
 
 TEST_CASE("LossPercent_Should_IncludeLowUpdateBit", "[battle][combat]")
@@ -100,11 +100,11 @@ TEST_CASE("LossPenalty_Should_StopIncreasingAtTotalLoss", "[battle][combat]")
 TEST_CASE("WeaponReaches_Should_RejectPulsaShotInsideMinimumRange", "[battle][combat]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
-    CHECK_FALSE(weaponReaches(&pulsa, 11));
+    CHECK_FALSE(weaponReaches(pulsa, 11));
 }
 
 TEST_CASE("WeaponReaches_Should_AllowPulsaShotAtMinimumRange", "[battle][combat]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
-    CHECK(weaponReaches(&pulsa, 12));
+    CHECK(weaponReaches(pulsa, 12));
 }

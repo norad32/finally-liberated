@@ -3,17 +3,17 @@
 #include "fl/battle/geometry.hpp"
 
 struct Projectile;
-struct MatchState;
+struct Battlefield;
 struct Unit;
 
 // Shared by ordinary shots and area shots.
-namespace volley
+namespace weapon
 {
 
 // From the middle of the tile to the weapon mount, in pixels. The height is taken off y.
 [[nodiscard]] Pixel mountOffset(const Unit & unit, int slot, int direction);
 
 [[nodiscard]] int shotCount(const Unit & unit, int slot);
-void project(const MatchState & session, const Unit & left, int slot, Projectile & shot, Pixel aim);
+void project(const Battlefield & battlefield, const Unit & attacker, int slot, Projectile & shot, Pixel aim);
 
-} // namespace volley
+} // namespace weapon

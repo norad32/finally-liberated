@@ -3,8 +3,8 @@
 #include "battle/combat/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
@@ -12,27 +12,27 @@
 
 void aimSelected(BattleGame & game)
 {
-    MatchState & session = game.session;
-    Unit & unit = session.units.at(session.selected);
+    Battlefield & battlefield = game.battlefield;
+    Unit & unit = battlefield.units.at(battlefield.selected);
     const bool aimed = unit.target >= 0;
-    chooseTarget(&session, &unit, false);
+    chooseTarget(battlefield, unit, false);
 
     if (!aimed && (unit.target >= 0))
     {
-        game.events(battle_event::TargetFound{.unitIndex = session.selected});
+        game.events(battle_event::TargetFound{.unitIndex = battlefield.selected});
     }
 }
 
-void cycleUnit(BattleGame * game, int previous)
+void cycleUnit(BattleGame & game, int previous)
 {
-    MatchState & session = game->session;
+    Battlefield & battlefield = game.battlefield;
 
-    if (air_support::endStrike(*game) && !session.units.at(session.selected).detached)
+    if (air_support::endStrike(game) && !battlefield.units.at(battlefield.selected).detached)
     {
         return;
     }
 
-    const int next = eligibleUnit(&session, previous, game->shared_turn != 0);
+    const int next = eligibleUnit(battlefield, previous, game.sharedTurn != 0);
 
     if ((next < 0) || (next == previous))
     {
@@ -41,14 +41,14 @@ void cycleUnit(BattleGame * game, int previous)
 
     if (previous >= 0)
     {
-        game->events(battle_event::SelectionLeft{});
+        game.events(battle_event::SelectionLeft{});
     }
 
-    Battle & battle = *session.battle;
-    session.selected = next;
-    battle.no_selection = false;
-    battle.marker_time = marker_state::markerDue;
-    battle.bank = weapon_bank::selection(session.units.at(next).uses);
-    aimSelected(*game);
-    game->events(battle_event::UnitSelected{.unitIndex = next});
+    Battle & battle = *battlefield.battle;
+    battlefield.selected = next;
+    battle.noSelection = false;
+    battle.markerTime = marker_state::markerDue;
+    battle.bank = weapon_bank::selection(battlefield.units.at(next).uses);
+    aimSelected(game);
+    game.events(battle_event::UnitSelected{.unitIndex = next});
 }

@@ -10,21 +10,21 @@
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
 
-void weapon_effects::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.missile = Missile::Warp;
-    shot.payload = missile::rollPayload(Dice{game.rng}); // The severity of the last critical hit.
-    missile::launch(game, unit, shot);
+    shot.payload = weapon::rollPayload(Dice{game.rng}); // The severity of the last critical hit.
+    weapon::launchMissile(game, unit, shot);
 }
 
-void weapon_effects::landWarp(BattleGame & game, const Projectile & shot)
+void weapon::landWarp(BattleGame & game, const Projectile & shot)
 {
     if (shot.target < 0)
     {
         return;
     }
 
-    auto & unit = game.session.units.at(shot.target);
+    auto & unit = game.battlefield.units.at(shot.target);
 
     if (unit.isDestroyed())
     {
@@ -33,16 +33,16 @@ void weapon_effects::landWarp(BattleGame & game, const Projectile & shot)
 
     if (unit.isTitan())
     {
-        combat::absorbDamage(game, &unit, 0);
-        combat::absorbDamage(game, &unit, 0);
+        combat::absorbDamage(game, unit, 0);
+        combat::absorbDamage(game, unit, 0);
 
-        if (combat::absorbDamage(game, &unit, shot.payload))
+        if (combat::absorbDamage(game, unit, shot.payload))
         {
             game.events(battle_event::ArmourHit{.unitIndex = shot.target});
             return;
         }
     }
 
-    combat::thinSquad(game, &unit);
-    combat::impactLoss(game, &unit, "missile_flight:1");
+    combat::thinSquad(game, unit);
+    combat::impactLoss(game, unit, "missile_flight:1");
 }

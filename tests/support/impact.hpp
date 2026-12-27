@@ -24,7 +24,7 @@ struct Impact : Skirmish
 
     Projectile & land(Missile missile)
     {
-        Projectile & shot = battle->shots.at(battle->shot_count++);
+        Projectile & shot = battle->shots.at(battle->shotCount++);
         shot =
             Projectile{.weapon = &gun, .target = 1, .remaining = 1, .cell = target->position, .sheet = -1, .missile = missile};
         return shot;
@@ -36,7 +36,7 @@ struct Impact : Skirmish
         resolve();
     }
 
-    void resolve() { advanceProjectiles(game.get(), 1); }
+    void resolve() { advanceProjectiles(*game, 1); }
 
     void makeTitan()
     {

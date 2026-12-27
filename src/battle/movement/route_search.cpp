@@ -4,7 +4,7 @@
 #include "battle/movement/occupancy.hpp"
 #include "battle/movement/travel_cost.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/match.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
@@ -14,7 +14,7 @@
 #include <cstring>
 #include <utility>
 
-namespace search_rules
+namespace
 {
 
 constexpr int maxRuns = 8;
@@ -27,12 +27,12 @@ constexpr int lowPressureStep = 16;
 constexpr int fallbackMargin = 10;
 constexpr int priorityLimit = 254;
 
-} // namespace search_rules
+} // namespace
 
-int chooseStep(const MatchState * session, const Unit * unit, int x, int y, int preferred, bool project)
+int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y, int preferred, bool project)
 {
-    const auto & scores = session->search.routeCosts;
-    const int here = scores.at(cellIndex(session->map, x, y));
+    const auto & scores = battlefield.search.routeCosts;
+    const int here = scores.at(cellIndex(battlefield.map, x, y));
 
     if (here <= 1)
     {
@@ -45,15 +45,15 @@ int chooseStep(const MatchState * session, const Unit * unit, int x, int y, int 
         const int d = routes::headings.at(index);
         const Position next = board::adjacent({.x = x, .y = y}, d);
 
-        if (mapCell(&session->map, next.x, next.y) == nullptr)
+        if (mapCell(battlefield.map, next.x, next.y) == nullptr)
         {
             continue;
         }
 
-        const int value = scores.at(cellIndex(session->map, next.x, next.y));
+        const int value = scores.at(cellIndex(battlefield.map, next.x, next.y));
 
         if ((value != 0) && (value < here) &&
-            (value + routes::price(session, unit, x, y, d, project ? Occupancy::Vacate : Occupancy::Live, false) == here))
+            (value + routes::price(battlefield, unit, x, y, d, project ? Occupancy::Vacate : Occupancy::Live, false) == here))
         {
             return index;
         }
@@ -62,16 +62,16 @@ int chooseStep(const MatchState * session, const Unit * unit, int x, int y, int 
     return -1;
 }
 
-void encodeRoute(const MatchState * session, Unit * unit, bool project)
+void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project)
 {
-    Route * route = &unit->route;
-    Position position = unit->position;
-    const int first = static_cast<int>((unit->flags & unit_flag::inTransit) != 0U);
-    route->count = first;
+    Route & route = unit.route;
+    Position position = unit.position;
+    const int first = static_cast<int>((unit.flags & unit_flag::inTransit) != 0U);
+    route.count = first;
 
     for (;;)
     {
-        const int step = chooseStep(session, unit, position.x, position.y, -1, project);
+        const int step = chooseStep(battlefield, unit, position.x, position.y, -1, project);
 
         if (step < 0)
         {
@@ -80,17 +80,17 @@ void encodeRoute(const MatchState * session, Unit * unit, bool project)
 
         const int d = routes::headings.at(step);
 
-        if ((route->count == first) || std::cmp_not_equal(route->runs.at(route->count - 1).direction, d))
+        if ((route.count == first) || std::cmp_not_equal(route.runs.at(route.count - 1).direction, d))
         {
-            if (route->count == search_rules::maxRuns)
+            if (route.count == maxRuns)
             {
                 return;
             }
 
-            route->runs.at(route->count++) = Run{.length = 0, .direction = static_cast<uint8_t>(d)};
+            route.runs.at(route.count++) = Run{.length = 0, .direction = static_cast<uint8_t>(d)};
         }
 
-        route->runs.at(route->count - 1).length++;
+        route.runs.at(route.count - 1).length++;
         position = board::adjacent(position, d);
     }
 }
@@ -98,20 +98,19 @@ void encodeRoute(const MatchState * session, Unit * unit, bool project)
 namespace
 {
 
-bool rejectCost(MatchState * session, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
+bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
 {
-    if ((total > search_rules::costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
+    if ((total > costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
     {
         return true;
     }
 
     if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalize))
     {
-        const int value = session->search.influence.at(idx);
+        const int value = battlefield.search.influence.at(idx);
         const int pressure = binary::masked(value, 127U);
-        total += pressure > search_rules::highPressure
-                     ? ((pressure - search_rules::highPressureBias) / search_rules::highPressureStep) + 4
-                     : (pressure + search_rules::lowPressureBias) / search_rules::lowPressureStep;
+        total += pressure > highPressure ? ((pressure - highPressureBias) / highPressureStep) + 4
+                                         : (pressure + lowPressureBias) / lowPressureStep;
 
         if (std::cmp_greater_equal(total, scores.at(idx)))
         {
@@ -122,18 +121,18 @@ bool rejectCost(MatchState * session, Occupancy mode, storage::Buffer<uint8_t> &
     return false;
 }
 
-bool foundCover(MatchState * session, Unit * unit, int idx, int nx, int ny, int total, int cost, int & fallback)
+bool foundCover(Battlefield & battlefield, Unit & unit, int idx, int nx, int ny, int total, int cost, int & fallback)
 {
-    const Map * map = &session->map;
-    const int value = session->search.influence.at(idx);
+    const Map & map = battlefield.map;
+    const int value = battlefield.search.influence.at(idx);
 
     if (binary::masked(value, board::inLineOfSight) != 0)
     {
-        const bool covered = coverValue(&map->cells.at(idx)) != 0;
+        const bool covered = coverValue(map.cells.at(idx)) != 0;
 
         if (covered || (fallback == 0))
         {
-            unit->route.goal = Position{.x = nx, .y = ny, .facing = 0};
+            unit.route.goal = Position{.x = nx, .y = ny, .facing = 0};
 
             if (covered)
             {
@@ -144,7 +143,7 @@ bool foundCover(MatchState * session, Unit * unit, int idx, int nx, int ny, int 
         }
     }
 
-    if ((fallback != 0) && (fallback + search_rules::fallbackMargin < cost))
+    if ((fallback != 0) && (fallback + fallbackMargin < cost))
     {
         return true;
     }
@@ -152,12 +151,12 @@ bool foundCover(MatchState * session, Unit * unit, int idx, int nx, int ny, int 
     return false;
 }
 
-bool expandRoute(MatchState * session, Unit * unit, const RouteNode & node, bool field, Occupancy mode, int & fallback)
+bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node, bool reach, Occupancy mode, int & fallback)
 {
-    Map * map = &session->map;
-    auto & scores = session->search.routeCosts;
-    RouteHeap * heap = &session->search.heap;
-    const Position position = unit->position;
+    Map & map = battlefield.map;
+    auto & scores = battlefield.search.routeCosts;
+    RouteHeap * heap = &battlefield.search.heap;
+    const Position position = unit.position;
     const int x = node.x;
     const int y = binary::signExtend(node.y);
 
@@ -173,37 +172,38 @@ bool expandRoute(MatchState * session, Unit * unit, const RouteNode & node, bool
             continue;
         }
 
-        const int idx = cellIndex(*map, nx, ny);
+        const int idx = cellIndex(map, nx, ny);
 
         if (scores.at(idx) <= node.cost)
         {
             continue;
         }
 
-        const int step = field ? routes::price(session, unit, x, y, d, mode, true)
-                               : routes::price(session, unit, nx, ny, board::opposite(d), mode, false);
+        const int step = reach ? routes::price(battlefield, unit, x, y, d, mode, true)
+                               : routes::price(battlefield, unit, nx, ny, board::opposite(d), mode, false);
         int total = node.cost + step;
 
-        if (rejectCost(session, mode, scores, idx, total))
+        if (rejectCost(battlefield, mode, scores, idx, total))
         {
             continue;
         }
 
-        if ((mode == Occupancy::Cover) && foundCover(session, unit, idx, nx, ny, total, node.cost, fallback))
+        if ((mode == Occupancy::Cover) && foundCover(battlefield, unit, idx, nx, ny, total, node.cost, fallback))
         {
             return true;
         }
 
         scores.at(idx) = total;
 
-        if (field && (session->turn == session->owner) && (session->battle->range == 1) && (total <= unit->movement + 1))
+        if (reach && (battlefield.turn == battlefield.viewer) && (battlefield.battle->range == 1) &&
+            (total <= unit.movement + 1))
         {
-            map->cells.at(idx).feature |= 1U;
+            map.cells.at(idx).feature |= 1U;
         }
 
-        const int h = field ? 0 : staggeredDistance(position.x, position.y, nx, ny);
+        const int h = reach ? 0 : staggeredDistance(position.x, position.y, nx, ny);
 
-        if (total + h <= search_rules::priorityLimit)
+        if (total + h <= priorityLimit)
         {
             pushRoute(heap,
                       RouteNode{
@@ -223,23 +223,23 @@ bool expandRoute(MatchState * session, Unit * unit, const RouteNode & node, bool
 
 /* Cost one at the goal, reverse search for a path, forward flood for the range display.
    The queued coordinates are signed bytes. */
-int routes::search(MatchState * session, Unit * unit, int tx, int ty, bool field, Occupancy mode)
+int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool reach, Occupancy mode)
 {
-    const Map * map = &session->map;
-    const Position position = unit->position;
+    const Map & map = battlefield.map;
+    const Position position = unit.position;
 
     if ((mapCell(map, tx, ty) == nullptr) || (mapCell(map, position.x, position.y) == nullptr))
     {
         return 0;
     }
 
-    auto & scores = session->search.routeCosts;
-    memset(scores.data(), UINT8_MAX, static_cast<size_t>(map->width) * map->height);
-    RouteHeap * heap = &session->search.heap;
+    auto & scores = battlefield.search.routeCosts;
+    memset(scores.data(), UINT8_MAX, static_cast<size_t>(map.width) * map.height);
+    RouteHeap * heap = &battlefield.search.heap;
     heap->count = 0;
-    const int start = cellIndex(*map, position.x, position.y);
-    const int h = field ? 0 : staggeredDistance(position.x, position.y, tx, ty);
-    scores.at(cellIndex(*map, tx, ty)) = 1;
+    const int start = cellIndex(map, position.x, position.y);
+    const int h = reach ? 0 : staggeredDistance(position.x, position.y, tx, ty);
+    scores.at(cellIndex(map, tx, ty)) = 1;
     pushRoute(heap,
               RouteNode{
                   .priority = static_cast<uint8_t>(h + 1),
@@ -256,22 +256,22 @@ int routes::search(MatchState * session, Unit * unit, int tx, int ty, bool field
         const int x = node.x;
         const int y = binary::signExtend(node.y);
 
-        if (!field && (node.priority > scores.at(start)))
+        if (!reach && (node.priority > scores.at(start)))
         {
             break;
         }
 
-        if (!field && (x == position.x) && (y == position.y))
+        if (!reach && (x == position.x) && (y == position.y))
         {
             continue;
         }
 
-        if (field && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit->movement))
+        if (reach && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit.movement))
         {
             break;
         }
 
-        if (expandRoute(session, unit, node, field, mode, fallback))
+        if (expandRoute(battlefield, unit, node, reach, mode, fallback))
         {
             return fallback;
         }
@@ -280,24 +280,24 @@ int routes::search(MatchState * session, Unit * unit, int tx, int ty, bool field
     return scores.at(start) == UINT8_MAX ? 0 : scores.at(start);
 }
 
-void seekCover(MatchState * session, Unit * unit)
+void seekCover(Battlefield & battlefield, Unit & unit)
 {
-    routes::search(session, unit, unit->position.x, unit->position.y, true, Occupancy::Cover);
+    routes::search(battlefield, unit, unit.position.x, unit.position.y, true, Occupancy::Cover);
 }
 
-int routeCost(MatchState * session, Unit * unit, int x, int y, bool closeCombat)
+int routeCost(Battlefield & battlefield, Unit & unit, int x, int y, bool closeCombat)
 {
     /* Restore only occupant bits at a real search origin. A reachability flood uses the
        sentinel origin (-1,-1) instead. */
-    unit->stripped = true;
-    auto & approached = session->battle->approached;
+    unit.stripped = true;
+    auto & approached = battlefield.battle->approached;
     approached = nullptr;
 
     if (closeCombat)
     {
         /* As at the origin, preserve only the goal's occupant bits. Extended defenders get their
            footprint stamped again. */
-        for (Unit & goal : session->allUnits())
+        for (Unit & goal : battlefield.allUnits())
         {
             if ((goal.position.x == x) && (goal.position.y == y) && goal.isActive())
             {
@@ -307,53 +307,53 @@ int routeCost(MatchState * session, Unit * unit, int x, int y, bool closeCombat)
         }
     }
 
-    const int cost = routes::search(session, unit, x, y, false, Occupancy::Live);
+    const int cost = routes::search(battlefield, unit, x, y, false, Occupancy::Live);
     approached = nullptr;
     return cost;
 }
 
-bool withinMovement(MatchState * session, int x, int y)
+bool withinMovement(Battlefield & battlefield, int x, int y)
 {
-    Unit * unit = &session->units.at(session->selected);
+    Unit & unit = battlefield.units.at(battlefield.selected);
 
-    if (mapCell(&session->map, x, y) == nullptr)
+    if (mapCell(battlefield.map, x, y) == nullptr)
     {
         return false;
     }
 
     /* If contact ends before the route poll, the last score field still belongs to the reverse
        search from the click. */
-    if (!session->battle->route_preview)
+    if (!battlefield.battle->routePreview)
     {
-        routes::search(session, unit, unit->position.x, unit->position.y, true, Occupancy::Live);
+        routes::search(battlefield, unit, unit.position.x, unit.position.y, true, Occupancy::Live);
     }
 
-    return session->search.routeCosts.at(cellIndex(session->map, x, y)) <= unit->movement + 1;
+    return battlefield.search.routeCosts.at(cellIndex(battlefield.map, x, y)) <= unit.movement + 1;
 }
 
-int findRoute(MatchState * session, Unit * unit, int x, int y, bool field, bool project)
+int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, bool project)
 {
     const Occupancy mode = project ? Occupancy::Vacate : Occupancy::Live;
-    const int result = routes::search(session, unit, x, y, field, mode);
+    const int result = routes::search(battlefield, unit, x, y, reach, mode);
 
-    if (!field)
+    if (!reach)
     {
-        unit->route.count = 0;
+        unit.route.count = 0;
 
         if (result != 0)
         {
-            encodeRoute(session, unit, project);
+            encodeRoute(battlefield, unit, project);
         }
     }
 
     return result;
 }
 
-bool updateRange(MatchState * session)
+bool updateRange(Battlefield & battlefield)
 {
-    Map * map = &session->map;
-    Battle * battle = session->battle.get();
-    Unit * unit = &session->units.at(session->selected);
+    Map & map = battlefield.map;
+    Battle * battle = battlefield.battle.get();
+    Unit & unit = battlefield.units.at(battlefield.selected);
     bool dirty = battle->range != 0;
 
     if (battle->range == 2)
@@ -364,37 +364,37 @@ bool updateRange(MatchState * session)
     {
         // The movement search projects detachment mates even with the
         // overlay off. Restoring a displaced mate re-marks its current cell.
-        for (Unit & mate : session->allUnits())
+        for (Unit & mate : battlefield.allUnits())
         {
-            if ((unit != &mate) && sameDetachment(*unit, mate) && !sameTile(mate.position, mate.route.goal))
+            if ((&unit != &mate) && sameDetachment(unit, mate) && !sameTile(mate.position, mate.route.goal))
             {
                 mate.reserved = false;
                 mate.stripped = false;
             }
         }
 
-        for (int i = 0; i < map->width * map->height; i++)
+        for (int i = 0; i < map.width * map.height; i++)
         {
-            if (binary::masked(map->cells.at(i).feature, 3U) != 0)
+            if (binary::masked(map.cells.at(i).feature, 3U) != 0)
             {
                 dirty = true;
             }
 
-            map->cells.at(i).feature &= ~3U;
+            map.cells.at(i).feature &= ~3U;
         }
 
         if (battle->range == 1)
         {
-            findRoute(session, unit, unit->position.x, unit->position.y, true, false);
+            findRoute(battlefield, unit, unit.position.x, unit.position.y, true, false);
         }
     }
 
     return dirty;
 }
 
-bool routes::backtrack(MatchState * session, Unit * unit, Position * goal)
+bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)
 {
-    const Position position = unit->position;
+    const Position position = unit.position;
     const int dir = tileDirection(position.x, position.y, goal->x, goal->y, 0);
 
     while (true)
@@ -406,7 +406,7 @@ bool routes::backtrack(MatchState * session, Unit * unit, Position * goal)
             break;
         }
 
-        if (routes::search(session, unit, goal->x, goal->y, false, Occupancy::Project) != 0)
+        if (routes::search(battlefield, unit, goal->x, goal->y, false, Occupancy::Project) != 0)
         {
             return true;
         }

@@ -18,12 +18,12 @@
 namespace
 {
 
-void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dugIn, int elapsed)
+void tickMember(const Unit & unit, UnitView & unitView, int i, int dir, bool dugIn, int elapsed)
 {
-    const UnitTiming & timing = memberTiming(unit->timing, i);
+    const UnitTiming & timing = memberTiming(unit.timing, i);
     int length = timing.idleCount.at(dir);
 
-    if (unit->digging)
+    if (unit.digging)
     {
         length = timing.dig.count;
     }
@@ -32,7 +32,7 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dug
         length = timing.dugIn.at(dir).count;
     }
 
-    const auto duration = [&timing, dir, dugIn, digging = unit->digging](int index)
+    const auto duration = [&timing, dir, dugIn, digging = unit.digging](int index)
     {
         if (digging)
         {
@@ -46,10 +46,10 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dug
 
         return timing.idle.at(timing.idleStart.at(dir) + index).ms;
     };
-    int frame = unitView.pose_frame.at(i);
-    int delay = unitView.pose_delay.at(i);
+    int frame = unitView.poseFrame.at(i);
+    int delay = unitView.poseDelay.at(i);
 
-    if ((dugIn || unit->digging) && (frame >= length))
+    if ((dugIn || unit.digging) && (frame >= length))
     {
         frame = 0;
     }
@@ -60,10 +60,10 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dug
     {
         // The recoil callback reinstalls idle as a new action, starting at step zero.
         frame = 0;
-        unitView.next_pose.at(i) = false;
-        unitView.pose_delay.at(i) += elapsed;
+        unitView.nextPose.at(i) = false;
+        unitView.poseDelay.at(i) += elapsed;
 
-        if (unitView.pose_delay.at(i) < 0)
+        if (unitView.poseDelay.at(i) < 0)
         {
             return;
         }
@@ -73,12 +73,12 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dug
 
     if (delay == 0)
     {
-        if (!unit->digging && unitView.next_pose.at(i) && (length > 1))
+        if (!unit.digging && unitView.nextPose.at(i) && (length > 1))
         {
             frame = 1;
         }
 
-        delay = duration(frame) + unit->memberDelays.at(i);
+        delay = duration(frame) + unit.memberDelays.at(i);
     }
     else
     {
@@ -92,49 +92,49 @@ void tickMember(const Unit * unit, UnitView & unitView, int i, int dir, bool dug
             frame = 0;
         }
 
-        delay += duration(frame) + unit->memberDelays.at(i);
+        delay += duration(frame) + unit.memberDelays.at(i);
     }
 
-    unitView.pose_frame.at(i) = frame;
-    unitView.pose_delay.at(i) = delay;
+    unitView.poseFrame.at(i) = frame;
+    unitView.poseDelay.at(i) = delay;
 }
 
-void tickPose(const Unit * unit, UnitView & unitView, int elapsed)
+void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
 {
     constexpr unsigned recoilLock = 0x100U;
     constexpr unsigned skipIdle = unit_flag::destroyed | unit_flag::inTransit;
 
     /* A second shot can pan the camera before its first animation tick.
        Until then the previously installed channels still supply the image. */
-    unitView.displayed_recoil = unit->recoil;
-    unitView.displayed_time = unit->recoil_time;
-    unitView.displayed_scatter = unitView.scatter;
-    unitView.pose_pending = false;
+    unitView.displayedRecoil = unit.recoil;
+    unitView.displayedTime = unit.recoilTime;
+    unitView.displayedScatter = unitView.scatter;
+    unitView.posePending = false;
 
-    if (((unit->flags & skipIdle) != 0U) || unit->route.active || (binary::masked(unit->recoil, recoilLock) != 0))
+    if (((unit.flags & skipIdle) != 0U) || unit.route.active || (binary::masked(unit.recoil, recoilLock) != 0))
     {
         return;
     }
 
-    const int dir = board::heading(unit->position.facing);
-    const bool infantry = (unit->flags & unit_flag::squad) != 0U;
+    const int dir = board::heading(unit.position.facing);
+    const bool infantry = (unit.flags & unit_flag::squad) != 0U;
 
     /* A multi-channel vehicle's passengers resume their idle sequence
        after recoil too. Vehicles have no per-child delay rolls. */
-    if (!infantry && ((unit->flags & unit_flag::titan) == 0U) && (unitView.pose_delay.at(4) == 0) &&
-        (unit->timing->idleCount.at(dir) <= 1))
+    if (!infantry && ((unit.flags & unit_flag::titan) == 0U) && (unitView.poseDelay.at(4) == 0) &&
+        (unit.timing->idleCount.at(dir) <= 1))
     {
         return;
     }
 
     for (int i = infantry ? 0 : 4; i < board::squadMembers; i++)
     {
-        if ((infantry && !unit->isAlive(i)) || (unit->arrived && unit->members.at(i).walking))
+        if ((infantry && !unit.isAlive(i)) || (unit.arrived && unit.members.at(i).walking))
         {
             continue;
         }
 
-        const bool dugIn = infantry && (i == 4 ? unit->dugIn : unitView.childDugIn);
+        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unitView.childDugIn);
         tickMember(unit, unitView, i, dir, dugIn, elapsed);
     }
 }
@@ -145,19 +145,19 @@ void tickMarkers(Game * game, int delta)
     Battle * battle = s->battle.get();
     BattleView & view = *s->battleView;
 
-    if (game->session.painted && (delta > 0) && (battle->marker_time != marker_state::markerAbsent) &&
-        (battle->marker_time < marker_state::markerDurationMs))
+    if (game->session.painted && (delta > 0) && (battle->markerTime != marker_state::markerAbsent) &&
+        (battle->markerTime < marker_state::markerDurationMs))
     {
-        battle->marker_time += delta;
+        battle->markerTime += delta;
         /* Keep the entering marker during pursuit. On completion it attaches at the unit's current
            pixel position, before this tick's drive step. */
-        const Unit * left = &s->units.at(s->selected);
+        const Unit & unit = s->units.at(s->selected);
 
-        if ((battle->marker_time >= marker_state::markerDurationMs) && (s->turn == s->owner) && left->route.charging &&
-            left->route.active && !left->route.turning && ((left->flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
+        if ((battle->markerTime >= marker_state::markerDurationMs) && (s->turn == s->viewer) && unit.route.charging &&
+            unit.route.active && !unit.route.rotating && ((unit.flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
         {
-            view.marker_dx = (view.charge_origin.x * board::tilePixels) - left->members.at(4).x;
-            view.marker_dy = groundY(&s->map, view.charge_origin) - left->members.at(4).y;
+            view.marker_dx = (view.charge_origin.x * board::tilePixels) - unit.members.at(4).x;
+            view.marker_dy = groundY(s->map, view.charge_origin) - unit.members.at(4).y;
         }
     }
 
@@ -212,7 +212,7 @@ void tickTarget(BattleView & view, int delta)
 
 void tickAreas(const Battle & battle, BattleView & view, int delta)
 {
-    if (battle.fields)
+    if (battle.forceFields)
     {
         if (view.field_delay == 0)
         {
@@ -254,9 +254,9 @@ void tickObjectives(Game * game, int delta)
     BattleView & view = *game->session.battleView;
     constexpr int unownedFrames = static_cast<int>(game_limits::objectiveFrames);
 
-    for (unsigned i = 0; i < battleRegion(&game->session)->objective_count; i++)
+    for (unsigned i = 0; i < battleRegion(game->session)->objectiveCount; i++)
     {
-        const int action = game->session.objective_owner.at(i) + 1;
+        const int action = game->session.objectiveOwner.at(i) + 1;
 
         if (view.objective_delay.at(i) == 0)
         {
@@ -278,7 +278,7 @@ void tickObjectives(Game * game, int delta)
 void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
 {
     auto & flight = unitView.returning;
-    const auto & steps = unit.timing->drive.front().at(board::heading(unit.recall_frame));
+    const auto & steps = unit.timing->drive.front().at(board::heading(unit.recallFrame));
     flight.delay -= elapsed;
 
     while ((flight.remaining > 0) && (flight.delay <= 0))
@@ -289,7 +289,7 @@ void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
         }
 
         constexpr int speed = 4;
-        flight.x += board::heading(unit.recall_frame) == board::west ? -speed : speed;
+        flight.x += board::heading(unit.recallFrame) == board::west ? -speed : speed;
         flight.delay += steps.steps.at(flight.frame++).ms;
         flight.remaining -= speed;
     }
@@ -300,23 +300,23 @@ void tickUnits(Game * game, int delta)
 {
     for (int i = 0; i < game->session.count; i++)
     {
-        const Unit * unit = &game->session.units.at(i);
-        UnitView & unitView = game->session.viewOf(*unit);
+        const Unit & unit = game->session.units.at(i);
+        UnitView & unitView = game->session.viewOf(unit);
 
         if (unitView.returning.remaining > 0)
         {
-            tickReturnFlight(*unit, unitView, delta);
+            tickReturnFlight(unit, unitView, delta);
         }
 
-        if (unit->transfer_action != 0)
+        if (unit.transferAction != 0)
         {
             continue;
         }
 
-        const auto previous = unitView.pose_frame;
-        tickPose(unit, unitView, unit->recoil_began ? 0 : delta);
+        const auto previous = unitView.poseFrame;
+        tickPose(unit, unitView, unit.recoilBegan ? 0 : delta);
 
-        if (game->picker.owners && (previous != unitView.pose_frame))
+        if (game->picker.owners && (previous != unitView.poseFrame))
         {
             game->picker.changed.at(i) = true;
         }
@@ -338,7 +338,7 @@ public:
         BattleView & view = *session.battleView;
 
         // The engine gains one step per animation tick, even between orders.
-        if (!battle.phase.idle() && !battle.no_selection && (session.selected >= 0) && (session.selected < session.count))
+        if (!battle.phase.idle() && !battle.noSelection && (session.selected >= 0) && (session.selected < session.count))
         {
             battle_sound::raiseMotion(*game_, session.units.at(session.selected));
         }
@@ -351,8 +351,8 @@ public:
         view.terrain_dirty |= std::exchange(view.redraw_due, false);
     }
 
-    void beforeFields(int ms) override { battle_effects::beforeFields(*game_, ms); }
-    void afterFields(int ms) override { battle_effects::afterFields(*game_, ms); }
+    void beforePulses(int ms) override { battle_effects::beforePulses(*game_, ms); }
+    void afterPulses(int ms) override { battle_effects::afterPulses(*game_, ms); }
     void afterShots() override { battle_effects::afterShots(*game_); }
 
     void beforeUnits(int ms) override
@@ -395,21 +395,21 @@ void tickDeployment(Session & session, int elapsed)
 
     for (auto & unit : std::span{session.units}.first(session.count))
     {
-        if ((unit.side != session.owner) || (unit.sheet == nullptr))
+        if ((unit.side != session.viewer) || (unit.sheet == nullptr))
         {
             continue;
         }
 
         UnitView & unitView = session.viewOf(unit);
         const int direction = board::heading(unit.position.facing);
-        const int members = squadSize(unit.unitType);
+        const int members = squadSize(*unit.unitType);
 
         for (int j = 0; j < members; j++)
         {
             const int member = (j + 4) % board::squadMembers;
             const auto & sequence = unit.sheet->sequence(member, direction, unit.dugIn);
-            auto & frame = unitView.pose_frame.at(member);
-            auto & delay = unitView.pose_delay.at(member);
+            auto & frame = unitView.poseFrame.at(member);
+            auto & delay = unitView.poseDelay.at(member);
 
             if (delay == 0)
             {

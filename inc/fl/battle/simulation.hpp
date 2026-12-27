@@ -25,8 +25,8 @@ public:
     virtual ~StepView() = default;
 
     virtual void begin(int /*ms*/) {}
-    virtual void beforeFields(int /*ms*/) {}
-    virtual void afterFields(int /*ms*/) {} // A field can start effects that already move in this step.
+    virtual void beforePulses(int /*ms*/) {}
+    virtual void afterPulses(int /*ms*/) {} // A field can start effects that already move in this step.
     virtual void afterShots() {}
     virtual void beforeUnits(int /*ms*/) {}
     virtual void afterUnits(int /*ms*/) {}
@@ -36,8 +36,8 @@ public:
 bool stepBattle(BattleGame & game, int ms, StepView & view);
 
 // Starts the next action of the current phase, every 200 ms.
-PhaseResult dispatchPhase(BattleGame * game);
-PhaseResult giveAiOrder(BattleGame * game);
+PhaseResult dispatchPhase(BattleGame & game);
+PhaseResult giveAiOrder(BattleGame & game);
 
 // Advances a battle without a screen by one step, turn cards included. Returns false once it is over.
 bool advanceBattle(BattleGame & game);

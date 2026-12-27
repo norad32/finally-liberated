@@ -1,9 +1,9 @@
 #pragma once
 
-struct MatchState;
+struct Battlefield;
 struct Unit;
 
-int hitChance(const MatchState * s, const Unit * a, const Unit * t, int slot);
+int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot);
 
 namespace combat
 {

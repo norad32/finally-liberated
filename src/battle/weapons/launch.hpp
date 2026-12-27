@@ -4,9 +4,9 @@ struct BattleGame;
 struct Position;
 struct Unit;
 
-namespace combat_effects
+namespace weapon
 {
 
-void launch(BattleGame * game, Unit * left, Unit * target, int slot, int previous, Position * cell);
+void launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * cell);
 
-} // namespace combat_effects
+} // namespace weapon

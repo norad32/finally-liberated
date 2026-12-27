@@ -10,9 +10,9 @@ struct PlayerRoster
     std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> names;
     std::array<std::array<uint8_t, map_limits::leaderBytes>, 4> leader;
     uint8_t mask;
-    uint8_t current_company;
-    std::array<uint8_t, 4> current_slot;
-    std::array<uint8_t, 4> next_serial;
+    uint8_t currentCompany;
+    std::array<uint8_t, 4> currentSlot;
+    std::array<uint8_t, 4> nextSerial;
     std::array<uint8_t, map_limits::detachmentSlots> serial;
     uint8_t region;
     std::array<uint8_t, map_limits::detachmentSlots> tail;

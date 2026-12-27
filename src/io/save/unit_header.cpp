@@ -28,15 +28,15 @@ bool restoreReplacement(const Catalog & catalog, Unit & unit, uint32_t key)
         return key == 0U;
     }
 
-    return (key <= INT16_MAX) && mountWeapon(&catalog, &unit, 1, static_cast<int>(key));
+    return (key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key));
 }
 
 bool validLocation(const Session & session, const Unit & unit, int unitSlot, bool parked)
 {
     constexpr unsigned parkedMask = unit_flag::destroyed | unit_flag::inTransit;
     const UnitType & type = *unit.unitType;
-    const auto & strip = battleRegion(&session)->enemy.strips.at(unit.detachment);
-    const bool unused = (unit.side != session.owner) && (session.force_count != 0) && (session.round == 1) && (unitSlot > 0) &&
+    const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
+    const bool unused = (unit.side != session.viewer) && (session.forceCount != 0) && (session.round == 1) && (unitSlot > 0) &&
                         (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) && (strip.at(unitSlot).facing == 0);
     const Position & position = unit.position;
     const Position & goal = unit.route.goal;
@@ -49,15 +49,15 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
 
     const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
 
-    return (mapCell(&session.map, goal.x, goal.y) != nullptr) && (mapCell(&session.map, position.x, position.y) != nullptr) &&
+    return (mapCell(session.map, goal.x, goal.y) != nullptr) && (mapCell(session.map, position.x, position.y) != nullptr) &&
            ((unit.flags & parkedMask) == (parked ? unit_flag::destroyed : 0U)) && (unit.movement <= movementLimit);
 }
 
-bool validRoute(const Session & match, const Unit & unit, const UnitHeader & header, int mode)
+bool validRoute(const Session & session, const Unit & unit, const UnitHeader & header, int mode)
 {
     const int heading = board::heading(unit.position.facing);
 
-    if ((unit.route.count != 0) && !hasRetainedLeg(match, unit))
+    if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))
     {
         return false;
     }
@@ -74,7 +74,7 @@ bool validRoute(const Session & match, const Unit & unit, const UnitHeader & hea
     }
 
     // A failed charge or an order that ends before the first step leaves the mode unchanged.
-    const bool squad = squadSize(unit.unitType) > 1;
+    const bool squad = squadSize(*unit.unitType) > 1;
 
     if ((unit.route.count == 0) && ((mode == board::charging) || (squad && (mode == board::advancing))))
     {
@@ -82,7 +82,7 @@ bool validRoute(const Session & match, const Unit & unit, const UnitHeader & hea
     }
 
     // A vehicle can finish its last run in advancing mode with an idle pose.
-    const bool arrived = (match.force_count != 0) && (unit.route.goal.x == unit.position.x) &&
+    const bool arrived = (session.forceCount != 0) && (unit.route.goal.x == unit.position.x) &&
                          (unit.route.goal.y == unit.position.y) && (header.frame == heading);
     return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || header.turning);
 }
@@ -91,12 +91,12 @@ bool validRoute(const Session & match, const Unit & unit, const UnitHeader & hea
 
 // Handover can interrupt a turn into the last leg. The vehicle rests on
 // reload but keeps the run until another order replaces it.
-bool hasRetainedLeg(const Session & match, const Unit & unit)
+bool hasRetainedLeg(const Session & session, const Unit & unit)
 {
     constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::aircraft | unit_flag::squad;
     const Route & route = unit.route;
 
-    if ((match.force_count == 0) || (match.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))
+    if ((session.forceCount == 0) || (session.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))
     {
         return false;
     }
@@ -114,7 +114,7 @@ bool hasRetainedLeg(const Session & match, const Unit & unit)
     {
         end = board::adjacent(end, run.direction);
 
-        if (mapCell(&match.map, end.x, end.y) == nullptr)
+        if (mapCell(session.map, end.x, end.y) == nullptr)
         {
             return false;
         }
@@ -132,8 +132,8 @@ void writeUnitHeader(Writer & writer, const Unit & unit, int frame)
     put16(&writer, unit.uses);
     put16(&writer, unit.snapFireShots);
     put16(&writer, unit.position.facing);
-    put16(&writer, unit.formation_x);
-    put16(&writer, unit.formation_y);
+    put16(&writer, unit.formationX);
+    put16(&writer, unit.formationY);
     put16(&writer, unit.route.goal.x);
     put16(&writer, unit.route.goal.y);
     put32(&writer, unit.route.count);
@@ -162,8 +162,8 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     unit.uses = word(&reader);
     unit.snapFireShots = word(&reader);
     unit.position.facing = word(&reader);
-    unit.formation_x = binary::signedWord(&reader);
-    unit.formation_y = binary::signedWord(&reader);
+    unit.formationX = binary::signedWord(&reader);
+    unit.formationY = binary::signedWord(&reader);
     unit.route.goal.x = binary::signedWord(&reader);
     unit.route.goal.y = binary::signedWord(&reader);
     const uint32_t runs = dword(&reader);
@@ -215,10 +215,10 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     }
 
     // The squad had turned its order, but not its figures.
-    if ((squadSize(unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
+    if ((squadSize(*unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
     {
         unit.route.heading = frame;
-        unit.route.turning = frame != board::heading(unit.position.facing);
+        unit.route.rotating = frame != board::heading(unit.position.facing);
     }
 
     return header;

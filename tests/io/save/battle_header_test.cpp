@@ -18,7 +18,7 @@ constexpr size_t battleOffset = 6477;
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverToAi", "[io][save][battle]")
 {
-    game->session.owner = 0;
+    game->session.viewer = 0;
     game->session.turn = 1;
     game->session.battle->phase.handOver();
 

@@ -1,9 +1,9 @@
 #include "battle/movement/motion.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
@@ -15,17 +15,12 @@
 #include <array>
 #include <cstdint>
 
-namespace motion_rules
+namespace
 {
 
 constexpr int restingSquad = 0x1600;
 constexpr int climbing = 0x800;
 constexpr int descending = 0x1000;
-
-} // namespace motion_rules
-
-namespace
-{
 
 /* Choose a straight run, rounding each component independently. Diagonals count twice in
    the error comparison, not in the travel. */
@@ -78,80 +73,80 @@ int approach(int dx, int dy, int pose, int * x, int * y)
     return best;
 }
 
-void nextRun(Member * member, int facing, int pose, bool firstLeader)
+void nextRun(Member & member, int facing, int pose, bool firstLeader)
 {
     int x{};
     int y{};
-    const int d = approach(member->goal_x - member->x, member->goal_y - member->y, pose, &x, &y);
-    member->walking = d >= 0;
-    const int action = member->walking ? board::withHeading(pose, d) : facing;
+    const int d = approach(member.goalX - member.x, member.goalY - member.y, pose, &x, &y);
+    member.walking = d >= 0;
+    const int action = member.walking ? board::withHeading(pose, d) : facing;
 
-    if (action != member->action)
+    if (action != member.action)
     {
-        member->frame = 0;
+        member.frame = 0;
     }
 
-    member->action = action;
-    member->delay = member->wait = 0;
+    member.action = action;
+    member.delay = member.wait = 0;
 
-    if (!member->walking)
+    if (!member.walking)
     {
-        member->goal_x = member->x;
-        member->goal_y = member->y;
+        member.goalX = member.x;
+        member.goalY = member.y;
         return;
     }
 
-    member->end_x = member->x + x;
-    member->end_y = member->y + y;
+    member.endX = member.x + x;
+    member.endY = member.y + y;
 
-    if (!firstLeader && (approach(member->goal_x - member->end_x, member->goal_y - member->end_y, pose, &x, &y) < 0))
+    if (!firstLeader && (approach(member.goalX - member.endX, member.goalY - member.endY, pose, &x, &y) < 0))
     {
-        member->goal_x = member->end_x;
-        member->goal_y = member->end_y;
+        member.goalX = member.endX;
+        member.goalY = member.endY;
     }
 }
 
-void captureSquadPositions(const MatchState & session, Unit & unit)
+void captureSquadPositions(const Battlefield & battlefield, Unit & unit)
 {
     const int x = unit.position.x * board::tilePixels;
-    const int y = groundY(&session.map, unit.position);
+    const int y = groundY(battlefield.map, unit.position);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        const Pixel offset = memberOffset(unit, session.viewOf(unit), i);
+        const Pixel offset = memberOffset(unit, battlefield.viewOf(unit), i);
         unit.members.at(i) = Member{.x = x + offset.x, .y = y + offset.y};
     }
 }
 
 } // namespace
 
-void map_input::turnSelected(MatchState & session, int direction)
+void map_input::rotateSelected(Battlefield & battlefield, int direction)
 {
-    Unit & unit = session.units.at(session.selected);
+    Unit & unit = battlefield.units.at(battlefield.selected);
 
     if (unit.isSquad() && !unit.arrived && !unit.dugIn)
     {
-        captureSquadPositions(session, unit);
+        captureSquadPositions(battlefield, unit);
     }
 
     // The compass and requested facing change immediately, the pose on the next route poll.
-    const int heading = board::heading(unitFrame(&unit));
+    const int heading = board::heading(unitFrame(unit));
     unit.position.facing = board::withHeading(unit.position.facing, direction);
-    unit.route = Route{.heading = heading, .goal = unit.position, .turning = true, .inPlace = true};
-    session.battle->phase.move();
+    unit.route = Route{.heading = heading, .goal = unit.position, .rotating = true, .inPlace = true};
+    battlefield.battle->phase.move();
 }
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets a fresh scatter. */
-void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool second, int bank)
+void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bool second, int bank)
 {
-    unit->dugIn = false;
-    const Position position = unit->position;
-    const Position q = unit->route.next;
+    unit.dugIn = false;
+    const Position position = unit.position;
+    const Position q = unit.route.next;
     const int d = board::heading(q.facing);
 
     if ((bank != 0) &&
-        ((unit->timing->drive.at(bank).at(d).count == 0) || (memberTiming(unit->timing, 0).drive.at(bank).at(d).count == 0)))
+        ((unit.timing->drive.at(bank).at(d).count == 0) || (memberTiming(unit.timing, 0).drive.at(bank).at(d).count == 0)))
     {
         bank = 0;
     }
@@ -159,22 +154,22 @@ void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool se
     constexpr std::array<int, 3> walkModes{16, 0x2008, 0x4008};
     const int pose = board::withHeading(walkModes.at(bank), d);
     int x = position.x * board::tilePixels;
-    int y = groundY(&session->map, position);
+    int y = groundY(battlefield.map, position);
     bool centered = false;
 
     if (!second)
     {
-        if (!unit->arrived)
+        if (!unit.arrived)
         {
-            captureSquadPositions(*session, *unit);
+            captureSquadPositions(battlefield, unit);
         }
 
-        const Cell * left = mapCell(&session->map, position.x, position.y);
-        const Cell * right = mapCell(&session->map, q.x, q.y);
+        const Cell * fromCell = mapCell(battlefield.map, position.x, position.y);
+        const Cell * toCell = mapCell(battlefield.map, q.x, q.y);
         constexpr int crossingShift = 8;
         centered =
-            (binary::parity(d) != 0) && (((left->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
-                                         ((right->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
+            (binary::parity(d) != 0) && (((fromCell->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
+                                         ((toCell->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
         x += (q.x - position.x) * board::halfTile;
         y += ((q.y - position.y) * board::halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * board::quarterTile);
 
@@ -190,98 +185,97 @@ void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool se
         }
     }
 
-    unit->position.facing = q.facing;
-    unit->arrived = false;
-    scatterSquadMembers(*session, *unit, random);
+    unit.position.facing = q.facing;
+    unit.arrived = false;
+    scatterSquadMembers(battlefield, unit, random);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        if (!unit->isAlive(i))
+        if (!unit.isAlive(i))
         {
             continue;
         }
 
-        Member * member = &unit->members.at(i);
+        Member & member = unit.members.at(i);
         Pixel offset;
 
         if (!centered)
         {
-            offset = memberOffset(*unit, session->viewOf(*unit), i);
+            offset = memberOffset(unit, battlefield.viewOf(unit), i);
         }
 
-        member->goal_x = x + offset.x;
-        member->goal_y = y + offset.y;
+        member.goalX = x + offset.x;
+        member.goalY = y + offset.y;
 
-        if ((i == board::leader) || !member->walking)
+        if ((i == board::leader) || !member.walking)
         {
             nextRun(member, d, pose, i == board::leader);
         }
 
-        unit->squad_x.at(i) = static_cast<int16_t>(member->goal_x);
-        unit->squad_y.at(i) = static_cast<int16_t>(member->goal_y);
+        unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
+        unit.squadY.at(i) = static_cast<int16_t>(member.goalY);
     }
 
-    unit->second_half = static_cast<int16_t>(second);
-    unit->squad_pose = static_cast<int16_t>(pose);
-    unit->squad_flags = motion_rules::restingSquad;
+    unit.secondHalf = static_cast<int16_t>(second);
+    unit.squadPose = static_cast<int16_t>(pose);
+    unit.squadFlags = restingSquad;
 }
 
-int unitFrame(const Unit * unit)
+int unitFrame(const Unit & unit)
 {
-    if (unit->recall_frame != 0)
+    if (unit.recallFrame != 0)
     {
-        return unit->recall_frame;
+        return unit.recallFrame;
     }
 
-    if (unit->transfer_action != 0)
+    if (unit.transferAction != 0)
     {
-        return unit->transfer_action;
+        return unit.transferAction;
     }
 
-    if (unit->embarked_pose)
+    if (unit.embarkedPose)
     {
         return 0;
     }
 
-    if (unit->flight_delta != 0)
+    if (unit.flightDelta != 0)
     {
-        return board::withHeading(unit->flight_delta > 0 ? motion_rules::climbing : motion_rules::descending,
-                                  board::heading(unit->position.facing));
+        return board::withHeading(unit.flightDelta > 0 ? climbing : descending, board::heading(unit.position.facing));
     }
 
-    if (unit->route.turning)
+    if (unit.route.rotating)
     {
-        return unit->route.heading;
+        return unit.route.heading;
     }
 
-    if (unit->route.active && !unit->isSquad())
+    if (unit.route.active && !unit.isSquad())
     {
-        return board::standing(board::heading(unit->position.facing));
+        return board::standing(board::heading(unit.position.facing));
     }
 
-    if (unit->recoil != 0)
+    if (unit.recoil != 0)
     {
         const bool addDugIn =
-            unit->dugIn && unit->isSquad() && (binary::masked(unit->recoil, static_cast<unsigned>(board::dugIn)) == 0);
-        return board::withHeading(unit->recoil + (addDugIn ? board::dugIn : 0), board::heading(unit->position.facing));
+            unit.dugIn && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::dugIn)) == 0);
+        return board::withHeading(unit.recoil + (addDugIn ? board::dugIn : 0), board::heading(unit.position.facing));
     }
 
-    if (unit->digging)
+    if (unit.digging)
     {
         return board::digPose;
     }
 
-    if (unit->dugIn)
+    if (unit.dugIn)
     {
-        return board::withHeading(board::dugIn, board::heading(unit->position.facing));
+        return board::withHeading(board::dugIn, board::heading(unit.position.facing));
     }
 
-    if (unit->isSquad() && unit->route.active)
+    if (unit.isSquad() && unit.route.active)
     {
-        return unit->members.at(board::leader).action;
+        return unit.members.at(board::leader).action;
     }
 
-    return board::heading(unit->position.facing);
+    return board::heading(unit.position.facing);
 }
 
 namespace
@@ -289,88 +283,88 @@ namespace
 
 /* A new run consumes its first SET frame immediately. Re-entering the callback does not
    charge the same elapsed time twice. */
-void advanceWalkingMember(Unit * unit, UnitView & unitView, int i, bool ready, const UnitTiming & timing, Member * member)
+void advanceWalkingMember(Unit & unit, UnitView & unitView, int i, bool ready, const UnitTiming & timing, Member & member)
 {
-    if ((member->x == member->end_x) && (member->y == member->end_y))
+    if ((member.x == member.endX) && (member.y == member.endY))
     {
-        const int action = member->action;
-        const int frame = member->frame < walkingSteps(timing, action).count ? member->frame : 0;
+        const int action = member.action;
+        const int frame = member.frame < walkingSteps(timing, action).count ? member.frame : 0;
         /* Poll at the leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
-        const int bearing = (i == board::leader) && (unit->second_half == 0) ? board::heading(member->action)
-                                                                             : board::heading(unit->position.facing);
-        nextRun(member, bearing, unit->squad_pose, false);
+        const int bearing = (i == board::leader) && (unit.secondHalf == 0) ? board::heading(member.action)
+                                                                           : board::heading(unit.position.facing);
+        nextRun(member, bearing, unit.squadPose, false);
 
         /* When the children are ready, skip the idle pose. Continuing on the same bearing retains
            the next SET step. */
-        if ((i == board::leader) && !member->walking && (unit->second_half == 0) && ready)
+        if ((i == board::leader) && !member.walking && (unit.secondHalf == 0) && ready)
         {
-            member->action = action;
-            member->frame = frame;
+            member.action = action;
+            member.frame = frame;
         }
 
-        unit->squad_x.at(i) = static_cast<int16_t>(member->goal_x);
-        unit->squad_y.at(i) = static_cast<int16_t>(member->goal_y);
+        unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
+        unit.squadY.at(i) = static_cast<int16_t>(member.goalY);
 
         /* Switching to idle before posing preserves the leader's next walking frame index. */
-        if ((i == board::leader) && !member->walking && (unit->second_half != 0))
+        if ((i == board::leader) && !member.walking && (unit.secondHalf != 0))
         {
-            const int dir = board::heading(unit->position.facing);
+            const int dir = board::heading(unit.position.facing);
             const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
 
             /* A waiting leader installs the idle step even with a route remaining. Its
                displacement changes the origin of the next run. A direct chain skips it. */
-            if ((unit->route.count == 0) || !ready)
+            if ((unit.route.count == 0) || !ready)
             {
-                member->x += idle.dx;
-                member->y += idle.dy;
+                member.x += idle.dx;
+                member.y += idle.dy;
             }
 
-            unitView.next_pose.at(i) = (frame < timing.idleCount.at(dir)) && (frame == 1);
+            unitView.nextPose.at(i) = (frame < timing.idleCount.at(dir)) && (frame == 1);
             /* Check the action length after consuming this step, even if the step belongs to the next
                contiguous action. */
-            unitView.pose_frame.at(i) = frame;
+            unitView.poseFrame.at(i) = frame;
         }
 
         return;
     }
 
-    const auto & steps = walkingSteps(timing, member->action);
-    const int index = member->frame < steps.count ? member->frame : 0;
+    const auto & steps = walkingSteps(timing, member.action);
+    const int index = member.frame < steps.count ? member.frame : 0;
     const MotionStep & step = steps.steps.at(index);
-    member->frame = index + 1;
-    member->x += step.dx;
-    member->y += step.dy;
-    member->delay += step.ms + unit->memberDelays.at(i);
+    member.frame = index + 1;
+    member.x += step.dx;
+    member.y += step.dy;
+    member.delay += step.ms + unit.memberDelays.at(i);
 }
 
-void advanceMember(Unit * unit, UnitView & unitView, int i, int elapsed, bool ready)
+void advanceMember(Unit & unit, UnitView & unitView, int i, int elapsed, bool ready)
 {
-    const UnitTiming & timing = memberTiming(unit->timing, i);
-    Member * member = &unit->members.at(i);
+    const UnitTiming & timing = memberTiming(unit.timing, i);
+    Member & member = unit.members.at(i);
 
-    if (member->delay != 0)
+    if (member.delay != 0)
     {
-        member->delay -= elapsed;
+        member.delay -= elapsed;
     }
 
-    while (member->walking && (member->delay <= 0))
+    while (member.walking && (member.delay <= 0))
     {
         advanceWalkingMember(unit, unitView, i, ready, timing, member);
     }
 }
 
-void advancePollPose(const Unit * unit, UnitView & unitView)
+void advancePollPose(const Unit & unit, UnitView & unitView)
 {
-    const int dir = board::heading(unit->position.facing);
-    const int next = unitView.pose_frame.at(board::leader) + 1;
-    unitView.pose_frame.at(board::leader) = next < unit->timing->idleCount.at(dir) ? next : 0;
-    unitView.next_pose.at(board::leader) = false;
+    const int dir = board::heading(unit.position.facing);
+    const int next = unitView.poseFrame.at(board::leader) + 1;
+    unitView.poseFrame.at(board::leader) = next < unit.timing->idleCount.at(dir) ? next : 0;
+    unitView.nextPose.at(board::leader) = false;
 }
 
 } // namespace
 
-bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
+bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
 {
     bool ready = true;
     bool idle = true;
@@ -379,15 +373,15 @@ bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
        the four children precede it in the linked list. */
     for (int i = 3; (elapsed != 0) && (i >= 0); i--)
     {
-        if (!unit->isAlive(i))
+        if (!unit.isAlive(i))
         {
             continue;
         }
 
-        const Member * member = &unit->members.at(i);
+        const Member & member = unit.members.at(i);
         advanceMember(unit, unitView, i, elapsed, false);
 
-        if (!member->walking)
+        if (!member.walking)
         {
             continue;
         }
@@ -395,27 +389,27 @@ bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
         idle = false;
 
         /* The pose words at +4/+8 hold the run endpoint, not the displayed pixel. */
-        if ((member->end_x != member->goal_x) || (member->end_y != member->goal_y))
+        if ((member.endX != member.goalX) || (member.endY != member.goalY))
         {
             ready = false;
         }
     }
 
-    Member * leader = &unit->members.at(board::leader);
+    Member & leader = unit.members.at(board::leader);
 
-    if (leader->wait != 0)
+    if (leader.wait != 0)
     {
-        if (leader->wait > 0)
+        if (leader.wait > 0)
         {
             /* Clamp the delay before subtracting elapsed time from the pose duration. With a long idle
                frame, the expiry tick installs a second step and the completion callback waits until
                the next tick. */
-            leader->wait -= elapsed;
+            leader.wait -= elapsed;
 
-            if (leader->wait <= 0)
+            if (leader.wait <= 0)
             {
                 advancePollPose(unit, unitView);
-                leader->wait = -elapsed;
+                leader.wait = -elapsed;
             }
 
             return false;
@@ -423,42 +417,42 @@ bool walkTick(Unit * unit, UnitView & unitView, int elapsed)
 
         if (!idle)
         {
-            leader->wait = board::stepDelayMs;
+            leader.wait = board::stepDelayMs;
             /* Each timed poll installs another idle step at the same
                anchor, retaining the next index until the children stop. */
             advancePollPose(unit, unitView);
             return false;
         }
 
-        leader->wait = 0;
+        leader.wait = 0;
 
         /* A timed pose still blocks chaining at completion. The slow route poll must search again
            from this cell. */
-        if ((unit->second_half != 0) && (unit->route.count != 0))
+        if ((unit.secondHalf != 0) && (unit.route.count != 0))
         {
-            unit->route.resume = true;
-            unit->route.count = 0;
-            unit->position.facing = board::standing(board::heading(unit->position.facing));
+            unit.route.resume = true;
+            unit.route.count = 0;
+            unit.position.facing = board::standing(board::heading(unit.position.facing));
         }
     }
 
     advanceMember(unit, unitView, 4, elapsed, ready);
 
-    if (leader->walking)
+    if (leader.walking)
     {
         return false;
     }
 
-    if (ready || ((unit->second_half != 0) && (unit->route.count == 0)))
+    if (ready || ((unit.secondHalf != 0) && (unit.route.count == 0)))
     {
         return true;
     }
 
-    leader->wait = board::stepDelayMs;
+    leader.wait = board::stepDelayMs;
 
     /* Switching to idle before the 150 ms pose lets the retry consume the retained walking
        index before wrapping. */
-    if (unit->second_half != 0)
+    if (unit.secondHalf != 0)
     {
         advancePollPose(unit, unitView);
     }

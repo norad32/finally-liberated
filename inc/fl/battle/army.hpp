@@ -9,7 +9,7 @@
 #include <cstdint>
 
 struct DetachmentCard;
-struct MatchState;
+struct Battlefield;
 
 namespace faction_id
 {
@@ -56,20 +56,20 @@ using Armies = std::array<Army, game_limits::armySlots>;
     return {Army{.faction = faction_id::imperial, .human = true}, Army{.faction = faction_id::ork}};
 }
 
-[[nodiscard]] bool isHuman(const MatchState & match, int side);
+[[nodiscard]] bool isHuman(const Battlefield & battlefield, int side);
 // Several humans take turns at the same screen.
-[[nodiscard]] bool isHotseat(const MatchState & match);
-[[nodiscard]] int firstHuman(const MatchState & match);
+[[nodiscard]] bool isHotseat(const Battlefield & battlefield);
+[[nodiscard]] int firstHuman(const Battlefield & battlefield);
 // The number of armies if no human follows.
-[[nodiscard]] int nextHuman(const MatchState & match, int side);
-void setOnlyHuman(MatchState & match, int side);
-[[nodiscard]] bool hostile(const MatchState & match, int left, int right);
+[[nodiscard]] int nextHuman(const Battlefield & battlefield, int side);
+void setOnlyHuman(Battlefield & battlefield, int side);
+[[nodiscard]] bool hostile(const Battlefield & battlefield, int left, int right);
 // The first army and its allies attack. Their enemies defend.
-[[nodiscard]] bool defends(const MatchState & match, int side);
-[[nodiscard]] unsigned teamMask(const MatchState & match, int side);
-[[nodiscard]] int nextArmy(const MatchState & match, int side);
-[[nodiscard]] int previousArmy(const MatchState & match, int side);
+[[nodiscard]] bool defends(const Battlefield & battlefield, int side);
+[[nodiscard]] unsigned teamMask(const Battlefield & battlefield, int side);
+[[nodiscard]] int nextArmy(const Battlefield & battlefield, int side);
+[[nodiscard]] int previousArmy(const Battlefield & battlefield, int side);
 // The points of an army and its allies.
-[[nodiscard]] int teamPoints(const MatchState & match, int side);
+[[nodiscard]] int teamPoints(const Battlefield & battlefield, int side);
 // False as soon as one team has no points left.
-[[nodiscard]] bool isContested(const MatchState & match);
+[[nodiscard]] bool isContested(const Battlefield & battlefield);

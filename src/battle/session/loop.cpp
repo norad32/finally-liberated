@@ -25,7 +25,7 @@ bool pollHover(Game * game, uint32_t now)
     {
         game->hover_tick = now;
 
-        if ((game->screen == Screen::Battle) && (game->session.turn == game->session.owner) &&
+        if ((game->screen == Screen::Battle) && (game->session.turn == game->session.viewer) &&
             (view.await_hover || view.combat_hover || view.rejectedOrderHint))
         {
             if (view.combat_hover && !battle->phase.idle())
@@ -78,7 +78,7 @@ bool pollBattle(Game * game, uint32_t now, bool single)
         }
         else if (timer == &battle->phaseTimer)
         {
-            modal = dispatchPhase(game);
+            modal = dispatchPhase(*game);
 
             if (modal == PhaseResult::Vanquished)
             {
@@ -108,7 +108,7 @@ bool pollBattle(Game * game, uint32_t now, bool single)
 
     if ((modal == PhaseResult::Decide) && battle->phase.idle())
     {
-        modal = giveAiOrder(game);
+        modal = giveAiOrder(*game);
 
         if (modal == PhaseResult::Stop)
         {
@@ -118,7 +118,7 @@ bool pollBattle(Game * game, uint32_t now, bool single)
 
     if (modal == PhaseResult::Handover)
     {
-        playerDialog(game);
+        announceTurn(*game);
         return true;
     }
 
@@ -178,7 +178,7 @@ void limitBacklog(Battle & battle, uint32_t now)
         const uint32_t dropped = backlog - maxBacklogMs;
         battle.animation.postpone(dropped);
         battle.phaseTimer.postpone(dropped);
-        battle.last_effect += dropped;
+        battle.lastEffect += dropped;
     }
 }
 

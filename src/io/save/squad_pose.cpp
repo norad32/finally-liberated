@@ -33,12 +33,12 @@ void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitVie
         }
     }
 
-    for (const auto x : unit.squad_x)
+    for (const auto x : unit.squadX)
     {
         put16(&writer, x);
     }
 
-    for (const auto y : unit.squad_y)
+    for (const auto y : unit.squadY)
     {
         put16(&writer, y);
     }
@@ -56,9 +56,9 @@ void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitVie
     }
 
     put16(&writer, live);
-    put16(&writer, unit.second_half);
-    put16(&writer, unit.squad_pose);
-    put16(&writer, unit.squad_flags);
+    put16(&writer, unit.secondHalf);
+    put16(&writer, unit.squadPose);
+    put16(&writer, unit.squadFlags);
     put32(&writer, unit.transportId ? std::to_underlying(*unit.transportId) + 1 : 0);
     put16(&writer, unit.transportMovementBudget);
     put16(&writer, mask);
@@ -84,20 +84,20 @@ bool readSquadPose(Reader & reader, Unit & unit, UnitView & unitView, int size)
         unitView.scatter.at(i).front() = std::bit_cast<int8_t>(storage::at(*duplicate, i));
     }
 
-    for (auto & coordinate : unit.squad_x)
+    for (auto & coordinate : unit.squadX)
     {
         coordinate = binary::signedWord(&reader);
     }
 
-    for (auto & coordinate : unit.squad_y)
+    for (auto & coordinate : unit.squadY)
     {
         coordinate = binary::signedWord(&reader);
     }
 
     int live = word(&reader);
-    unit.second_half = binary::signedWord(&reader);
-    unit.squad_pose = binary::signedWord(&reader);
-    unit.squad_flags = binary::signedWord(&reader);
+    unit.secondHalf = binary::signedWord(&reader);
+    unit.squadPose = binary::signedWord(&reader);
+    unit.squadFlags = binary::signedWord(&reader);
 
     if (const auto link = dword(&reader))
     {

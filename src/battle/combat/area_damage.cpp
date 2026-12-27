@@ -6,11 +6,11 @@
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/footprint.hpp"
 #include "fl/battle/geometry.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
@@ -34,18 +34,18 @@ void crushOccupants(BattleGame & game, const Structure * structure)
         return;
     }
 
-    MatchState & session = game.session;
+    Battlefield & battlefield = game.battlefield;
     Reader cells = structure->footprint;
 
     while (cells.left != 0U)
     {
         const FootprintTile tile = nextFootprintTile(*structure, cells);
 
-        for (int i = 0; i < session.count; i++)
+        for (int i = 0; i < battlefield.count; i++)
         {
-            Unit * unit = &session.units.at(i);
+            Unit & unit = battlefield.units.at(i);
 
-            if ((occupancyAt(unit, tile.x, tile.y, false, session.owner) & sideMask) == 0U)
+            if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) & sideMask) == 0U)
             {
                 continue;
             }
@@ -69,7 +69,7 @@ void combat::collapse(BattleGame & game, Structure * structure)
 {
     crushOccupants(game, structure);
 
-    if (damageObject(&game.session.map, structure))
+    if (damageObject(game.battlefield.map, structure))
     {
         game.events(battle_event::TerrainChanged{});
     }
@@ -82,8 +82,8 @@ namespace
    in compass order. */
 void damageRing(BattleGame & game, int x, int y, int power, bool center)
 {
-    MatchState * session = &game.session;
-    Map * map = &session->map;
+    Battlefield & battlefield = game.battlefield;
+    Map & map = battlefield.map;
     const Cell * cell = mapCell(map, x, y);
 
     if (cell == nullptr)
@@ -98,9 +98,9 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
         if (center && ((structure != nullptr) ||
                        ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
-            const int index = (structure != nullptr) ? static_cast<int>(structure - map->objects.data()) : map->structures;
+            const int index = (structure != nullptr) ? static_cast<int>(structure - map.objects.data()) : map.structures;
 
-            if (updateCrater(map, x, y, structure, map->city ? 'B' : 'A'))
+            if (updateCrater(map, x, y, structure, map.city ? 'B' : 'A'))
             {
                 game.events(battle_event::CraterChanged{.structureIndex = index});
             }
@@ -132,22 +132,22 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
     }
 }
 
-void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
+void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
 {
-    int members = unit->isSquad() ? combat_rules::survivors(unit) : 1;
+    int members = unit.isSquad() ? combat::survivors(unit) : 1;
 
     while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
     {
-        const auto result = combat::impact(game, nullptr, unit, shot.weapon).result;
+        const auto result = combat::impact(game, nullptr, unit, *shot.weapon).result;
 
         if (result == combat::ImpactResult::Intercepted)
         {
-            combat_effects::shieldHit(&game, unit, shot.weapon, true);
-            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(unit)});
+            combat::shieldHit(game, unit, *shot.weapon, true);
+            game.events(battle_event::ShieldHit{.unitIndex = game.battlefield.unitIndex(unit)});
         }
         else if (result == combat::ImpactResult::Stopped)
         {
-            game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(unit)});
+            game.events(battle_event::ArmourHit{.unitIndex = game.battlefield.unitIndex(unit)});
         }
         else if ((result == combat::ImpactResult::Penetrated) && !combat::absorbDamage(game, unit, 1))
         {
@@ -156,14 +156,14 @@ void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
     }
 }
 
-void flash(MatchState & session, Position center)
+void flash(Battlefield & battlefield, Position center)
 {
-    Battle & battle = *session.battle;
+    Battle & battle = *battlefield.battle;
 
-    if (std::cmp_less(battle.blast_count, battle.blasts.size()))
+    if (std::cmp_less(battle.blastCount, battle.blasts.size()))
     {
-        const Pixel point = combat::tilePoint(session.map, center);
-        battle.blasts.at(battle.blast_count++) = Blast{.x = point.x, .y = point.y};
+        const Pixel point = combat::tilePoint(battlefield.map, center);
+        battle.blasts.at(battle.blastCount++) = Blast{.x = point.x, .y = point.y};
     }
 }
 
@@ -173,7 +173,7 @@ void combat::damageGround(BattleGame & game, Position center, int power, int rad
 {
     damageRing(game, center.x, center.y, power, true);
 
-    for (int i = 0; i < (radius == 2 ? combat_rules::outerCells : board::directions); i++)
+    for (int i = 0; i < (radius == 2 ? combat::outerCells : board::directions); i++)
     {
         const Position tile = ringCell(center, binary::parity(center.x), i);
         const bool inner = (radius == 2) && (i < 8);
@@ -181,25 +181,25 @@ void combat::damageGround(BattleGame & game, Position center, int power, int rad
     }
 }
 
-void combat::areaHit(BattleGame & game, const Projectile * projectile)
+void combat::areaHit(BattleGame & game, const Projectile & projectile)
 {
-    MatchState & session = game.session;
-    const Position center = projectile->cell;
-    const bool large = projectile->weapon->key == weapon_key::explosiveGutbuster;
+    Battlefield & battlefield = game.battlefield;
+    const Position center = projectile.cell;
+    const bool large = projectile.weapon->key == weapon_key::explosiveGutbuster;
     const int radius = large ? 2 : 1;
-    flash(session, center);
+    flash(battlefield, center);
 
     for (int d = 1; large && (d < board::directions); d += 2)
     {
         const Position tile = board::adjacent(center, d);
 
-        if (mapCell(&session.map, tile.x, tile.y) != nullptr)
+        if (mapCell(battlefield.map, tile.x, tile.y) != nullptr)
         {
-            flash(session, tile);
+            flash(battlefield, tile);
         }
     }
 
-    for (Unit & unit : session.allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
         if (!unit.isActive())
         {
@@ -210,10 +210,10 @@ void combat::areaHit(BattleGame & game, const Projectile * projectile)
 
         if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
         {
-            blastUnit(game, &unit, *projectile);
+            blastUnit(game, unit, projectile);
         }
     }
 
-    damageGround(game, center, projectile->weapon->penetration, radius);
-    game.events(battle_event::BlastLanded{.weapon = projectile->weapon});
+    damageGround(game, center, projectile.weapon->penetration, radius);
+    game.events(battle_event::BlastLanded{.weapon = projectile.weapon});
 }

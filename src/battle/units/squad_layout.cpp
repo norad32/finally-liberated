@@ -1,8 +1,8 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
 #include "fl/io/reader.hpp"
@@ -11,13 +11,13 @@
 #include <cstdint>
 #include <cstring>
 
-void scatterSquadMembers(MatchState & session, const Unit & unit, CosmeticRandom random)
+void scatterSquadMembers(Battlefield & battlefield, const Unit & unit, CosmeticRandom random)
 {
-    UnitView & unitView = session.viewOf(unit);
+    UnitView & unitView = battlefield.viewOf(unit);
     unitView.childDugIn = unit.dugIn;
-    memset(unitView.next_pose.data(), 0, sizeof unitView.next_pose);
-    memset(unitView.pose_frame.data(), 0, sizeof unitView.pose_frame);
-    memset(unitView.pose_delay.data(), 0, sizeof unitView.pose_delay);
+    memset(unitView.nextPose.data(), 0, sizeof unitView.nextPose);
+    memset(unitView.poseFrame.data(), 0, sizeof unitView.poseFrame);
+    memset(unitView.poseDelay.data(), 0, sizeof unitView.poseDelay);
 
     if (!unit.isSquad())
     {
@@ -61,8 +61,8 @@ Pixel memberOffset(const Unit & unit, const UnitView & unitView, int member)
             {4, 0, 5, 0, -4},
         },
     };
-    const int facing = unit.route.inPlace && unit.route.turning ? unit.route.heading : unit.position.facing;
-    const int dir = board::heading((unit.transfer_action != 0) ? unit.transfer_action : facing);
+    const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.heading : unit.position.facing;
+    const int dir = board::heading((unit.transferAction != 0) ? unit.transferAction : facing);
     const int j = (member + 1) % 5;
     return {
         .x = dx.at(dir).at(j) + unitView.scatter.at(member).front(),

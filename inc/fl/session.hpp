@@ -2,10 +2,10 @@
 
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battlefield.hpp" // IWYU pragma: export
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/match.hpp" // IWYU pragma: export
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
@@ -33,7 +33,7 @@ namespace game_limits
 
 inline constexpr size_t campaignPathBytes = 260;
 inline constexpr size_t departureSlots = 16;
-inline constexpr size_t detachmentBytes = regiment_field::detachmentBytes;
+inline constexpr size_t detachmentBytes = regiment_record::detachmentBytes;
 inline constexpr size_t forceSlots = 16;
 inline constexpr size_t reserveEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
@@ -109,7 +109,7 @@ struct ScreenState
     int departures_count{};
 };
 
-struct Session : MatchState, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
+struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
 {
     MatchView view;
 
@@ -131,8 +131,8 @@ struct Session : MatchState, CampaignState, ScreenState // NOLINT(misc-multiple-
 
         if (!retainRegions)
         {
-            region_file = {};
-            region_count = 0;
+            regionFile = {};
+            regionCount = 0;
 
             for (Region & region : regions)
             {

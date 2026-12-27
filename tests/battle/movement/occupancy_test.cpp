@@ -10,7 +10,7 @@ using test_support::Assault;
 TEST_CASE_METHOD(Assault, "RouteBlocker_Should_IgnoreUnitWithoutTile", "[battle][occupancy]")
 {
     session->units.at(1).unplaced = true;
-    CHECK(routeBlocker(session.get(), &session->units.front(), 4, 2) == nullptr);
+    CHECK(routeBlocker(*session, session->units.front(), 4, 2) == nullptr);
 }
 
 TEST_CASE("RingCell_Should_ListAllTilesWithinTwoSteps", "[battle][occupancy]")

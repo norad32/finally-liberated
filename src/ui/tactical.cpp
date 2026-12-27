@@ -164,7 +164,7 @@ bool turnMessages(const Game * game, BattleView & view)
 
     if (!message(table, tactical_layout::titleMessage, text.data(), sizeof text) ||
         !message(table,
-                 game->shared_turn != 0 ? tactical_layout::sharedSelectionMessage : tactical_layout::selectionMessage,
+                 game->sharedTurn != 0 ? tactical_layout::sharedSelectionMessage : tactical_layout::selectionMessage,
                  view.spent_question.data(),
                  sizeof view.spent_question) ||
         !message(table, tactical_layout::reviewMessage, view.field_question.data(), sizeof view.field_question) ||
@@ -279,7 +279,7 @@ bool controls(const Game * game)
     BattleView & view = *session->battleView;
     Reader reader = resource(session->view.messages.asFile(), "Main");
     const bool ork =
-        ((session->flags & match_flag::quickBattle) != 0) &&
+        ((session->flags & session_flag::quickBattle) != 0) &&
         std::ranges::any_of(session->armies, [](const Army & army) { return army.human && (army.faction == faction_id::ork); });
     take(&reader, tactical_layout::dialogBytes);
 
@@ -368,7 +368,7 @@ int commandAt(const Game * game)
         }
     }
 
-    const bool ork = game->session.armies.at(game->session.owner).faction == faction_id::ork;
+    const bool ork = game->session.armies.at(game->session.viewer).faction == faction_id::ork;
     return buttonAt((ork ? view.ork_buttons : view.buttons).data(), tactical_id::buttons, game->x, game->y);
 }
 
@@ -550,7 +550,7 @@ bool cellHint(Game * game, int x, int y, Reader text)
     const Battle * battle = session->battle.get();
     const Unit * unit = &session->units.at(session->selected);
 
-    if ((session->review != 0) || battle->no_selection || (unit->uses == 0))
+    if ((session->review != 0) || battle->noSelection || (unit->uses == 0))
     {
         return false;
     }
@@ -562,14 +562,14 @@ bool cellHint(Game * game, int x, int y, Reader text)
         return false;
     }
 
-    const Weapon * weapon = unitWeapon(unit, profile.first);
+    const Weapon * weapon = unitWeapon(*unit, profile.first);
 
     if (weapon == nullptr)
     {
         return false;
     }
 
-    const bool structure = findDamageable(&session->map, x, y) != nullptr;
+    const bool structure = findDamageable(session->map, x, y) != nullptr;
 
     if (!structure && !session->battleView->shifted)
     {
@@ -578,7 +578,7 @@ bool cellHint(Game * game, int x, int y, Reader text)
 
     const int d = staggeredDistance(unit->position.x, unit->position.y, x, y);
 
-    if (!weaponReaches(weapon, d))
+    if (!weaponReaches(*weapon, d))
     {
         session->pointer = tactical_layout::shiftPointer;
         message(text,
@@ -613,9 +613,9 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
         return true;
     }
 
-    if ((hit->side != session->owner) && (unit->side == session->owner) && (session->review == 0))
+    if ((hit->side != session->viewer) && (unit->side == session->viewer) && (session->review == 0))
     {
-        const bool contact = inContact(unit, hit);
+        const bool contact = inContact(*unit, *hit);
 
         if (contact ||
             (session->battleView->shifted && (unit->movement != 0) && ((unit->flags & unit_flag::strikeCraft) == 0U)))
@@ -625,8 +625,8 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
                         "%sMelee %s at %+d vs %+d (+%dx bonus for previous attacks.)",
                         contact ? "" : "Move to ",
                         hit->unitType->name.data(),
-                        closeCombatRating(unit).score,
-                        closeCombatRating(hit).score,
+                        closeCombatRating(*unit).score,
+                        closeCombatRating(*hit).score,
                         hit->engagements);
             return true;
         }
@@ -665,7 +665,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
                         "Fire %s at %s (%d%% chance of hit)",
                         unit->unitType->name.data(),
                         hit->unitType->name.data(),
-                        hitChance(session, unit, hit, profile.first));
+                        hitChance(*session, *unit, *hit, profile.first));
             session->pointer = tactical_layout::firePointer;
         }
 
@@ -693,7 +693,7 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
         return true;
     }
 
-    const Cell * cell = mapCell(&session->map, col, row);
+    const Cell * cell = mapCell(session->map, col, row);
     std::array<char, tactical_layout::labelBytes> label{};
 
     if ((unit->movement == 0) || unit->dugIn)
@@ -707,7 +707,7 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
     }
 
     const int movePointer = session->moveInFormation ? 2 : 1;
-    session->pointer = !withinMovement(session, col, row) ? tactical_layout::terrainCost : movePointer;
+    session->pointer = !withinMovement(*session, col, row) ? tactical_layout::terrainCost : movePointer;
 
     if (message(text, tactical_layout::firstTerrain + board::terrainKind(cell->terrain), label.data(), sizeof label))
     {
@@ -834,9 +834,9 @@ bool prepareBattle(Game * game)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((mapCell(&session->map, unit->position.x, unit->position.y) == nullptr) ||
+        if ((mapCell(session->map, unit->position.x, unit->position.y) == nullptr) ||
             (!session->restored && isHuman(*session, unit->side) &&
-             ((unit->flags & (unit_flag::cargo | unit_flag::destroyed)) == 0U)))
+             ((unit->flags & (unit_flag::noOrders | unit_flag::destroyed)) == 0U)))
         {
             return false;
         }
@@ -854,7 +854,7 @@ bool prepareBattle(Game * game)
     {
         if (session->units.at(i).unitType->key == unit_key::dragster)
         {
-            battle->fields = true;
+            battle->forceFields = true;
         }
     }
 
@@ -889,7 +889,7 @@ void flashTarget(Session * session, const Unit * unit)
     }
 
     view.target_x = (target.x * board::tilePixels) + offset.x;
-    view.target_y = groundY(&session->map, target) + offset.y;
+    view.target_y = groundY(session->map, target) + offset.y;
     view.target_frame = view.target_delay = 0;
     view.target_cycles = 3;
 }
@@ -936,8 +936,8 @@ void prepareBattlePoses(Game * game, Session * session)
            not painted a frame yet. */
         for (int j = 0; j < board::squadMembers; j++)
         {
-            unitView.next_pose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
-                                       (memcmp(deployed.at(j).data(), unitView.scatter.at(j).data(), 2) == 0);
+            unitView.nextPose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
+                                      (memcmp(deployed.at(j).data(), unitView.scatter.at(j).data(), 2) == 0);
         }
     }
 
@@ -947,7 +947,7 @@ void prepareBattlePoses(Game * game, Session * session)
     {
         for (int i = 0; i < session->count; i++)
         {
-            refreshAllowance(&session->units.at(i), session->round, Dice{game->rng});
+            refreshAllowance(session->units.at(i), session->round, Dice{game->rng});
         }
     }
 
@@ -960,23 +960,23 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
     session->last_pending = 0;
     /* Cycle only on a null restore. Keep a saved selection even when it belongs to the
        outgoing opponent. */
-    const bool select = !session->restored || b->no_selection;
+    const bool select = !session->restored || b->noSelection;
     const bool cycle =
-        session->restored ? b->no_selection : (session->units.at(session->selected).flags & unit_flag::destroyed) != 0U;
+        session->restored ? b->noSelection : (session->units.at(session->selected).flags & unit_flag::destroyed) != 0U;
 
-    if (cycle && (session->turn == session->owner))
+    if (cycle && (session->turn == session->viewer))
     {
-        const int index = eligibleUnit(session, -1, game->shared_turn != 0);
+        const int index = eligibleUnit(*session, -1, game->sharedTurn != 0);
 
         if (index >= 0)
         {
             session->selected = index;
             b->bank = weapon_bank::selection(session->units.at(index).uses);
-            b->no_selection = false;
+            b->noSelection = false;
         }
     }
 
-    if (select && !b->no_selection && (session->turn == session->owner))
+    if (select && !b->noSelection && (session->turn == session->viewer))
     {
         aimSelected(*game);
         selectionSound(game, &session->units.at(session->selected), true);
@@ -984,16 +984,16 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     if (!session->restored)
     {
-        session->show_hint = session->force_count != 0;
+        session->show_hint = session->forceCount != 0;
     }
 
     const Position first = session->units.at(session->selected).position;
 
     /* An AI opening starts without a selection. The overview stays at its origin until a
        unit outside that viewport needs tracking. */
-    if (b->no_selection || ((session->turn != session->owner) && !session->restored))
+    if (b->noSelection || ((session->turn != session->viewer) && !session->restored))
     {
-        b->no_selection = true;
+        b->noSelection = true;
         session->left = session->top = 0;
     }
     else
@@ -1013,7 +1013,7 @@ void enterBattle(Game * game)
     BattleView & view = *session->battleView;
     session->deploy_timer.cancel();
     session->overview_timer.cancel();
-    session->flags &= ~(match_flag::deployment | match_flag::tacticalSave);
+    session->flags &= ~(session_flag::deployment | session_flag::tacticalSave);
     session->moveInFormation = false;
 
     if (!session->restored)
@@ -1027,27 +1027,27 @@ void enterBattle(Game * game)
     /* Each placement adds to the delay after deployment resets it. The first animation
        callback can release an immediate handover before the phase timer shows the next-player
        dialog. */
-    b->phase.wait(session->placement_progress);
-    session->placement_progress = 0;
+    b->phase.wait(session->placementProgress);
+    session->placementProgress = 0;
 
-    if (b->fields)
+    if (b->forceFields)
     {
-        rebuildFields(session);
+        rebuildForceFields(*session);
     }
 
     b->lastUnitIndex = -1;
 
-    if ((session->flags & (match_flag::quickBattle | match_flag::defense)) == 0)
+    if ((session->flags & (session_flag::quickBattle | session_flag::defense)) == 0)
     {
         session->armies.front().faction = session->side;
         session->armies.at(1).faction = session->side + 1;
 
-        if (session->force_count == 0)
+        if (session->forceCount == 0)
         {
             session->armies.front().companies = 1;
         }
 
-        session->armies.at(1).companies = battleRegion(session)->enemy.companies;
+        session->armies.at(1).companies = battleRegion(*session)->enemy.companies;
     }
 
     b->bank = session->saved_bank;
@@ -1060,12 +1060,12 @@ void enterBattle(Game * game)
     }
 
     // In Quick Battle, buildings and trees still react to the allies seen during deployment.
-    if (!session->restored && ((session->flags & match_flag::quickBattle) == 0))
+    if (!session->restored && ((session->flags & session_flag::quickBattle) == 0))
     {
-        clearLinesOfSight(session, binary::bit(session->army_count) - 1);
+        clearLinesOfSight(*session, binary::bit(session->armyCount) - 1);
     }
 
-    session->battleView->terrain_dirty |= checkStructures(session);
+    session->battleView->terrain_dirty |= checkStructures(*session);
 
     // Win32 skips passengers and spent launchers in the sprite scan. Both
     // carry the embarked bit and keep their saved sightings on reload.
@@ -1075,7 +1075,7 @@ void enterBattle(Game * game)
 
         if ((unit.flags & unit_flag::embarked) == 0U)
         {
-            updateLinesOfSight(session, &unit);
+            updateLinesOfSight(*session, unit);
         }
     }
 
@@ -1084,19 +1084,19 @@ void enterBattle(Game * game)
         session->map.cells.at(i).outside = false;
     }
 
-    const Region * region = battleRegion(session);
+    const Region * region = battleRegion(*session);
 
-    for (unsigned i = 0; i < region->objective_count; i++)
+    for (unsigned i = 0; i < region->objectiveCount; i++)
     {
-        if (!session->restored && ((session->flags & match_flag::quickBattle) == 0))
+        if (!session->restored && ((session->flags & session_flag::quickBattle) == 0))
         {
-            session->objective_owner.at(i) = -1;
+            session->objectiveOwner.at(i) = -1;
         }
 
         const int x = static_cast<int32_t>(region->objectives.at(i).front());
         const int y = static_cast<int32_t>(region->objectives.at(i).at(1));
 
-        if (Cell * cell = mapCell(&session->map, x, y))
+        if (Cell * cell = mapCell(session->map, x, y))
         {
             cell->objective = true;
         }
@@ -1114,14 +1114,14 @@ void enterBattle(Game * game)
     game->screen = Screen::Battle;
     game->pressed = 0;
 
-    if (session->turn == session->owner)
+    if (session->turn == session->viewer)
     {
         hint(game);
     }
     else
     {
         session->pointer = 0;
-        b->local_direction = -1;
+        b->localDirection = -1;
         view.hide_hint = true;
     }
 }
@@ -1131,7 +1131,7 @@ namespace
 
 bool reviewing(const Session * session)
 {
-    return (session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) &&
+    return (session->turn == session->viewer) && (session->review != 0) && !isHotseat(*session) &&
            (session->battle->phase.is(Phase::Handover) || session->battle->phase.is(Phase::Withdrawing));
 }
 
@@ -1139,18 +1139,18 @@ void drawUnitStatus(Game * game, bool dismissed);
 
 void drawScores(const Game * game, Session * session, Surface * out, std::array<char, tactical_layout::captionBytes> & text)
 {
-    for (int i = 0; i < session->army_count; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
         int score = session->armies.at(i).points;
         /* The victory prompt covers the last painted scores. An army whose last aircraft just
            parked can already have zero points. */
-        const bool parked = !session->battle->no_selection && (session->units.at(session->selected).recall_frame != 0) &&
+        const bool parked = !session->battle->noSelection && (session->units.at(session->selected).recallFrame != 0) &&
                             (session->units.at(session->selected).side == i);
 
-        if (((isHotseat(*session) || (session->owner != 0) || parked) && (game->screen == Screen::Vanquished)) ||
-            (((session->owner != 0) || parked) && reviewing(session)) ||
+        if (((isHotseat(*session) || (session->viewer != 0) || parked) && (game->screen == Screen::Vanquished)) ||
+            (((session->viewer != 0) || parked) && reviewing(session)) ||
             ((game->screen == Screen::Battle) &&
-             ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->owner)) != 0) &&
+             ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->viewer)) != 0) &&
              (session->battle->phase.is(Phase::Handover) || session->battle->phase.is(Phase::Withdrawing))))
         {
             score = session->battleView->displayed_score.at(i);
@@ -1170,7 +1170,7 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
 // The victory prompt opens before the panel changes to the next army.
 bool keepsRemotePanel(const Session & session)
 {
-    return session.battle->outgoing != session.owner;
+    return session.battle->outgoing != session.viewer;
 }
 
 bool drawTurnStatus(Game * game,
@@ -1191,7 +1191,7 @@ bool drawTurnStatus(Game * game,
                   palette::light);
     }
 
-    const bool current = (session->turn != session->owner) && (game->screen != Screen::Vanquished);
+    const bool current = (session->turn != session->viewer) && (game->screen != Screen::Vanquished);
     const int side = current ? session->turn : session->battle->outgoing.value_or(previousArmy(*session, session->turn));
     paintText(out,
               game->font.asFile(),
@@ -1210,7 +1210,7 @@ bool drawTurnStatus(Game * game,
                   palette::light);
     }
 
-    for (int i = 0; i < session->army_count; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
         text::write(text, "%d", session->armies.at(i).points);
         /* Measure all four positions, including padding spaces, but stop painting at the
@@ -1264,7 +1264,7 @@ bool drawTurnStatus(Game * game,
              },
              palette::paper);
 
-        if (!session->battle->no_selection)
+        if (!session->battle->noSelection)
         {
             drawUnitStatus(game, true);
         }
@@ -1304,14 +1304,14 @@ void drawStatus(Game * game)
          palette::paper);
     const bool dismissed = (game->screen == Screen::Battle) && reviewing(session);
 
-    if (session->battle->no_selection && (session->review != 0) && (game->screen != Screen::Vanquished) && !dismissed)
+    if (session->battle->noSelection && (session->review != 0) && (game->screen != Screen::Vanquished) && !dismissed)
     {
         return;
     }
 
-    if (session->battle->phase.is(Phase::Withdrawing) || session->battle->phase.is(Phase::FieldsActive))
+    if (session->battle->phase.is(Phase::Withdrawing) || session->battle->phase.is(Phase::PulsesActive))
     {
-        const int id = session->battle->phase.is(Phase::FieldsActive) ? 0x275a : 0x275b;
+        const int id = session->battle->phase.is(Phase::PulsesActive) ? 0x275a : 0x275b;
 
         if (!message(resource(session->view.messages.asFile(), "MouseMess"), id, text.data(), sizeof text))
         {
@@ -1338,7 +1338,7 @@ void drawStatus(Game * game)
     /* The announcement covers the remote panel before the new local selection takes effect. */
     const bool remote = game->screen == Screen::Vanquished
                             ? keepsRemotePanel(*session)
-                            : (session->turn != session->owner) &&
+                            : (session->turn != session->viewer) &&
                                   ((game->screen != Screen::Battle) || !session->battle->phase.is(Phase::Handover));
 
     if (dismissed || remote)
@@ -1402,9 +1402,9 @@ void drawMovementStatus(Session * session,
                         int uses,
                         std::array<char, tactical_layout::captionBytes> & text)
 {
-    if (session->force_count != 0)
+    if (session->forceCount != 0)
     {
-        const int rank = detachmentExperience(session, unit->side, unit->detachment);
+        const int rank = detachmentExperience(*session, unit->side, unit->detachment);
         const int base = session->armies.at(unit->side).faction == faction_id::imperial ? 0 : 2;
 
         if (rank != 1)
@@ -1439,7 +1439,7 @@ void drawMovementStatus(Session * session,
             }
         }
 
-        const Weapon * weapon = unitWeapon(unit, i);
+        const Weapon * weapon = unitWeapon(*unit, i);
 
         if (weapon == nullptr)
         {
@@ -1484,7 +1484,7 @@ void drawDefenseStatus(bool dismissed,
 
         for (int i = 0; i < 2; i++)
         {
-            const bool disabled = (unit->disabled_slots & (0x8000U >> static_cast<unsigned>(i))) != 0U;
+            const bool disabled = (unit->disabledSlots & (0x8000U >> static_cast<unsigned>(i))) != 0U;
             const char * status = disabled ? "XX" : "OK";
             paintText(out,
                       session->view.small_font.asFile(),
@@ -1520,7 +1520,7 @@ void drawDefenseStatus(bool dismissed,
     }
     else if ((unit->flags & unit_flag::aircraft) != 0U)
     {
-        const int height = (unit->flight_delta != 0) ? unit->flight_start : unit->altitude;
+        const int height = (unit->flightDelta != 0) ? unit->flightStart : unit->altitude;
         text::write(text, "Height %d", height / board::elevationStep);
         paintText(out,
                   session->view.small_font.asFile(),
@@ -1531,12 +1531,12 @@ void drawDefenseStatus(bool dismissed,
     }
 
     const int losses =
-        lossPercent(dismissed ? session->battle->review_losses : session->armies.at(unit->side).losses.at(unit->detachment),
+        lossPercent(dismissed ? session->battle->reviewLosses : session->armies.at(unit->side).losses.at(unit->detachment),
                     session->armies.at(unit->side).baseline.at(unit->detachment));
 
     if (((unit->flags & unit_flag::shielded) != 0U) && (unitType->capacity != 0U))
     {
-        const int up = unit->capacity - unit->shields_down;
+        const int up = unit->capacity - unit->shieldsDown;
 
         if (losses != 0)
         {
@@ -1572,8 +1572,8 @@ void drawUnitStatus(Game * game, bool dismissed)
     Surface * out = &game->surface;
     const Unit * unit = &session->units.at(session->selected);
     const UnitType * unitType = unit->unitType;
-    const int movement = dismissed ? session->battle->review_movement : unit->movement;
-    const int uses = dismissed ? session->battle->review_uses : unit->uses;
+    const int movement = dismissed ? session->battle->reviewMovement : unit->movement;
+    const int uses = dismissed ? session->battle->reviewUses : unit->uses;
     std::array<char, tactical_layout::captionBytes> text{};
     Image icon = game->unit_icons.asImage();
     icon.frames = icon.height / tactical_layout::iconSide;
@@ -1595,7 +1595,7 @@ void drawUnitStatus(Game * game, bool dismissed)
         view.passengerPanelUnit = session->selected + 1;
         view.displayedPassengerCount = 0;
 
-        if ((unit->side == session->owner) && ((unitType->flags & unit_type_flag::transport) != 0U))
+        if ((unit->side == session->viewer) && ((unitType->flags & unit_type_flag::transport) != 0U))
         {
             for (int i = 0; i < session->count; i++)
             {
@@ -1664,7 +1664,7 @@ void restoreExposedArea(Game * game, const Session * session, Battle * battle)
             hint(game);
         }
 
-        battle->route_preview = false;
+        battle->routePreview = false;
         view.refresh_hint = false;
     }
 }
@@ -1680,11 +1680,11 @@ void selectCompassFrame(const Session * session,
 {
     const BattleView & view = *session->battleView;
 
-    int facing = battle->phase.is(Phase::Moving) || battle->phase.is(Phase::TurningToFire)
+    int facing = battle->phase.is(Phase::Moving) || battle->phase.is(Phase::RotatingToFire)
                      ? view.panel_direction
                      : board::heading(unit->position.facing);
 
-    if (unit->route.turning && (unit->route.count != 0) && !unit->route.active)
+    if (unit->route.rotating && (unit->route.count != 0) && !unit->route.active)
     {
         if (battle->phase.idle())
         {
@@ -1692,15 +1692,15 @@ void selectCompassFrame(const Session * session,
         }
         else if (battle->phase.is(Phase::Handover))
         {
-            facing = battle->local_direction;
+            facing = battle->localDirection;
         }
     }
 
     if (remote || (detached && !restore))
     {
-        facing = battle->local_direction;
+        facing = battle->localDirection;
     }
-    else if (battle->no_selection && (session->review != 0))
+    else if (battle->noSelection && (session->review != 0))
     {
         facing = 0;
     }
@@ -1731,22 +1731,22 @@ void drawPanelButton(Game * game,
 
         /* With no visible opponent, keep the outgoing local button
            state, including any movement still eligible for undo. */
-        if (remote && battle->no_selection)
+        if (remote && battle->noSelection)
         {
-            enabled = battle->local_undo;
+            enabled = battle->localUndo;
         }
 
-        if (remote && (battle->local_direction < 0))
+        if (remote && (battle->localDirection < 0))
         {
             enabled = true;
         }
 
         if ((battle->phase.is(Phase::Handover) || battle->phase.is(Phase::Withdrawing)) && (game->screen == Screen::Battle))
         {
-            enabled = battle->local_undo;
+            enabled = battle->localUndo;
         }
 
-        if (!enabled || (battle->phase.is(Phase::Moving) && unit->route.turning && (unit->movement == unit->undo.movement)))
+        if (!enabled || (battle->phase.is(Phase::Moving) && unit->route.rotating && (unit->movement == unit->undo.movement)))
         {
             frame = 3;
         }
@@ -1809,12 +1809,12 @@ void drawPanelControls(Game * game,
     {
         /* The remote panel keeps the compass in dialog traversal order. The local panel repaints
            in ascending control ID order. */
-        const bool remote = ((session->turn != session->owner) && (session->review == 0) &&
+        const bool remote = ((session->turn != session->viewer) && (session->review == 0) &&
                              (!battle->phase.is(Phase::Handover) || (game->screen != Screen::Battle))) ||
                             ((game->screen == Screen::Vanquished) && keepsRemotePanel(*session));
         const bool restore = i >= tactical_id::buttons;
         const bool reverse =
-            detached || (remote && !battle->phase.is(Phase::Withdrawing) && !battle->phase.is(Phase::FieldsActive));
+            detached || (remote && !battle->phase.is(Phase::Withdrawing) && !battle->phase.is(Phase::PulsesActive));
         const int initial = reverse ? tactical_id::buttons - 1 - i : i;
         const int index = restore ? i - tactical_id::buttons : initial;
         const Button * button = &(ork ? view.ork_buttons : view.buttons).at(index);
@@ -1845,7 +1845,7 @@ void drawBattle(Game * game)
     Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
     const Unit * unit = &session->units.at(session->selected);
-    const bool ork = session->armies.at(session->owner).faction == faction_id::ork;
+    const bool ork = session->armies.at(session->viewer).faction == faction_id::ork;
     blit(&game->surface, ork ? &view.ork_background : &view.background, 0, 0, 0, false);
     drawBattleTerrain(game);
     drawSprites(game);
@@ -2046,7 +2046,7 @@ bool changeFieldView(Session & session, int id)
     else if (id == tactical_id::structures)
     {
         session.map.markAllStructures = !session.map.markAllStructures;
-        view.terrain_dirty |= checkStructures(&session);
+        view.terrain_dirty |= checkStructures(session);
     }
     else
     {
@@ -2087,7 +2087,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
 {
     if (id == tactical_id::codexButton)
     {
-        codex::openFromMap(*game, battle->no_selection ? nullptr : unit->unitType);
+        codex::openFromMap(*game, battle->noSelection ? nullptr : unit->unitType);
         return;
     }
 
@@ -2128,7 +2128,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     {
         session->moveInFormation = !session->moveInFormation;
     }
-    else if ((id == tactical_id::transport) && !battle->no_selection)
+    else if ((id == tactical_id::transport) && !battle->noSelection)
     {
         toggleBoarding(game, unit);
     }
@@ -2225,7 +2225,7 @@ bool handleBattleExit(Game * game, Input input, Session * session, const Battle 
         return true;
     }
 
-    if ((session->turn != session->owner) || (battle->phase.is(Phase::Handover) && (session->review == 0)))
+    if ((session->turn != session->viewer) || (battle->phase.is(Phase::Handover) && (session->review == 0)))
     {
         if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
         {
@@ -2357,7 +2357,7 @@ void selectFriendlyUnit(Game * game, Session * session, int unitIndex)
 {
     BattleView & view = *session->battleView;
 
-    if ((unitIndex >= 0) && (session->units.at(unitIndex).side == session->owner) &&
+    if ((unitIndex >= 0) && (session->units.at(unitIndex).side == session->viewer) &&
         orderOrExplain(game, battle_command::Embark{.unitIndex = session->selected, .transport = unitIndex}))
     {
         command(game, tactical_id::next);
@@ -2378,22 +2378,22 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         const int change = picked->shadow ? -tactical_layout::heightStep : tactical_layout::heightStep;
         std::ignore = submit(*game, battle_command::ChangeAltitude{.unitIndex = unitIndex, .change = change});
     }
-    else if ((session->units.at(unitIndex).side != session->owner) && (session->review == 0) && (session->pointer == 3))
+    else if ((session->units.at(unitIndex).side != session->viewer) && (session->review == 0) && (session->pointer == 3))
     {
         std::ignore = submit(*game, battle_command::Charge{.unitIndex = session->selected, .target = unitIndex});
         session->pointer = session->battleView->shifted ? tactical_layout::shiftPointer : 0;
     }
-    else if ((session->units.at(unitIndex).side != session->owner) && (session->review == 0) &&
+    else if ((session->units.at(unitIndex).side != session->viewer) && (session->review == 0) &&
              (session->pointer == tactical_layout::firePointer))
     {
         std::ignore =
             submit(*game, battle_command::Fire{.unitIndex = session->selected, .bank = battle->bank, .target = unitIndex});
         session->pointer = 0;
     }
-    else if ((session->units.at(unitIndex).side == session->owner) &&
-             ((game->shared_turn == 0) || (session->action_mode != 1) ||
+    else if ((session->units.at(unitIndex).side == session->viewer) &&
+             ((game->sharedTurn == 0) || (session->actionMode != 1) ||
               (session->units.at(unitIndex).detachment == session->units.at(session->selected).detachment)) &&
-             ((session->armies.at(session->owner).detachmentFlags.at(session->units.at(unitIndex).detachment) &
+             ((session->armies.at(session->viewer).detachmentFlags.at(session->units.at(unitIndex).detachment) &
                detachment_flag::spent) == 0U))
     {
         if (returnFromStrike(game))
@@ -2404,7 +2404,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         if (session->selected != unitIndex)
         {
             clearMarker(game);
-            battle->marker_time = -1;
+            battle->markerTime = -1;
         }
 
         std::ignore = submit(*game, battle_command::Select{.unitIndex = unitIndex});
@@ -2483,7 +2483,7 @@ void changeAltitude(Game * game, Input input, const Battle * battle)
 {
     const Session * session = &game->session;
 
-    if (battle->phase.idle() && (session->review == 0) && !battle->no_selection)
+    if (battle->phase.idle() && (session->review == 0) && !battle->noSelection)
     {
         const bool down = (input.key == ',') || (input.key == '<');
         const int change = down ? -tactical_layout::heightStep : tactical_layout::heightStep;

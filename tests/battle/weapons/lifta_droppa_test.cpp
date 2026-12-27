@@ -35,7 +35,7 @@ TEST_CASE_METHOD(test_support::Impact,
     squad.flags |= unit_flag::squad;
     squad.memberDelays = {1, 1, 1, 1, 1};
     land(Missile::None).lift = true;
-    battle->shots.front().collision = session->unitIndex(&squad);
+    battle->shots.front().collision = session->unitIndex(squad);
     resolve();
     resolve();
     CHECK((squad.flags & unit_flag::destroyed) != 0U);
@@ -54,9 +54,9 @@ TEST_CASE_METHOD(test_support::Impact,
 
     for (int i = 0; (i < 10) && !destroyed(); i++)
     {
-        advanceProjectiles(game.get(), 100);
+        advanceProjectiles(*game, 100);
     }
 
-    REQUIRE(battle->fallen_count == 1);
+    REQUIRE(battle->fallenCount == 1);
     CHECK(battle->fallen.front().x == (10 * board::tilePixels) - 30);
 }

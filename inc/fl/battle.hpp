@@ -14,7 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 
-struct MatchState;
+struct Battlefield;
 struct Unit;
 
 namespace board
@@ -78,14 +78,14 @@ inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or
 
 /* Mounted pairs share the five-slot squad layout with infantry, but allocate only the
    first child and the leader. */
-inline int squadSize(const UnitType * unitType)
+inline int squadSize(const UnitType & unitType)
 {
-    if (unitType->isInfantry())
+    if (unitType.isInfantry())
     {
         return board::squadMembers;
     }
 
-    return unitType->isSquad() ? 2 : 1;
+    return unitType.isSquad() ? 2 : 1;
 }
 
 struct TileSet
@@ -103,21 +103,21 @@ struct Cell
     uint8_t terrain;
     uint8_t feature;
     uint8_t secondary;
-    uint8_t high_flags;
+    uint8_t highFlags;
     uint16_t crossings;
     bool road;
     bool outside;
     bool sealed;
     bool objective;
     bool reserved;
-    uint16_t retained_tags; /* bits 20..31 left by a displaced footprint */
+    uint16_t retainedTags; /* bits 20..31 left by a displaced footprint */
 };
 
 struct Structure
 {
     std::array<char, map_limits::structureNameBytes> name;
-    int origin_x;
-    int origin_y;
+    int originX;
+    int originY;
     int width;
     int height;
     Reader parts;
@@ -125,10 +125,10 @@ struct Structure
     int16_t x;
     int16_t y;
     uint32_t cost;
-    uint32_t ruin_cost;
+    uint32_t ruinCost;
     uint32_t damage;
-    uint32_t collapse_set;
-    uint32_t collapse_action;
+    uint32_t collapseSet;
+    uint32_t collapseAction;
     uint8_t flags;
     uint8_t resistance;
 };
@@ -188,7 +188,7 @@ inline constexpr int fieldTerrain = 7;
 
 // Packed version-1090 fields shared with the regional scenario files.
 // A company has two variable-length labels before its fixed record.
-namespace regiment_field
+namespace regiment_record
 {
 
 inline constexpr size_t cursor = record_size::titleBytes + 1;
@@ -224,10 +224,10 @@ inline constexpr size_t packedRegimentBytes = 4130;
 inline constexpr size_t packedCompanyBytes = 66;
 static_assert(bytes == packedRegimentBytes && companyBytes == packedCompanyBytes);
 
-} // namespace regiment_field
+} // namespace regiment_record
 
 // The live mask is big-endian; the adjacent detachment card ID is little-endian.
-namespace reserve_field
+namespace reserve_record
 {
 
 inline constexpr size_t name = 2;
@@ -240,9 +240,9 @@ inline constexpr size_t keyHigh = keyLow + 1;
 inline constexpr size_t status = keyHigh + 1;
 inline constexpr size_t understrength = status + 1;
 inline constexpr size_t region = understrength + 1;
-static_assert(region + 1 == regiment_field::detachmentBytes);
+static_assert(region + 1 == regiment_record::detachmentBytes);
 
-} // namespace reserve_field
+} // namespace reserve_record
 
 struct Regiment
 {
@@ -257,9 +257,9 @@ struct Regiment
     std::array<uint8_t, map_limits::detachmentSlots> experience;
     std::array<std::array<uint8_t, map_limits::leaderBytes>, 4> leaders;
     std::array<uint8_t, 4> cursor;
-    std::array<uint8_t, 4> next_serial;
+    std::array<uint8_t, 4> nextSerial;
     std::array<uint8_t, map_limits::detachmentSlots> tail;
-    std::array<size_t, map_limits::detachmentSlots> slot_offset;
+    std::array<size_t, map_limits::detachmentSlots> slotOffset;
     std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> names;
     std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels;
     using Strip = std::array<Position, record_size::unitsPerCard>;
@@ -278,13 +278,13 @@ struct Region
     int32_t y;
     uint16_t scenario;
     std::array<uint32_t, map_limits::rewardSlots> rewards;
-    uint32_t reward_count;
+    uint32_t rewardCount;
     std::array<std::array<uint32_t, 2>, map_limits::objectiveSlots> objectives;
-    uint32_t objective_count;
+    uint32_t objectiveCount;
     uint8_t enemies;
     uint8_t chosen;
     bool stacked;
-    bool resident_defeated;
+    bool residentDefeated;
     Regiment enemy;
     /* Validated, unchanged sections of the source v0x410 records. */
     Reader prefix;
@@ -295,21 +295,21 @@ struct Region
        deployment grid of the static regiment at its current location. */
     Reader mobile;
     int mobileCardKey;
-    uint8_t mobile_kind;
+    uint8_t mobileKind;
     uint32_t scenes;
-    uint8_t retained_count;
+    uint8_t retainedCount;
 };
 
-bool readRegions(Reader * r, std::array<Region, map_limits::regionCount> & regions, Random * rng, const Catalog * catalog);
-bool readRegiment(Reader * r, Regiment * dest, const Catalog * catalog);
-bool readRegionalCompany(Reader * r, Regiment * dest, int index, const uint8_t * army, const Catalog * catalog);
-bool readDetachment(Reader * r, Regiment * dest, int i, int j, const uint8_t * army, const Catalog * catalog);
-bool loadMap(const char * root, const char * name, Map * map);
-bool restoreStructures(Reader * r, Map * map);
-Structure * findDamageable(Map * map, int x, int y);
-void markWreck(Map * map, const UnitType * unitType, Position position, int direction);
-bool canDigIn(const Map * map, int x, int y);
-void freeMap(Map * map);
+bool readRegions(Reader * reader, std::array<Region, map_limits::regionCount> & regions, Random * rng, const Catalog * catalog);
+bool readRegiment(Reader * reader, Regiment * dest, const Catalog * catalog);
+bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint8_t * army, const Catalog * catalog);
+bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_t * army, const Catalog * catalog);
+bool loadMap(const char * root, const char * name, Map & map);
+bool restoreStructures(Reader * reader, Map & map);
+Structure * findDamageable(Map & map, int x, int y);
+void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
+bool canDigIn(const Map & map, int x, int y);
+void freeMap(Map & map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
 [[nodiscard]] inline int cellIndex(const Map & map, int x, int y)
 {
@@ -317,8 +317,8 @@ void freeMap(Map * map);
 }
 
 // Null outside the map.
-[[nodiscard]] const Cell * mapCell(const Map * map, int x, int y);
-[[nodiscard]] Cell * mapCell(Map * map, int x, int y);
+[[nodiscard]] const Cell * mapCell(const Map & map, int x, int y);
+[[nodiscard]] Cell * mapCell(Map & map, int x, int y);
 
 // Calls action(tile) for each tile a large vehicle covers besides its own.
 template <typename Action>
@@ -341,14 +341,14 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
 }
 
 // Both return unscaled map pixels. Only ground placement checks the terrain set kind on slopes.
-[[nodiscard]] int groundY(const Map * map, Position position);
-[[nodiscard]] int screenY(const Map * map, Position position);
-bool hasLineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
+[[nodiscard]] int groundY(const Map & map, Position position);
+[[nodiscard]] int screenY(const Map & map, Position position);
+bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz);
 [[nodiscard]] bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to);
 
-void updateLinesOfSight(MatchState * session, Unit * movingUnit);
+void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit);
 
 // The height in elevation levels that counts for lines of sight.
 int sightHeight(const Unit & unit);
-void drawTerrain(Surface * s, const Map * map, int left, int top, int zoom, bool grid, File font);
+void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom, bool grid, File font);
 bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int * x, int * y);

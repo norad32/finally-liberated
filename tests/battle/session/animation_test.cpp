@@ -7,12 +7,12 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_StartRecoilWithoutSpen
     game->screen = Screen::Battle;
     game->timers.schedule(battle->animation, battle, 10, 0);
     shooter->recoil = 0x20;
-    shooter->recoil_time = 500;
-    shooter->recoil_pending = true;
+    shooter->recoilTime = 500;
+    shooter->recoilPending = true;
     pollGame(game.get(), 10);
-    CHECK(shooter->recoil_time == 500);
+    CHECK(shooter->recoilTime == 500);
     pollGame(game.get(), 20);
-    CHECK(shooter->recoil_time < 500);
+    CHECK(shooter->recoilTime < 500);
 }
 
 TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_CloseBattle_If_LastUnitDiesDuringReview", "[battle][animation]")
@@ -20,8 +20,8 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_CloseBattle_If_LastUni
     game->root = FL_TEST_DIRECTORY;
     game->screen = Screen::Battle;
     game->timers.schedule(battle->animation, battle, 10, 0);
-    session->army_count = 2;
-    session->turn = session->owner = 1;
+    session->armyCount = 2;
+    session->turn = session->viewer = 1;
     session->review = 1;
     session->selected = 1;
     target->detached = true;

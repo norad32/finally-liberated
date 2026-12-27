@@ -59,11 +59,11 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmptyDetachmentWithoutLoss
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_UseDefenderExperience_If_CampaignOwnerIsSecondPlayer", "[io][save][tactical]")
 {
     session.flags = 0;
-    session.force_count = 1;
+    session.forceCount = 1;
     session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;
-    session.owner = 1;
+    session.viewer = 1;
     setOnlyHuman(session, 1);
     session.armies.at(1).roster.mask = 1;
     session.armies.at(1).roster.experience.front() = 2;

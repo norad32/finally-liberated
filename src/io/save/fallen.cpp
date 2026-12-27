@@ -19,11 +19,11 @@ namespace save_io
 
 void writeFallen(Writer * writer, const Battle & battle)
 {
-    put32(writer, battle.recorded_count);
+    put32(writer, battle.recordedCount);
 
-    for (int i = 0; i < battle.recorded_count; i++)
+    for (int i = 0; i < battle.recordedCount; i++)
     {
-        const Fallen & item = battle.fallen.at(battle.loss_order.at(i));
+        const Fallen & item = battle.fallen.at(battle.lossOrder.at(i));
         put16(writer, item.cell.x);
         put16(writer, item.cell.y);
         put16(writer, item.x);
@@ -59,8 +59,8 @@ void countRosterLosses(const Session * session, LossLedger & ledger, int & unitT
         for (int i = 0; i < card->count; i++)
         {
             /* Empty positions at deployment cannot produce wrecks. */
-            if ((side == session->owner) && (session->force_count != 0) &&
-                ((session->armies.at(side).roster.live.at(j) & regiment_field::unitBit(i)) == 0U))
+            if ((side == session->viewer) && (session->forceCount != 0) &&
+                ((session->armies.at(side).roster.live.at(j) & regiment_record::unitBit(i)) == 0U))
             {
                 continue;
             }
@@ -79,7 +79,7 @@ void countRosterLosses(const Session * session, LossLedger & ledger, int & unitT
             }
 
             ledger.at(k).absent++;
-            ledger.at(k).missing += squadSize(unitType);
+            ledger.at(k).missing += squadSize(*unitType);
         }
     }
 }
@@ -125,7 +125,7 @@ const UnitType * accountLoss(const Session * session, const Fallen & item, LossL
 {
     constexpr unsigned wreckVariation = 0x1007U;
 
-    if ((mapCell(&session->map, item.cell.x, item.cell.y) == nullptr) ||
+    if ((mapCell(session->map, item.cell.x, item.cell.y) == nullptr) ||
         (binary::masked(item.frame, ~wreckVariation) != board::wreck) || (item.x >= session->map.width * board::tilePixels) ||
         (item.y < -map_limits::rowBias * board::tilePixels) || (item.y >= session->map.height * board::tilePixels))
     {
@@ -173,7 +173,7 @@ bool readFallen(Session * session, Reader * reader)
     LossLedger ledger = {};
     int unitTypeCount = 0;
 
-    for (int side = 0; side < session->army_count; side++)
+    for (int side = 0; side < session->armyCount; side++)
     {
         countRosterLosses(session, ledger, unitTypeCount, side);
     }
@@ -183,7 +183,7 @@ bool readFallen(Session * session, Reader * reader)
     for (unsigned i = 0; i < count; i++)
     {
         Fallen & item = session->battle->fallen.at(i);
-        session->battle->loss_order.at(i) = i;
+        session->battle->lossOrder.at(i) = i;
         readLoss(reader, item);
         const UnitType * unitType = accountLoss(session, item, ledger, unitTypeCount);
 
@@ -192,7 +192,7 @@ bool readFallen(Session * session, Reader * reader)
             return false;
         }
 
-        markWreck(&session->map, unitType, item.cell, item.frame);
+        markWreck(session->map, *unitType, item.cell, item.frame);
     }
 
     /* A unit that reaches the map edge leaves no wreck. Its surviving members are removed
@@ -200,7 +200,7 @@ bool readFallen(Session * session, Reader * reader)
        must be recorded. */
     for (int k = 0; k < unitTypeCount; k++)
     {
-        const int size = squadSize(ledger.at(k).unitType);
+        const int size = squadSize(*ledger.at(k).unitType);
 
         if (ledger.at(k).missing > ledger.at(k).absent * size)
         {
@@ -208,7 +208,7 @@ bool readFallen(Session * session, Reader * reader)
         }
     }
 
-    session->battle->recorded_count = session->battle->fallen_count = static_cast<int>(count);
+    session->battle->recordedCount = session->battle->fallenCount = static_cast<int>(count);
     return !reader->failed;
 }
 

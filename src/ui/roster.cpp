@@ -821,7 +821,7 @@ void quoteRepair(Game * game, int slot)
 
     for (int j = 0; j < card->count; j++)
     {
-        if ((live & regiment_field::unitBit(j)) == 0U)
+        if ((live & regiment_record::unitBit(j)) == 0U)
         {
             total += card->unitTypes.at(j)->price;
         }
@@ -884,7 +884,7 @@ void confirmRepair(Game * game, bool accept)
         PlayerRoster * army = &game->session.armies.front().roster;
         army->strength.at(i) = game->session.armies.front().cards.at(i)->count;
         army->understrength.at(i) = 0U;
-        army->live.at(i) = regiment_field::liveUnits(army->strength.at(i));
+        army->live.at(i) = regiment_record::liveUnits(army->strength.at(i));
         game->setup.points.front() -= roster->repair_price;
         army->budget = game->setup.points.front();
         roster->preview_cleared = true;

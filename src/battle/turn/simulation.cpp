@@ -11,11 +11,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
@@ -24,32 +24,32 @@
 #include <cstdint>
 #include <tuple>
 
-PhaseResult giveAiOrder(BattleGame * game)
+PhaseResult giveAiOrder(BattleGame & game)
 {
-    game->session.battle->thinking = true;
+    game.battlefield.battle->thinking = true;
     aiOrder(game);
 
-    if (!game->session.battle)
+    if (!game.battlefield.battle)
     {
         return PhaseResult::Stop;
     }
 
-    game->session.battle->thinking = false;
+    game.battlefield.battle->thinking = false;
 
-    return game->session.battle->awaitingAnswer ? PhaseResult::Vanquished : PhaseResult::Stop;
+    return game.battlefield.battle->awaitingAnswer ? PhaseResult::Vanquished : PhaseResult::Stop;
 }
 
-PhaseResult dispatchPhase(BattleGame * game)
+PhaseResult dispatchPhase(BattleGame & game)
 {
-    Battle * battle = game->session.battle.get();
+    Battle * battle = game.battlefield.battle.get();
 
-    if (battle->phase.turningWith(battle->bank))
+    if (battle->phase.rotatingWith(battle->bank))
     {
         battle->phase.rest();
 
-        if (battle->cell_order)
+        if (battle->cellOrder)
         {
-            fireCell(game, battle->area_focus);
+            fireCell(game, battle->areaFocus);
         }
         else
         {
@@ -59,7 +59,7 @@ PhaseResult dispatchPhase(BattleGame * game)
         return PhaseResult::Continue;
     }
 
-    if (battle->phase.is(Phase::FieldsActive))
+    if (battle->phase.is(Phase::PulsesActive))
     {
         pollPulses(game);
 
@@ -82,96 +82,96 @@ PhaseResult dispatchPhase(BattleGame * game)
 
     if (battle->phase.is(Phase::Handover))
     {
-        if ((game->session.review == 0) || isHuman(game->session, game->session.turn))
+        if ((game.battlefield.review == 0) || isHuman(game.battlefield, game.battlefield.turn))
         {
             return PhaseResult::Handover;
         }
 
-        playerDialog(game);
+        announceTurn(game);
         return PhaseResult::Stop;
     }
 
-    if (isHuman(game->session, game->session.turn) || !battle->phase.idle() || battle->thinking)
+    if (isHuman(game.battlefield, game.battlefield.turn) || !battle->phase.idle() || battle->thinking)
     {
         return PhaseResult::Continue;
     }
 
     // Animations that are due now finish before the computer decides. With Game::searchStep they
     // run during its search instead.
-    return game->searchStep == nullptr ? PhaseResult::Decide : giveAiOrder(game);
+    return game.searchStep == nullptr ? PhaseResult::Decide : giveAiOrder(game);
 }
 
 namespace
 {
 
-void releaseContact(BattleGame * game)
+void releaseContact(BattleGame & game)
 {
-    Battle * battle = game->session.battle.get();
-    releaseMisses(battle);
+    Battle * battle = game.battlefield.battle.get();
+    releaseMisses(*battle);
     const bool complete = battle->phase.is(Phase::UnitDone);
 
-    if (battle->phase.is(Phase::Moving) && (game->session.turn == game->session.owner))
+    if (battle->phase.is(Phase::Moving) && (game.battlefield.turn == game.battlefield.viewer))
     {
         /* Contact ends before the slow route poll, so the departing unit gets no new entering
            marker. */
-        battle->marker_time = marker_state::markerAbsent;
-        battle->route_preview = true;
+        battle->markerTime = marker_state::markerAbsent;
+        battle->routePreview = true;
 
         bool walking = false;
 
         /* Existing drive callbacks continue chaining
            until the next turn needs a phase poll. */
-        for (int i = 0; i < game->session.count; i++)
+        for (int i = 0; i < game.battlefield.count; i++)
         {
-            Route * r = &game->session.units.at(i).route;
+            Route & route = game.battlefield.units.at(i).route;
 
-            if (r->active && !r->turning)
+            if (route.active && !route.rotating)
             {
-                r->independent = battle->finishing_step = true;
+                route.independent = battle->finishingStep = true;
                 walking = true;
             }
         }
 
-        game->events(battle_event::MoveInterrupted{.walking = walking});
+        game.events(battle_event::MoveInterrupted{.walking = walking});
     }
 
     battle->phase.rest();
     const bool reacting = battle->reacting;
     battle->reacting = false;
 
-    if (complete || reacting || !snapFire(game, &game->session.units.at(game->session.selected)))
+    if (complete || reacting || !snapFire(game, game.battlefield.units.at(game.battlefield.selected)))
     {
-        const MatchState * session = &game->session;
+        const Battlefield & battlefield = game.battlefield;
 
-        if (session->turn != session->owner)
+        if (battlefield.turn != battlefield.viewer)
         {
-            battle->no_selection = true;
+            battle->noSelection = true;
         }
-        else if ((complete || reacting) && !battle->no_selection && session->units.at(session->selected).detached)
+        else if ((complete || reacting) && !battle->noSelection && battlefield.units.at(battlefield.selected).detached)
         {
             /* Sequential play restarts at the first eligible local unit. */
-            battle->no_selection = true;
+            battle->noSelection = true;
             cycleUnit(game, -1);
 
-            if (battle->no_selection)
+            if (battle->noSelection)
             {
-                advancePlayer(game);
+                passTurn(game);
             }
             else
             {
-                game->events(battle_event::OrdersChanged{});
+                game.events(battle_event::OrdersChanged{});
             }
         }
     }
 }
 
 // Continues the battle after a pause, for example between a shot and its impact.
-void expireDelay(BattleGame * game)
+void expireDelay(BattleGame & game)
 {
-    Battle * battle = game->session.battle.get();
+    Battle * battle = game.battlefield.battle.get();
     bool contact = false;
 
-    for (int i = battle->volley_start; i < battle->shot_count; i++)
+    for (int i = battle->volleyStart; i < battle->shotCount; i++)
     {
         if ((battle->shots.at(i).result != combat::ImpactResult::None) || (battle->shots.at(i).area != 0) ||
             battle->shots.at(i).lift)
@@ -180,15 +180,15 @@ void expireDelay(BattleGame * game)
         }
     }
 
-    if (battle->phase.is(Phase::FollowingShot) && (battle->volley_start < battle->shot_count) &&
-        (battle->shots.at(battle->volley_start).target >= 0))
+    if (battle->phase.is(Phase::FollowingShot) && (battle->volleyStart < battle->shotCount) &&
+        (battle->shots.at(battle->volleyStart).target >= 0))
     {
-        game->events(battle_event::UnitActed{.unitIndex = battle->shots.at(battle->volley_start).target});
+        game.events(battle_event::UnitActed{.unitIndex = battle->shots.at(battle->volleyStart).target});
     }
 
     if (battle->phase.is(Phase::FollowingShotToTile))
     {
-        game->events(battle_event::ImpactAwaited{.tile = battle->area_focus});
+        game.events(battle_event::ImpactAwaited{.tile = battle->areaFocus});
         constexpr int focusDelayMs = 10000;
         battle->phase.pause(focusDelayMs);
     }
@@ -204,29 +204,29 @@ void expireDelay(BattleGame * game)
 
 void advanceUnits(BattleGame & game, int ms)
 {
-    MatchState & session = game.session;
-    const Battle & battle = *session.battle;
+    Battlefield & battlefield = game.battlefield;
+    const Battle & battle = *battlefield.battle;
 
-    if ((battle.phase.is(Phase::Moving) || battle.phase.is(Phase::Withdrawing) || battle.finishing_step) && (ms > 0))
+    if ((battle.phase.is(Phase::Moving) || battle.phase.is(Phase::Withdrawing) || battle.finishingStep) && (ms > 0))
     {
-        advanceRoutes(&game, ms);
+        advanceRoutes(game, ms);
     }
 
-    for (Unit & unit : session.allUnits())
+    for (Unit & unit : battlefield.allUnits())
     {
-        if (unit.transfer_action != 0)
+        if (unit.transferAction != 0)
         {
-            transferTick(&game, &unit, ms);
+            transferTick(game, unit, ms);
 
-            if (unit.transfer_action != 0)
+            if (unit.transferAction != 0)
             {
                 continue;
             }
         }
 
         // The first step only installs the recoil frame.
-        unit.recoil_began = unit.recoil_pending;
-        combat::tickRecoil(unit, unit.recoil_began ? 0 : ms);
+        unit.recoilBegan = unit.recoilPending;
+        combat::tickRecoil(unit, unit.recoilBegan ? 0 : ms);
     }
 }
 
@@ -234,40 +234,40 @@ void advanceUnits(BattleGame & game, int ms)
 
 bool stepBattle(BattleGame & game, int ms, StepView & view)
 {
-    Battle & battle = *game.session.battle;
+    Battle & battle = *game.battlefield.battle;
     battle.step++;
 
     if (battle.phase.countDown(ms))
     {
-        expireDelay(&game);
+        expireDelay(game);
 
         // The last unit to act may be gone during the review, which closes the battle.
-        if (!game.session.battle)
+        if (!game.battlefield.battle)
         {
             return false;
         }
     }
 
     view.begin(ms);
-    battle.turn_pending = false;
+    battle.rotationPending = false;
 
-    if ((battle.pose_time.front() != 0) || (battle.pose_time.at(1) != 0))
+    if ((battle.poseTime.front() != 0) || (battle.poseTime.at(1) != 0))
     {
-        advanceCloseCombat(&game, ms);
+        advanceCloseCombat(game, ms);
     }
 
-    view.beforeFields(ms);
+    view.beforePulses(ms);
 
-    if ((battle.pulse_count != 0) || (battle.push_count != 0))
+    if ((battle.pulseCount != 0) || (battle.pushCount != 0))
     {
-        advancePulses(&game, ms);
+        advancePulses(game, ms);
     }
 
-    view.afterFields(ms);
-    advanceProjectiles(&game, ms);
+    view.afterPulses(ms);
+    advanceProjectiles(game, ms);
     view.afterShots();
 
-    if ((battle.shot_count == 0) && (battle.blast_count == 0) && battle.phase.is(Phase::AwaitingImpact))
+    if ((battle.shotCount == 0) && (battle.blastCount == 0) && battle.phase.is(Phase::AwaitingImpact))
     {
         constexpr int pauseMs = 750;
         battle.phase.pause(pauseMs);
@@ -283,7 +283,7 @@ bool advanceBattle(BattleGame & game)
 {
     constexpr int stepMs = 10;
     constexpr uint32_t phaseSteps = 20;
-    const auto & battle = game.session.battle;
+    const auto & battle = game.battlefield.battle;
 
     if (!battle)
     {
@@ -294,16 +294,16 @@ bool advanceBattle(BattleGame & game)
 
     if ((battle->step + 1) % phaseSteps == 0)
     {
-        PhaseResult result = dispatchPhase(&game);
+        PhaseResult result = dispatchPhase(game);
 
         if (result == PhaseResult::Decide)
         {
-            result = giveAiOrder(&game);
+            result = giveAiOrder(game);
         }
 
         if (result == PhaseResult::Handover)
         {
-            playerDialog(&game);
+            announceTurn(game);
         }
 
         if (battle && battle->awaitingStart)
@@ -312,7 +312,7 @@ bool advanceBattle(BattleGame & game)
         }
     }
 
-    if (!battle || (game.session.review != 0))
+    if (!battle || (game.battlefield.review != 0))
     {
         return false;
     }

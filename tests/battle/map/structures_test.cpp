@@ -23,13 +23,13 @@ struct Building : test_support::Skirmish
         map.objects.at(0).footprint = {.p = footprint.data(), .left = footprint.size()};
         map.objects.at(0).x = static_cast<int16_t>(shooter->position.x);
         map.objects.at(0).y = static_cast<int16_t>(shooter->position.y);
-        shooter->flags |= binary::bit(session->owner);
+        shooter->flags |= binary::bit(session->viewer);
     }
 
     // The game draws an occupied building see-through.
     bool occupied()
     {
-        checkStructures(session);
+        checkStructures(*session);
         return session->map.objects.at(0).flags != 0;
     }
 };

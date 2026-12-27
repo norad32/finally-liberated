@@ -1,15 +1,15 @@
 #pragma once
 
-struct MatchState;
+struct Battlefield;
 
 // Marks the tiles in reach if the player asked for them. Returns true if the marks have changed.
-bool updateRange(MatchState * session);
+bool updateRange(Battlefield & battlefield);
 
-bool withinMovement(MatchState * session, int x, int y);
+bool withinMovement(Battlefield & battlefield, int x, int y);
 
 namespace map_input
 {
 
-void turnSelected(MatchState & session, int direction);
+void rotateSelected(Battlefield & battlefield, int direction);
 
 } // namespace map_input

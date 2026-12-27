@@ -7,7 +7,7 @@
 
 struct Catalog;
 struct Map;
-struct MatchState;
+struct Battlefield;
 struct Unit;
 struct Weapon;
 
@@ -18,7 +18,7 @@ struct WeaponProfile
     int maximum;
     int minimum;
     bool indirect;
-    bool anti_air;
+    bool antiAir;
     int bank; // The next bank with shots left, starting from the requested one.
 };
 
@@ -39,8 +39,8 @@ struct Mount
 };
 
 const Mount * mountOptions(int key, int slot);
-bool mountWeapon(const Catalog * catalog, Unit * unit, int slot, int key);
-bool validMounts(const Unit * unit);
-const Weapon * unitWeapon(const Unit * unit, int slot);
+bool mountWeapon(const Catalog * catalog, Unit & unit, int slot, int key);
+bool validMounts(const Unit & unit);
+const Weapon * unitWeapon(const Unit & unit, int slot);
 [[nodiscard]] WeaponProfile weaponProfile(const Unit & unit, int bank);
 storage::Buffer<uint8_t> createSight(int width, int height);

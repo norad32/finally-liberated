@@ -133,18 +133,18 @@ void selectInitialSlot(const Game * game, bool saving, Picker * picker)
 {
     picker->count = static_cast<int>(picker->rows.size());
     picker->editing = (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
-                                  ((game->session.force_count != 0) && !game->session.restored) || (picker->count == 1) ||
+                                  ((game->session.forceCount != 0) && !game->session.restored) || (picker->count == 1) ||
                                   ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
                       (!saving && (picker->count != 0) &&
-                       (((game->session.flags & match_flag::quickBattle) != 0) ||
+                       (((game->session.flags & session_flag::quickBattle) != 0) ||
                         ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
     choose(picker, 0, true);
 
     if (picker->editing && ((picker->parent == Screen::Menu) ||
                             ((picker->parent == Screen::StrategicMap) && (game->nextUnitId != 0U) &&
-                             (game->session.owner == 0) && ((game->session.flags & picker_layout::reinforced) == 0)) ||
+                             (game->session.viewer == 0) && ((game->session.flags & picker_layout::reinforced) == 0)) ||
                             ((picker->parent == Screen::Battle) && game->extra_clock_env &&
-                             ((game->session.flags & match_flag::quickBattle) != 0) && (picker->count == 1))))
+                             ((game->session.flags & session_flag::quickBattle) != 0) && (picker->count == 1))))
     {
         picker->caret = true;
     }
@@ -222,7 +222,7 @@ void openPicker(Game * game, bool saving)
             picker->owners.at(i) = game->session.view.overlay.at(i).owner;
         }
 
-        game->session.flags |= match_flag::tacticalSave;
+        game->session.flags |= session_flag::tacticalSave;
     }
     else
     {
@@ -416,7 +416,7 @@ void closePicker(Game * game)
 
     if (game->session.battle)
     {
-        game->session.flags &= ~match_flag::tacticalSave;
+        game->session.flags &= ~session_flag::tacticalSave;
     }
 
     if (game->screen == Screen::Menu)

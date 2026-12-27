@@ -1,6 +1,6 @@
 #pragma once
 
-struct MatchState;
+struct Battlefield;
 struct Position;
 
-void refreshStructures(MatchState * s, Position from, Position position);
+void refreshStructures(Battlefield & battlefield, Position from, Position position);

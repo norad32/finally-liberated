@@ -12,43 +12,43 @@ using test_support::Skirmish;
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_RiseAtCloseRange", "[battle][targeting]")
 {
-    CHECK(hitChance(session, shooter, target, 0) == 92);
+    CHECK(hitChance(*session, *shooter, *target, 0) == 92);
 }
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_FallAtLongRange", "[battle][targeting]")
 {
     shooter->position.y = 0;
     target->position.y = 15;
-    CHECK(hitChance(session, shooter, target, 0) == 70);
+    CHECK(hitChance(*session, *shooter, *target, 0) == 70);
 }
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetIsDugIn", "[battle][targeting]")
 {
     target->dugIn = true;
-    CHECK(hitChance(session, shooter, target, 0) == 73);
+    CHECK(hitChance(*session, *shooter, *target, 0) == 73);
 }
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_Rise_If_DetachmentIsExperienced", "[battle][targeting]")
 {
-    session->force_count = 1;
+    session->forceCount = 1;
     session->armies.front().roster.experience.front() = 2;
-    CHECK(hitChance(session, shooter, target, 0) == 105);
+    CHECK(hitChance(*session, *shooter, *target, 0) == 105);
 }
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_BeZero_If_MountIsEmpty", "[battle][targeting]")
 {
-    CHECK(hitChance(session, shooter, target, 1) == 0);
+    CHECK(hitChance(*session, *shooter, *target, 1) == 0);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", "[battle][targeting]")
 {
     foe.armour.front() = {100, 100, 100, 100, 100};
-    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScalePriceByHitChance", "[battle][targeting]")
 {
-    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 9200);
+    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 9200);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
@@ -56,15 +56,15 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[
     foe.limit = 2;
     target->flags = unit_flag::shielded;
     target->capacity = 3;
-    target->shields_down = 1;
-    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 2300);
+    target->shieldsDown = 1;
+    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 2300);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
     target->memberDelays = {1, 1, 0, 0, 1};
-    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 3066);
+    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 3066);
 }
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
@@ -72,12 +72,12 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[b
     constexpr uint32_t titan = 0x70U;
     gun.flags = 0x4000000bU;
     foe.flags = titan;
-    CHECK(targetValue(*session, Dice{game->rng}, shooter, target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
 }
 
 TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_FindEnemyInRange", "[battle][targeting]")
 {
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == 1);
 }
 
@@ -85,14 +85,14 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange"
 {
     gun.range = 3;
     shooter->target = 1;
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == -1);
 }
 
 TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_SkipAllies", "[battle][targeting]")
 {
     session->armies.at(1).faction = faction_id::imperial;
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == -1);
 }
 
@@ -100,7 +100,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_KeepTarget_If_StillInRange", "[b
 {
     add(foe, 1, {.x = 10, .y = 8});
     shooter->target = 1;
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == 1);
 }
 
@@ -108,7 +108,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_MoveToNextEnemy_If_Cycling", "[b
 {
     add(foe, 1, {.x = 10, .y = 8});
     shooter->target = 1;
-    chooseTarget(session, shooter, true);
+    chooseTarget(*session, *shooter, true);
     CHECK(shooter->target == 2);
 }
 
@@ -132,7 +132,7 @@ struct Tower : Skirmish
         }
     }
 
-    int value() { return targetValue(*session, Dice{game->rng}, shooter, target, 0); }
+    int value() { return targetValue(*session, Dice{game->rng}, *shooter, *target, 0); }
 };
 
 } // namespace
@@ -152,7 +152,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantAircraft_If_WeaponI
 {
     foe.flags = 0x4000U;
     target->position.y = 18;
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == -1);
 }
 
@@ -162,6 +162,6 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ReachTwiceAsFar_If_AntiAirAimsAt
     gun.flags = 0x10U;
     gun.range = 4;
     target->position.y = 18;
-    chooseTarget(session, shooter, false);
+    chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == 1);
 }

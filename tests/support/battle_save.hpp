@@ -20,10 +20,10 @@ struct BattleSave : PrivateDirectory
         REQUIRE(game);
         game->saves = root.c_str();
         auto & session = game->session;
-        session.flags = match_flag::quickBattle;
+        session.flags = session_flag::quickBattle;
         session.round = 1;
         session.battle = std::make_unique<Battle>();
-        session.battle->no_selection = true;
+        session.battle->noSelection = true;
     }
 };
 

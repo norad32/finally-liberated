@@ -131,7 +131,7 @@ TEST_CASE_METHOD(Orders, "Hold_Should_FinishUnitAndKeepItsMoves", "[battle][comm
 {
     shooter->undo.valid = true;
     CHECK(order(Hold{}));
-    CHECK((shooter->flags & unit_flag::cargo) != 0U);
+    CHECK((shooter->flags & unit_flag::noOrders) != 0U);
     CHECK_FALSE(shooter->undo.valid);
 }
 
@@ -156,7 +156,7 @@ TEST_CASE_METHOD(Orders, "Embark_Should_BeRejected_If_TransportIsHostile", "[bat
 TEST_CASE_METHOD(Orders, "CallAircraft_Should_BeRejected_If_ThereIsNone", "[battle][command]")
 {
     CHECK(order(CallAircraft{}) == rejected(Rejection::NoAircraft));
-    game->shared_turn = 1;
+    game->sharedTurn = 1;
     battle->strikeUsed = true;
     CHECK(order(CallAircraft{}) == rejected(Rejection::StrikeUsed));
 }
@@ -204,6 +204,6 @@ TEST_CASE_METHOD(Orders, "Fire_Should_NotTurnVehicle_If_ComputerGivesTheOrder", 
     type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
     shooter->position.facing = board::standing(0);
     CHECK(order(Fire{.target = 1}));
-    CHECK_FALSE(battle->phase.is(Phase::TurningToFire));
+    CHECK_FALSE(battle->phase.is(Phase::RotatingToFire));
     CHECK(shooter->uses == 0);
 }

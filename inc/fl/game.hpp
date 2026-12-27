@@ -223,7 +223,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
 {
     using SessionOwner::session;
 
-    Game() : BattleGame{.session = SessionOwner::session} {}
+    Game() : BattleGame{.battlefield = SessionOwner::session} {}
 
     TimerQueue timers{};
     Surface surface{};
@@ -291,29 +291,24 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     std::array<char, game_limits::messageBytes> disabled{};
 };
 
-bool openSamples(Game * g);
-void closeSamples(Game * g);
-void startTrack(Game * g, int track);
-void stopTrack(Game * g);
-void pollPlaylist(Game * g, int ticks);
-void mixMusic(Game * g, float * stereo, size_t frames);
-void mixSamples(Game * g, float * stereo, size_t frames);
-void clickSound(Game * g);
+bool openSamples(Game * game);
+void closeSamples(Game * game);
+void startTrack(Game * game, int track);
+void stopTrack(Game * game);
+void pollPlaylist(Game * game, int ticks);
+void mixMusic(Game * game, float * stereo, size_t frames);
+void mixSamples(Game * game, float * stereo, size_t frames);
+void clickSound(Game * game);
 void selectionSound(Game * game, const Unit * unit, bool audition);
-void weaponSound(Game * g, const Weapon * weapon, bool preview);
+void weaponSound(Game * game, const Weapon * weapon, bool preview);
 void motionSound(Game * game, const Unit * unit);
 void raiseMotionSound(Game * game, const Unit * unit);
 void stopMotionSound(Game * game, const Unit * unit);
 void lossSound(Game * game, const Unit * unit);
-namespace combat_effects
-{
-
 void crashSound(Game & game);
 
-} // namespace combat_effects
-
-void impactSound(Game * g, bool shield);
-void areaSound(Game * g, const Weapon * weapon);
+void impactSound(Game * game, bool shield);
+void areaSound(Game * game, const Weapon * weapon);
 
 bool startGame(Game * game, const char * root, const char * ini, uint32_t tick);
 void handleInput(Game * game, Input input);
@@ -333,7 +328,7 @@ struct Shutdown
 using Application = std::unique_ptr<Game, Shutdown>;
 bool beginTutorial(Game * game);
 bool beginCampaign(Game * game);
-bool loadSessionRegions(Game * g);
+bool loadSessionRegions(Game * game);
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool loadSessionResources(Game * g);
@@ -346,7 +341,7 @@ int deploymentCards(const Game * game,
                     const Regiment * enemy,
                     int budget,
                     std::array<int, map_limits::detachmentSlots> & indices);
-bool startSkirmish(Game * g);
+bool startSkirmish(Game * game);
 // Musters the AI's armies in turn, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int side);
@@ -369,10 +364,10 @@ bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
 void requestEndTurn(Game * game);
-void reviewResult(Game * g);
-void drawResult(Game * g);
-void resultInput(Game * g, Input in);
-bool attackRegion(Game * g, int region);
+void reviewResult(Game * game);
+void drawResult(Game * game);
+void resultInput(Game * game, Input input);
+bool attackRegion(Game * game, int region);
 
 void drawBattle(Game * game);
 void showRange(Session & session);
@@ -385,18 +380,18 @@ void framePanel(Game * game, Rect rect, const Image * wall);
 bool loadWallpaper(Game & game, bool ork);
 // The dialog background of the current viewer.
 [[nodiscard]] const Bitmap & wallpaper(const Session & session);
-void openSetup(Game * g, Screen screen);
-void closeSetup(Game * g);
+void openSetup(Game * game, Screen screen);
+void closeSetup(Game * game);
 void freeSetup(Setup * setup);
-void drawSetup(Game * g);
-void setupInput(Game * g, Input input);
-bool openMaps(Game * g);
-bool editCompany(Game * g, int index);
-void closeQuick(Game * g);
+void drawSetup(Game * game);
+void setupInput(Game * game, Input input);
+bool openMaps(Game * game);
+bool editCompany(Game * game, int index);
+void closeQuick(Game * game);
 bool editArmy(Game & game, int side);
-void quickInput(Game * g, Input in);
-void drawQuickGame(Game * g);
-bool openCodex(Game * g);
+void quickInput(Game * game, Input input);
+void drawQuickGame(Game * game);
+bool openCodex(Game * game);
 namespace codex
 {
 
@@ -408,28 +403,28 @@ namespace map_input
 {
 
 bool deferBattleMotion(Game & game, Input input);
-void turnDeployment(Game & game, int direction);
+void rotateDeployment(Game & game, int direction);
 void scrollStrategicMap(Session & session, int horizontal, int vertical);
 void scrollAtEdge(Game & game);
 
 } // namespace map_input
 
-bool closeRosterCodex(Game * g);
-void drawCodex(Game * g);
-void weaponStats(Game * g, const Weapon * w, int qty, int accuracy, int x, int y);
-void codexSelect(Game * g, int id);
+bool closeRosterCodex(Game * game);
+void drawCodex(Game * game);
+void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y);
+void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
 void drawSlotPanel(Game * game);
 void openSettings(Game * game);
 void drawSettings(Game * game);
 void settingsInput(Game * game, Input input);
 void freeSettings(Settings * settings);
-void bevel(Surface * s, Rect r, int n, bool raised);
-void openPicker(Game * g, bool saving);
-void pickerInput(Game * g, Input in);
+void bevel(Surface * surface, Rect rect, int n, bool raised);
+void openPicker(Game * game, bool saving);
+void pickerInput(Game * game, Input input);
 void advanceCaret(Picker * picker, uint32_t elapsed);
-void drawPicker(Game * g);
-void freePicker(Picker * p);
+void drawPicker(Game * game);
+void freePicker(Picker * picker);
 
 // Sets up and deploys both armies of a tutorial or campaign battle.
 [[nodiscard]] bool deployArmies(Game * game, const Regiment * enemy);

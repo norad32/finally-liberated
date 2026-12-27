@@ -23,14 +23,14 @@ struct Impact
 };
 
 // Rolls dice even if the result doesn't matter.
-[[nodiscard]] Impact impact(BattleGame & game, const Unit * attacker, Unit * target, const Weapon * weapon, Pixel aim = {});
-bool absorbDamage(BattleGame & game, Unit * target, int damage);
+[[nodiscard]] Impact impact(BattleGame & game, const Unit * attacker, Unit & target, const Weapon & weapon, Pixel aim = {});
+bool absorbDamage(BattleGame & game, Unit & target, int damage);
 
 } // namespace combat
 
-namespace combat_effects
+namespace combat
 {
 
-bool shieldHit(BattleGame * game, Unit * unit, const Weapon * weapon, bool apply);
+bool shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bool apply);
 
-} // namespace combat_effects
+} // namespace combat

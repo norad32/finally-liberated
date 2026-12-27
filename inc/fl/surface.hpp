@@ -158,12 +158,12 @@ struct Surface
 
 uint16_t color565(uint16_t pixel);
 bool imageLoad(const char * root, const char * name, Bitmap * bitmap, bool tga);
-void blit(Surface * s, const Image * image, int frame, int x, int y, bool mask);
-void tile(Surface * s, Rect rect, const Image * image);
-void fill(Surface * s, Rect rect, uint16_t ink);
-void presentRgb(Surface * s);
+void blit(Surface * surface, const Image * image, int frame, int x, int y, bool mask);
+void tile(Surface * surface, Rect rect, const Image * image);
+void fill(Surface * surface, Rect rect, uint16_t ink);
+void presentRgb(Surface * surface);
 uint16_t composite(uint16_t src, uint16_t dst);
 int textWidth(File font, const char * text);
-int briefLetter(Surface * s, File font, unsigned char code, int x, int y, uint16_t ink, int fade);
-void paintText(Surface * s, File font, const char * text, int x, int y, uint16_t ink);
-void clippedText(Surface * s, File font, const char * text, int x, int y, uint16_t ink, Rect clip);
+int briefLetter(Surface * surface, File font, unsigned char code, int x, int y, uint16_t ink, int fade);
+void paintText(Surface * surface, File font, const char * text, int x, int y, uint16_t ink);
+void clippedText(Surface * surface, File font, const char * text, int x, int y, uint16_t ink, Rect clip);

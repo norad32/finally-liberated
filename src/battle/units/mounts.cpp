@@ -163,10 +163,10 @@ const Mount * mountOptions(int key, int slot)
 namespace
 {
 
-const MountOption * choice(const UnitType * unitType, int slot, const Weapon * gun, int * channel)
+const MountOption * choice(const UnitType & unitType, int slot, const Weapon * gun, int * channel)
 {
-    if ((gun == nullptr) || ((unitType->flags & unit_type_flag::configurable) == 0U) || (slot < 0) ||
-        std::cmp_greater_equal(slot, unitType->count) || (unitType->weapons.at(slot) != -1))
+    if ((gun == nullptr) || ((unitType.flags & unit_type_flag::configurable) == 0U) || (slot < 0) ||
+        std::cmp_greater_equal(slot, unitType.count) || (unitType.weapons.at(slot) != -1))
     {
         return nullptr;
     }
@@ -177,10 +177,10 @@ const MountOption * choice(const UnitType * unitType, int slot, const Weapon * g
 
     for (int i = 0; i < slot; i++)
     {
-        button += static_cast<int>(unitType->weapons.at(i) == -1);
+        button += static_cast<int>(unitType.weapons.at(i) == -1);
     }
 
-    const Mount * mount = mountOptions(unitType->key, button);
+    const Mount * mount = mountOptions(unitType.key, button);
 
     if ((mount == nullptr) || ((gun->flags & mount->classes) == 0U))
     {
@@ -207,11 +207,11 @@ const MountOption * choice(const UnitType * unitType, int slot, const Weapon * g
 
 } // namespace
 
-bool mountWeapon(const Catalog * catalog, Unit * unit, int slot, int key)
+bool mountWeapon(const Catalog * catalog, Unit & unit, int slot, int key)
 {
     int channel{};
     const Weapon * gun = findWeapon(catalog, key);
-    const MountOption * option = choice(unit->unitType, slot, gun, &channel);
+    const MountOption * option = choice(*unit.unitType, slot, gun, &channel);
 
     if (option == nullptr)
     {
@@ -220,31 +220,31 @@ bool mountWeapon(const Catalog * catalog, Unit * unit, int slot, int key)
 
     if (channel < 0)
     {
-        unit->replacement = gun;
+        unit.replacement = gun;
     }
     else
     {
-        unit->mounted.at(slot) = gun;
-        unit->pages.at(channel) = static_cast<int16_t>(option->page);
+        unit.mounted.at(slot) = gun;
+        unit.pages.at(channel) = static_cast<int16_t>(option->page);
     }
 
     return true;
 }
 
-bool validMounts(const Unit * unit)
+bool validMounts(const Unit & unit)
 {
-    const UnitType * unitType = unit->unitType;
+    const UnitType * unitType = unit.unitType;
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
     {
-        if (unit->quantity.at(i) != unitType->first.at(i))
+        if (unit.quantity.at(i) != unitType->first.at(i))
         {
             return false;
         }
 
         if (unitType->weapons.at(i) != -1)
         {
-            if (unit->mounted.at(i) != unitType->weapon.at(i))
+            if (unit.mounted.at(i) != unitType->weapon.at(i))
             {
                 return false;
             }
@@ -252,15 +252,15 @@ bool validMounts(const Unit * unit)
             continue;
         }
 
-        if (unit->mounted.at(i) == nullptr)
+        if (unit.mounted.at(i) == nullptr)
         {
             return false;
         }
 
         int channel{};
-        const MountOption * option = choice(unitType, i, unit->mounted.at(i), &channel);
+        const MountOption * option = choice(*unitType, i, unit.mounted.at(i), &channel);
 
-        if ((option == nullptr) || (channel < 0) || (unit->pages.at(channel) != option->page))
+        if ((option == nullptr) || (channel < 0) || (unit.pages.at(channel) != option->page))
         {
             return false;
         }

@@ -20,7 +20,7 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_field;
+namespace reg = regiment_record;
 constexpr size_t homeOffset = reg::companyBytes - 1;
 constexpr int companySlots = 4;
 constexpr int maxExperience = 2;
@@ -38,7 +38,7 @@ CompanyRecord & appendCompany(ReserveList & list, std::span<const uint8_t> packe
 
 bool validCompany(const Regiment & company)
 {
-    const auto nextSerial = company.next_serial.front();
+    const auto nextSerial = company.nextSerial.front();
 
     if ((company.cursor.front() >= companySlots) || (nextSerial == 0U))
     {
@@ -93,7 +93,7 @@ bool readLooseDetachments(Reader & reader, DetachmentList & loose, const Catalog
         const auto item = reader.remaining();
 
         if (!readDetachment(&reader, nullptr, 0, 0, nullptr, &catalog) || (item.front() > maxExperience) ||
-            (storage::at(item, reserve_field::strength) == 0U))
+            (storage::at(item, reserve_record::strength) == 0U))
         {
             return false;
         }
@@ -106,9 +106,9 @@ bool readLooseDetachments(Reader & reader, DetachmentList & loose, const Catalog
 
 } // namespace
 
-void writeReserves(Writer & writer, const Session & match)
+void writeReserves(Writer & writer, const Session & session)
 {
-    const auto & companies = match.reserves.records;
+    const auto & companies = session.reserves.records;
     put32(&writer, companies.size());
 
     for (const auto & company : companies)
@@ -116,12 +116,12 @@ void writeReserves(Writer & writer, const Session & match)
         append(&writer, company.bytes.data(), company.bytes.size());
     }
 
-    const auto & loose = match.reserve_detachments;
+    const auto & loose = session.reserve_detachments;
     put32(&writer, loose.count);
     append(&writer, loose.records.data(), game_limits::detachmentBytes * loose.count);
 }
 
-bool readReserves(Reader & reader, Session & match, const Catalog & catalog)
+bool readReserves(Reader & reader, Session & session, const Catalog & catalog)
 {
     const unsigned count = dword(&reader);
 
@@ -132,13 +132,13 @@ bool readReserves(Reader & reader, Session & match, const Catalog & catalog)
 
     for (unsigned i = 0; i < count; i++)
     {
-        if (!readCompany(reader, match.reserves, catalog))
+        if (!readCompany(reader, session.reserves, catalog))
         {
             return false;
         }
     }
 
-    return readLooseDetachments(reader, match.reserve_detachments, catalog);
+    return readLooseDetachments(reader, session.reserve_detachments, catalog);
 }
 
 } // namespace save_io
@@ -150,7 +150,7 @@ bool reserve::storeCompany(Session & session, int slot)
         return false;
     }
 
-    namespace reg = regiment_field;
+    namespace reg = regiment_record;
     constexpr size_t capacity = (2 * record_size::titleBytes) + reg::companyBytes + (4 * reg::detachmentBytes);
     save_io::Writer writer{capacity};
     auto & force = session.forces.at(session.force_index);

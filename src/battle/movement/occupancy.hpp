@@ -3,7 +3,7 @@
 #include "fl/battle/grid.hpp"
 #include <cstdint>
 
-struct MatchState;
+struct Battlefield;
 struct Position;
 struct Unit;
 
@@ -38,14 +38,14 @@ namespace routes
 {
 
 // The direction in which a large unit at this position reaches the tile, or -1.
-[[nodiscard]] int spoke(const Unit * unit, Position position, int x, int y);
-[[nodiscard]] Occupant occupant(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode);
-[[nodiscard]] const Unit * resident(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode);
-void clearFootprint(MatchState * session, const Unit * unit);
+[[nodiscard]] int spoke(const Unit & unit, Position position, int x, int y);
+[[nodiscard]] Occupant occupant(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode);
+[[nodiscard]] const Unit * resident(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode);
+void clearFootprint(Battlefield & battlefield, const Unit & unit);
 
 } // namespace routes
 
 Position ringCell(Position center, int parity, int i);
-const Unit * routeBlocker(const MatchState * session, const Unit * movingUnit, int x, int y);
-uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer);
-void retainFootprint(MatchState * session, Unit * unit, int direction);
+const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUnit, int x, int y);
+uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer);
+void retainFootprint(Battlefield & battlefield, Unit & unit, int direction);

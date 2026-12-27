@@ -26,31 +26,31 @@ struct Loadout
 
 TEST_CASE_METHOD(Loadout, "MountWeapon_Should_ReplaceWeapon", "[battle][weapons]")
 {
-    REQUIRE(mountWeapon(&catalog, &titan, 0, 1045));
-    CHECK(unitWeapon(&titan, 0) == &weapons.at(1));
-    CHECK(validMounts(&titan));
+    REQUIRE(mountWeapon(&catalog, titan, 0, 1045));
+    CHECK(unitWeapon(titan, 0) == &weapons.at(1));
+    CHECK(validMounts(titan));
 }
 
 TEST_CASE_METHOD(Loadout, "MountWeapon_Should_RejectWeapon_If_ChassisCannotCarryIt", "[battle][weapons]")
 {
-    CHECK_FALSE(mountWeapon(&catalog, &titan, 0, 1003));
-    CHECK(unitWeapon(&titan, 0) == nullptr);
+    CHECK_FALSE(mountWeapon(&catalog, titan, 0, 1003));
+    CHECK(unitWeapon(titan, 0) == nullptr);
 }
 
 TEST_CASE_METHOD(Loadout, "MountWeapon_Should_RejectWeapon_If_SlotIsFixed", "[battle][weapons]")
 {
     type.weapons.front() = 1067;
-    CHECK_FALSE(mountWeapon(&catalog, &titan, 0, 1045));
+    CHECK_FALSE(mountWeapon(&catalog, titan, 0, 1045));
 }
 
 TEST_CASE_METHOD(Loadout, "ValidMounts_Should_RejectEmptyMount", "[battle][weapons]")
 {
-    CHECK_FALSE(validMounts(&titan));
+    CHECK_FALSE(validMounts(titan));
 }
 
 TEST_CASE_METHOD(Loadout, "ValidMounts_Should_RejectMount_If_ArtworkBelongsToAnotherWeapon", "[battle][weapons]")
 {
-    REQUIRE(mountWeapon(&catalog, &titan, 0, 1045));
+    REQUIRE(mountWeapon(&catalog, titan, 0, 1045));
     titan.mounted.front() = &weapons.at(2);
-    CHECK_FALSE(validMounts(&titan));
+    CHECK_FALSE(validMounts(titan));
 }

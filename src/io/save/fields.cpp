@@ -26,14 +26,14 @@ constexpr int maximumHeight = 15;
 
 } // namespace slot_rules
 
-Asset combat_effects::saveFields(const Battle & battle)
+Asset save_io::savePulses(const Battle & battle)
 {
     constexpr size_t largestRecord = 230; // Pulsa adds radius and direction to the Vortex layout.
-    save_io::Writer output(sizeof(uint32_t) + (largestRecord * static_cast<size_t>(battle.pulse_count)));
+    save_io::Writer output(sizeof(uint32_t) + (largestRecord * static_cast<size_t>(battle.pulseCount)));
     auto * writer = &output;
-    put32(writer, battle.pulse_count);
+    put32(writer, battle.pulseCount);
 
-    for (const auto & field : std::span{battle.pulses}.first(battle.pulse_count))
+    for (const auto & field : std::span{battle.pulses}.first(battle.pulseCount))
     {
         const auto * p = &field;
 
@@ -123,7 +123,7 @@ bool restoreField(Map & map, Pulse & field)
         }
 
         field.action = 1;
-        combat_effects::markVortex(map, field.center);
+        weapon::markVortex(map, field.center);
         return true;
     }
 
@@ -134,13 +134,13 @@ bool restoreField(Map & map, Pulse & field)
         return false;
     }
 
-    markPulseNeighbors(&map, field.center);
+    markPulseNeighbors(map, field.center);
     return true;
 }
 
 } // namespace
 
-bool combat_effects::loadFields(Game * game, Reader * reader, Phase phase)
+bool save_io::loadPulses(Game * game, Reader * reader, Phase phase)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
@@ -174,7 +174,7 @@ bool combat_effects::loadFields(Game * game, Reader * reader, Phase phase)
             return false;
         }
 
-        incoming |= (game->shared_turn != 0) || (p->owner == session->turn);
+        incoming |= (game->sharedTurn != 0) || (p->owner == session->turn);
 
         if (!readSnapshot(reader, p->snapshot) || (dword(reader) != static_cast<unsigned>(!p->vortex)))
         {
@@ -194,13 +194,13 @@ bool combat_effects::loadFields(Game * game, Reader * reader, Phase phase)
 
         p->weapon = findWeapon(&game->catalog, word(reader));
 
-        if (reader->failed || (mapCell(&session->map, p->center.x, p->center.y) == nullptr) || (p->weapon == nullptr) ||
+        if (reader->failed || (mapCell(session->map, p->center.x, p->center.y) == nullptr) || (p->weapon == nullptr) ||
             !restoreField(session->map, *p))
         {
             return false;
         }
     }
 
-    battle->pulse_count = static_cast<int>(count);
-    return !reader->failed && ((phase != Phase::FieldsActive) || incoming);
+    battle->pulseCount = static_cast<int>(count);
+    return !reader->failed && ((phase != Phase::PulsesActive) || incoming);
 }

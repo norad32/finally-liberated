@@ -19,20 +19,20 @@ struct Threat : test_support::Skirmish
 
     Threat()
     {
-        session->flags = match_flag::quickBattle;
+        session->flags = session_flag::quickBattle;
         session->armies.front().companies = session->armies.at(1).companies = 1;
         gun.range = 5;
     }
 
     void see(const Unit & unit) { at(unit.position) = board::inLineOfSight; }
     uint8_t & at(Position position) { return field.at(cellIndex(session->map, position.x, position.y)); }
-    [[nodiscard]] int visible() const { return threatInLineOfSight(session, 1, field.data()); }
-    [[nodiscard]] int pressure() const { return fieldPressure(session, 1, field.data()); }
+    [[nodiscard]] int visible() const { return threatInLineOfSight(*session, 1, field.data()); }
+    [[nodiscard]] int pressure() const { return threatPressure(*session, 1, field.data()); }
 
     void hold(int owner) const
     {
-        session->skirmish.objective_count = 1;
-        session->objective_owner.front() = owner;
+        session->skirmish.objectiveCount = 1;
+        session->objectiveOwner.front() = owner;
     }
 };
 
@@ -57,7 +57,7 @@ TEST_CASE_METHOD(Threat, "ThreatInLineOfSight_Should_NotRiseAfterSecondEnemy", "
 
 TEST_CASE_METHOD(Threat, "EnemySight_Should_MarkTilesInRangeOfEnemies", "[battle][ai]")
 {
-    enemySight(session, 1, field.data());
+    enemySight(*session, 1, field.data());
     CHECK(at({.x = 10, .y = 13}) > 0);
     CHECK(at({.x = 10, .y = 18}) == 0);
 }
@@ -65,7 +65,7 @@ TEST_CASE_METHOD(Threat, "EnemySight_Should_MarkTilesInRangeOfEnemies", "[battle
 TEST_CASE_METHOD(Threat, "EnemySight_Should_IgnoreDestroyedEnemies", "[battle][ai]")
 {
     shooter->flags |= unit_flag::destroyed;
-    enemySight(session, 1, field.data());
+    enemySight(*session, 1, field.data());
     CHECK(std::ranges::count(field, uint8_t{0}) == static_cast<std::ptrdiff_t>(field.size()));
 }
 

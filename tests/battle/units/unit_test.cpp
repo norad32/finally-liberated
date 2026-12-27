@@ -35,7 +35,7 @@ TEST_CASE("SquadSize_Should_DependOnClass", "[battle][unit]")
     const auto size = [](UnitClass unitClass)
     {
         const UnitType type = ofClass(unitClass);
-        return squadSize(&type);
+        return squadSize(type);
     };
     CHECK(size(UnitClass::Infantry) == board::squadMembers);
     CHECK(size(UnitClass::Cavalry) == 2);

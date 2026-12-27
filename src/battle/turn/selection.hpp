@@ -2,4 +2,4 @@
 
 struct BattleGame;
 
-void cycleUnit(BattleGame * g, int previous);
+void cycleUnit(BattleGame & game, int previous);

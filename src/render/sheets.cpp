@@ -240,7 +240,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    if ((squadSize(unitType) == board::squadMembers) &&
+    if ((squadSize(*unitType) == board::squadMembers) &&
         (!actions(game, set, key, sprite_art::dugInPrimaryRecoil, board::directions, art->dugInRecoil.front()) ||
          ((unitType->split != 0) &&
           !actions(game, set, key, sprite_art::dugInSecondaryRecoil, board::directions, art->dugInRecoil.at(1)))))
@@ -508,8 +508,8 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return false;
     }
 
-    const bool squad = squadSize(unitType) > 1;
-    const bool infantry = squadSize(unitType) == 5;
+    const bool squad = squadSize(*unitType) > 1;
+    const bool infantry = squadSize(*unitType) == 5;
 
     if (!actions(game, set, key, sprite_art::closeCombatAction, board::directions, art->closeCombat.front()))
     {
@@ -651,7 +651,7 @@ bool loadAreas(Game * game, File set)
 
 void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool & ok, int i)
 {
-    for (int side = 0; ok && (side < session->army_count); side++)
+    for (int side = 0; ok && (side < session->armyCount); side++)
     {
         const DetachmentCard * card = session->armies.at(side).cards.at(i);
 
@@ -680,7 +680,7 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool &
             art->unitType = unitType;
             ok = loadUnitArt(game, set.asFile(), art, unitType, side, unitType->key % sprite_art::keyModulus);
 
-            if (ok && (squadSize(unitType) > 1) && (unitType->type != 0))
+            if (ok && (squadSize(*unitType) > 1) && (unitType->type != 0))
             {
                 art->children.reset(new (std::nothrow) UnitArt{});
                 ok = art->children && loadUnitArt(game, set.asFile(), art->children.get(), unitType, side, unitType->type);
@@ -999,7 +999,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
 
         for (int j = 0; std::cmp_less(j, unit->unitType->count); j++)
         {
-            const Weapon * w = unitWeapon(unit, j);
+            const Weapon * w = unitWeapon(*unit, j);
 
             if ((w == nullptr) || (w->primary == 0))
             {
@@ -1030,7 +1030,7 @@ bool validDeploymentSequence(const DeploymentPoses::Sequence & sequence)
 bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
 {
     const auto & type = *sheet.unitType;
-    const int members = squadSize(&type);
+    const int members = squadSize(type);
     const auto load = [&](int key, DeploymentPoses & poses)
     {
         return actions(game, set, key, 0, board::directions, poses.idle) &&
@@ -1070,7 +1070,7 @@ bool loadBattleSheets(Game * game, Session * session)
 
         /* A hotseat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
-        if (hostile(*session, unit->side, session->owner) && !(session->restored && isHuman(*session, unit->side)))
+        if (hostile(*session, unit->side, session->viewer) && !(session->restored && isHuman(*session, unit->side)))
         {
             continue;
         }

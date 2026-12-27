@@ -15,7 +15,7 @@
 namespace
 {
 
-namespace reg = regiment_field;
+namespace reg = regiment_record;
 
 int population(unsigned mask)
 {
@@ -79,11 +79,11 @@ bool readRegiment(Reader * reader, Regiment * dest, const Catalog * catalog)
     return true;
 }
 
-bool readRegionalCompany(Reader * reader, Regiment * dest, int i, const uint8_t * army, const Catalog * catalog)
+bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint8_t * army, const Catalog * catalog)
 {
     if (dest != nullptr)
     {
-        dest->companyOffset.at(i) = static_cast<size_t>(reader->p - army);
+        dest->companyOffset.at(index) = static_cast<size_t>(reader->p - army);
     }
 
     for (int j = 0; j < 2; j++)
@@ -104,8 +104,8 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int i, const uint8_t 
 
         if (dest != nullptr)
         {
-            memcpy(dest->labels.at(i).at(j).data(), text, length);
-            dest->labels.at(i).at(j).at(length) = 0;
+            memcpy(dest->labels.at(index).at(j).data(), text, length);
+            dest->labels.at(index).at(j).at(length) = 0;
         }
     }
 
@@ -119,9 +119,9 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int i, const uint8_t 
 
     if (dest != nullptr)
     {
-        dest->cursor.at(i) = storage::at(*company, reg::cursor);
-        dest->next_serial.at(i) = storage::at(*company, reg::serial);
-        const auto leader = std::span{dest->leaders.at(i)};
+        dest->cursor.at(index) = storage::at(*company, reg::cursor);
+        dest->nextSerial.at(index) = storage::at(*company, reg::serial);
+        const auto leader = std::span{dest->leaders.at(index)};
         memcpy(leader.data(), company->data(), reg::cursor);
         memcpy(leader.subspan(reg::cursor).data(), company->subspan(reg::leaderTail).data(), reg::leaderTailBytes);
     }
@@ -129,7 +129,7 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int i, const uint8_t 
     for (int j = 0; j < 4; j++)
     {
         if (((storage::at(*company, reg::companyMask) & binary::bit(j)) != 0) &&
-            !readDetachment(reader, dest, i, j, army, catalog))
+            !readDetachment(reader, dest, index, j, army, catalog))
         {
             return false;
         }
@@ -149,13 +149,13 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
 
     const DetachmentCard * card =
         findDetachmentCard(catalog,
-                           static_cast<int>(storage::at(*slot, reserve_field::keyLow) |
-                                            (unsigned{storage::at(*slot, reserve_field::keyHigh)} << binary::byteBits)));
-    const unsigned live = (unsigned{storage::at(*slot, reserve_field::high)} << binary::wordBits) |
-                          (unsigned{storage::at(*slot, reserve_field::middle)} << binary::byteBits) |
-                          storage::at(*slot, reserve_field::low);
+                           static_cast<int>(storage::at(*slot, reserve_record::keyLow) |
+                                            (unsigned{storage::at(*slot, reserve_record::keyHigh)} << binary::byteBits)));
+    const unsigned live = (unsigned{storage::at(*slot, reserve_record::high)} << binary::wordBits) |
+                          (unsigned{storage::at(*slot, reserve_record::middle)} << binary::byteBits) |
+                          storage::at(*slot, reserve_record::low);
 
-    if ((card == nullptr) || (population(live) != storage::at(*slot, reserve_field::strength)) ||
+    if ((card == nullptr) || (population(live) != storage::at(*slot, reserve_record::strength)) ||
         ((live & (binary::bit(reg::liveBits - card->count) - 1)) != 0U))
     {
         return false;
@@ -167,13 +167,13 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
         dest->keys.at(index) = card->key;
         dest->company.at(index) = i;
         dest->slots.at(index) = j + 1;
-        dest->strength.at(index) = storage::at(*slot, reserve_field::strength);
+        dest->strength.at(index) = storage::at(*slot, reserve_record::strength);
         dest->live.at(index) = live;
         dest->experience.at(index) = slot->front();
         dest->serial.at(index) = storage::at(*slot, 1);
-        dest->tail.at(index) = storage::at(*slot, reserve_field::region);
-        dest->slot_offset.at(index) = static_cast<size_t>(slot->data() - army);
-        memcpy(dest->names.at(index).data(), slot->subspan(reserve_field::name).data(), record_size::titleBytes);
+        dest->tail.at(index) = storage::at(*slot, reserve_record::region);
+        dest->slotOffset.at(index) = static_cast<size_t>(slot->data() - army);
+        memcpy(dest->names.at(index).data(), slot->subspan(reserve_record::name).data(), record_size::titleBytes);
         dest->names.at(index).at(record_size::titleBytes) = 0;
     }
 
@@ -219,14 +219,14 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
         item->garrison = Reader{.p = garrison, .left = static_cast<size_t>(reader->p - garrison), .failed = false};
     }
 
-    item->reward_count = dword(reader);
+    item->rewardCount = dword(reader);
 
-    if (item->reward_count > item->rewards.size())
+    if (item->rewardCount > item->rewards.size())
     {
         return false;
     }
 
-    for (uint32_t i = 0; i < item->reward_count; i++)
+    for (uint32_t i = 0; i < item->rewardCount; i++)
     {
         item->rewards.at(i) = dword(reader);
     }
@@ -270,24 +270,24 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
 
         item->retained = Reader{.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false};
         mobile |= binary::masked(storage::at(std::span{army, reg::bytes}, reg::actions), reg::mobile) != 0;
-        item->retained_count++;
+        item->retainedCount++;
     }
 
     if (mobile)
     {
-        item->retained_count |= reg::stacked;
+        item->retainedCount |= reg::stacked;
     }
 
     start = reader->p;
     item->scenes = dword(reader);
-    item->objective_count = dword(reader);
+    item->objectiveCount = dword(reader);
 
-    if (item->objective_count > item->objectives.size())
+    if (item->objectiveCount > item->objectives.size())
     {
         return false;
     }
 
-    for (uint32_t i = 0; i < item->objective_count; i++)
+    for (uint32_t i = 0; i < item->objectiveCount; i++)
     {
         item->objectives.at(i).front() = dword(reader);
         item->objectives.at(i).at(1) = dword(reader);

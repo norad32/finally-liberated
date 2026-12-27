@@ -30,7 +30,7 @@ struct Boarding : test_support::Skirmish
         return unit;
     }
 
-    bool board(Unit & unit) { return embark(session, &unit, vehicle).has_value(); }
+    bool board(Unit & unit) { return embark(*session, unit, *vehicle).has_value(); }
 };
 
 } // namespace
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_PlaceSquadBehindTransport", "[battl
 {
     REQUIRE(board(*squad));
     vehicle->position = {.x = 6, .y = 5};
-    REQUIRE(disembark(session, vehicle));
+    REQUIRE(disembark(*session, *vehicle));
     CHECK_FALSE(squad->transportId.has_value());
     CHECK(squad->position.x == 6);
     CHECK(squad->position.y == 6);
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_ReduceMovement_If_TransportHasDrive
     squad->movement = 5;
     REQUIRE(board(*squad));
     vehicle->movement = 5;
-    REQUIRE(disembark(session, vehicle));
+    REQUIRE(disembark(*session, *vehicle));
     CHECK(squad->movement == 2);
 }
 
@@ -96,7 +96,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_KeepSquadAboard_If_ExitIsOccupied",
 {
     REQUIRE(board(*squad));
     addSquad({.x = 6, .y = 11});
-    disembark(session, vehicle);
+    disembark(*session, *vehicle);
     CHECK(squad->transportId == vehicle->id);
 }
 
@@ -106,24 +106,24 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_ReleaseLastSquadFirst", "[battle][t
     Unit & second = addSquad({.x = 6, .y = 9});
     REQUIRE(board(*squad));
     REQUIRE(board(second));
-    REQUIRE(disembark(session, vehicle));
+    REQUIRE(disembark(*session, *vehicle));
     CHECK(squad->transportId.has_value());
     CHECK_FALSE(second.transportId.has_value());
 }
 
 TEST_CASE_METHOD(Boarding, "Disembark_Should_DoNothing_If_TransportIsEmpty", "[battle][transport]")
 {
-    CHECK_FALSE(disembark(session, vehicle));
+    CHECK_FALSE(disembark(*session, *vehicle));
 }
 
 TEST_CASE_METHOD(Boarding, "TransferTick_Should_FinishBoarding", "[battle][transport]")
 {
     squad->memberDelays.at(4) = 1;
     REQUIRE(board(*squad));
-    REQUIRE(squad->transfer_action != 0);
-    transferTick(game.get(), squad, 1000);
-    CHECK(squad->transfer_action == 0);
-    CHECK(squad->embarked_pose);
+    REQUIRE(squad->transferAction != 0);
+    transferTick(*game, *squad, 1000);
+    CHECK(squad->transferAction == 0);
+    CHECK(squad->embarkedPose);
 }
 
 TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RebuildBoardingOrder", "[battle][transport]")
@@ -131,7 +131,7 @@ TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RebuildBoardingOrder", "[ba
     carrier.category = 2;
     Unit & second = addSquad({.x = 6, .y = 9});
     squad->transportId = second.transportId = vehicle->id;
-    REQUIRE(restorePassengers(session));
+    REQUIRE(restorePassengers(*session));
     CHECK(second.passengerOrder == 1);
     CHECK(squad->passengerOrder == 2);
 }
@@ -139,13 +139,13 @@ TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RebuildBoardingOrder", "[ba
 TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RejectSave_If_TransportIsOverloaded", "[battle][transport]")
 {
     squad->transportId = addSquad({.x = 6, .y = 9}).transportId = vehicle->id;
-    CHECK_FALSE(restorePassengers(session));
+    CHECK_FALSE(restorePassengers(*session));
 }
 
 TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RejectSave_If_TransportIsMissing", "[battle][transport]")
 {
     squad->transportId = UnitId{999};
-    CHECK_FALSE(restorePassengers(session));
+    CHECK_FALSE(restorePassengers(*session));
 }
 
 TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUnitMoves", "[battle][transport]")
@@ -153,10 +153,10 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUn
     timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
     squad->memberDelays = {1, 1, 1, 1, 1};
     REQUIRE(board(*squad));
-    REQUIRE(disembark(session, vehicle));
+    REQUIRE(disembark(*session, *vehicle));
     const Member before = squad->members.front();
     battle->phase.move();
-    advanceRoutes(game.get(), 10);
+    advanceRoutes(*game, 10);
     CHECK(squad->members.front().x == before.x);
     CHECK(squad->members.front().y == before.y);
     CHECK_FALSE(squad->arrived);
@@ -167,13 +167,13 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_LeaderArrives", "
     timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
     squad->memberDelays = {1, 200, 1, 1, 1};
     REQUIRE(board(*squad));
-    REQUIRE(disembark(session, vehicle));
+    REQUIRE(disembark(*session, *vehicle));
 
-    for (int i = 0; (i < 1000) && (squad->transfer_action != 0); i++)
+    for (int i = 0; (i < 1000) && (squad->transferAction != 0); i++)
     {
-        transferTick(game.get(), squad, 10);
+        transferTick(*game, *squad, 10);
     }
 
-    CHECK(squad->transfer_action == 0);
+    CHECK(squad->transferAction == 0);
     CHECK(std::ranges::none_of(squad->members, &Member::walking));
 }

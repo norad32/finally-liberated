@@ -25,7 +25,7 @@ void map_input::scrollAtEdge(Game & game)
     }
 
     if ((game.screen != Screen::Deploy) &&
-        ((game.screen != Screen::Battle) || (session.turn != session.owner) || !session.battle->phase.idle()))
+        ((game.screen != Screen::Battle) || (session.turn != session.viewer) || !session.battle->phase.idle()))
     {
         return;
     }

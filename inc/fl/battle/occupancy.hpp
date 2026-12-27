@@ -2,4 +2,4 @@
 
 struct Unit;
 
-bool inContact(const Unit * a, const Unit * t);
+bool inContact(const Unit & attacker, const Unit & target);

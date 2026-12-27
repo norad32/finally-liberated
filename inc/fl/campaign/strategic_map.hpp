@@ -67,14 +67,14 @@ struct StrategicMap
     std::array<char, game_limits::messageBytes> turn;
 };
 
-int regionHop(const Session * s, int origin, int goal);
-bool openStrategicMap(Game * g, bool reinforce);
-void resumeStrategicMap(Game * g);
-void selectForce(Session * s, int index);
-void moveCard(Session * s, int dest, int src);
-void finishForce(Session * s);
-bool settleRegion(Game * g);
-bool resumeDefense(Game * g);
-void requestedScenes(Game * g, bool all);
-void drawStrategicMap(Game * g);
-void handleStrategicMapInput(Game * g, Input in);
+int regionHop(const Session * session, int origin, int goal);
+bool openStrategicMap(Game * game, bool reinforce);
+void resumeStrategicMap(Game * game);
+void selectForce(Session * session, int index);
+void moveCard(Session * session, int dest, int src);
+void finishForce(Session * session);
+bool settleRegion(Game * game);
+bool resumeDefense(Game * game);
+void requestedScenes(Game * game, bool all);
+void drawStrategicMap(Game * game);
+void handleStrategicMapInput(Game * game, Input input);

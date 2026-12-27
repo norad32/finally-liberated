@@ -15,24 +15,24 @@ bool loadSessionRegions(Game * game)
 {
     Session * session = &game->session;
     game->sessions_begun++;
-    session->region_file = {};
-    session->region_count = 0;
+    session->regionFile = {};
+    session->regionCount = 0;
     memset(session->regions.data(), 0, sizeof session->regions);
     memset(session->regiment.data(), 0, sizeof session->regiment);
 
-    if (!readAsset(game->root, "dat/cmpopn.dat", &session->region_file))
+    if (!readAsset(game->root, "dat/cmpopn.dat", &session->regionFile))
     {
         return false;
     }
 
-    Reader records = {.p = session->region_file.bytes, .left = session->region_file.size, .failed = false};
+    Reader records = {.p = session->regionFile.bytes, .left = session->regionFile.size, .failed = false};
 
     if (!readRegions(&records, session->regions, &game->rng, &game->catalog) || (records.left != 0U))
     {
         return false;
     }
 
-    session->region_count = map_limits::regionCount;
+    session->regionCount = map_limits::regionCount;
     return true;
 }
 
@@ -56,17 +56,17 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     session->armies.front().source = old->armies.front().source;
     session->reserves = old->reserves;
     session->reserve_detachments = old->reserve_detachments;
-    session->force_count = old->force_count;
+    session->forceCount = old->forceCount;
     session->force_index = old->force_index;
     session->forces = old->forces;
-    const bool defending = (session->flags & match_flag::defense) != 0;
+    const bool defending = (session->flags & session_flag::defense) != 0;
 
     if (!defending)
     {
         session->forces.at(session->force_index).actions--;
     }
 
-    session->region_count = old->region_count;
+    session->regionCount = old->regionCount;
     memcpy(session->regions.data(), old->regions.data(), sizeof session->regions);
     memcpy(session->regiment.data(), old->regiment.data(), sizeof session->regiment);
     session->armies.front().roster = old->armies.front().roster;
@@ -75,11 +75,11 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     session->armies.front().cards = old->armies.front().cards;
     session->armies.front().company = old->armies.front().company;
     session->armies.front().slots = old->armies.front().slots;
-    bool ok = loadMap(game->root, target->map.data(), &session->map);
+    bool ok = loadMap(game->root, target->map.data(), session->map);
 
-    for (unsigned i = 0; ok && (i < target->objective_count); i++)
+    for (unsigned i = 0; ok && (i < target->objectiveCount); i++)
     {
-        ok = mapCell(&session->map,
+        ok = mapCell(session->map,
                      static_cast<int32_t>(target->objectives.at(i).front()),
                      static_cast<int32_t>(target->objectives.at(i).at(1))) != nullptr;
     }
@@ -103,7 +103,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
     if (ok)
     {
-        session->region_file = std::move(old->region_file);
+        session->regionFile = std::move(old->regionFile);
         session->strategicMap = std::move(old->strategicMap);
 
         if (!defending)
@@ -167,7 +167,7 @@ bool attackRegion(Game * game, int region)
     session->difficulty = old->difficulty;
     session->budget = old->budget;
     session->side = old->side;
-    session->flags = old->flags | match_flag::deployment;
+    session->flags = old->flags | session_flag::deployment;
     /* Keep the previous turn counters through the briefing, until tactical play starts. */
     session->round = old->round;
     session->last_pending = old->last_pending;
@@ -180,7 +180,7 @@ bool attackRegion(Game * game, int region)
     session->scenes_requested = old->scenes_requested;
     memcpy(session->unlocks.data(), old->unlocks.data(), sizeof session->unlocks);
     session->scenario = target->scenario;
-    session->enemy_region = region;
+    session->enemyRegion = region;
     session->zoom = board::fullZoom;
     session->saved_session = old->saved_session;
 

@@ -2,9 +2,9 @@
 
 #include "fl/runtime.hpp"
 
-struct MatchState;
+struct Battlefield;
 struct Unit;
 struct UnitView;
 
-void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool second, int bank);
-bool walkTick(Unit * unit, UnitView & unitView, int elapsed);
+void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bool second, int bank);
+bool walkTick(Unit & unit, UnitView & unitView, int elapsed);

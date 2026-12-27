@@ -34,5 +34,5 @@ struct Button
 };
 
 int buttonAt(const Button * buttons, int count, int x, int y);
-bool readButton(Button * b, const char * root, Reader * dialog);
-bool readTacticalButton(Button * b, const char * root, Reader * dialog, bool ork);
+bool readButton(Button * button, const char * root, Reader * dialog);
+bool readTacticalButton(Button * button, const char * root, Reader * dialog, bool ork);

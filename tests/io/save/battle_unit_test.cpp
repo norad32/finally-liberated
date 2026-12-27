@@ -13,7 +13,7 @@ using test_support::TacticalSave;
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmbarkationInProgress", "[io][save][tactical]")
 {
-    first.transfer_action = 1;
+    first.transferAction = 1;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
@@ -35,7 +35,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_IgnoreMotionOfDetachedUnit", "[i
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectDetachedSelection", "[io][save][tactical]")
 {
     first.detached = true;
-    session.battle->no_selection = false;
+    session.battle->noSelection = false;
     session.selected = 0;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_AcceptVehicleRecoil_If_QuickBatt
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalCombatantIsAutosaved", "[io][save][tactical]")
 {
     session.flags = 0;
-    session.force_count = 1;
+    session.forceCount = 1;
     session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;

@@ -2,5 +2,5 @@
 
 struct BattleGame;
 
-void advanceRoutes(BattleGame * game, int elapsed);
-void pollRoutes(BattleGame * game);
+void advanceRoutes(BattleGame & game, int elapsed);
+void pollRoutes(BattleGame & game);

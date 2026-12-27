@@ -1,14 +1,14 @@
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/occupancy.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <array>
 #include <cstdint>
 
-namespace occupancy_rules
+namespace
 {
 
 constexpr unsigned cannotEngage = unit_flag::inactive | unit_flag::inCloseCombat;
@@ -18,18 +18,18 @@ constexpr unsigned spokeShift = 20U;
 constexpr unsigned spokeFlag = 8U;
 constexpr unsigned spokeMask = 15U;
 
-} // namespace occupancy_rules
+} // namespace
 
 /* The ring encodes the direction from the anchor. Only reservations
    exclude column zero, and a reserved anchor can still be in column zero. */
-int routes::spoke(const Unit * unit, Position position, int x, int y)
+int routes::spoke(const Unit & unit, Position position, int x, int y)
 {
-    if (!unit->unitType->isWide())
+    if (!unit.unitType->isWide())
     {
         return -1;
     }
 
-    const unsigned mask = unit->unitType->facing.at(board::heading(position.facing));
+    const unsigned mask = unit.unitType->facing.at(board::heading(position.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
@@ -55,32 +55,32 @@ Position ringCell(Position center, int parity, int i)
     return Position{.x = center.x + dx, .y = center.y + dy, .facing = 0};
 }
 
-bool inContact(const Unit * attacker, const Unit * target)
+bool inContact(const Unit & attacker, const Unit & target)
 {
     // As in the original, only the first two armies can be engaged.
-    const int engageable = binary::parity(attacker->side) != 0 ? 0 : 1;
+    const int engageable = binary::parity(attacker.side) != 0 ? 0 : 1;
 
-    if ((target->side != engageable) || ((attacker->flags & occupancy_rules::cannotEngage) != 0U) || !target->isActive() ||
-        (attacker->isAircraft() &&
-         (((attacker->flags & unit_flag::strikeCraft) != 0U) || (attacker->altitude > board::elevationStep))) ||
-        (target->isAircraft() && (target->altitude > board::elevationStep)))
+    if ((target.side != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
+        (attacker.isAircraft() &&
+         (((attacker.flags & unit_flag::strikeCraft) != 0U) || (attacker.altitude > board::elevationStep))) ||
+        (target.isAircraft() && (target.altitude > board::elevationStep)))
     {
         return false;
     }
 
-    const bool wide = attacker->unitType->isWide();
+    const bool wide = attacker.unitType->isWide();
 
     for (int i = 0; i < (wide ? occupancy_rules::outerCells : board::directions); i++)
     {
         if (wide && (i < board::directions) &&
-            ((attacker->unitType->facing.at(board::heading(unitFrame(attacker))) & binary::bit(i)) != 0))
+            ((attacker.unitType->facing.at(board::heading(unitFrame(attacker))) & binary::bit(i)) != 0))
         {
             continue;
         }
 
-        const Position position = ringCell(attacker->position, binary::parity(attacker->position.x), i);
+        const Position position = ringCell(attacker.position, binary::parity(attacker.position.x), i);
 
-        if (sameTile(position, target->position) || (routes::spoke(target, target->position, position.x, position.y) >= 0))
+        if (sameTile(position, target.position) || (routes::spoke(target, target.position, position.x, position.y) >= 0))
         {
             return true;
         }
@@ -89,18 +89,18 @@ bool inContact(const Unit * attacker, const Unit * target)
     return false;
 }
 
-uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
+uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
 {
-    if ((unit->unitType == nullptr) || (unit->detachment < 0) || unit->unplaced || !unit->isActive())
+    if ((unit.unitType == nullptr) || (unit.detachment < 0) || unit.unplaced || !unit.isActive())
     {
         return 0;
     }
 
-    const Position position = project ? unit->route.goal : unit->position;
-    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit->side);
+    const Position position = project ? unit.route.goal : unit.position;
+    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.side);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
        turn or half-step reapplies the viewer's sight to their footprint. */
-    const bool hidden = unit->stripped ? unit->unitType->isWide() : !hasLineOfSight(viewer, *unit);
+    const bool hidden = unit.stripped ? unit.unitType->isWide() : !hasLineOfSight(viewer, unit);
 
     if (hidden)
     {
@@ -109,12 +109,12 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 
     if ((position.x == x) && (position.y == y))
     {
-        if ((!project && unit->reserved) || unit->unitType->isWide())
+        if ((!project && unit.reserved) || unit.unitType->isWide())
         {
-            tag |= occupancy_rules::reservedTag;
+            tag |= reservedTag;
         }
 
-        if (!unit->stripped && unit->unitType->isSquad())
+        if (!unit.stripped && unit.unitType->isSquad())
         {
             tag |= occupancy_rules::smallTag;
         }
@@ -122,20 +122,20 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
         return tag;
     }
 
-    const int d = unit->unmarked_turn && !project ? -1 : routes::spoke(unit, position, x, y);
+    const int d = unit.unmarkedRotation && !project ? -1 : routes::spoke(unit, position, x, y);
 
     if (d >= 0)
     {
-        return tag | occupancy_rules::spokeTag | (static_cast<unsigned>(d) << occupancy_rules::spokeShift);
+        return tag | spokeTag | (static_cast<unsigned>(d) << spokeShift);
     }
 
-    if (!project && ((unit->flags & unit_flag::inTransit) != 0U))
+    if (!project && ((unit.flags & unit_flag::inTransit) != 0U))
     {
-        const Position next = unit->route.next;
+        const Position next = unit.route.next;
 
         if (((next.x == x) && (next.y == y)) || ((x > 0) && (routes::spoke(unit, next, x, y) >= 0)))
         {
-            return static_cast<int>(occupancy_rules::reservedTag);
+            return static_cast<int>(reservedTag);
         }
     }
 
@@ -144,52 +144,51 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 
 /* Snap Fire changes facing without clearing the old secondary tags. A later cleanup uses
    the new direction and can miss those tags. */
-void retainFootprint(MatchState * session, Unit * unit, int direction)
+void retainFootprint(Battlefield & battlefield, Unit & unit, int direction)
 {
-    const Position position = unit->position;
+    const Position position = unit.position;
 
-    if (!unit->unitType->isWide() || unit->unmarked_turn || (board::heading(position.facing) == direction))
+    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::heading(position.facing) == direction))
     {
         return;
     }
 
-    forEachExtraTile(*unit->unitType,
+    forEachExtraTile(*unit.unitType,
                      position,
                      [&](Position tile)
                      {
-                         if (Cell * cell = mapCell(&session->map, tile.x, tile.y))
+                         if (Cell * cell = mapCell(battlefield.map, tile.x, tile.y))
                          {
-                             cell->retained_tags =
-                                 occupancyAt(unit, tile.x, tile.y, false, session->owner) >> occupancy_rules::spokeShift;
+                             cell->retainedTags = occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) >> spokeShift;
                          }
                      });
 
-    unit->unmarked_turn = true;
+    unit.unmarkedRotation = true;
 }
 
-Occupant routes::occupant(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+Occupant routes::occupant(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode)
 {
     if (mode == Occupancy::Ignore)
     {
         return {};
     }
 
-    const Cell * cell = mapCell(&session->map, x, y);
+    const Cell * cell = mapCell(battlefield.map, x, y);
 
-    if ((cell != nullptr) && (binary::masked(cell->retained_tags, occupancy_rules::spokeFlag) != 0))
+    if ((cell != nullptr) && (binary::masked(cell->retainedTags, spokeFlag) != 0))
     {
-        const int back = board::opposite(board::heading(cell->retained_tags));
+        const int back = board::opposite(board::heading(cell->retainedTags));
         const Position anchor = board::adjacent({.x = x, .y = y}, back);
         x = anchor.x;
         y = anchor.y;
     }
 
     // A charge plans its whole path as if its target were already gone.
-    const Unit * approached = session->battle ? session->battle->approached : nullptr;
+    const Unit * approached = battlefield.battle ? battlefield.battle->approached : nullptr;
 
-    for (const Unit & unit : session->allUnits())
+    for (const Unit & unit : battlefield.allUnits())
     {
-        if ((&unit == movingUnit) || (&unit == approached))
+        if ((&unit == &movingUnit) || (&unit == approached))
         {
             continue;
         }
@@ -198,14 +197,14 @@ Occupant routes::occupant(const MatchState * session, const Unit * movingUnit, i
         /* The AI's 0x71 cover flood projects the detachment without placing it at the speculative
            destinations. */
         const bool project = ((mode == Occupancy::Project) || (mode == Occupancy::Vacate) || (mode == Occupancy::Cover)) &&
-                             sameDetachment(unit, *movingUnit) && !sameTile(position, unit.route.goal);
+                             sameDetachment(unit, movingUnit) && !sameTile(position, unit.route.goal);
 
         if (project && (mode != Occupancy::Project))
         {
             continue;
         }
 
-        if (const uint32_t tags = occupancyAt(&unit, x, y, project, session->owner); tags != 0U)
+        if (const uint32_t tags = occupancyAt(unit, x, y, project, battlefield.viewer); tags != 0U)
         {
             return {.unit = &unit, .tags = tags};
         }
@@ -214,37 +213,37 @@ Occupant routes::occupant(const MatchState * session, const Unit * movingUnit, i
     return {};
 }
 
-const Unit * routes::resident(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+const Unit * routes::resident(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode)
 {
-    return routes::occupant(session, movingUnit, x, y, mode).unit;
+    return routes::occupant(battlefield, movingUnit, x, y, mode).unit;
 }
 
-const Unit * routeBlocker(const MatchState * session, const Unit * movingUnit, int x, int y)
+const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUnit, int x, int y)
 {
-    return routes::resident(session, movingUnit, x, y, Occupancy::Live);
+    return routes::resident(battlefield, movingUnit, x, y, Occupancy::Live);
 }
 
-void routes::clearFootprint(MatchState * session, const Unit * unit)
+void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
 {
-    const Position from = unit->position;
-    Cell * origin = &session->map.cells.at(cellIndex(session->map, from.x, from.y));
+    const Position from = unit.position;
+    Cell & origin = battlefield.map.cells.at(cellIndex(battlefield.map, from.x, from.y));
     // An aircraft can cross a wreck. Leaving the cell clears the entire
     // occupancy byte, including the impassable bit, but not the wreck sprite.
-    origin->sealed = false;
-    origin->reserved = false;
-    origin->retained_tags = 0;
+    origin.sealed = false;
+    origin.reserved = false;
+    origin.retainedTags = 0;
 
-    if (!unit->unitType->isWide())
+    if (!unit.unitType->isWide())
     {
         return;
     }
 
-    const unsigned mask = unit->unitType->facing.at(board::heading(from.facing));
+    const unsigned mask = unit.unitType->facing.at(board::heading(from.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
         const Position tile = board::adjacent(from, d);
-        Cell * cell = mapCell(&session->map, tile.x, tile.y);
+        Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
 
         if (cell == nullptr)
         {
@@ -253,12 +252,12 @@ void routes::clearFootprint(MatchState * session, const Unit * unit)
 
         if ((mask & binary::bit(d)) != 0U)
         {
-            cell->retained_tags = 0;
+            cell->retainedTags = 0;
         }
-        else if (((unit->flags & unit_flag::footprintPending) != 0U) &&
-                 (binary::masked(cell->retained_tags, occupancy_rules::spokeMask) == board::withHeading(board::directions, d)))
+        else if (((unit.flags & unit_flag::footprintPending) != 0U) &&
+                 (binary::masked(cell->retainedTags, spokeMask) == board::withHeading(board::directions, d)))
         {
-            origin->retained_tags = occupancyAt(unit, from.x, from.y, false, session->owner) >> occupancy_rules::spokeShift;
+            origin.retainedTags = occupancyAt(unit, from.x, from.y, false, battlefield.viewer) >> spokeShift;
         }
     }
 }

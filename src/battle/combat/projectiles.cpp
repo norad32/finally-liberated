@@ -5,9 +5,9 @@
 #include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -19,22 +19,22 @@ namespace
 
 constexpr int impactDelayMs = 200;
 
-void advanceTrails(int elapsed, Battle * battle, const EventSink & events)
+void advanceTrails(int elapsed, Battle & battle, const EventSink & events)
 {
     int visible = 0;
 
-    for (int i = 0; i < battle->trail_count; i++)
+    for (int i = 0; i < battle.trailCount; i++)
     {
-        Projectile projectile = battle->trails.at(i);
-        flight::stepProjectile(*battle, events, &projectile, elapsed);
+        Projectile projectile = battle.trails.at(i);
+        weapon::stepProjectile(battle, events, projectile, elapsed);
 
         if (projectile.remaining > 0)
         {
-            battle->trails.at(visible++) = projectile;
+            battle.trails.at(visible++) = projectile;
         }
     }
 
-    battle->trail_count = visible;
+    battle.trailCount = visible;
 }
 
 void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
@@ -45,7 +45,7 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
        if the flash ends first. */
     int active = 0;
 
-    for (int i = 0; i < battle.blast_count; i++)
+    for (int i = 0; i < battle.blastCount; i++)
     {
         Blast blast = battle.blasts.at(i);
 
@@ -76,66 +76,67 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
         }
     }
 
-    battle.blast_count = active;
+    battle.blastCount = active;
 }
 
-void updateLiftBeam(MatchState * session, Battle * battle, int first, Projectile & p, int elapsed)
+void updateLiftBeam(Battlefield & battlefield, Battle & battle, int first, Projectile & shot, int elapsed)
 {
     /* The first beam attaches to the victim. The last holds the
        payload until landing, even after the middle beams expire. */
-    if (p.first_beam && (p.remaining <= 0))
+    if (shot.firstBeam && (shot.remaining <= 0))
     {
-        for (int j = first; j < battle->shot_count; j++)
+        for (int j = first; j < battle.shotCount; j++)
         {
-            if (!battle->shots.at(j).lift || (battle->shots.at(j).target != p.target))
+            if (!battle.shots.at(j).lift || (battle.shots.at(j).target != shot.target))
             {
                 continue;
             }
 
-            battle->shots.at(j).beam_delay = -1;
+            battle.shots.at(j).beamDelay = -1;
             break;
         }
     }
 
-    if (p.beam_delay != 0)
+    if (shot.beamDelay != 0)
     {
-        const auto & beam = battle->timing.liftBeam.at(static_cast<size_t>(session->units.at(p.target).unitType->isWide()));
+        const auto & beam =
+            battle.timing.liftBeam.at(static_cast<size_t>(battlefield.units.at(shot.target).unitType->isWide()));
 
-        if (p.beam_delay < 0)
+        if (shot.beamDelay < 0)
         {
-            p.beam_delay = beam.ms.front();
+            shot.beamDelay = beam.ms.front();
         }
         else
         {
-            p.beam_delay -= elapsed;
+            shot.beamDelay -= elapsed;
         }
 
-        while (p.beam_delay <= 0)
+        while (shot.beamDelay <= 0)
         {
-            p.beam_frame = binary::toggleLowBit(p.beam_frame);
-            p.beam_delay += beam.ms.at(p.beam_frame);
+            shot.beamFrame = binary::toggleLowBit(shot.beamFrame);
+            shot.beamDelay += beam.ms.at(shot.beamFrame);
         }
     }
 }
 
 bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
-    auto & session = game.session;
-    auto & battle = *session.battle;
+    auto & battlefield = game.battlefield;
+    auto & battle = *battlefield.battle;
 
     if (!shot.dropping)
     {
-        flight::stepProjectile(battle, game.events, &shot, elapsed);
+        weapon::stepProjectile(battle, game.events, shot, elapsed);
     }
 
     if (shot.redirected && (shot.remaining <= 0))
     {
-        combat::redirectShot(game, &shot);
+        combat::redirectShot(game, shot);
     }
 
-    updateLiftBeam(&session, &battle, first, shot, elapsed);
+    updateLiftBeam(battlefield, battle, first, shot, elapsed);
 
-    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !weapon_effects::dropVictim(game, &shot, elapsed))
+    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
     {
         return false;
     }
@@ -148,76 +149,76 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
     return combat::resolveProjectile(game, shot);
 }
 
-void advanceVolley(BattleGame * game, int elapsed, Battle * battle)
+void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
 {
     /* New sprites go to the front, so the last mount resolves first on simultaneous impacts. A
        destroyed target is then absent from earlier shots' splash damage. Compact toward the
        end to preserve launch order between ticks. */
-    int first = battle->shot_count;
+    int first = battle.shotCount;
     int previous = 0;
 
-    for (int i = battle->shot_count - 1; i >= 0; i--)
+    for (int i = battle.shotCount - 1; i >= 0; i--)
     {
-        Projectile shot = battle->shots.at(i);
+        Projectile shot = battle.shots.at(i);
 
-        if (!advanceShot(*game, shot, first, elapsed))
+        if (!advanceShot(game, shot, first, elapsed))
         {
             continue;
         }
 
-        if (i < battle->volley_start)
+        if (i < battle.volleyStart)
         {
             previous++;
         }
 
-        battle->shots.at(--first) = shot;
+        battle.shots.at(--first) = shot;
     }
 
-    battle->shot_count -= first;
+    battle.shotCount -= first;
 
-    if ((first != 0) && (battle->shot_count != 0))
+    if ((first != 0) && (battle.shotCount != 0))
     {
-        memmove(battle->shots.data(), &battle->shots.at(first), battle->shot_count * sizeof *battle->shots.data());
+        memmove(battle.shots.data(), &battle.shots.at(first), battle.shotCount * sizeof *battle.shots.data());
     }
 
-    battle->volley_start = previous;
+    battle.volleyStart = previous;
 }
 
 } // namespace
 
-void advanceProjectiles(BattleGame * game, int elapsed)
+void advanceProjectiles(BattleGame & game, int elapsed)
 {
-    Battle * battle = game->session.battle.get();
-    advanceTrails(elapsed, battle, game->events);
-    advanceFlashes(elapsed, *battle, game->events);
-    advanceVolley(game, elapsed, battle);
+    Battle * battle = game.battlefield.battle.get();
+    advanceTrails(elapsed, *battle, game.events);
+    advanceFlashes(elapsed, *battle, game.events);
+    advanceVolley(game, elapsed, *battle);
 
     /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest
        sprite first, reversing the hit order. */
-    for (int i = battle->fallen_count - 1; i >= 0; i--)
+    for (int i = battle->fallenCount - 1; i >= 0; i--)
     {
-        Fallen * item = &battle->fallen.at(i);
+        Fallen & item = battle->fallen.at(i);
 
-        if (item->crashingUnit != 0)
+        if (item.crashingUnit != 0)
         {
-            if (combat_effects::advanceCrash(*game, i, elapsed))
+            if (combat::advanceCrash(game, i, elapsed))
             {
-                battle->loss_order.at(battle->recorded_count++) = i;
+                battle->lossOrder.at(battle->recordedCount++) = i;
             }
 
             continue;
         }
 
-        if (item->falling_ms <= 0)
+        if (item.fallingMs <= 0)
         {
             continue;
         }
 
-        item->falling_ms -= elapsed;
+        item.fallingMs -= elapsed;
 
-        if (item->falling_ms <= 0)
+        if (item.fallingMs <= 0)
         {
-            battle->loss_order.at(battle->recorded_count++) = i;
+            battle->lossOrder.at(battle->recordedCount++) = i;
         }
     }
 }

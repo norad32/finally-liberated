@@ -4,5 +4,5 @@
 
 struct Game;
 
-bool playMovie(Game * g, const char * name);
-bool movieSkip(Input in);
+bool playMovie(Game * game, const char * name);
+bool movieSkip(Input input);

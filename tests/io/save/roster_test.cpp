@@ -35,7 +35,7 @@ struct VeteranForce : RosterSave
         force.cards.front() = &card;
         force.slots.front() = 3;
         force.roster.serial.front() = 5;
-        force.roster.next_serial.front() = 9;
+        force.roster.nextSerial.front() = 9;
         force.roster.experience.front() = 2;
         force.roster.strength.front() = 2;
         force.roster.live.front() = 0xa00000U;
@@ -96,7 +96,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitAiRoster_If_QuickBattleIsSingl
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecond", "[io][save][roster]")
 {
     const std::array<uint8_t, 2> second{13, 14};
-    session.owner = 1;
+    session.viewer = 1;
     setOnlyHuman(session, 1);
     session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));

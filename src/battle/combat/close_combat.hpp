@@ -3,5 +3,5 @@
 struct BattleGame;
 struct Unit;
 
-void startCloseCombat(BattleGame * g, Unit * left);
-void advanceCloseCombat(BattleGame * g, int elapsed);
+void startCloseCombat(BattleGame & game, Unit & attacker);
+void advanceCloseCombat(BattleGame & game, int elapsed);

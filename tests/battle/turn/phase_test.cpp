@@ -54,7 +54,7 @@ struct Phases : test_support::Skirmish
 
     Projectile & launch(int victim, combat::ImpactResult result, int delay)
     {
-        Projectile & shot = battle->shots.at(battle->shot_count++);
+        Projectile & shot = battle->shots.at(battle->shotCount++);
         shot = Projectile{.weapon = &gun, .target = victim, .remaining = delay, .sheet = -1};
         shot.cell = session->units.at(victim).position;
         shot.land(result);
@@ -92,7 +92,7 @@ constexpr auto stopped = combat::ImpactResult::Stopped;
 TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_ShotLands", "[battle][phase]")
 {
     launch(1, stopped, 10);
-    advanceProjectiles(game.get(), 10);
+    advanceProjectiles(*game, 10);
     CHECK(battle->phase.is(Phase::Pause));
 }
 
@@ -100,9 +100,9 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayUnitDone_If_AnotherShotLandsAfterSele
 {
     launch(0, penetrated, 10);
     launch(1, stopped, 20);
-    advanceProjectiles(game.get(), 10);
+    advanceProjectiles(*game, 10);
     REQUIRE(battle->phase.is(Phase::UnitDone));
-    advanceProjectiles(game.get(), 10);
+    advanceProjectiles(*game, 10);
     CHECK(battle->phase.is(Phase::UnitDone));
 }
 
@@ -124,7 +124,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_LastUnitThatCouldActIsLost", 
 
 TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_VehicleArrives", "[battle][phase]")
 {
-    REQUIRE(issueOrder(game.get(), 10, 12));
+    REQUIRE(issueOrder(*game, 10, 12));
     REQUIRE(battle->phase.is(Phase::Moving));
     REQUIRE(runUntil(Phase::Idle));
     CHECK(shooter->position.y == 12);
@@ -141,7 +141,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay",
     target->uses = target->snapFireShots = 1;
     type.armour.front() = {10, 10, 10, 10, 10};
     shooter->flags |= unit_flag::acted;
-    REQUIRE(issueOrder(game.get(), 10, 13));
+    REQUIRE(issueOrder(*game, 10, 13));
     bool reacted = false;
 
     for (int i = 0; (i < 500) && !reacted; i++)
@@ -161,8 +161,8 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
     shot.missile = Missile::Barrage;
     shot.payload = 1;
-    advanceProjectiles(game.get(), 1);
-    REQUIRE(battle->shot_count == 1);
+    advanceProjectiles(*game, 1);
+    REQUIRE(battle->shotCount == 1);
     CHECK(battle->phase.is(Phase::Barrage));
 }
 
@@ -172,19 +172,19 @@ TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase
     shot.missile = Missile::Barrage;
     shot.payload = 2;
 
-    for (int i = 0; (i < 200) && (battle->shot_count != 0); i++)
+    for (int i = 0; (i < 200) && (battle->shotCount != 0); i++)
     {
-        advanceProjectiles(game.get(), 10);
+        advanceProjectiles(*game, 10);
     }
 
-    REQUIRE(battle->shot_count == 0);
+    REQUIRE(battle->shotCount == 0);
     CHECK(battle->phase.is(Phase::Pause));
 }
 
 TEST_CASE_METHOD(Phases, "Phase_Should_KeepRunningDelay_If_OrderStarts", "[battle][phase]")
 {
     battle->phase.wait(500);
-    REQUIRE(issueOrder(game.get(), 10, 12));
+    REQUIRE(issueOrder(*game, 10, 12));
     run(10);
     CHECK(((battle->phase.delay() > 0) && (battle->phase.delay() < 500)));
 }

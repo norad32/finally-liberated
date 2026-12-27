@@ -2,20 +2,20 @@
 
 #include "battle/movement/occupancy.hpp"
 
-struct MatchState;
+struct Battlefield;
 struct Position;
 struct Unit;
 
 namespace routes
 {
 
-int search(MatchState * session, Unit * unit, int tx, int ty, bool field, Occupancy mode);
-bool backtrack(MatchState * session, Unit * unit, Position * goal);
+int search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool reach, Occupancy mode);
+bool backtrack(Battlefield & battlefield, Unit & unit, Position * goal);
 
 } // namespace routes
 
-void seekCover(MatchState * session, Unit * unit);
-int routeCost(MatchState * session, Unit * unit, int x, int y, bool closeCombat);
-int chooseStep(const MatchState * session, const Unit * unit, int x, int y, int preferred, bool project);
-void encodeRoute(const MatchState * session, Unit * unit, bool project);
-int findRoute(MatchState * session, Unit * unit, int x, int y, bool field, bool project);
+void seekCover(Battlefield & battlefield, Unit & unit);
+int routeCost(Battlefield & battlefield, Unit & unit, int x, int y, bool closeCombat);
+int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y, int preferred, bool project);
+void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project);
+int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, bool project);

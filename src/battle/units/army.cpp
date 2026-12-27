@@ -1,5 +1,5 @@
 #include "fl/battle/army.hpp"
-#include "fl/battle/match.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -7,27 +7,27 @@
 #include <ranges>
 #include <span>
 
-bool isHuman(const MatchState & match, int side)
+bool isHuman(const Battlefield & battlefield, int side)
 {
-    return match.armies.at(side).human;
+    return battlefield.armies.at(side).human;
 }
 
-bool isHotseat(const MatchState & match)
+bool isHotseat(const Battlefield & battlefield)
 {
-    return std::ranges::count(match.armies, true, &Army::human) > 1;
+    return std::ranges::count(battlefield.armies, true, &Army::human) > 1;
 }
 
-int firstHuman(const MatchState & match)
+int firstHuman(const Battlefield & battlefield)
 {
-    const auto * const army = std::ranges::find(match.armies, true, &Army::human);
-    return static_cast<int>(army - match.armies.begin());
+    const auto * const army = std::ranges::find(battlefield.armies, true, &Army::human);
+    return static_cast<int>(army - battlefield.armies.begin());
 }
 
-int nextHuman(const MatchState & match, int side)
+int nextHuman(const Battlefield & battlefield, int side)
 {
     side++;
 
-    while ((side < match.army_count) && !isHuman(match, side))
+    while ((side < battlefield.armyCount) && !isHuman(battlefield, side))
     {
         side++;
     }
@@ -35,58 +35,58 @@ int nextHuman(const MatchState & match, int side)
     return side;
 }
 
-void setOnlyHuman(MatchState & match, int side)
+void setOnlyHuman(Battlefield & battlefield, int side)
 {
-    for (int i = 0; Army & army : match.armies)
+    for (int i = 0; Army & army : battlefield.armies)
     {
         army.human = i++ == side;
     }
 }
 
-bool hostile(const MatchState & match, int left, int right)
+bool hostile(const Battlefield & battlefield, int left, int right)
 {
-    return match.armies.at(left).faction != match.armies.at(right).faction;
+    return battlefield.armies.at(left).faction != battlefield.armies.at(right).faction;
 }
 
-bool defends(const MatchState & match, int side)
+bool defends(const Battlefield & battlefield, int side)
 {
-    return hostile(match, 0, side);
+    return hostile(battlefield, 0, side);
 }
 
-unsigned teamMask(const MatchState & match, int side)
+unsigned teamMask(const Battlefield & battlefield, int side)
 {
     unsigned mask = 0;
 
-    for (int i = 0; i < match.army_count; i++)
+    for (int i = 0; i < battlefield.armyCount; i++)
     {
-        mask |= hostile(match, i, side) ? 0U : binary::bit(i);
+        mask |= hostile(battlefield, i, side) ? 0U : binary::bit(i);
     }
 
     return mask;
 }
 
-int nextArmy(const MatchState & match, int side)
+int nextArmy(const Battlefield & battlefield, int side)
 {
-    return (side + 1) % match.army_count;
+    return (side + 1) % battlefield.armyCount;
 }
 
-int previousArmy(const MatchState & match, int side)
+int previousArmy(const Battlefield & battlefield, int side)
 {
-    return (side + match.army_count - 1) % match.army_count;
+    return (side + battlefield.armyCount - 1) % battlefield.armyCount;
 }
 
-int teamPoints(const MatchState & match, int side)
+int teamPoints(const Battlefield & battlefield, int side)
 {
-    const auto armies = std::span{match.armies}.first(static_cast<size_t>(match.army_count));
-    const int faction = match.armies.at(side).faction;
+    const auto armies = std::span{battlefield.armies}.first(static_cast<size_t>(battlefield.armyCount));
+    const int faction = battlefield.armies.at(side).faction;
     return std::accumulate(armies.begin(),
                            armies.end(),
                            0,
                            [faction](int sum, const Army & army) { return army.faction == faction ? sum + army.points : sum; });
 }
 
-bool isContested(const MatchState & match)
+bool isContested(const Battlefield & battlefield)
 {
-    return std::ranges::all_of(std::views::iota(0, match.army_count),
-                               [&match](int side) { return teamPoints(match, side) != 0; });
+    return std::ranges::all_of(std::views::iota(0, battlefield.armyCount),
+                               [&battlefield](int side) { return teamPoints(battlefield, side) != 0; });
 }

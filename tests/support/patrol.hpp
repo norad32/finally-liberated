@@ -60,7 +60,7 @@ struct Assault : Patrol
         defender.route.goal = defender.position;
     }
 
-    [[nodiscard]] int approach() { return routeCost(session.get(), &session->units.front(), 4, 2, true); }
+    [[nodiscard]] int approach() { return routeCost(*session, session->units.front(), 4, 2, true); }
 };
 
 } // namespace test_support

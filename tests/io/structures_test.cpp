@@ -54,7 +54,7 @@ struct StructureSave : test_support::BattleSave
     {
         const std::vector<uint8_t> bytes(records.begin(), records.end());
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return restoreStructures(&reader, &map);
+        return restoreStructures(&reader, map);
     }
 };
 
@@ -63,7 +63,7 @@ struct StructureSave : test_support::BattleSave
 TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_ApplyLastCost_If_FootprintsOverlap", "[io][structures]")
 {
     REQUIRE(restore());
-    const Cell * cell = mapCell(&map, 2, -1);
+    const Cell * cell = mapCell(map, 2, -1);
     REQUIRE(cell != nullptr);
     CHECK(board::terrainKind(cell->terrain) == 6);
 }
@@ -71,7 +71,7 @@ TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_ApplyLastCost_If_Footp
 TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_FindDamageableBuildingUnderRuin", "[io][structures]")
 {
     REQUIRE(restore());
-    const Structure * building = findDamageable(&map, 2, -1);
+    const Structure * building = findDamageable(map, 2, -1);
     REQUIRE(building != nullptr);
     CHECK(building->damage == 9);
 }

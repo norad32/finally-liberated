@@ -70,14 +70,14 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterCommanderName", 
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsAi_If_HumanPlaysSecond", "[io][save][player]")
 {
-    game->session.owner = 1;
+    game->session.viewer = 1;
     setOnlyHuman(game->session, 1);
     CHECK(savedPlayers().substr(20, 4) == "\x02\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiBudget_If_HumanPlaysSecond", "[io][save][player]")
 {
-    game->session.owner = 1;
+    game->session.viewer = 1;
     setOnlyHuman(game->session, 1);
     game->session.budget = 635;
     game->session.armies.front().budget = 1500;

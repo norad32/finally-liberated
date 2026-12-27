@@ -2,6 +2,6 @@
 
 #include "fl/runtime.hpp"
 
-struct MatchState;
+struct Battlefield;
 
-void checkSuppression(MatchState & session, Dice dice, int side, int detachment);
+void checkSuppression(Battlefield & battlefield, Dice dice, int side, int detachment);

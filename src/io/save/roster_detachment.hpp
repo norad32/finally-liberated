@@ -25,6 +25,6 @@ void writeRosterDetachment(Writer & writer,
                            const DetachmentCard & card,
                            int index,
                            RosterKind kind);
-[[nodiscard]] bool restoreQuickDetachments(Session & match, const Catalog & catalog, const Regiment & army, int side);
+[[nodiscard]] bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side);
 
 } // namespace save_io

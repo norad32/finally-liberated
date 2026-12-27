@@ -15,13 +15,13 @@ bool isSlope(const Cell & cell)
 
 } // namespace
 
-int groundY(const Map * map, Position position)
+int groundY(const Map & map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
     int y = (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::halfTile : 0) -
             binary::masked(cell->flags, board::elevationMask);
 
-    if (isSlope(*cell) && (map->sets.at(binary::masked(cell->flags, board::setMask)).kind != 0))
+    if (isSlope(*cell) && (map.sets.at(binary::masked(cell->flags, board::setMask)).kind != 0))
     {
         y -= board::quarterTile;
     }
@@ -29,7 +29,7 @@ int groundY(const Map * map, Position position)
     return y;
 }
 
-int screenY(const Map * map, Position position)
+int screenY(const Map & map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
     return (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::elevationStep : 0) -
@@ -45,7 +45,7 @@ Position combat::clampToMap(const Map & map, Position position)
 
 Pixel combat::tilePoint(const Map & map, Position position)
 {
-    return {.x = position.x * board::tilePixels, .y = screenY(&map, position)};
+    return {.x = position.x * board::tilePixels, .y = screenY(map, position)};
 }
 
 int combat::longestSide(Pixel from, Pixel to)

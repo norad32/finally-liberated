@@ -23,7 +23,7 @@ namespace
 void initializeStage(Game & next, const Game & game, File file, const SlotHeader & header, bool validating)
 {
     next.root = game.root;
-    next.shared_turn = static_cast<int>(header.sharedTurn);
+    next.sharedTurn = static_cast<int>(header.sharedTurn);
     next.font = Asset::borrow(game.font.asFile());
     next.x = game.x;
     next.y = game.y;
@@ -40,21 +40,21 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
     }
 
     Session & session = next.session;
-    session.region_file = Asset::borrow(file);
+    session.regionFile = Asset::borrow(file);
     session.saved_session = header.savedSession;
     session.budget = header.budget;
     session.side = header.side;
     session.flags = header.flags;
     session.resumed_loop = game.session.battle && game.session.restored;
-    session.show_hint = !game.session.battle && (binary::masked(header.flags, match_flag::quickBattle) != 0) &&
-                        ((game.session.region_count != 0) || (game.nextUnitId != 0U));
+    session.show_hint = !game.session.battle && (binary::masked(header.flags, session_flag::quickBattle) != 0) &&
+                        ((game.session.regionCount != 0) || (game.nextUnitId != 0U));
     // Quick Battle inherits the current difficulty.
     session.difficulty = game.session.difficulty;
 }
 
 void discardStage(Game & staged)
 {
-    staged.session.region_file = {};
+    staged.session.regionFile = {};
     endSession(&staged);
 }
 
@@ -106,8 +106,8 @@ bool validateSlot(Game & game, File contents, int slot)
     const Session & session = game.session;
     const bool checkBattle =
         session.battle &&
-        (isHotseat(session) || ((session.force_count != 0) && (((session.flags & match_flag::defense) != 0) ||
-                                                               ((session.flags & slot_rules::reinforcedFlag) == 0))));
+        (isHotseat(session) || ((session.forceCount != 0) && (((session.flags & session_flag::defense) != 0) ||
+                                                              ((session.flags & slot_rules::reinforcedFlag) == 0))));
 
     if ((slot == 0) || (!checkBattle && !session.strategicMap))
     {
@@ -136,9 +136,9 @@ bool restoreSlot(Game & game, Asset file)
 
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
-    next->session.region_file = std::move(file);
+    next->session.regionFile = std::move(file);
     game.session = std::move(next->session);
-    game.shared_turn = next->shared_turn;
+    game.sharedTurn = next->sharedTurn;
 
     // The staged sortie pointed into the old unit array before the session move.
     if (game.session.battle && (game.session.battle->priorSelection >= 0))

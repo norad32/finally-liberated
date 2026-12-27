@@ -19,7 +19,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
 
     // Removing a company leaves the editor cursor on its vacant slot.
     if (!readRegiment(reader, &army, catalog) || (army.detachmentCount == 0) ||
-        (storage::at(header, regiment_field::cursor) >= 4) || (storage::at(header, regiment_field::actions) > 1) ||
+        (storage::at(header, regiment_record::cursor) >= 4) || (storage::at(header, regiment_record::actions) > 1) ||
         (memchr(start, 0, record_size::titleBytes) == nullptr))
     {
         return false;
@@ -27,15 +27,15 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
 
     *force = CampaignForce{
         .source = {.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false},
-        .actions = storage::at(header, regiment_field::actions),
+        .actions = storage::at(header, regiment_record::actions),
         .companies = army.companies,
     };
     memcpy(force->name.data(), start, sizeof force->name);
     memcpy(force->labels.data(), army.labels.data(), sizeof force->labels);
     PlayerRoster * roster = &force->roster;
-    roster->region = storage::at(header, regiment_field::region);
-    roster->current_company = storage::at(header, regiment_field::cursor);
-    roster->mask = storage::at(header, regiment_field::presence);
+    roster->region = storage::at(header, regiment_record::region);
+    roster->currentCompany = storage::at(header, regiment_record::cursor);
+    roster->mask = storage::at(header, regiment_record::presence);
 
     for (int slot = 0; slot < 4; slot++)
     {
@@ -47,12 +47,12 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
         const auto record = header.subspan(army.companyOffset.at(slot));
         auto & original = force->originals.at(slot);
         original.header = record.front() + 2U + storage::at(record, record.front() + 1U);
-        const auto prefix = record.first(original.header + regiment_field::companyBytes);
+        const auto prefix = record.first(original.header + regiment_record::companyBytes);
         original.bytes.assign(prefix.begin(), prefix.end());
     }
 
-    memcpy(roster->current_slot.data(), army.cursor.data(), sizeof army.cursor);
-    memcpy(roster->next_serial.data(), army.next_serial.data(), sizeof army.next_serial);
+    memcpy(roster->currentSlot.data(), army.cursor.data(), sizeof army.cursor);
+    memcpy(roster->nextSerial.data(), army.nextSerial.data(), sizeof army.nextSerial);
     memcpy(roster->tail.data(), army.tail.data(), sizeof army.tail);
     memcpy(roster->experience.data(), army.experience.data(), sizeof army.experience);
     memcpy(roster->names.data(), army.names.data(), sizeof army.names);
@@ -65,7 +65,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
         const int company = army.company.at(i);
 
         if ((card == nullptr) || (army.strength.at(i) == 0U) || (army.experience.at(i) > 2) || (army.cursor.at(company) >= 4) ||
-            (army.serial.at(i) == 0U) || (army.serial.at(i) >= army.next_serial.at(company)))
+            (army.serial.at(i) == 0U) || (army.serial.at(i) >= army.nextSerial.at(company)))
         {
             return false;
         }
@@ -82,8 +82,8 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
         force->company.at(i) = army.company.at(i);
         force->slots.at(i) = army.slots.at(i);
         roster->strength.at(i) = army.strength.at(i);
-        roster->status.at(i) = storage::at(header, army.slot_offset.at(i) + reserve_field::status);
-        roster->understrength.at(i) = storage::at(header, army.slot_offset.at(i) + reserve_field::understrength);
+        roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::status);
+        roster->understrength.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::understrength);
         roster->live.at(i) = army.live.at(i);
     }
 

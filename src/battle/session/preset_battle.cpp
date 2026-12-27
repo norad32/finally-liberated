@@ -11,7 +11,7 @@
 #include <cstring>
 #include <span>
 
-namespace preset_rules
+namespace
 {
 
 constexpr int initialDifficulty = 50;
@@ -19,7 +19,7 @@ constexpr int openingBudget = 1200;
 constexpr int tutorialRegion = 39;
 constexpr int lastCoordinate = 127;
 
-} // namespace preset_rules
+} // namespace
 
 bool presetCards(Session * session, const Catalog * catalog)
 {
@@ -29,7 +29,7 @@ bool presetCards(Session * session, const Catalog * catalog)
 
     for (int i = 0; i < 4; i++)
     {
-        if ((i == 1) && ((session->flags & match_flag::opening) == 0))
+        if ((i == 1) && ((session->flags & session_flag::opening) == 0))
         {
             continue;
         }
@@ -119,16 +119,16 @@ bool beginPreset(Game * game, bool opening)
 
     if (!opening)
     {
-        session->difficulty = preset_rules::initialDifficulty;
+        session->difficulty = initialDifficulty;
     }
 
-    session->owner = 0;
+    session->viewer = 0;
     session->armies = imperialVersusOrk();
-    session->army_count = 2;
-    session->budget = opening ? 0 : preset_rules::openingBudget;
+    session->armyCount = 2;
+    session->budget = opening ? 0 : openingBudget;
     session->side = faction_id::imperial;
-    session->flags = (opening ? match_flag::opening : match_flag::tutorial) | match_flag::deployment;
-    session->enemy_region = opening ? 0 : preset_rules::tutorialRegion;
+    session->flags = (opening ? session_flag::opening : session_flag::tutorial) | session_flag::deployment;
+    session->enemyRegion = opening ? 0 : tutorialRegion;
     session->zoom = board::fullZoom;
 
     if (!loadSessionRegions(game))
@@ -142,19 +142,18 @@ bool beginPreset(Game * game, bool opening)
         session->reserve_detachments = DetachmentList{.initialized = true};
     }
 
-    const Region * region = battleRegion(session);
+    const Region * region = battleRegion(*session);
     session->scenario = region->scenario;
 
-    for (unsigned i = 0; i < region->objective_count; i++)
+    for (unsigned i = 0; i < region->objectiveCount; i++)
     {
-        if ((region->objectives.at(i).front() > preset_rules::lastCoordinate) ||
-            (region->objectives.at(i).at(1) > preset_rules::lastCoordinate))
+        if ((region->objectives.at(i).front() > lastCoordinate) || (region->objectives.at(i).at(1) > lastCoordinate))
         {
             return false;
         }
     }
 
-    if (!loadMap(game->root, region->map.data(), &session->map) || !presetRoster(game) || !deployArmies(game, &region->enemy))
+    if (!loadMap(game->root, region->map.data(), session->map) || !presetRoster(game) || !deployArmies(game, &region->enemy))
     {
         return false;
     }

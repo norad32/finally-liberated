@@ -8,41 +8,41 @@
 #include <array>
 #include <utility>
 
-namespace weapons_rules
+namespace
 {
 
 constexpr int pulsaMinimum = 12;
 
-} // namespace weapons_rules
+} // namespace
 
-const Weapon * unitWeapon(const Unit * unit, int slot)
+const Weapon * unitWeapon(const Unit & unit, int slot)
 {
-    const UnitType * unitType = unit->unitType;
+    const UnitType * unitType = unit.unitType;
 
     if ((slot < 0) || std::cmp_greater_equal(slot, unitType->count) || (unitType->weapons.at(slot) == -2))
     {
         return nullptr;
     }
 
-    if (unit->isTitan())
+    if (unit.isTitan())
     {
-        return unit->mounted.at(slot);
+        return unit.mounted.at(slot);
     }
 
-    return unitType->weapons.at(slot) == -1 ? unit->replacement : unitType->weapon.at(slot);
+    return unitType->weapons.at(slot) == -1 ? unit.replacement : unitType->weapon.at(slot);
 }
 
-bool weaponDisabled(const Unit * unit, int slot)
+bool weaponDisabled(const Unit & unit, int slot)
 {
-    return ((unit->flags & unit_flag::shielded) != 0U) && ((unit->disabled_slots & binary::bit(slot)) != 0U);
+    return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(slot)) != 0U);
 }
 
 /* Deployment and AI use all banks, capped at twelve tiles. */
-void weaponBounds(const Unit * unit, int * maximum, int * minimum)
+void weaponBounds(const Unit & unit, int * maximum, int * minimum)
 {
     *minimum = *maximum = 0;
 
-    for (int i = 0; std::cmp_less(i, unit->unitType->count); i++)
+    for (int i = 0; std::cmp_less(i, unit.unitType->count); i++)
     {
         if (weaponDisabled(unit, i))
         {
@@ -64,16 +64,16 @@ void weaponBounds(const Unit * unit, int * maximum, int * minimum)
         }
     }
 
-    *maximum = std::min(*maximum, weapons_rules::pulsaMinimum);
+    *maximum = std::min(*maximum, pulsaMinimum);
 }
 
 namespace
 {
 
 /* The third bank selects just one of a pair of mounts. */
-bool limits(const Unit * unit, int bank, WeaponProfile * profile)
+bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
 {
-    const UnitType * unitType = unit->unitType;
+    const UnitType * unitType = unit.unitType;
     int start = unitType->firstSlot(bank);
     int end = unitType->count;
 
@@ -101,7 +101,7 @@ bool limits(const Unit * unit, int bank, WeaponProfile * profile)
 
     if (bank == 2)
     {
-        if ((unit->flags & unit_flag::alternateBank) != 0U)
+        if ((unit.flags & unit_flag::alternateBank) != 0U)
         {
             start++;
         }
@@ -137,19 +137,19 @@ WeaponProfile weaponProfile(const Unit & unit, int bank)
 
     profile.bank = bank;
 
-    if (!limits(&unit, bank, &profile))
+    if (!findBank(unit, bank, &profile))
     {
         return profile;
     }
 
     for (int i = profile.first; i < profile.end; i++)
     {
-        if (weaponDisabled(&unit, i))
+        if (weaponDisabled(unit, i))
         {
             continue;
         }
 
-        const Weapon * weapon = unitWeapon(&unit, i);
+        const Weapon * weapon = unitWeapon(unit, i);
 
         if (weapon == nullptr)
         {
@@ -165,12 +165,12 @@ WeaponProfile weaponProfile(const Unit & unit, int bank)
 
         if ((weapon->flags & weapon_flag::antiAir) != 0U)
         {
-            profile.anti_air = true;
+            profile.antiAir = true;
         }
 
         if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
-            profile.minimum = weapon->effect() == WeaponEffect::PulsaRokkit ? weapons_rules::pulsaMinimum : weapon->range / 4;
+            profile.minimum = weapon->effect() == WeaponEffect::PulsaRokkit ? pulsaMinimum : weapon->range / 4;
         }
     }
 

@@ -1,7 +1,7 @@
 #include "battle/movement/travel_cost.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/match.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <array>
@@ -9,16 +9,11 @@
 #include <cstdint>
 #include <utility>
 
-namespace travel_rules
+namespace
 {
 
 constexpr int previousHeading = 7;
 constexpr int passableLimit = 250;
-
-} // namespace travel_rules
-
-namespace
-{
 
 constexpr std::array<std::array<uint8_t, 8>, 10> costs = {
     {
@@ -35,13 +30,13 @@ constexpr std::array<std::array<uint8_t, 8>, 10> costs = {
     },
 };
 
-bool edge(unsigned mask, int d)
+bool canCrossEdge(unsigned mask, int d)
 {
     return (mask == 0) || ((mask & binary::bit(d)) != 0) ||
            ((binary::parity(d) != 0) && ((mask & binary::bit(board::diagonalCrossing + (d / 2))) != 0));
 }
 
-bool flank(const Map * map, int x, int y, int d, int bend)
+bool canPassFlank(const Map & map, int x, int y, int d, int bend)
 {
     const Position tile = board::adjacent({.x = x, .y = y}, d);
     const Cell * cell = mapCell(map, tile.x, tile.y);
@@ -73,8 +68,8 @@ bool canClearFlank(const Cell & cell, bool wide, UnitClass unitClass)
     return (ground < board::blockedTerrain) || ((unitClass == UnitClass::Titan) && (ground == board::fieldTerrain));
 }
 
-int footprintCost(const MatchState * session,
-                  const Unit * unit,
+int footprintCost(const Battlefield & battlefield,
+                  const Unit & unit,
                   int nx,
                   int ny,
                   Occupancy mode,
@@ -82,12 +77,12 @@ int footprintCost(const MatchState * session,
                   UnitClass unitClass,
                   int cost)
 {
-    const bool wide = unit->unitType->isWide();
-    unsigned mask = unit->unitType->combined_mask;
+    const bool wide = unit.unitType->isWide();
+    unsigned mask = unit.unitType->combined_mask;
 
     if (!wide)
     {
-        mask = unit->unitType->isSquad() ? 0U : board::setMask;
+        mask = unit.unitType->isSquad() ? 0U : board::setMask;
     }
 
     for (int i = 0; mask != 0U; i++, mask >>= 1U)
@@ -101,7 +96,7 @@ int footprintCost(const MatchState * session,
         const Position tile = board::adjacent({.x = nx, .y = ny}, dir);
         const int cx = tile.x;
         const int cy = tile.y;
-        const Cell * c = mapCell(&session->map, cx, cy);
+        const Cell * c = mapCell(battlefield.map, cx, cy);
 
         if (c == nullptr)
         {
@@ -110,15 +105,15 @@ int footprintCost(const MatchState * session,
 
         /* Skip the entire flank, including ground clearance, at the mover's occupied anchor. A
            reverse search clears that tag; reach and cover floods use the sentinel origin instead. */
-        if (!wide && originMarked && (mode != Occupancy::Ignore) && (cx == unit->position.x) && (cy == unit->position.y) &&
-            (occupancyAt(unit, cx, cy, false, session->owner) != 0U))
+        if (!wide && originMarked && (mode != Occupancy::Ignore) && (cx == unit.position.x) && (cy == unit.position.y) &&
+            (occupancyAt(unit, cx, cy, false, battlefield.viewer) != 0U))
         {
             continue;
         }
 
         /* A small unit can lose its tag on the map, for example after a nearby search. It then
            blocks larger units like any other. */
-        const Occupant other = routes::occupant(session, unit, cx, cy, mode);
+        const Occupant other = routes::occupant(battlefield, unit, cx, cy, mode);
 
         if ((other.unit != nullptr) && (wide || ((other.tags & occupancy_rules::smallTag) == 0U)))
         {
@@ -131,13 +126,13 @@ int footprintCost(const MatchState * session,
         }
     }
 
-    return ((unit->unitType->flags & unit_type_flag::lowCost) != 0U) ? 1 : cost;
+    return ((unit.unitType->flags & unit_type_flag::lowCost) != 0U) ? 1 : cost;
 }
 
 /* Each endpoint has its own edge permissions. Cardinal moves additionally have to fit
    through both sides of the corner. */
-int destinationCost(const MatchState * session,
-                    const Unit * unit,
+int destinationCost(const Battlefield & battlefield,
+                    const Unit & unit,
                     int x,
                     int y,
                     int nx,
@@ -146,9 +141,9 @@ int destinationCost(const MatchState * session,
                     Occupancy mode,
                     bool originMarked)
 {
-    const Cell * from = mapCell(&session->map, x, y);
-    const Cell * cell = mapCell(&session->map, nx, ny);
-    const UnitClass unitClass = unit->unitType->unitClass();
+    const Cell * from = mapCell(battlefield.map, x, y);
+    const Cell * cell = mapCell(battlefield.map, nx, ny);
+    const UnitClass unitClass = unit.unitType->unitClass();
     const size_t category = std::to_underlying(unitClass);
 
     if ((from == nullptr) || (cell == nullptr) || (category >= sizeof costs / sizeof costs.front()))
@@ -158,7 +153,7 @@ int destinationCost(const MatchState * session,
 
     int cost = costs.at(category).at(board::terrainKind(cell->terrain));
 
-    if (unit->isAircraft())
+    if (unit.isAircraft())
     {
         return binary::masked(cell->feature, board::heightMask) == static_cast<int>(board::heightMask) ? route_flag::impassable
                                                                                                        : cost;
@@ -181,65 +176,64 @@ int destinationCost(const MatchState * session,
 
     if (d >= 0)
     {
-        if (!edge(from->crossings, d) || !edge(cell->crossings, board::opposite(d)))
+        if (!canCrossEdge(from->crossings, d) || !canCrossEdge(cell->crossings, board::opposite(d)))
         {
             return route_flag::impassable;
         }
 
         if ((binary::parity(d) == 0) &&
-            (!flank(&session->map, x, y, d + 1, 2) ||
-             !flank(&session->map, x, y, binary::masked((d + travel_rules::previousHeading), board::directionMask), -2)))
+            (!canPassFlank(battlefield.map, x, y, d + 1, 2) ||
+             !canPassFlank(battlefield.map, x, y, binary::masked((d + previousHeading), board::directionMask), -2)))
         {
             return route_flag::impassable;
         }
     }
 
-    if (routes::resident(session, unit, nx, ny, mode) != nullptr)
+    if (routes::resident(battlefield, unit, nx, ny, mode) != nullptr)
     {
         return route_flag::blocked;
     }
 
-    return footprintCost(session, unit, nx, ny, mode, originMarked, unitClass, cost);
+    return footprintCost(battlefield, unit, nx, ny, mode, originMarked, unitClass, cost);
 }
 
 } // namespace
 
-int routes::price(const MatchState * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked)
+int routes::price(const Battlefield & battlefield, const Unit & unit, int x, int y, int d, Occupancy mode, bool originMarked)
 {
     const Position here{.x = x, .y = y};
     const Position next = d < 0 ? here : board::adjacent(here, d);
-    return destinationCost(session, unit, x, y, next.x, next.y, d, mode, originMarked);
+    return destinationCost(battlefield, unit, x, y, next.x, next.y, d, mode, originMarked);
 }
 
-bool canDisembark(const MatchState * session, const Unit * unit, Position from, int x, int y, int facing)
+bool canDisembark(const Battlefield & battlefield, const Unit & unit, Position from, int x, int y, int facing)
 {
-    return destinationCost(session, unit, from.x, from.y, x, y, facing, Occupancy::Live, true) <= travel_rules::passableLimit;
+    return destinationCost(battlefield, unit, from.x, from.y, x, y, facing, Occupancy::Live, true) <= passableLimit;
 }
 
-bool canLand(const MatchState * session, const Unit * unit, int x, int y, int direction)
+bool canLand(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction)
 {
-    const Position position = unit->position;
+    const Position position = unit.position;
 
     if ((position.x == x) && (position.y == y))
     {
         direction = -1;
     }
 
-    return destinationCost(session, unit, position.x, position.y, x, y, direction, Occupancy::Live, true) <=
-           travel_rules::passableLimit;
+    return destinationCost(battlefield, unit, position.x, position.y, x, y, direction, Occupancy::Live, true) <= passableLimit;
 }
 
-int stepCost(const MatchState * session, const Unit * unit, int x, int y, int d, bool check)
+int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction, bool check)
 {
-    if (static_cast<unsigned>(d) >= board::directions)
+    if (static_cast<unsigned>(direction) >= board::directions)
     {
         return route_flag::impassable;
     }
 
-    return routes::price(session, unit, x, y, d, check ? Occupancy::Live : Occupancy::Ignore, true);
+    return routes::price(battlefield, unit, x, y, direction, check ? Occupancy::Live : Occupancy::Ignore, true);
 }
 
-int placementCost(const MatchState * session, const Unit * unit, int x, int y, bool check)
+int placementCost(const Battlefield & battlefield, const Unit & unit, int x, int y, bool check)
 {
-    return routes::price(session, unit, x, y, -1, check ? Occupancy::Live : Occupancy::Ignore, true);
+    return routes::price(battlefield, unit, x, y, -1, check ? Occupancy::Live : Occupancy::Ignore, true);
 }

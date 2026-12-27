@@ -11,8 +11,8 @@ TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_RequestShutdownOnce_If_Mo
     unit.position = {.x = 20, .y = 20};
     motionSound(game.get(), &unit);
     samples.clear();
-    withdrawUnits(game.get());
-    withdrawUnits(game.get());
+    withdrawUnits(*game);
+    withdrawUnits(*game);
     REQUIRE(samples.size() == 1);
     CHECK(samples.front() == test_support::Sample{.site = "fade_figure:1", .key = 1015, .volume = 39, .pan = 64});
 }
@@ -24,6 +24,6 @@ TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_DeferShutdown_If_MemberIs
     unit.members.front().walking = true;
     motionSound(game.get(), &unit);
     samples.clear();
-    withdrawUnits(game.get());
+    withdrawUnits(*game);
     CHECK(samples.empty());
 }

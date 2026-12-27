@@ -6,8 +6,8 @@
 #include "battle/weapons/vortex_missile.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/weapons.hpp"
@@ -18,16 +18,17 @@ namespace
 
 constexpr int shotSpacingMs = 100;
 
-Projectile & addShot(MatchState & session, const Unit & unit, const Unit * target, const Weapon * weapon, const Position * cell)
+Projectile &
+addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const Weapon & weapon, const Position * cell)
 {
-    Battle & battle = *session.battle;
-    Projectile & shot = battle.shots.at(battle.shot_count++);
+    Battle & battle = *battlefield.battle;
+    Projectile & shot = battle.shots.at(battle.shotCount++);
     shot = Projectile{
-        .weapon = weapon,
-        .source = session.unitIndex(&unit),
-        .target = (target != nullptr) ? session.unitIndex(target) : -1,
+        .weapon = &weapon,
+        .source = battlefield.unitIndex(unit),
+        .target = (target != nullptr) ? battlefield.unitIndex(*target) : -1,
         .cell = (cell != nullptr) ? *cell : target->position,
-        .delay = (battle.shot_count - battle.volley_start) * shotSpacingMs,
+        .delay = (battle.shotCount - battle.volleyStart) * shotSpacingMs,
     };
     return shot;
 }
@@ -36,41 +37,41 @@ Projectile & addShot(MatchState & session, const Unit & unit, const Unit * targe
 
 /* A ground salvo has no unit target. Each mount inherits the preceding
    mount's scattered cell, but the bank tests range against the original. */
-void combat_effects::launch(BattleGame * game, Unit * left, Unit * t, int slot, int previous, Position * cell)
+void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * cell)
 {
-    MatchState & session = game->session;
-    Battle & battle = *session.battle;
-    const Weapon * weapon = unitWeapon(left, slot);
+    Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+    const Weapon * weapon = unitWeapon(attacker, slot);
 
     switch (weapon->effect())
     {
         case WeaponEffect::LiftaDroppa:
-            weapon_effects::fireLifta(*game, left, t, weapon, previous);
+            weapon::fireLifta(game, attacker, *target, *weapon, previous);
             return;
 
         case WeaponEffect::KustomKannon:
-            weapon_effects::fireKustom(*game, left, t, weapon);
+            weapon::fireKustom(game, attacker, *target, *weapon);
             return;
 
         case WeaponEffect::BarrageMissile:
-            weapon_effects::launchBarrage(*game, *left, addShot(session, *left, t, weapon, cell));
+            weapon::launchBarrage(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
             return;
 
         case WeaponEffect::WarpMissile:
-            weapon_effects::launchWarp(*game, *left, addShot(session, *left, t, weapon, cell));
+            weapon::launchWarp(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
             return;
 
         case WeaponEffect::VortexMissile:
-            weapon_effects::launchVortex(*game, *left, addShot(session, *left, t, weapon, cell));
+            weapon::launchVortex(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
             return;
 
         case WeaponEffect::PulsaRokkit:
         {
-            Projectile & shot = addShot(session, *left, t, weapon, cell);
+            Projectile & shot = addShot(battlefield, attacker, target, *weapon, cell);
 
-            if (!weapon_effects::launchPulsaRokkit(*game, *left, shot))
+            if (!weapon::launchPulsaRokkit(game, attacker, shot))
             {
-                battle.shot_count--;
+                battle.shotCount--;
                 return;
             }
 
@@ -84,8 +85,8 @@ void combat_effects::launch(BattleGame * game, Unit * left, Unit * t, int slot, 
 
         case WeaponEffect::AreaShot:
         {
-            Projectile & shot = addShot(session, *left, t, weapon, cell);
-            weapon_effects::fireAreaShot(*game, *left, t, slot, shot);
+            Projectile & shot = addShot(battlefield, attacker, target, *weapon, cell);
+            weapon::fireAreaShot(game, attacker, target, slot, shot);
 
             if (cell != nullptr)
             {
@@ -103,7 +104,7 @@ void combat_effects::launch(BattleGame * game, Unit * left, Unit * t, int slot, 
         case WeaponEffect::Snapper:
         case WeaponEffect::DestroyerRockets:
         case WeaponEffect::Shot:
-            weapon_effects::fireShot(*game, *left, *t, slot, addShot(session, *left, t, weapon, cell));
+            weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, cell));
             return;
     }
 }
@@ -113,14 +114,14 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
     switch (shot.missile)
     {
         case Missile::Barrage:
-            return weapon_effects::landBarrage(game, shot);
+            return weapon::landBarrage(game, shot);
 
         case Missile::Warp:
-            weapon_effects::landWarp(game, shot);
+            weapon::landWarp(game, shot);
             return false;
 
         case Missile::Vortex:
-            combat_effects::startVortex(game, shot);
+            weapon::startVortex(game, shot);
             return false;
 
         case Missile::None:
@@ -129,15 +130,15 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 
     if (shot.pulsa)
     {
-        startPulse(&game, &shot);
+        startPulse(game, shot);
     }
     else if (shot.area != 0)
     {
-        combat::areaHit(game, &shot);
+        combat::areaHit(game, shot);
     }
     else
     {
-        weapon_effects::landShot(game, shot);
+        weapon::landShot(game, shot);
     }
 
     return false;

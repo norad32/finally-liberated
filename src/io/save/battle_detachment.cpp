@@ -15,7 +15,7 @@ namespace
 
 DetachmentContext detachmentContext(const Session & session, int side, int index)
 {
-    return {.side = side, .index = index, .experience = detachmentExperience(&session, side, index)};
+    return {.side = side, .index = index, .experience = detachmentExperience(session, side, index)};
 }
 
 bool checkOrders(const Session & session, bool shared, int side, const DetachmentHeader & header, bool actionable)
@@ -102,7 +102,7 @@ std::optional<int> readBattleDetachment(Reader & reader,
 
     // Quick Battle deploys every purchase. A first-turn manual save can
     // already have casualties, including ones without wrecks.
-    return (session.flags & match_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
+    return (session.flags & session_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
 }
 
 } // namespace save_io

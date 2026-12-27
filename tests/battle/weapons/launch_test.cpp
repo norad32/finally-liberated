@@ -15,8 +15,8 @@ TEST_CASE_METHOD(Skirmish, "Launch_Should_FireOrdinaryShot_If_EffectIsMissing", 
                          weapon_flag::specialClass | 3U,
                          weapon_flag::specialClass | 5U,
                          weapon_flag::specialClass | 6U);
-    combat_effects::launch(game.get(), shooter, target, 0, -1, nullptr);
-    REQUIRE(battle->shot_count == 1);
+    weapon::launch(*game, *shooter, target, 0, -1, nullptr);
+    REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();
     CHECK((shot.missile == Missile::None));
     CHECK(shot.area == 0);
@@ -28,8 +28,8 @@ TEST_CASE_METHOD(Skirmish, "Launch_Should_ReturnScatteredTile_If_AreaWeaponFires
 {
     gun.flags = weapon_flag::indirectClass;
     Position tile = {.x = 12, .y = 14};
-    combat_effects::launch(game.get(), shooter, nullptr, 0, -1, &tile);
-    REQUIRE(battle->shot_count == 1);
+    weapon::launch(*game, *shooter, nullptr, 0, -1, &tile);
+    REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();
     CHECK(shot.area > 0);
     CHECK(((shot.cell.x == tile.x) && (shot.cell.y == tile.y)));

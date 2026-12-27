@@ -11,13 +11,13 @@
 #include <span>
 #include <utility>
 
-namespace muster_rules
+namespace
 {
 
 constexpr int minimumBudget = 250;
 constexpr int mapCount = 35;
 
-} // namespace muster_rules
+} // namespace
 
 /* A rejected purchase leaves the deployment strip available to the next company slot.
    Equality with the spending cap is refused. */
@@ -29,16 +29,16 @@ int deploymentCards(const Game * game,
     const Session * session = &game->session;
     int spent = 0;
     int strip = 0;
-    int floor = muster_rules::minimumBudget;
+    int floor = minimumBudget;
 
-    if ((session->flags & match_flag::quickBattle) == 0)
+    if ((session->flags & session_flag::quickBattle) == 0)
     {
         constexpr int normal = 100;
         constexpr int increment = 250;
         const int tier = 1 + static_cast<int>(session->difficulty >= normal) + static_cast<int>(session->difficulty > normal);
         floor = tier * increment;
 
-        if (session->enemy_region == board::fortress)
+        if (session->enemyRegion == board::fortress)
         {
             floor *= 2;
         }
@@ -97,7 +97,7 @@ bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
         const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
         const auto & cells = enemy->strips.at(strip);
 
-        if (session->force_count != 0)
+        if (session->forceCount != 0)
         {
             for (int j = 0; j < card->count; j++)
             {
@@ -109,7 +109,7 @@ bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
                 if ((static_cast<unsigned>(cells.at(j).x) >= static_cast<unsigned>(session->map.width)) ||
                     (static_cast<unsigned>(cells.at(j).y) >= static_cast<unsigned>(session->map.height)) ||
                     (static_cast<unsigned>(cells.at(j).facing) >= board::directions) ||
-                    (mapCell(&session->map, cells.at(j).x, cells.at(j).y) == nullptr))
+                    (mapCell(session->map, cells.at(j).x, cells.at(j).y) == nullptr))
                 {
                     return false;
                 }
@@ -119,7 +119,7 @@ bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
         Army & army = session->armies.at(side);
         army.company.at(i) = enemy->company.at(i);
         army.slots.at(i) = enemy->slots.at(i);
-        addDetachment(game, side, card, i, &cells);
+        addDetachment(*game, side, *card, i, &cells);
         spent += card->price;
     }
 
@@ -136,10 +136,10 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     /* On a counterattack the AI builds first, against the empty player's minimum budget.
        Both armies auto-place. */
-    if ((session->flags & match_flag::defense) != 0)
+    if ((session->flags & session_flag::defense) != 0)
     {
-        session->owner = 1;
-        setOnlyHuman(*session, session->owner);
+        session->viewer = 1;
+        setOnlyHuman(*session, session->viewer);
         session->armies.front().faction = faction_id::ork;
         session->armies.at(1).faction = faction_id::imperial;
         const CampaignForce * force = &session->forces.at(session->force_index);
@@ -148,7 +148,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
         session->armies.at(1).companies = force->companies;
         session->armies.front().cards.fill(nullptr);
 
-        if (!regionalForce(game, 0, enemy, 0) || !deployForce(session, 0))
+        if (!regionalForce(game, 0, enemy, 0) || !deployForce(*session, 0))
         {
             return false;
         }
@@ -165,10 +165,10 @@ bool deployArmies(Game * game, const Regiment * enemy)
             Army & army = session->armies.at(1);
             army.company.at(i) = force->company.at(i);
             army.slots.at(i) = force->slots.at(i);
-            addDetachment(game, 1, force->cards.at(i), i, nullptr);
+            addDetachment(*game, 1, *force->cards.at(i), i, nullptr);
         }
 
-        if ((session->selected == session->count) || !deployForce(session, 1))
+        if ((session->selected == session->count) || !deployForce(*session, 1))
         {
             return false;
         }
@@ -183,10 +183,10 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
-        addDetachment(game, 0, session->armies.front().cards.at(i), i, nullptr);
+        addDetachment(*game, 0, *session->armies.front().cards.at(i), i, nullptr);
     }
 
-    if (!deployForce(session, 0))
+    if (!deployForce(*session, 0))
     {
         return false;
     }
@@ -203,11 +203,11 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     /* A mobile army deploys on its own edge but retains anchors from the stationary deployment
        grid. */
-    if (binary::masked(battleRegion(session)->mobile_kind, regiment_field::mobile) != 0)
+    if (binary::masked(battleRegion(*session)->mobileKind, regiment_record::mobile) != 0)
     {
         const DeploymentZones zones = session->zones;
 
-        if (!deployForce(session, 1))
+        if (!deployForce(*session, 1))
         {
             return false;
         }
@@ -228,13 +228,13 @@ bool musterAi(Game * game, int side)
         return false;
     }
 
-    const Regiment & region = session->regions.at(session->enemy_region).enemy;
+    const Regiment & region = session->regions.at(session->enemyRegion).enemy;
     const Regiment army = aiArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
     const int first = session->count;
     session->armies.at(side).companies = army.companies;
 
     if (!regionalForce(game, side, &army, session->armies.at(side).budget) ||
-        !deployForce(session, side, &game->rng, game->shared_turn != 0))
+        !deployForce(*session, side, &game->rng, game->sharedTurn != 0))
     {
         return false;
     }
@@ -244,14 +244,14 @@ bool musterAi(Game * game, int side)
         unit.id = UnitId{game->nextUnitId++};
     }
 
-    session->enemy_region = (drawAt(&game->rng, "quick_menu:2") % muster_rules::mapCount) + 1;
+    session->enemyRegion = (drawAt(&game->rng, "quick_menu:2") % mapCount) + 1;
     return true;
 }
 
 bool startSkirmish(Game * game)
 {
     Session * session = &game->session;
-    session->owner = firstHuman(*session);
+    session->viewer = firstHuman(*session);
 
     for (int i = 0; i < session->count; i++)
     {
@@ -263,7 +263,7 @@ bool startSkirmish(Game * game)
 
 bool prepareArmies(Game & game, int side)
 {
-    for (; side < game.session.army_count; side++)
+    for (; side < game.session.armyCount; side++)
     {
         if (isHuman(game.session, side))
         {

@@ -5,10 +5,10 @@
 #include "battle/movement/step.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -26,30 +26,28 @@ constexpr int contactDelayMs = 330;
 
 /* Hidden AI movement snaps both units into place. This scatters a squad again even
    if it already faces its target. */
-bool faceOpponent(BattleGame & game, Unit * attacker, const Unit * target)
+bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
 {
-    const MatchState * session = &game.session;
-    const int d = tileDirection(attacker->position.x,
-                                attacker->position.y,
-                                target->position.x,
-                                target->position.y,
-                                board::heading(unitFrame(attacker)));
+    const Battlefield & battlefield = game.battlefield;
+    const int direction = tileDirection(
+        unit.position.x, unit.position.y, opponent.position.x, opponent.position.y, board::heading(unitFrame(unit)));
 
-    if ((attacker->disabled_slots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
     {
         return false;
     }
 
-    if (((attacker->flags & unit_flag::retreating) == 0U) &&
-        (((session->turn != session->owner) && (game.options.watch_ai == 0)) || !hasLineOfSight(session->owner, *attacker)))
+    if (((unit.flags & unit_flag::retreating) == 0U) &&
+        (((battlefield.turn != battlefield.viewer) && (game.options.watch_ai == 0)) ||
+         !hasLineOfSight(battlefield.viewer, unit)))
     {
-        attacker->position.facing = board::standing(d);
-        attacker->arrived = false;
-        scatterSquadMembers(game.session, *attacker, CosmeticRandom{game.rng});
+        unit.position.facing = board::standing(direction);
+        unit.arrived = false;
+        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
         return false;
     }
 
-    return turnUnit(attacker, d, false);
+    return rotateUnit(unit, direction, false);
 }
 
 void startPose(Unit & unit)
@@ -57,68 +55,69 @@ void startPose(Unit & unit)
     constexpr int closeCombatPose = 0x100;
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
-    unit.recoil_time = 2 * (times.total() + (times.count * unit.memberDelays.at(board::leader)));
-    unit.recoil_pending = true;
+    unit.recoilTime = 2 * (times.total() + (times.count * unit.memberDelays.at(board::leader)));
+    unit.recoilPending = true;
 }
 
 } // namespace
 
 /* Wait for both headings, then install two cycles of the leader's attack SET. Squad
    members have independent one-cycle poses. */
-void startCloseCombat(BattleGame * game, Unit * left)
+void startCloseCombat(BattleGame & game, Unit & attacker)
 {
-    MatchState * session = &game->session;
-    Battle * battle = session->battle.get();
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
 
-    if ((static_cast<unsigned>(left->target) >= static_cast<unsigned>(session->count)) ||
-        !session->units.at(left->target).isActive())
+    if ((static_cast<unsigned>(attacker.target) >= static_cast<unsigned>(battlefield.count)) ||
+        !battlefield.units.at(attacker.target).isActive())
     {
         battle->phase.rest();
         return;
     }
 
-    Unit * right = &session->units.at(left->target);
+    Unit & defender = battlefield.units.at(attacker.target);
     battle->phase.faceEnemy();
-    left->flags &= ~unit_flag::acted;
-    left->undo.valid = false;
-    left->position.facing = board::withHeading(board::charging, board::heading(left->position.facing));
-    // Both units must advance their turns, even if the first is still turning.
-    const bool leftTurning = faceOpponent(*game, left, right);
-    const bool rightTurning = faceOpponent(*game, right, left);
+    attacker.flags &= ~unit_flag::acted;
+    attacker.undo.valid = false;
+    attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
+    // Both units must keep rotating, even if the first is not done.
+    const bool attackerRotates = faceOpponent(game, attacker, defender);
+    const bool defenderRotates = faceOpponent(game, defender, attacker);
 
-    if (leftTurning || rightTurning)
+    if (attackerRotates || defenderRotates)
     {
         return;
     }
 
     battle->phase.fight();
-    battle->marker_time = marker_state::markerAbsent;
-    left->position.facing = board::withHeading(board::defending, board::heading(left->position.facing));
-    resolveCloseCombat(left, right, Dice{game->rng}, battle->duel);
+    battle->markerTime = marker_state::markerAbsent;
+    attacker.position.facing = board::withHeading(board::defending, board::heading(attacker.position.facing));
+    resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->duel);
 
-    if (((battle->duel.front().traits & combat_rules::specialTrait) != 0U) &&
-        (right->unitType->unitClass() == UnitClass::Infantry) && (binary::parity(Dice{game->rng}.roll("start_assault:1")) != 0))
+    if (((battle->duel.front().traits & combat::specialTrait) != 0U) &&
+        (defender.unitType->unitClass() == UnitClass::Infantry) &&
+        (binary::parity(Dice{game.rng}.roll("start_assault:1")) != 0))
     {
         battle->duel.at(1).score = -defeatScore;
     }
     else
     {
-        left->flags &= ~unit_flag::inCloseCombat;
+        attacker.flags &= ~unit_flag::inCloseCombat;
     }
 
     if (battle->duel.at(1).score != -defeatScore)
     {
-        left->movement = left->uses = 0;
+        attacker.movement = attacker.uses = 0;
     }
 
-    battle->combatant.front() = session->unitIndex(left);
-    battle->combatant.at(1) = left->target;
+    battle->combatant.front() = battlefield.unitIndex(attacker);
+    battle->combatant.at(1) = attacker.target;
 
     for (int i = 0; i < 2; i++)
     {
-        Unit & unit = session->units.at(battle->combatant.at(i));
+        Unit & unit = battlefield.units.at(battle->combatant.at(i));
         startPose(unit);
-        battle->pose_time.at(i) = unit.recoil_time;
+        battle->poseTime.at(i) = unit.recoilTime;
     }
 }
 
@@ -126,7 +125,7 @@ namespace
 {
 
 /* Record a single casualty observation for the entire losing squad. */
-bool closeCombatLoss(BattleGame & game, Unit * unit, int margin, unsigned traits)
+bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits)
 {
     if ((traits & 2U) != 0U)
     {
@@ -138,11 +137,11 @@ bool closeCombatLoss(BattleGame & game, Unit * unit, int margin, unsigned traits
         return false;
     }
 
-    Battle * battle = game.session.battle.get();
-    const int before = battle->fallen_count;
+    Battle * battle = game.battlefield.battle.get();
+    const int before = battle->fallenCount;
     combat::impactLoss(game, unit, "assault_loss:1");
 
-    if (battle->fallen_count > before)
+    if (battle->fallenCount > before)
     {
         battle->fallen.at(before).closeCombatBurst = true;
     }
@@ -154,30 +153,30 @@ bool closeCombatLoss(BattleGame & game, Unit * unit, int margin, unsigned traits
 
 void finishCloseCombat(BattleGame & game)
 {
-    MatchState * session = &game.session;
-    Battle * battle = session->battle.get();
-    Unit * left = &session->units.at(battle->combatant.front());
-    Unit * target = &session->units.at(battle->combatant.at(1));
-    game.events(battle_event::UnitActed{.unitIndex = game.session.unitIndex(left), .atTarget = true});
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
+    Unit & attacker = battlefield.units.at(battle->combatant.front());
+    Unit & target = battlefield.units.at(battle->combatant.at(1));
+    game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(attacker), .atTarget = true});
 
     if (battle->duel.at(1).score != -defeatScore)
     {
-        left->engagements++;
-        left->flags |= unit_flag::inCloseCombat;
+        attacker.engagements++;
+        attacker.flags |= unit_flag::inCloseCombat;
     }
 
-    target->engagements++;
-    left->target = -1;
+    target.engagements++;
+    attacker.target = -1;
     const int margin = battle->duel.front().score - battle->duel.at(1).score;
 
     if (margin < 0)
     {
-        closeCombatLoss(game, left, -margin, battle->duel.at(1).traits);
+        closeCombatLoss(game, attacker, -margin, battle->duel.at(1).traits);
     }
 
     if ((margin > 0) && closeCombatLoss(game, target, margin, battle->duel.front().traits))
     {
-        battle->pose_time.at(1) = 0;
+        battle->poseTime.at(1) = 0;
         battle->phase.pause(contactDelayMs);
     }
 }
@@ -186,50 +185,50 @@ void finishCloseCombat(BattleGame & game)
 
 /* Only the attacker's callback resolves the duel. A surviving defender can finish before
    or after it. */
-void advanceCloseCombat(BattleGame * game, int elapsed)
+void advanceCloseCombat(BattleGame & game, int elapsed)
 {
-    MatchState * session = &game->session;
-    Battle * battle = session->battle.get();
+    Battlefield & battlefield = game.battlefield;
+    Battle * battle = battlefield.battle.get();
 
     for (int i = 0; i < 2; i++)
     {
-        if (battle->pose_time.at(i) == 0)
+        if (battle->poseTime.at(i) == 0)
         {
             continue;
         }
 
-        Unit * unit = &session->units.at(battle->combatant.at(i));
+        Unit & unit = battlefield.units.at(battle->combatant.at(i));
 
-        if (unit->recoil_pending)
+        if (unit.recoilPending)
         {
             continue;
         }
 
-        battle->pose_time.at(i) -= elapsed;
+        battle->poseTime.at(i) -= elapsed;
 
-        if (battle->pose_time.at(i) > 0)
+        if (battle->poseTime.at(i) > 0)
         {
             continue;
         }
 
-        battle->pose_time.at(i) = 0;
+        battle->poseTime.at(i) = 0;
 
         if (i == 0)
         {
-            finishCloseCombat(*game);
+            finishCloseCombat(game);
         }
 
-        if (!unit->isDestroyed())
+        if (!unit.isDestroyed())
         {
-            unit->position.facing = board::standing(board::heading(unit->position.facing));
-            unit->arrived = false;
-            scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
+            unit.position.facing = board::standing(board::heading(unit.position.facing));
+            unit.arrived = false;
+            scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
         }
     }
 
-    if ((battle->pose_time.front() == 0) && (battle->pose_time.at(1) == 0) && battle->phase.is(Phase::CloseCombat))
+    if ((battle->poseTime.front() == 0) && (battle->poseTime.at(1) == 0) && battle->phase.is(Phase::CloseCombat))
     {
         battle->phase.rest();
-        game->events(battle_event::OrdersChanged{});
+        game.events(battle_event::OrdersChanged{});
     }
 }

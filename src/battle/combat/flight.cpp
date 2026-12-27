@@ -78,94 +78,94 @@ FlightPoint projectilePosition(const Projectile & projectile, int frame)
 /* The victim follows a slower path. Each squad member shares the trajectory but has a
    separate SET clock. The leader triggers landing. Scatter the squad before removing its
    children and finally its leader. */
-bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed)
+bool advanceDrop(const Unit & unit, Projectile & projectile, int elapsed)
 {
-    const bool squad = unit->isSquad();
+    const bool squad = unit.isSquad();
 
     for (int i = squad ? 0 : 4; i < board::squadMembers; i++)
     {
-        if (squad && !unit->isAlive(i))
+        if (squad && !unit.isAlive(i))
         {
             continue;
         }
 
-        const UnitTiming & timing = memberTiming(unit->timing, i);
-        const auto & steps = squad ? timing.walk.at(projectile->angle) : timing.drive.front().at(projectile->angle);
-        projectile->drop_delay.at(i) -= elapsed;
+        const UnitTiming & timing = memberTiming(unit.timing, i);
+        const auto & steps = squad ? timing.walk.at(projectile.angle) : timing.drive.front().at(projectile.angle);
+        projectile.dropDelay.at(i) -= elapsed;
 
-        while ((projectile->drop_delay.at(i) <= 0) && (projectile->drop_steps.at(i) < projectile->steps))
+        while ((projectile.dropDelay.at(i) <= 0) && (projectile.dropSteps.at(i) < projectile.steps))
         {
-            int index = (projectile->drop_steps.at(i) != 0) ? projectile->drop_frame.at(i) + 1 : 0;
+            int index = (projectile.dropSteps.at(i) != 0) ? projectile.dropFrame.at(i) + 1 : 0;
 
             if (index >= steps.count)
             {
                 index = 0;
             }
 
-            projectile->drop_frame.at(i) = index;
-            projectile->drop_steps.at(i)++;
-            projectile->drop_delay.at(i) += steps.steps.at(index).ms + unit->memberDelays.at(i);
+            projectile.dropFrame.at(i) = index;
+            projectile.dropSteps.at(i)++;
+            projectile.dropDelay.at(i) += steps.steps.at(index).ms + unit.memberDelays.at(i);
         }
     }
 
-    projectile->remaining = projectile->drop_delay.at(board::leader);
-    return projectile->remaining > 0;
+    projectile.remaining = projectile.dropDelay.at(board::leader);
+    return projectile.remaining > 0;
 }
 
-void flight::fly(Battle & battle, Projectile * projectile, int angle, int tx, int ty, int span)
+void weapon::fly(Battle & battle, Projectile & projectile, int angle, int tx, int ty, int span)
 {
     constexpr int missedBeam = 899;
-    projectile->dx = tx - projectile->x;
-    projectile->dy = ty - projectile->y;
-    const int major = abs(projectile->dx) > abs(projectile->dy) ? abs(projectile->dx) : abs(projectile->dy);
-    projectile->angle = angle;
-    projectile->sheet = missileSheet(battle.timing, projectile->missed_beam ? missedBeam : projectile->weapon->primary);
-    const int duration = projectile->sheet < 0 ? 0 : battle.timing.missiles.at(projectile->sheet).flight.at(angle).ms.front();
-    projectile->steps = (major / Projectile::flightStep) + 1;
-    projectile->remaining = projectile->delay;
+    projectile.dx = tx - projectile.x;
+    projectile.dy = ty - projectile.y;
+    const int major = abs(projectile.dx) > abs(projectile.dy) ? abs(projectile.dx) : abs(projectile.dy);
+    projectile.angle = angle;
+    projectile.sheet = missileSheet(battle.timing, projectile.missedBeam ? missedBeam : projectile.weapon->primary);
+    const int duration = projectile.sheet < 0 ? 0 : battle.timing.missiles.at(projectile.sheet).flight.at(angle).ms.front();
+    projectile.steps = (major / Projectile::flightStep) + 1;
+    projectile.remaining = projectile.delay;
     battle.phase.followShot(duration * ((span / Projectile::flightStep) + 1) / 2);
 }
 
-void flight::leaveTrail(Battle & battle, const Projectile & shot)
+void weapon::leaveTrail(Battle & battle, const Projectile & shot)
 {
-    if (std::cmp_less(battle.trail_count, battle.trails.size()))
+    if (std::cmp_less(battle.trailCount, battle.trails.size()))
     {
-        battle.trails.at(battle.trail_count++) = shot;
+        battle.trails.at(battle.trailCount++) = shot;
     }
 }
 
-void flight::stepProjectile(const Battle & battle, const EventSink & events, Projectile * projectile, int elapsed)
+void weapon::stepProjectile(const Battle & battle, const EventSink & events, Projectile & projectile, int elapsed)
 {
     /* Only a nonzero delay consumes elapsed time. The leading Kustom hit starts at zero, so
        its first visit just enters frame 1. */
-    if (projectile->remaining != 0)
+    if (projectile.remaining != 0)
     {
-        projectile->remaining -= elapsed;
+        projectile.remaining -= elapsed;
     }
 
-    if ((projectile->sheet < 0) || (projectile->remaining > 0))
+    if ((projectile.sheet < 0) || (projectile.remaining > 0))
     {
         return;
     }
 
-    const auto & times = battle.timing.missiles.at(projectile->sheet).flight.at(projectile->angle);
+    const auto & times = battle.timing.missiles.at(projectile.sheet).flight.at(projectile.angle);
     const bool trailDisabled =
-        (projectile->missile != Missile::None) || (projectile->weapon->effect() == WeaponEffect::LiftaDroppa);
-    const int trail = trailDisabled ? -1 : missileSheet(battle.timing, projectile->weapon->secondary);
+        (projectile.missile != Missile::None) || (projectile.weapon->effect() == WeaponEffect::LiftaDroppa);
+    const int trail = trailDisabled ? -1 : missileSheet(battle.timing, projectile.weapon->secondary);
 
     /* A new sprite appears at the preceding position and advances on the following animation
        tick. */
-    while ((projectile->remaining <= 0) && (projectile->frame < projectile->steps - 1))
+    while ((projectile.remaining <= 0) && (projectile.frame < projectile.steps - 1))
     {
-        const int j = projectile->frame++;
-        projectile->remaining += times.ms.at(j % times.count);
+        const int j = projectile.frame++;
+        projectile.remaining += times.ms.at(j % times.count);
 
         if (trail >= 0)
         {
-            const FlightPoint at = projectilePosition(*projectile, j);
+            const FlightPoint at = projectilePosition(projectile, j);
             events(battle_event::SmokeTrailed{
                 .sheet = trail,
-                .direction = projectile->angle,
+                .direction = projectile.angle,
                 .x = at.point.x,
                 .y = at.point.y,
                 .height = at.height,

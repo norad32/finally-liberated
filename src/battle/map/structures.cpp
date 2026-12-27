@@ -2,11 +2,11 @@
 #include "battle/map/structures.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/footprint.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/data.hpp"
 
-namespace structure_rules
+namespace
 {
 
 constexpr int heightLimit = 15;
@@ -14,14 +14,9 @@ constexpr unsigned sideMask = 0xf000000U;
 constexpr unsigned occupiedFlag = 8U;
 constexpr int occupiedBit = 8;
 
-} // namespace structure_rules
-
-namespace
+bool obstructed(const Map & map, Position position)
 {
-
-bool obstructed(const Map * map, Position position)
-{
-    for (int h = 1; h <= structure_rules::heightLimit; h += 2, position.y++)
+    for (int h = 1; h <= heightLimit; h += 2, position.y++)
     {
         const Cell * cell = mapCell(map, position.x, position.y);
 
@@ -39,12 +34,12 @@ bool obstructed(const Map * map, Position position)
     return false;
 }
 
-bool markStructure(MatchState * session, Structure * structure, int fromX, int toX, bool all)
+bool markStructure(Battlefield & battlefield, Structure * structure, int fromX, int toX, bool all)
 {
-    const Map * map = &session->map;
+    const Map & map = battlefield.map;
     Reader reader = structure->footprint;
     bool relevant = all;
-    bool occupied = map->markAllStructures;
+    bool occupied = map.markAllStructures;
 
     while (reader.left != 0U)
     {
@@ -65,11 +60,11 @@ bool markStructure(MatchState * session, Structure * structure, int fromX, int t
                 continue;
             }
 
-            for (int j = 0; j < session->count; j++)
+            for (int j = 0; j < battlefield.count; j++)
             {
-                const unsigned tags = occupancyAt(&session->units.at(j), x, y, false, session->owner);
+                const unsigned tags = occupancyAt(battlefield.units.at(j), x, y, false, battlefield.viewer);
 
-                if (((tags & structure_rules::sideMask) != 0U) && ((tags & occupancy_rules::hiddenTag) == 0U))
+                if (((tags & sideMask) != 0U) && ((tags & occupancy_rules::hiddenTag) == 0U))
                 {
                     occupied = true;
                     break;
@@ -83,21 +78,21 @@ bool markStructure(MatchState * session, Structure * structure, int fromX, int t
         return false;
     }
 
-    const bool changed = (binary::masked(structure->flags, structure_rules::occupiedFlag) != 0) != occupied;
-    structure->flags = occupied ? structure_rules::occupiedBit : structure->flags & ~structure_rules::occupiedFlag;
+    const bool changed = (binary::masked(structure->flags, occupiedFlag) != 0) != occupied;
+    structure->flags = occupied ? occupiedBit : structure->flags & ~occupiedFlag;
     return changed;
 }
 
 /* On entry, scan every building. During a move, scan only the endpoint columns but still
    check each building's whole footprint. */
-bool markStructures(MatchState * session, int fromX, int toX, bool all)
+bool markStructures(Battlefield & battlefield, int fromX, int toX, bool all)
 {
-    Map * map = &session->map;
+    Map & map = battlefield.map;
     bool changed = false;
 
-    for (int i = 0; i < map->structures; i++)
+    for (int i = 0; i < map.structures; i++)
     {
-        changed |= markStructure(session, &map->objects.at(i), fromX, toX, all);
+        changed |= markStructure(battlefield, &map.objects.at(i), fromX, toX, all);
     }
 
     return changed;
@@ -105,16 +100,16 @@ bool markStructures(MatchState * session, int fromX, int toX, bool all)
 
 } // namespace
 
-bool checkStructures(MatchState * session)
+bool checkStructures(Battlefield & battlefield)
 {
-    return markStructures(session, 0, 0, true);
+    return markStructures(battlefield, 0, 0, true);
 }
 
-void refreshStructures(MatchState * session, Position from, Position position)
+void refreshStructures(Battlefield & battlefield, Position from, Position position)
 {
-    if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
-        markStructures(session, from.x, position.x, false))
+    if ((obstructed(battlefield.map, from) || obstructed(battlefield.map, position)) &&
+        markStructures(battlefield, from.x, position.x, false))
     {
-        session->map.stale = true;
+        battlefield.map.stale = true;
     }
 }

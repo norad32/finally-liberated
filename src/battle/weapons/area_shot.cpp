@@ -3,8 +3,8 @@
 #include "battle/weapons/volley.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/geometry.hpp"
-#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -32,30 +32,31 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
     cell = combat::clampToMap(map, cell);
 }
 
-Pixel aimAreaShot(BattleGame & game, const Unit & left, const Unit * target, int slot, Projectile & shot)
+Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
 {
-    const MatchState & session = game.session;
-    shot.area = volley::shotCount(left, slot) * shot.weapon->multiplier;
+    const Battlefield & battlefield = game.battlefield;
+    shot.area = weapon::shotCount(attacker, slot) * shot.weapon->multiplier;
 
-    if (!hasLineOfSight(&session.map,
-                        left.position.x,
-                        left.position.y,
-                        sightHeight(left),
+    if (!hasLineOfSight(battlefield.map,
+                        attacker.position.x,
+                        attacker.position.y,
+                        sightHeight(attacker),
                         shot.cell.x,
                         shot.cell.y,
                         (target != nullptr) ? sightHeight(*target) : 0))
     {
-        scatterAim(game.session.map, Dice{game.rng}, shot.cell);
+        scatterAim(game.battlefield.map, Dice{game.rng}, shot.cell);
     }
 
-    shot.redirected = session.battle->fields && !left.isTitan() && combat::coveredByField(&session.map, shot.cell) &&
+    shot.redirected = battlefield.battle->forceFields && !attacker.isTitan() &&
+                      combat::coveredByForceField(battlefield.map, shot.cell) &&
                       ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
-    return combat::tilePoint(session.map, shot.cell);
+    return combat::tilePoint(battlefield.map, shot.cell);
 }
 
 } // namespace
 
-void weapon_effects::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
+void weapon::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
 {
-    volley::project(game.session, unit, slot, shot, aimAreaShot(game, unit, target, slot, shot));
+    weapon::project(game.battlefield, unit, slot, shot, aimAreaShot(game, unit, target, slot, shot));
 }

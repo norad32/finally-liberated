@@ -20,7 +20,7 @@ struct PresetSave : test_support::BattleSave
     {
         game->root = root.c_str();
         session.side = faction_id::imperial;
-        session.flags = match_flag::tutorial;
+        session.flags = session_flag::tutorial;
         session.difficulty = 50;
     }
 
@@ -56,7 +56,7 @@ TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_PlaceTutorialDifficultyBeforeRegio
 
 TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_StartQuickBattleWithRosterPresenceInsteadOfDifficulty", "[io][save][session]")
 {
-    session.flags = match_flag::quickBattle;
+    session.flags = session_flag::quickBattle;
     CHECK(saved().substr(2331, 4) == "\x01\0\0\0"sv);
 }
 
@@ -73,14 +73,14 @@ TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectTutorialBeforeEnemyDraw_If_D
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawOpeningEnemyAtCampaignDifficulty", "[io][save][session]")
 {
-    session.flags = match_flag::opening;
+    session.flags = session_flag::opening;
     session.difficulty = 75;
     CHECK(reachesEnemyDraw(saved()));
 }
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_BudgetIsNonzero", "[io][save][session]")
 {
-    session.flags = match_flag::opening;
+    session.flags = session_flag::opening;
     session.difficulty = 75;
     session.budget = 1;
     CHECK_FALSE(reachesEnemyDraw(saved()));

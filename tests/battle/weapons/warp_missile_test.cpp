@@ -27,5 +27,5 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_IgnoreWreck_If
     target->flags |= unit_flag::destroyed;
     land(Missile::Warp);
     resolve();
-    CHECK(battle->fallen_count == 0);
+    CHECK(battle->fallenCount == 0);
 }

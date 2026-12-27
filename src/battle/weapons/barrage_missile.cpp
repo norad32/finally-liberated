@@ -21,17 +21,17 @@ constexpr int barrageShots = 7;
 
 } // namespace
 
-void weapon_effects::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.missile = Missile::Barrage;
-    shot.payload = missile::rollPayload(Dice{game.rng}); // How often it goes on to another tile.
-    missile::launch(game, unit, shot);
+    shot.payload = weapon::rollPayload(Dice{game.rng}); // How often it goes on to another tile.
+    weapon::launchMissile(game, unit, shot);
 }
 
-bool weapon_effects::landBarrage(BattleGame & game, Projectile & shot)
+bool weapon::landBarrage(BattleGame & game, Projectile & shot)
 {
-    auto & battle = *game.session.battle;
-    const auto & map = game.session.map;
+    auto & battle = *game.battlefield.battle;
+    const auto & map = game.battlefield.map;
 
     if (shot.payload != 0)
     {
@@ -43,7 +43,7 @@ bool weapon_effects::landBarrage(BattleGame & game, Projectile & shot)
     }
 
     shot.area = barrageShots;
-    combat::areaHit(game, &shot);
+    combat::areaHit(game, shot);
 
     if (shot.payload == 0)
     {
@@ -63,7 +63,7 @@ bool weapon_effects::landBarrage(BattleGame & game, Projectile & shot)
     const Pixel start = projectilePosition(shot, shot.frame).point;
     shot.x = start.x;
     shot.y = start.y;
-    shot.height = shot.endHeight = combat_rules::missileRise;
+    shot.height = shot.endHeight = combat::missileRise;
     shot.angle = direction;
     const Pixel to = combat::tilePoint(map, end);
     shot.dx = to.x - shot.x;

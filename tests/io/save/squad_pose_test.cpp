@@ -52,8 +52,8 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_RepeatHorizontalSquadScatterInPlace
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteSignedSquadCoordinatesByAxis", "[io][save][squad]")
 {
-    squad.squad_x.back() = -3;
-    squad.squad_y.front() = 258;
+    squad.squadX.back() = -3;
+    squad.squadY.front() = 258;
     CHECK(savedPose().substr(18, 4) == "\xfd\xff\x02\x01"sv);
 }
 

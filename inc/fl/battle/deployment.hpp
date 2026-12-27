@@ -6,14 +6,14 @@
 
 struct BattleGame;
 struct DetachmentCard;
-struct MatchState;
+struct Battlefield;
 struct Unit;
 
-void addDetachment(BattleGame * g, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
+void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int detachment, const Regiment::Strip * strip);
 // With a random stream, squads scatter as they are placed. Armies that are ready to act also
 // roll their movement.
-bool deployForce(MatchState * s, int side, Random * rng = nullptr, bool sharedTurn = false);
-void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice);
-bool placeSelected(MatchState * session, int x, int y, int direction);
-bool canPlace(const MatchState * session, int x, int y);
-[[nodiscard]] bool withinZoneLimits(const MatchState & session, int side);
+bool deployForce(Battlefield & battlefield, int side, Random * rng = nullptr, bool sharedTurn = false);
+void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice);
+bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
+bool canPlace(const Battlefield & battlefield, int x, int y);
+[[nodiscard]] bool withinZoneLimits(const Battlefield & battlefield, int side);

@@ -24,12 +24,12 @@ constexpr int weightLimit = 10;
 } // namespace
 
 /* Losses include the low update bit, even in the percentage calculation. */
-int16_t chargeLoss(int16_t losses, const Unit * unit, int mode)
+int16_t chargeLoss(int16_t losses, const Unit & unit, int mode)
 {
-    int price = unit->unitType->price;
-    const int hits = binary::signExtend(unit->unitType->limit);
+    int price = unit.unitType->price;
+    const int hits = binary::signExtend(unit.unitType->limit);
 
-    if ((mode == 2) || ((mode == 3) && ((unit->flags & unit_flag::shielded) != 0U)))
+    if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::shielded) != 0U)))
     {
         price = (hits != 0) ? price / (2 * hits) : 0;
     }
@@ -56,22 +56,22 @@ int lossPercent(int losses, int baseline)
 
 int lossPenalty(int percent)
 {
-    if (percent <= combat_rules::lossThreshold)
+    if (percent <= combat::lossThreshold)
     {
         return 0;
     }
 
-    return percent >= board::percent ? maximumPenalty : (percent - combat_rules::lossThreshold) * 2 / 3;
+    return percent >= board::percent ? maximumPenalty : (percent - combat::lossThreshold) * 2 / 3;
 }
 
-CloseCombatScore closeCombatRating(const Unit * unit)
+CloseCombatScore closeCombatRating(const Unit & unit)
 {
-    const UnitType * unitType = unit->unitType;
+    const UnitType * unitType = unit.unitType;
     CloseCombatScore a = {.score = unitType->closeAssaultFactor};
 
-    if (unit->isSquad())
+    if (unit.isSquad())
     {
-        a.score += combat_rules::survivors(unit) - (unitType->unitClass() == UnitClass::Infantry ? 4 : 2);
+        a.score += combat::survivors(unit) - (unitType->unitClass() == UnitClass::Infantry ? 4 : 2);
     }
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
@@ -103,7 +103,7 @@ CloseCombatScore closeCombatRating(const Unit * unit)
 
     if ((unitType->flags & unit_type_flag::closeCombatTrait) != 0U)
     {
-        a.traits |= combat_rules::specialTrait;
+        a.traits |= combat::specialTrait;
     }
 
     return a;
@@ -111,8 +111,8 @@ CloseCombatScore closeCombatRating(const Unit * unit)
 
 /* Estimates never roll. Resolve the pair of base dice before either trait die, then apply
    each opponent's prior engagements. */
-void resolveCloseCombat(const Unit * left,
-                        const Unit * right,
+void resolveCloseCombat(const Unit & left,
+                        const Unit & right,
                         std::optional<Dice> dice,
                         std::array<CloseCombatScore, 2> & result)
 {
@@ -136,7 +136,7 @@ void resolveCloseCombat(const Unit * left,
 
     for (int i = 0; i < 2; i++)
     {
-        for (int j = ((i != 0) ? left : right)->engagements; j > 0; j--)
+        for (int j = ((i != 0) ? &left : &right)->engagements; j > 0; j--)
         {
             result.at(i).score +=
                 dice ? 1 + (dice->roll((i != 0) ? "assault_strength:6" : "assault_strength:5") % board::dieSides)
@@ -145,11 +145,11 @@ void resolveCloseCombat(const Unit * left,
     }
 }
 
-int closeCombatValue(const Unit * left, const Unit * right)
+int closeCombatValue(const Unit & left, const Unit & right)
 {
     static constexpr std::array<int, 11> gain = {{0, 2, 8, 16, 27, 41, 58, 72, 83, 91, 97}};
 
-    if (right->isAircraft() && (right->altitude > board::elevationStep))
+    if (right.isAircraft() && (right.altitude > board::elevationStep))
     {
         return -invalidScore;
     }
@@ -165,23 +165,23 @@ int closeCombatValue(const Unit * left, const Unit * right)
 
     if (weight > weightLimit)
     {
-        return board::percent * right->unitType->price;
+        return board::percent * right.unitType->price;
     }
 
-    return (right->unitType->price * gain.at(weight)) - (left->unitType->price * gain.at(weightLimit - weight));
+    return (right.unitType->price * gain.at(weight)) - (left.unitType->price * gain.at(weightLimit - weight));
 }
 
-int coverValue(const Cell * cell)
+int coverValue(const Cell & cell)
 {
     /* Four index bits reach the adjacent descending-level table. */
     static constexpr std::array<int, 16> cover = {{0, 10, 0, 10, 0, 0, 20, 0, 102, 85, 68, 51, 34, 17, 9, 6}};
-    return cover.at(binary::masked(cell->flags, board::setMask));
+    return cover.at(binary::masked(cell.flags, board::setMask));
 }
 
-bool weaponReaches(const Weapon * weapon, int distance)
+bool weaponReaches(const Weapon & weapon, int distance)
 {
     constexpr int fixedMinimum = 12;
-    const int nearLimit = weapon->effect() == WeaponEffect::PulsaRokkit ? fixedMinimum : weapon->range / 4;
-    const int minimum = (weapon->flags & weapon_flag::minimumRange) == 0U ? 0 : nearLimit;
-    return (distance >= minimum) && std::cmp_less_equal(distance, weapon->range);
+    const int nearLimit = weapon.effect() == WeaponEffect::PulsaRokkit ? fixedMinimum : weapon.range / 4;
+    const int minimum = (weapon.flags & weapon_flag::minimumRange) == 0U ? 0 : nearLimit;
+    return (distance >= minimum) && std::cmp_less_equal(distance, weapon.range);
 }

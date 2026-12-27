@@ -32,16 +32,16 @@ struct Field
 
 TEST_CASE_METHOD(Field, "MapCell_Should_IncludeHiddenRowsAroundMap", "[battle][map]")
 {
-    CHECK(mapCell(&map, 0, -map_limits::rowBias) == &map.cells.at(0));
-    CHECK(mapCell(&map, 4, rows + map_limits::rowBias - 1) == &map.cells.at(69));
+    CHECK(mapCell(map, 0, -map_limits::rowBias) == &map.cells.at(0));
+    CHECK(mapCell(map, 4, rows + map_limits::rowBias - 1) == &map.cells.at(69));
 }
 
 TEST_CASE_METHOD(Field, "MapCell_Should_BeNull_If_TileLiesOutsideMap", "[battle][map]")
 {
-    CHECK(mapCell(&map, -1, 0) == nullptr);
-    CHECK(mapCell(&map, 5, 0) == nullptr);
-    CHECK(mapCell(&map, 0, -map_limits::rowBias - 1) == nullptr);
-    CHECK(mapCell(&map, 0, rows + map_limits::rowBias) == nullptr);
+    CHECK(mapCell(map, -1, 0) == nullptr);
+    CHECK(mapCell(map, 5, 0) == nullptr);
+    CHECK(mapCell(map, 0, -map_limits::rowBias - 1) == nullptr);
+    CHECK(mapCell(map, 0, rows + map_limits::rowBias) == nullptr);
 }
 
 namespace
@@ -97,14 +97,14 @@ struct Building : Field
 TEST_CASE_METHOD(Building, "FindStructure_Should_LowerOddColumns_If_BuildingStandsInEvenColumn", "[battle][map]")
 {
     placeAt(2);
-    CHECK(findStructure(&map, 3, 3) != nullptr);
-    CHECK(findStructure(&map, 3, 2) == nullptr);
+    CHECK(findStructure(map, 3, 3) != nullptr);
+    CHECK(findStructure(map, 3, 2) == nullptr);
 }
 
 TEST_CASE_METHOD(Building, "FindStructure_Should_KeepRow_If_BuildingStandsInOddColumn", "[battle][map]")
 {
     placeAt(1);
-    CHECK(findStructure(&map, 2, 2) != nullptr);
+    CHECK(findStructure(map, 2, 2) != nullptr);
 }
 
 TEST_CASE("IsCrater_Should_RecogniseBothThemes", "[battle][map]")

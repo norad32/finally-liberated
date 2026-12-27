@@ -9,32 +9,32 @@
 TEST_CASE("UnitFrame_Should_StayDugIn_If_SquadFires", "[battle][motion]")
 {
     const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad, .dugIn = true};
-    CHECK(unitFrame(&unit) == 0x1022);
+    CHECK(unitFrame(unit) == 0x1022);
 }
 
 TEST_CASE("UnitFrame_Should_ShowFiringPose_If_SquadStandsInTheOpen", "[battle][motion]")
 {
     const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad};
-    CHECK(unitFrame(&unit) == 0x22);
+    CHECK(unitFrame(unit) == 0x22);
 }
 
 TEST_CASE("UnitFrame_Should_ShowOldHeading_If_VehicleTurns", "[battle][motion]")
 {
-    const Unit unit{.position = {.facing = 18}, .route = {.heading = 5, .turning = true}};
-    CHECK(unitFrame(&unit) == 5);
+    const Unit unit{.position = {.facing = 18}, .route = {.heading = 5, .rotating = true}};
+    CHECK(unitFrame(unit) == 5);
 }
 
 TEST_CASE("UnitFrame_Should_BeEmpty_If_SquadIsAboard", "[battle][motion]")
 {
-    const Unit unit{.position = {.facing = 18}, .flags = unit_flag::squad, .embarked_pose = true};
-    CHECK(unitFrame(&unit) == 0);
+    const Unit unit{.position = {.facing = 18}, .flags = unit_flag::squad, .embarkedPose = true};
+    CHECK(unitFrame(unit) == 0);
 }
 
-TEST_CASE_METHOD(test_support::Skirmish, "TurnSelected_Should_TurnInPlace", "[battle][motion]")
+TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", "[battle][motion]")
 {
-    map_input::turnSelected(*session, 3);
+    map_input::rotateSelected(*session, 3);
     CHECK(board::heading(shooter->position.facing) == 3);
-    CHECK(shooter->route.turning);
+    CHECK(shooter->route.rotating);
     CHECK(shooter->route.inPlace);
     CHECK(battle->phase.is(Phase::Moving));
 }
@@ -45,7 +45,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveDugInPosition", 
     shooter->dugIn = true;
     shooter->memberDelays.at(4) = 1;
     shooter->route.next = {.x = 10, .y = 9};
-    startWalk(session, shooter, CosmeticRandom{game->rng}, false, 0);
+    startWalk(*session, *shooter, CosmeticRandom{game->rng}, false, 0);
     CHECK_FALSE(shooter->dugIn);
     CHECK(shooter->members.at(4).walking);
 }

@@ -363,7 +363,7 @@ bool prepareSkirmish(Game * game, Setup * d)
     game->session.difficulty = board::percent;
     game->session.side = faction_id::imperial;
     game->session.flags = 2;
-    game->shared_turn = 0;
+    game->sharedTurn = 0;
     d->scenario = setup_layout::openingScenario;
     d->focus = setup_id::network;
     std::array<char, setup_layout::formatBytes> format{};
@@ -411,7 +411,7 @@ void configureCampaign(Game * game, Setup * setup)
     if (setup->parent == Screen::Menu)
     {
         game->session.difficulty = setup_layout::campaignDifficulty;
-        game->shared_turn = 0;
+        game->sharedTurn = 0;
     }
 
     const int level = game->session.difficulty;
@@ -589,7 +589,7 @@ void drawCampaign(Game * game)
                 frame += 3 * setup->difficulty;
             }
 
-            if ((c->id == setup_id::mode) && (game->shared_turn != 0))
+            if ((c->id == setup_id::mode) && (game->sharedTurn != 0))
             {
                 frame += 3;
             }
@@ -649,7 +649,7 @@ void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool fo
         frame += 3 * (setup->side.at(row) == 2 ? 2 : setup->computer.at(row));
     }
 
-    if (((id == setup_id::shared) && (game->shared_turn != 0)) ||
+    if (((id == setup_id::shared) && (game->sharedTurn != 0)) ||
         ((id >= setup_id::radioControl) && (id < setup_id::radioControl + setup_layout::choices) &&
          scenarioChoice(setup, id - setup_id::radioControl)))
     {
@@ -934,11 +934,11 @@ void choose(Game * game, const OptionControl * c)
     }
     else if ((id == setup_id::mode) || (id == setup_id::shared))
     {
-        game->shared_turn = binary::toggleLowBit(game->shared_turn);
+        game->sharedTurn = binary::toggleLowBit(game->sharedTurn);
 
         if (id == setup_id::shared)
         {
-            message(setup->strings, id + game->shared_turn, setup->hint.data(), sizeof setup->hint);
+            message(setup->strings, id + game->sharedTurn, setup->hint.data(), sizeof setup->hint);
         }
     }
     else if (id == setup_id::difficulty)
@@ -1002,7 +1002,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
 
         if (id == setup_id::shared)
         {
-            id += game->shared_turn;
+            id += game->sharedTurn;
         }
 
         message(setup->strings, id, setup->hint.data(), sizeof setup->hint);
