@@ -89,9 +89,11 @@ void addArmy(Hash & hash, const Army & army)
 
 void addMap(Hash & hash, const Map & map)
 {
+    constexpr unsigned rangeMarks = 3U;
+
     for (const Cell & cell : map.cells.view())
     {
-        hash.add(cell.terrain, cell.feature, cell.crossings, cell.objective, cell.reserved, cell.sealed);
+        hash.add(cell.terrain, cell.feature & ~rangeMarks, cell.crossings, cell.objective, cell.reserved, cell.sealed);
     }
 
     for (const Structure & structure : map.objects.view().first(static_cast<size_t>(map.structures)))
@@ -120,7 +122,13 @@ void addShots(Hash & hash, const Battle & battle)
 uint64_t stateHash(const Session & session, const Random & rng)
 {
     Hash hash;
-    hash.add(rng.counter, session.turn, session.round, session.review, session.action_mode, session.objective_owner);
+    hash.add(rng.counter,
+             session.selected,
+             session.turn,
+             session.round,
+             session.review,
+             session.action_mode,
+             session.objective_owner);
 
     for (const Army & army : std::span{session.armies}.first(static_cast<size_t>(session.army_count)))
     {
@@ -136,7 +144,7 @@ uint64_t stateHash(const Session & session, const Random & rng)
 
     if (session.battle)
     {
-        hash.add(session.battle->phase.code());
+        hash.add(session.battle->phase.code(), session.battle->bank, session.battle->no_selection);
         addShots(hash, *session.battle);
     }
 

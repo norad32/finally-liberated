@@ -3,11 +3,11 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <array>
-#include <span>
 
 namespace announcement_rules
 {
@@ -38,82 +38,51 @@ bool handleExit(Game * game, Input input)
     return false;
 }
 
-void restoreOccupancy(Session & session)
+void startTurn(Game * game, Session * session)
 {
-    // Route searches strip map tags. Restore occupancy before accepting orders.
-    for (auto & unit : std::span{session.units}.first(session.count))
+    const Battle & battle = *session->battle;
+    BattleView & view = *session->battleView;
+    /* The outgoing player still owns the announcement
+       and autosave. Only acknowledgement changes viewer. */
+    const bool keepMarker =
+        (game->shared_turn != 0) && (session->owner == session->turn) && !battle.no_selection && (battle.marker_time >= 0);
+    const int previous = session->selected;
+
+    if (!submit(*game, battle_command::StartTurn{}) || !isHuman(*session, session->turn))
     {
-        unit.stripped = false;
-
-        if (unit.route.turning && (unit.route.count != 0) && !unit.route.active)
-        {
-            unit.reserved = false;
-        }
-    }
-}
-
-bool beginPlayerTurn(Game * game, Session * session)
-{
-    if (isHuman(*session, session->turn))
-    {
-        /* The outgoing player still owns the announcement
-           and autosave. Only acknowledgement changes viewer. */
-        const bool keepMarker = (game->shared_turn != 0) && (session->owner == session->turn) &&
-                                !session->battle->no_selection && (session->battle->marker_time >= 0);
-        const auto previous = session->selected;
-
-        if (session->owner != session->turn)
-        {
-            session->departures_count = 0;
-        }
-
-        session->owner = session->turn;
-
-        restoreOccupancy(*session);
-        const int first = eligibleUnit(session, -1, game->shared_turn != 0);
-        session->battle->no_selection = first < 0;
-
-        if (first >= 0)
-        {
-            session->selected = first;
-        }
-
-        if (keepMarker && !session->battle->no_selection)
-        {
-            // Win32 clears the active unit but keeps the marker started
-            // after autosaving. It attaches at its offset from the new unit.
-            const auto from = session->units.at(previous).position;
-            const auto to = session->units.at(session->selected).position;
-            session->battleView->marker_dx = (from.x - to.x) * board::tilePixels;
-            session->battleView->marker_dy = groundY(&session->map, from) - groundY(&session->map, to);
-        }
-        else
-        {
-            session->battle->marker_time = -1;
-            session->battleView->marker_dx = session->battleView->marker_dy = session->battleView->marker_dz = 0;
-        }
-
-        session->pointer = announcement_rules::targetPointer;
-        session->battleView->hide_hint = true;
-        session->battleView->await_hover = true;
-
-        battle_view::resetHoverOutsidePanel(game);
-
-        if (session->battle->no_selection)
-        {
-            requestEndTurn(game);
-            return true;
-        }
-
-        session->battle->bank = weapon_bank::selection(session->units.at(session->selected).uses);
-        session->battle->range = 0;
-        battle_view::aimSelected(*session);
-        battle_sound::selectForBattle(*game, session->units.at(session->selected));
-        battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
-        refreshSelection(session);
+        return;
     }
 
-    return false;
+    if (keepMarker && !battle.no_selection)
+    {
+        // Win32 clears the active unit but keeps the marker started
+        // after autosaving. It attaches at its offset from the new unit.
+        const auto from = session->units.at(previous).position;
+        const auto to = session->units.at(session->selected).position;
+        view.marker_dx = (from.x - to.x) * board::tilePixels;
+        view.marker_dy = groundY(&session->map, from) - groundY(&session->map, to);
+    }
+    else
+    {
+        session->battle->marker_time = -1;
+        view.marker_dx = view.marker_dy = view.marker_dz = 0;
+    }
+
+    session->pointer = announcement_rules::targetPointer;
+    view.hide_hint = true;
+    view.await_hover = true;
+    battle_view::resetHoverOutsidePanel(game);
+
+    if (battle.no_selection)
+    {
+        requestEndTurn(game);
+        return;
+    }
+
+    session->battle->range = 0;
+    battle_sound::selectForBattle(*game, session->units.at(session->selected));
+    battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
+    refreshSelection(session);
 }
 
 void handleButton(Game * game, Input input, Session * session)
@@ -136,15 +105,8 @@ void handleButton(Game * game, Input input, Session * session)
             {
                 game->hover_tick = game->now;
                 game->pressed = 0;
-                session->battle->phase.rest();
                 session->battleView->repaint = true;
-                game->screen = Screen::Battle;
-
-                if (beginPlayerTurn(game, session))
-                {
-                    return;
-                }
-
+                startTurn(game, session);
                 return;
             }
 

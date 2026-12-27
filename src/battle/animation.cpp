@@ -355,6 +355,7 @@ void tickAnimation(Game * game, uint32_t now, int32_t elapsed)
 {
     Battle * battle = game->session.battle.get();
     BattleView & view = *game->session.battleView;
+    battle->step++;
     const int delta = static_cast<int>((battle->speed + 1U) * static_cast<uint32_t>(elapsed)) / 2;
 
     if (battle->phase.countDown(delta))

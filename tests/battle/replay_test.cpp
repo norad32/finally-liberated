@@ -1,0 +1,190 @@
+#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/command.hpp"
+#include "fl/battle/state_hash.hpp"
+#include "fl/battle/timing.hpp"
+#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/surface.hpp"
+#include "support/skirmish.hpp"
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+
+namespace
+{
+
+// Two units on each side, against the computer.
+struct Match : test_support::Skirmish
+{
+    DetachmentCard card{.price = 100, .count = 2, .unitTypes = {&foe, &foe}};
+    DetachmentCard own{.price = 100, .count = 2, .unitTypes = {&type, &type}};
+
+    int rejected{};
+
+    explicit Match(uint32_t seed = 7)
+    {
+        constexpr size_t cells = size_t{size} * size;
+        std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
+        session->search.routeCosts.allocate(cells);
+        session->search.influence.allocate(cells);
+        session->flags = match_flag::quickBattle;
+        session->armies.front().human = true;
+        session->armies.at(1).human = false;
+        session->armies.front().cards.front() = &own;
+        session->armies.at(1).cards.front() = &card;
+        session->round = 1;
+        type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
+        foe.flags = unit_type_flag::launcher;
+        foe.count = 1;
+        foe.first.front() = 1;
+        foe.second.front() = 80;
+        foe.weapon.front() = &gun;
+        type.limit = foe.limit = 20;
+        type.speed = foe.speed = 4;
+        shooter->movement = 4;
+        shooter->position.facing = board::standing(0);
+        Unit & second = add(type, 0, {.x = 6, .y = 6, .facing = board::standing(2)});
+        second.uses = 1;
+        second.movement = 4;
+        add(foe, 1, {.x = 14, .y = 18});
+
+        // Shielded units survive many hits.
+        for (int i = 0; i < session->count; i++)
+        {
+            session->units.at(i).flags |= unit_flag::shielded;
+        }
+
+        timing->idle.fill({.ms = 100});
+        timing->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
+        battle->timing.missiles.front().key = 5;
+        gun.primary = 5;
+        battle->timing.missiles.front().flight.fill({.ms = {10}, .count = 1});
+        battle->timing.blast = {.ms = {40}, .count = 1};
+        session->armies.front().points = session->armies.at(1).points = 2000;
+        battle->lastUnitIndex = -1;
+        session->zoom = 2; // The whole map fits, so the view never pans.
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        game->root = FL_TEST_DIRECTORY;
+        game->rng.counter = seed;
+        game->screen = Screen::Battle;
+        battle->speed = 2;
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->animation, battle, 10, 0);
+        strcpy(session->battleView->player_format.data(), "%s: %d");
+    }
+
+    void run(uint32_t steps)
+    {
+        for (uint32_t i = 0; (i < steps) && session->battle; i++)
+        {
+            pollGame(game.get(), battle->animation.start() + 10);
+        }
+    }
+
+    // Some of the orders are rejected.
+    void order(const Command & command)
+    {
+        if (!submit(*game, command))
+        {
+            rejected++;
+        }
+    }
+
+    // Plays a few rounds with simple orders.
+    void play()
+    {
+        for (int i = 0; i < 120; i++)
+        {
+            run(37);
+
+            if (game->screen != Screen::Battle)
+            {
+                order(battle_command::StartTurn{});
+            }
+            else if (session->turn == 0)
+            {
+                giveOrder(i);
+            }
+        }
+    }
+
+    void giveOrder(int number)
+    {
+        const int unitIndex = session->selected;
+        const Position at = session->units.at(unitIndex).position;
+
+        switch (number % 5)
+        {
+            case 0:
+                order(battle_command::Move{.unitIndex = unitIndex, .goal = {.x = at.x, .y = at.y + 1}});
+                break;
+            case 1:
+                order(battle_command::CycleTarget{.unitIndex = unitIndex});
+                break;
+            case 2:
+                order(battle_command::Fire{.unitIndex = unitIndex});
+                break;
+            case 3:
+                order(battle_command::SelectNext{});
+                break;
+            default:
+                order(battle_command::EndTurn{});
+                break;
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
+{
+    CommandLog log;
+    Match original;
+    original.game->commandLog = &log;
+    original.play();
+    REQUIRE(log.size() > 10);
+    CHECK(original.session->round > 1);
+    CHECK(original.game->rng.counter > 7);
+
+    Match copy;
+    CHECK(playBack(*copy.game, log) == std::nullopt);
+}
+
+TEST_CASE("PlayBack_Should_ReportFirstDifference_If_DiceDiffer", "[battle][replay]")
+{
+    CommandLog log;
+    Match original;
+    original.game->commandLog = &log;
+    original.play();
+
+    Match copy{8};
+    CHECK(playBack(*copy.game, log) == 0);
+}
+
+TEST_CASE("CommandLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
+{
+    CommandLog log;
+    Match match;
+    match.game->commandLog = &log;
+    REQUIRE(submit(*match.game, battle_command::EndTurn{}));
+    REQUIRE(match.session->turn == 1);
+    match.run(20);
+    REQUIRE(submit(*match.game, battle_command::StartTurn{}));
+    match.run(200);
+    CHECK(match.game->rng.counter > 7);
+    CHECK(log.size() == 2);
+}
+
+TEST_CASE("CommandLog_Should_LeaveOutRejectedOrders", "[battle][replay]")
+{
+    CommandLog log;
+    Match match;
+    match.game->commandLog = &log;
+    CHECK_FALSE(submit(*match.game, battle_command::Hold{.unitIndex = 1}));
+    CHECK(log.empty());
+}

@@ -226,6 +226,7 @@ struct Game
     uint32_t now;
     uint32_t hover_tick;
     EventSink events;
+    CommandLog * commandLog{}; // Receives the orders of the players if set.
     void (*observeTick)(uint32_t time, int elapsed);
     void (*observeSample)(const char * site, int sample, int volume, int pan);
     std::unique_ptr<Mixer, ReleaseAudio> mixer;
@@ -494,6 +495,8 @@ namespace air_support
 
 Unit * launchAircraft(Game * game);
 void recall(Session * session);
+// Also selects the unit from before the strike. Returns false if there was no strike.
+bool endStrike(Session & session);
 
 } // namespace air_support
 

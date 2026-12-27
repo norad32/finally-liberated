@@ -1,5 +1,6 @@
 #include "fl/battle/ai.hpp"
 #include "battle/placement.hpp"
+#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
@@ -488,6 +489,29 @@ void recall(Session * session)
     }
 
     session->battle->sortie = nullptr;
+}
+
+bool endStrike(Session & session)
+{
+    Battle & battle = *session.battle;
+
+    if (battle.priorSelection < 0)
+    {
+        return false;
+    }
+
+    recall(&session);
+    session.selected = std::exchange(battle.priorSelection, -1);
+    const Unit & unit = session.units.at(session.selected);
+    battle.no_selection = unit.detached;
+
+    if (!unit.detached)
+    {
+        battle.bank = weapon_bank::selection(unit.uses);
+        battle_view::aimSelected(session);
+    }
+
+    return true;
 }
 
 } // namespace air_support

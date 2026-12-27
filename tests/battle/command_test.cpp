@@ -27,9 +27,9 @@ using battle_command::Face;
 using battle_command::FinishDetachment;
 using battle_command::Fire;
 using battle_command::Hold;
-using battle_command::KeepMoves;
 using battle_command::Move;
 using battle_command::RecallAircraft;
+using battle_command::SelectNext;
 
 struct Orders : test_support::Skirmish
 {
@@ -57,7 +57,7 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_AnotherOrderIsUnderWay"
                                      Command{Charge{.target = 1}},
                                      Command{Face{.heading = 3}},
                                      Command{Hold{}},
-                                     Command{KeepMoves{}},
+                                     Command{SelectNext{}},
                                      Command{EndTurn{}});
     shooter->undo.valid = true;
     battle->phase.move();
@@ -78,7 +78,7 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "
 {
     session->review = 1;
     CHECK(order(Hold{}) == rejected(Rejection::BattleOver));
-    CHECK(order(KeepMoves{}));
+    CHECK(order(SelectNext{}));
 }
 
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_ThereIsNoBattle", "[battle][command]")

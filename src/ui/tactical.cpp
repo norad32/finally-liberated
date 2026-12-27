@@ -32,7 +32,6 @@ constexpr int sharedSelectionMessage = 0x271f;
 constexpr int reviewMessage = 10051;
 constexpr int ordersMessage = 10030;
 constexpr int maximumPercent = 85;
-constexpr int speedLevels = 5;
 constexpr int headerBytes = 20;
 constexpr int dialogBytes = 10;
 constexpr int buttonSize = 40;
@@ -237,7 +236,7 @@ bool loadPanelControls(const Game * game, BattleView & view, Reader & reader, bo
     {
         if (i == 2)
         {
-            for (int j = 0; j < tactical_layout::speedLevels; j++)
+            for (int j = 0; j < battle_command::SetSpeed::fastest; j++)
             {
                 if ((dword(&reader) != 1) || (dword(&reader) != static_cast<unsigned>(tactical_id::speedButton + j + 1)))
                 {
@@ -282,7 +281,7 @@ bool controls(const Game * game)
         std::ranges::any_of(session->armies, [](const Army & army) { return army.human && (army.faction == faction_id::ork); });
     take(&reader, tactical_layout::dialogBytes);
 
-    if (word(&reader) != tactical_id::buttons + tactical_layout::speedLevels)
+    if (word(&reader) != tactical_id::buttons + battle_command::SetSpeed::fastest)
     {
         return false;
     }
@@ -357,7 +356,7 @@ int commandAt(const Game * game)
 
     const BattleView & view = *game->session.battleView;
 
-    for (int i = 0; i < tactical_layout::speedLevels; i++)
+    for (int i = 0; i < battle_command::SetSpeed::fastest; i++)
     {
         const Rect rect = view.speeds.at(i);
 
@@ -1893,7 +1892,7 @@ void drawBattle(Game * game)
         return;
     }
 
-    for (int i = 0; i < tactical_layout::speedLevels; i++)
+    for (int i = 0; i < battle_command::SetSpeed::fastest; i++)
     {
         fill(&game->surface,
              view.speeds.at(i),
@@ -1975,16 +1974,12 @@ bool orderOrExplain(Game * game, const Command & command)
     return result.has_value();
 }
 
-bool returnFromStrike(Game * game)
+// Returns false if there is no unit to show.
+bool showReturnFromStrike(Game * game)
 {
     auto & session = game->session;
     auto & battle = *session.battle;
     BattleView & view = *session.battleView;
-
-    if (!submit(*game, battle_command::RecallAircraft{}))
-    {
-        return false;
-    }
 
     view.repaint = true;
     session.battleView->picked = false;
@@ -1998,11 +1993,15 @@ bool returnFromStrike(Game * game)
     view.await_hover = true;
     battle.marker_time = -1;
     view.marker_dx = view.marker_dy = view.marker_dz = 0;
-    battle_view::aimSelected(session);
     selectionSound(game, &unit, true);
     followUnit(game, &unit, true);
     refreshSelection(&session);
     return true;
+}
+
+bool returnFromStrike(Game * game)
+{
+    return submit(*game, battle_command::RecallAircraft{}) && showReturnFromStrike(game);
 }
 
 void callAirStrike(Game * game)
@@ -2026,7 +2025,7 @@ void callAirStrike(Game * game)
 
 void cycleUnit(Game * game, int previous)
 {
-    if (returnFromStrike(game))
+    if (air_support::endStrike(game->session) && showReturnFromStrike(game))
     {
         return;
     }
@@ -2141,7 +2140,6 @@ bool finishSelected(Game * game, int id)
 
     if (id == tactical_id::next)
     {
-        std::ignore = submit(*game, battle_command::KeepMoves{});
         return true;
     }
 
@@ -2161,7 +2159,7 @@ bool finishSelected(Game * game, int id)
     return result.has_value();
 }
 
-void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, Unit * unit)
+void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, const Unit * unit)
 {
     if (id == tactical_id::codexButton)
     {
@@ -2189,8 +2187,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, U
     }
     else if (id == tactical_id::aim)
     {
-        chooseTarget(session, unit, true);
-
+        std::ignore = submit(*game, battle_command::CycleTarget{.unitIndex = session->selected, .bank = battle->bank});
         centerOnTarget(session, unit);
     }
     else if (id == tactical_id::finish)
@@ -2222,7 +2219,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, U
             return;
         }
 
-        cycleUnit(game, session->selected);
+        std::ignore = submit(*game, battle_command::SelectNext{});
     }
     else if (id == tactical_id::undo)
     {
@@ -2251,7 +2248,7 @@ void command(Game * game, int id)
     Session * session = &game->session;
     Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
-    Unit * unit = &session->units.at(session->selected);
+    const Unit * unit = &session->units.at(session->selected);
 
     if ((id == tactical_id::zoomIn) || (id == tactical_id::zoomOut))
     {
@@ -2268,9 +2265,10 @@ void command(Game * game, int id)
     {
         centerView(session, unit->position.x, unit->position.y);
     }
-    else if ((id > tactical_id::speedButton) && (id <= tactical_id::speedButton + tactical_layout::speedLevels))
+    else if ((id > tactical_id::speedButton) && (id <= tactical_id::speedButton + battle_command::SetSpeed::fastest))
     {
-        battle->speed = session->battleView->speed_button = id - tactical_id::speedButton;
+        view.speed_button = id - tactical_id::speedButton;
+        std::ignore = submit(*game, battle_command::SetSpeed{.speed = view.speed_button});
     }
 
     else if (battle->phase.idle() || ((session->review != 0) && (id == tactical_id::finish)))
@@ -2485,10 +2483,8 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
             battle->marker_time = -1;
         }
 
-        session->selected = unitIndex;
+        std::ignore = submit(*game, battle_command::Select{.unitIndex = unitIndex});
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
-        battle->bank = weapon_bank::selection(session->units.at(unitIndex).uses);
-        battle_view::aimSelected(*session);
         selectionSound(game, &session->units.at(unitIndex), true);
         refreshSelection(session);
     }
@@ -2526,14 +2522,17 @@ void pressBattleControl(Game * game, Session * session, const Battle * battle, i
 namespace
 {
 
-void selectWeaponBank(Input input, Session * session, Battle * battle)
+void selectWeaponBank(Game & game, Input input)
 {
+    Session * session = &game.session;
+    Battle * battle = session->battle.get();
+
     if (!battle->phase.idle())
     {
         return;
     }
 
-    Unit * unit = &session->units.at(session->selected);
+    const Unit * unit = &session->units.at(session->selected);
     const UnitType * unitType = unit->unitType;
     const std::array<int, 4> slots = {{1, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
     const int bank = input.key - '1';
@@ -2545,7 +2544,7 @@ void selectWeaponBank(Input input, Session * session, Battle * battle)
 
     if ((bank == 2) && (battle->bank == bank) && (unitType->mount.at(1) > unitType->mount.front() + 1))
     {
-        unit->flags ^= unit_flag::alternateBank;
+        std::ignore = submit(game, battle_command::SwitchMount{.unitIndex = session->selected});
     }
 
     battle->bank = bank;
@@ -2719,7 +2718,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
 
         case '+':
         case '=':
-            if (battle->speed < tactical_layout::speedLevels)
+            if (battle->speed < battle_command::SetSpeed::fastest)
             {
                 command(game, tactical_id::speedButton + battle->speed + 1);
             }
@@ -2731,7 +2730,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
         case '3':
         case '4':
         {
-            selectWeaponBank(input, session, battle);
+            selectWeaponBank(*game, input);
 
             break;
         }

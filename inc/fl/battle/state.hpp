@@ -31,6 +31,7 @@ struct Battle
     int review_uses{};
     int review_losses{};
     int speed{};
+    uint32_t step{}; // Animation steps since the battle began.
     int range{};
     int bank{};
     int marker_time{};
