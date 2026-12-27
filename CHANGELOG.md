@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The explosive Gutbuster reaches two tiles instead of one. ([#113](https://github.com/norad32/finally-liberated/issues/113))
 - The view follows every shot that a Dragster deflects. ([#114](https://github.com/norad32/finally-liberated/issues/114))
 - A stutter or an open window no longer changes the result of an attack. ([#117](https://github.com/norad32/finally-liberated/issues/117), original)
+- Squads pay only once for each step and no longer get stuck on a charge. ([#118](https://github.com/norad32/finally-liberated/issues/118))
+- Squads no longer get stuck when a model dies on the move. ([#119](https://github.com/norad32/finally-liberated/issues/119))
+- Squads no longer get stuck when their move is undone or they get a new order during their last step. ([#121](https://github.com/norad32/finally-liberated/issues/121))
+- The game no longer crashes when a unit charges without a target, for example after a charge that stopped short. ([#120](https://github.com/norad32/finally-liberated/issues/120))
 
 ## [0.1.0] - 2026-12-25
 

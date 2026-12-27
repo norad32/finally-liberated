@@ -206,6 +206,11 @@ void transferTick(Game * game, Unit * unit, int elapsed)
     {
         unit->transfer_action = 0;
 
+        for (Member & member : unit->members)
+        {
+            member.walking = false;
+        }
+
         if (unit->transportId)
         {
             unit->embarked_pose = true;

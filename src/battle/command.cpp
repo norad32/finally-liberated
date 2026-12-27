@@ -33,7 +33,8 @@ Result require(bool accepted, Rejection reason)
 
 bool canOrder(const Session & session, int unitIndex)
 {
-    return (unitIndex >= 0) && (unitIndex < session.count) && (session.units.at(unitIndex).side == session.turn);
+    return (unitIndex >= 0) && (unitIndex < session.count) && (session.units.at(unitIndex).side == session.turn) &&
+           !session.units.at(unitIndex).detached;
 }
 
 Unit & select(Session & session, int unitIndex)
@@ -59,8 +60,15 @@ void finishUnit(Session & session, Unit & unit)
 Result carryOut(Game & game, const battle_command::Move & move)
 {
     select(game.session, move.unitIndex);
-    game.session.moveInFormation = move.inFormation;
-    return require(issueOrder(&game, move.goal.x, move.goal.y), Rejection::Refused);
+    const bool before = std::exchange(game.session.moveInFormation, move.inFormation);
+
+    if (!issueOrder(&game, move.goal.x, move.goal.y))
+    {
+        game.session.moveInFormation = before;
+        return std::unexpected{Rejection::Refused};
+    }
+
+    return {};
 }
 
 Result carryOut(Game & game, const battle_command::Fire & fire)
@@ -470,7 +478,7 @@ std::expected<void, Rejection> submit(Game & game, const Command & command)
 
     if (byPlayer && (game.commandLog != nullptr))
     {
-        // A refused order to fire can still change the unit's target.
+        // A refused order can still change something, for example the unit's target.
         if (const uint64_t after = stateHash(session, game.rng); result || (after != before))
         {
             game.commandLog->push_back({.step = step, .command = command, .hash = after});

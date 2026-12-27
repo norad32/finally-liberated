@@ -162,7 +162,7 @@ bool pursue(Session * session, Unit * unit)
 
 bool routes::reachedContact(Game * game, Unit * unit)
 {
-    if (!unit->route.charging || !inContact(unit, &game->session.units.at(unit->target)))
+    if (!unit->route.charging || (unit->target < 0) || !inContact(unit, &game->session.units.at(unit->target)))
     {
         return false;
     }
@@ -179,6 +179,13 @@ bool pursueContact(Game * game, Unit * unit)
 {
     Route * route = &unit->route;
     const Position position = unit->position;
+
+    // Selecting the unit again during an interrupted charge can clear its target.
+    if (route->charging && (unit->target < 0))
+    {
+        routes::stop(game, unit);
+        return false;
+    }
 
     if (route->charging && (route->count == 0))
     {
@@ -287,6 +294,7 @@ void snapHeading(Unit & unit, int direction)
 bool routes::beginStep(Game * game, Unit * unit)
 {
     Route * route = &unit->route;
+    route->resume = false;
     const Position position = unit->position;
 
     if (unit == &game->session.units.at(game->session.selected))
@@ -403,7 +411,7 @@ bool continueTurn(Game * game, Unit * unit)
     {
         for (int i = 0; i < 4; i++)
         {
-            if (unit->members.at(i).walking)
+            if (unit->isWalking(i))
             {
                 return true;
             }

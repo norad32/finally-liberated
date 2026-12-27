@@ -8,6 +8,8 @@
 #include "fl/ui/battle_view.hpp"
 #include "support/patrol.hpp"
 #include "support/skirmish.hpp"
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -219,6 +221,155 @@ TEST_CASE_METHOD(Orders, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoa
     }
 
     CHECK(isLost());
+}
+
+namespace
+{
+
+// A squad with a target too far away to reach this turn.
+struct SquadMove : Orders
+{
+    uint32_t now{};
+
+    SquadMove()
+    {
+        constexpr int south = 4;
+        add(foe, 1, {.x = 20, .y = 20});
+        type.flags = unit_type_flag::infantry;
+        shooter->flags |= unit_flag::squad;
+        shooter->position = {.x = 10, .y = 4, .facing = board::standing(south)};
+        target->position.y = 20;
+        timing->idle.fill({.ms = 100});
+
+        constexpr std::array<int, board::directions> dx = {0, 2, 4, 2, 0, -2, -4, -2};
+        constexpr std::array<int, board::directions> dy = {-2, -1, 0, 1, 2, 1, 0, -1};
+
+        for (size_t d = 0; d < dx.size(); d++)
+        {
+            timing->walk.at(d) = {.steps = {{{.ms = 40, .dx = dx.at(d), .dy = dy.at(d)}}}, .count = 1};
+        }
+
+        shooter->memberDelays = {0, 5, 10, 25, 0}; // The leader waits for the others.
+        session->zoom = 2;                         // The whole map fits, so the view never pans.
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        game->screen = Screen::Battle;
+        battle->speed = 1;
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->animation, battle, 10, 0);
+    }
+
+    [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->members, &Member::walking); }
+
+    // The phase ends while the leader still waits for the others halfway through the last step.
+    void spendLastPoint()
+    {
+        REQUIRE(issueOrder(game.get(), 10, 8));
+
+        while ((!battle->phase.idle() || !isWalking()) && (now < 20000))
+        {
+            now += 10;
+            pollGame(game.get(), now);
+        }
+
+        REQUIRE(shooter->movement == 0);
+        REQUIRE(shooter->route.finishing);
+        REQUIRE(isWalking());
+    }
+
+    // Returns false if the squad never stops.
+    bool finish()
+    {
+        for (const uint32_t end = now + 20000; now < end;)
+        {
+            now += 10;
+            pollGame(game.get(), now);
+        }
+
+        return battle->phase.idle() && !shooter->route.active;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_PayOncePerStep_If_SquadCharges", "[battle][orders]")
+{
+    shooter->movement = 9;
+    chargeTarget(game.get(), shooter, target);
+    CHECK(finish());
+    CHECK(shooter->movement == 1);
+    CHECK(shooter->position.y == 8);
+}
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_EndCharge_If_LastPointIsSpent", "[battle][orders]")
+{
+    chargeTarget(game.get(), shooter, target);
+    CHECK(finish());
+    CHECK(shooter->movement == 0);
+    CHECK_FALSE(shooter->route.charging);
+}
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_EndCharge_If_TargetIsForgotten", "[battle][orders]")
+{
+    chargeTarget(game.get(), shooter, target);
+
+    while (!isWalking() && (now < 1000))
+    {
+        now += 10;
+        pollGame(game.get(), now);
+    }
+
+    REQUIRE(isWalking());
+    shooter->target = -1;
+    CHECK(finish());
+    CHECK_FALSE(shooter->route.charging);
+    CHECK_FALSE(isWalking());
+    CHECK(shooter->position.y == 5);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_WalkingModelDies", "[battle][orders]")
+{
+    REQUIRE(issueOrder(game.get(), 10, 7));
+    REQUIRE(shooter->members.at(1).walking);
+    shooter->memberDelays.at(1) = 0;
+    CHECK(finish());
+    CHECK(shooter->position.y == 7);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_MateGotNewOrderDuringItsLastStep", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 13, .y = 4, .facing = shooter->position.facing});
+    mate.flags |= unit_flag::squad;
+    mate.memberDelays = shooter->memberDelays;
+    mate.movement = 9;
+    spendLastPoint();
+    chargeTarget(game.get(), shooter, target);
+    CHECK(finish());
+    session->selected = session->unitIndex(&mate);
+    session->moveInFormation = true;
+    REQUIRE(issueOrder(game.get(), 13, 6));
+    CHECK(finish());
+    CHECK(mate.position.y == 6);
+    CHECK_FALSE(isWalking());
+}
+
+TEST_CASE_METHOD(SquadMove, "UndoOrder_Should_StopModels_If_LastStepIsStillRunning", "[battle][orders]")
+{
+    spendLastPoint();
+    REQUIRE(shooter->undo.valid);
+    undoOrder(game.get());
+    CHECK(shooter->position.y == 4);
+    CHECK_FALSE(isWalking());
+    CHECK_FALSE(shooter->route.finishing);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_PayOncePerStep_If_LastMoveWasInterrupted", "[battle][orders]")
+{
+    shooter->route.resume = true;
+    REQUIRE(issueOrder(game.get(), 10, 7));
+    CHECK(finish());
+    CHECK(shooter->movement == 2);
+    CHECK(shooter->position.y == 7);
 }
 
 namespace

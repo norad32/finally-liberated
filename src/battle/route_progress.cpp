@@ -32,6 +32,23 @@ void flightTick(Unit * unit, int elapsed)
     }
 }
 
+// Boarding and leaving a transport has its own motion.
+bool isSquadWalking(const Unit & unit)
+{
+    if (((unit.flags & unit_flag::squad) != 0U) && (unit.transfer_action == 0))
+    {
+        for (size_t i = 0; i < unit.members.size(); i++)
+        {
+            if (unit.isWalking(i))
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 bool tickIndependent(Session * session, Unit * unit, int elapsed)
 {
     Route * r = &unit->route;
@@ -65,6 +82,9 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
 
     if (!r->active)
     {
+        // A new order can replace the route while the models still take their last step.
+        unit->arrived |= isSquadWalking(*unit);
+
         if (unit->arrived)
         {
             walkTick(unit, session->viewOf(*unit), elapsed);
@@ -77,7 +97,7 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
 
             for (int j = 0; j < 4; j++)
             {
-                if (unit->isAlive(j) && unit->members.at(j).walking)
+                if (unit->isWalking(j))
                 {
                     r->finishing = true;
                 }
@@ -94,6 +114,7 @@ void finishDelayedStep(const Game * game, Unit * unit)
 {
     game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
     unit->route.active = false;
+    unit->route.charging = false;
     unit->position.facing = board::standing(board::heading(unit->position.facing));
 
     if ((unit->flags & unit_flag::retreating) == 0U)
@@ -337,7 +358,7 @@ bool resumeRoutes(Game * game)
 
         for (int j = 0; j < board::squadMembers; j++)
         {
-            if (unit->members.at(j).walking)
+            if (unit->isWalking(j))
             {
                 return true;
             }

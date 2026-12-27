@@ -1,7 +1,10 @@
 #include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 namespace
@@ -141,4 +144,34 @@ TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RejectSave_If_TransportIsMi
 {
     squad->transportId = UnitId{999};
     CHECK_FALSE(restorePassengers(session));
+}
+
+TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUnitMoves", "[battle][transport]")
+{
+    timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
+    squad->memberDelays = {1, 1, 1, 1, 1};
+    REQUIRE(board(*squad));
+    REQUIRE(disembark(session, vehicle));
+    const Member before = squad->members.front();
+    battle->phase.move();
+    advanceRoutes(game.get(), 10);
+    CHECK(squad->members.front().x == before.x);
+    CHECK(squad->members.front().y == before.y);
+    CHECK_FALSE(squad->arrived);
+}
+
+TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_LeaderArrives", "[battle][transport]")
+{
+    timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
+    squad->memberDelays = {1, 200, 1, 1, 1};
+    REQUIRE(board(*squad));
+    REQUIRE(disembark(session, vehicle));
+
+    for (int i = 0; (i < 1000) && (squad->transfer_action != 0); i++)
+    {
+        transferTick(game.get(), squad, 10);
+    }
+
+    CHECK(squad->transfer_action == 0);
+    CHECK(std::ranges::none_of(squad->members, &Member::walking));
 }

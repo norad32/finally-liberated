@@ -190,4 +190,10 @@ struct Unit
     int recall_frame{};
 
     [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
+    // A model that dies on the move keeps its walking mark.
+    [[nodiscard]] bool isWalking(size_t member) const
+    {
+        constexpr size_t leader = game_limits::squadMembers - 1;
+        return members.at(member).walking && ((member == leader) || isAlive(member));
+    }
 };

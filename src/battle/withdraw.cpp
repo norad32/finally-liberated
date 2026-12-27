@@ -170,7 +170,7 @@ void withdrawUnits(Game * game)
 
         for (int i = 0; i < board::squadMembers; i++)
         {
-            if (unit->members.at(i).walking)
+            if (unit->isWalking(i))
             {
                 return;
             }

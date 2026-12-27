@@ -19,6 +19,7 @@ TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_RequestShutdownOnce_If_Mo
 TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_DeferShutdown_If_MemberIsWalking", "[battle][feedback]")
 {
     auto & unit = game->session.units.front();
+    unit.memberDelays.front() = 1;
     unit.members.front().walking = true;
     motionSound(game.get(), &unit);
     samples.clear();

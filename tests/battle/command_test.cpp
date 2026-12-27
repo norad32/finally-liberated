@@ -74,6 +74,12 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_UnitCantTakeOrders", "[
     CHECK(hash() == before);
 }
 
+TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_UnitIsLost", "[battle][command]")
+{
+    shooter->detached = true;
+    CHECK(order(Move{.goal = {.x = 10, .y = 8}}) == rejected(Rejection::WrongUnit));
+}
+
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "[battle][command]")
 {
     session->review = 1;
@@ -96,6 +102,12 @@ TEST_CASE_METHOD(Orders, "Move_Should_StartMoving", "[battle][command]")
 TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_TileIsOffTheMap", "[battle][command]")
 {
     CHECK(order(Move{.goal = {.x = size, .y = 8}}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "Move_Should_KeepFormation_If_Refused", "[battle][command]")
+{
+    CHECK_FALSE(order(Move{.goal = {.x = size, .y = 8}, .inFormation = true}));
+    CHECK_FALSE(session->moveInFormation);
 }
 
 TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndBankOfCommand", "[battle][command]")

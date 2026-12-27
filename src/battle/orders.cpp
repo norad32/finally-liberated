@@ -333,6 +333,13 @@ void undoOrder(Game * game)
         unit->flags = unit->undo.flags;
         unit->undo.valid = false;
         routes::stop(game, unit);
+        unit->route.finishing = false;
+
+        for (Member & member : unit->members)
+        {
+            member.walking = false;
+        }
+
         scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
 
         game->events(battle_event::MoveUndone{.unitIndex = i, .from = old});
