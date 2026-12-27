@@ -30,15 +30,15 @@ void missile::launch(BattleGame & game, const Unit & unit, Projectile & shot)
     const auto end = shot.cell;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
     const int slot = (vortex || unit.isTitan()) ? 2 : 0;
-    const combat::Point offset = volley::mountOffset(unit, slot, angle);
-    const combat::Point origin = combat::tilePoint(session.map, from);
+    const Pixel offset = volley::mountOffset(unit, slot, angle);
+    const Pixel origin = combat::tilePoint(session.map, from);
     shot.height = binary::signExtend(unit.unitType->offsets.at(slot).at(2));
     shot.endHeight = vortex ? board::elevationStep : shot.height + combat_rules::missileRise;
     shot.x = origin.x + offset.x;
     shot.y = origin.y + offset.y;
     shot.delay = vortex ? vortexDelayMs : 1;
-    const combat::Point muzzle{.x = shot.x, .y = shot.y};
-    combat::Point aim = combat::tilePoint(session.map, end);
+    const Pixel muzzle{.x = shot.x, .y = shot.y};
+    Pixel aim = combat::tilePoint(session.map, end);
     aim.x += static_cast<int>(vortex && (from.x == end.x));
     const int span = combat::longestSide(muzzle, aim);
 

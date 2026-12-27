@@ -32,7 +32,7 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
     cell = combat::clampToMap(map, cell);
 }
 
-combat::Point aimAreaShot(BattleGame & game, const Unit & left, const Unit * target, int slot, Projectile & shot)
+Pixel aimAreaShot(BattleGame & game, const Unit & left, const Unit * target, int slot, Projectile & shot)
 {
     const MatchState & session = game.session;
     shot.area = volley::shotCount(left, slot) * shot.weapon->multiplier;

@@ -19,6 +19,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -98,7 +99,7 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
     }
 }
 
-int rollArmour(Dice dice, const Unit * attacker, const Unit * target, combat::Point & point)
+int rollArmour(Dice dice, const Unit * attacker, const Unit * target, Pixel & point)
 {
     const int heading = combat::relativeHeading(attacker, target);
     const int hit = 1 + (dice.roll("roll_armor:1") % 5);
@@ -116,7 +117,7 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit * target, combat::Po
     const int v = static_cast<int16_t>(word(&reader));
     const int z = static_cast<int16_t>(word(&reader));
     const int facing = board::heading(unitFrame(target));
-    combat::Point offset = combat::project(facing, {.x = u, .y = v});
+    Pixel offset = combat::project(facing, {.x = u, .y = v});
 
     if (binary::masked(facing, 3U) == 2)
     {
@@ -174,8 +175,7 @@ bool combat_effects::shieldHit(BattleGame * game, Unit * unit, const Weapon * we
     return true;
 }
 
-combat::ImpactResult
-combat::impact(BattleGame & game, const Unit * attacker, Unit * target, const Weapon * weapon, Point & point)
+combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit * target, const Weapon * weapon, Pixel aim)
 {
     if ((attacker != nullptr) && game.session.battle->fields && !target->isTitan())
     {
@@ -189,26 +189,32 @@ combat::impact(BattleGame & game, const Unit * attacker, Unit * target, const We
             start = board::adjacent(start, dir);
         }
 
-        Point field{.x = end.x, .y = end.y};
         const bool indirect = weapon->isIndirect();
-        const bool hit = indirect ? combat::coveredByField(map, end)
-                                  : traceField(map, start.x, start.y, end.x, end.y, &field.x, &field.y, true);
+        std::optional<Tile> field;
 
-        if (hit && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        if (!indirect)
         {
-            point = field;
-            return ImpactResult::Deflected;
+            field = traceField(*map, start, end, true);
+        }
+        else if (combat::coveredByField(map, end))
+        {
+            field = Tile{.column = end.x, .row = end.y};
+        }
+
+        if (field && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        {
+            return {.result = ImpactResult::Deflected, .point = aim, .deflection = field};
         }
     }
 
-    const int armour = rollArmour(Dice{game.rng}, attacker, target, point);
+    const int armour = rollArmour(Dice{game.rng}, attacker, target, aim);
 
     if (((target->flags & shieldMask) == unit_flag::shielded) && combat_effects::shieldHit(&game, target, weapon, false))
     {
-        return ImpactResult::Intercepted;
+        return {.result = ImpactResult::Intercepted, .point = aim};
     }
 
-    return armour > weapon->penetration ? ImpactResult::Stopped : ImpactResult::Penetrated;
+    return {.result = armour > weapon->penetration ? ImpactResult::Stopped : ImpactResult::Penetrated, .point = aim};
 }
 
 namespace

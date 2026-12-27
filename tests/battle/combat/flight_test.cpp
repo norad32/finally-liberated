@@ -10,11 +10,8 @@ namespace
 
 std::array<int, 3> position(const Projectile & shot, int frame)
 {
-    int x{};
-    int y{};
-    int height{};
-    projectilePosition(&shot, frame, &x, &y, &height);
-    return {x, y, height};
+    const FlightPoint at = projectilePosition(shot, frame);
+    return {at.point.x, at.point.y, at.height};
 }
 
 } // namespace

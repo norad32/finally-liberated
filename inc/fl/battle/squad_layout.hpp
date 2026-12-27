@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/geometry.hpp"
 #include "fl/runtime.hpp"
 
 struct MatchState;
@@ -10,4 +11,4 @@ struct UnitView;
 void scatterSquadMembers(MatchState & session, const Unit & unit, CosmeticRandom random);
 
 // Distance of a member from the middle of the tile, in pixels.
-void memberOffset(const Unit & unit, const UnitView & unitView, int k, int * x, int * y);
+[[nodiscard]] Pixel memberOffset(const Unit & unit, const UnitView & unitView, int member);

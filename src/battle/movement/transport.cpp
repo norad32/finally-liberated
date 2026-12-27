@@ -6,6 +6,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -119,11 +120,9 @@ void transfer(const MatchState * session, Unit * unit, const Unit * transport, i
         }
         else
         {
-            int dx{};
-            int dy{};
-            memberOffset(*unit, session->viewOf(*unit), board::leader, &dx, &dy);
-            x += dx;
-            y += dy;
+            const Pixel offset = memberOffset(*unit, session->viewOf(*unit), board::leader);
+            x += offset.x;
+            y += offset.y;
         }
     }
 
@@ -139,14 +138,12 @@ void transfer(const MatchState * session, Unit * unit, const Unit * transport, i
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        int dx{};
-        int dy{};
-        memberOffset(*unit, session->viewOf(*unit), i, &dx, &dy);
+        const Pixel offset = memberOffset(*unit, session->viewOf(*unit), i);
         unit->members.at(i) = Member{
-            .x = (boarding ? x : tx) + dx,
-            .y = (boarding ? y : ty) + dy,
-            .end_x = (boarding ? tx : x) + dx,
-            .end_y = (boarding ? ty : y) + dy,
+            .x = (boarding ? x : tx) + offset.x,
+            .y = (boarding ? y : ty) + offset.y,
+            .end_x = (boarding ? tx : x) + offset.x,
+            .end_y = (boarding ? ty : y) + offset.y,
             .action = unit->transfer_action,
             .delay = 1,
             .wait = distance / transferStep,

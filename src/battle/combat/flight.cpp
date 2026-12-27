@@ -31,49 +31,48 @@ int missileSheet(const BattleTiming & timing, int key)
 
 /* Advance the major coordinate in fixed steps. The intercept and projected coordinate each
    truncate separately. */
-void projectilePosition(const Projectile * projectile, int frame, int * x, int * y, int * z)
+FlightPoint projectilePosition(const Projectile & projectile, int frame)
 {
-    *x = projectile->x;
-    *y = projectile->y;
-    *z = projectile->height;
+    const FlightPoint start{.point = {.x = projectile.x, .y = projectile.y}, .height = projectile.height};
 
     if (frame == 0)
     {
-        return;
+        return start;
     }
 
-    const bool horizontal = abs(projectile->dx) >= abs(projectile->dy);
-    const int major = horizontal ? projectile->dx : projectile->dy;
-    const int minor = horizontal ? projectile->dy : projectile->dx;
+    const bool horizontal = abs(projectile.dx) >= abs(projectile.dy);
+    const int major = horizontal ? projectile.dx : projectile.dy;
+    const int minor = horizontal ? projectile.dy : projectile.dx;
 
     if (major == 0)
     {
-        return;
+        return start;
     }
 
-    const int start = horizontal ? projectile->x : projectile->y;
-    const int end = start + major;
+    const int first = horizontal ? projectile.x : projectile.y;
+    const int end = first + major;
     constexpr int dropStep = 15;
-    const int travel = projectile->pulsa ? Projectile::pulseStep : Projectile::flightStep;
-    const int defaultStep = projectile->dropping ? dropStep : travel;
-    const int step = projectile->travelStep != 0 ? projectile->travelStep : defaultStep;
-    const int axis = start + ((major < 0 ? -step : step) * frame);
-    const int other = (horizontal ? projectile->y : projectile->x) + minor + (minor * axis / major) - (minor * end / major);
-    *x = horizontal ? axis : other;
-    *y = horizontal ? other : axis;
-    int endZ = projectile->pulsa ? board::elevationStep : board::elevationStep / 2;
+    const int travel = projectile.pulsa ? Projectile::pulseStep : Projectile::flightStep;
+    const int defaultStep = projectile.dropping ? dropStep : travel;
+    const int step = projectile.travelStep != 0 ? projectile.travelStep : defaultStep;
+    const int axis = first + ((major < 0 ? -step : step) * frame);
+    const int other = (horizontal ? projectile.y : projectile.x) + minor + (minor * axis / major) - (minor * end / major);
+    int endZ = projectile.pulsa ? board::elevationStep : board::elevationStep / 2;
 
-    if (projectile->missile != Missile::None)
+    if (projectile.missile != Missile::None)
     {
-        endZ = projectile->endHeight;
+        endZ = projectile.endHeight;
     }
-    else if (projectile->dropping)
+    else if (projectile.dropping)
     {
-        endZ = projectile->pulsa ? 0 : 2 * projectile->height;
+        endZ = projectile.pulsa ? 0 : 2 * projectile.height;
     }
 
-    const int dz = endZ - projectile->height;
-    *z = endZ + (dz * axis / major) - (dz * end / major);
+    const int dz = endZ - projectile.height;
+    return {
+        .point = {.x = horizontal ? axis : other, .y = horizontal ? other : axis},
+        .height = endZ + (dz * axis / major) - (dz * end / major),
+    };
 }
 
 /* The victim follows a slower path. Each squad member shares the trajectory but has a
@@ -163,9 +162,14 @@ void flight::stepProjectile(const Battle & battle, const EventSink & events, Pro
 
         if (trail >= 0)
         {
-            battle_event::SmokeTrailed puff{.sheet = trail, .direction = projectile->angle};
-            projectilePosition(projectile, j, &puff.x, &puff.y, &puff.height);
-            events(puff);
+            const FlightPoint at = projectilePosition(*projectile, j);
+            events(battle_event::SmokeTrailed{
+                .sheet = trail,
+                .direction = projectile->angle,
+                .x = at.point.x,
+                .y = at.point.y,
+                .height = at.height,
+            });
         }
     }
 }

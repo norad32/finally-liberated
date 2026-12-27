@@ -1,5 +1,7 @@
 #include "fl/battle.hpp"
+#include "fl/battle/geometry.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <type_traits>
 
 namespace
 {
@@ -63,4 +65,11 @@ TEST_CASE_METHOD(Hillside, "GroundY_Should_IgnoreSlopeCorrection_If_TileIsFirstF
     map.sets.at(3).kind = 1;
     map.cells.at(31).flags = 0x07a3;
     CHECK(groundY(&map, even) == 80);
+}
+
+TEST_CASE("Tile_Should_NotPassForPixel", "[battle][geometry]")
+{
+    STATIC_CHECK_FALSE(std::is_convertible_v<Tile, Pixel>);
+    STATIC_CHECK_FALSE(std::is_convertible_v<Position, Pixel>);
+    STATIC_CHECK_FALSE(std::is_convertible_v<Pixel, Tile>);
 }

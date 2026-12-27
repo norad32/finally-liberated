@@ -194,8 +194,9 @@ void displace(MatchState * session, Dice dice, const Pulse * p, int index, int d
 
 void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
 {
-    int height{};
-    projectilePosition(&push.motion, push.motion.steps, &wreck.x, &wreck.y, &height);
+    const Pixel end = projectilePosition(push.motion, push.motion.steps).point;
+    wreck.x = end.x;
+    wreck.y = end.y;
     wreck.frame =
         board::withHeading(board::wreck, board::heading(wreck.frame + push.heading - board::heading(unit.position.facing)));
 }
@@ -206,8 +207,7 @@ void resolvePush(BattleGame & game, Unit * unit, const Push & push, int rolls, b
 
     while ((rolls--) != 0)
     {
-        combat::Point point;
-        const auto hit = crushed ? combat::ImpactResult::Penetrated : combat::impact(game, nullptr, unit, push.weapon, point);
+        const auto hit = crushed ? combat::ImpactResult::Penetrated : combat::impact(game, nullptr, unit, push.weapon).result;
 
         if (hit == combat::ImpactResult::Intercepted)
         {
@@ -287,8 +287,8 @@ bool weapon_effects::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectil
 
     const MatchState & session = game.session;
     Battle & battle = *session.battle;
-    const combat::Point from{.x = shot.x, .y = shot.y};
-    combat::Point to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
+    const Pixel from{.x = shot.x, .y = shot.y};
+    Pixel to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
     const int span = combat::longestSide(from, to);
 
     if (shot.clipped)

@@ -135,11 +135,10 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
 void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
 {
     int members = unit->isSquad() ? combat_rules::survivors(unit) : 1;
-    combat::Point point;
 
     while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
     {
-        const auto result = combat::impact(game, nullptr, unit, shot.weapon, point);
+        const auto result = combat::impact(game, nullptr, unit, shot.weapon).result;
 
         if (result == combat::ImpactResult::Intercepted)
         {
@@ -163,7 +162,7 @@ void flash(MatchState & session, Position center)
 
     if (std::cmp_less(battle.blast_count, battle.blasts.size()))
     {
-        const combat::Point point = combat::tilePoint(session.map, center);
+        const Pixel point = combat::tilePoint(session.map, center);
         battle.blasts.at(battle.blast_count++) = Blast{.x = point.x, .y = point.y};
     }
 }

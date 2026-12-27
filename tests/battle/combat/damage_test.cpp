@@ -1,4 +1,5 @@
 #include "battle/combat/damage.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -118,4 +119,18 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DoNothingElse_If_TableListsLuckyE
 {
     roll(4U);
     CHECK(((target->damage == 1) && (target->disabled_slots == 0U)));
+}
+
+// The original reads the tile's column and row as pixels.
+TEST_CASE("NextAim_Should_BeDeflectingTile_If_ShotWasDeflected", "[battle][damage]")
+{
+    const combat::Impact hit{.result = combat::ImpactResult::Stopped, .point = {.x = 100, .y = 200}};
+    CHECK(hit.nextAim().x == 100);
+    const combat::Impact deflected{
+        .result = combat::ImpactResult::Deflected,
+        .point = {.x = 100, .y = 200},
+        .deflection = Tile{.column = 3, .row = 4},
+    };
+    CHECK(deflected.nextAim().x == 3);
+    CHECK(deflected.nextAim().y == 4);
 }

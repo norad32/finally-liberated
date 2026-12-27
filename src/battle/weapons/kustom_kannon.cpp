@@ -28,8 +28,7 @@ void misfire(BattleGame & game, Unit & gun, const Weapon * weapon)
     }
 
     // The armour rolls count, but never save the gun.
-    combat::Point point = combat::tilePoint(game.session.map, gun.position);
-    static_cast<void>(combat::impact(game, &gun, &gun, weapon, point));
+    static_cast<void>(combat::impact(game, &gun, &gun, weapon));
     combat::casualty(game, &gun, "special_attack:1");
 }
 
@@ -64,17 +63,19 @@ void weapon_effects::fireKustom(BattleGame & game, Unit * left, Unit * target, c
     }
 
     const int facing = board::heading(left->position.facing);
-    const combat::Point offset = volley::mountOffset(*left, 0, facing);
-    const combat::Point origin = combat::tilePoint(session.map, left->position);
+    const Pixel offset = volley::mountOffset(*left, 0, facing);
+    const Pixel origin = combat::tilePoint(session.map, left->position);
     combat::ImpactResult result = combat::ImpactResult::None;
 
     for (int i = 0; i < count; i++)
     {
-        combat::Point aim = combat::tilePoint(session.map, target->position);
+        Pixel aim = combat::tilePoint(session.map, target->position);
 
         if (Dice{game.rng}.roll("special_attack:9") % board::percent <= hitChance(&session, left, target, 0))
         {
-            result = combat::impact(game, left, target, weapon, aim);
+            const combat::Impact impact = combat::impact(game, left, target, weapon, aim);
+            result = impact.result;
+            aim = impact.nextAim();
         }
 
         if (result == combat::ImpactResult::None)

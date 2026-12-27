@@ -127,11 +127,10 @@ void vortexLoss(BattleGame & game, Unit & unit)
 void vortexHits(BattleGame & game, Unit & titan, const Weapon * weapon)
 {
     const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
-    combat::Point point;
 
     for (int i = 0; i < rolls; i++)
     {
-        const auto result = combat::impact(game, &titan, &titan, weapon, point);
+        const auto result = combat::impact(game, &titan, &titan, weapon).result;
 
         if (result == combat::ImpactResult::Intercepted)
         {

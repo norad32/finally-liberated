@@ -102,8 +102,8 @@ Drop chooseDrop(const MatchState & session, Dice dice, const Unit & attacker, co
 
 void startDrop(const MatchState & session, Projectile & shot, Unit & unit, bool squad)
 {
-    const combat::Point from = combat::tilePoint(session.map, shot.cell);
-    const combat::Point to = combat::tilePoint(session.map, unit.position);
+    const Pixel from = combat::tilePoint(session.map, shot.cell);
+    const Pixel to = combat::tilePoint(session.map, unit.position);
     shot.x = from.x;
     shot.y = from.y;
     shot.dx = to.x - from.x;
@@ -160,10 +160,10 @@ void weapon_effects::fireLifta(BattleGame & game, const Unit * left, Unit * t, c
     }
 
     const int angle = tileDirection(start.x, start.y, target.x, target.y, 0);
-    const combat::Point offset = volley::mountOffset(*left, 0, board::heading(start.facing));
-    const combat::Point muzzle = combat::tilePoint(session.map, start);
-    const combat::Point from{.x = muzzle.x + offset.x, .y = muzzle.y + offset.y};
-    const combat::Point aim = combat::tilePoint(session.map, target);
+    const Pixel offset = volley::mountOffset(*left, 0, board::heading(start.facing));
+    const Pixel muzzle = combat::tilePoint(session.map, start);
+    const Pixel from{.x = muzzle.x + offset.x, .y = muzzle.y + offset.y};
+    const Pixel aim = combat::tilePoint(session.map, target);
 
     for (int i = 0; i < beams; i++)
     {
@@ -212,10 +212,11 @@ bool weapon_effects::dropVictim(BattleGame & game, Projectile * projectile, int 
     if (squad)
     {
         scatterSquadMembers(game.session, *unit, CosmeticRandom{game.rng});
-        // The lookup expects a tile, but gets pixels.
-        const combat::Point point = combat::tilePoint(session.map, unit->position);
+        // As in the original, the search takes the pixels for a column and a row.
+        const Pixel point = combat::tilePoint(session.map, unit->position);
+        const Tile mistaken{.column = point.x, .row = point.y};
 
-        if (Structure * structure = findDamageable(&session.map, point.x, point.y); structure != nullptr)
+        if (Structure * structure = findDamageable(&session.map, mistaken.column, mistaken.row); structure != nullptr)
         {
             combat::collapse(game, structure);
         }
@@ -231,8 +232,9 @@ bool weapon_effects::dropVictim(BattleGame & game, Projectile * projectile, int 
     {
         // The fall moves in fixed steps and ends just short of the tile's centre.
         Fallen & wreck = battle.fallen.at(before);
-        int height{};
-        projectilePosition(projectile, projectile->steps, &wreck.x, &wreck.y, &height);
+        const Pixel end = projectilePosition(*projectile, projectile->steps).point;
+        wreck.x = end.x;
+        wreck.y = end.y;
     }
 
     if (projectile->collision >= 0)

@@ -144,7 +144,7 @@ namespace
 
 /* Record the actual sprite position. A completed walk can stop a few pixels short of the
    projected formation. */
-combat::Point bodyPosition(const MatchState & session, const Unit & unit, int member)
+Pixel bodyPosition(const MatchState & session, const Unit & unit, int member)
 {
     const bool squad = unit.isSquad();
 
@@ -153,15 +153,14 @@ combat::Point bodyPosition(const MatchState & session, const Unit & unit, int me
         return {.x = unit.members.at(member).x, .y = unit.members.at(member).y};
     }
 
-    int dx = 0;
-    int dy = 0;
+    Pixel offset;
 
     if (squad)
     {
-        memberOffset(unit, session.viewOf(unit), member, &dx, &dy);
+        offset = memberOffset(unit, session.viewOf(unit), member);
     }
 
-    return {.x = (unit.position.x * board::tilePixels) + dx, .y = groundY(&session.map, unit.position) + dy};
+    return {.x = (unit.position.x * board::tilePixels) + offset.x, .y = groundY(&session.map, unit.position) + offset.y};
 }
 
 void showCasualty(BattleGame & game, Unit * target, int member)
@@ -176,7 +175,7 @@ void showCasualty(BattleGame & game, Unit * target, int member)
     item->in_squad = squad;
     item->key = target->unitType->key;
     item->cell = target->position;
-    const combat::Point point = bodyPosition(*session, *target, member);
+    const Pixel point = bodyPosition(*session, *target, member);
     item->x = point.x;
     item->y = point.y;
     battle->fallen_count++;

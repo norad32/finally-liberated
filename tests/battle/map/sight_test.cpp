@@ -53,18 +53,14 @@ TEST_CASE_METHOD(Ridge, "TraceField_Should_StopAtFirstFieldAlongRay", "[battle][
 {
     obstacle() = Cell{.feature = 8};
     map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    int x = 0;
-    int y = 0;
-    REQUIRE(traceField(&map, 2, 0, 8, 0, &x, &y, true));
-    CHECK(x == 4);
+    const auto field = traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
+    CHECK((field && (field->column == 4)));
 }
 
 TEST_CASE_METHOD(Ridge, "TraceField_Should_IgnoreFieldBehindRidge", "[battle][sight]")
 {
     map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    int x = 0;
-    int y = 0;
-    CHECK_FALSE(traceField(&map, 2, 0, 8, 0, &x, &y, true));
+    CHECK_FALSE(traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
 }
 
 TEST_CASE("SightHeight_Should_FollowAltitude", "[battle][sight]")

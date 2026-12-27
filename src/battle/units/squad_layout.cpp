@@ -1,5 +1,6 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
@@ -34,7 +35,7 @@ void scatterSquadMembers(MatchState & session, const Unit & unit, CosmeticRandom
     }
 }
 
-void memberOffset(const Unit & unit, const UnitView & unitView, int k, int * x, int * y)
+Pixel memberOffset(const Unit & unit, const UnitView & unitView, int member)
 {
     static constexpr std::array<std::array<int, 5>, 8> dx = {
         {
@@ -62,7 +63,9 @@ void memberOffset(const Unit & unit, const UnitView & unitView, int k, int * x, 
     };
     const int facing = unit.route.inPlace && unit.route.turning ? unit.route.heading : unit.position.facing;
     const int dir = board::heading((unit.transfer_action != 0) ? unit.transfer_action : facing);
-    const int j = (k + 1) % 5;
-    *x = dx.at(dir).at(j) + unitView.scatter.at(k).front();
-    *y = dy.at(dir).at(j) + unitView.scatter.at(k).at(1);
+    const int j = (member + 1) % 5;
+    return {
+        .x = dx.at(dir).at(j) + unitView.scatter.at(member).front(),
+        .y = dy.at(dir).at(j) + unitView.scatter.at(member).at(1),
+    };
 }

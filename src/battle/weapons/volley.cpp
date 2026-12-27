@@ -11,10 +11,10 @@
 #include "fl/data.hpp"
 #include "fl/io/reader.hpp"
 
-combat::Point volley::mountOffset(const Unit & unit, int slot, int direction)
+Pixel volley::mountOffset(const Unit & unit, int slot, int direction)
 {
     const auto & mount = unit.unitType->offsets.at(slot);
-    const combat::Point offset = combat::project(direction, {.x = mount.front(), .y = mount.at(1)});
+    const Pixel offset = combat::project(direction, {.x = mount.front(), .y = mount.at(1)});
     return {.x = offset.x, .y = offset.y - mount.at(2)};
 }
 
@@ -23,27 +23,25 @@ int volley::shotCount(const Unit & unit, int slot)
     return unit.isTitan() ? unit.quantity.at(slot) : unit.unitType->first.at(slot);
 }
 
-void volley::project(const MatchState & session, const Unit & left, int slot, Projectile & shot, combat::Point aim)
+void volley::project(const MatchState & session, const Unit & left, int slot, Projectile & shot, Pixel aim)
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
        has no slope bias. */
     const bool aircraft = left.isAircraft();
-    combat::Point anchor{
+    Pixel anchor{
         .x = left.position.x * board::tilePixels,
         .y = (aircraft ? groundY(&session.map, left.position) : screenY(&session.map, left.position)) - left.altitude,
     };
 
     if (left.isSquad())
     {
-        int dx{};
-        int dy{};
-        memberOffset(left, session.viewOf(left), board::leader, &dx, &dy);
-        anchor.x += dx;
-        anchor.y += dy;
+        const Pixel offset = memberOffset(left, session.viewOf(left), board::leader);
+        anchor.x += offset.x;
+        anchor.y += offset.y;
     }
 
-    const combat::Point offset = mountOffset(left, slot, board::heading(left.position.facing));
-    const combat::Point muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
+    const Pixel offset = mountOffset(left, slot, board::heading(left.position.facing));
+    const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
     const int angle = board::shotDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
     shot.x = muzzle.x;

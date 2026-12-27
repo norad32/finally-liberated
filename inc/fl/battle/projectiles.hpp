@@ -1,7 +1,15 @@
 #pragma once
 
+#include "fl/battle/geometry.hpp"
+
 struct BattleGame;
 struct Projectile;
 
-void projectilePosition(const Projectile * projectile, int frame, int * x, int * y, int * z);
+struct FlightPoint
+{
+    Pixel point;
+    int height{};
+};
+
+[[nodiscard]] FlightPoint projectilePosition(const Projectile & projectile, int frame);
 void advanceProjectiles(BattleGame * game, int elapsed);

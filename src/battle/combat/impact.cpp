@@ -25,7 +25,7 @@ constexpr int impactTries = 7;
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a
    separate scatter die. */
-const Unit * strikeBystander(BattleGame & game, Projectile & shot, combat::Point tile)
+const Unit * strikeBystander(BattleGame & game, Projectile & shot, Tile tile)
 {
     MatchState & session = game.session;
 
@@ -33,13 +33,13 @@ const Unit * strikeBystander(BattleGame & game, Projectile & shot, combat::Point
     {
         Unit * unit = &session.units.at(i);
 
-        if (occupancyAt(unit, tile.x, tile.y, false, session.owner) == 0U)
+        if (occupancyAt(unit, tile.column, tile.row, false, session.owner) == 0U)
         {
             continue;
         }
 
         shot.target = i;
-        shot.land(combat::impact(game, nullptr, unit, shot.weapon, tile));
+        shot.land(combat::impact(game, nullptr, unit, shot.weapon).result);
         shot.height = redirectHeight;
         return unit;
     }
@@ -68,11 +68,7 @@ Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction,
     }
     else if (range >= 0)
     {
-        combat::Point field;
-
-        for (int i = 0;
-             (i < impactTries) && traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &field.x, &field.y, true);
-             i++)
+        for (int i = 0; (i < impactTries) && traceField(map, leg.from, leg.to, true); i++)
         {
             leg.from = leg.to;
             leg.to = board::adjacent(leg.to, direction);
@@ -103,21 +99,21 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
         return true;
     }
 
-    combat::Point tile;
-
-    if (traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &tile.x, &tile.y, true))
+    if (const auto field = traceField(map, leg.from, leg.to, true))
     {
-        leg.to = Position{.x = tile.x, .y = tile.y, .facing = 0};
+        leg.to = Position{.x = field->column, .y = field->row};
         shot.redirected = (Dice{game.rng}.roll("deflect_projectile:4") % 3) != 0;
         return shot.redirected;
     }
 
-    if (!traceField(&map, leg.from.x, leg.from.y, leg.to.x, leg.to.y, &tile.x, &tile.y, false))
+    const auto occupied = traceField(map, leg.from, leg.to, false);
+
+    if (!occupied)
     {
         return false;
     }
 
-    const Unit * unit = strikeBystander(game, shot, tile);
+    const Unit * unit = strikeBystander(game, shot, *occupied);
 
     if (unit != nullptr)
     {
@@ -147,7 +143,7 @@ void combat::redirectShot(BattleGame & game, Projectile * projectile)
     const Position muzzle = session.units.at(shot.source).position;
     const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle, origin);
-    const Point from = combat::tilePoint(session.map, origin);
+    const Pixel from = combat::tilePoint(session.map, origin);
     shot.x = from.x;
     shot.y = from.y;
     shot.height = shot.frame = 0;
@@ -162,7 +158,7 @@ void combat::redirectShot(BattleGame & game, Projectile * projectile)
         shot.target = combat::fieldSource(&session, leg.to, session.units.at(shot.source).target);
     }
 
-    Point to = combat::tilePoint(session.map, leg.to);
+    Pixel to = combat::tilePoint(session.map, leg.to);
     const int span = combat::longestSide(from, to);
 
     if (miss)

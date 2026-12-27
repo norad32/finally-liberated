@@ -4,6 +4,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit_view.hpp"
@@ -95,13 +96,11 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     {
         /* The follow marker is attached relative to the leader's
            rounded pixel anchor, not relative to the cell. */
-        int dx{};
-        int dy{};
-        memberOffset(unit, unitView, 4, &dx, &dy);
+        const Pixel offset = memberOffset(unit, unitView, 4);
         const Member & leader = unit.members.at(4);
         const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;
-        session.battleView->marker_dx += dx - (leader.x - (event.from.x * board::tilePixels));
-        session.battleView->marker_dy += dy - (leader.y - (event.from.y * board::tilePixels) - stagger);
+        session.battleView->marker_dx += offset.x - (leader.x - (event.from.x * board::tilePixels));
+        session.battleView->marker_dy += offset.y - (leader.y - (event.from.y * board::tilePixels) - stagger);
     }
 
     unitView.pose_pending = true;

@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/core/input.hpp"
 #include "fl/data.hpp"
@@ -50,11 +51,9 @@ bool inView(const Session * session, const Unit * unit)
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {
-        int dx{};
-        int dy{};
-        memberOffset(*unit, session->viewOf(*unit), 4, &dx, &dy);
-        x += dx;
-        y += dy;
+        const Pixel offset = memberOffset(*unit, session->viewOf(*unit), 4);
+        x += offset.x;
+        y += offset.y;
     }
 
     return (static_cast<unsigned>(x - (board::tilePixels * session->left)) <

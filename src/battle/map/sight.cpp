@@ -1,5 +1,6 @@
 #include "battle/map/sight.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <span>
 
 namespace
@@ -161,23 +163,23 @@ bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to)
     return hasLineOfSight(&map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
 }
 
-bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int * hitY, bool field)
+std::optional<Tile> traceField(const Map & map, Position start, Position end, bool field)
 {
-    const Cell * from = mapCell(map, x, y);
-    const Cell * cell = mapCell(map, tx, ty);
+    const Cell * from = mapCell(&map, start.x, start.y);
+    const Cell * cell = mapCell(&map, end.x, end.y);
 
     if ((from == nullptr) || (cell == nullptr))
     {
-        return false;
+        return std::nullopt;
     }
 
-    Ray r = startRay(x, y, tx, ty);
+    Ray r = startRay(start.x, start.y, end.x, end.y);
 
     if (from == cell)
     {
         if (binary::masked(from->feature, fieldBit) == 0)
         {
-            return false;
+            return std::nullopt;
         }
     }
     else
@@ -187,12 +189,12 @@ bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int *
         for (int step = 1;; step++)
         {
             advance(&r);
-            const Cell * c = mapCell(map, r.x, r.y);
+            const Cell * c = mapCell(&map, r.x, r.y);
             const int height = heightAt(groundHeight(from), groundHeight(cell), step, span);
 
             if ((c == nullptr) || (groundHeight(c) + (c->feature >> 4U) > height))
             {
-                return false;
+                return std::nullopt;
             }
 
             if ((field ? binary::masked(c->feature, fieldBit) : binary::masked(c->secondary, secondaryMask)) != 0)
@@ -202,14 +204,12 @@ bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int *
 
             if (c == cell)
             {
-                return false;
+                return std::nullopt;
             }
         }
     }
 
-    *hitX = r.x;
-    *hitY = r.y;
-    return true;
+    return Tile{.column = r.x, .row = r.y};
 }
 
 namespace

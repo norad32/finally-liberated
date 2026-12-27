@@ -19,6 +19,7 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 
 namespace
 {
@@ -39,22 +40,20 @@ void accumulateHits(Projectile & shot, combat::ImpactResult result)
 }
 
 // Returns where the shot ends.
-combat::Point resolveDirectShots(BattleGame & game, const Unit & left, Unit & target, int slot, Projectile & shot)
+Pixel resolveDirectShots(BattleGame & game, const Unit & left, Unit & target, int slot, Projectile & shot)
 {
     const MatchState & session = game.session;
     const Weapon * weapon = shot.weapon;
     /* The initial aim follows the leader sprite. Only a penetrating
        hit replaces that point with the center of the target tile. */
-    combat::Point aim = combat::tilePoint(session.map, shot.cell);
+    Pixel aim = combat::tilePoint(session.map, shot.cell);
     aim.y -= target.altitude;
 
     if (target.isSquad())
     {
-        int dx{};
-        int dy{};
-        memberOffset(target, session.viewOf(target), board::leader, &dx, &dy);
-        aim.x += dx;
-        aim.y += dy;
+        const Pixel offset = memberOffset(target, session.viewOf(target), board::leader);
+        aim.x += offset.x;
+        aim.y += offset.y;
     }
 
     const bool multi = target.unitType->isSquad();
@@ -71,19 +70,23 @@ combat::Point resolveDirectShots(BattleGame & game, const Unit & left, Unit & ta
     }
 
     const int chance = hitChance(&session, &left, &target, slot);
+    std::optional<Tile> deflection;
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
         if (Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
         {
-            accumulateHits(shot, combat::impact(game, &left, &target, weapon, aim));
+            const combat::Impact impact = combat::impact(game, &left, &target, weapon, aim);
+            accumulateHits(shot, impact.result);
+            aim = impact.nextAim();
+            deflection = impact.deflection;
         }
     }
 
-    if (shot.result == combat::ImpactResult::Deflected)
+    if (deflection && (shot.result == combat::ImpactResult::Deflected))
     {
         shot.redirected = true;
-        shot.cell = Position{.x = aim.x, .y = aim.y, .facing = 0};
+        shot.cell = Position{.x = deflection->column, .y = deflection->row};
         return combat::tilePoint(session.map, shot.cell);
     }
 

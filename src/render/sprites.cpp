@@ -1,6 +1,7 @@
 #include "fl/render/sprites.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit_view.hpp"
@@ -707,19 +708,11 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
     const int y = offsetY + previewBaseline(image.poses.front().front(), bounds.h);
     const int children = squadSize(unitType) - 1;
     const Unit unit = {.position = {.facing = 3}};
-    int ax{};
-    int ay{};
-    memberOffset(unit, {}, 3, &ax, &ay);
+    const Pixel leader = memberOffset(unit, {}, 3);
 
     for (int i = -1; i < children; i++)
     {
-        int dx = ax;
-        int dy = ay;
-
-        if (i >= 0)
-        {
-            memberOffset(unit, {}, (i + 4) % board::squadMembers, &dx, &dy);
-        }
+        const auto [dx, dy] = i < 0 ? leader : memberOffset(unit, {}, (i + 4) % board::squadMembers);
 
         const Pose * pose =
             previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->type != 0))), now - image.started);
@@ -727,8 +720,11 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
         for (int j = 0; j < pose->count; j++)
         {
             const Sprite * layer = &pose->layers.at(j);
-            previewLayer(
-                plane, bounds, layer, anchorX + dx - ax + ((j != 0) ? layer->dx : 0), y + dy - ay + ((j != 0) ? layer->dy : 0));
+            previewLayer(plane,
+                         bounds,
+                         layer,
+                         anchorX + dx - leader.x + ((j != 0) ? layer->dx : 0),
+                         y + dy - leader.y + ((j != 0) ? layer->dy : 0));
         }
     }
 
@@ -782,7 +778,10 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
                     continue;
                 }
 
-                projectilePosition(&p->drift, p->drift.frame, &x, &y, &depth);
+                const FlightPoint at = projectilePosition(p->drift, p->drift.frame);
+                x = at.point.x;
+                y = at.point.y;
+                depth = at.height;
             }
 
             const auto & sprite = view.vortexArt.at(p->action).at(p->frame).layers.front();
@@ -819,15 +818,18 @@ void drawShots(Game * game)
             continue;
         }
 
-        int x{};
-        int y{};
-        int z{};
-        projectilePosition(projectile, projectile->frame, &x, &y, &z);
+        const FlightPoint at = projectilePosition(*projectile, projectile->frame);
         const int frame =
             (projectile->frame - 1) % session->battle->timing.missiles.at(projectile->sheet).flight.at(projectile->angle).count;
         Sprite missile = view.missiles.at(projectile->sheet).at(projectile->angle).at(frame).layers.front();
-        missile.depth += z;
-        paint(game, missile, x - (board::tilePixels * session->left), y - (board::tilePixels * session->top), -1, 0, 0);
+        missile.depth += at.height;
+        paint(game,
+              missile,
+              at.point.x - (board::tilePixels * session->left),
+              at.point.y - (board::tilePixels * session->top),
+              -1,
+              0,
+              0);
     }
 
     for (const Smoke & puff : view.effects.smoke)
@@ -1627,9 +1629,10 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
     {
         const int frame = lift->drop_frame.at(k);
         pose = n > 1 ? &art->walk.at(lift->angle).at(frame) : &art->drive.front().at(lift->angle).at(frame);
-        projectilePosition(lift, lift->drop_steps.at(k), &px, &py, &height);
-        px += ox - (board::tilePixels * session->left);
-        py += oy - (board::tilePixels * session->top);
+        const FlightPoint at = projectilePosition(*lift, lift->drop_steps.at(k));
+        px = at.point.x + ox - (board::tilePixels * session->left);
+        py = at.point.y + oy - (board::tilePixels * session->top);
+        height = at.height;
     }
 
     if ((lift != nullptr) && (lift->beam_delay != 0) && (k == 4))
@@ -1702,19 +1705,13 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
             continue;
         }
 
-        int ox = 0;
-        int oy = 0;
+        auto [ox, oy] = n > 1 ? memberOffset(*unit, unitView, k) : Pixel{};
 
-        if (n > 1)
+        // A shot moves the squad at once, but it shows only with the first firing frame.
+        if ((n > 1) && unit->recoil_pending)
         {
-            memberOffset(*unit, unitView, k, &ox, &oy);
-
-            // A shot moves the squad at once, but it shows only with the first firing frame.
-            if (unit->recoil_pending)
-            {
-                ox += unitView.displayed_scatter.at(k).front() - unitView.scatter.at(k).front();
-                oy += unitView.displayed_scatter.at(k).at(1) - unitView.scatter.at(k).at(1);
-            }
+            ox += unitView.displayed_scatter.at(k).front() - unitView.scatter.at(k).front();
+            oy += unitView.displayed_scatter.at(k).at(1) - unitView.scatter.at(k).at(1);
         }
 
         MemberView view{

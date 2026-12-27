@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/turn.hpp"
@@ -880,16 +881,15 @@ void flashTarget(Session * session, const Unit * unit)
     BattleView & view = *session->battleView;
     const Unit * foe = &session->units.at(unit->target);
     const Position target = foe->position;
-    int ox = 0;
-    int oy = 0;
+    Pixel offset;
 
     if ((foe->flags & unit_flag::squad) != 0U)
     {
-        memberOffset(*foe, session->viewOf(*foe), 4, &ox, &oy);
+        offset = memberOffset(*foe, session->viewOf(*foe), 4);
     }
 
-    view.target_x = (target.x * board::tilePixels) + ox;
-    view.target_y = groundY(&session->map, target) + oy;
+    view.target_x = (target.x * board::tilePixels) + offset.x;
+    view.target_y = groundY(&session->map, target) + offset.y;
     view.target_frame = view.target_delay = 0;
     view.target_cycles = 3;
 }

@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
@@ -979,11 +980,9 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
         }
         else
         {
-            int offsetX{};
-            int offsetY{};
-            memberOffset(unit, session.viewOf(unit), 4, &offsetX, &offsetY);
-            x += offsetX;
-            y += offsetY;
+            const Pixel offset = memberOffset(unit, session.viewOf(unit), 4);
+            x += offset.x;
+            y += offset.y;
         }
     }
 

@@ -1,6 +1,7 @@
 #include "battle/movement/motion.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/formation.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
@@ -117,10 +118,8 @@ void captureSquadPositions(const MatchState & session, Unit & unit)
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        int offsetX{};
-        int offsetY{};
-        memberOffset(unit, session.viewOf(unit), i, &offsetX, &offsetY);
-        unit.members.at(i) = Member{.x = x + offsetX, .y = y + offsetY};
+        const Pixel offset = memberOffset(unit, session.viewOf(unit), i);
+        unit.members.at(i) = Member{.x = x + offset.x, .y = y + offset.y};
     }
 }
 
@@ -203,16 +202,15 @@ void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool se
         }
 
         Member * member = &unit->members.at(i);
-        int dx = 0;
-        int dy = 0;
+        Pixel offset;
 
         if (!centered)
         {
-            memberOffset(*unit, session->viewOf(*unit), i, &dx, &dy);
+            offset = memberOffset(*unit, session->viewOf(*unit), i);
         }
 
-        member->goal_x = x + dx;
-        member->goal_y = y + dy;
+        member->goal_x = x + offset.x;
+        member->goal_y = y + offset.y;
 
         if ((i == board::leader) || !member->walking)
         {

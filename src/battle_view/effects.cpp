@@ -100,7 +100,7 @@ void raiseDust(const Session & session, const Structure & structure)
                 return;
             }
 
-            const combat::Point point = combat::tilePoint(session.map, {.x = x, .y = y, .facing = 0});
+            const Pixel point = combat::tilePoint(session.map, {.x = x, .y = y, .facing = 0});
             dust.push_back(Cloud{
                 .x = point.x,
                 .y = point.y - rise,

@@ -60,11 +60,12 @@ bool weapon_effects::landBarrage(BattleGame & game, Projectile & shot)
     }
 
     end = combat::clampToMap(map, end);
-    int height = 0;
-    projectilePosition(&shot, shot.frame, &shot.x, &shot.y, &height);
+    const Pixel start = projectilePosition(shot, shot.frame).point;
+    shot.x = start.x;
+    shot.y = start.y;
     shot.height = shot.endHeight = combat_rules::missileRise;
     shot.angle = direction;
-    const combat::Point to = combat::tilePoint(map, end);
+    const Pixel to = combat::tilePoint(map, end);
     shot.dx = to.x - shot.x;
     shot.dy = to.y - shot.y;
     shot.cell = end;

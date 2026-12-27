@@ -43,19 +43,19 @@ Position combat::clampToMap(const Map & map, Position position)
     return position;
 }
 
-combat::Point combat::tilePoint(const Map & map, Position position)
+Pixel combat::tilePoint(const Map & map, Position position)
 {
     return {.x = position.x * board::tilePixels, .y = screenY(&map, position)};
 }
 
-int combat::longestSide(Point from, Point to)
+int combat::longestSide(Pixel from, Pixel to)
 {
     return std::max(abs(to.x - from.x), abs(to.y - from.y));
 }
 
 /* Mount and armour offsets share the same projection, including the
    separate truncations on diagonal bearings. */
-combat::Point combat::project(int direction, Point offset)
+Pixel combat::project(int direction, Pixel offset)
 {
     constexpr int southWest = board::west - 1;
     const auto [x, y] = offset;
@@ -90,7 +90,7 @@ combat::Point combat::project(int direction, Point offset)
 
 /* A missed round continues beyond the target. Truncate the intercept before testing the
    edges in left/top/right/bottom order. */
-combat::Point combat::extendRay(const Map & map, Point from, Point to)
+Pixel combat::extendRay(const Map & map, Pixel from, Pixel to)
 {
     const int dx = to.x - from.x;
     const int dy = to.y - from.y;
