@@ -89,14 +89,12 @@ add_game_tests(game_tests fl_game
     battle/damage_test.cpp
     battle/deploy_test.cpp
     battle/firing_test.cpp
-    battle/impact_test.cpp
     battle/loop_test.cpp
     battle/morale_test.cpp
     battle/occupancy_test.cpp
     battle/orders_test.cpp
     battle/phase_test.cpp
     battle/projectiles_test.cpp
-    battle/pulse_test.cpp
     battle/replay_test.cpp
     battle/route_search_test.cpp
     battle/motion_test.cpp
@@ -106,6 +104,14 @@ add_game_tests(game_tests fl_game
     battle/transport_test.cpp
     battle/travel_cost_test.cpp
     battle/turn_test.cpp
+    battle/weapons/area_shot_test.cpp
+    battle/weapons/barrage_missile_test.cpp
+    battle/weapons/launch_test.cpp
+    battle/weapons/lifta_droppa_test.cpp
+    battle/weapons/pulse_field_test.cpp
+    battle/weapons/shot_test.cpp
+    battle/weapons/vortex_missile_test.cpp
+    battle/weapons/warp_missile_test.cpp
     battle/withdraw_test.cpp
     battle_view/effects_test.cpp
     campaign/strategic_map_test.cpp

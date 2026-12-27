@@ -1,0 +1,150 @@
+#include "battle/casualties.hpp"
+#include "battle/combat_rules.hpp"
+#include "battle/damage.hpp"
+#include "battle/geometry.hpp"
+#include "battle/targeting.hpp"
+#include "battle/weapons/effects.hpp"
+#include "battle/weapons/volley.hpp"
+#include "fl/battle.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/data.hpp"
+#include "fl/game.hpp"
+#include "fl/runtime.hpp"
+#include <algorithm>
+#include <cstdint>
+
+namespace
+{
+
+constexpr int penetrationFactor = 15;
+constexpr int penetrationScale = 10;
+
+void accumulateHits(Projectile & shot, combat::ImpactResult result)
+{
+    if (shot.hits == 0)
+    {
+        shot.land(result);
+    }
+    else if (result == combat::ImpactResult::Penetrated)
+    {
+        shot.hits++;
+    }
+}
+
+// Returns where the shot ends.
+combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, int slot, Projectile & shot)
+{
+    const Session & session = game.session;
+    const Weapon * weapon = shot.weapon;
+    /* The initial aim follows the leader sprite. Only a penetrating
+       hit replaces that point with the center of the target tile. */
+    combat::Point aim = combat::tilePoint(session.map, shot.cell);
+    aim.y -= target.altitude;
+
+    if ((target.flags & unit_flag::squad) != 0U)
+    {
+        int dx{};
+        int dy{};
+        memberOffset(target, session.viewOf(target), 4, &dx, &dy);
+        aim.x += dx;
+        aim.y += dy;
+    }
+
+    const int kind = unit_type_flag::kind(target.unitType->flags);
+    const bool multi = (kind == 1) || (kind == 3) || (kind == 8);
+    int shots = volley::shotCount(left, slot);
+
+    if (multi)
+    {
+        shots *= weapon->multiplier;
+
+        if ((left.flags & unit_flag::squad) != 0U)
+        {
+            shots = std::min(shots, combat_rules::survivors(&left));
+        }
+    }
+
+    const int chance = hitChance(&session, &left, &target, slot);
+
+    while ((shots-- > 0) && (multi || (shot.hits == 0)))
+    {
+        if (Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
+        {
+            accumulateHits(shot, combat::impact(game, &left, &target, weapon, aim));
+        }
+    }
+
+    if (shot.result == combat::ImpactResult::Deflected)
+    {
+        shot.redirected = true;
+        shot.cell = Position{.x = aim.x, .y = aim.y, .facing = 0};
+        return combat::tilePoint(session.map, shot.cell);
+    }
+
+    return shot.hits > 0 ? combat::tilePoint(session.map, target.position) : aim;
+}
+
+void resolveImpact(Game & game, const Projectile & shot, Unit * target)
+{
+    Session & session = game.session;
+
+    if (shot.result == combat::ImpactResult::Intercepted)
+    {
+        game.events(battle_event::ShieldHit{.unitIndex = session.unitIndex(target)});
+        combat_effects::shieldHit(&game, target, shot.weapon, true);
+    }
+    else if (shot.result == combat::ImpactResult::Stopped)
+    {
+        game.events(battle_event::ArmourHit{.unitIndex = session.unitIndex(target)});
+
+        if (penetrationFactor * shot.weapon->penetration / penetrationScale >
+            combat::averageArmour(&session.units.at(shot.source), target))
+        {
+            int16_t & loss = session.armies.at(target->side).losses.at(target->detachment);
+            loss = chargeLoss(loss, target, 3);
+        }
+    }
+    else if (combat::absorbDamage(game, target, 1))
+    {
+        game.events(battle_event::ArmourHit{.unitIndex = session.unitIndex(target)});
+    }
+    else
+    {
+        combat::impactLoss(game, target, "resolve_projectile:1");
+        const int members = ((target->flags & unit_flag::squad) != 0U) ? shot.hits : 1;
+
+        for (int i = 1; i < members; i++)
+        {
+            combat::casualty(game, target, "resolve_projectile:2");
+        }
+    }
+}
+
+} // namespace
+
+void weapon_effects::fireShot(Game & game, const Unit & unit, Unit & target, int slot, Projectile & shot)
+{
+    volley::project(game.session, unit, slot, shot, resolveDirectShots(game, unit, target, slot, shot));
+}
+
+void weapon_effects::landShot(Game & game, const Projectile & shot)
+{
+    if (shot.result == combat::ImpactResult::None)
+    {
+        return;
+    }
+
+    auto & session = game.session;
+    auto & target = session.units.at(shot.target);
+    auto & battle = *session.battle;
+
+    if (!battle.phase.is(Phase::UnitDone))
+    {
+        battle.phase.pause(combat_rules::pauseMs);
+    }
+
+    if ((target.flags & unit_flag::destroyed) == 0U)
+    {
+        resolveImpact(game, shot, &target);
+    }
+}

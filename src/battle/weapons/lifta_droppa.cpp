@@ -1,10 +1,11 @@
-#include "battle/special_attacks.hpp"
+#include "battle/area_damage.hpp"
 #include "battle/casualties.hpp"
 #include "battle/combat_rules.hpp"
 #include "battle/damage.hpp"
 #include "battle/flight.hpp"
 #include "battle/geometry.hpp"
 #include "battle/targeting.hpp"
+#include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/data.hpp"
@@ -12,107 +13,16 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 
 namespace
 {
 
-constexpr int hitSpacingMs = 200;
 constexpr int bottomMargin = 9;
 constexpr int firstDelayMs = 100;
 constexpr int beamSpacingMs = 320;
-
-} // namespace
-
-namespace
-{
-
-void misfire(Game & game, Unit & gun, const Weapon * weapon)
-{
-    if ((gun.flags & unit_flag::titan) != 0U)
-    {
-        return;
-    }
-
-    // The armour rolls count, but never save the gun.
-    combat::Point point = combat::tilePoint(game.session.map, gun.position);
-    static_cast<void>(combat::impact(game, &gun, &gun, weapon, point));
-    combat::casualty(game, &gun, "special_attack:1");
-}
-
-void kickBack(Session & session, Unit & gun, int facing)
-{
-    const int back = board::opposite(facing);
-    const Position dest = board::adjacent(gun.position, back);
-
-    if ((mapCell(&session.map, dest.x, dest.y) != nullptr) && canLand(&session, &gun, dest.x, dest.y, back))
-    {
-        refreshStructures(&session, gun.position, dest);
-        gun.position = gun.route.goal = dest;
-        gun.reserved = gun.stripped = false;
-    }
-}
-
-} // namespace
-
-/* Kustom guns roll once for the volley. Each round aims at the marker again, but only a
-   successful accuracy roll replaces the previous impact result. Each penetration gets its
-   own callback. */
-void combat::kustomVolley(Game & game, Unit * left, Unit * target, const Weapon * weapon)
-{
-    Session & session = game.session;
-    Battle & battle = *session.battle;
-    const int count = 1 + (Dice{game.rng}.roll("special_attack:1") % 10);
-
-    if (count == 1)
-    {
-        misfire(game, *left, weapon);
-        return;
-    }
-
-    const int facing = board::heading(left->position.facing);
-    const auto & mount = left->unitType->offsets.front();
-    const Point offset = combat::project(facing, {.x = mount.at(0), .y = mount.at(1)});
-    const Point origin = combat::tilePoint(session.map, left->position);
-    ImpactResult result = ImpactResult::None;
-
-    for (int i = 0; i < count; i++)
-    {
-        Point aim = combat::tilePoint(session.map, target->position);
-
-        if (Dice{game.rng}.roll("special_attack:9") % board::percent <= hitChance(&session, left, target, 0))
-        {
-            result = combat::impact(game, left, target, weapon, aim);
-        }
-
-        if (result == ImpactResult::None)
-        {
-            aim = combat::extendRay(session.map, origin, aim);
-        }
-
-        Projectile & shot = battle.shots.at(battle.shot_count++);
-        shot = Projectile{
-            .weapon = weapon,
-            .source = session.unitIndex(left),
-            .target = session.unitIndex(target),
-            .cell = target->position,
-            .x = origin.x + offset.x,
-            .y = origin.y + offset.y - mount.at(2),
-            .delay = (result != ImpactResult::None) ? hitSpacingMs * i : 1,
-            .height = mount.at(2),
-        };
-        shot.land(result);
-        flight::fly(*session.battle, &shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
-    }
-
-    // The shots start above the old cell even after a freestanding gun kicks back.
-    if ((left->flags & unit_flag::titan) == 0U)
-    {
-        kickBack(session, *left, facing);
-    }
-}
-
-namespace
-{
+constexpr int impactHeight = 8;
+constexpr int pushStep = 15;
 
 /* The two rings are centered on the lifted unit but indexed by the shooter's parity. The
    last lookup survives an empty search. */
@@ -182,11 +92,38 @@ Drop chooseDrop(const Session & session, Dice dice, const Unit & attacker, const
     return {.cell = scatterLanding(session, dice, victim)};
 }
 
+void startDrop(const Session & session, Projectile & shot, Unit & unit, bool squad)
+{
+    const combat::Point from = combat::tilePoint(session.map, shot.cell);
+    const combat::Point to = combat::tilePoint(session.map, unit.position);
+    shot.x = from.x;
+    shot.y = from.y;
+    shot.dx = to.x - from.x;
+    shot.dy = to.y - from.y;
+
+    if ((shot.dx == 0) && (shot.dy == 0))
+    {
+        shot.dx = shot.dy = 1;
+    }
+
+    shot.height = squad ? 0 : impactHeight;
+    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / pushStep;
+    shot.dropping = true;
+
+    if (!squad)
+    {
+        unit.position.facing = board::standing(shot.landing_facing);
+    }
+
+    shot.angle = squad ? board::heading(unitFrame(&unit)) : shot.landing_facing;
+    shot.drop_delay.fill(1);
+}
+
 } // namespace
 
 /* Choose the destination at launch. Only the last beam transfers the drop to the victim; a
    missed beam just crosses the original cell. */
-void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon * weapon, int previous)
+void weapon_effects::fireLifta(Game & game, const Unit * left, Unit * t, const Weapon * weapon, int previous)
 {
     Session & session = game.session;
     Battle & battle = *session.battle;
@@ -215,10 +152,10 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
 
     const int angle = tileDirection(start.x, start.y, target.x, target.y, 0);
     const auto & mount = left->unitType->offsets.front();
-    const Point offset = combat::project(board::heading(start.facing), {.x = mount.at(0), .y = mount.at(1)});
-    const Point muzzle = combat::tilePoint(session.map, start);
-    const Point from{.x = muzzle.x + offset.x, .y = muzzle.y + offset.y - mount.at(2)};
-    const Point aim = combat::tilePoint(session.map, target);
+    const combat::Point offset = combat::project(board::heading(start.facing), {.x = mount.at(0), .y = mount.at(1)});
+    const combat::Point muzzle = combat::tilePoint(session.map, start);
+    const combat::Point from{.x = muzzle.x + offset.x, .y = muzzle.y + offset.y - mount.at(2)};
+    const combat::Point aim = combat::tilePoint(session.map, target);
 
     for (int i = 0; i < beams; i++)
     {
@@ -240,4 +177,63 @@ void combat::liftAttack(Game & game, const Unit * left, Unit * t, const Weapon *
         };
         flight::fly(*session.battle, &shot, angle, aim.x, aim.y, combat::longestSide(from, aim));
     }
+}
+
+bool weapon_effects::dropVictim(Game & game, Projectile * projectile, int elapsed)
+{
+    Session & session = game.session;
+    Unit * unit = &session.units.at(projectile->target);
+
+    if ((unit->flags & unit_flag::destroyed) != 0U)
+    {
+        return false;
+    }
+
+    const bool squad = (unit->flags & unit_flag::squad) != 0U;
+
+    if (!projectile->dropping)
+    {
+        startDrop(session, *projectile, *unit, squad);
+    }
+
+    if (advanceDrop(unit, projectile, elapsed))
+    {
+        return true;
+    }
+
+    if (squad)
+    {
+        scatterSquadMembers(game.session, *unit, CosmeticRandom{game.rng});
+        // The lookup expects a tile, but gets pixels.
+        const combat::Point point = combat::tilePoint(session.map, unit->position);
+
+        if (Structure * structure = findDamageable(&session.map, point.x, point.y); structure != nullptr)
+        {
+            combat::collapse(game, structure);
+        }
+
+        combat::thinSquad(game, unit);
+    }
+
+    Battle & battle = *session.battle;
+    const int before = battle.fallen_count;
+    combat::impactLoss(game, unit, "lifta_land:1");
+
+    if (!squad && ((unit->flags & unit_flag::aircraft) == 0U) && (battle.fallen_count > before))
+    {
+        // The fall moves in fixed steps and ends just short of the tile's centre.
+        Fallen & wreck = battle.fallen.at(before);
+        int height{};
+        projectilePosition(projectile, projectile->steps, &wreck.x, &wreck.y, &height);
+    }
+
+    if (projectile->collision >= 0)
+    {
+        Unit * crushed = &session.units.at(projectile->collision);
+        combat::impactLoss(game, crushed, "lifta_land:2");
+
+        combat::removeAllMembers(game, crushed, true);
+    }
+
+    return false;
 }

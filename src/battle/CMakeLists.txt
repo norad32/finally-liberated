@@ -37,18 +37,27 @@ if(FL_BUILD_GAME)
         orders.cpp
         preset_battle.cpp
         projectiles.cpp
-        pulse.cpp
         route_progress.cpp
         route_search.cpp
         session.cpp
-        special_attacks.cpp
         step.cpp
         structures.cpp
         targeting.cpp
         transport.cpp
         travel_cost.cpp
         turn.cpp
-        volley.cpp
+        weapons/area_shot.cpp
+        weapons/barrage_missile.cpp
+        weapons/kustom_kannon.cpp
+        weapons/launch.cpp
+        weapons/lifta_droppa.cpp
+        weapons/missile.cpp
+        weapons/pulsa_rokkit.cpp
+        weapons/pulse_field.cpp
+        weapons/shot.cpp
+        weapons/volley.cpp
+        weapons/vortex_missile.cpp
+        weapons/warp_missile.cpp
         withdraw.cpp
     )
 endif()

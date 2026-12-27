@@ -47,6 +47,12 @@ Add the file to the `CMakeLists.txt` beside it. Independent code belongs in
 the folder's own library. Code that needs the live session goes in `fl_game`
 through `target_sources`. Prefer small inputs over passing the whole `Game`.
 
+### Add a weapon effect
+
+`WeaponEffect` in `inc/fl/io/catalog.hpp` names what each weapon does. An effect has its own
+file in `src/battle/weapons/`, with its launch and its impact. `launch.cpp` calls it from a
+`switch` without `default`, so the compiler reports an effect that is missing there.
+
 ## Platforms
 
 `fl_platform` provides the operating system services declared in

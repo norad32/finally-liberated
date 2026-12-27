@@ -1,6 +1,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "battle/flight.hpp"
 #include "battle/impact.hpp"
+#include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/game.hpp"
@@ -131,7 +132,7 @@ bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
 
     updateLiftBeam(&session, &battle, first, shot, elapsed);
 
-    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !combat::dropVictim(game, &shot, elapsed))
+    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !weapon_effects::dropVictim(game, &shot, elapsed))
     {
         return false;
     }

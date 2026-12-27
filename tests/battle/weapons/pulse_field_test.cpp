@@ -55,7 +55,7 @@ struct Fields : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_ReturnShot_If_TargetIsTooClose", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
 {
     shooter->uses = 0;
     Projectile shot{.weapon = &gun, .cell = target->position};
@@ -64,7 +64,7 @@ TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_ReturnShot_If_TargetIsTooClose", "[
     CHECK(shooter->uses == weapon_bank::cost(2));
 }
 
-TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_LandInsideMap", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_LandInsideMap", "[battle][weapons]")
 {
     shooter->position = {.x = 1, .y = 1};
     Projectile shot{.weapon = &gun, .cell = {.x = 22, .y = 14}};
@@ -73,7 +73,7 @@ TEST_CASE_METHOD(Fields, "LaunchPulsa_Should_LandInsideMap", "[battle][pulse]")
     CHECK(mapCell(&session->map, shot.cell.x, shot.cell.y) != nullptr);
 }
 
-TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center};
     startPulse(game.get(), &shot);
@@ -82,14 +82,14 @@ TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceFieldWhereShotLands", "[battle]
     CHECK(battle->pulses.front().center.y == center.y);
 }
 
-TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceNothing_If_ShotLeavesMap", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "StartPulse_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
     const Projectile shot{.weapon = &gun, .cell = center, .clipped = true};
     startPulse(game.get(), &shot);
     CHECK(battle->pulse_count == 0);
 }
 
-TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle][weapons]")
 {
     combat_effects::markVortex(session->map, center);
     CHECK(terrain(center) == board::fieldTerrain);
@@ -100,13 +100,13 @@ TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle]
     }
 }
 
-TEST_CASE_METHOD(Fields, "AdvancePulses_Should_CoverGround_If_FieldDetonates", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "AdvancePulses_Should_CoverGround_If_FieldDetonates", "[battle][weapons]")
 {
     detonate(addField(PulsePhase::Touchdown));
     CHECK(terrain(center) == board::fieldTerrain);
 }
 
-TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses", "[battle][weapons]")
 {
     detonate(addField(PulsePhase::Touchdown));
     advancePulses(game.get(), frameMs);
@@ -114,7 +114,7 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses",
     CHECK(terrain(center) == road);
 }
 
-TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesBeneathIt", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesBeneathIt", "[battle][weapons]")
 {
     target->position = center;
     detonate(addField(PulsePhase::Touchdown));
@@ -122,7 +122,7 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesB
     CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) > 1);
 }
 
-TEST_CASE_METHOD(Fields, "AdvancePulses_Should_LeaveTitanInPlace_If_FieldDetonatesBeneathIt", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "AdvancePulses_Should_LeaveTitanInPlace_If_FieldDetonatesBeneathIt", "[battle][weapons]")
 {
     target->position = center;
     target->flags |= unit_flag::titan;
@@ -130,7 +130,7 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_LeaveTitanInPlace_If_FieldDetonat
     CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) == 0);
 }
 
-TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][weapons]")
 {
     const Pulse & own = addField(PulsePhase::Dormant, 0);
     const Pulse & other = addField(PulsePhase::Dormant, 1);
@@ -139,14 +139,14 @@ TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][pulse]")
     CHECK(other.phase == PulsePhase::Dormant);
 }
 
-TEST_CASE_METHOD(Fields, "ArmFields_Should_ArmEveryField_If_ActivationsAlternate", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "ArmFields_Should_ArmEveryField_If_ActivationsAlternate", "[battle][weapons]")
 {
     addField(PulsePhase::Dormant, 0);
     addField(PulsePhase::Dormant, 1);
     CHECK(combat_effects::armFields(*battle, 0, true) == 2);
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][weapons]")
 {
     const Pulse & first = addField(PulsePhase::Armed);
     const Pulse & second = addField(PulsePhase::Armed);
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][pul
     CHECK(second.phase == PulsePhase::Armed);
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_PauseBetweenFields", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_PauseBetweenFields", "[battle][weapons]")
 {
     const Pulse & field = addField(PulsePhase::Armed);
     game->now = 1000;
@@ -166,14 +166,14 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_PauseBetweenFields", "[battle][pulse
     CHECK(field.phase == PulsePhase::Armed);
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverTurn_If_NoFieldIsLeft", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverTurn_If_NoFieldIsLeft", "[battle][weapons]")
 {
     game->now = 1000;
     pollPulses(game.get());
     CHECK(battle->phase.is(Phase::Handover));
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][pulse]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][weapons]")
 {
     game->now = 1000;
     battle->phase.activateFields(true);

@@ -18,7 +18,6 @@ constexpr unsigned sideMask = 0xf000000U;
 constexpr int holeSuffixBytes = 5;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
-constexpr int outerRoll = 5;
 constexpr int areaScale = 10;
 
 } // namespace
@@ -133,25 +132,7 @@ void damageRing(Game & game, int x, int y, int power, bool center)
     }
 }
 
-// The outer ring takes half the power.
-void damageGround(Game & game, Position center, int power, int radius)
-{
-    damageRing(game, center.x, center.y, power, true);
-
-    for (int i = 0; i < (radius == 2 ? combat_rules::outerCells : board::directions); i++)
-    {
-        const Position tile = ringCell(center, binary::parity(center.x), i);
-        const bool inner = (radius == 2) && (i < 8);
-        damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
-    }
-}
-
 } // namespace
-
-void pulseDamage(Game * game, const Pulse * pulse)
-{
-    damageGround(*game, pulse->center, binary::signExtend(pulse->weapon->penetration), pulse->radius);
-}
 
 namespace
 {
@@ -194,6 +175,18 @@ void flash(Session & session, Position center)
 
 } // namespace
 
+void combat::damageGround(Game & game, Position center, int power, int radius)
+{
+    damageRing(game, center.x, center.y, power, true);
+
+    for (int i = 0; i < (radius == 2 ? combat_rules::outerCells : board::directions); i++)
+    {
+        const Position tile = ringCell(center, binary::parity(center.x), i);
+        const bool inner = (radius == 2) && (i < 8);
+        damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
+    }
+}
+
 void combat::areaHit(Game & game, const Projectile * projectile)
 {
     Session & session = game.session;
@@ -231,84 +224,4 @@ void combat::areaHit(Game & game, const Projectile * projectile)
 
     damageGround(game, center, projectile->weapon->penetration, radius);
     game.events(battle_event::BlastLanded{.weapon = projectile->weapon});
-}
-
-namespace
-{
-
-void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
-{
-    int height{};
-    projectilePosition(&push.motion, push.motion.steps, &wreck.x, &wreck.y, &height);
-    wreck.frame =
-        board::withHeading(board::wreck, board::heading(wreck.frame + push.heading - board::heading(unit.position.facing)));
-}
-
-void resolvePush(Game & game, Unit * unit, const Push & push, int rolls, bool crushed)
-{
-    const Battle & battle = *game.session.battle;
-
-    while ((rolls--) != 0)
-    {
-        combat::Point point;
-        const auto hit = crushed ? combat::ImpactResult::Penetrated : combat::impact(game, nullptr, unit, push.weapon, point);
-
-        if (hit == combat::ImpactResult::Intercepted)
-        {
-            game.events(battle_event::ShieldHit{.unitIndex = game.session.unitIndex(unit)});
-            combat_effects::shieldHit(&game, unit, push.weapon, true);
-        }
-        else if ((hit == combat::ImpactResult::Penetrated) && !crushed && combat::absorbDamage(game, unit, 1))
-        {
-            game.events(battle_event::ArmourHit{.unitIndex = game.session.unitIndex(unit)});
-        }
-        else if (hit == combat::ImpactResult::Penetrated)
-        {
-            const int before = battle.fallen_count;
-            combat::impactLoss(game, unit, crushed ? "land_push:1" : "land_push:2");
-
-            if (((unit->flags & unit_flag::squad) == 0U) && (battle.fallen_count > before))
-            {
-                throwWreck(game.session.battle->fallen.at(before), *unit, push);
-            }
-
-            return;
-        }
-    }
-}
-
-} // namespace
-
-/* Use the two rolls saved at displacement, but resolve armour on landing. A final pulse
-   destroys ordinary units outright. */
-void landPush(Game * game, Unit * unit, const Push * push)
-{
-    const bool final = push->state == 5;
-    const bool outer = final && (push->distance >= 3);
-    const bool titan = final && !outer && ((unit->flags & unit_flag::titan) != 0U);
-    constexpr int titanRolls = 6;
-    int rolls = titan ? titanRolls : push->state + 1;
-
-    if (outer)
-    {
-        rolls = static_cast<int>(push->hit % outerRoll > 1);
-    }
-
-    if ((unit->flags & unit_flag::squad) != 0U)
-    {
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
-
-        if (!final && (binary::parity(push->impactRoll) == 0))
-        {
-            rolls = 0;
-        }
-        else if (!outer && (!final || ((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)))
-        {
-            combat::thinSquad(*game, unit);
-            combat::casualty(*game, unit, "land_push:3");
-            return;
-        }
-    }
-
-    resolvePush(*game, unit, *push, rolls, final && !outer && !titan);
 }

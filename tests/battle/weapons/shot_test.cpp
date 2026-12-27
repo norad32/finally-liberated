@@ -1,0 +1,62 @@
+#include "fl/battle.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/game.hpp"
+#include "support/impact.hpp"
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyVehicle_If_ShotPenetrates", "[battle][weapons]")
+{
+    hit();
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillOneMemberPerHit", "[battle][weapons]")
+{
+    makeSquad();
+    auto & shot = land(Missile::None);
+    shot.land(combat::ImpactResult::Penetrated);
+    shot.hits = 3;
+    resolve();
+    CHECK(members() == 2);
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_LeaveTargetIntact_If_ArmourHolds", "[battle][weapons]")
+{
+    hit(combat::ImpactResult::Stopped);
+    CHECK_FALSE(destroyed());
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_ShakeDetachment_If_ArmourBarelyHolds", "[battle][weapons]")
+{
+    hit(combat::ImpactResult::Stopped);
+    CHECK(session->armies.at(1).losses.front() > 0);
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_WearDownTitan", "[battle][weapons]")
+{
+    makeTitan();
+    hit();
+    CHECK((!destroyed() && (target->damage == 1)));
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyTitan_If_HullIsSpent", "[battle][weapons]")
+{
+    makeTitan();
+    target->damage = 9;
+    hit();
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_CrashAircraft_If_Destroyed", "[battle][weapons]")
+{
+    std::ranges::for_each(timing->crash, [](auto & steps) { steps.fill({.ms = 10}); });
+    target->flags |= unit_flag::aircraft;
+    target->altitude = 64;
+    hit();
+    CHECK(battle->phase.is(Phase::AircraftCrashing));
+}
