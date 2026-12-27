@@ -175,7 +175,7 @@ void driftVortex(BattleGame & game, Pulse & field)
     constexpr int step = 10;
     const int dx = (field.center.x - from.x) * board::tilePixels;
     const int dy = screenY(map, field.center) - screenY(map, from);
-    field.drift = Projectile{
+    field.drift = Flight{
         .x = from.x * board::tilePixels,
         .y = screenY(map, from),
         .dx = dx,

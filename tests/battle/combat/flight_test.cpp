@@ -9,7 +9,7 @@
 namespace
 {
 
-std::array<int, 3> position(const Projectile & shot, int frame)
+std::array<int, 3> position(const Flight & shot, int frame)
 {
     const FlightPoint at = projectilePosition(shot, frame);
     return {at.point.x, at.point.y, at.height};
@@ -19,45 +19,45 @@ std::array<int, 3> position(const Projectile & shot, int frame)
 
 TEST_CASE("ProjectilePosition_Should_StartAtMuzzle_If_FrameIsZero", "[battle][flight]")
 {
-    const Projectile shot{.x = 17, .y = -23, .dx = -53, .dy = 22, .height = 19};
+    const Flight shot{.x = 17, .y = -23, .dx = -53, .dy = 22, .height = 19};
     CHECK(position(shot, 0) == std::array{17, -23, 19});
 }
 
 TEST_CASE("ProjectilePosition_Should_KeepHeight_If_TravelIsZero", "[battle][flight]")
 {
-    const Projectile shot{.x = -10, .y = 11, .height = 37};
+    const Flight shot{.x = -10, .y = 11, .height = 37};
     CHECK(position(shot, 3) == std::array{-10, 11, 37});
 }
 
 TEST_CASE("ProjectilePosition_Should_PreserveRoundingOnWestboundFlight", "[battle][flight]")
 {
-    const Projectile shot{.x = 17, .y = -23, .dx = -53, .dy = 22, .height = 19};
+    const Flight shot{.x = 17, .y = -23, .dx = -53, .dy = 22, .height = 19};
     CHECK(position(shot, 1) == std::array{-3, -14, 15});
 }
 
 TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]")
 {
-    const Projectile shot{
+    const Flight shot{
         .x = 10,
         .y = 75,
         .dx = 20,
         .dy = -50,
         .height = 30,
         .endHeight = 16,
-        .travelStep = Projectile::pulseStep,
+        .travelStep = Flight::pulseStep,
     };
     CHECK(position(shot, 1) == std::array{20, 50, 23});
 }
 
 TEST_CASE("ProjectilePosition_Should_UseDropStride_If_UnitFalls", "[battle][flight]")
 {
-    const Projectile shot{.dx = 30, .dy = 10, .height = 8, .endHeight = 16, .travelStep = Projectile::dropStep};
+    const Flight shot{.dx = 30, .dy = 10, .height = 8, .endHeight = 16, .travelStep = Flight::dropStep};
     CHECK(position(shot, 2) == std::array{30, 10, 16});
 }
 
 TEST_CASE("ProjectilePosition_Should_UseExplicitStrideAndEndHeight_If_MissileIsLaunched", "[battle][flight]")
 {
-    const Projectile shot{.dx = 48, .dy = -12, .height = 36, .endHeight = 12, .travelStep = 12};
+    const Flight shot{.dx = 48, .dy = -12, .height = 36, .endHeight = 12, .travelStep = 12};
     CHECK(position(shot, 1) == std::array{12, -3, 30});
 }
 
@@ -66,7 +66,7 @@ TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
     UnitTiming timing;
     timing.drive.front().front() = {.steps = {{{.ms = 8}, {.ms = 12}}}, .count = 2};
     const Unit unit{.timing = &timing};
-    Projectile shot{.steps = 2};
+    Projectile shot{.flight = {.steps = 2}};
     REQUIRE(advanceDrop(unit, shot, 19));
     CHECK_FALSE(advanceDrop(unit, shot, 1));
 }
@@ -76,7 +76,7 @@ TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[ba
     UnitTiming timing;
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
     const Unit unit{.timing = &timing, .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
-    Projectile shot{.steps = 2};
+    Projectile shot{.flight = {.steps = 2}};
     REQUIRE(advanceDrop(unit, shot, 21));
     CHECK_FALSE(advanceDrop(unit, shot, 1));
 }

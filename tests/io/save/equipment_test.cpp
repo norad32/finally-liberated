@@ -71,7 +71,7 @@ struct ImpactSave : EquipmentSave
     {
         auto & battle = *game->session.battle;
         battle.shotCount = 1;
-        battle.shots.front() = {.weapon = &gun, .remaining = 10, .sheet = -1};
+        battle.shots.front() = {.weapon = &gun, .flight = {.remaining = 10, .sheet = -1}};
         battle.shots.front().land(result);
         advanceProjectiles(*game, 10);
     }

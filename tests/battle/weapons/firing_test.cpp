@@ -224,7 +224,7 @@ TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchWarpMissileAtTarget",
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[battle][firing]")
 {
-    CHECK(launch(4).endHeight == board::elevationStep);
+    CHECK(launch(4).flight.endHeight == board::elevationStep);
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")

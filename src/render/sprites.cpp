@@ -869,15 +869,16 @@ void drawShots(Game * game)
         const Projectile * projectile =
             i < battle->shotCount ? &battle->shots.at(i) : &battle->trails.at(i - battle->shotCount);
 
-        if ((projectile->frame == 0) || (projectile->sheet < 0) || projectile->dropping)
+        if ((projectile->flight.frame == 0) || (projectile->flight.sheet < 0) || projectile->dropping)
         {
             continue;
         }
 
-        const FlightPoint at = projectilePosition(*projectile, projectile->frame);
+        const FlightPoint at = projectilePosition(projectile->flight, projectile->flight.frame);
         const int frame =
-            (projectile->frame - 1) % session->battle->timing.missiles.at(projectile->sheet).flight.at(projectile->angle).count;
-        Sprite missile = view.missiles.at(projectile->sheet).at(projectile->angle).at(frame).layers.front();
+            (projectile->flight.frame - 1) %
+            session->battle->timing.missiles.at(projectile->flight.sheet).flight.at(projectile->flight.angle).count;
+        Sprite missile = view.missiles.at(projectile->flight.sheet).at(projectile->flight.angle).at(frame).layers.front();
         missile.depth += at.height;
         paint(game,
               missile,
@@ -1685,8 +1686,8 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
     if ((lift != nullptr) && lift->dropping)
     {
         const int frame = lift->dropFrame.at(k);
-        pose = n > 1 ? &art->walk.at(lift->angle).at(frame) : &art->drive.front().at(lift->angle).at(frame);
-        const FlightPoint at = projectilePosition(*lift, lift->dropSteps.at(k));
+        pose = n > 1 ? &art->walk.at(lift->flight.angle).at(frame) : &art->drive.front().at(lift->flight.angle).at(frame);
+        const FlightPoint at = projectilePosition(lift->flight, lift->dropSteps.at(k));
         px = at.point.x + ox - (board::tilePixels * session->left);
         py = at.point.y + oy - (board::tilePixels * session->top);
         height = at.height;

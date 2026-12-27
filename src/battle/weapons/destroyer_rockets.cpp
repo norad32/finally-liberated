@@ -50,11 +50,12 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
     const int angle = tileDirection(unit.position.x, unit.position.y, shot.cell.x, shot.cell.y, 0);
     const int span = combat::longestSide(muzzle, aim);
     shot.area = strength * areaPerStrength;
-    shot.x = muzzle.x;
-    shot.y = muzzle.y;
-    shot.height = binary::signExtend(unit.unitType->offsets.front().at(2));
-    shot.endHeight = board::elevationStep;
-    shot.delay = rocketDelayMs;
+    Flight & flight = shot.flight;
+    flight.x = muzzle.x;
+    flight.y = muzzle.y;
+    flight.height = binary::signExtend(unit.unitType->offsets.front().at(2));
+    flight.endHeight = board::elevationStep;
+    flight.delay = rocketDelayMs;
 
     const BattlePhase before = battle.phase;
     weapon::fly(battle, shot, angle, aim.x, aim.y, span);

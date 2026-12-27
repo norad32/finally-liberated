@@ -35,7 +35,7 @@ struct Volley
     {
         auto & battle = *game->session.battle;
         auto & shot = battle.shots.at(battle.shotCount++);
-        shot = Projectile{.weapon = &weapon, .remaining = delay, .sheet = -1};
+        shot = Projectile{.weapon = &weapon, .flight = {.remaining = delay, .sheet = -1}};
         shot.land(result);
         return shot;
     }
@@ -43,8 +43,8 @@ struct Volley
     void launchAnimated(int delay, int steps)
     {
         auto & shot = launch(penetrated, delay);
-        shot.sheet = 0;
-        shot.steps = steps;
+        shot.flight.sheet = 0;
+        shot.flight.steps = steps;
         game->session.battle->timing.missiles.front().flight.front() = {.ms = {10}, .count = 1};
     }
 

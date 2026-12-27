@@ -24,7 +24,7 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
         .source = battlefield.unitIndex(unit),
         .target = (target != nullptr) ? battlefield.unitIndex(*target) : -1,
         .cell = (cell != nullptr) ? *cell : target->position,
-        .delay = (battle.shotCount - battle.volleyStart) * shotSpacingMs,
+        .flight = {.delay = (battle.shotCount - battle.volleyStart) * shotSpacingMs},
     };
     return shot;
 }

@@ -108,7 +108,8 @@ struct Gutbuster : AreaDamage
 
     void explode(Position cell)
     {
-        battle->shots.front() = Projectile{.weapon = &shell, .target = -1, .remaining = 1, .cell = cell, .sheet = -1};
+        battle->shots.front() =
+            Projectile{.weapon = &shell, .target = -1, .cell = cell, .flight = {.remaining = 1, .sheet = -1}};
         battle->shots.front().area = 10;
         battle->shotCount = 1;
         advanceProjectiles(*game, 1);

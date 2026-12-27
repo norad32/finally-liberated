@@ -98,9 +98,9 @@ TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ReportDischarge_If_TowerS
     battle->timing.missiles.front().key = gun.primary = 1;
     battle->timing.missiles.front().flight.fill({.ms = {10}, .count = 1});
     Projectile & shot = land(tower);
-    shot.remaining = 20;
-    shot.sheet = 0;
-    shot.steps = 5;
+    shot.flight.remaining = 20;
+    shot.flight.sheet = 0;
+    shot.flight.steps = 5;
     const Event discharge{battle_event::TowerDischarged{.unitIndex = 0}};
     advanceProjectiles(*game, 10);
     CHECK(std::ranges::count(events, discharge) == 0);
@@ -111,7 +111,7 @@ TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ReportDischarge_If_TowerS
 TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ForgetNextImpact_If_MissedTowerShotLeavesMap", "[battle][weapons]")
 {
     gun.flags = tower;
-    battle->trails.front() = Projectile{.weapon = &gun, .remaining = 1, .sheet = -1};
+    battle->trails.front() = Projectile{.weapon = &gun, .flight = {.remaining = 1, .sheet = -1}};
     battle->trailCount = 1;
     resolve();
     CHECK(battle->trailCount == 0);

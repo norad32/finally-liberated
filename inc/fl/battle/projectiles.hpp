@@ -3,7 +3,7 @@
 #include "fl/battle/geometry.hpp"
 
 struct BattleGame;
-struct Projectile;
+struct Flight;
 
 struct FlightPoint
 {
@@ -11,5 +11,5 @@ struct FlightPoint
     int height{};
 };
 
-[[nodiscard]] FlightPoint projectilePosition(const Projectile & projectile, int frame);
+[[nodiscard]] FlightPoint projectilePosition(const Flight & flight, int frame);
 void advanceProjectiles(BattleGame & game, int elapsed);

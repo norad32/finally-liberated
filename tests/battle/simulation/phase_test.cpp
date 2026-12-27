@@ -56,7 +56,7 @@ struct Phases : test_support::Skirmish
     Projectile & launch(int victim, combat::ImpactResult result, int delay)
     {
         Projectile & shot = battle->shots.at(battle->shotCount++);
-        shot = Projectile{.weapon = &gun, .target = victim, .remaining = delay, .sheet = -1};
+        shot = Projectile{.weapon = &gun, .target = victim, .flight = {.remaining = delay, .sheet = -1}};
         shot.cell = session->units.at(victim).position;
         shot.land(result);
         return shot;

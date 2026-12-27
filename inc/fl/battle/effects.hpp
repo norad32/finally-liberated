@@ -37,31 +37,39 @@ struct FieldSnapshot
     std::array<uint8_t, game_limits::pulseCells> height{};
 };
 
-struct Projectile
+// Moves in equal steps. The projected height changes evenly on the way.
+struct Flight
 {
-    static constexpr int flightStep = 20;
+    static constexpr int shotStep = 20;
     static constexpr int pulseStep = 25;
     static constexpr int dropStep = 15;
     static constexpr int flameStep = 30;
-    const Weapon * weapon{};
-    int source{};
-    int target{};
-    int remaining{};
-    combat::ImpactResult result{};
-    // Penetrating hits. Only squads can take more than one.
-    int hits{};
-    int area{};
-    Position cell{};
     int x{};
     int y{};
     int dx{};
     int dy{};
     int frame{};
-    int delay{};
+    int delay{};     // Before the first step.
+    int remaining{}; // Until the next step.
     int sheet{};
     int angle{};
     int steps{};
     int height{};
+    int endHeight{board::elevationStep / 2};
+    int travelStep{shotStep};
+};
+
+struct Projectile
+{
+    const Weapon * weapon{};
+    int source{};
+    int target{};
+    combat::ImpactResult result{};
+    // Penetrating hits. Only squads can take more than one.
+    int hits{};
+    int area{};
+    Position cell{};
+    Flight flight{};
     int collision{};
     int landingFacing{};
     bool missedBeam{};
@@ -72,8 +80,6 @@ struct Projectile
     bool overload{}; // Not a shot: the time until a Weirdboy Tower explodes.
     bool clipped{};
     int payload{};
-    int endHeight{board::elevationStep / 2};
-    int travelStep{flightStep};
     FieldSnapshot snapshot{};
     std::bitset<game_limits::maxUnits> burned; // Large units that a flame has already hit.
     int beamDelay{};
@@ -109,7 +115,7 @@ struct Spark
     bool flying{};
     int frame{hidden};
     int delay{};
-    Projectile flight{};
+    Flight flight{};
 };
 
 namespace missile_art
@@ -169,7 +175,7 @@ struct Pulse
     int direction{};
     FieldSnapshot snapshot{};
     bool vortex{};
-    Projectile drift{};
+    Flight drift{};
     bool marked{};
     PulsePhase phase{};
     int action{};

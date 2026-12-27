@@ -190,7 +190,7 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[
 TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")
 {
     gun.flags = weapon_flag::specialClass;
-    battle->shots.front() = {.weapon = &gun, .remaining = 1, .cell = center, .sheet = -1};
+    battle->shots.front() = {.weapon = &gun, .cell = center, .flight = {.remaining = 1, .sheet = -1}};
     battle->shotCount = 1;
     advanceProjectiles(*game, 1);
     CHECK(battle->shotCount == 0);

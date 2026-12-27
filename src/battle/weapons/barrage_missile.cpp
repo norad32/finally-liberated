@@ -59,17 +59,18 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     }
 
     end = combat::clampToMap(map, end);
-    const Pixel start = projectilePosition(shot, shot.frame).point;
-    shot.x = start.x;
-    shot.y = start.y;
-    shot.height = shot.endHeight = combat::missileRise;
-    shot.angle = direction;
+    Flight & flight = shot.flight;
+    const Pixel start = projectilePosition(flight, flight.frame).point;
+    flight.x = start.x;
+    flight.y = start.y;
+    flight.height = flight.endHeight = combat::missileRise;
+    flight.angle = direction;
     const Pixel to = combat::tilePoint(map, end);
-    shot.dx = to.x - shot.x;
-    shot.dy = to.y - shot.y;
+    flight.dx = to.x - flight.x;
+    flight.dy = to.y - flight.y;
     shot.cell = end;
-    shot.steps = (std::max(abs(shot.dx), abs(shot.dy)) / Projectile::flightStep) + 1;
-    shot.remaining = 1;
-    shot.frame = 0;
+    flight.steps = (std::max(abs(flight.dx), abs(flight.dy)) / Flight::shotStep) + 1;
+    flight.remaining = 1;
+    flight.frame = 0;
     return true;
 }

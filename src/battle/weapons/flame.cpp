@@ -34,18 +34,18 @@ namespace
 constexpr int narrowSteps = 2;
 
 // Moves the tip of the flame to the next tile.
-void startSegment(Projectile & shot, Pixel from, Pixel to, int height, int delay)
+void startSegment(Flight & flight, Pixel from, Pixel to, int height, int delay)
 {
-    shot.x = from.x;
-    shot.y = from.y;
-    shot.dx = to.x - from.x;
-    shot.dy = to.y - from.y;
-    shot.height = height;
-    shot.endHeight = board::elevationStep;
-    shot.travelStep = Projectile::flameStep;
-    shot.steps = (std::max(abs(shot.dx), abs(shot.dy)) / shot.travelStep) + 1;
-    shot.frame = 0;
-    shot.remaining = delay;
+    flight.x = from.x;
+    flight.y = from.y;
+    flight.dx = to.x - from.x;
+    flight.dy = to.y - from.y;
+    flight.height = height;
+    flight.endHeight = board::elevationStep;
+    flight.travelStep = Flight::flameStep;
+    flight.steps = (std::max(abs(flight.dx), abs(flight.dy)) / flight.travelStep) + 1;
+    flight.frame = 0;
+    flight.remaining = delay;
 }
 
 void addFire(Battle & battle, Pixel point)
@@ -145,7 +145,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
     for (const int turn : turns)
     {
-        const Position side = board::adjacent(tile, board::heading(shot.angle + turn));
+        const Position side = board::adjacent(tile, board::heading(shot.flight.angle + turn));
 
         if (mapCell(map, side.x, side.y) == nullptr)
         {
@@ -196,16 +196,16 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     const Position first = board::adjacent(attacker.position, direction);
     const bool onMap = mapCell(map, first.x, first.y) != nullptr;
     shot.cell = onMap ? first : attacker.position;
-    shot.angle = direction;
-    shot.sheet = battle.timing.flameSheet;
+    shot.flight.angle = direction;
+    shot.flight.sheet = battle.timing.flameSheet;
     const int height = binary::signExtend(attacker.unitType->offsets.front().at(2));
-    startSegment(shot, muzzle, onMap ? combat::tilePoint(map, first) : aim, height, startMs);
+    startSegment(shot.flight, muzzle, onMap ? combat::tilePoint(map, first) : aim, height, startMs);
     battle.areaFocus = shot.cell;
 
     if (const int span = combat::longestSide(muzzle, aim); span > combat::shortSpan)
     {
-        const int frameMs = shot.sheet < 0 ? 0 : battle.timing.missiles.at(shot.sheet).flight.front().ms.front();
-        battle.phase.followToTile(frameMs * ((span / Projectile::flameStep) + 1) / 2);
+        const int frameMs = shot.flight.sheet < 0 ? 0 : battle.timing.missiles.at(shot.flight.sheet).flight.front().ms.front();
+        battle.phase.followToTile(frameMs * ((span / Flight::flameStep) + 1) / 2);
     }
 }
 
@@ -217,7 +217,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
     const Pixel center = combat::tilePoint(map, shot.cell);
-    const Position next = board::adjacent(shot.cell, shot.angle);
+    const Position next = board::adjacent(shot.cell, shot.flight.angle);
     const bool onMap = mapCell(map, next.x, next.y) != nullptr;
     const int range = shot.weapon->range;
 
@@ -246,7 +246,8 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
         burnWidely(game, shot);
     }
 
-    startSegment(shot, center, onMap ? combat::tilePoint(map, next) : beyondMap(center, shot.angle), fireHeight, nextMs);
+    startSegment(
+        shot.flight, center, onMap ? combat::tilePoint(map, next) : beyondMap(center, shot.flight.angle), fireHeight, nextMs);
     shot.cell = onMap ? next : shot.cell;
     shot.payload++;
     return true;

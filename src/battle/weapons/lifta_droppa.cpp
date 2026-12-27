@@ -107,20 +107,21 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
 {
     const Pixel from = combat::tilePoint(battlefield.map, shot.cell);
     const Pixel to = combat::tilePoint(battlefield.map, unit.position);
-    shot.x = from.x;
-    shot.y = from.y;
-    shot.dx = to.x - from.x;
-    shot.dy = to.y - from.y;
+    Flight & flight = shot.flight;
+    flight.x = from.x;
+    flight.y = from.y;
+    flight.dx = to.x - from.x;
+    flight.dy = to.y - from.y;
 
-    if ((shot.dx == 0) && (shot.dy == 0))
+    if ((flight.dx == 0) && (flight.dy == 0))
     {
-        shot.dx = shot.dy = 1;
+        flight.dx = flight.dy = 1;
     }
 
-    shot.height = squad ? 0 : impactHeight;
-    shot.endHeight = 2 * shot.height;
-    shot.travelStep = Projectile::dropStep;
-    shot.steps = std::max(abs(shot.dx), abs(shot.dy)) / shot.travelStep;
+    flight.height = squad ? 0 : impactHeight;
+    flight.endHeight = 2 * flight.height;
+    flight.travelStep = Flight::dropStep;
+    flight.steps = std::max(abs(flight.dx), abs(flight.dy)) / flight.travelStep;
     shot.dropping = true;
 
     if (!squad)
@@ -128,7 +129,7 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
         unit.position.facing = board::standing(shot.landingFacing);
     }
 
-    shot.angle = squad ? board::heading(unitFrame(unit)) : shot.landingFacing;
+    flight.angle = squad ? board::heading(unitFrame(unit)) : shot.landingFacing;
     shot.dropDelay.fill(1);
 }
 
@@ -178,10 +179,13 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
             .source = battlefield.unitIndex(attacker),
             .target = battlefield.unitIndex(victim),
             .cell = targetTile,
-            .x = from.x,
-            .y = from.y,
-            .delay = firstDelayMs + (beamSpacingMs * i),
-            .height = attacker.unitType->offsets.front().at(2),
+            .flight =
+                {
+                    .x = from.x,
+                    .y = from.y,
+                    .delay = firstDelayMs + (beamSpacingMs * i),
+                    .height = attacker.unitType->offsets.front().at(2),
+                },
             .collision = drop.collision,
             .landingFacing = facing,
             .missedBeam = !hit,
@@ -237,7 +241,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
     {
         // The fall moves in fixed steps and ends just short of the tile's centre.
         Fallen & wreck = battle.fallen.at(before);
-        const Pixel end = projectilePosition(projectile, projectile.steps).point;
+        const Pixel end = projectilePosition(projectile.flight, projectile.flight.steps).point;
         wreck.x = end.x;
         wreck.y = end.y;
     }

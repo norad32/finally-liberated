@@ -34,7 +34,7 @@ struct Impact : Skirmish
     {
         gun.flags = weaponFlags;
         Projectile & shot = battle->shots.at(battle->shotCount++);
-        shot = Projectile{.weapon = &gun, .target = 1, .remaining = 1, .cell = target->position, .sheet = -1};
+        shot = Projectile{.weapon = &gun, .target = 1, .cell = target->position, .flight = {.remaining = 1, .sheet = -1}};
         return shot;
     }
 

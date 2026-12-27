@@ -53,7 +53,7 @@ void startFlight(const Map & map, Dice dice, Spark & spark)
     constexpr int startMs = 10;
     constexpr int south = 4;
     const Pixel end = combat::tilePoint(map, board::adjacent(spark.tower, south));
-    Projectile & flight = spark.flight;
+    Flight & flight = spark.flight;
     flight.dx = end.x - flight.x;
     flight.dy = end.y - flight.y;
     flight.travelStep = slowest + (dice.roll("special_spark:1") % speeds);
@@ -99,9 +99,12 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
         .weapon = &weapon,
         .source = battlefield.unitIndex(tower),
         .target = -1,
-        .remaining = overloadMs + tower.timing->charge.at(heading).total(),
         .cell = tower.position,
-        .sheet = -1,
+        .flight =
+            {
+                .remaining = overloadMs + tower.timing->charge.at(heading).total(),
+                .sheet = -1,
+            },
         .overload = true,
     };
     battle.phase.awaitImpact();
@@ -181,11 +184,14 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
             .source = battlefield.unitIndex(tower),
             .target = battlefield.unitIndex(target),
             .cell = target.position,
-            .x = muzzle.x,
-            .y = muzzle.y,
-            .delay = firstShotMs + (shotSpacingMs * i),
-            .height = binary::signExtend(tower.unitType->offsets.front().at(2)),
-            .endHeight = board::elevationStep,
+            .flight =
+                {
+                    .x = muzzle.x,
+                    .y = muzzle.y,
+                    .delay = firstShotMs + (shotSpacingMs * i),
+                    .height = binary::signExtend(tower.unitType->offsets.front().at(2)),
+                    .endHeight = board::elevationStep,
+                },
         };
         shot.land(result);
         weapon::fly(battle, shot, angle, aim.x, aim.y, combat::longestSide(muzzle, aim));

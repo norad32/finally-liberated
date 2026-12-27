@@ -176,14 +176,15 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
     };
     Projectile & motion = push.motion;
     motion.cell = start;
-    motion.x = start.x * board::tilePixels;
-    motion.y = screenY(map, start);
-    motion.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - motion.x;
-    motion.dy = screenY(map, unit.position) + static_cast<int>(fixed) - motion.y;
-    motion.steps = (abs(motion.dx) > abs(motion.dy) ? abs(motion.dx) : abs(motion.dy)) / Projectile::dropStep;
-    motion.travelStep = Projectile::dropStep;
-    motion.endHeight = 0;
-    motion.height = unit.isSquad() ? 0 : vehicleHeight;
+    motion.flight.x = start.x * board::tilePixels;
+    motion.flight.y = screenY(map, start);
+    motion.flight.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - motion.flight.x;
+    motion.flight.dy = screenY(map, unit.position) + static_cast<int>(fixed) - motion.flight.y;
+    motion.flight.steps =
+        (abs(motion.flight.dx) > abs(motion.flight.dy) ? abs(motion.flight.dx) : abs(motion.flight.dy)) / Flight::dropStep;
+    motion.flight.travelStep = Flight::dropStep;
+    motion.flight.endHeight = 0;
+    motion.flight.height = unit.isSquad() ? 0 : vehicleHeight;
     push.hit = dice.roll("impact_event:4");
     push.impactRoll = dice.roll("impact_event:5");
     push.heading = board::heading(unitFrame(unit));
@@ -194,12 +195,12 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
                                       board::directionMask);
     }
 
-    motion.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
+    motion.flight.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
 }
 
 void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
 {
-    const Pixel end = projectilePosition(push.motion, push.motion.steps).point;
+    const Pixel end = projectilePosition(push.motion.flight, push.motion.flight.steps).point;
     wreck.x = end.x;
     wreck.y = end.y;
     wreck.frame =
@@ -266,24 +267,25 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     }
 
     shot.cell = end;
-    shot.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
-    shot.x = from.x * board::tilePixels;
-    shot.y = screenY(map, from);
-    shot.dx = (end.x * board::tilePixels) - shot.x;
+    Flight & flight = shot.flight;
+    flight.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
+    flight.x = from.x * board::tilePixels;
+    flight.y = screenY(map, from);
+    flight.dx = (end.x * board::tilePixels) - flight.x;
 
-    if (shot.dx == 0)
+    if (flight.dx == 0)
     {
-        shot.dx++;
+        flight.dx++;
     }
 
-    shot.dy = screenY(map, end) - shot.y;
-    shot.height = weapon::launchHeight;
-    shot.endHeight = board::elevationStep;
-    shot.travelStep = Projectile::pulseStep;
-    shot.delay = weapon::delayMs;
+    flight.dy = screenY(map, end) - flight.y;
+    flight.height = weapon::launchHeight;
+    flight.endHeight = board::elevationStep;
+    flight.travelStep = Flight::pulseStep;
+    flight.delay = weapon::delayMs;
 
-    const Pixel muzzle{.x = shot.x, .y = shot.y};
-    Pixel to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
+    const Pixel muzzle{.x = flight.x, .y = flight.y};
+    Pixel to{.x = flight.x + flight.dx, .y = flight.y + flight.dy};
     const int span = combat::longestSide(muzzle, to);
 
     if (shot.clipped)
@@ -291,10 +293,10 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
         to = combat::extendRay(map, muzzle, to);
     }
 
-    weapon::fly(battle, shot, shot.angle, to.x, to.y, span);
-    shot.steps = (combat::longestSide(muzzle, to) / Projectile::pulseStep) + 1;
-    battle.phase.followToTile(battle.timing.missiles.at(shot.sheet).flight.at(shot.angle).ms.front() *
-                              ((span / Projectile::pulseStep) + 1) / 2);
+    weapon::fly(battle, shot, flight.angle, to.x, to.y, span);
+    flight.steps = (combat::longestSide(muzzle, to) / Flight::pulseStep) + 1;
+    battle.phase.followToTile(battle.timing.missiles.at(flight.sheet).flight.at(flight.angle).ms.front() *
+                              ((span / Flight::pulseStep) + 1) / 2);
     battle.areaFocus = shot.cell;
     return true;
 }
@@ -309,7 +311,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
         return;
     }
 
-    const int d = shot.angle;
+    const int d = shot.flight.angle;
     Pulse & pulse = battle->pulses.at(battle->pulseCount++);
     pulse = Pulse{
         .weapon = shot.weapon,

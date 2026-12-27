@@ -62,9 +62,10 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
     const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
     const int angle = board::pointDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
-    shot.x = muzzle.x;
-    shot.y = muzzle.y;
-    shot.height = binary::signExtend(attacker.unitType->offsets.at(slot).at(2));
+    Flight & flight = shot.flight;
+    flight.x = muzzle.x;
+    flight.y = muzzle.y;
+    flight.height = binary::signExtend(attacker.unitType->offsets.at(slot).at(2));
 
     if ((shot.result == combat::ImpactResult::None) && (shot.area == 0) &&
         ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))

@@ -28,7 +28,7 @@ void advanceTrails(int elapsed, Battle & battle, const EventSink & events)
         Projectile projectile = battle.trails.at(i);
         weapon::stepProjectile(battle, events, projectile, elapsed);
 
-        if (projectile.remaining > 0)
+        if (projectile.flight.remaining > 0)
         {
             battle.trails.at(visible++) = projectile;
         }
@@ -89,7 +89,7 @@ void updateLiftBeam(Battlefield & battlefield, Battle & battle, int first, Proje
 {
     /* The first beam attaches to the victim. The last holds the
        payload until landing, even after the middle beams expire. */
-    if (shot.firstBeam && (shot.remaining <= 0))
+    if (shot.firstBeam && (shot.flight.remaining <= 0))
     {
         for (int j = first; j < battle.shotCount; j++)
         {
@@ -132,28 +132,28 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 
     if (!shot.dropping)
     {
-        const bool waiting = shot.frame == 0;
+        const bool waiting = shot.flight.frame == 0;
         weapon::stepProjectile(battle, game.events, shot, elapsed);
 
-        if (waiting && (shot.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
+        if (waiting && (shot.flight.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
         {
             weapon::dischargeTower(game, shot);
         }
     }
 
-    if (shot.redirected && (shot.remaining <= 0))
+    if (shot.redirected && (shot.flight.remaining <= 0))
     {
         combat::redirectShot(game, shot);
     }
 
     updateLiftBeam(battlefield, battle, first, shot, elapsed);
 
-    if (shot.lift && (shot.dropping || (shot.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
+    if (shot.lift && (shot.dropping || (shot.flight.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
     {
         return false;
     }
 
-    if (shot.remaining > 0)
+    if (shot.flight.remaining > 0)
     {
         return true;
     }

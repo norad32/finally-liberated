@@ -42,7 +42,7 @@ const Unit * strikeBystander(BattleGame & game, Projectile & shot, Tile tile)
 
         shot.target = i;
         shot.land(combat::impact(game, nullptr, unit, *shot.weapon).result);
-        shot.height = redirectHeight;
+        shot.flight.height = redirectHeight;
         return &unit;
     }
 
@@ -131,7 +131,7 @@ void releaseMiss(Battle & battle, Projectile & shot)
     battle.reacting = false;
 
     weapon::leaveTrail(battle, shot);
-    shot.remaining = 0;
+    shot.flight.remaining = 0;
 }
 
 } // namespace
@@ -146,10 +146,11 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
     const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle, origin);
     const Pixel from = combat::tilePoint(battlefield.map, origin);
-    shot.x = from.x;
-    shot.y = from.y;
-    shot.height = shot.frame = 0;
-    shot.delay = redirectDelayMs;
+    Flight & flight = shot.flight;
+    flight.x = from.x;
+    flight.y = from.y;
+    flight.height = flight.frame = 0;
+    flight.delay = redirectDelayMs;
     shot.redirected = false;
 
     Leg leg = traceLeg(game.battlefield.map, Dice{game.rng}, shot, direction, range);

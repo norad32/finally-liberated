@@ -91,13 +91,21 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
             .source = battlefield.unitIndex(attacker),
             .target = battlefield.unitIndex(target),
             .cell = target.position,
-            .x = origin.x + offset.x,
-            .y = origin.y + offset.y,
-            .delay = (result != combat::ImpactResult::None) ? hitSpacingMs * i : 1,
-            .height = attacker.unitType->offsets.front().at(2),
+            .flight =
+                {
+                    .x = origin.x + offset.x,
+                    .y = origin.y + offset.y,
+                    .delay = (result != combat::ImpactResult::None) ? hitSpacingMs * i : 1,
+                    .height = attacker.unitType->offsets.front().at(2),
+                },
         };
         shot.land(result);
-        weapon::fly(*battlefield.battle, shot, facing, aim.x, aim.y, combat::longestSide({.x = shot.x, .y = shot.y}, aim));
+        weapon::fly(*battlefield.battle,
+                    shot,
+                    facing,
+                    aim.x,
+                    aim.y,
+                    combat::longestSide({.x = shot.flight.x, .y = shot.flight.y}, aim));
     }
 
     // The shots start above the old cell even after a freestanding gun kicks back.
