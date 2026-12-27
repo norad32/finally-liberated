@@ -9,6 +9,7 @@
 #include "fl/io/catalog.hpp"
 #include <cstdlib>
 #include <utility>
+#include <variant>
 
 namespace
 {
@@ -105,7 +106,9 @@ void weapon::fly(Battle & battle, Projectile & projectile, int angle, int tx, in
     flight.dy = ty - flight.y;
     const int major = abs(flight.dx) > abs(flight.dy) ? abs(flight.dx) : abs(flight.dy);
     flight.angle = angle;
-    flight.sheet = missileSheet(battle.timing, projectile.missedBeam ? missedBeam : projectile.weapon->primary);
+    const auto * beam = std::get_if<LiftBeam>(&projectile.data);
+    const bool missed = (beam != nullptr) && beam->missed;
+    flight.sheet = missileSheet(battle.timing, missed ? missedBeam : projectile.weapon->primary);
     const int duration = flight.sheet < 0 ? 0 : battle.timing.missiles.at(flight.sheet).flight.at(angle).ms.front();
     flight.steps = (major / Flight::shotStep) + 1;
     flight.remaining = flight.delay;

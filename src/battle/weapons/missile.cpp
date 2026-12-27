@@ -43,7 +43,7 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
     aim.x += static_cast<int>(vortex && (from.x == end.x));
     const int span = combat::longestSide(muzzle, aim);
 
-    if (shot.clipped)
+    if (vortex && std::get<VortexShot>(shot.data).offMap)
     {
         aim = combat::extendRay(battlefield.map, muzzle, aim);
     }

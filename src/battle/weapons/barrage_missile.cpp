@@ -23,7 +23,7 @@ constexpr int barrageShots = 7;
 
 void weapon::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.payload = weapon::rollPayload(Dice{game.rng}); // How often it goes on to another tile.
+    shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.rng})};
     weapon::launchMissile(game, unit, shot);
 }
 
@@ -32,7 +32,9 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     auto & battle = *game.battlefield.battle;
     const auto & map = game.battlefield.map;
 
-    if (shot.payload != 0)
+    int & hops = std::get<BarrageShot>(shot.data).hops;
+
+    if (hops != 0)
     {
         battle.phase.repeatBarrage();
     }
@@ -44,12 +46,12 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     shot.area = barrageShots;
     combat::areaHit(game, shot);
 
-    if (shot.payload == 0)
+    if (hops == 0)
     {
         return false;
     }
 
-    shot.payload--;
+    hops--;
     const int direction = Dice{game.rng}.roll("missile_flight:1") % board::directions;
     auto end = shot.cell;
 

@@ -59,20 +59,23 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
     }
 
     const int bottom = map.height - weapon::bottomMargin;
-    shot.clipped = (end.x < 0) || (end.x >= map.width) || (end.y < -1) || (end.y > bottom);
+    auto & vortex = shot.data.emplace<VortexShot>();
+    vortex.offMap = (end.x < 0) || (end.x >= map.width) || (end.y < -1) || (end.y > bottom);
     end.x = std::clamp(end.x, 0, map.width - 1);
     end.y = end.y < -1 ? -map_limits::rowBias : std::min(end.y, bottom);
     // The original snapshots terrain at launch, before other shots can change it.
-    shot.snapshot.terrain.fill(board::fieldTerrain);
-    shot.snapshot.height.fill(board::fieldTerrain);
-    weapon::snapshot(map, end, shot.snapshot, true);
+    vortex.ground.terrain.fill(board::fieldTerrain);
+    vortex.ground.height.fill(board::fieldTerrain);
+    weapon::snapshot(map, end, vortex.ground, true);
 }
 
 void weapon::landVortex(BattleGame & game, const Projectile & shot)
 {
     auto & battle = *game.battlefield.battle;
 
-    if (shot.clipped || std::cmp_greater_equal(battle.pulseCount, battle.pulses.size()))
+    const auto & vortex = std::get<VortexShot>(shot.data);
+
+    if (vortex.offMap || std::cmp_greater_equal(battle.pulseCount, battle.pulses.size()))
     {
         return;
     }
@@ -83,7 +86,7 @@ void weapon::landVortex(BattleGame & game, const Projectile & shot)
         .center = shot.cell,
         .owner = game.battlefield.turn,
         .state = 3,
-        .snapshot = shot.snapshot,
+        .snapshot = vortex.ground,
         .vortex = true,
     };
 }

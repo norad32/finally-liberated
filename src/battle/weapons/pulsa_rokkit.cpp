@@ -42,7 +42,7 @@ constexpr int pulseRows = 32;
 constexpr int pulseColumns = 16;
 constexpr int outerRoll = 5;
 
-void tracePulse(Dice dice, Projectile & projectile, const Map & map, Position & end, int range, int & direction)
+void tracePulse(Dice dice, bool & offMap, const Map & map, Position & end, int range, int & direction)
 {
     int distance = minimumRange;
 
@@ -108,17 +108,17 @@ void tracePulse(Dice dice, Projectile & projectile, const Map & map, Position & 
 
     if (end.x < 0)
     {
-        end.x = 0, projectile.clipped = true;
+        end.x = 0, offMap = true;
     }
 
     if (end.x >= map.width)
     {
-        end.x = map.width - 1, projectile.clipped = true;
+        end.x = map.width - 1, offMap = true;
     }
 
     if (end.y < -1)
     {
-        end.y = -1, projectile.clipped = true;
+        end.y = -1, offMap = true;
     }
 }
 
@@ -257,12 +257,13 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
         return false;
     }
 
+    bool & offMap = shot.data.emplace<PulsaShot>().offMap;
     int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
-    tracePulse(Dice{game.rng}, shot, map, end, range, direction);
+    tracePulse(Dice{game.rng}, offMap, map, end, range, direction);
 
     if (end.y > map.height - weapon::bottomMargin)
     {
-        end.y = map.height - weapon::bottomMargin, shot.clipped = true;
+        end.y = map.height - weapon::bottomMargin, offMap = true;
     }
 
     shot.cell = end;
@@ -287,7 +288,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     Pixel to{.x = flight.x + flight.dx, .y = flight.y + flight.dy};
     const int span = combat::longestSide(muzzle, to);
 
-    if (shot.clipped)
+    if (offMap)
     {
         to = combat::extendRay(map, muzzle, to);
     }
@@ -305,7 +306,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
     Battle * battle = game.battlefield.battle.get();
     battle->phase.pause(weapon::startDelayMs);
 
-    if (shot.clipped || (battle->pulseCount == pulseRows * pulseColumns))
+    if (std::get<PulsaShot>(shot.data).offMap || (battle->pulseCount == pulseRows * pulseColumns))
     {
         return;
     }

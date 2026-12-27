@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <variant>
 
 struct Weapon;
 
@@ -68,6 +69,53 @@ struct Drop
     std::array<int, game_limits::squadMembers> frame{};
 };
 
+struct BarrageShot
+{
+    int hops{}; // How often it goes on to another tile.
+};
+
+struct WarpShot
+{
+    int damage{}; // Of the last critical hit.
+};
+
+struct VortexShot
+{
+    bool offMap{};
+    FieldSnapshot ground{};
+};
+
+struct PulsaShot
+{
+    bool offMap{};
+};
+
+struct FlameShot
+{
+    int step{};
+    std::bitset<game_limits::maxUnits> burned; // Large units that the flame has already hit.
+};
+
+struct LiftBeam
+{
+    bool missed{};
+    bool first{};
+    bool last{};
+    int collision{-1}; // The unit below the victim.
+    int landingFacing{};
+    int glowDelay{};
+    int glowFrame{};
+    std::optional<Drop> drop; // Set once the victim falls.
+};
+
+// Not a shot, but the time until a Weirdboy Tower explodes.
+struct TowerOverload
+{
+};
+
+// What only one kind of weapon needs.
+using ShotData = std::variant<std::monostate, BarrageShot, WarpShot, VortexShot, PulsaShot, FlameShot, LiftBeam, TowerOverload>;
+
 struct Projectile
 {
     const Weapon * weapon{};
@@ -79,20 +127,21 @@ struct Projectile
     int area{};
     Position cell{};
     Flight flight{};
-    int collision{};
-    int landingFacing{};
-    bool missedBeam{};
-    bool firstBeam{};
-    bool lift{};
     bool redirected{};
-    bool overload{}; // Not a shot: the time until a Weirdboy Tower explodes.
-    bool clipped{};
-    int payload{};
-    FieldSnapshot snapshot{};
-    std::bitset<game_limits::maxUnits> burned; // Large units that a flame has already hit.
-    int beamDelay{};
-    int beamFrame{};
-    std::optional<Drop> drop; // Set once a lifted unit falls.
+    ShotData data;
+
+    // The last beam of a Lifta-Droppa carries its victim.
+    [[nodiscard]] bool isLifting() const
+    {
+        const auto * beam = std::get_if<LiftBeam>(&data);
+        return (beam != nullptr) && beam->last;
+    }
+
+    [[nodiscard]] bool isFalling() const
+    {
+        const auto * beam = std::get_if<LiftBeam>(&data);
+        return (beam != nullptr) && beam->drop;
+    }
 
     void land(combat::ImpactResult impact)
     {

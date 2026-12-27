@@ -10,8 +10,9 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
+#include <algorithm>
 #include <array>
-#include <cstring>
+#include <cstddef>
 #include <span>
 
 namespace
@@ -150,8 +151,8 @@ void advancePulses(BattleGame & game, int elapsed)
         if (!tickPulse(game, pulse, elapsed))
         {
             battle->pulseCount--;
-            const auto rest = std::span{battle->pulses}.subspan(i + 1, battle->pulseCount - i);
-            memmove(&pulse, rest.data(), rest.size_bytes());
+            const auto pulses = std::span{battle->pulses}.subspan(static_cast<size_t>(i));
+            std::ranges::move(pulses.subspan(1, static_cast<size_t>(battle->pulseCount - i)), pulses.begin());
         }
         else if (pulse.phase < PulsePhase::Dormant)
         {

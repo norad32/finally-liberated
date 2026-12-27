@@ -108,6 +108,7 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
     const Pixel from = combat::tilePoint(battlefield.map, shot.cell);
     const Pixel to = combat::tilePoint(battlefield.map, unit.position);
     Flight & flight = shot.flight;
+    const int landingFacing = std::get<LiftBeam>(shot.data).landingFacing;
     flight.x = from.x;
     flight.y = from.y;
     flight.dx = to.x - from.x;
@@ -125,10 +126,10 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
 
     if (!squad)
     {
-        unit.position.facing = board::standing(shot.landingFacing);
+        unit.position.facing = board::standing(landingFacing);
     }
 
-    flight.angle = squad ? board::heading(unitFrame(unit)) : shot.landingFacing;
+    flight.angle = squad ? board::heading(unitFrame(unit)) : landingFacing;
 }
 
 } // namespace
@@ -184,11 +185,14 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
                     .delay = firstDelayMs + (beamSpacingMs * i),
                     .height = attacker.unitType->offsets.front().at(2),
                 },
-            .collision = landing.collision,
-            .landingFacing = facing,
-            .missedBeam = !hit,
-            .firstBeam = hit && (i == 0),
-            .lift = hit && (i == beams - 1),
+            .data =
+                LiftBeam{
+                    .missed = !hit,
+                    .first = hit && (i == 0),
+                    .last = hit && (i == beams - 1),
+                    .collision = landing.collision,
+                    .landingFacing = facing,
+                },
         };
         weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, combat::longestSide(from, aim));
     }
@@ -206,13 +210,15 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     const bool squad = unit.isSquad();
 
-    if (!projectile.drop)
+    auto & beam = std::get<LiftBeam>(projectile.data);
+
+    if (!beam.drop)
     {
         startDrop(battlefield, projectile, unit, squad);
-        projectile.drop.emplace();
+        beam.drop.emplace();
     }
 
-    if (advanceDrop(unit, projectile.flight, *projectile.drop, elapsed))
+    if (advanceDrop(unit, projectile.flight, *beam.drop, elapsed))
     {
         return true;
     }
@@ -245,9 +251,9 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
         wreck.y = end.y;
     }
 
-    if (projectile.collision >= 0)
+    if (beam.collision >= 0)
     {
-        Unit & crushed = battlefield.units.at(projectile.collision);
+        Unit & crushed = battlefield.units.at(beam.collision);
         combat::impactLoss(game, crushed, "lifta_land:2");
 
         combat::removeAllMembers(game, crushed, true);

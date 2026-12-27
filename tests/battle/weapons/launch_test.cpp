@@ -4,6 +4,7 @@
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <variant>
 
 using test_support::Skirmish;
 
@@ -14,9 +15,8 @@ TEST_CASE_METHOD(Skirmish, "Launch_Should_FireOrdinaryShot_If_EffectIsMissing", 
     REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();
     CHECK(shot.area == 0);
-    CHECK(shot.payload == 0);
     CHECK(shot.flight.travelStep == Flight::shotStep);
-    CHECK_FALSE(shot.lift);
+    CHECK(std::holds_alternative<std::monostate>(shot.data));
 }
 
 TEST_CASE_METHOD(Skirmish, "Launch_Should_ReturnScatteredTile_If_AreaWeaponFiresAtTile", "[battle][weapons]")

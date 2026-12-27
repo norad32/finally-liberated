@@ -81,7 +81,7 @@ TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][wea
 
 TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = center};
+    const Projectile shot{.weapon = &gun, .cell = center, .data = PulsaShot{}};
     weapon::landPulsaRokkit(*game, shot);
     REQUIRE(battle->pulseCount == 1);
     CHECK(battle->pulses.front().center.x == center.x);
@@ -90,7 +90,7 @@ TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceFieldWhereShotLands", "[ba
 
 TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = center, .clipped = true};
+    const Projectile shot{.weapon = &gun, .cell = center, .data = PulsaShot{.offMap = true}};
     weapon::landPulsaRokkit(*game, shot);
     CHECK(battle->pulseCount == 0);
 }
@@ -190,7 +190,7 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[
 TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")
 {
     gun.flags = weapon_flag::specialClass;
-    battle->shots.front() = {.weapon = &gun, .cell = center, .flight = {.remaining = 1, .sheet = -1}};
+    battle->shots.front() = {.weapon = &gun, .cell = center, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
     battle->shotCount = 1;
     advanceProjectiles(*game, 1);
     CHECK(battle->shotCount == 0);

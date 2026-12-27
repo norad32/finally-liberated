@@ -120,12 +120,14 @@ void burnTile(BattleGame & game, Projectile & shot, Position tile)
         // A large unit covers several tiles, but burns only once.
         if (unit.unitType->isWide())
         {
-            if (shot.burned.test(static_cast<size_t>(i)))
+            auto & burned = std::get<FlameShot>(shot.data).burned;
+
+            if (burned.test(static_cast<size_t>(i)))
             {
                 return;
             }
 
-            shot.burned.set(static_cast<size_t>(i));
+            burned.set(static_cast<size_t>(i));
         }
 
         burnUnit(game, battlefield.units.at(shot.source), unit, *shot.weapon);
@@ -154,7 +156,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
         const Pixel flank = combat::tilePoint(map, side);
 
-        if (shot.payload > narrowSteps)
+        if (std::get<FlameShot>(shot.data).step > narrowSteps)
         {
             addFire(battle, flank);
         }
@@ -196,6 +198,7 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     const Position first = board::adjacent(attacker.position, direction);
     const bool onMap = mapCell(map, first.x, first.y) != nullptr;
     shot.cell = onMap ? first : attacker.position;
+    shot.data = FlameShot{};
     shot.flight.angle = direction;
     shot.flight.sheet = battle.timing.flameSheet;
     const int height = binary::signExtend(attacker.unitType->offsets.front().at(2));
@@ -220,16 +223,17 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     const Position next = board::adjacent(shot.cell, shot.flight.angle);
     const bool onMap = mapCell(map, next.x, next.y) != nullptr;
     const int range = shot.weapon->range;
+    int & step = std::get<FlameShot>(shot.data).step;
 
     // The last segment leads off the map.
     if (!onMap)
     {
-        shot.payload = std::max(shot.payload, range - 1);
+        step = std::max(step, range - 1);
     }
 
-    const bool narrow = shot.payload < narrowSteps;
+    const bool narrow = step < narrowSteps;
 
-    if (!narrow && (shot.payload >= range))
+    if (!narrow && (step >= range))
     {
         battle.phase.pause(endMs);
         return false;
@@ -249,7 +253,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     startSegment(
         shot.flight, center, onMap ? combat::tilePoint(map, next) : beyondMap(center, shot.flight.angle), fireHeight, nextMs);
     shot.cell = onMap ? next : shot.cell;
-    shot.payload++;
+    step++;
     return true;
 }
 

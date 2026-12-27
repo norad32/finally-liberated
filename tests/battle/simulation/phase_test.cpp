@@ -188,7 +188,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
     gun.flags = weapon_flag::specialClass | 1U;
-    shot.payload = 1;
+    shot.data = BarrageShot{.hops = 1};
     advanceProjectiles(*game, 1);
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->phase.is(Phase::Barrage));
@@ -198,7 +198,7 @@ TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
     gun.flags = weapon_flag::specialClass | 1U;
-    shot.payload = 2;
+    shot.data = BarrageShot{.hops = 2};
 
     for (int i = 0; (i < 200) && (battle->shotCount != 0); i++)
     {

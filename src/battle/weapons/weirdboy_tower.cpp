@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <variant>
 #include <vector>
 
 namespace
@@ -105,7 +106,7 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
                 .remaining = overloadMs + tower.timing->charge.at(heading).total(),
                 .sheet = -1,
             },
-        .overload = true,
+        .data = TowerOverload{},
     };
     battle.phase.awaitImpact();
 }
@@ -213,14 +214,15 @@ void weapon::dischargeTower(BattleGame & game, const Projectile & shot)
 void weapon::landTowerShot(BattleGame & game, const Projectile & shot)
 {
     game.battlefield.battle->impactForgotten = true;
-    Unit & unit = game.battlefield.units.at(shot.overload ? shot.source : shot.target);
+    const bool overload = std::holds_alternative<TowerOverload>(shot.data);
+    Unit & unit = game.battlefield.units.at(overload ? shot.source : shot.target);
 
     if (unit.isDestroyed())
     {
         return;
     }
 
-    if (shot.overload)
+    if (overload)
     {
         explode(game, unit);
     }

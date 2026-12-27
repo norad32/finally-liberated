@@ -213,13 +213,14 @@ struct MissileLaunch : Firing
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchBarrageThatHopsSeveralTimes", "[battle][firing]")
 {
     const Projectile & shot = launch(1);
-    CHECK(((shot.payload >= 3) && (shot.payload <= 6)));
+    const int hops = std::get<BarrageShot>(shot.data).hops;
+    CHECK(((hops >= 3) && (hops <= 6)));
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchWarpMissileAtTarget", "[battle][firing]")
 {
     const Projectile & shot = launch(2);
-    CHECK(((shot.payload >= 3) && (shot.target == 1)));
+    CHECK(((std::get<WarpShot>(shot.data).damage >= 3) && (shot.target == 1)));
 }
 
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[battle][firing]")

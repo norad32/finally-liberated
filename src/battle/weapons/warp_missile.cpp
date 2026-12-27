@@ -10,7 +10,7 @@
 
 void weapon::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.payload = weapon::rollPayload(Dice{game.rng}); // The severity of the last critical hit.
+    shot.data = WarpShot{.damage = weapon::rollPayload(Dice{game.rng})};
     weapon::launchMissile(game, unit, shot);
 }
 
@@ -33,7 +33,7 @@ void weapon::landWarp(BattleGame & game, const Projectile & shot)
         combat::absorbDamage(game, unit, 0);
         combat::absorbDamage(game, unit, 0);
 
-        if (combat::absorbDamage(game, unit, shot.payload))
+        if (combat::absorbDamage(game, unit, std::get<WarpShot>(shot.data).damage))
         {
             game.events(battle_event::ArmourHit{.unitIndex = shot.target});
             return;

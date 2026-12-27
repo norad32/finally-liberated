@@ -77,7 +77,7 @@ struct Critical : test_support::Impact
     void roll(uint32_t entry)
     {
         std::ranges::fill(titan.damage, entry);
-        land(warp).payload = 1;
+        land(warp).data = WarpShot{.damage = 1};
         resolve();
     }
 };

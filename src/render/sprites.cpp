@@ -869,7 +869,7 @@ void drawShots(Game * game)
         const Projectile * projectile =
             i < battle->shotCount ? &battle->shots.at(i) : &battle->trails.at(i - battle->shotCount);
 
-        if ((projectile->flight.frame == 0) || (projectile->flight.sheet < 0) || projectile->drop)
+        if ((projectile->flight.frame == 0) || (projectile->flight.sheet < 0) || projectile->isFalling())
         {
             continue;
         }
@@ -1281,7 +1281,7 @@ struct Fall
 {
     const Flight * flight{};
     const Drop * drop{};
-    const Projectile * lift{};
+    const LiftBeam * lift{};
 };
 
 Fall locateFall(const Battle * battle, int i, Position & position)
@@ -1295,10 +1295,11 @@ Fall locateFall(const Battle * battle, int i, Position & position)
        the last beam arrives. */
     for (const Projectile & shot : std::span{battle->shots}.first(static_cast<size_t>(battle->shotCount)))
     {
-        if (shot.lift && (shot.target == i))
+        if (shot.isLifting() && (shot.target == i))
         {
             position = shot.cell;
-            return {.flight = &shot.flight, .drop = shot.drop ? &*shot.drop : nullptr, .lift = &shot};
+            const auto & beam = std::get<LiftBeam>(shot.data);
+            return {.flight = &shot.flight, .drop = beam.drop ? &*beam.drop : nullptr, .lift = &beam};
         }
     }
 
@@ -1704,11 +1705,11 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
         height = at.height;
     }
 
-    if ((lift != nullptr) && (lift->beamDelay != 0) && (k == 4))
+    if ((lift != nullptr) && (lift->glowDelay != 0) && (k == 4))
     {
         Sprite beam =
             session->battleView->lift_beam.at(static_cast<size_t>((unit->unitType->flags & unit_type_flag::wide) != 0U))
-                .at(lift->beamFrame)
+                .at(lift->glowFrame)
                 .layers.front();
         beam.depth += height + sprite_art::markerLift;
         paint(game, beam, px, py, -1, 0, 0);

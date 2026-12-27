@@ -14,6 +14,7 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace
 {
@@ -104,11 +105,27 @@ void addMap(Hash & hash, const Map & map)
     }
 }
 
+int payloadOf(const Projectile & shot)
+{
+    if (const auto * barrage = std::get_if<BarrageShot>(&shot.data))
+    {
+        return barrage->hops;
+    }
+
+    if (const auto * warp = std::get_if<WarpShot>(&shot.data))
+    {
+        return warp->damage;
+    }
+
+    const auto * flame = std::get_if<FlameShot>(&shot.data);
+    return flame != nullptr ? flame->step : 0;
+}
+
 void addShots(Hash & hash, const Battle & battle)
 {
     for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shotCount)))
     {
-        hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, shot.payload);
+        hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, payloadOf(shot));
         addPosition(hash, shot.cell);
     }
 

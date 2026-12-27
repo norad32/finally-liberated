@@ -9,10 +9,13 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include <algorithm>
 #include <cstddef>
-#include <cstring>
+#include <span>
+#include <variant>
 
 namespace
 {
@@ -85,52 +88,74 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     battle.blastCount = active;
 }
 
-void updateLiftBeam(Battlefield & battlefield, Battle & battle, int first, Projectile & shot, int elapsed)
+// The first beam attaches to the victim. The last one holds it until it lands.
+void startGlow(Battle & battle, int first, int target)
 {
-    /* The first beam attaches to the victim. The last holds the
-       payload until landing, even after the middle beams expire. */
-    if (shot.firstBeam && (shot.flight.remaining <= 0))
+    for (int i = first; i < battle.shotCount; i++)
     {
-        for (int j = first; j < battle.shotCount; j++)
-        {
-            if (!battle.shots.at(j).lift || (battle.shots.at(j).target != shot.target))
-            {
-                continue;
-            }
+        Projectile & shot = battle.shots.at(i);
 
-            battle.shots.at(j).beamDelay = -1;
+        if (shot.isLifting() && (shot.target == target))
+        {
+            std::get<LiftBeam>(shot.data).glowDelay = -1;
             break;
-        }
-    }
-
-    if (shot.beamDelay != 0)
-    {
-        const auto & beam =
-            battle.timing.liftBeam.at(static_cast<size_t>(battlefield.units.at(shot.target).unitType->isWide()));
-
-        if (shot.beamDelay < 0)
-        {
-            shot.beamDelay = beam.ms.front();
-        }
-        else
-        {
-            shot.beamDelay -= elapsed;
-        }
-
-        while (shot.beamDelay <= 0)
-        {
-            shot.beamFrame = binary::toggleLowBit(shot.beamFrame);
-            shot.beamDelay += beam.ms.at(shot.beamFrame);
         }
     }
 }
 
+void advanceGlow(LiftBeam & beam, const FrameTimes<2> & times, int elapsed)
+{
+    if (beam.glowDelay == 0)
+    {
+        return;
+    }
+
+    if (beam.glowDelay < 0)
+    {
+        beam.glowDelay = times.ms.front();
+    }
+    else
+    {
+        beam.glowDelay -= elapsed;
+    }
+
+    while (beam.glowDelay <= 0)
+    {
+        beam.glowFrame = binary::toggleLowBit(beam.glowFrame);
+        beam.glowDelay += times.ms.at(beam.glowFrame);
+    }
+}
+
+// Returns false once the victim has landed.
+bool advanceLiftBeam(BattleGame & game, Projectile & shot, int first, int elapsed)
+{
+    auto * beam = std::get_if<LiftBeam>(&shot.data);
+
+    if (beam == nullptr)
+    {
+        return true;
+    }
+
+    const Battlefield & battlefield = game.battlefield;
+    Battle & battle = *battlefield.battle;
+
+    if (beam->first && (shot.flight.remaining <= 0))
+    {
+        startGlow(battle, first, shot.target);
+    }
+
+    const bool wide = battlefield.units.at(shot.target).unitType->isWide();
+    advanceGlow(*beam, battle.timing.liftBeam.at(static_cast<size_t>(wide)), elapsed);
+
+    const bool falling = beam->last && (beam->drop || (shot.flight.remaining <= 0));
+    return !falling || weapon::dropVictim(game, shot, elapsed);
+}
+
 bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
-    auto & battlefield = game.battlefield;
-    auto & battle = *battlefield.battle;
+    const Battle & battle = *game.battlefield.battle;
 
-    if (!shot.drop)
+    if (!shot.isFalling())
     {
         const bool waiting = shot.flight.frame == 0;
         weapon::stepProjectile(battle, game.events, shot, elapsed);
@@ -146,9 +171,7 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
         combat::redirectShot(game, shot);
     }
 
-    updateLiftBeam(battlefield, battle, first, shot, elapsed);
-
-    if (shot.lift && (shot.drop || (shot.flight.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
+    if (!advanceLiftBeam(game, shot, first, elapsed))
     {
         return false;
     }
@@ -190,7 +213,8 @@ void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
 
     if ((first != 0) && (battle.shotCount != 0))
     {
-        memmove(battle.shots.data(), &battle.shots.at(first), battle.shotCount * sizeof *battle.shots.data());
+        const std::span shots{battle.shots};
+        std::ranges::move(shots.subspan(static_cast<size_t>(first), static_cast<size_t>(battle.shotCount)), shots.begin());
     }
 
     battle.volleyStart = previous;

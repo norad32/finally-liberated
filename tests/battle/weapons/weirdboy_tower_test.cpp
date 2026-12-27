@@ -28,7 +28,7 @@ struct TowerShot : test_support::Impact
 
     void explode()
     {
-        land(tower).overload = true;
+        land(tower).data = TowerOverload{};
         resolve();
     }
 };

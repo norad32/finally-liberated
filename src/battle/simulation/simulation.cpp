@@ -185,7 +185,7 @@ void expireDelay(BattleGame & game)
     for (int i = battle->volleyStart; !battle->impactForgotten && (i < battle->shotCount); i++)
     {
         if ((battle->shots.at(i).result != combat::ImpactResult::None) || (battle->shots.at(i).area != 0) ||
-            battle->shots.at(i).lift)
+            battle->shots.at(i).isLifting())
         {
             contact = true;
         }
