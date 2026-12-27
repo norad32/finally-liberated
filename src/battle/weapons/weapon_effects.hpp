@@ -38,6 +38,11 @@ void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const We
 // Returns false once the victim has landed.
 [[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
+void fireFlame(const BattleGame & game, const Unit & attacker, Projectile & shot);
+// Returns true while the flame goes on to the next tile.
+[[nodiscard]] bool landFlame(BattleGame & game, Projectile & shot);
+void advanceFires(BattleGame & game, int elapsed);
+
 void fireTower(BattleGame & game, const Unit & tower, Unit & target, const Weapon & weapon);
 // The shot leaves the tower after a wait.
 void dischargeTower(BattleGame & game, const Projectile & shot);

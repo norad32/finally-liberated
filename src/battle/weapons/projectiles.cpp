@@ -203,6 +203,7 @@ void advanceProjectiles(BattleGame & game, int elapsed)
     Battle * battle = game.battlefield.battle.get();
     advanceTrails(elapsed, *battle, game.events);
     advanceFlashes(elapsed, *battle, game.events);
+    weapon::advanceFires(game, elapsed);
     advanceVolley(game, elapsed, *battle);
     weapon::advanceSparks(game, elapsed);
 

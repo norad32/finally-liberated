@@ -78,6 +78,7 @@ struct Battle
     std::array<Blast, game_limits::blastSlots> blasts{};
     int blastCount{};
     std::vector<Spark> sparks;
+    std::vector<Fire> fires;
     bool impactForgotten{}; // The battle no longer waits for the shots in the air.
     int lastUnitIndex{};
     int lastMovement{};

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
 - Destroyer Rockets explode and hit everything around their target. One in five is a dud. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 - The Weirdboy Tower draws power from Orks nearby and strikes its target with it. With too much power, it can explode. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- Flame weapons burn everything in their path, friend and foe alike. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 
 ## [0.1.0] - 2026-12-25
 

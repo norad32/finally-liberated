@@ -4,6 +4,7 @@ target_sources(fl_battle PRIVATE
     destroyer_rockets.cpp
     field_tiles.cpp
     firing.cpp
+    flame.cpp
     kustom_kannon.cpp
     landing.cpp
     launch.cpp

@@ -11,6 +11,9 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
         case WeaponEffect::BarrageMissile:
             return weapon::landBarrage(game, shot);
 
+        case WeaponEffect::Flame:
+            return weapon::landFlame(game, shot);
+
         case WeaponEffect::WarpMissile:
             weapon::landWarp(game, shot);
             break;
@@ -41,7 +44,6 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 
         case WeaponEffect::KustomKannon:
         case WeaponEffect::BubbleChukka:
-        case WeaponEffect::Flame:
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:
             weapon::landShot(game, shot);

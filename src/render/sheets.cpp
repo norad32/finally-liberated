@@ -838,6 +838,41 @@ void loadSparkArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
     std::ranges::transform(art, game->session.battle->timing.spark.begin(), frameTimes<game_limits::pulseFrames>);
 }
 
+// The tip of a flame looks like the fires it leaves behind.
+void loadFlameArt(Game * game, const Asset & set, bool & ok, int & sheets, const Weapon * w)
+{
+    constexpr int emberPage = 998;
+    constexpr int flameAction = 2;
+    BattleView & view = *game->session.battleView;
+    BattleTiming & timing = game->session.battle->timing;
+
+    if ((w->effect() != WeaponEffect::Flame) || (timing.flameSheet >= 0))
+    {
+        return;
+    }
+
+    ok = ok && (sheets < missile_art::missileSheets) &&
+         actions(game, set.asFile(), emberPage, 0, view.emberArt.size(), view.emberArt);
+
+    if (!ok)
+    {
+        return;
+    }
+
+    const auto & fire = view.collapse.at(flameAction);
+    timing.fire = frameTimes(fire);
+    std::ranges::transform(view.emberArt, timing.embers.begin(), frameTimes<BattleTiming::fireFrames>);
+    timing.flameSheet = sheets++;
+    timing.missiles.at(timing.flameSheet).key = sprite_art::explosionPage;
+
+    for (int d = 0; d < board::directions; d++)
+    {
+        auto & tip = view.missiles.at(timing.flameSheet).at(d);
+        std::ranges::copy(std::span{fire}.first(tip.size()), tip.begin());
+        timing.missiles.at(timing.flameSheet).flight.at(d) = frameTimes(tip);
+    }
+}
+
 void loadBeamArt(Game * game, const Asset & set, bool & ok)
 {
     for (int size = 0; size < 2; size++)
@@ -1037,6 +1072,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
             loadPulseArt(game, set, ok, w);
 
             loadSparkArt(game, set, ok, w);
+            loadFlameArt(game, set, ok, sheets, w);
 
             const bool lift = w->effect() == WeaponEffect::LiftaDroppa;
 

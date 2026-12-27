@@ -4,6 +4,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 
@@ -41,6 +42,7 @@ struct Projectile
     static constexpr int flightStep = 20;
     static constexpr int pulseStep = 25;
     static constexpr int dropStep = 15;
+    static constexpr int flameStep = 30;
     const Weapon * weapon{};
     int source{};
     int target{};
@@ -73,6 +75,7 @@ struct Projectile
     int endHeight{board::elevationStep / 2};
     int travelStep{flightStep};
     FieldSnapshot snapshot{};
+    std::bitset<game_limits::maxUnits> burned; // Large units that a flame has already hit.
     int beamDelay{};
     int beamFrame{};
     std::array<int, game_limits::squadMembers> dropSteps{};
@@ -84,6 +87,18 @@ struct Projectile
         result = impact;
         hits = static_cast<int>(impact == combat::ImpactResult::Penetrated);
     }
+};
+
+// Left behind by a flame. Turns to embers.
+struct Fire
+{
+    int x{};
+    int y{};
+    bool embers{};
+    int action{};
+    int frame{};
+    int delay{};
+    int cycles{1};
 };
 
 // Glows at a unit, then flies to the Weirdboy Tower that the unit powers.

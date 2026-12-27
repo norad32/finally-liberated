@@ -4,6 +4,7 @@ if(FL_BUILD_GAME)
         barrage_missile_test.cpp
         destroyer_rockets_test.cpp
         firing_test.cpp
+        flame_test.cpp
         launch_test.cpp
         lifta_droppa_test.cpp
         projectiles_test.cpp

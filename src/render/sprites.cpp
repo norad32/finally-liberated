@@ -804,6 +804,31 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
     }
 }
 
+void drawFires(Game * game, const Session & session)
+{
+    constexpr int flameAction = 2;
+    constexpr int fireHeight = 8;
+    const BattleView & view = *session.battleView;
+
+    for (const Fire & fire : session.battle->fires)
+    {
+        if (fire.delay == 0)
+        {
+            continue;
+        }
+
+        const Pose & pose =
+            fire.embers ? view.emberArt.at(fire.action).at(fire.frame) : view.collapse.at(flameAction).at(fire.frame);
+        paint(game,
+              pose.layers.front(),
+              fire.x - (board::tilePixels * session.left),
+              fire.y - (board::tilePixels * session.top),
+              -1,
+              0,
+              fire.embers ? 0 : fireHeight);
+    }
+}
+
 void drawSparks(Game * game, const Session & session)
 {
     for (const Spark & spark : session.battle->sparks)
@@ -836,6 +861,7 @@ void drawShots(Game * game)
     {
         drawFields(game, session, battle);
         drawSparks(game, *session);
+        drawFires(game, *session);
     }
 
     for (int i = 0; (battle != nullptr) && (i < battle->shotCount + battle->trailCount); i++)
