@@ -39,11 +39,11 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             break;
 
         case WeaponEffect::LiftaDroppa:
-            // Only the last beam has an effect, and dropVictim() has already handled it.
+        case WeaponEffect::BubbleChukka:
+            // A bubble works at launch. The last beam has already dropped its victim.
             break;
 
         case WeaponEffect::KustomKannon:
-        case WeaponEffect::BubbleChukka:
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:
             weapon::landShot(game, shot);

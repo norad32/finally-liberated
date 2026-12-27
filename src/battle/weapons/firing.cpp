@@ -365,10 +365,13 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
     const Weapon * fired = nullptr;
     const int previous = isSnapFire ? battlefield.unitIndex(target) : attacker.target;
     attacker.target = battlefield.unitIndex(target);
+    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
+    Unit & victim = inBubble ? attacker : target;
 
     for (int i = profile.first; i < profile.end; i++)
     {
         const Weapon * weapon = unitWeapon(attacker, i);
+        range = inBubble ? 0 : range;
 
         if ((weapon == nullptr) || ((attacker.disabledSlots & binary::bit(i)) != 0U) || !mountReaches(*weapon, target, &range))
         {
@@ -383,8 +386,17 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         }
 
         spendDetachmentUses(attacker, battlefield, *weapon);
-        weapon::launch(game, attacker, &target, i, previous, nullptr);
+
+        // As in the original, a Bubble Chukka wastes its turn on infantry.
+        if ((weapon->effect() == WeaponEffect::BubbleChukka) && target.unitType->isInfantry())
+        {
+            return false;
+        }
+
+        weapon::launch(game, attacker, &victim, i, previous, nullptr);
     }
+
+    attacker.flags &= ~unit_flag::inBubble;
 
     if (fired == nullptr)
     {
@@ -464,7 +476,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
     const Position from = unit.position;
-    const int distance = staggeredDistance(from, cell);
+    int distance = staggeredDistance(from, cell);
     const int count = countCellWeapons(unit, profile, distance);
 
     if (count == 0)
@@ -492,6 +504,18 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
         battle.phase.rotateToFire(bank);
         battle.rotationPending = battle.cellOrder = true;
         return false;
+    }
+
+    if ((unit.flags & unit_flag::inBubble) != 0U)
+    {
+        unit.flags &= ~unit_flag::inBubble;
+        battle.areaFocus = from;
+        distance = 0;
+
+        if (countCellWeapons(unit, profile, distance) == 0)
+        {
+            return false;
+        }
     }
 
     battle.volleyStart = battle.shotCount;

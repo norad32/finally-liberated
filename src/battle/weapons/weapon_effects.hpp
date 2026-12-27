@@ -38,6 +38,9 @@ void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const We
 // Returns false once the victim has landed.
 [[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
+// Only the launch has an effect. The shot itself is just for show.
+void fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot);
+
 void fireFlame(const BattleGame & game, const Unit & attacker, Projectile & shot);
 // Returns true while the flame goes on to the next tile.
 [[nodiscard]] bool landFlame(BattleGame & game, Projectile & shot);

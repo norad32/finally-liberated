@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Battle: the computer can play in either slot, so it can also attack and move first. ([#90](https://github.com/norad32/finally-liberated/issues/90))
 - Quick Battle: the computer can play with armies of more than 3,000 points. ([#91](https://github.com/norad32/finally-liberated/issues/91))
 - Quick Battle: up to four armies in two teams, each played by a human or the computer. Original saves of these battles load too. ([#93](https://github.com/norad32/finally-liberated/issues/93))
+- Destroyer Rockets with a blast around their target. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- The attack of the Weirdboy Tower, powered by Orks nearby. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- Flame weapons that hit every unit in their path. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- The bubble of the Bubble Chukka. A vehicle inside hits itself with its next shots. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 
 ### Changed
 
@@ -73,9 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))
 - A unit fires at its target even if an earlier shot at a tile was interrupted. ([#143](https://github.com/norad32/finally-liberated/issues/143))
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
-- Destroyer Rockets explode and hit everything around their target. One in five is a dud. ([#39](https://github.com/norad32/finally-liberated/issues/39))
-- The Weirdboy Tower draws power from Orks nearby and strikes its target with it. With too much power, it can explode. ([#39](https://github.com/norad32/finally-liberated/issues/39))
-- Flame weapons burn everything in their path, friend and foe alike. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 
 ## [0.1.0] - 2026-12-25
 

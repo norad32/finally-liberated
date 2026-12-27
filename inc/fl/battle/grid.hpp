@@ -18,9 +18,6 @@ namespace board
 // The direction of an offset in pixels. North if there is no offset.
 [[nodiscard]] int pointDirection(int dx, int dy);
 
-// The same for a shot, which flies south-east if there is no offset.
-[[nodiscard]] int shotDirection(int dx, int dy);
-
 } // namespace board
 
 struct Position
