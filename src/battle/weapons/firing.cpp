@@ -570,6 +570,7 @@ bool fireSelected(BattleGame & game, const char * site)
         battle->phase.rotateToFire(battle->bank);
         game.events(battle_event::AttackPending{});
         battle->rotationPending = true;
+        battle->cellOrder = false;
         return true;
     }
 
