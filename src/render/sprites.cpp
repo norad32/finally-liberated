@@ -715,11 +715,11 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
     const int y = offsetY + previewBaseline(image.poses.front().front(), bounds.h);
     const int children = squadSize(*unitType) - 1;
     const Unit unit = {.position = {.facing = 3}};
-    const Pixel leader = memberOffset(unit, {}, 3);
+    const Pixel leader = memberOffset(unit, 3);
 
     for (int i = -1; i < children; i++)
     {
-        const auto [dx, dy] = i < 0 ? leader : memberOffset(unit, {}, (i + 4) % board::squadMembers);
+        const auto [dx, dy] = i < 0 ? leader : memberOffset(unit, (i + 4) % board::squadMembers);
 
         const Pose * pose =
             previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->type != 0))), now - image.started);
@@ -1775,13 +1775,13 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
             continue;
         }
 
-        auto [ox, oy] = n > 1 ? memberOffset(*unit, unitView, k) : Pixel{};
+        auto [ox, oy] = n > 1 ? memberOffset(*unit, k) : Pixel{};
 
         // A shot moves the squad at once, but it shows only with the first firing frame.
         if ((n > 1) && unit->recoilPending)
         {
-            ox += unitView.displayedScatter.at(k).front() - unitView.scatter.at(k).front();
-            oy += unitView.displayedScatter.at(k).at(1) - unitView.scatter.at(k).at(1);
+            ox += unitView.displayedScatter.at(k).front() - unit->scatter.at(k).front();
+            oy += unitView.displayedScatter.at(k).at(1) - unit->scatter.at(k).at(1);
         }
 
         MemberView view{

@@ -27,7 +27,7 @@ Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Po
 
     if (target.isSquad())
     {
-        const Pixel offset = memberOffset(target, battlefield.viewOf(target), board::leader);
+        const Pixel offset = memberOffset(target, board::leader);
         aim.x += offset.x;
         aim.y += offset.y;
     }
@@ -53,7 +53,7 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 
     if (attacker.isSquad())
     {
-        const Pixel offset = memberOffset(attacker, battlefield.viewOf(attacker), board::leader);
+        const Pixel offset = memberOffset(attacker, board::leader);
         anchor.x += offset.x;
         anchor.y += offset.y;
     }

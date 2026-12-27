@@ -121,7 +121,9 @@ Result carryOut(BattleGame & game, const battle_command::ChangeAltitude & order)
 
 Result carryOut(BattleGame & game, const battle_command::Face & face)
 {
-    select(game.battlefield, face.unitIndex).position.facing = board::standing(face.heading);
+    Unit & unit = select(game.battlefield, face.unitIndex);
+    unit.position.facing = board::standing(face.heading);
+    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
     return {};
 }
 

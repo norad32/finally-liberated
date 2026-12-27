@@ -58,7 +58,7 @@ void writeBattleDetachment(Writer & writer, const Session & session, int side, i
 
         if ((unit.side == side) && (unit.detachment == index) && !unit.detached)
         {
-            writeUnit(writer, unit, session.viewOf(unit));
+            writeUnit(writer, unit);
         }
     }
 }

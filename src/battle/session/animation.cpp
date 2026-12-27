@@ -113,7 +113,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
        Until then the previously installed channels still supply the image. */
     unitView.displayedRecoil = unit.recoil;
     unitView.displayedTime = unit.recoilTime;
-    unitView.displayedScatter = unitView.scatter;
+    unitView.displayedScatter = unit.scatter;
     unitView.posePending = false;
 
     if (((unit.flags & skipIdle) != 0U) || unit.route.active || (binary::masked(unit.recoil, recoilLock) != 0))

@@ -117,7 +117,7 @@ void captureSquadPositions(const Battlefield & battlefield, Unit & unit)
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        const Pixel offset = memberOffset(unit, battlefield.viewOf(unit), i);
+        const Pixel offset = memberOffset(unit, i);
         unit.members.at(i) = Member{.x = x + offset.x, .y = y + offset.y};
     }
 }
@@ -205,7 +205,7 @@ void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bo
 
         if (!centered)
         {
-            offset = memberOffset(unit, battlefield.viewOf(unit), i);
+            offset = memberOffset(unit, i);
         }
 
         member.goalX = x + offset.x;

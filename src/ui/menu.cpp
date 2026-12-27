@@ -988,7 +988,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
         }
         else
         {
-            const Pixel offset = memberOffset(unit, session.viewOf(unit), 4);
+            const Pixel offset = memberOffset(unit, 4);
             x += offset.x;
             y += offset.y;
         }

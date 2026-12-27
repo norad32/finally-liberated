@@ -266,12 +266,12 @@ namespace
 
 /* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
    next SET step for sprites whose action and coordinates did not change. */
-void snapDestination(Battlefield & battlefield, const Unit & unit, CosmeticRandom random)
+void snapDestination(Battlefield & battlefield, Unit & unit, CosmeticRandom random)
 {
     UnitView & unitView = battlefield.viewOf(unit);
     std::array<int, board::squadMembers> next = {};
     std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
-    memcpy(previous.data(), unitView.scatter.data(), sizeof previous);
+    memcpy(previous.data(), unit.scatter.data(), sizeof previous);
 
     if (unit.isSquad())
     {
@@ -299,7 +299,7 @@ void snapDestination(Battlefield & battlefield, const Unit & unit, CosmeticRando
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        if (memcmp(previous.at(i).data(), unitView.scatter.at(i).data(), sizeof previous.at(i)) == 0)
+        if (memcmp(previous.at(i).data(), unit.scatter.at(i).data(), sizeof previous.at(i)) == 0)
         {
             unitView.poseFrame.at(i) = next.at(i);
         }

@@ -569,7 +569,7 @@ void move(Game * game, int x, int y, int dir)
         }
     }
 
-    for (const Unit & unit : units)
+    for (Unit & unit : units)
     {
         scatterSquadMembers(game->session, unit, CosmeticRandom{game->rng});
     }

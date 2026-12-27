@@ -161,7 +161,7 @@ Pixel bodyPosition(const Battlefield & battlefield, const Unit & unit, int membe
 
     if (squad)
     {
-        offset = memberOffset(unit, battlefield.viewOf(unit), member);
+        offset = memberOffset(unit, member);
     }
 
     return {.x = (unit.position.x * board::tilePixels) + offset.x, .y = groundY(battlefield.map, unit.position) + offset.y};

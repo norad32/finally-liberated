@@ -141,6 +141,14 @@ TEST_CASE("StateHash_Should_IgnorePoses", "[battle][loop]")
     CHECK(stateHash(*battle.session, battle.game->rng) == before);
 }
 
+TEST_CASE("StateHash_Should_Change_If_SquadMemberStandsElsewhere", "[battle][loop]")
+{
+    Barrage battle{1};
+    const auto before = stateHash(*battle.session, battle.game->rng);
+    battle.target->scatter.front().front()++;
+    CHECK(stateHash(*battle.session, battle.game->rng) != before);
+}
+
 TEST_CASE("StateHash_Should_Change_If_UnitIsDamaged", "[battle][loop]")
 {
     Barrage battle{1};

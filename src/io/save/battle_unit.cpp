@@ -97,7 +97,7 @@ bool checkUnitPose(const Session & session, const Unit & unit, UnitClass unitCla
 }
 
 bool readPoseExtension(Reader & reader,
-                       Session & session,
+                       const Session & session,
                        const Catalog & catalog,
                        Random & rng,
                        Unit * unit,
@@ -125,7 +125,7 @@ bool readPoseExtension(Reader & reader,
         makeSquad(*unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
         unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
-        return readSquadPose(reader, *unit, session.viewOf(*unit), size);
+        return readSquadPose(reader, *unit, size);
     }
 
     if (unitClass == UnitClass::Aircraft)
@@ -175,7 +175,7 @@ bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit 
 
 } // namespace
 
-void writeUnit(Writer & writer, const Unit & unit, const UnitView & unitView)
+void writeUnit(Writer & writer, const Unit & unit)
 {
     writeUnitHeader(writer, unit, unitFrame(unit));
 
@@ -192,7 +192,7 @@ void writeUnit(Writer & writer, const Unit & unit, const UnitView & unitView)
 
     if ((unit.flags & unit_flag::squad) != 0U)
     {
-        writeSquadPose(writer, unit, unitView);
+        writeSquadPose(writer, unit);
     }
 }
 

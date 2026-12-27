@@ -124,7 +124,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
         }
         else
         {
-            const Pixel offset = memberOffset(unit, battlefield.viewOf(unit), board::leader);
+            const Pixel offset = memberOffset(unit, board::leader);
             x += offset.x;
             y += offset.y;
         }
@@ -142,7 +142,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        const Pixel offset = memberOffset(unit, battlefield.viewOf(unit), i);
+        const Pixel offset = memberOffset(unit, i);
         unit.members.at(i) = Member{
             .x = (boarding ? x : tx) + offset.x,
             .y = (boarding ? y : ty) + offset.y,

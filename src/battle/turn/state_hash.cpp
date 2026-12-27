@@ -73,7 +73,14 @@ void addUnit(Hash & hash, const Unit & unit)
     addPosition(hash, unit.position);
     hash.add(unit.movement, unit.uses, unit.snapFireShots, unit.engagements, unit.target);
     hash.add(unit.disabledSlots, unit.markedSlots, unit.damagedChannels, unit.capacity, unit.shieldsDown, unit.damage);
-    hash.add(keyOf(unit.replacement), unit.quantity, unit.memberDelays, unit.dugIn, unit.digging, unit.detached, unit.unplaced);
+    hash.add(keyOf(unit.replacement),
+             unit.quantity,
+             unit.memberDelays,
+             unit.scatter,
+             unit.dugIn,
+             unit.digging,
+             unit.detached,
+             unit.unplaced);
 
     for (const Weapon * weapon : unit.mounted)
     {

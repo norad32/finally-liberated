@@ -907,7 +907,7 @@ void flashTarget(Session * session, const Unit * unit)
 
     if ((foe->flags & unit_flag::squad) != 0U)
     {
-        offset = memberOffset(*foe, session->viewOf(*foe), 4);
+        offset = memberOffset(*foe, 4);
     }
 
     view.target_x = (target.x * board::tilePixels) + offset.x;
@@ -951,7 +951,7 @@ void prepareBattlePoses(Game * game, Session * session)
         }
 
         std::array<std::array<int8_t, 2>, board::squadMembers> deployed{};
-        memcpy(deployed.data(), unitView.scatter.data(), sizeof deployed);
+        memcpy(deployed.data(), unit->scatter.data(), sizeof deployed);
         scatterSquadMembers(*session, *unit, CosmeticRandom{game->rng});
 
         /* Keep the next SET frame if the action and anchor are unchanged. The stopped clock has
@@ -959,7 +959,7 @@ void prepareBattlePoses(Game * game, Session * session)
         for (int j = 0; j < board::squadMembers; j++)
         {
             unitView.nextPose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
-                                      (memcmp(deployed.at(j).data(), unitView.scatter.at(j).data(), 2) == 0);
+                                      (memcmp(deployed.at(j).data(), unit->scatter.at(j).data(), 2) == 0);
         }
     }
 
@@ -2191,7 +2191,6 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
     {
         std::ignore = submit(*game, battle_command::Face{.unitIndex = session->selected, .heading = id - tactical_id::north});
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
     }
     else if (id != 0)
     {

@@ -179,6 +179,8 @@ struct Unit
     bool embarkedPose{};
     // Extra milliseconds per animation step of each squad member. Zero marks a dead one.
     std::array<uint8_t, game_limits::squadMembers> memberDelays{};
+    // Random places on the tile. Shots start and end there, so they change how long a shot flies.
+    std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
     std::array<Member, game_limits::squadMembers> members{};
     bool arrived{};
     bool reserved{};

@@ -117,7 +117,7 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     {
         /* The follow marker is attached relative to the leader's
            rounded pixel anchor, not relative to the cell. */
-        const Pixel offset = memberOffset(unit, unitView, 4);
+        const Pixel offset = memberOffset(unit, 4);
         const Member & leader = unit.members.at(4);
         const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;
         session.battleView->marker_dx += offset.x - (leader.x - (event.from.x * board::tilePixels));

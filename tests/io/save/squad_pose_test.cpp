@@ -46,7 +46,7 @@ struct SquadSave : test_support::BattleSave
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_RepeatHorizontalSquadScatterInPlaceOfVertical", "[io][save][squad]")
 {
-    game->session.viewOf(squad).scatter = {{{-2, 1}, {1, 0}, {-1, 2}, {2, -1}, {0, 1}}};
+    squad.scatter = {{{-2, 1}, {1, 0}, {-1, 2}, {2, -1}, {0, 1}}};
     CHECK(savedPose().starts_with("\xfe\x01\xff\x02\0\xfe\x01\xff\x02\0"sv));
 }
 

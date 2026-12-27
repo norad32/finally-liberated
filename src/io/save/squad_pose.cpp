@@ -1,6 +1,5 @@
 #include "io/save/squad_pose.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/reader.hpp"
 #include "io/save/writer.hpp"
@@ -22,12 +21,12 @@ constexpr std::array memberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
 
 } // namespace
 
-void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitView)
+void writeSquadPose(Writer & writer, const Unit & unit)
 {
     // Version 1090 writes X scatter twice in place of separate X and Y arrays.
     for (int copy = 0; copy < 2; copy++)
     {
-        for (const auto & offset : unitView.scatter)
+        for (const auto & offset : unit.scatter)
         {
             put8(&writer, offset.front());
         }
@@ -64,7 +63,7 @@ void writeSquadPose(Writer & writer, const Unit & unit, const UnitView & unitVie
     put16(&writer, mask);
 }
 
-bool readSquadPose(Reader & reader, Unit & unit, UnitView & unitView, int size)
+bool readSquadPose(Reader & reader, Unit & unit, int size)
 {
     if ((size == 2) && (unit.digging || unit.dugIn))
     {
@@ -79,9 +78,9 @@ bool readSquadPose(Reader & reader, Unit & unit, UnitView & unitView, int size)
         return false;
     }
 
-    for (size_t i = 0; i < unitView.scatter.size(); i++)
+    for (size_t i = 0; i < unit.scatter.size(); i++)
     {
-        unitView.scatter.at(i).front() = std::bit_cast<int8_t>(storage::at(*duplicate, i));
+        unit.scatter.at(i).front() = std::bit_cast<int8_t>(storage::at(*duplicate, i));
     }
 
     for (auto & coordinate : unit.squadX)

@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <cstring>
 
-void scatterSquadMembers(Battlefield & battlefield, const Unit & unit, CosmeticRandom random)
+void scatterSquadMembers(Battlefield & battlefield, Unit & unit, CosmeticRandom random)
 {
     UnitView & unitView = battlefield.viewOf(unit);
     unitView.childDugIn = unit.dugIn;
@@ -31,12 +31,12 @@ void scatterSquadMembers(Battlefield & battlefield, const Unit & unit, CosmeticR
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        unitView.scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
-        unitView.scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
+        unit.scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
+        unit.scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
     }
 }
 
-Pixel memberOffset(const Unit & unit, const UnitView & unitView, int member)
+Pixel memberOffset(const Unit & unit, int member)
 {
     static constexpr std::array<std::array<int, 5>, 8> dx = {
         {
@@ -66,7 +66,7 @@ Pixel memberOffset(const Unit & unit, const UnitView & unitView, int member)
     const int dir = board::heading((unit.transferAction != 0) ? unit.transferAction : facing);
     const int j = (member + 1) % 5;
     return {
-        .x = dx.at(dir).at(j) + unitView.scatter.at(member).front(),
-        .y = dy.at(dir).at(j) + unitView.scatter.at(member).at(1),
+        .x = dx.at(dir).at(j) + unit.scatter.at(member).front(),
+        .y = dy.at(dir).at(j) + unit.scatter.at(member).at(1),
     };
 }

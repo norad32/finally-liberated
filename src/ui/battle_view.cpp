@@ -55,7 +55,7 @@ bool inView(const Session * session, const Unit * unit)
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {
-        const Pixel offset = memberOffset(*unit, session->viewOf(*unit), 4);
+        const Pixel offset = memberOffset(*unit, 4);
         x += offset.x;
         y += offset.y;
     }
