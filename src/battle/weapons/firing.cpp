@@ -119,7 +119,8 @@ void releaseMisses(Battle & battle)
         const Projectile projectile = battle.shots.at(i);
 
         if ((projectile.result != combat::ImpactResult::None) || (projectile.area != 0) || projectile.lift ||
-            projectile.weapon->isMissile() || (projectile.weapon->effect() == WeaponEffect::PulsaRokkit))
+            projectile.overload || projectile.weapon->isMissile() ||
+            (projectile.weapon->effect() == WeaponEffect::PulsaRokkit) || (projectile.weapon->effect() == WeaponEffect::Flame))
         {
             battle.shots.at(active++) = projectile;
         }
@@ -160,14 +161,9 @@ const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
     return dugIn ? timing.dugInRecoil.at(bank) : timing.recoil.at(bank);
 }
 
-void recoil(Unit & unit, UnitView & unitView, int bank)
+void startFiringPose(Unit & unit, UnitView & unitView, const UnitTiming::Directions & directions, int pose)
 {
-    if (bank >= 3)
-    {
-        return;
-    }
-
-    const auto & times = recoilTimes(unit, bank).at(board::heading(unit.position.facing));
+    const auto & times = directions.at(board::heading(unit.position.facing));
 
     if (times.count == 0)
     {
@@ -182,8 +178,7 @@ void recoil(Unit & unit, UnitView & unitView, int bank)
     }
 
     unit.recoilPending = true;
-    constexpr int recoilBit = 5;
-    unit.recoil = static_cast<int>(binary::bit(recoilBit + bank));
+    unit.recoil = pose;
 
     if (!unit.isSquad())
     {
@@ -199,6 +194,21 @@ void recoil(Unit & unit, UnitView & unitView, int bank)
         unit.recoilTime += times.count * unit.memberDelays.at(board::leader);
     }
 }
+
+} // namespace
+
+void combat::startRecoil(Unit & unit, UnitView & unitView, int bank)
+{
+    constexpr int recoilBit = 5;
+
+    if (bank < 3)
+    {
+        startFiringPose(unit, unitView, recoilTimes(unit, bank), static_cast<int>(binary::bit(recoilBit + bank)));
+    }
+}
+
+namespace
+{
 
 /* Anti-air mounts share a running distance. Each halves the distance inherited by later
    mounts, even on a miss. */
@@ -227,7 +237,8 @@ int shotLimit(const Unit & unit, const WeaponProfile & profile)
     {
         const Weapon * weapon = unitWeapon(unit, i);
         const WeaponEffect effect = weapon != nullptr ? weapon->effect() : WeaponEffect::Shot;
-        const bool burst = (effect == WeaponEffect::KustomKannon) || (effect == WeaponEffect::LiftaDroppa);
+        const bool burst = (effect == WeaponEffect::KustomKannon) || (effect == WeaponEffect::LiftaDroppa) ||
+                           (effect == WeaponEffect::WeirdboyTower);
         shots += burst ? combat::burstLimit : 1;
     }
 
@@ -300,7 +311,14 @@ void spendDetachmentUses(const Unit & attacker, Battlefield & battlefield, const
 
 void finishFiring(Battlefield & battlefield, Unit & unit, int bank, bool isSnapFire)
 {
-    recoil(unit, battlefield.viewOf(unit), bank);
+    if (unit.timing->charge.front().count != 0)
+    {
+        startFiringPose(unit, battlefield.viewOf(unit), unit.timing->charge, board::charge);
+    }
+    else
+    {
+        combat::startRecoil(unit, battlefield.viewOf(unit), bank);
+    }
 
     if (!isSnapFire)
     {
@@ -340,16 +358,20 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
     }
 
     battle->volleyStart = battle->shotCount;
+    battle->impactForgotten = false;
     observeVolley(game, attacker, isSnapFire);
 
     int range = combat::separation(attacker, target);
     const Weapon * fired = nullptr;
     const int previous = isSnapFire ? battlefield.unitIndex(target) : attacker.target;
     attacker.target = battlefield.unitIndex(target);
+    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
+    Unit & victim = inBubble ? attacker : target;
 
     for (int i = profile.first; i < profile.end; i++)
     {
         const Weapon * weapon = unitWeapon(attacker, i);
+        range = inBubble ? 0 : range;
 
         if ((weapon == nullptr) || ((attacker.disabledSlots & binary::bit(i)) != 0U) || !mountReaches(*weapon, target, &range))
         {
@@ -364,8 +386,17 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         }
 
         spendDetachmentUses(attacker, battlefield, *weapon);
-        weapon::launch(game, attacker, &target, i, previous, nullptr);
+
+        // As in the original, a Bubble Chukka wastes its turn on infantry.
+        if ((weapon->effect() == WeaponEffect::BubbleChukka) && target.unitType->isInfantry())
+        {
+            return false;
+        }
+
+        weapon::launch(game, attacker, &victim, i, previous, nullptr);
     }
+
+    attacker.flags &= ~unit_flag::inBubble;
 
     if (fired == nullptr)
     {
@@ -445,7 +476,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
     const Position from = unit.position;
-    const int distance = staggeredDistance(from, cell);
+    int distance = staggeredDistance(from, cell);
     const int count = countCellWeapons(unit, profile, distance);
 
     if (count == 0)
@@ -473,6 +504,18 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
         battle.phase.rotateToFire(bank);
         battle.rotationPending = battle.cellOrder = true;
         return false;
+    }
+
+    if ((unit.flags & unit_flag::inBubble) != 0U)
+    {
+        unit.flags &= ~unit_flag::inBubble;
+        battle.areaFocus = from;
+        distance = 0;
+
+        if (countCellWeapons(unit, profile, distance) == 0)
+        {
+            return false;
+        }
     }
 
     battle.volleyStart = battle.shotCount;

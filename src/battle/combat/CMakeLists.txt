@@ -9,4 +9,5 @@ target_sources(fl_battle PRIVATE
     impact.cpp
     morale.cpp
     targeting.cpp
+    tower_power.cpp
 )

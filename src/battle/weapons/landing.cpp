@@ -11,6 +11,9 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
         case WeaponEffect::BarrageMissile:
             return weapon::landBarrage(game, shot);
 
+        case WeaponEffect::Flame:
+            return weapon::landFlame(game, shot);
+
         case WeaponEffect::WarpMissile:
             weapon::landWarp(game, shot);
             break;
@@ -27,16 +30,21 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landAreaShot(game, shot);
             break;
 
+        case WeaponEffect::DestroyerRockets:
+            weapon::landDestroyerRocket(game, shot);
+            break;
+
+        case WeaponEffect::WeirdboyTower:
+            weapon::landTowerShot(game, shot);
+            break;
+
         case WeaponEffect::LiftaDroppa:
-            // Only the last beam has an effect, and dropVictim() has already handled it.
+        case WeaponEffect::BubbleChukka:
+            // A bubble works at launch. The last beam has already dropped its victim.
             break;
 
         case WeaponEffect::KustomKannon:
-        case WeaponEffect::WeirdboyTower:
-        case WeaponEffect::BubbleChukka:
-        case WeaponEffect::Flame:
         case WeaponEffect::Snapper:
-        case WeaponEffect::DestroyerRockets:
         case WeaponEffect::Shot:
             weapon::landShot(game, shot);
             break;

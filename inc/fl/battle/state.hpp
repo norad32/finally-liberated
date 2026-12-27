@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace game_limits
 {
@@ -76,6 +77,9 @@ struct Battle
     int recordedCount{};
     std::array<Blast, game_limits::blastSlots> blasts{};
     int blastCount{};
+    std::vector<Spark> sparks;
+    std::vector<Fire> fires;
+    bool impactForgotten{}; // The battle no longer waits for the shots in the air.
     int lastUnitIndex{};
     int lastMovement{};
     int lastUses{};

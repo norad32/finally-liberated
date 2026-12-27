@@ -1,8 +1,11 @@
 target_sources(fl_battle PRIVATE
     area_shot.cpp
     barrage_missile.cpp
+    bubble_chukka.cpp
+    destroyer_rockets.cpp
     field_tiles.cpp
     firing.cpp
+    flame.cpp
     kustom_kannon.cpp
     landing.cpp
     launch.cpp
@@ -15,4 +18,5 @@ target_sources(fl_battle PRIVATE
     volley.cpp
     vortex_missile.cpp
     warp_missile.cpp
+    weirdboy_tower.cpp
 )

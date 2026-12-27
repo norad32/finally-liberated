@@ -804,6 +804,53 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
     }
 }
 
+void drawFires(Game * game, const Session & session)
+{
+    constexpr int flameAction = 2;
+    constexpr int fireHeight = 8;
+    const BattleView & view = *session.battleView;
+
+    for (const Fire & fire : session.battle->fires)
+    {
+        if (fire.delay == 0)
+        {
+            continue;
+        }
+
+        const Pose & pose =
+            fire.embers ? view.emberArt.at(fire.action).at(fire.frame) : view.collapse.at(flameAction).at(fire.frame);
+        paint(game,
+              pose.layers.front(),
+              fire.x - (board::tilePixels * session.left),
+              fire.y - (board::tilePixels * session.top),
+              -1,
+              0,
+              fire.embers ? 0 : fireHeight);
+    }
+}
+
+void drawSparks(Game * game, const Session & session)
+{
+    for (const Spark & spark : session.battle->sparks)
+    {
+        if (spark.frame == Spark::hidden)
+        {
+            continue;
+        }
+
+        const auto phase = static_cast<size_t>(spark.flying);
+        const FlightPoint at = projectilePosition(spark.flight, spark.flight.frame);
+        const int frame = spark.frame % session.battle->timing.spark.at(phase).count;
+        paint(game,
+              session.battleView->sparkArt.at(phase).at(frame).layers.front(),
+              at.point.x - (board::tilePixels * session.left),
+              at.point.y - (board::tilePixels * session.top),
+              -1,
+              0,
+              at.height);
+    }
+}
+
 void drawShots(Game * game)
 {
     const Session * session = &game->session;
@@ -813,6 +860,8 @@ void drawShots(Game * game)
     if (battle != nullptr)
     {
         drawFields(game, session, battle);
+        drawSparks(game, *session);
+        drawFires(game, *session);
     }
 
     for (int i = 0; (battle != nullptr) && (i < battle->shotCount + battle->trailCount); i++)
@@ -1306,7 +1355,8 @@ void selectAutomaticPose(const Battle * battle,
 void selectRecoilPose(const Unit * unit, const UnitView & unitView, int dir, const UnitArt * art, const Pose *& pose)
 {
     const int bank = unitView.displayedRecoil == 0x80 ? 2 : static_cast<int>(unitView.displayedRecoil == 0x40);
-    const auto & frames = recoilPoses(*unit, *art, bank).at(dir);
+    const bool charging = unitView.displayedRecoil == board::charge;
+    const auto & frames = (charging ? art->charge : recoilPoses(*unit, *art, bank)).at(dir);
     int left = unitView.displayedTime;
 
     for (int frame = sprite_art::lastDriveFrame; frame >= 0; frame--)

@@ -13,7 +13,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
@@ -48,17 +47,12 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     const Weapon * weapon = shot.weapon;
     /* The initial aim follows the leader sprite. Only a penetrating
        hit replaces that point with the center of the target tile. */
-    Pixel aim = combat::tilePoint(battlefield.map, shot.cell);
-    aim.y -= target.altitude;
+    Pixel aim = weapon::aimAtUnit(battlefield, target, shot.cell);
 
-    if (target.isSquad())
-    {
-        const Pixel offset = memberOffset(target, battlefield.viewOf(target), board::leader);
-        aim.x += offset.x;
-        aim.y += offset.y;
-    }
-
-    const bool multi = target.unitType->isSquad();
+    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
+    // As in the original, a unit in a bubble fires as many shots as its real target allows.
+    const Unit & chosen = inBubble ? battlefield.units.at(attacker.target) : target;
+    const bool multi = chosen.unitType->isSquad();
     int shots = weapon::shotCount(attacker, slot);
 
     if (multi)
@@ -76,7 +70,10 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
-        if (Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent <= chance)
+        const int roll = Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
+
+        // In a bubble, shots can't miss until one penetrates.
+        if ((roll <= chance) || (inBubble && (shot.hits == 0)))
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, *weapon, aim);
             accumulateHits(shot, impact.result);

@@ -16,4 +16,7 @@ namespace weapon
 [[nodiscard]] int shotCount(const Unit & unit, int slot);
 void project(const Battlefield & battlefield, const Unit & attacker, int slot, Projectile & shot, Pixel aim);
 
+// Where a shot at this tile meets the unit.
+[[nodiscard]] Pixel aimAtUnit(const Battlefield & battlefield, const Unit & target, Position tile);
+
 } // namespace weapon

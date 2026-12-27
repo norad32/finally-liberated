@@ -1,5 +1,6 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/combat/tower_power.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -14,7 +15,6 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
-#include <algorithm>
 #include <cstdint>
 
 namespace
@@ -22,9 +22,6 @@ namespace
 
 constexpr int rankBonus = 15;
 constexpr int rangeScale = 5;
-constexpr int chargeRange = 7;
-constexpr int chargeChoices = 5;
-constexpr int chargeThreshold = 39;
 constexpr int baseChance = 25;
 
 } // namespace
@@ -102,65 +99,6 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
 namespace
 {
 
-/* The tower draws power from nearby allies on each evaluation. Zero charge deliberately
-   enters the second bracket. Preview suppresses the sparks, but equipped allies and
-   overload still consume draws. */
-int towerPreview(const Battlefield & battlefield, Dice dice, const Unit & unit, Weapon & preview)
-{
-    int charge = 0;
-
-    for (const Unit & ally : battlefield.allUnits())
-    {
-        if (hostile(battlefield, ally.side, unit.side) || !ally.isActive())
-        {
-            continue;
-        }
-
-        const int distance = combat::separation(ally, unit);
-
-        if ((distance == 0) || (distance >= chargeRange))
-        {
-            continue;
-        }
-
-        if (ally.isSquad())
-        {
-            charge += 2;
-        }
-        else if ((ally.flags & unit_flag::shielded) != 0U)
-        {
-            charge++;
-        }
-        else if (ally.isTitan())
-        {
-            charge += 1 + (dice.roll("special_parameters:1") % chargeChoices);
-        }
-    }
-
-    if ((charge > chargeThreshold) && (dice.roll("special_parameters:3") % chargeChoices == 0))
-    {
-        return 0;
-    }
-
-    constexpr int tierWidth = 10;
-    constexpr int peakTier = 5;
-    constexpr int penetrationStep = 20;
-    constexpr int maxCharge = peakTier * tierWidth;
-    constexpr int highMultiplier = 6;
-    constexpr int peakMultiplier = 8;
-    const int scale = charge == 0 ? 2 : std::min(peakTier, 1 + ((charge - 1) / tierWidth));
-    preview.penetration = static_cast<int8_t>(penetrationStep * (scale + 1));
-    int multiplier = scale;
-
-    if (scale == peakTier)
-    {
-        multiplier = charge <= maxCharge ? highMultiplier : peakMultiplier;
-    }
-
-    preview.multiplier = static_cast<int8_t>(multiplier);
-    return unit.unitType->second.front() / peakTier * scale;
-}
-
 /* Lifting a squad removes all its members, so do not divide by the survivor count or apply
    the ordinary penetration test. */
 int liftValue(const UnitType & unitType)
@@ -215,7 +153,14 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
     if (weapon->effect() == WeaponEffect::WeirdboyTower)
     {
         preview = *weapon;
-        chance = towerPreview(battlefield, dice, attacker, preview);
+
+        if (const auto power = combat::towerPower(battlefield, dice, attacker))
+        {
+            preview.penetration = static_cast<int8_t>(power->strength);
+            preview.multiplier = static_cast<int8_t>(power->shots);
+            chance = power->chance;
+        }
+
         weapon = &preview;
     }
     else if (weapon->effect() == WeaponEffect::BubbleChukka)

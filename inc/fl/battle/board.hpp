@@ -9,6 +9,7 @@ inline constexpr unsigned directionMask = 7U;
 inline constexpr unsigned elevationMask = 0x70U;
 inline constexpr unsigned setMask = 15U;
 inline constexpr int firstFlatTile = 15;
+inline constexpr int charge = 8; // Loading up before a shot.
 inline constexpr int advancing = 0x30;
 inline constexpr int charging = 0x50;
 inline constexpr int defending = 0x60;

@@ -20,6 +20,21 @@ Pixel weapon::mountOffset(const Unit & unit, int slot, int direction)
     return {.x = offset.x, .y = offset.y - mount.at(2)};
 }
 
+Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Position tile)
+{
+    Pixel aim = combat::tilePoint(battlefield.map, tile);
+    aim.y -= target.altitude;
+
+    if (target.isSquad())
+    {
+        const Pixel offset = memberOffset(target, battlefield.viewOf(target), board::leader);
+        aim.x += offset.x;
+        aim.y += offset.y;
+    }
+
+    return aim;
+}
+
 int weapon::shotCount(const Unit & unit, int slot)
 {
     return unit.isTitan() ? unit.quantity.at(slot) : unit.unitType->first.at(slot);
@@ -45,7 +60,7 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 
     const Pixel offset = mountOffset(attacker, slot, board::heading(attacker.position.facing));
     const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
-    const int angle = board::shotDirection(aim.x - anchor.x, aim.y - anchor.y);
+    const int angle = board::pointDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
     shot.x = muzzle.x;
     shot.y = muzzle.y;

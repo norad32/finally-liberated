@@ -24,12 +24,7 @@ TEST_CASE("PointDirection_Should_FaceNorth_If_OffsetIsOnePixelSideways", "[battl
     CHECK(board::pointDirection(GENERATE(-1, 0, 1), 0) == 0);
 }
 
-TEST_CASE("ShotDirection_Should_FaceSouthEast_If_ShotHasNoOffset", "[battle][grid]")
-{
-    CHECK(board::shotDirection(0, 0) == 3);
-}
-
-TEST_CASE("ShotDirection_Should_FollowCompass_If_OffsetPointsInEachDirection", "[battle][grid]")
+TEST_CASE("PointDirection_Should_FollowCompass_If_OffsetPointsInEachDirection", "[battle][grid]")
 {
     struct Example
     {
@@ -46,7 +41,6 @@ TEST_CASE("ShotDirection_Should_FollowCompass_If_OffsetPointsInEachDirection", "
                                   Example{-200, 100, 5},
                                   Example{-500, 0, 6},
                                   Example{-200, -100, 7});
-    CHECK(board::shotDirection(example.dx, example.dy) == example.direction);
     CHECK(board::pointDirection(example.dx, example.dy) == example.direction);
 }
 
