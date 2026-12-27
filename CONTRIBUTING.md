@@ -102,7 +102,22 @@ Split a large feature into sub-issues that can be finished one at a time.
    ```
 
    If a fixed bug is also in the Windows game, write `([#12](…), original)`.
-6. Open a pull request that covers one topic and explains how you tested it. Mention the bug or feature in its description, for example `#12`, and write `Fixes #12` in the commit message. GitHub closes the issue once that commit reaches `main`.
+6. Open a pull request that covers one topic, and fill in the template. Choose the current release branch as its base, for example `release/v0.2.0`. GitHub suggests `main`, which only receives finished releases. Write `Fixes #12` in the commit message, not only in the pull request. GitHub closes the issue once that commit reaches `main`.
+
+A good pull request looks like this:
+
+> **Stop Undo from stacking two units**
+>
+> **Why:** Undo can put two units on the same tile. See #12.
+>
+> **Changes:** Selecting another unit now ends the chance to undo. Start with
+> `undoOrder` in `src/battle/orders.cpp`.
+>
+> **Original game:** Undo has no effect there once another unit has been
+> selected. I tried it in the tutorial.
+>
+> **Testing:** I moved two squads in the tutorial and clicked Undo after each
+> move. Only the last one could be undone.
 
 ### Style
 
