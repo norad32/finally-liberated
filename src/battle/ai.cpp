@@ -2,6 +2,7 @@
 #include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace ai_rules
@@ -66,6 +68,14 @@ struct Choices
     int total{};
     std::optional<uint32_t> laterTarget;
 };
+
+void pauseSearch(Game & game)
+{
+    if (game.searchStep != nullptr)
+    {
+        game.searchStep(game);
+    }
+}
 
 int distance(Position left, Position right)
 {
@@ -485,7 +495,25 @@ void recall(Session * session)
 namespace
 {
 
-using air_support::recall;
+void give(Game & game, const Command & command)
+{
+    std::ignore = submit(game, command);
+}
+
+void hold(Game & game, const Unit & unit)
+{
+    give(game, battle_command::Hold{.unitIndex = game.session.unitIndex(&unit)});
+}
+
+void recall(Game & game)
+{
+    give(game, battle_command::RecallAircraft{});
+}
+
+bool move(Game & game, const Unit & unit, Position goal)
+{
+    return submit(game, battle_command::Move{.unitIndex = game.session.unitIndex(&unit), .goal = goal}).has_value();
+}
 
 void objectiveGoal(Session * session, Unit * unit)
 {
@@ -649,7 +677,7 @@ void rankMove(Game * game, Unit * unit)
                 continue;
             }
 
-            serviceEvents(game);
+            pauseSearch(*game);
             int score = scoreTile(session, unit, position, radius, minimum, high);
 
             if (remaining != 0)
@@ -672,21 +700,11 @@ void rankMove(Game * game, Unit * unit)
 
     if ((best.x != unit->position.x) || (best.y != unit->position.y))
     {
-        aiMove(game, unit, best.x, best.y);
-        return;
+        std::ignore = move(*game, *unit, best);
     }
-
-    if (((unit->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry) && !unit->dugIn &&
-        (unit->movement >= unit->unitType->speed) && canDigIn(&session->map, best.x, best.y))
+    else if (!submit(*game, battle_command::DigIn{.unitIndex = session->unitIndex(unit)}))
     {
-        unit->digging = true;
-        scatterSquadMembers(game->session, *unit, CosmeticRandom{game->rng});
-        unit->movement = 0;
-        session->action_mode = 1;
-    }
-    else
-    {
-        unit->flags |= ai_order::held;
+        hold(*game, *unit);
     }
 }
 
@@ -706,7 +724,7 @@ void rateDetachment(Game * game, Session * session, int detachment, Unit *& best
             continue;
         }
 
-        serviceEvents(game);
+        pauseSearch(*game);
         findRoute(session, left, left->position.x, left->position.y, true, true);
 
         /* Restoring projected detachment mates to their live anchors drops the previous step's
@@ -740,7 +758,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
 {
     if ((battle->sortie != nullptr) && (battle->sortie->uses == 0))
     {
-        recall(session);
+        recall(*game);
         return;
     }
 
@@ -749,8 +767,8 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
     if ((battle->lastUnitIndex == session->selected) && (best->uses == battle->last_uses) &&
         (best->movement == battle->last_movement))
     {
-        best->flags |= ai_order::held;
-        recall(session);
+        hold(*game, *best);
+        recall(*game);
         return;
     }
 
@@ -764,7 +782,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
     }
     else
     {
-        recall(session);
+        recall(*game);
     }
 
     const int action = session->ratingOf(*best).action;
@@ -773,7 +791,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
     {
         if (best->target < 0)
         {
-            recall(session);
+            recall(*game);
             return;
         }
 
@@ -781,9 +799,9 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
         seekCover(session, best);
         const Position goal = best->route.goal;
 
-        if ((distance(goal, best->position) == 0) || !aiMove(game, best, goal.x, goal.y))
+        if ((distance(goal, best->position) == 0) || !move(*game, *best, goal))
         {
-            recall(session);
+            recall(*game);
         }
     }
     else if (action == ai_order::reposition)
@@ -792,20 +810,24 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
     }
     else if ((action == ai_order::closeCombatOrder) && (best->target >= 0))
     {
-        chargeTarget(game, best, &session->units.at(best->target));
+        give(*game, battle_command::Charge{.unitIndex = session->unitIndex(best), .target = best->target});
     }
     else if ((action >= ai_order::fireOrder) && (action < ai_order::fireOrder + 4) && (best->target >= 0))
     {
-        battle->bank = action - ai_order::fireOrder;
+        const battle_command::Fire fire = {
+            .unitIndex = session->unitIndex(best),
+            .bank = action - ai_order::fireOrder,
+            .target = best->target,
+        };
 
-        if (!fireBank(game, best, &session->units.at(best->target), battle->bank, false))
+        if (!submit(*game, fire))
         {
-            best->flags |= ai_order::held;
+            hold(*game, *best);
         }
     }
     else
     {
-        best->flags |= ai_order::held;
+        hold(*game, *best);
     }
 }
 
@@ -847,7 +869,7 @@ void aiOrder(Game * game)
        points during its own turn. */
     if ((session->review != 0) || !isContested(*session))
     {
-        advancePlayer(game);
+        give(*game, battle_command::EndTurn{});
         return;
     }
 
@@ -868,8 +890,8 @@ void aiOrder(Game * game)
 
     if (detachment < 0)
     {
-        recall(session);
-        advancePlayer(game);
+        recall(*game);
+        give(*game, battle_command::EndTurn{});
         return;
     }
 
@@ -880,23 +902,22 @@ void aiOrder(Game * game)
 
     if ((total <= 0) && !committed)
     {
-        session->armies.at(session->turn).detachmentFlags.at(detachment) |= detachment_flag::spent;
+        give(*game, battle_command::FinishDetachment{.detachment = detachment});
         return;
     }
 
     if (best == nullptr)
     {
-        if ((battle->sortie == nullptr) && (!shared || !battle->strikeUsed))
+        if (battle->sortie == nullptr)
         {
-            battle->sortie = air_support::launchAircraft(game);
-            battle->strikeUsed = shared && (battle->sortie != nullptr);
+            give(*game, battle_command::CallAircraft{});
         }
 
         best = battle->sortie;
 
         if (best == nullptr)
         {
-            advancePlayer(game);
+            give(*game, battle_command::EndTurn{});
             return;
         }
     }

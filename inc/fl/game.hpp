@@ -236,7 +236,7 @@ struct Game
     void (*movieDelay)(void * display, uint32_t duration_ms){};
     bool (*movieFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms);
     void (*movieAudio)(void * display, const float * samples, int frames);
-    uint32_t (*pollClock)();
+    void (*searchStep)(Game & game){}; // Called now and then while the computer searches.
     int last_column;
     int last_row;
     std::array<int, game_limits::playlistLength> playlist;
@@ -317,7 +317,6 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick);
 void handleInput(Game * game, Input input);
 void pollGame(Game * game, uint32_t now);
 bool pollOnce(Game * game, uint32_t now);
-void serviceEvents(Game * game);
 void drawGame(Game * game);
 void freeGame(Game * game);
 

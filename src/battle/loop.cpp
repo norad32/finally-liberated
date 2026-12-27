@@ -19,9 +19,31 @@ enum class PhaseResult : uint8_t
 {
     Continue,
     Stop,
+    Decide, // The computer gives its next order.
     Handover,
     Vanquished,
 };
+
+PhaseResult giveAiOrder(Game * game)
+{
+    game->session.battle->thinking = true;
+    aiOrder(game);
+
+    if (!game->session.battle)
+    {
+        return PhaseResult::Stop;
+    }
+
+    game->session.battle->thinking = false;
+
+    if (game->screen == Screen::Vanquished)
+    {
+        game->screen = Screen::Battle;
+        return PhaseResult::Vanquished;
+    }
+
+    return PhaseResult::Stop;
+}
 
 PhaseResult dispatchPhase(Game * game)
 {
@@ -80,23 +102,9 @@ PhaseResult dispatchPhase(Game * game)
         return PhaseResult::Continue;
     }
 
-    battle->thinking = true;
-    aiOrder(game);
-
-    if (!game->session.battle)
-    {
-        return PhaseResult::Stop;
-    }
-
-    battle->thinking = false;
-
-    if (game->screen == Screen::Vanquished)
-    {
-        game->screen = Screen::Battle;
-        return PhaseResult::Vanquished;
-    }
-
-    return PhaseResult::Stop;
+    // Animations that are due now finish before the computer decides. With Game::searchStep they
+    // run during its search instead.
+    return game->searchStep == nullptr ? PhaseResult::Decide : giveAiOrder(game);
 }
 
 void releaseContact(Game * game)
@@ -289,6 +297,16 @@ bool pollBattle(Game * game, uint32_t now, bool single)
 
     const bool hovered = pollHover(game, now);
 
+    if ((modal == PhaseResult::Decide) && battle->phase.idle())
+    {
+        modal = giveAiOrder(game);
+
+        if (modal == PhaseResult::Stop)
+        {
+            return true;
+        }
+    }
+
     if (modal == PhaseResult::Handover)
     {
         playerDialog(game);
@@ -388,17 +406,4 @@ void pollGame(Game * game, uint32_t now)
 bool pollOnce(Game * game, uint32_t now)
 {
     return pollTimers(game, now, true);
-}
-
-/* Detachment and movement scoring can deliver up to four events per pump. Only a
-   free-running clock advances during nested polls. */
-void serviceEvents(Game * game)
-{
-    for (int i = 0; i < 4; i++)
-    {
-        if (!pollOnce(game, (game->pollClock != nullptr) ? game->pollClock() : game->now))
-        {
-            break;
-        }
-    }
 }

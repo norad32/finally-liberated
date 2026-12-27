@@ -19,10 +19,12 @@ namespace
 
 using battle_command::CallAircraft;
 using battle_command::Charge;
+using battle_command::DigIn;
 using battle_command::Disembark;
 using battle_command::Embark;
 using battle_command::EndTurn;
 using battle_command::Face;
+using battle_command::FinishDetachment;
 using battle_command::Fire;
 using battle_command::Hold;
 using battle_command::KeepMoves;
@@ -165,4 +167,31 @@ TEST_CASE_METHOD(Orders, "EndTurn_Should_PassTurnToNextArmy", "[battle][command]
 {
     CHECK(order(EndTurn{}));
     CHECK(session->turn == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FinishDetachment_Should_MarkDetachmentAsSpent", "[battle][command]")
+{
+    CHECK(order(FinishDetachment{.detachment = 1}));
+    CHECK((session->armies.front().detachmentFlags.at(1) & detachment_flag::spent) != 0U);
+    CHECK(order(FinishDetachment{.detachment = -1}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "DigIn_Should_KeepShots_If_ComputerGivesTheOrder", "[battle][command]")
+{
+    session->armies.front().human = false;
+    type.flags = unit_type_flag::infantry;
+    CHECK(order(DigIn{}));
+    CHECK(shooter->digging);
+    CHECK(shooter->movement == 0);
+    CHECK(shooter->uses == 1);
+}
+
+TEST_CASE_METHOD(Orders, "Fire_Should_NotTurnVehicle_If_ComputerGivesTheOrder", "[battle][command]")
+{
+    session->armies.front().human = false;
+    type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
+    shooter->position.facing = board::standing(0);
+    CHECK(order(Fire{.target = 1}));
+    CHECK_FALSE(battle->phase.is(Phase::TurningToFire));
+    CHECK(shooter->uses == 0);
 }

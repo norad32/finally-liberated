@@ -91,6 +91,12 @@ struct RecallAircraft
 {
 };
 
+// The detachment gets no more orders this turn.
+struct FinishDetachment
+{
+    int detachment{};
+};
+
 struct EndTurn
 {
 };
@@ -111,6 +117,7 @@ using Command = std::variant<battle_command::Move,
                              battle_command::KeepMoves,
                              battle_command::CallAircraft,
                              battle_command::RecallAircraft,
+                             battle_command::FinishDetachment,
                              battle_command::EndTurn>;
 
 enum class Rejection : uint8_t
@@ -131,5 +138,6 @@ enum class Rejection : uint8_t
     StrikeUsed,
 };
 
-// Carries out an order for the army whose turn it is.
+// Carries out an order for the army whose turn it is. As in the original, some orders work a
+// little differently for the computer. For example, its vehicles fire without turning first.
 std::expected<void, Rejection> submit(Game & game, const Command & command);
