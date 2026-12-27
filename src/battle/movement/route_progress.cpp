@@ -313,14 +313,6 @@ bool isWaitingAtMidpoint(const Unit & unit)
     return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::leader).wait != 0);
 }
 
-/* Poll only the selected route or formation. An unrelated squad can still be finishing a
-   previous withdrawal. */
-bool isPolled(const Battlefield & battlefield, const Unit & unit)
-{
-    const Unit & selected = battlefield.units.at(battlefield.selected);
-    return (&unit == &selected) || (battlefield.moveInFormation && sameDetachment(unit, selected));
-}
-
 enum class PollResult : uint8_t
 {
     Finished,
@@ -378,7 +370,7 @@ bool resumeRoutes(BattleGame & game)
 
     for (Unit & unit : game.battlefield.allUnits())
     {
-        if (!isPolled(game.battlefield, unit))
+        if (!routes::isPolled(game.battlefield, unit))
         {
             continue;
         }
