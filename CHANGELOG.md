@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Entrench button also ends entrenchment, so the squad can move again. The hint line says why a dug-in squad doesn't move. ([#30](https://github.com/norad32/finally-liberated/issues/30))
 - Digging in counts as an action. With alternating activations, the player can no longer switch to another detachment afterwards. ([#30](https://github.com/norad32/finally-liberated/issues/30))
 - Squads that board a transport from cover are no longer dug in when they get out. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- The Entrench button says how much movement a squad needs if it has too little. ([#123](https://github.com/norad32/finally-liberated/issues/123))
 
 ## [0.1.0] - 2026-12-25
 

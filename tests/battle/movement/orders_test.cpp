@@ -471,7 +471,7 @@ TEST_CASE_METHOD(DigIn, "DigIn_Should_SpendMovementAndShots", "[battle][orders]"
 TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadHasMoved", "[battle][orders]")
 {
     shooter->movement = type.speed - 1;
-    CHECK(digIn(*game, *shooter) == DigInResult::Refused);
+    CHECK(digIn(*game, *shooter) == DigInResult::TooTired);
 }
 
 TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadIsDugInAlready", "[battle][orders]")
@@ -496,6 +496,13 @@ TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][order
 
 TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_BattleIsInCity", "[battle][orders]")
 {
+    session->map.city = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BlameGroundFirst_If_SquadHasMovedToo", "[battle][orders]")
+{
+    shooter->movement = 0;
     session->map.city = true;
     CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
 }

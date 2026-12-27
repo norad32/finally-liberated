@@ -17,6 +17,7 @@ enum class DigInResult : uint8_t
     Started,
     Refused,
     WrongGround, // For example in a city.
+    TooTired,
 };
 
 [[nodiscard]] DigInResult digIn(const BattleGame & game, Unit & unit);

@@ -119,11 +119,20 @@ Result carryOut(BattleGame & game, const battle_command::Face & face)
 Result carryOut(BattleGame & game, const battle_command::DigIn & order)
 {
     Unit & unit = select(game.battlefield, order.unitIndex);
-    const DigInResult result = digIn(game, unit);
 
-    if (result != DigInResult::Started)
+    switch (digIn(game, unit))
     {
-        return std::unexpected{result == DigInResult::WrongGround ? Rejection::WrongGround : Rejection::Refused};
+        case DigInResult::Started:
+            break;
+
+        case DigInResult::Refused:
+            return std::unexpected{Rejection::Refused};
+
+        case DigInResult::WrongGround:
+            return std::unexpected{Rejection::WrongGround};
+
+        case DigInResult::TooTired:
+            return std::unexpected{Rejection::TooTired};
     }
 
     game.battlefield.actionMode = 1;

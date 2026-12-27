@@ -190,7 +190,7 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
 
 DigInResult digIn(const BattleGame & game, Unit & unit)
 {
-    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.dugIn || (unit.movement < unit.unitType->speed))
+    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.dugIn)
     {
         return DigInResult::Refused;
     }
@@ -198,6 +198,11 @@ DigInResult digIn(const BattleGame & game, Unit & unit)
     if (!canDigIn(game.battlefield.map, unit.position.x, unit.position.y))
     {
         return DigInResult::WrongGround;
+    }
+
+    if (unit.movement < unit.unitType->speed)
+    {
+        return DigInResult::TooTired;
     }
 
     unit.digging = true;

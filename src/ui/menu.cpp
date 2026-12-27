@@ -839,7 +839,7 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::Disabled)
     {
-        if (strcmp(game->session.battleView->order_error.data(), game->disabled.data()) != 0)
+        if (!game->session.battleView->errorKeepsHint)
         {
             game->notice.front() = 0;
         }
