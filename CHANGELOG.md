@@ -59,6 +59,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Digging in counts as an action. With alternating activations, the player can no longer switch to another detachment afterwards. ([#30](https://github.com/norad32/finally-liberated/issues/30))
 - Squads that board a transport from cover are no longer dug in when they get out. ([#30](https://github.com/norad32/finally-liberated/issues/30))
 - The Entrench button says how much movement a squad needs if it has too little. ([#123](https://github.com/norad32/finally-liberated/issues/123))
+- Units no longer stop behind another one that is still moving. They wait for it, or go around it if it stays. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- Vehicles that move in formation set off together. Each one used to wait until the one before it had arrived. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- The compass follows the selected unit while it moves, not only at the end. ([#37](https://github.com/norad32/finally-liberated/issues/37))
 
 ## [0.1.0] - 2026-12-25
 

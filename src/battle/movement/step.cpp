@@ -46,7 +46,7 @@ void routes::stop(const BattleGame & game, Unit & unit)
 {
     game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     unit.position.facing = board::standing(board::heading(unit.position.facing));
-    unit.flags &= ~unit_flag::inTransit;
+    unit.flags &= ~(unit_flag::inTransit | unit_flag::waiting);
 
     if ((unit.flags & unit_flag::retreating) == 0U)
     {
@@ -270,45 +270,97 @@ void snapHeading(Unit & unit, int direction)
     }
 }
 
-} // namespace
+bool isUnderWay(const Unit & unit)
+{
+    const Route & route = unit.route;
+    return (route.active || route.rotating || route.resume) && ((unit.flags & unit_flag::waiting) == 0U) &&
+           !sameTile(unit.position, route.goal);
+}
 
-bool routes::beginStep(BattleGame & game, Unit & unit)
+void waitForWay(const BattleGame & game, Unit & unit, int d)
 {
     Route & route = unit.route;
-    route.resume = false;
-    const Position position = unit.position;
 
-    if (&unit == &game.battlefield.units.at(game.battlefield.selected))
+    if (route.active)
     {
-        game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
+        // A squad that is already moving looks for a new path instead of trying the same tile again.
+        route.count = unit.isSquad() ? 0 : route.count;
+        game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     }
+
+    unit.position.facing = board::withHeading(board::advancing, d);
+    unit.flags |= unit_flag::waiting;
+    route.active = false;
+    route.resume = true;
+}
+
+// Empty if no other unit is on the next tile. A charge doesn't avoid other units.
+const Unit * unitInTheWay(const Battlefield & battlefield, const Unit & unit, int d)
+{
+    const Unit * blocker{};
+    const int cost = stepCost(battlefield, unit, unit.position.x, unit.position.y, d, true, &blocker);
+    return (cost == route_flag::blocked) && !unit.route.charging ? blocker : nullptr;
+}
+
+int obstacleAhead(const Battlefield & battlefield, const Unit & unit, int d)
+{
+    const Position next = board::adjacent(unit.position, d);
+    const Cell * to = mapCell(battlefield.map, next.x, next.y);
+    return (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
+}
+
+enum class StepStart : uint8_t
+{
+    Started, // Or turning, climbing or waiting first.
+    Stopped,
+    Blocked, // By a unit that stays there.
+};
+
+StepStart climb(BattleGame & game, Unit & unit, int obstacle)
+{
+    unit.route.active = true;
+    unit.route.frame = 0;
+
+    if (adjustFlight(game, unit, obstacle + flightClearance - unit.altitude))
+    {
+        return StepStart::Started;
+    }
+
+    routes::stop(game, unit);
+    return StepStart::Stopped;
+}
+
+StepStart tryStep(BattleGame & game, Unit & unit)
+{
+    Route & route = unit.route;
+    const Position position = unit.position;
 
     if (!pursueContact(game, unit))
     {
-        return false;
+        return StepStart::Stopped;
     }
 
     if (route.count == 0)
     {
         routes::stop(game, unit);
-        return false;
+        return StepStart::Stopped;
     }
 
     if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
     {
         routes::stop(game, unit);
-        return false;
+        return StepStart::Stopped;
     }
 
     const int d = route.runs.front().direction;
     const bool animate = (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
-                         isWatched(game, unit);
+                         routes::isWatched(game, unit);
 
     if (!unit.isSquad())
     {
         if (animate && rotateUnit(unit, d, true))
         {
-            return true;
+            return StepStart::Started;
         }
 
         if (!animate)
@@ -317,30 +369,25 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
         }
     }
 
-    if (unit.isAircraft())
+    if (const int obstacle = obstacleAhead(game.battlefield, unit, d); unit.isAircraft() && (obstacle > unit.altitude))
     {
-        const Position next = board::adjacent(position, d);
-        const Cell * to = mapCell(game.battlefield.map, next.x, next.y);
-        const int obstacle = (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
+        return climb(game, unit, obstacle);
+    }
 
-        if (obstacle > unit.altitude)
+    if (const Unit * blocker = unitInTheWay(game.battlefield, unit, d); blocker != nullptr)
+    {
+        if (!animate || !isUnderWay(*blocker))
         {
-            route.active = true;
-            route.frame = 0;
-
-            if (adjustFlight(game, unit, obstacle + flightClearance - unit.altitude))
-            {
-                return true;
-            }
-
-            routes::stop(game, unit);
-            return false;
+            return StepStart::Blocked;
         }
+
+        waitForWay(game, unit, d);
+        return StepStart::Started;
     }
 
     if (!startDrive(game, unit, d, animate))
     {
-        return false;
+        return StepStart::Stopped;
     }
 
     if (!animate)
@@ -366,7 +413,38 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
         routes::driveHalf(game.battlefield.map, unit, position, route.next, false);
     }
 
-    return true;
+    return StepStart::Started;
+}
+
+} // namespace
+
+bool routes::beginStep(BattleGame & game, Unit & unit)
+{
+    unit.route.resume = false;
+    unit.flags &= ~unit_flag::waiting;
+
+    if (&unit == &game.battlefield.units.at(game.battlefield.selected))
+    {
+        game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
+    }
+
+    StepStart result = tryStep(game, unit);
+
+    // Look for a way around once. If another unit blocks that too, the move ends.
+    if (result == StepStart::Blocked)
+    {
+        unit.route.count = 0;
+        result = tryStep(game, unit);
+
+        if (result != StepStart::Started)
+        {
+            const int heading = board::heading(unit.position.facing);
+            stop(game, unit);
+            unit.position.facing = board::withHeading(board::advancing, heading);
+        }
+    }
+
+    return result == StepStart::Started;
 }
 
 bool continueRotation(BattleGame & game, Unit & unit)
@@ -551,7 +629,7 @@ bool routes::followAi(BattleGame & game, Unit & unit)
     {
         started = true;
 
-        if (isWatched(game, unit))
+        if (((unit.flags & unit_flag::waiting) != 0U) || isWatched(game, unit))
         {
             break;
         }

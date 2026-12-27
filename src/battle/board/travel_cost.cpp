@@ -72,6 +72,14 @@ bool canClearFlank(const Cell & cell, bool wide, UnitClass unitClass)
     return (ground < board::blockedTerrain) || ((unitClass == UnitClass::Titan) && (ground == board::fieldTerrain));
 }
 
+void report(const Unit ** blocker, const Unit * unit)
+{
+    if (blocker != nullptr)
+    {
+        *blocker = unit;
+    }
+}
+
 int footprintCost(const Battlefield & battlefield,
                   const Unit & unit,
                   int nx,
@@ -79,7 +87,8 @@ int footprintCost(const Battlefield & battlefield,
                   Occupancy mode,
                   bool originMarked,
                   UnitClass unitClass,
-                  int cost)
+                  int cost,
+                  const Unit ** blocker)
 {
     const bool wide = unit.unitType->isWide();
     unsigned mask = unit.unitType->combined_mask;
@@ -121,6 +130,7 @@ int footprintCost(const Battlefield & battlefield,
 
         if ((other.unit != nullptr) && (wide || ((other.tags & occupancy_rules::smallTag) == 0U)))
         {
+            report(blocker, other.unit);
             return route_flag::blocked;
         }
 
@@ -143,7 +153,8 @@ int destinationCost(const Battlefield & battlefield,
                     int ny,
                     int d,
                     Occupancy mode,
-                    bool originMarked)
+                    bool originMarked,
+                    const Unit ** blocker = nullptr)
 {
     const Cell * from = mapCell(battlefield.map, x, y);
     const Cell * cell = mapCell(battlefield.map, nx, ny);
@@ -193,21 +204,29 @@ int destinationCost(const Battlefield & battlefield,
         }
     }
 
-    if (routes::resident(battlefield, unit, nx, ny, mode) != nullptr)
+    if (const Unit * resident = routes::resident(battlefield, unit, nx, ny, mode); resident != nullptr)
     {
+        report(blocker, resident);
         return route_flag::blocked;
     }
 
-    return footprintCost(battlefield, unit, nx, ny, mode, originMarked, unitClass, cost);
+    return footprintCost(battlefield, unit, nx, ny, mode, originMarked, unitClass, cost, blocker);
 }
 
 } // namespace
 
-int routes::price(const Battlefield & battlefield, const Unit & unit, int x, int y, int d, Occupancy mode, bool originMarked)
+int routes::price(const Battlefield & battlefield,
+                  const Unit & unit,
+                  int x,
+                  int y,
+                  int d,
+                  Occupancy mode,
+                  bool originMarked,
+                  const Unit ** blocker)
 {
     const Position here{.x = x, .y = y};
     const Position next = d < 0 ? here : board::adjacent(here, d);
-    return destinationCost(battlefield, unit, x, y, next.x, next.y, d, mode, originMarked);
+    return destinationCost(battlefield, unit, x, y, next.x, next.y, d, mode, originMarked, blocker);
 }
 
 bool canDisembark(const Battlefield & battlefield, const Unit & unit, Position from, int x, int y, int facing)
@@ -227,14 +246,14 @@ bool canLand(const Battlefield & battlefield, const Unit & unit, int x, int y, i
     return destinationCost(battlefield, unit, position.x, position.y, x, y, direction, Occupancy::Live, true) <= passableLimit;
 }
 
-int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction, bool check)
+int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction, bool check, const Unit ** blocker)
 {
     if (static_cast<unsigned>(direction) >= board::directions)
     {
         return route_flag::impassable;
     }
 
-    return routes::price(battlefield, unit, x, y, direction, check ? Occupancy::Live : Occupancy::Ignore, true);
+    return routes::price(battlefield, unit, x, y, direction, check ? Occupancy::Live : Occupancy::Ignore, true, blocker);
 }
 
 int placementCost(const Battlefield & battlefield, const Unit & unit, int x, int y, bool check)

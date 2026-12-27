@@ -41,6 +41,24 @@ void mark(const Game & /*game*/, const Unseen & /*event*/)
 {
 }
 
+// The compass follows whenever a unit of the selected detachment starts a step.
+void mark(const Game & game, const battle_event::MotionStarted & event)
+{
+    const Session & session = game.session;
+
+    if ((session.turn != session.viewer) || (session.selected < 0))
+    {
+        return;
+    }
+
+    const Unit & selected = session.units.at(session.selected);
+
+    if (sameDetachment(session.units.at(event.unitIndex), selected))
+    {
+        session.battleView->panel_direction = board::heading(unitFrame(selected));
+    }
+}
+
 void mark(const Game & game, const battle_event::ChargeOrdered & event)
 {
     const Position from = game.session.units.at(event.unitIndex).position;

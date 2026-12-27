@@ -150,14 +150,9 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
         .y = goal.y,
     });
 
-    /* A route search restores just the occupant bits at its origin.
-       The next formation search re-marks the other moving units. */
-    for (int j = 0; battlefield.moveInFormation && (j < battlefield.count); j++)
+    if (battlefield.moveInFormation)
     {
-        if (sameDetachment(unit, battlefield.units.at(j)) && ((battlefield.units.at(j).flags & unit_flag::inTransit) != 0U))
-        {
-            battlefield.units.at(j).stripped = false;
-        }
+        remarkDetachment(battlefield, unit);
     }
 
     unit.stripped = true;
@@ -166,6 +161,7 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
     if (findRoute(battlefield, unit, goal.x, goal.y, false, true) <= 1)
     {
         unit.route.goal = unit.position;
+        unit.route.resume = false;
 
         if (&unit == &lead)
         {
@@ -239,6 +235,7 @@ bool issueOrder(BattleGame & game, int x, int y)
     game.events(battle_event::MovePlanned{.unitIndex = battlefield.selected});
     bool failedSearch = false;
     lead.route.goal = Position{.x = x, .y = y, .facing = lead.position.facing};
+    lead.route.resume = true;
 
     for (int i = 0; battlefield.moveInFormation && (i < battlefield.count); i++)
     {
@@ -263,6 +260,7 @@ bool issueOrder(BattleGame & game, int x, int y)
         }
 
         unit.route.goal = goal;
+        unit.route.resume = true; // Those that start before it can wait for it.
     }
 
     for (int i = 0; i < battlefield.count; i++)
@@ -283,8 +281,8 @@ bool issueOrder(BattleGame & game, int x, int y)
 
     if (!battlefield.battle->phase.idle())
     {
-        game.events(
-            battle_event::MoveOrdered{.direction = battlefield.moveInFormation ? board::heading(unitFrame(lead)) : direction});
+        const bool turned = battlefield.moveInFormation && !lead.route.rotating;
+        game.events(battle_event::MoveOrdered{.direction = turned ? board::heading(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */

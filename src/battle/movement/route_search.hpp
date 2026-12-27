@@ -19,3 +19,7 @@ int routeCost(Battlefield & battlefield, Unit & unit, int x, int y, bool closeCo
 int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y, int preferred, bool project);
 void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project);
 int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, bool project);
+
+/* A search for a detachment takes the other units off the map if they still have to reach their
+   goal. Putting them back marks their tiles anew, without earlier reservations. */
+void remarkDetachment(Battlefield & battlefield, const Unit & unit);

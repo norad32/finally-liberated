@@ -313,6 +313,18 @@ int routeCost(Battlefield & battlefield, Unit & unit, int x, int y, bool closeCo
     return cost;
 }
 
+void remarkDetachment(Battlefield & battlefield, const Unit & unit)
+{
+    for (Unit & mate : battlefield.allUnits())
+    {
+        if ((&mate != &unit) && sameDetachment(unit, mate) && !sameTile(mate.position, mate.route.goal))
+        {
+            mate.reserved = false;
+            mate.stripped = false;
+        }
+    }
+}
+
 int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, bool project)
 {
     const Occupancy mode = project ? Occupancy::Vacate : Occupancy::Live;
