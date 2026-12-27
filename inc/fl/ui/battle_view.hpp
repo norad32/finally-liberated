@@ -49,6 +49,7 @@ struct BattleView
     Settings settings;
     std::array<Button, 2> arrows;
     std::array<char, game_limits::orderBytes> order_error{};
+    bool errorKeepsHint{};
     std::array<char, game_limits::messageBytes> end_question{};
     std::array<char, game_limits::messageBytes> spent_question{};
     std::array<char, game_limits::messageBytes> field_question{};

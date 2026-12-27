@@ -34,6 +34,7 @@
 #include <memory>
 #include <new>
 #include <span>
+#include <string>
 #include <tuple>
 #include <utility>
 
@@ -133,6 +134,7 @@ constexpr int strikeUsedError = 0x273e;
 constexpr int noAircraftError = 0x273f;
 constexpr int airborneError = 0x2741;
 constexpr int wrongGroundError = 0x2750;
+constexpr int digInError = 0x2724;
 constexpr int blockedPointer = 9;
 constexpr int heightStep = 16;
 
@@ -1903,7 +1905,8 @@ void drawBattle(Game * game)
 namespace
 {
 
-void orderError(Game * game, int messageId)
+// The number replaces the placeholder that some messages have.
+void orderError(Game * game, int messageId, int number = 0)
 {
     const Session * session = &game->session;
     BattleView & view = *session->battleView;
@@ -1917,6 +1920,13 @@ void orderError(Game * game, int messageId)
         {
             return;
         }
+
+        std::string text{view.order_error.data()};
+
+        if (const size_t at = text.find("%d"); at != std::string::npos)
+        {
+            text::write(view.order_error, "%s", text.replace(at, 2, std::to_string(number)).c_str());
+        }
     }
     else
     {
@@ -1928,9 +1938,10 @@ void orderError(Game * game, int messageId)
         return;
     }
 
-    game->answers.front().rect.x = (canvas::width - game->answers.front().rect.w) / 2;
+    game->answers.front().rect.x = game->prompt.x + ((game->prompt.w - game->answers.front().rect.w) / 2);
     game->focus = game->pressed = 0;
     game->screen = Screen::Disabled;
+    view.errorKeepsHint = (messageId == 0) || (messageId == tactical_layout::digInError);
 }
 
 int messageFor(Rejection reason)
@@ -2092,6 +2103,10 @@ bool finishSelected(Game * game, int id)
     if (!result && (result.error() == Rejection::WrongGround))
     {
         orderError(game, tactical_layout::wrongGroundError);
+    }
+    else if (!result && (result.error() == Rejection::TooTired))
+    {
+        orderError(game, tactical_layout::digInError, game->session.units.at(unitIndex).unitType->speed);
     }
 
     return result.has_value();
