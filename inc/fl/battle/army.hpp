@@ -2,7 +2,7 @@
 
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/campaign/forces.hpp"
+#include "fl/battle/roster.hpp"
 #include "fl/io/reader.hpp"
 #include <array>
 #include <cstddef>

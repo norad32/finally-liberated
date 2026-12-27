@@ -3,7 +3,7 @@
 #include "fl/battle/grid.hpp"
 #include <cstdint>
 
-struct Session;
+struct MatchState;
 struct Unit;
 
 namespace occupancy_rules
@@ -41,8 +41,8 @@ namespace routes
 
 // The direction in which a large unit at this position reaches the tile, or -1.
 [[nodiscard]] int spoke(const Unit * unit, Position position, int x, int y);
-[[nodiscard]] Occupant occupant(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode);
-[[nodiscard]] const Unit * resident(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode);
-void clearFootprint(Session * session, const Unit * unit);
+[[nodiscard]] Occupant occupant(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode);
+[[nodiscard]] const Unit * resident(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode);
+void clearFootprint(MatchState * session, const Unit * unit);
 
 } // namespace routes

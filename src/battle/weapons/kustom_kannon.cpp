@@ -5,8 +5,14 @@
 #include "battle/targeting.hpp"
 #include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
+#include "fl/battle/structures.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -14,7 +20,7 @@ namespace
 
 constexpr int hitSpacingMs = 200;
 
-void misfire(Game & game, Unit & gun, const Weapon * weapon)
+void misfire(BattleGame & game, Unit & gun, const Weapon * weapon)
 {
     if ((gun.flags & unit_flag::titan) != 0U)
     {
@@ -27,7 +33,7 @@ void misfire(Game & game, Unit & gun, const Weapon * weapon)
     combat::casualty(game, &gun, "special_attack:1");
 }
 
-void kickBack(Session & session, Unit & gun, int facing)
+void kickBack(MatchState & session, Unit & gun, int facing)
 {
     const int back = board::opposite(facing);
     const Position dest = board::adjacent(gun.position, back);
@@ -45,9 +51,9 @@ void kickBack(Session & session, Unit & gun, int facing)
 /* Kustom guns roll once for the volley. Each round aims at the marker again, but only a
    successful accuracy roll replaces the previous impact result. Each penetration gets its
    own callback. */
-void weapon_effects::fireKustom(Game & game, Unit * left, Unit * target, const Weapon * weapon)
+void weapon_effects::fireKustom(BattleGame & game, Unit * left, Unit * target, const Weapon * weapon)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
     const int count = 1 + (Dice{game.rng}.roll("special_attack:1") % 10);
 

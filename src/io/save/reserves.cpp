@@ -106,7 +106,7 @@ bool readLooseDetachments(Reader & reader, DetachmentList & loose, const Catalog
 
 } // namespace
 
-void writeReserves(Writer & writer, const MatchState & match)
+void writeReserves(Writer & writer, const Session & match)
 {
     const auto & companies = match.reserves.records;
     put32(&writer, companies.size());
@@ -121,7 +121,7 @@ void writeReserves(Writer & writer, const MatchState & match)
     append(&writer, loose.records.data(), game_limits::detachmentBytes * loose.count);
 }
 
-bool readReserves(Reader & reader, MatchState & match, const Catalog & catalog)
+bool readReserves(Reader & reader, Session & match, const Catalog & catalog)
 {
     const unsigned count = dword(&reader);
 

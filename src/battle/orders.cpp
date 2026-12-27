@@ -3,15 +3,21 @@
 #include "battle/step.hpp"
 #include "battle/travel_cost.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <cstring>
 
-void chargeTarget(Game * game, Unit * attacker, const Unit * target)
+void chargeTarget(BattleGame * game, Unit * attacker, const Unit * target)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     attacker->target = session->unitIndex(target);
     // The unit keeps its own tile as its goal until it finds a way to the target.
     // The last path is part of the save, so it stays until a new one is found.
@@ -33,7 +39,7 @@ void chargeTarget(Game * game, Unit * attacker, const Unit * target)
 namespace
 {
 
-bool canAffordStep(const Session & session, const Unit & unit)
+bool canAffordStep(const MatchState & session, const Unit & unit)
 {
     if (unit.route.count == 0)
     {
@@ -59,9 +65,9 @@ void leaveHalfTurned(Unit & unit, int heading)
 
 } // namespace
 
-bool aiMove(Game * game, Unit * unit, int x, int y)
+bool aiMove(BattleGame * game, Unit * unit, int x, int y)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     game->events(battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = session->unitIndex(unit), .x = x, .y = y});
 
@@ -105,7 +111,7 @@ bool aiMove(Game * game, Unit * unit, int x, int y)
     return true;
 }
 
-void startWithdrawal(Game * game, Unit * unit, Position goal)
+void startWithdrawal(BattleGame * game, Unit * unit, Position goal)
 {
     unit->route = Route{.goal = goal};
     unit->stripped = true;
@@ -123,9 +129,9 @@ void startWithdrawal(Game * game, Unit * unit, Position goal)
 namespace
 {
 
-void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
+void orderUnit(BattleGame * game, const Unit * lead, Unit * f, bool & failedSearch)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     if (((f->flags & unit_flag::inactive) != 0U) ||
         ((f != lead) && (!session->moveInFormation || !routes::sameDetachment(f, lead))))
@@ -174,20 +180,10 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
         .flags = f->flags,
         .valid = true,
     };
-    const int left = session->left;
-    const int top = session->top;
 
     if (routes::beginStep(game, f))
     {
-        /* The pan repaints the old channels before the pose changes and the marker departs. */
-        const bool panned = (left != session->left) || (top != session->top);
-
-        if (panned && (f == lead))
-        {
-            session->battle->turn_pending = true;
-        }
-
-        session->viewOf(*f).pose_pending = !panned && ((f->flags & unit_flag::aircraft) == 0U);
+        game->events(battle_event::FirstStepTaken{.unitIndex = session->unitIndex(f), .leading = f == lead});
         f->undo = prior;
         session->battle->phase.move();
     }
@@ -195,7 +191,7 @@ void orderUnit(Game * game, const Unit * lead, Unit * f, bool & failedSearch)
 
 } // namespace
 
-DigInResult digIn(const Game & game, Unit & unit)
+DigInResult digIn(const BattleGame & game, Unit & unit)
 {
     if ((squadSize(unit.unitType) != board::squadMembers) || (unit.movement < unit.unitType->speed))
     {
@@ -213,9 +209,9 @@ DigInResult digIn(const Game & game, Unit & unit)
     return DigInResult::Started;
 }
 
-bool issueOrder(Game * game, int x, int y)
+bool issueOrder(BattleGame * game, int x, int y)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Unit * lead = &session->units.at(session->selected);
     const int dx = x - lead->position.x;
     const int dy = y - lead->position.y;
@@ -289,9 +285,9 @@ bool issueOrder(Game * game, int x, int y)
 
 /* The logical height changes immediately. Both channels retain the original height until
    the first SET step. */
-bool adjustFlight(Game * game, Unit * unit, int change)
+bool adjustFlight(BattleGame * game, Unit * unit, int change)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     const Cell * cell = mapCell(&session->map, unit->position.x, unit->position.y);
     const int goal = unit->altitude + change;
 
@@ -313,9 +309,9 @@ bool adjustFlight(Game * game, Unit * unit, int change)
     return true;
 }
 
-void undoOrder(Game * game)
+void undoOrder(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     const Unit * lead = &session->units.at(session->selected);
 
     for (int i = 0; i < session->count; i++)
@@ -349,5 +345,5 @@ void undoOrder(Game * game)
     }
 
     game->events(battle_event::OrdersChanged{});
-    refreshSelection(session);
+    game->events(battle_event::RangeRefreshed{.changed = updateRange(session)});
 }

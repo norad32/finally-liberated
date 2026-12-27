@@ -8,9 +8,15 @@
 #include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -27,7 +33,7 @@ constexpr int pushStep = 15;
 
 /* The two rings are centered on the lifted unit but indexed by the shooter's parity. The
    last lookup survives an empty search. */
-const Unit * landingVictim(const Session & session, Dice dice, const Unit * attacker, const Unit * target)
+const Unit * landingVictim(const MatchState & session, Dice dice, const Unit * attacker, const Unit * target)
 {
     std::array<const Unit *, combat_rules::outerCells> options{};
     const Unit * victim = nullptr;
@@ -56,7 +62,7 @@ const Unit * landingVictim(const Session & session, Dice dice, const Unit * atta
     return options.at(count == 1 ? 0 : dice.roll("special_attack:2") % count);
 }
 
-Position scatterLanding(const Session & session, Dice dice, const Unit & victim)
+Position scatterLanding(const MatchState & session, Dice dice, const Unit & victim)
 {
     int steps = 1 + (dice.roll("special_attack:4") % 3);
     const int direction = dice.roll("special_attack:5") % board::directions;
@@ -78,7 +84,7 @@ struct Drop
     int collision{-1};
 };
 
-Drop chooseDrop(const Session & session, Dice dice, const Unit & attacker, const Unit & victim)
+Drop chooseDrop(const MatchState & session, Dice dice, const Unit & attacker, const Unit & victim)
 {
     const Unit * other = landingVictim(session, dice, &attacker, &victim);
 
@@ -93,7 +99,7 @@ Drop chooseDrop(const Session & session, Dice dice, const Unit & attacker, const
     return {.cell = scatterLanding(session, dice, victim)};
 }
 
-void startDrop(const Session & session, Projectile & shot, Unit & unit, bool squad)
+void startDrop(const MatchState & session, Projectile & shot, Unit & unit, bool squad)
 {
     const combat::Point from = combat::tilePoint(session.map, shot.cell);
     const combat::Point to = combat::tilePoint(session.map, unit.position);
@@ -124,9 +130,9 @@ void startDrop(const Session & session, Projectile & shot, Unit & unit, bool squ
 
 /* Choose the destination at launch. Only the last beam transfers the drop to the victim; a
    missed beam just crosses the original cell. */
-void weapon_effects::fireLifta(Game & game, const Unit * left, Unit * t, const Weapon * weapon, int previous)
+void weapon_effects::fireLifta(BattleGame & game, const Unit * left, Unit * t, const Weapon * weapon, int previous)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
     const int kind = unit_type_flag::kind((previous < 0 ? t : &session.units.at(previous))->unitType->flags);
 
@@ -180,9 +186,9 @@ void weapon_effects::fireLifta(Game & game, const Unit * left, Unit * t, const W
     }
 }
 
-bool weapon_effects::dropVictim(Game & game, Projectile * projectile, int elapsed)
+bool weapon_effects::dropVictim(BattleGame & game, Projectile * projectile, int elapsed)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Unit * unit = &session.units.at(projectile->target);
 
     if ((unit->flags & unit_flag::destroyed) != 0U)

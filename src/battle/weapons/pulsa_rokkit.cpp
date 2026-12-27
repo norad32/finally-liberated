@@ -6,10 +6,20 @@
 #include "battle/weapons/effects.hpp"
 #include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -111,7 +121,7 @@ void tracePulse(Dice dice, Projectile * projectile, const Map * map, Position & 
 
 /* Use the blast column's parity even after the moving unit crosses into a different
    column. */
-void displace(Session * session, Dice dice, const Pulse * p, int index, int distance, int reach)
+void displace(MatchState * session, Dice dice, const Pulse * p, int index, int distance, int reach)
 {
     static constexpr std::array<int, 24> dx = {
         {0, -1, 1, 1, 0, 2, 2, 1, 1, 1, 2, 0, 0, 1, -1, -1, -1, -2, -2, -1, -1, -1, -2, 0},
@@ -205,7 +215,7 @@ void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
         board::withHeading(board::wreck, board::heading(wreck.frame + push.heading - board::heading(unit.position.facing)));
 }
 
-void resolvePush(Game & game, Unit * unit, const Push & push, int rolls, bool crushed)
+void resolvePush(BattleGame & game, Unit * unit, const Push & push, int rolls, bool crushed)
 {
     const Battle & battle = *game.session.battle;
 
@@ -242,7 +252,7 @@ void resolvePush(Game & game, Unit * unit, const Push & push, int rolls, bool cr
 
 /* Roll distance first, then scatter. The Pulsa shift by four always clears the scatter
    length, but all three draws still occur. */
-void launchPulsa(Game * game, Unit * unit, Projectile * projectile)
+void launchPulsa(BattleGame * game, Unit * unit, Projectile * projectile)
 {
     const Map * map = &game->session.map;
     const Position from = unit->position;
@@ -281,7 +291,7 @@ void launchPulsa(Game * game, Unit * unit, Projectile * projectile)
 }
 
 // Returns false if the target is too close.
-bool weapon_effects::launchPulsaRokkit(Game & game, Unit & unit, Projectile & shot)
+bool weapon_effects::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot)
 {
     launchPulsa(&game, &unit, &shot);
 
@@ -290,7 +300,7 @@ bool weapon_effects::launchPulsaRokkit(Game & game, Unit & unit, Projectile & sh
         return false;
     }
 
-    const Session & session = game.session;
+    const MatchState & session = game.session;
     Battle & battle = *session.battle;
     const combat::Point from{.x = shot.x, .y = shot.y};
     combat::Point to{.x = shot.x + shot.dx, .y = shot.y + shot.dy};
@@ -309,7 +319,7 @@ bool weapon_effects::launchPulsaRokkit(Game & game, Unit & unit, Projectile & sh
     return true;
 }
 
-void startPulse(Game * game, const Projectile * shot)
+void startPulse(BattleGame * game, const Projectile * shot)
 {
     Battle * battle = game->session.battle.get();
     battle->phase.pause(pulse_field::startDelayMs);
@@ -342,9 +352,9 @@ void markPulseNeighbors(Map * map, Position center)
     }
 }
 
-void pulsa::detonate(Game * game, Pulse * p)
+void pulsa::detonate(BattleGame * game, Pulse * p)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     const int reach = p->radius + static_cast<int>(p->state == 5);
     const Position position = p->center;
     pulse_field::snapshot(&session->map, p->center, p->snapshot, true);
@@ -386,12 +396,12 @@ void pulsa::detonate(Game * game, Pulse * p)
     p->frame = p->delay = 0;
 }
 
-void pulseDamage(Game * game, const Pulse * pulse)
+void pulseDamage(BattleGame * game, const Pulse * pulse)
 {
     combat::damageGround(*game, pulse->center, binary::signExtend(pulse->weapon->penetration), pulse->radius);
 }
 
-bool pulsa::finishExpanding(Game * game, Pulse * p)
+bool pulsa::finishExpanding(BattleGame * game, Pulse * p)
 {
     pulseDamage(game, p);
 
@@ -409,7 +419,7 @@ bool pulsa::finishExpanding(Game * game, Pulse * p)
 
 /* Use the two rolls saved at displacement, but resolve armour on landing. A final pulse
    destroys ordinary units outright. */
-void landPush(Game * game, Unit * unit, const Push * push)
+void landPush(BattleGame * game, Unit * unit, const Push * push)
 {
     const bool final = push->state == 5;
     const bool outer = final && (push->distance >= 3);

@@ -84,8 +84,9 @@ struct BattleView
     int panel_direction{};
     int key_hover{};
     bool combat_hover{};
-    bool markAllStructures{};
     std::array<int, game_limits::squadMembers> pre_pan_frame{};
+    int pre_pan_left{};
+    int pre_pan_top{};
     int passengerPanelUnit{};
     std::array<int, map_limits::objectiveSlots> objective_frame{};
     std::array<int, map_limits::objectiveSlots> objective_delay{};
@@ -97,7 +98,6 @@ struct BattleView
     bool zoom_changed{};
     bool projected_spans{};
     bool terrain_dirty{};
-    bool map_stale{};
     bool redraw_due{};
     bool repaint{};
     bool refresh_hint{};

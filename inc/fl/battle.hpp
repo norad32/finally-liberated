@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-struct Session;
+struct MatchState;
 struct Unit;
 
 namespace board
@@ -159,6 +159,8 @@ struct Map
        can write to it. */
     std::array<Cell, map_limits::maxColumns + 2> edge{};
     bool city{};
+    bool stale{};             // Structures have changed since the map was drawn.
+    bool markAllStructures{}; // Shows every structure as occupied.
     int structures{};
     int areas{};
     storage::Buffer<Structure> objects;
@@ -348,7 +350,7 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
 [[nodiscard]] int screenY(const Map * map, Position position);
 bool lineOfSight(const Map * map, int x, int y, int z, int tx, int ty, int tz);
 
-void scanVisibility(Session * session, Unit * movingUnit);
+void scanVisibility(MatchState * session, Unit * movingUnit);
 
 // The height in elevation levels from which a unit sees and is seen.
 int sightHeight(const Unit & unit);

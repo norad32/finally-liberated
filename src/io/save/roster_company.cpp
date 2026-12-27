@@ -15,7 +15,7 @@
 namespace save_io
 {
 
-RosterKind RosterSource::kind(const MatchState & match) const
+RosterKind RosterSource::kind(const Session & match) const
 {
     if (force != nullptr)
     {
@@ -37,13 +37,13 @@ struct CompanySlots
     unsigned mask{};
 };
 
-const auto & rosterCards(const MatchState & match, RosterSource source)
+const auto & rosterCards(const Session & match, RosterSource source)
 {
     const auto & sideCards = match.armies.at(source.side).cards;
     return source.force != nullptr ? source.force->cards : sideCards;
 }
 
-CompanySlots collectSlots(const MatchState & match, RosterSource source, int company)
+CompanySlots collectSlots(const Session & match, RosterSource source, int company)
 {
     const auto & cards = rosterCards(match, source);
     const auto & companies = source.force != nullptr ? source.force->company : match.armies.at(source.side).company;
@@ -66,7 +66,7 @@ CompanySlots collectSlots(const MatchState & match, RosterSource source, int com
     return slots;
 }
 
-void writeLabels(Writer & writer, const MatchState & match, RosterSource source, int company)
+void writeLabels(Writer & writer, const Session & match, RosterSource source, int company)
 {
     if (source.kind(match) == RosterKind::QuickBattle)
     {
@@ -86,7 +86,7 @@ void writeLabels(Writer & writer, const MatchState & match, RosterSource source,
     }
 }
 
-void writeCompany(Writer & writer, const MatchState & match, RosterSource source, int company, const CompanySlots & slots)
+void writeCompany(Writer & writer, const Session & match, RosterSource source, int company, const CompanySlots & slots)
 {
     const auto & roster = source.roster.get();
     const auto nextSerial = roster.next_serial.at(company);
@@ -120,7 +120,7 @@ void writeCompany(Writer & writer, const MatchState & match, RosterSource source
 
 } // namespace
 
-void writeRosterCompanies(Writer & writer, const MatchState & match, RosterSource source, unsigned present)
+void writeRosterCompanies(Writer & writer, const Session & match, RosterSource source, unsigned present)
 {
     const auto & cards = rosterCards(match, source);
     const auto kind = source.kind(match);

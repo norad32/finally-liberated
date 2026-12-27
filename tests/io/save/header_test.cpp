@@ -1,4 +1,4 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>

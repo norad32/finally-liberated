@@ -1,4 +1,4 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"

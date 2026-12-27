@@ -2,11 +2,21 @@
 #include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/deployment.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/turn.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <climits>
 #include <cstdint>
@@ -69,7 +79,7 @@ struct Choices
     std::optional<uint32_t> laterTarget;
 };
 
-void pauseSearch(Game & game)
+void pauseSearch(BattleGame & game)
 {
     if (game.searchStep != nullptr)
     {
@@ -82,7 +92,7 @@ int distance(Position left, Position right)
     return staggeredDistance(left.x, left.y, right.x, right.y);
 }
 
-bool enemy(const Session * session, const Unit * unit, const Unit * other)
+bool enemy(const MatchState * session, const Unit * unit, const Unit * other)
 {
     return ((other->flags & unit_flag::inactive) == 0U) && hostile(*session, other->side, unit->side);
 }
@@ -92,7 +102,7 @@ bool canFight(const Unit & unit)
     return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.dugIn ? 1 : 0).front().count != 0);
 }
 
-void closeRating(Session * session, Unit * attacker, int i, Choices * c)
+void closeRating(MatchState * session, Unit * attacker, int i, Choices * c)
 {
     const Unit * target = &session->units.at(i);
 
@@ -118,7 +128,7 @@ void closeRating(Session * session, Unit * attacker, int i, Choices * c)
     }
 }
 
-void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first, int i, int d, int points)
+void rateFirstTarget(Choices * c, Unit * attacker, MatchState * session, bool first, int i, int d, int points)
 {
     if (first)
     {
@@ -136,7 +146,7 @@ void rateFirstTarget(Choices * c, Unit * attacker, Session * session, bool first
     }
 }
 
-void recordLaterTarget(const Session & session, bool first, int target, Choices & c)
+void recordLaterTarget(const MatchState & session, bool first, int target, Choices & c)
 {
     if (!first)
     {
@@ -146,7 +156,7 @@ void recordLaterTarget(const Session & session, bool first, int target, Choices 
 
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
-void selectTarget(Session * session, Dice dice, Unit * attacker, const Weapon * weapon, int slot, Choices * c)
+void selectTarget(MatchState * session, Dice dice, Unit * attacker, const Weapon * weapon, int slot, Choices * c)
 {
     const bool first = c->move == ai_order::noScore;
     const bool indirect = !weapon->needsLineOfSight();
@@ -225,7 +235,7 @@ void selectTarget(Session * session, Dice dice, Unit * attacker, const Weapon * 
     c->range = best < 0 ? UINT8_MAX : range;
 }
 
-void rateWeapon(Session & session, Dice dice, Unit * unit, Choices & c, int bank)
+void rateWeapon(MatchState & session, Dice dice, Unit * unit, Choices & c, int bank)
 {
     if (weapon_bank::value(unit->uses, bank) != 0)
     {
@@ -261,7 +271,7 @@ void rateWeapon(Session & session, Dice dice, Unit * unit, Choices & c, int bank
     }
 }
 
-Assessment chooseAction(Session & session, Unit & unit, Choices & c, int fireAction)
+Assessment chooseAction(MatchState & session, Unit & unit, Choices & c, int fireAction)
 {
     Assessment result = {.target = c.scanned, .weaponsRated = true, .laterTarget = c.laterTarget};
 
@@ -321,7 +331,7 @@ Assessment chooseAction(Session & session, Unit & unit, Choices & c, int fireAct
 
 } // namespace
 
-Assessment assessUnit(Session & session, Dice dice, Unit & unit)
+Assessment assessUnit(MatchState & session, Dice dice, Unit & unit)
 {
     if (((unit.flags & (ai_order::held | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
     {
@@ -354,9 +364,9 @@ Assessment assessUnit(Session & session, Dice dice, Unit & unit)
 namespace
 {
 
-int rateUnit(Game & game, Unit & unit)
+int rateUnit(BattleGame & game, Unit & unit)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     const Assessment result = assessUnit(session, Dice{game.rng}, unit);
     session.ratingOf(unit) = result.rating;
     unit.target = result.target;
@@ -399,9 +409,9 @@ namespace air_support
 
 /* Entry is randomized along the deployment edge, but the initial flight bearing always
    follows player zero's faction. */
-Unit * launchAircraft(Game * game)
+Unit * launchAircraft(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     for (int i = 0; i < session->count; i++)
     {
@@ -457,7 +467,7 @@ Unit * launchAircraft(Game * game)
 }
 
 /* The return pose and the logical facing are independent. */
-void recall(Session * session)
+void recall(MatchState * session)
 {
     Unit * unit = session->battle->sortie;
 
@@ -489,9 +499,9 @@ void recall(Session * session)
     session->battle->sortie = nullptr;
 }
 
-bool endStrike(Game & game)
+bool endStrike(BattleGame & game)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
 
     if (battle.priorSelection < 0)
@@ -519,27 +529,27 @@ bool endStrike(Game & game)
 namespace
 {
 
-void give(Game & game, const Command & command)
+void give(BattleGame & game, const Command & command)
 {
     std::ignore = submit(game, command);
 }
 
-void hold(Game & game, const Unit & unit)
+void hold(BattleGame & game, const Unit & unit)
 {
     give(game, battle_command::Hold{.unitIndex = game.session.unitIndex(&unit)});
 }
 
-void recall(Game & game)
+void recall(BattleGame & game)
 {
     give(game, battle_command::RecallAircraft{});
 }
 
-bool move(Game & game, const Unit & unit, Position goal)
+bool move(BattleGame & game, const Unit & unit, Position goal)
 {
     return submit(game, battle_command::Move{.unitIndex = game.session.unitIndex(&unit), .goal = goal}).has_value();
 }
 
-void objectiveGoal(Session * session, Unit * unit)
+void objectiveGoal(MatchState * session, Unit * unit)
 {
     const Region * region = battleRegion(session);
     int best = ai_rules::initialDistance;
@@ -572,7 +582,7 @@ void objectiveGoal(Session * session, Unit * unit)
     }
 }
 
-void scoreSurroundings(const Session * session, Position position, const Unit * unit, int & score)
+void scoreSurroundings(const MatchState * session, Position position, const Unit * unit, int & score)
 {
     score += spacingScore(*session, *unit, position, ai_rules::outOfAction);
     const Region * region = battleRegion(session);
@@ -608,7 +618,7 @@ void scoreSurroundings(const Session * session, Position position, const Unit * 
 
 /* The pruning thresholds precede the progress bonus. Adjacent allies consume one of the
    same three slots as the spacing bonus. */
-int scoreTile(Session * session, const Unit * unit, Position position, int radius, int minimum, int threshold)
+int scoreTile(MatchState * session, const Unit * unit, Position position, int radius, int minimum, int threshold)
 {
     const Map * map = &session->map;
     const int idx = cellIndex(*map, position.x, position.y);
@@ -666,9 +676,9 @@ int scoreTile(Session * session, const Unit * unit, Position position, int radiu
     return score;
 }
 
-void rankMove(Game * game, Unit * unit)
+void rankMove(BattleGame * game, Unit * unit)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     if (unit->target >= 0)
     {
@@ -737,7 +747,7 @@ void rankMove(Game * game, Unit * unit)
 namespace
 {
 
-void rateDetachment(Game * game, Session * session, int detachment, Unit *& best, int & total)
+void rateDetachment(BattleGame * game, MatchState * session, int detachment, Unit *& best, int & total)
 {
     for (int i = 0; i < session->count; i++)
     {
@@ -778,7 +788,7 @@ void rateDetachment(Game * game, Session * session, int detachment, Unit *& best
     }
 }
 
-void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
+void executeOrder(BattleGame * game, MatchState * session, Battle * battle, Unit * best)
 {
     if ((battle->sortie != nullptr) && (battle->sortie->uses == 0))
     {
@@ -857,7 +867,7 @@ void executeOrder(Game * game, Session * session, Battle * battle, Unit * best)
 
 // Sequential turns choose the cheapest unlocked detachment, shared turns
 // the most expensive. A tie keeps the first detachment in list order.
-int chooseDetachment(const Session & session, bool shared)
+int chooseDetachment(const MatchState & session, bool shared)
 {
     const auto & cards = session.armies.at(session.turn).cards;
     const auto & flags = session.armies.at(session.turn).detachmentFlags;
@@ -883,9 +893,9 @@ int chooseDetachment(const Session & session, bool shared)
 
 } // namespace
 
-void aiOrder(Game * game)
+void aiOrder(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
     session->moveInFormation = false;
 

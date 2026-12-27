@@ -1046,6 +1046,7 @@ bool handleRightButton(Game & game, Input input)
         // The compass repaints on right-down, the old button highlight on the next hover poll.
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
+        session.battleView->panel_direction = direction;
         map_input::turnSelected(session, direction);
     }
 

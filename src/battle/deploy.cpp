@@ -1,11 +1,16 @@
 #include "battle/placement.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/deployment.hpp"
 #include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include <algorithm>
@@ -105,14 +110,14 @@ struct Placement
 };
 
 /* A zero-length move still checks live occupancy. */
-bool available(const Session * session, const Unit * unit, int x, int y)
+bool available(const MatchState * session, const Unit * unit, int x, int y)
 {
     return session->zones.contains(x, y) && (placementCost(session, unit, x, y, true) < placement_rules::blockedCost);
 }
 
 } // namespace
 
-int spacingScore(const Session & session, const Unit & unit, Position position, uint32_t ignored)
+int spacingScore(const MatchState & session, const Unit & unit, Position position, uint32_t ignored)
 {
     constexpr int neighborRadius = 8;
     constexpr int nearbyBonus = 7;
@@ -152,7 +157,7 @@ int spacingScore(const Session & session, const Unit & unit, Position position, 
 namespace
 {
 
-void scoreTerrain(const Unit * sample, const Session * session, int x, int y, int side, int & value)
+void scoreTerrain(const Unit * sample, const MatchState * session, int x, int y, int side, int & value)
 {
     value = value < 0 ? 0 : value * placement_rules::inwardWeight;
     const int terrain = board::terrainKind(mapCell(&session->map, x, y)->terrain);
@@ -193,7 +198,7 @@ void scoreTerrain(const Unit * sample, const Session * session, int x, int y, in
 
 /* Rank from the selected edge. The first Quick Battle detachment can create a friendly
    objective before the next type is scored. */
-int score(const Session * session, const Unit * sample, int x, int y, int radius, int minimum, std::span<uint8_t> seen)
+int score(const MatchState * session, const Unit * sample, int x, int y, int radius, int minimum, std::span<uint8_t> seen)
 {
     const int side = sample->side;
     int value = deploy_rules::centerWeight -
@@ -296,7 +301,7 @@ namespace
 
 /* Aircraft start three levels up. Only obstructions above their current altitude raise
    them again. */
-void placeAircraft(const Session * session, Unit * unit)
+void placeAircraft(const MatchState * session, Unit * unit)
 {
     if ((unit->flags & unit_flag::aircraft) == 0U)
     {
@@ -326,7 +331,7 @@ void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
 
 /* A tile scores zero if it is poor or its zone is full. The original then took the first free
    tile on the map, even outside the zones. Fall back to the army's own edge first. */
-int placementRank(const Session & session, int points, int x, int y)
+int placementRank(const MatchState & session, int points, int x, int y)
 {
     if (points > 0)
     {
@@ -336,7 +341,7 @@ int placementRank(const Session & session, int points, int x, int y)
     return static_cast<int>(session.zones.entries.front().contains(x, y));
 }
 
-bool placeUnit(Session * session, Unit * unit, Placement & placement)
+bool placeUnit(MatchState * session, Unit * unit, Placement & placement)
 {
     const auto scores = placement.scores;
     int best = -1;
@@ -419,7 +424,7 @@ bool placeUnit(Session * session, Unit * unit, Placement & placement)
 
 } // namespace
 
-Position playerEdge(const Session * session, int side)
+Position playerEdge(const MatchState * session, int side)
 {
     static const std::array<Position, 4> anchor = {
         {
@@ -465,7 +470,7 @@ void chooseCard(const std::array<const DetachmentCard *, map_limits::detachmentS
     }
 }
 
-void scorePositions(const Session * session,
+void scorePositions(const MatchState * session,
                     const Map * map,
                     const Placement & placement,
                     std::span<uint8_t> seen,
@@ -485,7 +490,7 @@ void scorePositions(const Session * session,
     }
 }
 
-bool deployMatchingUnits(Session * session,
+bool deployMatchingUnits(MatchState * session,
                          int side,
                          Placement & placement,
                          int & markers,
@@ -529,7 +534,7 @@ bool deployMatchingUnits(Session * session,
 
 /* AI armies start on regional positions. These attract allies but must not block
    the tiles until each unit is placed. */
-void releaseTiles(Session & session, int side)
+void releaseTiles(MatchState & session, int side)
 {
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
@@ -539,7 +544,7 @@ void releaseTiles(Session & session, int side)
 
 } // namespace
 
-bool deployForce(Session * session, int side, Random * rng, bool sharedTurn)
+bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
 {
     session->zones = deploymentZones(session->scenario, static_cast<int>(defends(*session, side)));
     session->placement_progress = 0;
@@ -640,7 +645,7 @@ bool deployForce(Session * session, int side, Random * rng, bool sharedTurn)
     return true;
 }
 
-bool withinZoneLimits(const Session & session, int side)
+bool withinZoneLimits(const MatchState & session, int side)
 {
     std::array<int, DeploymentZones::capacity> points{};
     int total = 0;
@@ -681,7 +686,7 @@ bool withinZoneLimits(const Session & session, int side)
     return true;
 }
 
-bool canPlace(const Session * session, int x, int y)
+bool canPlace(const MatchState * session, int x, int y)
 {
     const Unit * unit = &session->units.at(session->selected);
     const Unit * other = routeBlocker(session, unit, x, y);
@@ -759,7 +764,7 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
     }
 }
 
-bool placeFormation(Session * session, int x, int y, int dir, const Unit * first)
+bool placeFormation(MatchState * session, int x, int y, int dir, const Unit * first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
     int n = 0;
@@ -834,7 +839,7 @@ bool placeFormation(Session * session, int x, int y, int dir, const Unit * first
 
 /* Vacate the entire detachment before testing offsets. An unavailable cell falls back to
    the unit's old position, then the others' positions. */
-bool placeSelected(Session * session, int x, int y, int dir)
+bool placeSelected(MatchState * session, int x, int y, int dir)
 {
     Unit * first = &session->units.at(session->selected);
 

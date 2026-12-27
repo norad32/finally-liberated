@@ -1,7 +1,6 @@
 #include "battle/animation.hpp"
 #include "battle/view.hpp"
 #include "fl/audio/battle_sound.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/game.hpp"

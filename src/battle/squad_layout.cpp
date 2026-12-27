@@ -1,16 +1,16 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
-#include "fl/session.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstdint>
 #include <cstring>
 
-void scatterSquadMembers(Session & session, const Unit & unit, CosmeticRandom random)
+void scatterSquadMembers(MatchState & session, const Unit & unit, CosmeticRandom random)
 {
     UnitView & unitView = session.viewOf(unit);
     unitView.childDugIn = unit.dugIn;

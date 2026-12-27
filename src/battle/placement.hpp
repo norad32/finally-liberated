@@ -3,7 +3,7 @@
 #include "fl/battle/grid.hpp"
 #include <cstdint>
 
-struct Session;
+struct MatchState;
 struct Unit;
 
 // Shared by deployment and the AI's choice of a tile.
@@ -22,4 +22,4 @@ inline constexpr int outerRadius = 15;
 
 // Up to three friendly units nearby raise the score. Direct neighbours lower it.
 // Units with an ignored flag don't count.
-[[nodiscard]] int spacingScore(const Session & session, const Unit & unit, Position position, uint32_t ignored);
+[[nodiscard]] int spacingScore(const MatchState & session, const Unit & unit, Position position, uint32_t ignored);

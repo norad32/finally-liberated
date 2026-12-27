@@ -277,7 +277,7 @@ void closeSetup(Game * game)
         {
             session.battleView->repaint = true;
             session.battleView->picked = false;
-            updateRange(&session);
+            showRange(session);
         }
 
         return;

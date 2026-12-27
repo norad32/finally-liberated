@@ -53,7 +53,7 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
            ((unit.flags & parkedMask) == (parked ? unit_flag::destroyed : 0U)) && (unit.movement <= movementLimit);
 }
 
-bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & header, int mode)
+bool validRoute(const Session & match, const Unit & unit, const UnitHeader & header, int mode)
 {
     const int heading = board::heading(unit.position.facing);
 
@@ -91,7 +91,7 @@ bool validRoute(const MatchState & match, const Unit & unit, const UnitHeader & 
 
 // Handover can interrupt a turn into the last leg. The vehicle rests on
 // reload but keeps the run until another order replaces it.
-bool hasRetainedLeg(const MatchState & match, const Unit & unit)
+bool hasRetainedLeg(const Session & match, const Unit & unit)
 {
     constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::aircraft | unit_flag::squad;
     const Route & route = unit.route;

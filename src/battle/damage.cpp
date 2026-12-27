@@ -3,12 +3,18 @@
 #include "battle/geometry.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -136,7 +142,7 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit * target, combat::Po
 /* The impact test and the later projectile callback each test the field. The original
    negates the draw before taking the remainder, so only zero fails, and an intact Kustom
    field is never spent. */
-bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, bool apply)
+bool combat_effects::shieldHit(BattleGame * game, Unit * unit, const Weapon * weapon, bool apply)
 {
     if (unit->shields_down >= unit->capacity)
     {
@@ -172,7 +178,8 @@ bool combat_effects::shieldHit(Game * game, Unit * unit, const Weapon * weapon, 
     return true;
 }
 
-combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * target, const Weapon * weapon, Point & point)
+combat::ImpactResult
+combat::impact(BattleGame & game, const Unit * attacker, Unit * target, const Weapon * weapon, Point & point)
 {
     if ((attacker != nullptr) && game.session.battle->fields && ((target->flags & unit_flag::titan) == 0U))
     {
@@ -211,14 +218,14 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
 namespace
 {
 
-void damageChannel(const Game & game, Unit & target, unsigned channel)
+void damageChannel(const BattleGame & game, Unit & target, unsigned channel)
 {
     target.damaged_channels |= binary::bit(channel);
     game.events(
         battle_event::PartDestroyed{.unitIndex = game.session.unitIndex(&target), .channel = static_cast<int>(channel)});
 }
 
-void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(BattleGame & game, Unit & target, int mount, bool permanent, unsigned channel)
 {
     if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
     {
@@ -261,7 +268,7 @@ void disableWeapon(Game & game, Unit & target, int mount, bool permanent, unsign
     }
 }
 
-bool resolveCritical(Game & game, Dice dice, Unit * target)
+bool resolveCritical(BattleGame & game, Dice dice, Unit * target)
 {
     int index = 1 + (dice.roll("critical_hit:2") % board::dieSides);
     index += dice.roll("critical_hit:3") % board::dieSides;
@@ -315,7 +322,7 @@ bool resolveCritical(Game & game, Dice dice, Unit * target)
 
 } // namespace
 
-bool combat::absorbDamage(Game & game, Unit * target, int damage)
+bool combat::absorbDamage(BattleGame & game, Unit * target, int damage)
 {
     if ((target->flags & unit_flag::shielded) == 0U)
     {

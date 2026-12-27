@@ -26,7 +26,7 @@ bool isStrikeCraft(const Unit & unit)
     return ((unit.unitType->flags & mask) == strikeAircraft) && ((unit.flags & unit_flag::strikeCraft) != 0U);
 }
 
-bool restoreParkedPose(const MatchState & match, Unit & unit, int frame, uint32_t altitude)
+bool restoreParkedPose(const Session & match, Unit & unit, int frame, uint32_t altitude)
 {
     if (unit.position.y != parkedRow)
     {
@@ -49,7 +49,7 @@ bool restoreParkedPose(const MatchState & match, Unit & unit, int frame, uint32_
     return std::cmp_equal(altitude, std::max(board::cruiseAltitude, unit.flight_floor + flightClearance));
 }
 
-bool validFlightLevel(const MatchState & match, const Unit & unit, uint32_t altitude)
+bool validFlightLevel(const Session & match, const Unit & unit, uint32_t altitude)
 {
     if ((altitude == 0U) || ((altitude % board::elevationStep) != 0U))
     {
@@ -66,7 +66,7 @@ bool validFlightLevel(const MatchState & match, const Unit & unit, uint32_t alti
 
 } // namespace
 
-bool canSaveAircraft(const MatchState & match, const Unit & unit, bool regional, int slot)
+bool canSaveAircraft(const Session & match, const Unit & unit, bool regional, int slot)
 {
     const bool parked = (unit.flags & unit_flag::destroyed) != 0U;
 
@@ -89,14 +89,14 @@ void writeAircraftPose(Writer & writer, const Unit & unit)
     put32(&writer, unit.altitude);
 }
 
-bool isParkedAircraft(const MatchState & match, const Unit & unit)
+bool isParkedAircraft(const Session & match, const Unit & unit)
 {
     const bool enemyForce = (unit.side != match.owner) && (match.force_count != 0);
     return (((match.flags & match_flag::quickBattle) != 0) || enemyForce) && isStrikeCraft(unit) &&
            ((unit.flags & unit_flag::destroyed) != 0U);
 }
 
-bool readAircraftPose(Reader & reader, const MatchState & match, Unit & unit, int frame, bool parked)
+bool readAircraftPose(Reader & reader, const Session & match, Unit & unit, int frame, bool parked)
 {
     const uint32_t altitude = dword(&reader);
     const Cell & cell = *mapCell(&match.map, unit.position.x, unit.position.y);

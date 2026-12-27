@@ -3,9 +3,12 @@
 #include "battle/flight.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -15,7 +18,7 @@ constexpr int vortexDelayMs = 80;
 
 } // namespace
 
-void missile::launch(Game & game, const Unit & unit, Projectile & shot)
+void missile::launch(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     auto & session = game.session;
     auto & battle = *session.battle;

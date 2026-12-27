@@ -7,16 +7,30 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
+#include <utility>
 #include <variant>
 
 namespace
 {
+
+// The redrawn map shows with the next tick.
+void redrawMap(const Session & session, bool rangeChanged)
+{
+    BattleView & view = *session.battleView;
+
+    if (rangeChanged)
+    {
+        view.terrain_dirty = view.repaint = true;
+    }
+
+    view.redraw_due |= session.map.stale;
+}
 
 template <typename Unseen>
 void mark(const Game & /*game*/, const Unseen & /*event*/)
@@ -33,7 +47,33 @@ void mark(const Game & game, const battle_event::ChargeOrdered & event)
 // The view may pan and show the old poses before the new order resets them.
 void mark(const Game & game, const battle_event::MovePlanned & event)
 {
-    game.session.battleView->pre_pan_frame = game.session.unitViews.at(event.unitIndex).pose_frame;
+    BattleView & view = *game.session.battleView;
+    view.pre_pan_frame = game.session.unitViews.at(event.unitIndex).pose_frame;
+    view.pre_pan_left = game.session.left;
+    view.pre_pan_top = game.session.top;
+}
+
+// The pan repaints the old channels before the pose changes and the marker departs.
+void mark(Game & game, const battle_event::FirstStepTaken & event)
+{
+    Session & session = game.session;
+    BattleView & view = *session.battleView;
+    const int left = std::exchange(view.pre_pan_left, session.left);
+    const int top = std::exchange(view.pre_pan_top, session.top);
+    const bool panned = (left != session.left) || (top != session.top);
+    const Unit & unit = session.units.at(event.unitIndex);
+
+    if (panned && event.leading)
+    {
+        session.battle->turn_pending = true;
+    }
+
+    session.viewOf(unit).pose_pending = !panned && ((unit.flags & unit_flag::aircraft) == 0U);
+}
+
+void mark(const Game & game, const battle_event::RangeRefreshed & event)
+{
+    redrawMap(game.session, event.changed);
 }
 
 void mark(Game & game, const battle_event::MoveOrdered & event)
@@ -247,6 +287,20 @@ void mark(Game & game, const battle_event::RoundStarted & event)
 }
 
 } // namespace
+
+void showRange(Session & session)
+{
+    if (updateRange(&session))
+    {
+        BattleView & view = *session.battleView;
+        view.terrain_dirty = view.repaint = true;
+    }
+}
+
+void refreshSelection(Session * session)
+{
+    redrawMap(*session, updateRange(session));
+}
 
 void battle_markers::listen(Game & game)
 {

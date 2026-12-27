@@ -1,6 +1,13 @@
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 
@@ -31,7 +38,7 @@ bool exitTile(const Cell * cell)
 } // namespace
 
 /* Scan past the north boundary or up to the south one. */
-Position boundaryCell(const Session * session, Position goal)
+Position boundaryCell(const MatchState * session, Position goal)
 {
     goal.x = std::max(goal.x, 1);
 
@@ -68,7 +75,7 @@ namespace
 
 /* Each failed search shifts the wildcard axis in the same randomly
    chosen direction, even after the last of six attempts. */
-Position exitGoal(Session * session, Dice dice, Unit * unit)
+Position exitGoal(MatchState * session, Dice dice, Unit * unit)
 {
     const int step = (binary::parity(dice.roll("exit_goal:1")) != 0) ? 3 : -3;
     const Position edge = playerEdge(session, unit->side);
@@ -147,9 +154,9 @@ bool atExit(const Map * map, Position position)
 /* The phase timer waits for the active route and every remaining child before granting at
    most one more withdrawal. A withdrawal always animates, even while the AI's normal
    movement is hidden. */
-void withdrawUnits(Game * game)
+void withdrawUnits(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
     if (!battle->no_selection)

@@ -2,11 +2,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
-#include "fl/session.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -120,7 +120,7 @@ void addShots(Hash & hash, const Battle & battle)
 
 } // namespace
 
-uint64_t stateHash(const Session & session, const Random & rng)
+uint64_t stateHash(const MatchState & session, const Random & rng)
 {
     Hash hash;
     hash.add(rng.counter,

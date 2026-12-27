@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-struct Game;
+struct BattleGame;
 
 enum class PhaseResult : uint8_t
 {
@@ -33,11 +33,11 @@ public:
 };
 
 // Returns false once the battle is closed.
-bool stepBattle(Game & game, int ms, StepView & view);
+bool stepBattle(BattleGame & game, int ms, StepView & view);
 
 // Starts the next action of the current phase, every 200 ms.
-PhaseResult dispatchPhase(Game * game);
-PhaseResult giveAiOrder(Game * game);
+PhaseResult dispatchPhase(BattleGame * game);
+PhaseResult giveAiOrder(BattleGame * game);
 
 // Advances a battle without a screen by one step, turn cards included. Returns false once it is over.
-bool advanceBattle(Game & game);
+bool advanceBattle(BattleGame & game);

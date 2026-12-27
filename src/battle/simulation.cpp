@@ -1,16 +1,28 @@
 #include "fl/battle/simulation.hpp"
 #include "battle/firing.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/phase.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/projectiles.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/transport.hpp"
+#include "fl/battle/turn.hpp"
+#include "fl/battle/unit.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <tuple>
 
-PhaseResult giveAiOrder(Game * game)
+PhaseResult giveAiOrder(BattleGame * game)
 {
     game->session.battle->thinking = true;
     aiOrder(game);
@@ -25,7 +37,7 @@ PhaseResult giveAiOrder(Game * game)
     return game->session.battle->awaitingAnswer ? PhaseResult::Vanquished : PhaseResult::Stop;
 }
 
-PhaseResult dispatchPhase(Game * game)
+PhaseResult dispatchPhase(BattleGame * game)
 {
     Battle * battle = game->session.battle.get();
 
@@ -90,7 +102,7 @@ PhaseResult dispatchPhase(Game * game)
 namespace
 {
 
-void releaseContact(Game * game)
+void releaseContact(BattleGame * game)
 {
     Battle * battle = game->session.battle.get();
     releaseMisses(battle);
@@ -127,7 +139,7 @@ void releaseContact(Game * game)
 
     if (complete || reacting || !snapFire(game, &game->session.units.at(game->session.selected)))
     {
-        const Session * session = &game->session;
+        const MatchState * session = &game->session;
 
         if (session->turn != session->owner)
         {
@@ -152,7 +164,7 @@ void releaseContact(Game * game)
 }
 
 // Continues the battle after a pause, for example between a shot and its impact.
-void expireDelay(Game * game)
+void expireDelay(BattleGame * game)
 {
     Battle * battle = game->session.battle.get();
     bool contact = false;
@@ -188,9 +200,9 @@ void expireDelay(Game * game)
     }
 }
 
-void advanceUnits(Game & game, int ms)
+void advanceUnits(BattleGame & game, int ms)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     const Battle & battle = *session.battle;
 
     if ((battle.phase.is(Phase::Moving) || battle.phase.is(Phase::Withdrawing) || battle.finishing_step) && (ms > 0))
@@ -218,7 +230,7 @@ void advanceUnits(Game & game, int ms)
 
 } // namespace
 
-bool stepBattle(Game & game, int ms, StepView & view)
+bool stepBattle(BattleGame & game, int ms, StepView & view)
 {
     Battle & battle = *game.session.battle;
     battle.step++;
@@ -265,7 +277,7 @@ bool stepBattle(Game & game, int ms, StepView & view)
     return true;
 }
 
-bool advanceBattle(Game & game)
+bool advanceBattle(BattleGame & game)
 {
     constexpr int stepMs = 10;
     constexpr uint32_t phaseSteps = 20;

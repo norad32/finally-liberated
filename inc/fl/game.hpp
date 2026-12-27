@@ -1,13 +1,24 @@
 #pragma once
 
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"     // IWYU pragma: export
+#include "fl/battle/attack.hpp" // IWYU pragma: export
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp" // IWYU pragma: export
 #include "fl/battle/command.hpp"
+#include "fl/battle/deployment.hpp"  // IWYU pragma: export
 #include "fl/battle/effects.hpp"     // IWYU pragma: export
 #include "fl/battle/event.hpp"       // IWYU pragma: export
+#include "fl/battle/fields.hpp"      // IWYU pragma: export
 #include "fl/battle/formation.hpp"   // IWYU pragma: export
+#include "fl/battle/movement.hpp"    // IWYU pragma: export
+#include "fl/battle/occupancy.hpp"   // IWYU pragma: export
+#include "fl/battle/playback.hpp"    // IWYU pragma: export
 #include "fl/battle/projectiles.hpp" // IWYU pragma: export
 #include "fl/battle/state.hpp"       // IWYU pragma: export
+#include "fl/battle/structures.hpp"  // IWYU pragma: export
+#include "fl/battle/transport.hpp"   // IWYU pragma: export
+#include "fl/battle/turn.hpp"        // IWYU pragma: export
 #include "fl/battle/unit.hpp"        // IWYU pragma: export
 #include "fl/battle/weapons.hpp"     // IWYU pragma: export
 #include "fl/buffer.hpp"
@@ -88,30 +99,30 @@ enum class Screen : uint8_t
 
 struct Picker
 {
-    Screen parent;
-    bool saving;
-    bool editing;
-    bool selected;
-    bool caret;
-    uint32_t blink_ms;
-    int index;
-    int first;
-    int cursor;
-    int count;
-    int highest;
+    Screen parent{};
+    bool saving{};
+    bool editing{};
+    bool selected{};
+    bool caret{};
+    uint32_t blink_ms{};
+    int index{};
+    int first{};
+    int cursor{};
+    int count{};
+    int highest{};
     std::vector<SaveRow> rows;
     storage::Buffer<uint16_t> owners;
-    std::array<bool, game_limits::maxUnits> changed;
-    bool exposed;
-    std::array<char, record_size::titleBytes> title;
-    std::array<char, record_size::titleBytes> placeholder;
-    std::array<char, game_limits::messageBytes> problem;
-    Rect bounds;
-    Rect edit;
-    Rect list;
+    std::array<bool, game_limits::maxUnits> changed{};
+    bool exposed{};
+    std::array<char, record_size::titleBytes> title{};
+    std::array<char, record_size::titleBytes> placeholder{};
+    std::array<char, game_limits::messageBytes> problem{};
+    Rect bounds{};
+    Rect edit{};
+    Rect list{};
     Bitmap scroll;
     Bitmap wallpaper;
-    std::array<Button, 2> buttons;
+    std::array<Button, 2> buttons{};
 };
 
 struct Setup
@@ -122,17 +133,17 @@ struct Setup
     const UnitType * codexUnit{};
     std::list<Page> parentPages;
     std::list<DeploymentArt> parentSheets;
-    Rect bounds;
-    std::array<OptionControl, game_limits::setupControls> controls;
-    int count;
-    int focus;
-    int difficulty;
-    int scenario;
-    std::array<int, 4> side;
-    std::array<int, 4> computer;
-    std::array<int, 4> points;
-    std::array<std::array<char, game_limits::commanderBytes>, 4> names;
-    std::array<char, game_limits::setupHintBytes> hint;
+    Rect bounds{};
+    std::array<OptionControl, game_limits::setupControls> controls{};
+    int count{};
+    int focus{};
+    int difficulty{};
+    int scenario{};
+    std::array<int, 4> side{};
+    std::array<int, 4> computer{};
+    std::array<int, 4> points{};
+    std::array<std::array<char, game_limits::commanderBytes>, 4> names{};
+    std::array<char, game_limits::setupHintBytes> hint{};
     Bitmap background;
     Bitmap scroll;
     Bitmap photo;
@@ -140,17 +151,17 @@ struct Setup
     Asset small_font;
     Asset article;
     Asset sets;
-    Reader strings;
+    Reader strings{};
     storage::Buffer<const UnitType *> rows;
-    int faction;
-    int category;
-    int index;
-    int first;
-    int total;
-    UnitPreview preview;
+    int faction{};
+    int category{};
+    int index{};
+    int first{};
+    int total{};
+    UnitPreview preview{};
     storage::Buffer<SpritePixel> plane;
-    uint32_t started;
-    bool skip_text;
+    uint32_t started{};
+    bool skip_text{};
     Timer browse;
     Timer update;
 };
@@ -203,59 +214,60 @@ void cancel(Game & game);
 
 } // namespace scroll_bar
 
-struct Game
+// Constructed before the rules refer to it.
+struct SessionOwner
 {
-    TimerQueue timers;
-    Surface surface;
-    const char * root;
-    const char * ini;
-    const char * saves;
-    Picker picker;
-    Setup setup;
-    std::unique_ptr<QuickGame, ReleaseQuick> quick;
-    int shared_turn;
-    int editor_points;
     Session session;
-    Options options;
-    CatalogStorage catalog;
-    Random rng;
-    uint32_t initial_counter;
-    uint32_t nextUnitId;
-    int sessions_begun;
-    bool extra_clock_env;
-    uint32_t now;
-    uint32_t hover_tick;
-    EventSink events;
-    CommandLog * commandLog{}; // Receives the orders of the players if set.
-    void (*observeTick)(uint32_t time, int elapsed);
-    void (*observeSample)(const char * site, int sample, int volume, int pan);
+};
+
+struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) construction order
+{
+    using SessionOwner::session;
+
+    Game() : BattleGame{.session = SessionOwner::session} {}
+
+    TimerQueue timers{};
+    Surface surface{};
+    const char * root{};
+    const char * ini{};
+    const char * saves{};
+    Picker picker{};
+    Setup setup{};
+    std::unique_ptr<QuickGame, ReleaseQuick> quick;
+    int editor_points{};
+    uint32_t initial_counter{};
+    uint32_t nextUnitId{};
+    int sessions_begun{};
+    bool extra_clock_env{};
+    uint32_t hover_tick{};
+    void (*observeTick)(uint32_t time, int elapsed){};
+    void (*observeSample)(const char * site, int sample, int volume, int pan){};
     std::unique_ptr<Mixer, ReleaseAudio> mixer;
     std::unique_ptr<Music, ReleaseAudio> music;
-    audio::Fades fades;
+    audio::Fades fades{};
     uint64_t musicFrames{};
-    void * display;
+    void * display{};
     void (*movieDelay)(void * display, uint32_t duration_ms){};
-    bool (*movieFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms);
-    void (*movieAudio)(void * display, const float * samples, int frames);
-    void (*searchStep)(Game & game){}; // Called now and then while the computer searches.
-    int last_column;
-    int last_row;
-    std::array<int, game_limits::playlistLength> playlist;
-    int track_index;
-    int requested_volume;
-    int theme;
-    Screen screen;
-    int x;
-    int y;
-    int focus;
-    int pressed;
-    ScrollHold scrollHold;
-    int hover;
-    int replayed_hover;
-    bool pointer_moved;
-    bool strategicMapTitleFocus;
-    bool keyboard_focus;
-    bool audio_unavailable;
+    bool (*movieFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms){};
+    void (*movieAudio)(void * display, const float * samples, int frames){};
+    int last_column{};
+    int last_row{};
+    std::array<int, game_limits::playlistLength> playlist{};
+    int track_index{};
+    int requested_volume{};
+    int theme{};
+    Screen screen{};
+    int x{};
+    int y{};
+    int focus{};
+    int pressed{};
+    ScrollHold scrollHold{};
+    int hover{};
+    int replayed_hover{};
+    bool pointer_moved{};
+    bool strategicMapTitleFocus{};
+    bool keyboard_focus{};
+    bool audio_unavailable{};
     Asset font;
     Bitmap background;
     Bitmap panel;
@@ -269,15 +281,15 @@ struct Game
     Bitmap ork_vertical;
     Bitmap unit_icons;
     Bitmap card_icons;
-    std::array<Button, game_limits::menuButtons> buttons;
-    std::array<Button, 2> answers;
-    std::array<Button, 2> quick_arrows;
-    Rect prompt;
+    std::array<Button, game_limits::menuButtons> buttons{};
+    std::array<Button, 2> answers{};
+    std::array<Button, 2> quick_arrows{};
+    Rect prompt{};
     std::array<char, game_limits::labelBytes> referenceVersion{};
-    std::array<char, game_limits::messageBytes> question;
-    std::array<char, game_limits::messageBytes> error;
-    std::array<char, game_limits::messageBytes> notice;
-    std::array<char, game_limits::messageBytes> disabled;
+    std::array<char, game_limits::messageBytes> question{};
+    std::array<char, game_limits::messageBytes> error{};
+    std::array<char, game_limits::messageBytes> notice{};
+    std::array<char, game_limits::messageBytes> disabled{};
 };
 
 bool openSamples(Game * g);
@@ -298,16 +310,6 @@ namespace combat_effects
 {
 
 void crashSound(Game & game);
-void beginCrash(Game & game, Unit & unit, Fallen & item);
-bool advanceCrash(Game & game, int fallenIndex, int elapsed);
-bool shieldHit(Game * game, Unit * unit, const Weapon * weapon, bool apply);
-void repairExtended(Game * game, Unit * unit);
-void launch(Game * game, Unit * left, Unit * target, int slot, int previous, Position * cell);
-void scatterVortex(Game & game, Projectile & shot);
-void startVortex(Game & game, const Projectile & shot);
-void vortexDamage(Game & game, const Pulse & field);
-void markVortex(Map & map, Position center);
-[[nodiscard]] int armFields(Battle & battle, int turn, bool shared);
 
 } // namespace combat_effects
 
@@ -336,33 +338,21 @@ bool loadSessionRegions(Game * g);
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool loadSessionResources(Game * g);
-void refreshStructures(Session * s, Position from, Position position);
-void checkStructures(Session * s);
 void endSession(Game * game);
 void drawSession(Game * game);
 void announcementInput(Game * game, Input input);
-void addDetachment(Game * g, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip);
-// With a random stream, squads scatter as they are placed. Armies that are ready to act also
-// roll their movement.
-bool deployForce(Session * s, int side, Random * rng = nullptr, bool sharedTurn = false);
 bool musterAi(Game * game, int side);
+bool presetCards(Session * session, const Catalog * catalog);
+int deploymentCards(const Game * game,
+                    const Regiment * enemy,
+                    int budget,
+                    std::array<int, map_limits::detachmentSlots> & indices);
 bool startSkirmish(Game * g);
 // Musters the AI's armies in turn, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int side);
-void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice);
-bool placeSelected(Session * session, int x, int y, int direction);
-bool canPlace(const Session * session, int x, int y);
-[[nodiscard]] bool withinZoneLimits(const Session & session, int side);
 void clearMarker(Game * game);
 void flashTarget(Session * session, const Unit * unit);
-void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
-bool walkTick(Unit * unit, UnitView & unitView, int elapsed);
-std::expected<void, Rejection> embark(Session * s, Unit * unit, Unit * transport);
-bool disembark(Session * session, const Unit * transport);
-bool canDisembark(const Session * s, const Unit * unit, Position from, int x, int y, int facing);
-bool restorePassengers(Session * s);
-void transferTick(Game * game, Unit * unit, int elapsed);
 inline constexpr int deploymentListFocus = -1;
 bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
@@ -380,80 +370,14 @@ bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
 void requestEndTurn(Game * game);
-void endPlayerTurn(Game * game);
-void cycleUnit(Game * g, int previous);
-void aimSelected(Game & game);
-void advancePlayer(Game * g);
-void finishRound(Game * g);
-Position ringCell(Position center, int parity, int i);
-void launchPulsa(Game * g, Unit * unit, Projectile * p);
-void startPulse(Game * g, const Projectile * shot);
-void markPulseNeighbors(Map * map, Position center);
-void advancePulses(Game * g, int elapsed);
-void pollPulses(Game * g);
-void pulseDamage(Game * g, const Pulse * pulse);
-void landPush(Game * game, Unit * unit, const Push * push);
 void reviewResult(Game * g);
 void drawResult(Game * g);
 void resultInput(Game * g, Input in);
 bool attackRegion(Game * g, int region);
-void playerDialog(Game * g);
-void scoreObjectives(Session * s, std::array<int, 2> & scores);
-int checkPlayer(Session * s, int side);
-bool inContact(const Unit * a, const Unit * t);
-void chargeTarget(Game * game, Unit * attacker, const Unit * target);
 
-enum class DigInResult : uint8_t
-{
-    Started,
-    Refused,
-    WrongGround, // For example in a city.
-};
-
-[[nodiscard]] DigInResult digIn(const Game & game, Unit & unit);
-void startCloseCombat(Game * g, Unit * left);
-void advanceCloseCombat(Game * g, int elapsed);
-int hitChance(const Session * s, const Unit * a, const Unit * t, int slot);
-bool turnUnit(Unit * unit, int direction, bool moving);
-bool adjustFlight(Game * game, Unit * unit, int change);
-// Rating a Weirdboy Tower rolls dice, as in the original.
-[[nodiscard]] int targetValue(const Session & session, Dice dice, const Unit * attacker, const Unit * target, int slot);
-void aiOrder(Game * g);
-void seekCover(Session * session, Unit * unit);
-int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat);
-bool aiMove(Game * game, Unit * unit, int x, int y);
-void withdrawUnits(Game * g);
-void startWithdrawal(Game * game, Unit * unit, Position goal);
-Position boundaryCell(const Session * s, Position goal);
-bool continueTurn(Game * game, Unit * unit);
-void withdrawLoss(Game * game, Unit * unit);
-bool fireBank(Game * g, Unit * left, Unit * target, int bank, bool isSnapFire);
-void chooseTarget(Session * s, Unit * unit, bool cycle);
-// Both return false if the unit neither fires nor turns to fire.
-bool fireSelected(Game * g, const char * site);
-bool fireCell(Game * g, Position cell);
-bool snapFire(Game * g, Unit * target);
-void rebuildFields(Session * s);
-void releaseMisses(Battle * b);
-void checkSuppression(Session & session, Dice dice, int side, int detachment);
 void drawBattle(Game * game);
-void advanceRoutes(Game * game, int elapsed);
-void pollRoutes(Game * game);
-void updateRange(Session * session);
+void showRange(Session & session);
 void refreshSelection(Session * session);
-void ownerVisibility(Session * session, unsigned sides);
-bool issueOrder(Game * game, int x, int y);
-bool withinMovement(Session * session, int x, int y);
-const Unit * routeBlocker(const Session * session, const Unit * movingUnit, int x, int y);
-uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer);
-void retainFootprint(Session * session, Unit * unit, int direction);
-int placementCost(const Session * session, const Unit * unit, int x, int y, bool check);
-bool canLand(const Session * session, const Unit * unit, int x, int y, int direction);
-int chooseStep(const Session * session, const Unit * unit, int x, int y, int preferred, bool project);
-void encodeRoute(const Session * session, Unit * unit, bool project);
-void undoOrder(Game * game);
-int stepCost(const Session * session, const Unit * unit, int x, int y, int direction, bool check);
-int findRoute(Session * session, Unit * unit, int x, int y, bool field, bool project);
 void drawPrompt(Game * game, const char * text);
 bool layoutPrompt(Game * game, const char * text);
 void fitPanel(Rect * rect);
@@ -486,21 +410,10 @@ namespace map_input
 
 bool deferBattleMotion(Game & game, Input input);
 void turnDeployment(Game & game, int direction);
-void turnSelected(Session & session, int direction);
 void scrollStrategicMap(Session & session, int horizontal, int vertical);
 void scrollAtEdge(Game & game);
 
 } // namespace map_input
-
-namespace air_support
-{
-
-Unit * launchAircraft(Game * game);
-void recall(Session * session);
-// Also selects the unit from before the strike. Returns false if there was no strike.
-bool endStrike(Game & game);
-
-} // namespace air_support
 
 bool closeRosterCodex(Game * g);
 void drawCodex(Game * g);

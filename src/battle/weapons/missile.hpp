@@ -2,7 +2,7 @@
 
 #include "fl/runtime.hpp"
 
-struct Game;
+struct BattleGame;
 struct Projectile;
 struct Unit;
 
@@ -10,7 +10,7 @@ struct Unit;
 namespace missile
 {
 
-void launch(Game & game, const Unit & unit, Projectile & shot);
+void launch(BattleGame & game, const Unit & unit, Projectile & shot);
 [[nodiscard]] int rollPayload(Dice dice);
 
 } // namespace missile

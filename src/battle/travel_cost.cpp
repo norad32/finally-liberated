@@ -1,8 +1,13 @@
 #include "battle/travel_cost.hpp"
 #include "battle/occupancy.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/deployment.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
+#include "fl/battle/occupancy.hpp"
+#include "fl/battle/transport.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include <array>
 #include <cstdint>
 
@@ -75,7 +80,7 @@ bool canClearFlank(const Cell & cell, bool wide, unsigned category)
     return (ground < board::blockedTerrain) || ((category == unit_kind::titan) && (ground == board::fieldTerrain));
 }
 
-int footprintCost(const Session * session,
+int footprintCost(const MatchState * session,
                   const Unit * unit,
                   int nx,
                   int ny,
@@ -138,7 +143,7 @@ int footprintCost(const Session * session,
 
 /* Each endpoint has its own edge permissions. Cardinal moves additionally have to fit
    through both sides of the corner. */
-int destinationCost(const Session * session,
+int destinationCost(const MatchState * session,
                     const Unit * unit,
                     int x,
                     int y,
@@ -205,19 +210,19 @@ int destinationCost(const Session * session,
 
 } // namespace
 
-int routes::price(const Session * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked)
+int routes::price(const MatchState * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked)
 {
     const Position here{.x = x, .y = y};
     const Position next = d < 0 ? here : board::adjacent(here, d);
     return destinationCost(session, unit, x, y, next.x, next.y, d, mode, originMarked);
 }
 
-bool canDisembark(const Session * session, const Unit * unit, Position from, int x, int y, int facing)
+bool canDisembark(const MatchState * session, const Unit * unit, Position from, int x, int y, int facing)
 {
     return destinationCost(session, unit, from.x, from.y, x, y, facing, Occupancy::Live, true) <= travel_rules::passableLimit;
 }
 
-bool canLand(const Session * session, const Unit * unit, int x, int y, int direction)
+bool canLand(const MatchState * session, const Unit * unit, int x, int y, int direction)
 {
     const Position position = unit->position;
 
@@ -230,7 +235,7 @@ bool canLand(const Session * session, const Unit * unit, int x, int y, int direc
            travel_rules::passableLimit;
 }
 
-int stepCost(const Session * session, const Unit * unit, int x, int y, int d, bool check)
+int stepCost(const MatchState * session, const Unit * unit, int x, int y, int d, bool check)
 {
     if (static_cast<unsigned>(d) >= board::directions)
     {
@@ -240,7 +245,7 @@ int stepCost(const Session * session, const Unit * unit, int x, int y, int d, bo
     return routes::price(session, unit, x, y, d, check ? Occupancy::Live : Occupancy::Ignore, true);
 }
 
-int placementCost(const Session * session, const Unit * unit, int x, int y, bool check)
+int placementCost(const MatchState * session, const Unit * unit, int x, int y, bool check)
 {
     return routes::price(session, unit, x, y, -1, check ? Occupancy::Live : Occupancy::Ignore, true);
 }

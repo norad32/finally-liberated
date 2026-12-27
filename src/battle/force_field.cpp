@@ -1,8 +1,10 @@
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 
 namespace
 {
@@ -13,7 +15,7 @@ constexpr unsigned fieldBit = 8U;
 
 /* Each Dragster covers the four cardinal neighbors and their eight neighbors. The centers
    can be outside the playable grid. */
-void rebuildFields(Session * session)
+void rebuildFields(MatchState * session)
 {
     Map * map = &session->map;
 
@@ -54,7 +56,7 @@ bool combat::coveredByField(const Map * map, Position position)
     return (cell != nullptr) && (binary::masked(cell->feature, fieldBit) != 0);
 }
 
-int combat::fieldSource(const Session * session, Position position, int fallback)
+int combat::fieldSource(const MatchState * session, Position position, int fallback)
 {
     for (int d = 0; d < board::directions; d += 2)
     {

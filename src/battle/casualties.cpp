@@ -2,13 +2,22 @@
 #include "battle/combat_rules.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/turn.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -26,9 +35,9 @@ constexpr int shadowDepth = -6;
 namespace
 {
 
-void beginCasualty(Game & game, const Unit * target)
+void beginCasualty(BattleGame & game, const Unit * target)
 {
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     Battle * battle = session->battle.get();
 
     game.events(battle_event::MotionStopped{.unitIndex = session->unitIndex(target)});
@@ -39,7 +48,7 @@ void beginCasualty(Game & game, const Unit * target)
     }
 }
 
-void combatFieldLoss(Game & game, const Unit & target)
+void combatFieldLoss(BattleGame & game, const Unit & target)
 {
     // The deflection footprint disappears immediately, while the detached
     // field plays its final sequence at the wreck.
@@ -47,9 +56,9 @@ void combatFieldLoss(Game & game, const Unit & target)
     game.events(battle_event::FieldLost{.unitIndex = game.session.unitIndex(&target)});
 }
 
-void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
+void loseUnit(BattleGame & game, Unit * target, bool armed, int16_t * loss)
 {
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     int & points = session->armies.at(target->side).points;
     points = std::max(0, points - target->unitType->price);
     *loss = chargeLoss(*loss, target, 0);
@@ -90,10 +99,10 @@ void loseUnit(Game & game, Unit * target, bool armed, int16_t * loss)
     refreshStructures(session, target->position, target->position);
 }
 
-int loseMember(Game & game, Unit * target, bool armed)
+int loseMember(BattleGame & game, Unit * target, bool armed)
 {
     beginCasualty(game, target);
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     int16_t * loss = &session->armies.at(target->side).losses.at(target->detachment);
     int member = 4;
     const int children = combat_rules::survivors(target) - 1;
@@ -122,7 +131,7 @@ int loseMember(Game & game, Unit * target, bool armed)
 
 } // namespace
 
-void combat_effects::beginCrash(Game & game, Unit & unit, Fallen & item)
+void combat_effects::beginCrash(BattleGame & game, Unit & unit, Fallen & item)
 {
     auto & battle = *game.session.battle;
     battle.phase.crash();
@@ -143,7 +152,7 @@ namespace
 
 /* Record the actual sprite position. A completed walk can stop a few pixels short of the
    projected formation. */
-combat::Point bodyPosition(const Session & session, const Unit & unit, int member)
+combat::Point bodyPosition(const MatchState & session, const Unit & unit, int member)
 {
     const bool squad = (unit.flags & unit_flag::squad) != 0U;
 
@@ -163,9 +172,9 @@ combat::Point bodyPosition(const Session & session, const Unit & unit, int membe
     return {.x = (unit.position.x * board::tilePixels) + dx, .y = groundY(&session.map, unit.position) + dy};
 }
 
-void showCasualty(Game & game, Unit * target, int member)
+void showCasualty(BattleGame & game, Unit * target, int member)
 {
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     UnitView & unitView = session->viewOf(*target);
     Battle * battle = session->battle.get();
     game.events(battle_event::MemberLost{.unitIndex = session->unitIndex(target)});
@@ -223,7 +232,7 @@ void showCasualty(Game & game, Unit * target, int member)
     }
 }
 
-Unit * passenger(Session * session, const Unit * transport, int passengerOrder)
+Unit * passenger(MatchState * session, const Unit * transport, int passengerOrder)
 {
     for (int i = 0; i < session->count; i++)
     {
@@ -240,7 +249,7 @@ Unit * passenger(Session * session, const Unit * transport, int passengerOrder)
     return nullptr;
 }
 
-void removePassengers(Game & game, Unit * target)
+void removePassengers(BattleGame & game, Unit * target)
 {
     // Process passengers in boarding order before the transport's
     // falling pose. An embarked casualty has no visible debris.
@@ -292,7 +301,7 @@ void removePassengers(Game & game, Unit * target)
 
 } // namespace
 
-void combat::removeMember(Game & game, Unit * target, bool armed)
+void combat::removeMember(BattleGame & game, Unit * target, bool armed)
 {
     if ((target->flags & unit_flag::destroyed) != 0U)
     {
@@ -316,7 +325,7 @@ void combat::removeMember(Game & game, Unit * target, bool armed)
     }
 }
 
-void combat::thinSquad(Game & game, Unit * target)
+void combat::thinSquad(BattleGame & game, Unit * target)
 {
     while (((target->flags & unit_flag::squad) != 0U) && (combat_rules::survivors(target) > 1))
     {
@@ -324,7 +333,7 @@ void combat::thinSquad(Game & game, Unit * target)
     }
 }
 
-void combat::removeAllMembers(Game & game, Unit * target, bool armed)
+void combat::removeAllMembers(BattleGame & game, Unit * target, bool armed)
 {
     while ((target->flags & unit_flag::destroyed) == 0U)
     {
@@ -332,14 +341,14 @@ void combat::removeAllMembers(Game & game, Unit * target, bool armed)
     }
 }
 
-void combat::casualty(Game & game, Unit * unit, const char * site)
+void combat::casualty(BattleGame & game, Unit * unit, const char * site)
 {
     game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.session.unitIndex(unit)});
 
     combat::removeMember(game, unit, true);
 }
 
-void combat::impactLoss(Game & game, Unit * unit, const char * site)
+void combat::impactLoss(BattleGame & game, Unit * unit, const char * site)
 {
     const Battle * battle = game.session.battle.get();
     const int before = battle->fallen_count;
@@ -352,7 +361,7 @@ void combat::impactLoss(Game & game, Unit * unit, const char * site)
     }
 }
 
-void withdrawLoss(Game * game, Unit * unit)
+void withdrawLoss(BattleGame * game, Unit * unit)
 {
     /* No weapon: the children are removed in random order, but there
        are no falling-pose draws, blocked cells or battle-list entries. */
@@ -361,7 +370,7 @@ void withdrawLoss(Game * game, Unit * unit)
     combat::removeAllMembers(*game, unit, false);
 }
 
-bool combat_effects::advanceCrash(Game & game, int fallenIndex, int elapsed)
+bool combat_effects::advanceCrash(BattleGame & game, int fallenIndex, int elapsed)
 {
     auto & session = game.session;
     auto & battle = *session.battle;

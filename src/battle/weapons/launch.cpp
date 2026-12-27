@@ -2,16 +2,21 @@
 #include "battle/impact.hpp"
 #include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 
 namespace
 {
 
 constexpr int shotSpacingMs = 100;
 
-Projectile & addShot(Session & session, const Unit & unit, const Unit * target, const Weapon * weapon, const Position * cell)
+Projectile & addShot(MatchState & session, const Unit & unit, const Unit * target, const Weapon * weapon, const Position * cell)
 {
     Battle & battle = *session.battle;
     Projectile & shot = battle.shots.at(battle.shot_count++);
@@ -29,9 +34,9 @@ Projectile & addShot(Session & session, const Unit & unit, const Unit * target, 
 
 /* A ground salvo has no unit target. Each mount inherits the preceding
    mount's scattered cell, but the bank tests range against the original. */
-void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int previous, Position * cell)
+void combat_effects::launch(BattleGame * game, Unit * left, Unit * t, int slot, int previous, Position * cell)
 {
-    Session & session = game->session;
+    MatchState & session = game->session;
     Battle & battle = *session.battle;
     const Weapon * weapon = unitWeapon(left, slot);
 
@@ -101,7 +106,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
     }
 }
 
-bool combat::resolveProjectile(Game & game, Projectile & shot)
+bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 {
     switch (shot.missile)
     {

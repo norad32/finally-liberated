@@ -3,8 +3,10 @@
 #include "battle/weapons/effects.hpp"
 #include "battle/weapons/volley.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -30,9 +32,9 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
     cell = combat::clampToMap(map, cell);
 }
 
-combat::Point aimAreaShot(Game & game, const Unit & left, const Unit * target, int slot, Projectile & shot)
+combat::Point aimAreaShot(BattleGame & game, const Unit & left, const Unit * target, int slot, Projectile & shot)
 {
-    const Session & session = game.session;
+    const MatchState & session = game.session;
     shot.area = volley::shotCount(left, slot) * shot.weapon->multiplier;
 
     if (!lineOfSight(&session.map,
@@ -53,7 +55,7 @@ combat::Point aimAreaShot(Game & game, const Unit & left, const Unit * target, i
 
 } // namespace
 
-void weapon_effects::fireAreaShot(Game & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
+void weapon_effects::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
 {
     volley::project(game.session, unit, slot, shot, aimAreaShot(game, unit, target, slot, shot));
 }

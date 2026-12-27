@@ -3,8 +3,12 @@
 #include "battle/impact.hpp"
 #include "battle/weapons/effects.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include <cstddef>
@@ -75,7 +79,7 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     battle.blast_count = active;
 }
 
-void updateLiftBeam(Session * session, Battle * battle, int first, Projectile & p, int elapsed)
+void updateLiftBeam(MatchState * session, Battle * battle, int first, Projectile & p, int elapsed)
 {
     /* The first beam attaches to the victim. The last holds the
        payload until landing, even after the middle beams expire. */
@@ -115,7 +119,7 @@ void updateLiftBeam(Session * session, Battle * battle, int first, Projectile & 
     }
 }
 
-bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
+bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
     auto & session = game.session;
     auto & battle = *session.battle;
@@ -145,7 +149,7 @@ bool advanceShot(Game & game, Projectile & shot, int first, int elapsed)
     return combat::resolveProjectile(game, shot);
 }
 
-void advanceVolley(Game * game, int elapsed, Battle * battle)
+void advanceVolley(BattleGame * game, int elapsed, Battle * battle)
 {
     /* New sprites go to the front, so the last mount resolves first on simultaneous impacts. A
        destroyed target is then absent from earlier shots' splash damage. Compact toward the
@@ -182,7 +186,7 @@ void advanceVolley(Game * game, int elapsed, Battle * battle)
 
 } // namespace
 
-void advanceProjectiles(Game * game, int elapsed)
+void advanceProjectiles(BattleGame * game, int elapsed)
 {
     Battle * battle = game->session.battle.get();
     advanceTrails(elapsed, battle, game->events);

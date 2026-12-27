@@ -2,7 +2,7 @@
 
 #include <optional>
 
-struct MatchState;
+struct Session;
 struct Position;
 struct Reader;
 struct Session;
@@ -21,7 +21,7 @@ struct PlayerHeader
     bool ai;
 };
 
-void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge);
+void writePlayerHeader(Writer & writer, const Session & match, int side, Position edge);
 [[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side);
 
 } // namespace save_io

@@ -1,9 +1,14 @@
 #include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include <array>
 #include <cstring>
 #include <span>
@@ -80,7 +85,7 @@ void pulse_field::markField(Map * map, Position position)
 namespace
 {
 
-bool tickPulse(Game * game, Pulse * p, int elapsed)
+bool tickPulse(BattleGame * game, Pulse * p, int elapsed)
 {
     const BattleTiming & timing = game->session.battle->timing;
 
@@ -160,7 +165,7 @@ bool tickPulse(Game * game, Pulse * p, int elapsed)
 }
 
 /* The callback runs on the unit, after the newer effect sprites. */
-void tickPush(Game * game, int index, int elapsed)
+void tickPush(BattleGame * game, int index, int elapsed)
 {
     Battle * battle = game->session.battle.get();
     Unit * unit = &game->session.units.at(index);
@@ -207,7 +212,7 @@ void tickPush(Game * game, int index, int elapsed)
 
 } // namespace
 
-void advancePulses(Game * game, int elapsed)
+void advancePulses(BattleGame * game, int elapsed)
 {
     Battle * battle = game->session.battle.get();
     bool active = false;
@@ -245,9 +250,9 @@ void advancePulses(Game * game, int elapsed)
 
 /* Only the incoming owner's effects are armed. Start at most one on each slow poll, using
    unscaled time between completions. */
-void pollPulses(Game * game)
+void pollPulses(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
     if (battle->effect_busy || (game->now - battle->last_effect < effectDelayMs))

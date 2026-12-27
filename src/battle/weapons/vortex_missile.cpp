@@ -6,16 +6,21 @@
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <utility>
 
-void weapon_effects::launchVortex(Game & game, const Unit & unit, Projectile & shot)
+void weapon_effects::launchVortex(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.missile = Missile::Vortex;
     combat_effects::scatterVortex(game, shot);
@@ -27,7 +32,7 @@ void combat_effects::markVortex(Map & map, Position center)
     pulse_field::markField(&map, center);
 }
 
-void combat_effects::scatterVortex(Game & game, Projectile & shot)
+void combat_effects::scatterVortex(BattleGame & game, Projectile & shot)
 {
     auto & map = game.session.map;
     auto & end = shot.cell;
@@ -62,7 +67,7 @@ void combat_effects::scatterVortex(Game & game, Projectile & shot)
     pulse_field::snapshot(&map, end, shot.snapshot, true);
 }
 
-void combat_effects::startVortex(Game & game, const Projectile & shot)
+void combat_effects::startVortex(BattleGame & game, const Projectile & shot)
 {
     auto & battle = *game.session.battle;
 
@@ -85,7 +90,7 @@ void combat_effects::startVortex(Game & game, const Projectile & shot)
 namespace
 {
 
-void vortexLoss(Game & game, Unit & unit)
+void vortexLoss(BattleGame & game, Unit & unit)
 {
     // Vortex victims make the usual loss sound, but never roll a falling
     // direction or enter the saved wreck list. The burst has its own lifetime.
@@ -118,7 +123,7 @@ void vortexLoss(Game & game, Unit & unit)
     }
 }
 
-void vortexHits(Game & game, Unit & titan, const Weapon * weapon)
+void vortexHits(BattleGame & game, Unit & titan, const Weapon * weapon)
 {
     const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
     combat::Point point;
@@ -146,7 +151,7 @@ void vortexHits(Game & game, Unit & titan, const Weapon * weapon)
     }
 }
 
-void driftVortex(Game & game, Pulse & field)
+void driftVortex(BattleGame & game, Pulse & field)
 {
     auto & map = game.session.map;
     const auto from = field.center;
@@ -188,7 +193,7 @@ void driftVortex(Game & game, Pulse & field)
 
 } // namespace
 
-void combat_effects::vortexDamage(Game & game, const Pulse & field)
+void combat_effects::vortexDamage(BattleGame & game, const Pulse & field)
 {
     auto & session = game.session;
 
@@ -213,7 +218,7 @@ void combat_effects::vortexDamage(Game & game, const Pulse & field)
     }
 }
 
-void vortex::resolve(Game & game, Pulse & field)
+void vortex::resolve(BattleGame & game, Pulse & field)
 {
     auto & battle = *game.session.battle;
     auto & map = game.session.map;
@@ -247,7 +252,7 @@ void vortex::resolve(Game & game, Pulse & field)
     field.phase = PulsePhase::Settling;
 }
 
-void vortex::tickDrift(Game & game, Pulse & field, int elapsed)
+void vortex::tickDrift(BattleGame & game, Pulse & field, int elapsed)
 {
     const auto & times = game.session.battle->timing.vortex.at(field.action);
     field.delay -= elapsed;

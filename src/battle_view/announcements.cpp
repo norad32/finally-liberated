@@ -1,5 +1,6 @@
 #include "fl/battle_view/announcements.hpp"
 #include "battle/view.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
@@ -25,9 +26,16 @@ void announce(Game & game, const battle_event::BattleDecided & event)
     game.session.battle->awaitingAnswer = game.screen == Screen::Vanquished;
 }
 
+// A new viewer starts without the marks of earlier moves.
 void announce(Game & game, const battle_event::TurnStarted & /*event*/)
 {
+    Session & session = game.session;
     game.screen = Screen::Battle;
+
+    if (isHuman(session, session.turn) && (session.owner != session.turn))
+    {
+        session.departures_count = 0;
+    }
 }
 
 void announce(Game & game, const battle_event::TurnPassed & /*event*/)

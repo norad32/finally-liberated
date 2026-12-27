@@ -1,4 +1,3 @@
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"

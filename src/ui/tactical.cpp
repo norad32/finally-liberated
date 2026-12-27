@@ -5,13 +5,13 @@
 #include "fl/battle/command.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/music.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -500,7 +500,7 @@ int panelWeaponRow(Session * session, int y, bool click, Unit * unit)
 
         if (session->battle->range == 2)
         {
-            updateRange(session);
+            showRange(*session);
         }
     }
 
@@ -1071,7 +1071,7 @@ void enterBattle(Game * game)
         ownerVisibility(session, binary::bit(session->army_count) - 1);
     }
 
-    checkStructures(session);
+    session->battleView->terrain_dirty |= checkStructures(session);
 
     // Win32 skips passengers and spent launchers in the sprite scan. Both
     // carry the embarked bit and keep their saved sightings on reload.
@@ -2051,8 +2051,8 @@ bool changeFieldView(Session & session, int id)
     }
     else if (id == tactical_id::structures)
     {
-        view.markAllStructures = !view.markAllStructures;
-        checkStructures(&session);
+        session.map.markAllStructures = !session.map.markAllStructures;
+        view.terrain_dirty |= checkStructures(&session);
     }
     else
     {
@@ -2099,7 +2099,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
 
     if (changeFieldView(*session, id))
     {
-        updateRange(session);
+        showRange(*session);
         return;
     }
 
@@ -2165,7 +2165,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
         strcpy(game->notice.data(), "This command is not ported yet.");
     }
 
-    updateRange(session);
+    showRange(*session);
 }
 
 void command(Game * game, int id)
@@ -2481,7 +2481,7 @@ void selectWeaponBank(Game & game, Input input)
 
     if (battle->range == 2)
     {
-        updateRange(session);
+        showRange(*session);
     }
 }
 
@@ -2634,7 +2634,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
 
             const int mode = input.key == 'm' ? 1 : 2;
             battle->range = battle->range == mode ? 0 : mode;
-            updateRange(session);
+            showRange(*session);
             break;
         }
 

@@ -11,7 +11,7 @@
 namespace save_io
 {
 
-void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int company, std::span<const int> detachments)
+void writeCompanyHeader(Writer & writer, const Session & match, int side, int company, std::span<const int> detachments)
 {
     constexpr size_t leadingPadding = 8;
     constexpr size_t trailingPadding = 14;
@@ -25,7 +25,7 @@ void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int
     append(&writer, nullptr, trailingPadding);
 }
 
-std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const MatchState & match, unsigned company, unsigned compact)
+std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const Session & match, unsigned company, unsigned compact)
 {
     constexpr unsigned customRoster = match_flag::quickBattle | slot_rules::reinforcedFlag;
     const unsigned count = dword(&reader);

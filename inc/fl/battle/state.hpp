@@ -24,6 +24,15 @@ inline constexpr size_t maxFallen = maxUnits * squadMembers;
 
 } // namespace game_limits
 
+namespace marker_state
+{
+
+inline constexpr int markerAbsent = -2;
+inline constexpr int markerDue = -1; // Appears with the next step.
+inline constexpr int markerDurationMs = 450;
+
+} // namespace marker_state
+
 struct Battle
 {
     BattleTiming timing;

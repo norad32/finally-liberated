@@ -9,7 +9,7 @@
 #include <variant>
 #include <vector>
 
-struct Game;
+struct BattleGame;
 
 namespace battle_command
 {
@@ -198,8 +198,4 @@ using CommandLog = std::vector<RecordedCommand>;
 
 // Carries out an order for the army whose turn it is. As in the original, some orders work a
 // little differently for the computer. For example, its vehicles fire without turning first.
-std::expected<void, Rejection> submit(Game & game, const Command & command);
-
-// Repeats a battle from the state in which its log began. Returns the index of the first command
-// that leads to a different state.
-[[nodiscard]] std::optional<size_t> playBack(Game & game, std::span<const RecordedCommand> log);
+std::expected<void, Rejection> submit(BattleGame & game, const Command & command);

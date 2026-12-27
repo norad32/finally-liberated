@@ -10,7 +10,7 @@
 namespace save_io
 {
 
-void writeObjectives(Writer & writer, const MatchState & match, const Region & region)
+void writeObjectives(Writer & writer, const Session & match, const Region & region)
 {
     put32(&writer, region.objective_count);
 
@@ -25,7 +25,7 @@ void writeObjectives(Writer & writer, const MatchState & match, const Region & r
     }
 }
 
-bool readObjectives(Reader & reader, MatchState & match, Region & region, bool quick)
+bool readObjectives(Reader & reader, Session & match, Region & region, bool quick)
 {
     const unsigned count = dword(&reader);
 

@@ -3,16 +3,18 @@
 #include "battle/force_field.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 
 int volley::shotCount(const Unit & unit, int slot)
 {
     return ((unit.flags & unit_flag::titan) != 0U) ? unit.quantity.at(slot) : unit.unitType->first.at(slot);
 }
 
-void volley::project(const Session & session, const Unit & left, int slot, Projectile & shot, combat::Point aim)
+void volley::project(const MatchState & session, const Unit & left, int slot, Projectile & shot, combat::Point aim)
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
        has no slope bias. */

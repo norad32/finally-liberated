@@ -5,8 +5,14 @@
 #include "battle/footprint.hpp"
 #include "battle/geometry.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <cstring>
 #include <utility>
@@ -25,7 +31,7 @@ constexpr int areaScale = 10;
 namespace
 {
 
-void crushOccupants(Game & game, const Structure * structure)
+void crushOccupants(BattleGame & game, const Structure * structure)
 {
     game.events(battle_event::StructureCollapsed{.structure = structure});
 
@@ -34,7 +40,7 @@ void crushOccupants(Game & game, const Structure * structure)
         return;
     }
 
-    Session & session = game.session;
+    MatchState & session = game.session;
     Reader cells = structure->footprint;
 
     while (cells.left != 0U)
@@ -65,7 +71,7 @@ void crushOccupants(Game & game, const Structure * structure)
 
 } // namespace
 
-void combat::collapse(Game & game, Structure * structure)
+void combat::collapse(BattleGame & game, Structure * structure)
 {
     crushOccupants(game, structure);
 
@@ -80,9 +86,9 @@ namespace
 
 /* The center can create or deepen a crater. Neighboring structures still take half power,
    in compass order. */
-void damageRing(Game & game, int x, int y, int power, bool center)
+void damageRing(BattleGame & game, int x, int y, int power, bool center)
 {
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     Map * map = &session->map;
     const Cell * cell = mapCell(map, x, y);
 
@@ -137,7 +143,7 @@ void damageRing(Game & game, int x, int y, int power, bool center)
 namespace
 {
 
-void blastUnit(Game & game, Unit * unit, const Projectile & shot)
+void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
 {
     int members = ((unit->flags & unit_flag::squad) != 0U) ? combat_rules::survivors(unit) : 1;
     combat::Point point;
@@ -162,7 +168,7 @@ void blastUnit(Game & game, Unit * unit, const Projectile & shot)
     }
 }
 
-void flash(Session & session, Position center)
+void flash(MatchState & session, Position center)
 {
     Battle & battle = *session.battle;
 
@@ -175,7 +181,7 @@ void flash(Session & session, Position center)
 
 } // namespace
 
-void combat::damageGround(Game & game, Position center, int power, int radius)
+void combat::damageGround(BattleGame & game, Position center, int power, int radius)
 {
     damageRing(game, center.x, center.y, power, true);
 
@@ -187,9 +193,9 @@ void combat::damageGround(Game & game, Position center, int power, int radius)
     }
 }
 
-void combat::areaHit(Game & game, const Projectile * projectile)
+void combat::areaHit(BattleGame & game, const Projectile * projectile)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     const Position center = projectile->cell;
     const bool large = projectile->weapon->key == weapon_key::explosiveGutbuster;
     const int radius = large ? 2 : 1;

@@ -117,6 +117,7 @@ add_game_tests(game_tests fl_game
     battle/weapons/vortex_missile_test.cpp
     battle/weapons/warp_missile_test.cpp
     battle/withdraw_test.cpp
+    session_test.cpp
     battle_view/effects_test.cpp
     campaign/strategic_map_test.cpp
     io/save_test.cpp

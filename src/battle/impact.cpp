@@ -8,10 +8,13 @@
 #include "battle/geometry.hpp"
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <utility>
 
@@ -31,9 +34,9 @@ namespace
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a
    separate scatter die. */
-const Unit * strikeBystander(Game & game, Projectile & shot, combat::Point tile)
+const Unit * strikeBystander(BattleGame & game, Projectile & shot, combat::Point tile)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
 
     for (int i = 0; i < session.count; i++)
     {
@@ -98,7 +101,7 @@ Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction,
 }
 
 // Returns false if the shot flies off without another target.
-bool findRedirectTarget(Game & game, Projectile & shot, Leg & leg)
+bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
 {
     const Map & map = game.session.map;
 
@@ -148,9 +151,9 @@ void releaseMiss(Battle & battle, Projectile & shot)
 
 } // namespace
 
-void combat::redirectShot(Game & game, Projectile * projectile)
+void combat::redirectShot(BattleGame & game, Projectile * projectile)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
     Projectile & shot = *projectile;
     const Position origin = shot.cell;

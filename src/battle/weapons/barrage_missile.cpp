@@ -4,8 +4,11 @@
 #include "battle/weapons/effects.hpp"
 #include "battle/weapons/missile.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
 #include "fl/battle/phase.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -18,14 +21,14 @@ constexpr int barrageShots = 7;
 
 } // namespace
 
-void weapon_effects::launchBarrage(Game & game, const Unit & unit, Projectile & shot)
+void weapon_effects::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.missile = Missile::Barrage;
     shot.payload = missile::rollPayload(Dice{game.rng}); // How often it goes on to another tile.
     missile::launch(game, unit, shot);
 }
 
-bool weapon_effects::landBarrage(Game & game, Projectile & shot)
+bool weapon_effects::landBarrage(BattleGame & game, Projectile & shot)
 {
     auto & battle = *game.session.battle;
     const auto & map = game.session.map;

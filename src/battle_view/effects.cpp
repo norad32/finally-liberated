@@ -5,12 +5,12 @@
 #include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

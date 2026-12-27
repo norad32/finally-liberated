@@ -1,7 +1,10 @@
 #include "battle/occupancy.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include <array>
 #include <cstdint>
 
@@ -155,7 +158,7 @@ uint32_t occupancyAt(const Unit * unit, int x, int y, bool project, int viewer)
 
 /* Snap Fire changes facing without clearing the old secondary tags. A later cleanup uses
    the new direction and can miss those tags. */
-void retainFootprint(Session * session, Unit * unit, int direction)
+void retainFootprint(MatchState * session, Unit * unit, int direction)
 {
     const Position position = unit->position;
 
@@ -179,7 +182,7 @@ void retainFootprint(Session * session, Unit * unit, int direction)
     unit->unmarked_turn = true;
 }
 
-Occupant routes::occupant(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+Occupant routes::occupant(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode)
 {
     if (mode == Occupancy::Ignore)
     {
@@ -229,17 +232,17 @@ Occupant routes::occupant(const Session * session, const Unit * movingUnit, int 
     return {};
 }
 
-const Unit * routes::resident(const Session * session, const Unit * movingUnit, int x, int y, Occupancy mode)
+const Unit * routes::resident(const MatchState * session, const Unit * movingUnit, int x, int y, Occupancy mode)
 {
     return routes::occupant(session, movingUnit, x, y, mode).unit;
 }
 
-const Unit * routeBlocker(const Session * session, const Unit * movingUnit, int x, int y)
+const Unit * routeBlocker(const MatchState * session, const Unit * movingUnit, int x, int y)
 {
     return routes::resident(session, movingUnit, x, y, Occupancy::Live);
 }
 
-void routes::clearFootprint(Session * session, const Unit * unit)
+void routes::clearFootprint(MatchState * session, const Unit * unit)
 {
     const Position from = unit->position;
     Cell * origin = &session->map.cells.at(cellIndex(session->map, from.x, from.y));

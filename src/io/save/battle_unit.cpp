@@ -68,7 +68,7 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, int kind)
            (((unit->flags & unit_flag::cargo) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const UnitHeader & header)
+bool checkUnitPose(const Session & match, const Unit & unit, int kind, const UnitHeader & header)
 {
     const int frame = header.frame;
     const int stance = unitFrame(&unit);
@@ -91,7 +91,7 @@ bool checkUnitPose(const MatchState & match, const Unit & unit, int kind, const 
 }
 
 bool readPoseExtension(Reader & reader,
-                       MatchState & session,
+                       Session & session,
                        const Catalog & catalog,
                        Random & rng,
                        Unit * unit,

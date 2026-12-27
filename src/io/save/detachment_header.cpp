@@ -41,7 +41,7 @@ bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
     return true;
 }
 
-bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentContext context)
+bool countUnits(DetachmentHeader & header, const Session & match, DetachmentContext context)
 {
     // Never rewind: returning to an earlier type would split its run.
     auto * run = header.runs.begin();
@@ -107,7 +107,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     return true;
 }
 
-int deploymentPoints(MatchState & match,
+int deploymentPoints(Session & match,
                      DetachmentContext context,
                      const DetachmentCard & card,
                      bool ai,
@@ -186,7 +186,7 @@ int DetachmentHeader::missingUnitPoints() const
     return points;
 }
 
-bool writeDetachmentHeader(Writer & writer, const MatchState & match, DetachmentContext context, const DetachmentCard & card)
+bool writeDetachmentHeader(Writer & writer, const Session & match, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [side, index, experience] = context;
     const int slot = match.armies.at(side).slots.at(index);

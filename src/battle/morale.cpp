@@ -2,8 +2,11 @@
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/turn.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -21,7 +24,7 @@ constexpr int suppressionRange = 75;
 namespace
 {
 
-bool hasSupport(const Session & session, const Unit & unit)
+bool hasSupport(const MatchState & session, const Unit & unit)
 {
     return std::ranges::any_of(std::span{session.units}.first(session.count),
                                [&unit](const Unit & ally)
@@ -45,7 +48,7 @@ int rollMorale(Dice dice, const Unit & unit)
     return std::max(test, combat_rules::lossThreshold + (dice.roll("check_suppression:2") % suppressionRange));
 }
 
-void testMorale(const Session & session, Dice dice, Unit & unit, int percent, int losses)
+void testMorale(const MatchState & session, Dice dice, Unit & unit, int percent, int losses)
 {
     if ((percent > combat_rules::lossThreshold) && hasSupport(session, unit))
     {
@@ -66,7 +69,7 @@ void testMorale(const Session & session, Dice dice, Unit & unit, int percent, in
 
 } // namespace
 
-void checkSuppression(Session & session, Dice dice, int side, int detachment)
+void checkSuppression(MatchState & session, Dice dice, int side, int detachment)
 {
     int16_t * loss = &session.armies.at(side).losses.at(detachment);
     const int baseline = session.armies.at(side).baseline.at(detachment);

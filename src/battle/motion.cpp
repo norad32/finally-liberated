@@ -1,10 +1,13 @@
 #include "fl/battle.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -105,7 +108,7 @@ void nextRun(Member * member, int facing, int pose, bool firstLeader)
     }
 }
 
-void captureSquadPositions(const Session & session, Unit & unit)
+void captureSquadPositions(const MatchState & session, Unit & unit)
 {
     const int x = unit.position.x * board::tilePixels;
     const int y = groundY(&session.map, unit.position);
@@ -121,7 +124,7 @@ void captureSquadPositions(const Session & session, Unit & unit)
 
 } // namespace
 
-void map_input::turnSelected(Session & session, int direction)
+void map_input::turnSelected(MatchState & session, int direction)
 {
     Unit & unit = session.units.at(session.selected);
 
@@ -134,13 +137,12 @@ void map_input::turnSelected(Session & session, int direction)
     const int heading = board::heading(unitFrame(&unit));
     unit.position.facing = board::withHeading(unit.position.facing, direction);
     unit.route = Route{.heading = heading, .goal = unit.position, .turning = true, .inPlace = true};
-    session.battleView->panel_direction = direction;
     session.battle->phase.move();
 }
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets a fresh scatter. */
-void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank)
+void startWalk(MatchState * session, Unit * unit, CosmeticRandom random, bool second, int bank)
 {
     unit->dugIn = false;
     const Position position = unit->position;

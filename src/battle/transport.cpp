@@ -1,9 +1,14 @@
+#include "fl/battle/transport.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
@@ -18,9 +23,9 @@ constexpr int percentScale = 100;
 constexpr unsigned useMask = 15U;
 
 /* The last passenger to embark disembarks first. Keep the order on the passengers so
-   moving a staged Session does not invalidate links, and loading sparse unit IDs needs no
+   moving a staged MatchState does not invalidate links, and loading sparse unit IDs needs no
    pointer fixup. */
-Unit * lastPassenger(Session * session, const Unit * transport)
+Unit * lastPassenger(MatchState * session, const Unit * transport)
 {
     Unit * last = nullptr;
 
@@ -38,7 +43,7 @@ Unit * lastPassenger(Session * session, const Unit * transport)
     return last;
 }
 
-int nextPassengerOrder(Session * session, const Unit * transport)
+int nextPassengerOrder(MatchState * session, const Unit * transport)
 {
     const Unit * last = lastPassenger(session, transport);
     return (last != nullptr) ? last->passengerOrder + 1 : 1;
@@ -47,7 +52,7 @@ int nextPassengerOrder(Session * session, const Unit * transport)
 } // namespace
 
 /* Reload rebuilds passenger order from the sprite list, which reverses construction order. */
-bool restorePassengers(Session * session)
+bool restorePassengers(MatchState * session)
 {
     for (int i = session->count - 1; i >= 0; i--)
     {
@@ -98,7 +103,7 @@ namespace
 /* Shorten the line by truncating each sixth first. The five parallel trajectories share a
    displacement but have their own SET frame delays. The leader alone owns the completion
    event. */
-void transfer(const Session * session, Unit * unit, const Unit * transport, int direction)
+void transfer(const MatchState * session, Unit * unit, const Unit * transport, int direction)
 {
     const bool boarding = unit->transportId.has_value();
     int x = unit->position.x * board::tilePixels;
@@ -170,7 +175,7 @@ void movePassenger(const Unit * unit, Member * member)
 
 } // namespace
 
-void transferTick(Game * game, Unit * unit, int elapsed)
+void transferTick(BattleGame * game, Unit * unit, int elapsed)
 {
     for (int i = 0; i < board::squadMembers; i++)
     {
@@ -223,7 +228,7 @@ void transferTick(Game * game, Unit * unit, int elapsed)
     }
 }
 
-std::expected<void, Rejection> embark(Session * session, Unit * unit, Unit * transport)
+std::expected<void, Rejection> embark(MatchState * session, Unit * unit, Unit * transport)
 {
     if (((transport->unitType->flags & unit_type_flag::transport) == 0U) || (transport->side != unit->side) ||
         ((unit->flags & unit_flag::squad) == 0U) || ((unit->flags & unit_flag::inactive) != 0U) ||
@@ -274,7 +279,7 @@ std::expected<void, Rejection> embark(Session * session, Unit * unit, Unit * tra
     return {};
 }
 
-bool disembark(Session * session, const Unit * transport)
+bool disembark(MatchState * session, const Unit * transport)
 {
     Unit * unit = lastPassenger(session, transport);
 

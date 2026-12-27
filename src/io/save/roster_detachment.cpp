@@ -35,7 +35,7 @@ void writeRosterDetachment(Writer & writer,
     put8(&writer, roster.tail.at(index));
 }
 
-bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickDetachments(Session & match, const Catalog & catalog, const Regiment & army, int side)
 {
     Army & target = match.armies.at(side);
     auto & roster = match.armies.at(side).roster;

@@ -18,7 +18,7 @@
 namespace save_io
 {
 
-void writeBattleHeader(Writer & writer, const MatchState & match)
+void writeBattleHeader(Writer & writer, const Session & match)
 {
     put32(&writer, match.owner);
     put32(&writer, match.battle->phase.code());
@@ -36,7 +36,7 @@ void writeBattleHeader(Writer & writer, const MatchState & match)
 // Points end combat. Bound the work of importing a long offensive: shield
 // repair can roll once per elapsed round per shield. The review is numbered
 // separately on return to side zero.
-int combatRoundLimit(const MatchState & match, bool regionalAutosave)
+int combatRoundLimit(const Session & match, bool regionalAutosave)
 {
     constexpr int campaignRounds = 4096;
     constexpr int siegeRounds = 16;
@@ -63,7 +63,7 @@ namespace
 
 constexpr int weaponBanks = 4;
 
-bool validTurn(const MatchState & match, Phase phase, unsigned fields, bool shared)
+bool validTurn(const Session & match, Phase phase, unsigned fields, bool shared)
 {
     if ((match.saved_bank >= weaponBanks) || (match.round < 1) || (static_cast<unsigned>(match.turn) >= match.armies.size()) ||
         (!shared && (match.turn == 0) && (match.round == 1) && (phase != Phase::Idle)) || (fields > 1))
@@ -103,7 +103,7 @@ bool validBattleMap(const Session & session, bool quick, int regionId)
            std::cmp_equal(field.scenario, session.scenario) && (path.size() >= 4) && (path.substr(4) == field.map.data());
 }
 
-bool validReview(const MatchState & match, unsigned review)
+bool validReview(const Session & match, unsigned review)
 {
     if ((review > 1) || ((review != 0U) && !isHotseat(match) && ((match.turn != match.owner) || (match.round < 2))))
     {

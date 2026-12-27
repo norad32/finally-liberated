@@ -1,10 +1,13 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/simulation.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -14,17 +17,6 @@
 #include <optional>
 #include <variant>
 #include <vector>
-
-// This program links only to the rules, so nothing here has sound or a setup screen.
-void ReleaseQuick::operator()(QuickGame * /*quick*/) const noexcept
-{
-}
-void ReleaseAudio::operator()(Music * /*stream*/) const noexcept
-{
-}
-void ReleaseAudio::operator()(Mixer * /*mixer*/) const noexcept
-{
-}
 
 namespace
 {
@@ -37,19 +29,18 @@ class Arena
     Weapon gun_{.primary = 5, .range = 20, .penetration = 50, .multiplier = 1};
     UnitType tank_{};
     DetachmentCard card_{.price = 300, .count = 3, .unitTypes = {&tank_, &tank_, &tank_}};
-    std::unique_ptr<UnitArt> art_ = std::make_unique<UnitArt>();
     std::unique_ptr<UnitTiming> timing_ = std::make_unique<UnitTiming>();
-    std::unique_ptr<Game> game_{new Game{}};
+    std::unique_ptr<MatchState> match_ = std::make_unique<MatchState>();
+    BattleGame game_{.session = *match_};
     std::optional<int> winner_;
 
     void add(int side, Position position)
     {
-        Session & session = game_->session;
+        MatchState & session = *match_;
         Unit & unit = session.units.at(session.count);
         unit = Unit{};
         unit.id = UnitId{static_cast<uint32_t>(++session.count)};
         unit.unitType = &tank_;
-        unit.art = art_.get();
         unit.timing = timing_.get();
         unit.side = side;
         unit.position = position;
@@ -72,7 +63,7 @@ public:
         timing_->idle.fill({.ms = 100});
         timing_->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
 
-        Session & session = game_->session;
+        MatchState & session = *match_;
         constexpr size_t cells = size_t{size} * size;
         session.map.width = session.map.height = size;
         session.map.cells.allocate(cells);
@@ -89,7 +80,7 @@ public:
         battle.timing.blast = {.ms = {40}, .count = 1};
         battle.lastUnitIndex = -1;
         battle.speed = 2;
-        game_->rng.counter = seed;
+        game_.rng.counter = seed;
 
         for (int side = 0; side < 2; side++)
         {
@@ -105,7 +96,7 @@ public:
             }
         }
 
-        game_->events.add(
+        game_.events.add(
             [this](const Event & event)
             {
                 if (const auto * end = std::get_if<battle_event::BattleDecided>(&event))
@@ -124,16 +115,16 @@ public:
         std::vector<uint64_t> states;
         int round = 0;
 
-        for (int i = 0; (i < maxSteps) && advanceBattle(*game_); i++)
+        for (int i = 0; (i < maxSteps) && advanceBattle(game_); i++)
         {
-            if (game_->session.round != round)
+            if (match_->round != round)
             {
-                round = game_->session.round;
-                states.push_back(stateHash(game_->session, game_->rng));
+                round = match_->round;
+                states.push_back(stateHash((*match_), game_.rng));
             }
         }
 
-        states.push_back(stateHash(game_->session, game_->rng));
+        states.push_back(stateHash((*match_), game_.rng));
         return states;
     }
 };

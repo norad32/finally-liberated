@@ -3,7 +3,7 @@
 #include "fl/battle/phase.hpp"
 #include <optional>
 
-struct MatchState;
+struct Session;
 struct Reader;
 struct Session;
 
@@ -21,8 +21,8 @@ struct BattleHeader
     bool quick;
 };
 
-void writeBattleHeader(Writer & writer, const MatchState & match);
+void writeBattleHeader(Writer & writer, const Session & match);
 [[nodiscard]] std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared);
-[[nodiscard]] int combatRoundLimit(const MatchState & match, bool regionalAutosave);
+[[nodiscard]] int combatRoundLimit(const Session & match, bool regionalAutosave);
 
 } // namespace save_io

@@ -2,10 +2,14 @@
 #include "battle/occupancy.hpp"
 #include "battle/travel_cost.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/combat_rules.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
-#include "fl/ui/battle_view.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -26,7 +30,7 @@ constexpr int priorityLimit = 254;
 
 } // namespace search_rules
 
-int chooseStep(const Session * session, const Unit * unit, int x, int y, int preferred, bool project)
+int chooseStep(const MatchState * session, const Unit * unit, int x, int y, int preferred, bool project)
 {
     const auto & scores = session->search.routeCosts;
     const int here = scores.at(cellIndex(session->map, x, y));
@@ -59,7 +63,7 @@ int chooseStep(const Session * session, const Unit * unit, int x, int y, int pre
     return -1;
 }
 
-void encodeRoute(const Session * session, Unit * unit, bool project)
+void encodeRoute(const MatchState * session, Unit * unit, bool project)
 {
     Route * route = &unit->route;
     Position position = unit->position;
@@ -95,7 +99,7 @@ void encodeRoute(const Session * session, Unit * unit, bool project)
 namespace
 {
 
-bool rejectCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
+bool rejectCost(MatchState * session, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
 {
     if ((total > search_rules::costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
     {
@@ -119,7 +123,7 @@ bool rejectCost(Session * session, Occupancy mode, storage::Buffer<uint8_t> & sc
     return false;
 }
 
-bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int total, int cost, int & fallback)
+bool foundCover(MatchState * session, Unit * unit, int idx, int nx, int ny, int total, int cost, int & fallback)
 {
     const Map * map = &session->map;
     const int value = session->search.influence.at(idx);
@@ -149,7 +153,7 @@ bool foundCover(Session * session, Unit * unit, int idx, int nx, int ny, int tot
     return false;
 }
 
-bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool field, Occupancy mode, int & fallback)
+bool expandRoute(MatchState * session, Unit * unit, const RouteNode & node, bool field, Occupancy mode, int & fallback)
 {
     Map * map = &session->map;
     auto & scores = session->search.routeCosts;
@@ -220,7 +224,7 @@ bool expandRoute(Session * session, Unit * unit, const RouteNode & node, bool fi
 
 /* Cost one at the goal, reverse search for a path, forward flood for the range display.
    The queued coordinates are signed bytes. */
-int routes::search(Session * session, Unit * unit, int tx, int ty, bool field, Occupancy mode)
+int routes::search(MatchState * session, Unit * unit, int tx, int ty, bool field, Occupancy mode)
 {
     const Map * map = &session->map;
     const Position position = unit->position;
@@ -277,12 +281,12 @@ int routes::search(Session * session, Unit * unit, int tx, int ty, bool field, O
     return scores.at(start) == UINT8_MAX ? 0 : scores.at(start);
 }
 
-void seekCover(Session * session, Unit * unit)
+void seekCover(MatchState * session, Unit * unit)
 {
     routes::search(session, unit, unit->position.x, unit->position.y, true, Occupancy::Cover);
 }
 
-int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat)
+int routeCost(MatchState * session, Unit * unit, int x, int y, bool closeCombat)
 {
     /* Restore only occupant bits at a real search origin. A reachability flood uses the
        sentinel origin (-1,-1) instead. */
@@ -311,7 +315,7 @@ int routeCost(Session * session, Unit * unit, int x, int y, bool closeCombat)
     return cost;
 }
 
-bool withinMovement(Session * session, int x, int y)
+bool withinMovement(MatchState * session, int x, int y)
 {
     Unit * unit = &session->units.at(session->selected);
 
@@ -330,7 +334,7 @@ bool withinMovement(Session * session, int x, int y)
     return session->search.routeCosts.at(cellIndex(session->map, x, y)) <= unit->movement + 1;
 }
 
-int findRoute(Session * session, Unit * unit, int x, int y, bool field, bool project)
+int findRoute(MatchState * session, Unit * unit, int x, int y, bool field, bool project)
 {
     const Occupancy mode = project ? Occupancy::Vacate : Occupancy::Live;
     const int result = routes::search(session, unit, x, y, field, mode);
@@ -348,11 +352,10 @@ int findRoute(Session * session, Unit * unit, int x, int y, bool field, bool pro
     return result;
 }
 
-void updateRange(Session * session)
+bool updateRange(MatchState * session)
 {
     Map * map = &session->map;
     Battle * battle = session->battle.get();
-    BattleView & view = *session->battleView;
     Unit * unit = &session->units.at(session->selected);
     bool dirty = battle->range != 0;
 
@@ -392,20 +395,10 @@ void updateRange(Session * session)
         }
     }
 
-    if (dirty)
-    {
-        view.terrain_dirty = view.repaint = true;
-    }
+    return dirty;
 }
 
-// The redrawn map shows with the next tick.
-void refreshSelection(Session * session)
-{
-    updateRange(session);
-    session->battleView->redraw_due |= session->battleView->map_stale;
-}
-
-bool routes::backtrack(Session * session, Unit * unit, Position * goal)
+bool routes::backtrack(MatchState * session, Unit * unit, Position * goal)
 {
     const Position position = unit->position;
     const int dir = tileDirection(position.x, position.y, goal->x, goal->y, 0);

@@ -173,6 +173,20 @@ struct MovePlanned
     bool operator==(const MovePlanned &) const = default;
 };
 
+// The unit has started the first step of a new order.
+struct FirstStepTaken
+{
+    int unitIndex{};
+    bool leading{};
+    bool operator==(const FirstStepTaken &) const = default;
+};
+
+struct RangeRefreshed
+{
+    bool changed{};
+    bool operator==(const RangeRefreshed &) const = default;
+};
+
 struct MoveOrdered
 {
     int direction{};
@@ -390,6 +404,8 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::TerrainChanged,
                            battle_event::ChargeOrdered,
                            battle_event::MovePlanned,
+                           battle_event::FirstStepTaken,
+                           battle_event::RangeRefreshed,
                            battle_event::MoveOrdered,
                            battle_event::MoveUndone,
                            battle_event::AltitudeChanged,

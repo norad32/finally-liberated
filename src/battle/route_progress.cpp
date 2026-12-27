@@ -1,13 +1,19 @@
 #include "battle/occupancy.hpp"
 #include "battle/step.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/fields.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -50,7 +56,7 @@ bool isSquadWalking(const Unit & unit)
     return false;
 }
 
-bool tickIndependent(Session * session, Unit * unit, int elapsed)
+bool tickIndependent(MatchState * session, Unit * unit, int elapsed)
 {
     Route * r = &unit->route;
 
@@ -111,7 +117,7 @@ bool tickIndependent(Session * session, Unit * unit, int elapsed)
     return false;
 }
 
-void finishDelayedStep(const Game * game, Unit * unit)
+void finishDelayedStep(const BattleGame * game, Unit * unit)
 {
     game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
     unit->route.active = false;
@@ -125,7 +131,7 @@ void finishDelayedStep(const Game * game, Unit * unit)
 }
 
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
-void advanceSquadTurn(Game & game, Unit & unit, int elapsed)
+void advanceSquadTurn(BattleGame & game, Unit & unit, int elapsed)
 {
     const auto & leader = unit.members.at(4);
     const int x = leader.x;
@@ -140,7 +146,7 @@ void advanceSquadTurn(Game & game, Unit & unit, int elapsed)
     game.events(battle_event::SquadTurned{.dx = leader.x - x, .dy = leader.y - y});
 }
 
-bool advanceTravel(Game * game, Unit * unit, int elapsed)
+bool advanceTravel(BattleGame * game, Unit * unit, int elapsed)
 {
     Route * r = &unit->route;
 
@@ -215,9 +221,9 @@ bool advanceTravel(Game * game, Unit * unit, int elapsed)
 
 } // namespace
 
-void advanceRoutes(Game * game, int elapsed)
+void advanceRoutes(BattleGame * game, int elapsed)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     session->battle->finishing_step = false;
 
     for (int i = session->count - 1; i >= 0; i--)
@@ -269,7 +275,7 @@ namespace
 
 /* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
    next SET step for sprites whose action and coordinates did not change. */
-void snapDestination(Session & session, const Unit * unit, CosmeticRandom random)
+void snapDestination(MatchState & session, const Unit * unit, CosmeticRandom random)
 {
     UnitView & unitView = session.viewOf(*unit);
     std::array<int, board::squadMembers> next = {};
@@ -316,9 +322,9 @@ bool isWaitingAtMidpoint(const Unit & unit)
            (unit.members.at(4).wait != 0);
 }
 
-bool resumeRoutes(Game * game)
+bool resumeRoutes(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     for (int i = 0; i < session->count; i++)
     {
@@ -378,9 +384,9 @@ bool resumeRoutes(Game * game)
     return false;
 }
 
-void finishRoutePoll(Game * game)
+void finishRoutePoll(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
 
     if (session->turn != session->owner)
     {
@@ -436,14 +442,14 @@ void finishRoutePoll(Game * game)
 
     unit.flight_delay = 0;
     game->events(battle_event::OrdersChanged{});
-    refreshSelection(session);
+    game->events(battle_event::RangeRefreshed{.changed = updateRange(session)});
 }
 
 } // namespace
 
-void pollRoutes(Game * game)
+void pollRoutes(BattleGame * game)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Unit * selected = &session->units.at(session->selected);
 
     if ((selected->recoil != 0) && !selected->route.active)

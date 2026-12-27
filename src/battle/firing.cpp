@@ -3,14 +3,24 @@
 #include "battle/targeting.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <span>
@@ -218,9 +228,9 @@ int shotLimit(const Unit & unit, const WeaponProfile & profile)
     return shots;
 }
 
-void observeVolley(const Game & game, const Unit & unit, bool isSnapFire)
+void observeVolley(const BattleGame & game, const Unit & unit, bool isSnapFire)
 {
-    const Session & session = game.session;
+    const MatchState & session = game.session;
 
     if (isSnapFire || !isHuman(session, unit.side))
     {
@@ -231,9 +241,9 @@ void observeVolley(const Game & game, const Unit & unit, bool isSnapFire)
     }
 }
 
-void faceTarget(Game & game, Unit & unit, const Unit & target, bool isSnapFire)
+void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnapFire)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     const Position from = unit.position;
     const int direction = tileDirection(from.x, from.y, target.position.x, target.position.y, board::heading(from.facing));
 
@@ -266,7 +276,7 @@ bool hasRoom(const Battle & battle, int shots)
     return std::cmp_less_equal(battle.shot_count + shots, battle.shots.size());
 }
 
-void cancelUndo(Session & session)
+void cancelUndo(MatchState & session)
 {
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
@@ -274,7 +284,7 @@ void cancelUndo(Session & session)
     }
 }
 
-void spendDetachmentUses(const Unit * left, Session * session, const Weapon & weapon)
+void spendDetachmentUses(const Unit * left, MatchState * session, const Weapon & weapon)
 {
     if ((weapon.flags & weapon_flag::groupFire) == 0U)
     {
@@ -292,7 +302,7 @@ void spendDetachmentUses(const Unit * left, Session * session, const Weapon & we
     }
 }
 
-void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
+void finishFiring(MatchState & session, Unit & unit, int bank, bool isSnapFire)
 {
     recoil(&unit, session.viewOf(unit), bank);
 
@@ -307,9 +317,9 @@ void finishFiring(Session & session, Unit & unit, int bank, bool isSnapFire)
 
 } // namespace
 
-bool fireBank(Game * game, Unit * left, Unit * t, int bank, bool isSnapFire)
+bool fireBank(BattleGame * game, Unit * left, Unit * t, int bank, bool isSnapFire)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
     if ((t->flags & unit_flag::inactive) != 0U)
@@ -434,9 +444,9 @@ int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int dista
 }
 
 // Returns true once the unit has fired. It may have to turn first.
-bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
+bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
     const Position from = unit.position;
     const int distance = staggeredDistance(from.x, from.y, cell.x, cell.y);
@@ -494,9 +504,9 @@ bool fireAtCell(Game & game, Unit & unit, Position cell, int bank, const WeaponP
 
 /* A cell order turns before spending the first eligible mount. The camera follows the
    gunner and later the scattered impact point. */
-bool fireCell(Game * game, Position cell)
+bool fireCell(BattleGame * game, Position cell)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
     battle->cell_order = false;
 
@@ -524,9 +534,9 @@ bool fireCell(Game * game, Position cell)
     return battle->cell_order;
 }
 
-bool fireSelected(Game * game, const char * site)
+bool fireSelected(BattleGame * game, const char * site)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Unit * left = &session->units.at(session->selected);
 
     if ((left->side != session->owner) || (session->turn != session->owner) || (session->review != 0) ||
@@ -588,7 +598,7 @@ struct Reaction
     int bank{4};
 };
 
-void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reaction & best)
+void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, Reaction & best)
 {
     // Every bank inherits the distance that anti-air mounts have halved.
     int range = combat::separation(&attacker, &target);
@@ -628,7 +638,7 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
 
 } // namespace
 
-bool snapFire(Game * game, Unit * target)
+bool snapFire(BattleGame * game, Unit * target)
 {
     if (((target->flags & outOfAction) != 0U) || ((target->flags & unit_flag::acted) == 0U))
     {
@@ -636,7 +646,7 @@ bool snapFire(Game * game, Unit * target)
     }
 
     target->flags &= ~unit_flag::acted;
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Reaction best;
 
     for (int i = 0; i < session->count; i++)

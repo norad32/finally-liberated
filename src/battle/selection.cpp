@@ -1,15 +1,19 @@
 #include "battle/turn.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
+#include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/session.hpp"
 
-void aimSelected(Game & game)
+void aimSelected(BattleGame & game)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Unit & unit = session.units.at(session.selected);
     const bool aimed = unit.target >= 0;
     chooseTarget(&session, &unit, false);
@@ -20,9 +24,9 @@ void aimSelected(Game & game)
     }
 }
 
-void cycleUnit(Game * game, int previous)
+void cycleUnit(BattleGame * game, int previous)
 {
-    Session & session = game->session;
+    MatchState & session = game->session;
 
     if (air_support::endStrike(*game) && !session.units.at(session.selected).detached)
     {

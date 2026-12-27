@@ -1,8 +1,8 @@
 #include "fl/battle.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/session.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -352,7 +352,7 @@ int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * 
     return 4 * (radius - minimum) * (radius + minimum + 1);
 }
 
-void scanVisibility(Session * session, Unit * movingUnit)
+void scanVisibility(MatchState * session, Unit * movingUnit)
 {
     if ((movingUnit->flags & unit_flag::destroyed) != 0U)
     {

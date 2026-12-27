@@ -1,17 +1,23 @@
 #include "fl/battle/command.hpp"
 #include "battle/turn.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
+#include "fl/battle/transport.hpp"
+#include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
-#include "fl/session.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -29,19 +35,19 @@ Result require(bool accepted, Rejection reason)
     return accepted ? Result{} : std::unexpected{reason};
 }
 
-bool canOrder(const Session & session, int unitIndex)
+bool canOrder(const MatchState & session, int unitIndex)
 {
     return (unitIndex >= 0) && (unitIndex < session.count) && (session.units.at(unitIndex).side == session.turn) &&
            !session.units.at(unitIndex).detached;
 }
 
-Unit & select(Session & session, int unitIndex)
+Unit & select(MatchState & session, int unitIndex)
 {
     session.selected = unitIndex;
     return session.units.at(unitIndex);
 }
 
-void keepMoves(Session & session)
+void keepMoves(MatchState & session)
 {
     for (Unit & unit : std::span{session.units}.first(static_cast<size_t>(session.count)))
     {
@@ -49,13 +55,13 @@ void keepMoves(Session & session)
     }
 }
 
-void finishUnit(Session & session, Unit & unit)
+void finishUnit(MatchState & session, Unit & unit)
 {
     unit.flags |= unit_flag::cargo;
     keepMoves(session);
 }
 
-Result carryOut(Game & game, const battle_command::Move & move)
+Result carryOut(BattleGame & game, const battle_command::Move & move)
 {
     select(game.session, move.unitIndex);
     const bool before = std::exchange(game.session.moveInFormation, move.inFormation);
@@ -69,7 +75,7 @@ Result carryOut(Game & game, const battle_command::Move & move)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::Fire & fire)
+Result carryOut(BattleGame & game, const battle_command::Fire & fire)
 {
     Unit & unit = select(game.session, fire.unitIndex);
     game.session.battle->bank = fire.bank;
@@ -88,14 +94,14 @@ Result carryOut(Game & game, const battle_command::Fire & fire)
     return require(fireSelected(&game, "battle_input:1"), Rejection::Refused);
 }
 
-Result carryOut(Game & game, const battle_command::FireAtTile & fire)
+Result carryOut(BattleGame & game, const battle_command::FireAtTile & fire)
 {
     select(game.session, fire.unitIndex);
     game.session.battle->bank = fire.bank;
     return require(fireCell(&game, fire.tile), Rejection::Refused);
 }
 
-Result carryOut(Game & game, const battle_command::Charge & charge)
+Result carryOut(BattleGame & game, const battle_command::Charge & charge)
 {
     if ((charge.target < 0) || (charge.target >= game.session.count))
     {
@@ -106,18 +112,18 @@ Result carryOut(Game & game, const battle_command::Charge & charge)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::ChangeAltitude & order)
+Result carryOut(BattleGame & game, const battle_command::ChangeAltitude & order)
 {
     return require(adjustFlight(&game, &select(game.session, order.unitIndex), order.change), Rejection::Refused);
 }
 
-Result carryOut(Game & game, const battle_command::Face & face)
+Result carryOut(BattleGame & game, const battle_command::Face & face)
 {
     select(game.session, face.unitIndex).position.facing = board::standing(face.heading);
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::DigIn & order)
+Result carryOut(BattleGame & game, const battle_command::DigIn & order)
 {
     Unit & unit = select(game.session, order.unitIndex);
     const DigInResult result = digIn(game, unit);
@@ -131,13 +137,13 @@ Result carryOut(Game & game, const battle_command::DigIn & order)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::Hold & hold)
+Result carryOut(BattleGame & game, const battle_command::Hold & hold)
 {
     finishUnit(game.session, select(game.session, hold.unitIndex));
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::Embark & order)
+Result carryOut(BattleGame & game, const battle_command::Embark & order)
 {
     if (!canOrder(game.session, order.transport))
     {
@@ -147,7 +153,7 @@ Result carryOut(Game & game, const battle_command::Embark & order)
     return embark(&game.session, &select(game.session, order.unitIndex), &game.session.units.at(order.transport));
 }
 
-Result carryOut(Game & game, const battle_command::Disembark & order)
+Result carryOut(BattleGame & game, const battle_command::Disembark & order)
 {
     Unit & transport = select(game.session, order.unitIndex);
 
@@ -160,7 +166,7 @@ Result carryOut(Game & game, const battle_command::Disembark & order)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::Undo & undo)
+Result carryOut(BattleGame & game, const battle_command::Undo & undo)
 {
     if (!select(game.session, undo.unitIndex).undo.valid)
     {
@@ -172,9 +178,9 @@ Result carryOut(Game & game, const battle_command::Undo & undo)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::Select & order)
+Result carryOut(BattleGame & game, const battle_command::Select & order)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     const Unit & unit = session.units.at(order.unitIndex);
 
     if ((session.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U)
@@ -188,21 +194,21 @@ Result carryOut(Game & game, const battle_command::Select & order)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::SelectNext & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::SelectNext & /*order*/)
 {
     keepMoves(game.session);
     cycleUnit(&game, game.session.selected);
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::CycleTarget & order)
+Result carryOut(BattleGame & game, const battle_command::CycleTarget & order)
 {
     game.session.battle->bank = order.bank;
     chooseTarget(&game.session, &select(game.session, order.unitIndex), true);
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::SwitchMount & order)
+Result carryOut(BattleGame & game, const battle_command::SwitchMount & order)
 {
     Unit & unit = select(game.session, order.unitIndex);
     const auto & mount = unit.unitType->mount;
@@ -216,9 +222,9 @@ Result carryOut(Game & game, const battle_command::SwitchMount & order)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::CallAircraft & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::CallAircraft & /*order*/)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
 
     if (battle.strikeUsed && (game.shared_turn != 0))
@@ -242,18 +248,18 @@ Result carryOut(Game & game, const battle_command::CallAircraft & /*order*/)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::RecallAircraft & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::RecallAircraft & /*order*/)
 {
     return require(air_support::endStrike(game), Rejection::NoAircraft);
 }
 
-Result carryOut(Game & game, const battle_command::EndTurn & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::EndTurn & /*order*/)
 {
     endPlayerTurn(&game);
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::FinishDetachment & order)
+Result carryOut(BattleGame & game, const battle_command::FinishDetachment & order)
 {
     auto & flags = game.session.armies.at(game.session.turn).detachmentFlags;
 
@@ -266,7 +272,7 @@ Result carryOut(Game & game, const battle_command::FinishDetachment & order)
     return {};
 }
 
-void restoreOccupancy(Session & session)
+void restoreOccupancy(MatchState & session)
 {
     // Route searches strip map tags. Restore occupancy before accepting orders.
     for (auto & unit : std::span{session.units}.first(session.count))
@@ -280,9 +286,9 @@ void restoreOccupancy(Session & session)
     }
 }
 
-Result carryOut(Game & game, const battle_command::StartTurn & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::StartTurn & /*order*/)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
     Battle & battle = *session.battle;
 
     if (!battle.awaitingStart)
@@ -299,11 +305,6 @@ Result carryOut(Game & game, const battle_command::StartTurn & /*order*/)
         return {};
     }
 
-    if (session.owner != session.turn)
-    {
-        session.departures_count = 0;
-    }
-
     session.owner = session.turn;
     restoreOccupancy(session);
     const int first = eligibleUnit(&session, -1, game.shared_turn != 0);
@@ -318,7 +319,7 @@ Result carryOut(Game & game, const battle_command::StartTurn & /*order*/)
     return {};
 }
 
-Result carryOut(Game & game, const battle_command::SetSpeed & order)
+Result carryOut(BattleGame & game, const battle_command::SetSpeed & order)
 {
     if ((order.speed < 1) || (order.speed > battle_command::SetSpeed::fastest))
     {
@@ -330,14 +331,14 @@ Result carryOut(Game & game, const battle_command::SetSpeed & order)
 }
 
 // The computer's orders, where they differ from the player's.
-Result carryOutForAi(Game & game, const battle_command::Move & move)
+Result carryOutForAi(BattleGame & game, const battle_command::Move & move)
 {
     return require(aiMove(&game, &select(game.session, move.unitIndex), move.goal.x, move.goal.y), Rejection::Refused);
 }
 
-Result carryOutForAi(Game & game, const battle_command::Fire & fire)
+Result carryOutForAi(BattleGame & game, const battle_command::Fire & fire)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
 
     if ((fire.target < 0) || (fire.target >= session.count))
     {
@@ -349,13 +350,13 @@ Result carryOutForAi(Game & game, const battle_command::Fire & fire)
     return require(fireBank(&game, &unit, &session.units.at(fire.target), fire.bank, false), Rejection::Refused);
 }
 
-Result carryOutForAi(Game & game, const battle_command::Hold & hold)
+Result carryOutForAi(BattleGame & game, const battle_command::Hold & hold)
 {
     select(game.session, hold.unitIndex).flags |= unit_flag::cargo;
     return {};
 }
 
-Result carryOutForAi(Game & game, const battle_command::DigIn & order)
+Result carryOutForAi(BattleGame & game, const battle_command::DigIn & order)
 {
     Unit & unit = select(game.session, order.unitIndex);
     const bool infantry = (unit.unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry;
@@ -377,7 +378,7 @@ Result carryOutForAi(Game & game, const battle_command::DigIn & order)
     return {};
 }
 
-Result carryOutForAi(Game & game, const battle_command::CallAircraft & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_command::CallAircraft & /*order*/)
 {
     Battle & battle = *game.session.battle;
     const bool shared = game.shared_turn != 0;
@@ -392,14 +393,14 @@ Result carryOutForAi(Game & game, const battle_command::CallAircraft & /*order*/
     return require(battle.sortie != nullptr, Rejection::NoAircraft);
 }
 
-Result carryOutForAi(Game & game, const battle_command::RecallAircraft & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_command::RecallAircraft & /*order*/)
 {
     const bool flying = game.session.battle->sortie != nullptr;
     air_support::recall(&game.session);
     return require(flying, Rejection::NoAircraft);
 }
 
-Result carryOutForAi(Game & game, const battle_command::EndTurn & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_command::EndTurn & /*order*/)
 {
     advancePlayer(&game);
     return {};
@@ -411,7 +412,7 @@ constexpr bool allowedInReview = requires { Order::allowedInReview; };
 template <class Order>
 constexpr bool allowedWhileBusy = requires { Order::allowedWhileBusy; };
 
-Result validate(const Session & session, const Command & command)
+Result validate(const MatchState & session, const Command & command)
 {
     if (!session.battle)
     {
@@ -446,9 +447,9 @@ Result validate(const Session & session, const Command & command)
 
 } // namespace
 
-std::expected<void, Rejection> submit(Game & game, const Command & command)
+std::expected<void, Rejection> submit(BattleGame & game, const Command & command)
 {
-    const Session & session = game.session;
+    const MatchState & session = game.session;
 
     if (const Result valid = validate(session, command); !valid)
     {

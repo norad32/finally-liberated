@@ -7,7 +7,6 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/render/sprites.hpp"
 #include <cstdlib>
 
 namespace

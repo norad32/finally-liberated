@@ -150,15 +150,6 @@ struct UnitArt
     std::unique_ptr<UnitArt> children;
 };
 
-namespace marker_state
-{
-
-inline constexpr int markerAbsent = -2;
-inline constexpr int markerDue = -1; // Appears with the next step.
-inline constexpr int markerDurationMs = 450;
-
-} // namespace marker_state
-
 inline const UnitArt * memberArt(const UnitArt * art, int member)
 {
     return (member != 4) && art->children ? art->children.get() : art;

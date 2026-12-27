@@ -3,7 +3,7 @@
 #include "battle/occupancy.hpp"
 #include <array>
 
-struct Session;
+struct MatchState;
 struct Unit;
 
 namespace route_flag
@@ -21,6 +21,6 @@ namespace routes
 inline constexpr std::array<int, 8> headings = {{7, 1, 3, 5, 6, 0, 2, 4}};
 
 // The cost of a step from a tile, or of the tile itself if the direction is negative.
-[[nodiscard]] int price(const Session * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked);
+[[nodiscard]] int price(const MatchState * session, const Unit * unit, int x, int y, int d, Occupancy mode, bool originMarked);
 
 } // namespace routes

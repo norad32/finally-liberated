@@ -3,13 +3,13 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/unit_view.hpp"
 #include "render/actions.hpp"
 #include "render/sheets.hpp"
 #include <algorithm>
@@ -503,7 +503,7 @@ void paintCrater(Game * game, int index)
         view.paintingImpact = (battle->blast_count != 0) && (session->zoom == board::fullZoom);
         structureRange(game, session->left, session->top, index, index + 1);
         view.paintingImpact = false;
-        view.map_stale = true;
+        game->session.map.stale = true;
     }
 }
 
@@ -878,7 +878,7 @@ void drawBacking(Game * game)
             view.backing_top = session->top;
             view.backing_zoom = session->zoom;
             view.backing_grid = (game->options.grid != 0);
-            view.terrain_dirty = view.map_stale = view.redraw_due = false;
+            view.terrain_dirty = session->map.stale = view.redraw_due = false;
             view.coveredTerrain.clear();
         }
     }

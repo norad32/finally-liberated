@@ -16,7 +16,7 @@ namespace save_io
 namespace
 {
 
-bool validWithdrawal(const MatchState & match)
+bool validWithdrawal(const Session & match)
 {
     constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
     bool ready = false;
@@ -41,7 +41,7 @@ bool validWithdrawal(const MatchState & match)
     return ready;
 }
 
-bool validSelectionSide(const MatchState & match, Phase phase, int side)
+bool validSelectionSide(const Session & match, Phase phase, int side)
 {
     // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped turns.
@@ -60,7 +60,7 @@ bool validSelectionSide(const MatchState & match, Phase phase, int side)
 
 } // namespace
 
-void writeSelection(Writer & writer, const MatchState & match)
+void writeSelection(Writer & writer, const Session & match)
 {
     // The file uses one-based unit IDs, not positions in the compacted unit array.
     const Battle & battle = *match.battle;
@@ -71,7 +71,7 @@ void writeSelection(Writer & writer, const MatchState & match)
     put32(&writer, prior < 0 ? 0 : std::to_underlying(match.units.at(prior).id) + 1);
 }
 
-SelectionStatus readSelection(Reader & reader, MatchState & match, Phase phase)
+SelectionStatus readSelection(Reader & reader, Session & match, Phase phase)
 {
     const unsigned selected = dword(&reader);
 
@@ -106,7 +106,7 @@ SelectionStatus readSelection(Reader & reader, MatchState & match, Phase phase)
     return SelectionStatus::Invalid;
 }
 
-bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
+bool readStrike(Reader & reader, Session & match, SelectionStatus selection)
 {
     const unsigned laterTarget = dword(&reader);
     const unsigned used = dword(&reader);

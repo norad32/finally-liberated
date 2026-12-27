@@ -6,10 +6,16 @@
 #include "battle/weapons/effects.hpp"
 #include "battle/weapons/volley.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/combat_rules.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -33,9 +39,9 @@ void accumulateHits(Projectile & shot, combat::ImpactResult result)
 }
 
 // Returns where the shot ends.
-combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, int slot, Projectile & shot)
+combat::Point resolveDirectShots(BattleGame & game, const Unit & left, Unit & target, int slot, Projectile & shot)
 {
-    const Session & session = game.session;
+    const MatchState & session = game.session;
     const Weapon * weapon = shot.weapon;
     /* The initial aim follows the leader sprite. Only a penetrating
        hit replaces that point with the center of the target tile. */
@@ -85,9 +91,9 @@ combat::Point resolveDirectShots(Game & game, const Unit & left, Unit & target, 
     return shot.hits > 0 ? combat::tilePoint(session.map, target.position) : aim;
 }
 
-void resolveImpact(Game & game, const Projectile & shot, Unit * target)
+void resolveImpact(BattleGame & game, const Projectile & shot, Unit * target)
 {
-    Session & session = game.session;
+    MatchState & session = game.session;
 
     if (shot.result == combat::ImpactResult::Intercepted)
     {
@@ -123,12 +129,12 @@ void resolveImpact(Game & game, const Projectile & shot, Unit * target)
 
 } // namespace
 
-void weapon_effects::fireShot(Game & game, const Unit & unit, Unit & target, int slot, Projectile & shot)
+void weapon_effects::fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot)
 {
     volley::project(game.session, unit, slot, shot, resolveDirectShots(game, unit, target, slot, shot));
 }
 
-void weapon_effects::landShot(Game & game, const Projectile & shot)
+void weapon_effects::landShot(BattleGame & game, const Projectile & shot)
 {
     if (shot.result == combat::ImpactResult::None)
     {

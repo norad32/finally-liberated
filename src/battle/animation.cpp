@@ -4,11 +4,11 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit_view.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>

@@ -1,7 +1,7 @@
 #pragma once
 
 struct FieldSnapshot;
-struct Game;
+struct BattleGame;
 struct Map;
 struct Position;
 struct Pulse;
@@ -28,16 +28,16 @@ namespace pulsa
 
 inline constexpr int finalState = 5;
 
-void detonate(Game * game, Pulse * p);
+void detonate(BattleGame * game, Pulse * p);
 // Returns false once the field is gone.
-[[nodiscard]] bool finishExpanding(Game * game, Pulse * p);
+[[nodiscard]] bool finishExpanding(BattleGame * game, Pulse * p);
 
 } // namespace pulsa
 
 namespace vortex
 {
 
-void resolve(Game & game, Pulse & field);
-void tickDrift(Game & game, Pulse & field, int elapsed);
+void resolve(BattleGame & game, Pulse & field);
+void tickDrift(BattleGame & game, Pulse & field, int elapsed);
 
 } // namespace vortex

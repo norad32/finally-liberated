@@ -1,6 +1,6 @@
 #pragma once
 
-struct Session;
+struct MatchState;
 struct Unit;
 struct UnitType;
 

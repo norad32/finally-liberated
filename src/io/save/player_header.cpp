@@ -26,25 +26,25 @@ constexpr int minimumAiBudget = 500;
 
 // The same eight words identify the player on disk and validate the
 // deployment edge, controller and faction against the staged session.
-auto playerIdentity(const MatchState & match, int side, Position edge)
+auto playerIdentity(const Session & match, int side, Position edge)
 {
     return std::array{0, side, edge.x, edge.y, isHuman(match, side) ? 0 : 2, 0, match.armies.at(side).faction, side};
 }
 
-bool isLastHuman(const MatchState & match, int side)
+bool isLastHuman(const Session & match, int side)
 {
     return isHuman(match, side) && std::ranges::none_of(std::span{match.armies}.subspan(side + 1), &Army::human);
 }
 
 // Slots one and two always oppose each other. Later armies can join either faction.
-bool validFaction(const MatchState & match, int side)
+bool validFaction(const Session & match, int side)
 {
     const int faction = match.armies.at(side).faction;
     return ((faction == faction_id::imperial) || (faction == faction_id::ork)) && ((side != 1) || defends(match, side)) &&
            (!isLastHuman(match, side) || (faction == match.side));
 }
 
-bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
+bool readBudget(Reader & reader, Session & match, int side, bool quick)
 {
     const int budget = binary::signedDword(&reader);
 
@@ -77,7 +77,7 @@ bool readBudget(Reader & reader, MatchState & match, int side, bool quick)
 
 } // namespace
 
-void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge)
+void writePlayerHeader(Writer & writer, const Session & match, int side, Position edge)
 {
     const bool quick = (match.flags & match_flag::quickBattle) != 0;
     const Army & army = match.armies.at(side);

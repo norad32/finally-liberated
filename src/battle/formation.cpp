@@ -1,8 +1,13 @@
+#include "fl/battle/formation.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/ai_army.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/deployment.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/turn.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -46,7 +51,7 @@ void makeSquad(Unit * unit, CosmeticRandom random)
     unit->memberDelays.at(4) = best;
 }
 
-void ownerVisibility(Session * session, unsigned sides)
+void ownerVisibility(MatchState * session, unsigned sides)
 {
     for (int i = 0; i < session->count; i++)
     {
@@ -108,7 +113,7 @@ namespace
 {
 
 void positionUnit(const Regiment::Strip * strip,
-                  const Session * session,
+                  const MatchState * session,
                   const Position & anchor,
                   int & offset,
                   int first,
@@ -135,9 +140,9 @@ void positionUnit(const Regiment::Strip * strip,
 
 } // namespace
 
-void addDetachment(Game * game, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip)
+void addDetachment(BattleGame * game, int side, const DetachmentCard * card, int detachment, const Regiment::Strip * strip)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     session->armies.at(side).cards.at(detachment) = card;
     const Position anchor = (strip != nullptr) ? strip->front() : Position{.x = 0, .y = -2, .facing = 0};
     session->armies.at(side).anchors.at(detachment) = anchor;

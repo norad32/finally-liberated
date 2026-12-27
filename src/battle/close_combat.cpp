@@ -2,12 +2,19 @@
 #include "battle/combat_rules.hpp"
 #include "battle/damage.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <cstddef>
 
@@ -24,9 +31,9 @@ namespace
 
 /* Hidden AI movement snaps both units into place. This scatters a squad again even
    if it already faces its target. */
-bool faceOpponent(Game & game, Unit * attacker, const Unit * target)
+bool faceOpponent(BattleGame & game, Unit * attacker, const Unit * target)
 {
-    const Session * session = &game.session;
+    const MatchState * session = &game.session;
     const int d = tileDirection(attacker->position.x,
                                 attacker->position.y,
                                 target->position.x,
@@ -63,9 +70,9 @@ void startPose(Unit & unit)
 
 /* Wait for both headings, then install two cycles of the leader's attack SET. Squad
    members have independent one-cycle poses. */
-void startCloseCombat(Game * game, Unit * left)
+void startCloseCombat(BattleGame * game, Unit * left)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
     if ((static_cast<unsigned>(left->target) >= static_cast<unsigned>(session->count)) ||
@@ -125,7 +132,7 @@ namespace
 {
 
 /* Record a single casualty observation for the entire losing squad. */
-bool closeCombatLoss(Game & game, Unit * unit, int margin, unsigned traits)
+bool closeCombatLoss(BattleGame & game, Unit * unit, int margin, unsigned traits)
 {
     if ((traits & 2U) != 0U)
     {
@@ -151,9 +158,9 @@ bool closeCombatLoss(Game & game, Unit * unit, int margin, unsigned traits)
     return true;
 }
 
-void finishCloseCombat(Game & game)
+void finishCloseCombat(BattleGame & game)
 {
-    Session * session = &game.session;
+    MatchState * session = &game.session;
     Battle * battle = session->battle.get();
     Unit * left = &session->units.at(battle->combatant.front());
     Unit * target = &session->units.at(battle->combatant.at(1));
@@ -185,9 +192,9 @@ void finishCloseCombat(Game & game)
 
 /* Only the attacker's callback resolves the duel. A surviving defender can finish before
    or after it. */
-void advanceCloseCombat(Game * game, int elapsed)
+void advanceCloseCombat(BattleGame * game, int elapsed)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     Battle * battle = session->battle.get();
 
     for (int i = 0; i < 2; i++)

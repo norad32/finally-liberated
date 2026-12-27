@@ -2,11 +2,20 @@
 #include "battle/occupancy.hpp"
 #include "battle/travel_cost.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/ai.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/movement.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/unit_view.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
-#include "fl/ui/unit_view.hpp"
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -19,12 +28,12 @@ constexpr int flightClearance = 32;
 
 } // namespace step_rules
 
-bool routes::isWatched(const Game & game, const Unit & unit)
+bool routes::isWatched(const BattleGame & game, const Unit & unit)
 {
     return (game.options.watch_ai != 0) && isSeenBy(unit, game.session.owner);
 }
 
-void routes::stop(const Game * game, Unit * unit)
+void routes::stop(const BattleGame * game, Unit * unit)
 {
     game->events(battle_event::MotionStopped{.unitIndex = game->session.unitIndex(unit)});
     unit->position.facing = board::standing(board::heading(unit->position.facing));
@@ -133,7 +142,7 @@ namespace
 
 /* Search the occupied goal first. The fallback ring uses the charger's parity even though
    it is centered on the defender. */
-bool pursue(Session * session, Unit * unit)
+bool pursue(MatchState * session, Unit * unit)
 {
     const Position goal = session->units.at(unit->target).position;
     unit->route.runs = {};
@@ -161,7 +170,7 @@ bool pursue(Session * session, Unit * unit)
 
 } // namespace
 
-bool routes::reachedContact(Game * game, Unit * unit)
+bool routes::reachedContact(BattleGame * game, Unit * unit)
 {
     if (!unit->route.charging || (unit->target < 0) || !inContact(unit, &game->session.units.at(unit->target)))
     {
@@ -176,7 +185,7 @@ bool routes::reachedContact(Game * game, Unit * unit)
 namespace
 {
 
-bool pursueContact(Game * game, Unit * unit)
+bool pursueContact(BattleGame * game, Unit * unit)
 {
     Route * route = &unit->route;
     const Position position = unit->position;
@@ -207,7 +216,7 @@ bool pursueContact(Game * game, Unit * unit)
     return true;
 }
 
-bool startDrive(Game * game, Unit * unit, int d, bool animate)
+bool startDrive(BattleGame * game, Unit * unit, int d, bool animate)
 {
     Route * route = &unit->route;
     const Position position = unit->position;
@@ -292,7 +301,7 @@ void snapHeading(Unit & unit, int direction)
 
 } // namespace
 
-bool routes::beginStep(Game * game, Unit * unit)
+bool routes::beginStep(BattleGame * game, Unit * unit)
 {
     Route * route = &unit->route;
     route->resume = false;
@@ -383,7 +392,7 @@ bool routes::beginStep(Game * game, Unit * unit)
     return true;
 }
 
-bool continueTurn(Game * game, Unit * unit)
+bool continueTurn(BattleGame * game, Unit * unit)
 {
     if (unit->route.resume)
     {
@@ -480,7 +489,7 @@ bool routes::driveTick(Unit * unit, int elapsed)
 
 /* Check for overlap after clearing the old footprint but before updating coordinates. An
    uncleared spoke resolves to the mover itself and restores the original anchor. */
-void routes::midpoint(Session * session, Unit * unit)
+void routes::midpoint(MatchState * session, Unit * unit)
 {
     Route * route = &unit->route;
     const Position from = unit->position;
@@ -559,9 +568,9 @@ void routes::restartIdle(const Unit & unit, UnitView & unitView)
 
 /* Off-camera movement delivers both pose callbacks synchronously. Each
    half still scatters the squad, and arrival can interrupt the whole run. */
-bool routes::followAi(Game * game, Unit * unit)
+bool routes::followAi(BattleGame * game, Unit * unit)
 {
-    Session * session = &game->session;
+    MatchState * session = &game->session;
     bool started = false;
 
     while (routes::beginStep(game, unit))

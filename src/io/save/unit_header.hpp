@@ -3,7 +3,7 @@
 #include <optional>
 
 struct Catalog;
-struct MatchState;
+struct Session;
 struct Reader;
 struct Session;
 struct Unit;
@@ -25,6 +25,6 @@ void writeUnitHeader(Writer & writer, const Unit & unit, int frame);
 [[nodiscard]] std::optional<UnitHeader>
 readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot);
 
-[[nodiscard]] bool hasRetainedLeg(const MatchState & match, const Unit & unit);
+[[nodiscard]] bool hasRetainedLeg(const Session & match, const Unit & unit);
 
 } // namespace save_io

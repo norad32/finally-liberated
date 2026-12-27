@@ -1,11 +1,11 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/match.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/session.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -102,7 +102,7 @@ void targetSight(const Map * map, const Unit * unit, Position target, uint8_t * 
 
 /* Count visible occupied cells, including a large vehicle's secondary cells. The bonus
    saturates after the second cell. */
-int visibleThreat(const Session * session, int side, const uint8_t * field)
+int visibleThreat(const MatchState * session, int side, const uint8_t * field)
 {
     const std::span cells{field, static_cast<size_t>(session->map.width) * session->map.height};
     int count = 0;
@@ -171,7 +171,7 @@ namespace
 
 /* Use compact tactical company indices even for a sparse Quick Battle roster. A lone
    company D becomes the first company. Empty headers count. */
-int firstCompany(const Session * session, int side)
+int firstCompany(const MatchState * session, int side)
 {
     if (((session->flags & match_flag::quickBattle) != 0) && !session->restored && isHuman(*session, side))
     {
@@ -189,7 +189,7 @@ int firstCompany(const Session * session, int side)
 
 } // namespace
 
-void enemySight(const Session * session, int viewer, uint8_t * field)
+void enemySight(const MatchState * session, int viewer, uint8_t * field)
 {
     memset(field, 0, static_cast<size_t>(session->map.width) * session->map.height);
 
@@ -225,7 +225,7 @@ void enemySight(const Session * session, int viewer, uint8_t * field)
     }
 }
 
-int fieldPressure(const Session * session, int viewer, const uint8_t * field)
+int fieldPressure(const MatchState * session, int viewer, const uint8_t * field)
 {
     const std::span cells{field, static_cast<size_t>(session->map.width) * session->map.height};
     int sum = 0;

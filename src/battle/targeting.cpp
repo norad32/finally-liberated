@@ -2,9 +2,13 @@
 #include "battle/combat_rules.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
 #include "fl/battle/combat_rules.hpp"
+#include "fl/battle/formation.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -67,13 +71,13 @@ int combat::averageArmour(const Unit * attacker, const Unit * target)
     return (n != 0) ? total / n : 0;
 }
 
-int detachmentExperience(const Session * session, int side, int detachment)
+int detachmentExperience(const MatchState * session, int side, int detachment)
 {
     return (side == session->owner) && (session->force_count != 0) ? session->armies.at(side).roster.experience.at(detachment)
                                                                    : 1;
 }
 
-int hitChance(const Session * session, const Unit * attacker, const Unit * target, int slot)
+int hitChance(const MatchState * session, const Unit * attacker, const Unit * target, int slot)
 {
     const Weapon * weapon = unitWeapon(attacker, slot);
     const Cell * cell = mapCell(&session->map, target->position.x, target->position.y);
@@ -103,7 +107,7 @@ namespace
 /* The tower draws power from nearby allies on each evaluation. Zero charge deliberately
    enters the second bracket. Preview suppresses the sparks, but equipped allies and
    overload still consume draws. */
-int towerPreview(const Session * session, Dice dice, const Unit * unit, Weapon * preview)
+int towerPreview(const MatchState * session, Dice dice, const Unit * unit, Weapon * preview)
 {
     int charge = 0;
 
@@ -195,7 +199,7 @@ int penetrationShare(int penetration, int armour)
 
 } // namespace
 
-int targetValue(const Session & session, Dice dice, const Unit * attacker, const Unit * target, int slot)
+int targetValue(const MatchState & session, Dice dice, const Unit * attacker, const Unit * target, int slot)
 {
     const Weapon * weapon = unitWeapon(attacker, slot);
 
@@ -257,7 +261,7 @@ int targetValue(const Session & session, Dice dice, const Unit * attacker, const
 namespace
 {
 
-bool inRange(const Session * session, const Unit * attacker, const Unit * target, WeaponProfile profile)
+bool inRange(const MatchState * session, const Unit * attacker, const Unit * target, WeaponProfile profile)
 {
     if ((profile.end < 0) || ((target->flags & unit_flag::inactive) != 0U) || !hostile(*session, attacker->side, target->side))
     {
@@ -296,7 +300,7 @@ bool inRange(const Session * session, const Unit * attacker, const Unit * target
 
 /* Initial selection retains the last eligible foe. Cycling instead
    stops at the first eligible successor, wrapping to the current foe. */
-void chooseTarget(Session * session, Unit * unit, bool cycle)
+void chooseTarget(MatchState * session, Unit * unit, bool cycle)
 {
     const WeaponProfile profile = weaponProfile(*unit, session->battle->bank);
     session->battle->bank = profile.bank;

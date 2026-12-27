@@ -1,8 +1,10 @@
+#include "fl/battle/structures.hpp"
 #include "battle/footprint.hpp"
 #include "battle/occupancy.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/match.hpp"
+#include "fl/battle/occupancy.hpp"
 #include "fl/data.hpp"
-#include "fl/game.hpp"
 
 namespace structure_rules
 {
@@ -37,12 +39,12 @@ bool obstructed(const Map * map, Position position)
     return false;
 }
 
-bool markStructure(Session * session, Structure * structure, int fromX, int toX, bool all)
+bool markStructure(MatchState * session, Structure * structure, int fromX, int toX, bool all)
 {
     const Map * map = &session->map;
     Reader reader = structure->footprint;
     bool relevant = all;
-    bool occupied = session->battleView->markAllStructures;
+    bool occupied = map->markAllStructures;
 
     while (reader.left != 0U)
     {
@@ -88,7 +90,7 @@ bool markStructure(Session * session, Structure * structure, int fromX, int toX,
 
 /* On entry, scan every building. During a move, scan only the endpoint columns but still
    check each building's whole footprint. */
-bool markStructures(Session * session, int fromX, int toX, bool all)
+bool markStructures(MatchState * session, int fromX, int toX, bool all)
 {
     Map * map = &session->map;
     bool changed = false;
@@ -103,16 +105,16 @@ bool markStructures(Session * session, int fromX, int toX, bool all)
 
 } // namespace
 
-void checkStructures(Session * session)
+bool checkStructures(MatchState * session)
 {
-    session->battleView->terrain_dirty |= markStructures(session, 0, 0, true);
+    return markStructures(session, 0, 0, true);
 }
 
-void refreshStructures(Session * session, Position from, Position position)
+void refreshStructures(MatchState * session, Position from, Position position)
 {
     if ((obstructed(&session->map, from) || obstructed(&session->map, position)) &&
         markStructures(session, from.x, position.x, false))
     {
-        session->battleView->map_stale = true;
+        session->map.stale = true;
     }
 }
