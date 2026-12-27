@@ -63,7 +63,7 @@ FlightPoint projectilePosition(const Flight & flight, int frame)
 /* The victim follows a slower path. Each squad member shares the trajectory but has a
    separate SET clock. The leader triggers landing. Scatter the squad before removing its
    children and finally its leader. */
-bool advanceDrop(const Unit & unit, Projectile & projectile, int elapsed)
+bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
 {
     const bool squad = unit.isSquad();
 
@@ -75,26 +75,26 @@ bool advanceDrop(const Unit & unit, Projectile & projectile, int elapsed)
         }
 
         const UnitTiming & timing = memberTiming(unit.timing, i);
-        const auto & steps = squad ? timing.walk.at(projectile.flight.angle) : timing.drive.front().at(projectile.flight.angle);
-        projectile.dropDelay.at(i) -= elapsed;
+        const auto & steps = squad ? timing.walk.at(flight.angle) : timing.drive.front().at(flight.angle);
+        drop.delay.at(i) -= elapsed;
 
-        while ((projectile.dropDelay.at(i) <= 0) && (projectile.dropSteps.at(i) < projectile.flight.steps))
+        while ((drop.delay.at(i) <= 0) && (drop.steps.at(i) < flight.steps))
         {
-            int index = (projectile.dropSteps.at(i) != 0) ? projectile.dropFrame.at(i) + 1 : 0;
+            int index = (drop.steps.at(i) != 0) ? drop.frame.at(i) + 1 : 0;
 
             if (index >= steps.count)
             {
                 index = 0;
             }
 
-            projectile.dropFrame.at(i) = index;
-            projectile.dropSteps.at(i)++;
-            projectile.dropDelay.at(i) += steps.steps.at(index).ms + unit.memberDelays.at(i);
+            drop.frame.at(i) = index;
+            drop.steps.at(i)++;
+            drop.delay.at(i) += steps.steps.at(index).ms + unit.memberDelays.at(i);
         }
     }
 
-    projectile.flight.remaining = projectile.dropDelay.at(board::leader);
-    return projectile.flight.remaining > 0;
+    flight.remaining = drop.delay.at(board::leader);
+    return flight.remaining > 0;
 }
 
 void weapon::fly(Battle & battle, Projectile & projectile, int angle, int tx, int ty, int span)

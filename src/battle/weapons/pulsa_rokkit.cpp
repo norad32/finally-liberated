@@ -174,17 +174,16 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
         .distance = distance,
         .pause = (pulse.state == 0) || (pulse.state == finalState) ? longPauseMs : shortPauseMs,
     };
-    Projectile & motion = push.motion;
-    motion.cell = start;
-    motion.flight.x = start.x * board::tilePixels;
-    motion.flight.y = screenY(map, start);
-    motion.flight.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - motion.flight.x;
-    motion.flight.dy = screenY(map, unit.position) + static_cast<int>(fixed) - motion.flight.y;
-    motion.flight.steps =
-        (abs(motion.flight.dx) > abs(motion.flight.dy) ? abs(motion.flight.dx) : abs(motion.flight.dy)) / Flight::dropStep;
-    motion.flight.travelStep = Flight::dropStep;
-    motion.flight.endHeight = 0;
-    motion.flight.height = unit.isSquad() ? 0 : vehicleHeight;
+    Flight & flight = push.flight;
+    push.from = start;
+    flight.x = start.x * board::tilePixels;
+    flight.y = screenY(map, start);
+    flight.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - flight.x;
+    flight.dy = screenY(map, unit.position) + static_cast<int>(fixed) - flight.y;
+    flight.steps = (abs(flight.dx) > abs(flight.dy) ? abs(flight.dx) : abs(flight.dy)) / Flight::dropStep;
+    flight.travelStep = Flight::dropStep;
+    flight.endHeight = 0;
+    flight.height = unit.isSquad() ? 0 : vehicleHeight;
     push.hit = dice.roll("impact_event:4");
     push.impactRoll = dice.roll("impact_event:5");
     push.heading = board::heading(unitFrame(unit));
@@ -195,12 +194,12 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
                                       board::directionMask);
     }
 
-    motion.flight.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
+    flight.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
 }
 
 void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
 {
-    const Pixel end = projectilePosition(push.motion.flight, push.motion.flight.steps).point;
+    const Pixel end = projectilePosition(push.flight, push.flight.steps).point;
     wreck.x = end.x;
     wreck.y = end.y;
     wreck.frame =

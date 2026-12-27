@@ -8,7 +8,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include <array>
@@ -119,21 +118,13 @@ void tickPush(BattleGame & game, int index, int elapsed)
             return;
         }
 
-        Projectile & motion = push.motion;
-
-        if (!motion.dropping)
+        if (!push.drop)
         {
-            motion.dropping = true;
-
-            for (int j = 0; j < board::squadMembers; j++)
-            {
-                motion.dropDelay.at(j) = 1;
-            }
-
+            push.drop.emplace();
             return;
         }
 
-        if (advanceDrop(unit, motion, elapsed))
+        if (advanceDrop(unit, push.flight, *push.drop, elapsed))
         {
             return;
         }

@@ -1,6 +1,8 @@
 #pragma once
 
 struct Battle;
+struct Drop;
+struct Flight;
 struct Projectile;
 struct Unit;
 
@@ -16,4 +18,4 @@ void stepProjectile(const Battle & battle, const EventSink & events, Projectile 
 
 } // namespace weapon
 
-bool advanceDrop(const Unit & unit, Projectile & projectile, int elapsed);
+bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed);

@@ -130,7 +130,7 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
     auto & battlefield = game.battlefield;
     auto & battle = *battlefield.battle;
 
-    if (!shot.dropping)
+    if (!shot.drop)
     {
         const bool waiting = shot.flight.frame == 0;
         weapon::stepProjectile(battle, game.events, shot, elapsed);
@@ -148,7 +148,7 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 
     updateLiftBeam(battlefield, battle, first, shot, elapsed);
 
-    if (shot.lift && (shot.dropping || (shot.flight.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
+    if (shot.lift && (shot.drop || (shot.flight.remaining <= 0)) && !weapon::dropVictim(game, shot, elapsed))
     {
         return false;
     }

@@ -7,6 +7,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 struct Weapon;
 
@@ -59,6 +60,14 @@ struct Flight
     int travelStep{shotStep};
 };
 
+// A unit falls along a Flight. Each model takes the steps at its own pace.
+struct Drop
+{
+    std::array<int, game_limits::squadMembers> steps{};
+    std::array<int, game_limits::squadMembers> delay{1, 1, 1, 1, 1};
+    std::array<int, game_limits::squadMembers> frame{};
+};
+
 struct Projectile
 {
     const Weapon * weapon{};
@@ -75,7 +84,6 @@ struct Projectile
     bool missedBeam{};
     bool firstBeam{};
     bool lift{};
-    bool dropping{};
     bool redirected{};
     bool overload{}; // Not a shot: the time until a Weirdboy Tower explodes.
     bool clipped{};
@@ -84,9 +92,7 @@ struct Projectile
     std::bitset<game_limits::maxUnits> burned; // Large units that a flame has already hit.
     int beamDelay{};
     int beamFrame{};
-    std::array<int, game_limits::squadMembers> dropSteps{};
-    std::array<int, game_limits::squadMembers> dropDelay{};
-    std::array<int, game_limits::squadMembers> dropFrame{};
+    std::optional<Drop> drop; // Set once a lifted unit falls.
 
     void land(combat::ImpactResult impact)
     {
@@ -192,5 +198,7 @@ struct Push
     int impactRoll{};
     int heading{};
     int pause{};
-    Projectile motion{};
+    Position from{};
+    Flight flight{};
+    std::optional<Drop> drop; // Set once the unit moves.
 };

@@ -869,7 +869,7 @@ void drawShots(Game * game)
         const Projectile * projectile =
             i < battle->shotCount ? &battle->shots.at(i) : &battle->trails.at(i - battle->shotCount);
 
-        if ((projectile->flight.frame == 0) || (projectile->flight.sheet < 0) || projectile->dropping)
+        if ((projectile->flight.frame == 0) || (projectile->flight.sheet < 0) || projectile->drop)
         {
             continue;
         }
@@ -1276,28 +1276,39 @@ void drawOverviewColumn(Game * game, const Session * session, int x)
     }
 }
 
-void locateLift(Battle * battle, int i, Position & position, const Projectile *& lift)
+// A lifted or pushed unit. It falls once it has a drop.
+struct Fall
 {
-    if ((battle != nullptr) && (battle->pushes.at(i).weapon != nullptr))
+    const Flight * flight{};
+    const Drop * drop{};
+    const Projectile * lift{};
+};
+
+Fall locateFall(const Battle * battle, int i, Position & position)
+{
+    if (battle == nullptr)
     {
-        lift = &battle->pushes.at(i).motion;
+        return {};
     }
 
-    for (int j = 0; (battle != nullptr) && (j < battle->shotCount); j++)
+    /* The tile reservation moves at launch. The visible sprite stays at the old marker until
+       the last beam arrives. */
+    for (const Projectile & shot : std::span{battle->shots}.first(static_cast<size_t>(battle->shotCount)))
     {
-        if (battle->shots.at(j).lift && (battle->shots.at(j).target == i))
+        if (shot.lift && (shot.target == i))
         {
-            lift = &battle->shots.at(j);
-            break;
+            position = shot.cell;
+            return {.flight = &shot.flight, .drop = shot.drop ? &*shot.drop : nullptr, .lift = &shot};
         }
     }
 
-    /* The tile reservation moves at launch. The visible sprite
-       stays at the old marker until the last beam arrives. */
-    if (lift != nullptr)
+    if (const Push & push = battle->pushes.at(i); push.weapon != nullptr)
     {
-        position = lift->cell;
+        position = push.from;
+        return {.flight = &push.flight, .drop = push.drop ? &*push.drop : nullptr};
     }
+
+    return {};
 }
 
 void offsetMovingUnit(const Session * session, const Unit * unit, int & x, int & y)
@@ -1531,13 +1542,13 @@ void drawAreaEffects(Game * game, Session * session, const Battle * battle)
 
 struct MobileView
 {
-    const Unit * unit;
-    const Projectile * lift;
-    Position position;
-    int i;
-    int dir;
-    int n;
-    bool marked;
+    const Unit * unit{};
+    Fall fall;
+    Position position{};
+    int i{};
+    int dir{};
+    int n{};
+    bool marked{};
 };
 
 struct MemberView
@@ -1655,7 +1666,7 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
     const auto * const unit = mobile.unit;
     const auto i = mobile.i;
     const auto n = mobile.n;
-    const auto * const lift = mobile.lift;
+    const auto & [flight, drop, lift] = mobile.fall;
     const auto dir = mobile.dir;
     const auto position = mobile.position;
     const auto marked = mobile.marked;
@@ -1683,11 +1694,11 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
 
     int height = 0;
 
-    if ((lift != nullptr) && lift->dropping)
+    if (drop != nullptr)
     {
-        const int frame = lift->dropFrame.at(k);
-        pose = n > 1 ? &art->walk.at(lift->flight.angle).at(frame) : &art->drive.front().at(lift->flight.angle).at(frame);
-        const FlightPoint at = projectilePosition(lift->flight, lift->dropSteps.at(k));
+        const int frame = drop->frame.at(k);
+        pose = n > 1 ? &art->walk.at(flight->angle).at(frame) : &art->drive.front().at(flight->angle).at(frame);
+        const FlightPoint at = projectilePosition(*flight, drop->steps.at(k));
         px = at.point.x + ox - (board::tilePixels * session->left);
         py = at.point.y + oy - (board::tilePixels * session->top);
         height = at.height;
@@ -1703,7 +1714,7 @@ void paintMember(Game * game, const MobileView & mobile, MemberView view)
         paint(game, beam, px, py, -1, 0, 0);
     }
 
-    if ((lift != nullptr) && lift->dropping)
+    if (drop != nullptr)
     {
         Pose moving = *pose;
         moving.layers.front().dx = moving.layers.front().dy = 0;
@@ -1789,7 +1800,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
 void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 {
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    const Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
     const Unit * unit = &session->units.at(i);
 
@@ -1823,9 +1834,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     const bool hidden = ((unit->flags & unit_flag::inactive) != 0U) ||
                         ((unit->side != session->viewer) && ((unit->flags & binary::bit(session->viewer)) == 0U));
     Position position = unit->position;
-    const Projectile * lift = nullptr;
-
-    locateLift(battle, i, position, lift);
+    const Fall fall = locateFall(battle, i, position);
 
     const Cell * cell = mapCell(session->map, position.x, position.y);
 
@@ -1871,7 +1880,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     drawMembers(game,
                 MobileView{
                     .unit = unit,
-                    .lift = lift,
+                    .fall = fall,
                     .position = position,
                     .i = i,
                     .dir = dir,

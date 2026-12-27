@@ -82,13 +82,13 @@ Position scatterLanding(const Battlefield & battlefield, Dice dice, const Unit &
     return canLand(battlefield, victim, dest.x, dest.y, direction) ? dest : victim.position;
 }
 
-struct Drop
+struct Landing
 {
     Position cell{};
     int collision{-1};
 };
 
-Drop chooseDrop(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & victim)
+Landing chooseLanding(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & victim)
 {
     const Unit * other = landingVictim(battlefield, dice, attacker, victim);
 
@@ -122,7 +122,6 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
     flight.endHeight = 2 * flight.height;
     flight.travelStep = Flight::dropStep;
     flight.steps = std::max(abs(flight.dx), abs(flight.dy)) / flight.travelStep;
-    shot.dropping = true;
 
     if (!squad)
     {
@@ -130,7 +129,6 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
     }
 
     flight.angle = squad ? board::heading(unitFrame(unit)) : shot.landingFacing;
-    shot.dropDelay.fill(1);
 }
 
 } // namespace
@@ -150,7 +148,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
 
     const Position start = attacker.position;
     const Position targetTile = victim.position;
-    Drop drop;
+    Landing landing;
     int beams = 1;
     int facing = board::heading(unitFrame(victim));
     const bool hit = Dice{game.rng}.roll("special_attack:7") % board::dieSides <=
@@ -158,8 +156,8 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
 
     if (hit)
     {
-        drop = chooseDrop(battlefield, Dice{game.rng}, attacker, victim);
-        victim.position = victim.route.goal = drop.cell;
+        landing = chooseLanding(battlefield, Dice{game.rng}, attacker, victim);
+        victim.position = victim.route.goal = landing.cell;
         victim.stripped = false;
         facing = board::heading(facing + (((Dice{game.rng}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
         beams = std::clamp(staggeredDistance(start, targetTile) / 2, 2, combat::burstLimit);
@@ -186,7 +184,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
                     .delay = firstDelayMs + (beamSpacingMs * i),
                     .height = attacker.unitType->offsets.front().at(2),
                 },
-            .collision = drop.collision,
+            .collision = landing.collision,
             .landingFacing = facing,
             .missedBeam = !hit,
             .firstBeam = hit && (i == 0),
@@ -208,12 +206,13 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     const bool squad = unit.isSquad();
 
-    if (!projectile.dropping)
+    if (!projectile.drop)
     {
         startDrop(battlefield, projectile, unit, squad);
+        projectile.drop.emplace();
     }
 
-    if (advanceDrop(unit, projectile, elapsed))
+    if (advanceDrop(unit, projectile.flight, *projectile.drop, elapsed))
     {
         return true;
     }
