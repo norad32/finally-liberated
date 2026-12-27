@@ -96,6 +96,7 @@ add_game_tests(game_tests fl_game
     battle/phase_test.cpp
     battle/projectiles_test.cpp
     battle/replay_test.cpp
+    battle/selection_test.cpp
     battle/route_search_test.cpp
     battle/motion_test.cpp
     battle/structures_test.cpp

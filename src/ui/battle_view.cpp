@@ -328,11 +328,6 @@ void clearSelectionMarker(Game * game)
     clearMarker(game);
 }
 
-void cycleSelection(Game * game, int previous)
-{
-    cycleUnit(game, previous);
-}
-
 void announcePlayer(Game * game)
 {
     Session * session = &game->session;
@@ -439,7 +434,7 @@ bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes
 
 } // namespace
 
-bool announceResult(Game * game, const Army * winner)
+void announceResult(Game * game, const Army * winner)
 {
     std::array<char, battle_layout::captionBytes> text{};
     std::array<char, battle_layout::winnerBytes> name{};
@@ -449,7 +444,7 @@ bool announceResult(Game * game, const Army * winner)
                  text.data(),
                  sizeof text))
     {
-        return false;
+        return;
     }
 
     if (winner != nullptr)
@@ -462,11 +457,11 @@ bool announceResult(Game * game, const Army * winner)
                      name.data(),
                      sizeof name))
         {
-            return false;
+            return;
         }
     }
 
-    return showVictory(game, text, name.data());
+    static_cast<void>(showVictory(game, text, name.data()));
 }
 
 void review(Game * game)

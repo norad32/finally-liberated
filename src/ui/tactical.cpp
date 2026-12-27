@@ -878,6 +878,8 @@ bool prepareBattle(Game * game)
 namespace
 {
 
+} // namespace
+
 void flashTarget(Session * session, const Unit * unit)
 {
     BattleView & view = *session->battleView;
@@ -895,21 +897,6 @@ void flashTarget(Session * session, const Unit * unit)
     view.target_y = groundY(&session->map, target) + oy;
     view.target_frame = view.target_delay = 0;
     view.target_cycles = 3;
-}
-
-} // namespace
-
-// Mark the target only if the unit had none and finds one by itself.
-void battle_view::aimSelected(Session & session)
-{
-    Unit & unit = session.units.at(session.selected);
-    const bool aimed = unit.target >= 0;
-    chooseTarget(&session, &unit, false);
-
-    if (!aimed && (unit.target >= 0))
-    {
-        flashTarget(&session, &unit);
-    }
 }
 
 bool startBattle(Game * game)
@@ -996,7 +983,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     if (select && !b->no_selection && (session->turn == session->owner))
     {
-        battle_view::aimSelected(*session);
+        aimSelected(*game);
         selectionSound(game, &session->units.at(session->selected), true);
     }
 
@@ -1974,34 +1961,11 @@ bool orderOrExplain(Game * game, const Command & command)
     return result.has_value();
 }
 
-// Returns false if there is no unit to show.
-bool showReturnFromStrike(Game * game)
-{
-    auto & session = game->session;
-    auto & battle = *session.battle;
-    BattleView & view = *session.battleView;
-
-    view.repaint = true;
-    session.battleView->picked = false;
-    const auto & unit = session.units.at(session.selected);
-
-    if (unit.detached)
-    {
-        return false;
-    }
-
-    view.await_hover = true;
-    battle.marker_time = -1;
-    view.marker_dx = view.marker_dy = view.marker_dz = 0;
-    selectionSound(game, &unit, true);
-    followUnit(game, &unit, true);
-    refreshSelection(&session);
-    return true;
-}
-
+// Returns false if there is no unit to select again.
 bool returnFromStrike(Game * game)
 {
-    return submit(*game, battle_command::RecallAircraft{}) && showReturnFromStrike(game);
+    const Session & session = game->session;
+    return submit(*game, battle_command::RecallAircraft{}) && !session.units.at(session.selected).detached;
 }
 
 void callAirStrike(Game * game)
@@ -2022,41 +1986,6 @@ void callAirStrike(Game * game)
 }
 
 } // namespace
-
-void cycleUnit(Game * game, int previous)
-{
-    if (air_support::endStrike(game->session) && showReturnFromStrike(game))
-    {
-        return;
-    }
-
-    Session * session = &game->session;
-    Battle * battle = session->battle.get();
-    BattleView & view = *session->battleView;
-    const int i = eligibleUnit(session, previous, game->shared_turn != 0);
-
-    if ((i < 0) || (i == previous))
-    {
-        return;
-    }
-
-    const Unit * candidate = &session->units.at(i);
-
-    if (previous >= 0)
-    {
-        clearMarker(game);
-    }
-
-    session->selected = i;
-    battle->no_selection = false;
-    view.await_hover = true;
-    battle->marker_time = -1;
-    view.marker_dx = view.marker_dy = view.marker_dz = 0;
-    battle->bank = weapon_bank::selection(candidate->uses);
-    battle_view::aimSelected(*session);
-    selectionSound(game, candidate, true);
-    followUnit(game, candidate, true);
-}
 
 namespace
 {

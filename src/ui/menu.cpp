@@ -2,6 +2,7 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
@@ -290,6 +291,7 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     battle_effects::listen(*game);
     battle_camera::listen(*game);
     battle_markers::listen(*game);
+    battle_announcements::listen(*game);
 
     if (!readOptions(ini, &game->options))
     {

@@ -2,6 +2,7 @@
 
 #include "fl/battle/grid.hpp"
 #include <functional>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -251,6 +252,84 @@ struct DigInStarted
 };
 
 // The site names the rule that let the unit act or lost it.
+// The unit had no target and found one by itself.
+struct TargetFound
+{
+    int unitIndex{};
+    bool operator==(const TargetFound &) const = default;
+};
+
+struct SelectionLeft
+{
+    bool operator==(const SelectionLeft &) const = default;
+};
+
+// The rules chose the next unit.
+struct UnitSelected
+{
+    int unitIndex{};
+    bool operator==(const UnitSelected &) const = default;
+};
+
+// The aircraft has left. This unit is selected again.
+struct StrikeEnded
+{
+    int unitIndex{};
+    bool operator==(const StrikeEnded &) const = default;
+};
+
+// Units that are still walking finish their step.
+struct MoveInterrupted
+{
+    bool walking{};
+    bool operator==(const MoveInterrupted &) const = default;
+};
+
+// The view waits at a tile until a shot lands there.
+struct ImpactAwaited
+{
+    Position tile{};
+    bool operator==(const ImpactAwaited & other) const { return (tile.x == other.tile.x) && (tile.y == other.tile.y); }
+};
+
+struct TurnEnding
+{
+    bool operator==(const TurnEnding &) const = default;
+};
+
+struct AiDecides
+{
+    bool operator==(const AiDecides &) const = default;
+};
+
+// Blocked if the viewer can no longer give orders.
+struct RoundStarted
+{
+    bool blocked{};
+    bool operator==(const RoundStarted &) const = default;
+};
+
+struct TurnAnnounced
+{
+    bool operator==(const TurnAnnounced &) const = default;
+};
+
+struct AutosaveDue
+{
+    bool operator==(const AutosaveDue &) const = default;
+};
+
+struct BattleDecided
+{
+    std::optional<int> winner; // Empty after a draw.
+    bool operator==(const BattleDecided &) const = default;
+};
+
+struct ReviewEnded
+{
+    bool operator==(const ReviewEnded &) const = default;
+};
+
 struct ActionTraced
 {
     std::string_view site;
@@ -307,6 +386,19 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ObjectiveTaken,
                            battle_event::ScoresSettled,
                            battle_event::DigInStarted,
+                           battle_event::TargetFound,
+                           battle_event::SelectionLeft,
+                           battle_event::UnitSelected,
+                           battle_event::StrikeEnded,
+                           battle_event::MoveInterrupted,
+                           battle_event::ImpactAwaited,
+                           battle_event::TurnEnding,
+                           battle_event::AiDecides,
+                           battle_event::RoundStarted,
+                           battle_event::TurnAnnounced,
+                           battle_event::AutosaveDue,
+                           battle_event::BattleDecided,
+                           battle_event::ReviewEnded,
                            battle_event::ActionTraced,
                            battle_event::RouteTraced>;
 

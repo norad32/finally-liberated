@@ -39,6 +39,7 @@ if(FL_BUILD_GAME)
         projectiles.cpp
         route_progress.cpp
         route_search.cpp
+        selection.cpp
         session.cpp
         step.cpp
         structures.cpp

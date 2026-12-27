@@ -1,6 +1,5 @@
 #include "fl/battle/ai.hpp"
 #include "battle/placement.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
@@ -490,8 +489,9 @@ void recall(Session * session)
     session->battle->sortie = nullptr;
 }
 
-bool endStrike(Session & session)
+bool endStrike(Game & game)
 {
+    Session & session = game.session;
     Battle & battle = *session.battle;
 
     if (battle.priorSelection < 0)
@@ -507,9 +507,10 @@ bool endStrike(Session & session)
     if (!unit.detached)
     {
         battle.bank = weapon_bank::selection(unit.uses);
-        battle_view::aimSelected(session);
+        aimSelected(game);
     }
 
+    game.events(battle_event::StrikeEnded{.unitIndex = session.selected});
     return true;
 }
 
@@ -898,7 +899,7 @@ void aiOrder(Game * game)
 
     /* Finishing an order restores the default pointer. An early unopposed return leaves the
        outgoing map pointer intact. */
-    session->pointer = 0;
+    game->events(battle_event::AiDecides{});
 
     if ((battle->sortie != nullptr) && battle->sortie->detached)
     {

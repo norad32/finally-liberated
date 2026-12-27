@@ -1,5 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
@@ -292,6 +293,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTim
 {
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
+    battle_announcements::listen(*game);
     endPlayerTurn(game.get());
     REQUIRE(saveSlot(game.get(), 0, "Handover"));
     REQUIRE(loadSlot(game.get(), 0));

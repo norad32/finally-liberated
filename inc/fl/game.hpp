@@ -355,6 +355,7 @@ bool placeSelected(Session * session, int x, int y, int direction);
 bool canPlace(const Session * session, int x, int y);
 [[nodiscard]] bool withinZoneLimits(const Session & session, int side);
 void clearMarker(Game * game);
+void flashTarget(Session * session, const Unit * unit);
 void startWalk(Session * session, Unit * unit, CosmeticRandom random, bool second, int bank);
 bool walkTick(Unit * unit, UnitView & unitView, int elapsed);
 std::expected<void, Rejection> embark(Session * s, Unit * unit, Unit * transport);
@@ -381,6 +382,7 @@ void battleInput(Game * game, Input input);
 void requestEndTurn(Game * game);
 void endPlayerTurn(Game * game);
 void cycleUnit(Game * g, int previous);
+void aimSelected(Game & game);
 void advancePlayer(Game * g);
 void finishRound(Game * g);
 Position ringCell(Position center, int parity, int i);
@@ -496,7 +498,7 @@ namespace air_support
 Unit * launchAircraft(Game * game);
 void recall(Session * session);
 // Also selects the unit from before the strike. Returns false if there was no strike.
-bool endStrike(Session & session);
+bool endStrike(Game & game);
 
 } // namespace air_support
 

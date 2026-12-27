@@ -37,12 +37,10 @@ void follow(Game * game, const Unit * unit, Framing framing);
 void center(Session * session, Position position);
 void focus(Game * game, Position position);
 void clearSelectionMarker(Game * game);
-void cycleSelection(Game * game, int previous);
-void aimSelected(Session & session);
 void announcePlayer(Game * game);
 
 // A null winner means a draw.
-[[nodiscard]] bool announceResult(Game * game, const Army * winner);
+void announceResult(Game * game, const Army * winner);
 void review(Game * game);
 
 } // namespace battle_view

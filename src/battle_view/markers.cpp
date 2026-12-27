@@ -1,6 +1,7 @@
 #include "fl/battle_view/markers.hpp"
 #include "battle/geometry.hpp"
 #include "battle/view.hpp"
+#include "fl/audio/battle_sound.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
@@ -162,6 +163,86 @@ void mark(const Game & game, const battle_event::ObjectiveTaken & event)
 void mark(const Game & game, const battle_event::ScoresSettled & /*event*/)
 {
     std::ranges::transform(game.session.armies, game.session.battleView->displayed_score.begin(), &Army::points);
+}
+
+void mark(Game & game, const battle_event::TargetFound & event)
+{
+    flashTarget(&game.session, &game.session.units.at(event.unitIndex));
+}
+
+void mark(Game & game, const battle_event::SelectionLeft & /*event*/)
+{
+    battle_view::clearSelectionMarker(&game);
+}
+
+void showSelection(Game & game, int unitIndex)
+{
+    BattleView & view = *game.session.battleView;
+    const Unit & unit = game.session.units.at(unitIndex);
+    view.await_hover = true;
+    view.marker_dx = view.marker_dy = view.marker_dz = 0;
+    battle_sound::selectForBattle(game, unit);
+    battle_view::follow(&game, &unit, battle_view::Framing::IncludeTarget);
+}
+
+void mark(Game & game, const battle_event::UnitSelected & event)
+{
+    showSelection(game, event.unitIndex);
+}
+
+void mark(Game & game, const battle_event::StrikeEnded & event)
+{
+    BattleView & view = *game.session.battleView;
+    view.repaint = true;
+    view.picked = false;
+
+    if (!game.session.units.at(event.unitIndex).detached)
+    {
+        game.session.battle->marker_time = marker_state::markerDue;
+        showSelection(game, event.unitIndex);
+        refreshSelection(&game.session);
+    }
+}
+
+void mark(const Game & game, const battle_event::MoveInterrupted & event)
+{
+    BattleView & view = *game.session.battleView;
+    view.refresh_hint = true;
+    view.await_hover |= event.walking;
+}
+
+// The panel keeps showing the unit during the other turns.
+void mark(Game & game, const battle_event::TurnEnding & /*event*/)
+{
+    Battle & battle = *game.session.battle;
+    const Unit & unit = game.session.units.at(game.session.selected);
+    const bool turning = unit.route.turning && (unit.route.count != 0) && !unit.route.active && unit.undo.valid;
+    battle.local_direction = turning ? game.session.battleView->panel_direction : board::heading(unit.position.facing);
+    battle.local_undo = unit.undo.valid;
+
+    if (battle.marker_time >= 0)
+    {
+        battle_view::clearSelectionMarker(&game);
+    }
+}
+
+void mark(Game & game, const battle_event::AiDecides & /*event*/)
+{
+    game.session.pointer = 0;
+}
+
+void mark(Game & game, const battle_event::RoundStarted & event)
+{
+    constexpr int blockedPointer = 8;
+    BattleView & view = *game.session.battleView;
+
+    if (event.blocked)
+    {
+        game.session.pointer = blockedPointer;
+    }
+
+    view.hide_hint = true;
+    view.key_hover = 0;
 }
 
 } // namespace

@@ -1,17 +1,15 @@
 #include "battle/turn.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
-#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <print>
+#include <optional>
 #include <span>
 
 namespace turn_rules
@@ -27,7 +25,6 @@ constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
 constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::cargo;
 constexpr int effectOffsetMs = 751;
-constexpr int blockedPointer = 8;
 
 } // namespace turn_rules
 
@@ -437,19 +434,10 @@ int combat_effects::armFields(Battle & battle, int turn, bool shared)
 namespace
 {
 
-void autosave(Game * game)
-{
-    if ((game->options.autosave != 0) && (game->saves != nullptr) && !saveSlot(game, 0, "AUTOSAVE"))
-    {
-        std::println(stderr, "Could not write autosave");
-    }
-}
-
 void handOverRound(Game * game, bool withdrawing)
 {
     Session * session = &game->session;
     Battle * b = session->battle.get();
-    BattleView & view = *session->battleView;
 
     if (withdrawing)
     {
@@ -475,14 +463,9 @@ void handOverRound(Game * game, bool withdrawing)
        Handing the empty field to the AI retains the button arrow. */
     if ((session->turn == session->owner) && (session->review != 0) && !isHotseat(*session) && !b->skippedOpponents)
     {
-        if (b->no_selection || (session->units.at(session->selected).side == session->owner) ||
-            (session->restored && (session->armies.at(1).points == 0)))
-        {
-            session->pointer = turn_rules::blockedPointer;
-        }
-
-        view.hide_hint = true;
-        view.key_hover = 0;
+        const bool blocked = b->no_selection || (session->units.at(session->selected).side == session->owner) ||
+                             (session->restored && (session->armies.at(1).points == 0));
+        game->events(battle_event::RoundStarted{.blocked = blocked});
     }
 
     game->screen = Screen::Battle;
@@ -498,14 +481,14 @@ void handOverRound(Game * game, bool withdrawing)
 
     if (cycle)
     {
-        battle_view::cycleSelection(game, -1);
+        cycleUnit(game, -1);
     }
 
-    autosave(game);
+    game->events(battle_event::AutosaveDue{});
 
     if (cycle)
     {
-        battle_view::cycleSelection(game, session->selected);
+        cycleUnit(game, session->selected);
     }
 }
 
@@ -557,7 +540,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
 
         if (session->turn == session->owner)
         {
-            battle_view::cycleSelection(game, -1);
+            cycleUnit(game, -1);
         }
     }
     else
@@ -567,7 +550,7 @@ bool passActivation(Game * game, Session * session, Battle * battle)
 
     game->screen = Screen::Battle;
 
-    autosave(game);
+    game->events(battle_event::AutosaveDue{});
 
     return true;
 }
@@ -619,7 +602,9 @@ bool scoreTurn(Game * game)
        autosave published. */
     session->review = 1;
     const auto * const winner = std::ranges::find_if(session->armies, [](const Army & army) { return army.points != 0; });
-    return !battle_view::announceResult(game, winner == session->armies.end() ? nullptr : winner);
+    const auto side = static_cast<int>(winner - session->armies.begin());
+    game->events(battle_event::BattleDecided{.winner = winner == session->armies.end() ? std::nullopt : std::optional{side}});
+    return game->screen != Screen::Vanquished;
 }
 
 void closeReview(Game * game)
@@ -627,9 +612,9 @@ void closeReview(Game * game)
     game->session.review = 2;
     game->session.battle->phase.handOver();
 
-    autosave(game);
+    game->events(battle_event::AutosaveDue{});
 
-    battle_view::review(game);
+    game->events(battle_event::ReviewEnded{});
 }
 
 void changePlayer(Game * game, Session * session, Battle * b)
@@ -690,20 +675,7 @@ void advancePlayer(Game * game)
 
     if ((session->turn == session->owner) && !b->no_selection)
     {
-        b->local_direction = board::heading(session->units.at(session->selected).position.facing);
-        const Unit * unit = &session->units.at(session->selected);
-
-        if (unit->route.turning && (unit->route.count != 0) && !unit->route.active && unit->undo.valid)
-        {
-            b->local_direction = session->battleView->panel_direction;
-        }
-
-        b->local_undo = session->units.at(session->selected).undo.valid;
-    }
-
-    if ((session->turn == session->owner) && !b->no_selection && (b->marker_time >= 0))
-    {
-        battle_view::clearSelectionMarker(game);
+        game->events(battle_event::TurnEnding{});
     }
 
     b->marker_time = marker_state::markerAbsent;
@@ -722,7 +694,7 @@ void endPlayerTurn(Game * game)
     if ((game->shared_turn != 0) && (game->screen == Screen::Battle) && (session.turn == session.owner) &&
         !session.battle->no_selection && (session.battle->phase.idle() || session.battle->phase.is(Phase::Handover)))
     {
-        battle_view::cycleSelection(game, session.selected);
+        cycleUnit(game, session.selected);
     }
 }
 
@@ -736,5 +708,5 @@ void playerDialog(Game * game)
         return;
     }
 
-    battle_view::announcePlayer(game);
+    game->events(battle_event::TurnAnnounced{});
 }

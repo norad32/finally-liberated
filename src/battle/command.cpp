@@ -1,6 +1,5 @@
 #include "fl/battle/command.hpp"
 #include "battle/turn.hpp"
-#include "battle/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/grid.hpp"
@@ -186,14 +185,14 @@ Result carryOut(Game & game, const battle_command::Select & order)
 
     session.selected = order.unitIndex;
     session.battle->bank = weapon_bank::selection(unit.uses);
-    battle_view::aimSelected(session);
+    aimSelected(game);
     return {};
 }
 
 Result carryOut(Game & game, const battle_command::SelectNext & /*order*/)
 {
     keepMoves(game.session);
-    battle_view::cycleSelection(&game, game.session.selected);
+    cycleUnit(&game, game.session.selected);
     return {};
 }
 
@@ -246,7 +245,7 @@ Result carryOut(Game & game, const battle_command::CallAircraft & /*order*/)
 
 Result carryOut(Game & game, const battle_command::RecallAircraft & /*order*/)
 {
-    return require(air_support::endStrike(game.session), Rejection::NoAircraft);
+    return require(air_support::endStrike(game), Rejection::NoAircraft);
 }
 
 Result carryOut(Game & game, const battle_command::EndTurn & /*order*/)
@@ -313,7 +312,7 @@ Result carryOut(Game & game, const battle_command::StartTurn & /*order*/)
     if (first >= 0)
     {
         battle.bank = weapon_bank::selection(select(session, first).uses);
-        battle_view::aimSelected(session);
+        aimSelected(game);
     }
 
     return {};

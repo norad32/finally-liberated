@@ -154,6 +154,7 @@ namespace marker_state
 {
 
 inline constexpr int markerAbsent = -2;
+inline constexpr int markerDue = -1; // Appears with the next step.
 inline constexpr int markerDurationMs = 450;
 
 } // namespace marker_state

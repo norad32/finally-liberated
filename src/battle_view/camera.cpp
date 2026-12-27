@@ -25,6 +25,11 @@ void watch(Game & game, const battle_event::CellActed & event)
     battle_view::center(&game.session, event.cell);
 }
 
+void watch(Game & game, const battle_event::ImpactAwaited & event)
+{
+    battle_view::focus(&game, event.tile);
+}
+
 void watch(const Game & game, const battle_event::TerrainChanged & /*event*/)
 {
     game.session.battleView->terrain_dirty = true;

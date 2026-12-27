@@ -110,7 +110,6 @@ PhaseResult dispatchPhase(Game * game)
 void releaseContact(Game * game)
 {
     Battle * battle = game->session.battle.get();
-    BattleView & view = *game->session.battleView;
     releaseMisses(battle);
     const bool complete = battle->phase.is(Phase::UnitDone);
 
@@ -120,7 +119,8 @@ void releaseContact(Game * game)
            marker. */
         battle->marker_time = marker_state::markerAbsent;
         battle->route_preview = true;
-        view.refresh_hint = true;
+
+        bool walking = false;
 
         /* Existing drive callbacks continue chaining
            until the next turn needs a phase poll. */
@@ -131,9 +131,11 @@ void releaseContact(Game * game)
             if (r->active && !r->turning)
             {
                 r->independent = battle->finishing_step = true;
-                view.await_hover = true;
+                walking = true;
             }
         }
+
+        game->events(battle_event::MoveInterrupted{.walking = walking});
     }
 
     battle->phase.rest();
@@ -152,7 +154,7 @@ void releaseContact(Game * game)
         {
             /* Sequential play restarts at the first eligible local unit. */
             battle->no_selection = true;
-            battle_view::cycleSelection(game, -1);
+            cycleUnit(game, -1);
 
             if (battle->no_selection)
             {
@@ -160,7 +162,7 @@ void releaseContact(Game * game)
             }
             else
             {
-                view.refresh_hint = true;
+                game->events(battle_event::OrdersChanged{});
             }
         }
     }
@@ -185,13 +187,12 @@ void expireDelay(Game * game)
     if (battle->phase.is(Phase::FollowingShot) && (battle->volley_start < battle->shot_count) &&
         (battle->shots.at(battle->volley_start).target >= 0))
     {
-        battle_view::follow(
-            game, &game->session.units.at(battle->shots.at(battle->volley_start).target), battle_view::Framing::UnitOnly);
+        game->events(battle_event::UnitActed{.unitIndex = battle->shots.at(battle->volley_start).target});
     }
 
     if (battle->phase.is(Phase::FollowingShotToTile))
     {
-        battle_view::focus(game, battle->area_focus);
+        game->events(battle_event::ImpactAwaited{.tile = battle->area_focus});
         constexpr int focusDelayMs = 10000;
         battle->phase.pause(focusDelayMs);
     }
