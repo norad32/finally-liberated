@@ -4,13 +4,10 @@
 #include "battle/combat/damage.hpp"
 #include "battle/movement/step.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
-#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/movement.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -25,11 +22,6 @@ namespace
 
 constexpr int defeatScore = 10;
 constexpr int contactDelayMs = 330;
-
-} // namespace
-
-namespace
-{
 
 /* Hidden AI movement snaps both units into place. This scatters a squad again even
    if it already faces its target. */

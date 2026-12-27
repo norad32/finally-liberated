@@ -8,7 +8,6 @@
 #include "fl/battle/fields.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/phase.hpp"
-#include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/data.hpp"
 #include <array>

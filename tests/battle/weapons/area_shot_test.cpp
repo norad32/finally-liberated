@@ -1,6 +1,4 @@
-#include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "support/impact.hpp"

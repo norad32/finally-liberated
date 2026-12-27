@@ -1,6 +1,5 @@
 #include "battle/ai/threat.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"

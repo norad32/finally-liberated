@@ -1,7 +1,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"
-#include "fl/battle/state_hash.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"

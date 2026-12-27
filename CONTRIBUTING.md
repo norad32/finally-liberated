@@ -111,7 +111,7 @@ A good pull request looks like this:
 > **Why:** Undo can put two units on the same tile. See #12.
 >
 > **Changes:** Selecting another unit now ends the chance to undo. Start with
-> `undoOrder` in `src/battle/orders.cpp`.
+> `undoOrder` in `src/battle/movement/orders.cpp`.
 >
 > **Original game:** Undo has no effect there once another unit has been
 > selected. I tried it in the tutorial.

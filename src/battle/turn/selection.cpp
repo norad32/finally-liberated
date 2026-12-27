@@ -1,17 +1,13 @@
 #include "battle/turn/selection.hpp"
 #include "battle/ai/ai.hpp"
 #include "battle/combat/targeting.hpp"
-#include "battle/turn/turn.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/ai.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 
 void aimSelected(BattleGame & game)

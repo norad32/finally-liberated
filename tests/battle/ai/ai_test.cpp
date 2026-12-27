@@ -1,6 +1,5 @@
 #include "battle/ai/ai.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/ai.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"

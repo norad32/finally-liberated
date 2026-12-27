@@ -130,9 +130,11 @@ TEST_CASE_METHOD(ThreeArmies, "AdvancePlayer_Should_FinishDetachmentsOfOutgoingA
 
 TEST_CASE_METHOD(ThreeArmies, "CheckPlayer_Should_RemovePoints_If_ArmyHasNoUnits", "[battle][turn]")
 {
-    CHECK(checkPlayer(session, 1) == 100);
+    checkPlayer(session, 1);
+    CHECK(session->armies.at(1).points == 100);
     target->flags |= unit_flag::destroyed;
-    CHECK(checkPlayer(session, 1) == 0);
+    checkPlayer(session, 1);
+    CHECK(session->armies.at(1).points == 0);
     CHECK(points(1) == 0);
 }
 

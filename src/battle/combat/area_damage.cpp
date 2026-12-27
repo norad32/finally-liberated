@@ -5,14 +5,12 @@
 #include "battle/map/map.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/footprint.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/occupancy.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
@@ -28,11 +26,6 @@ constexpr int holeSuffixBytes = 5;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int areaScale = 10;
-
-} // namespace
-
-namespace
-{
 
 void crushOccupants(BattleGame & game, const Structure * structure)
 {
@@ -140,11 +133,6 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
         structure->resistance--;
     }
 }
-
-} // namespace
-
-namespace
-{
 
 void blastUnit(BattleGame & game, Unit * unit, const Projectile & shot)
 {

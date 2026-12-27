@@ -1,7 +1,6 @@
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/footprint.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit_view.hpp"

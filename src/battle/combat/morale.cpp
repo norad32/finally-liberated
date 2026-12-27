@@ -5,7 +5,6 @@
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -19,11 +18,6 @@ namespace
 constexpr int allyRadius = 10;
 constexpr int allyBonus = 50;
 constexpr int suppressionRange = 75;
-
-} // namespace
-
-namespace
-{
 
 bool hasSupport(const MatchState & session, const Unit & unit)
 {

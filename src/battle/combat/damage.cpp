@@ -4,9 +4,7 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/map/sight.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
-#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
@@ -33,11 +31,6 @@ constexpr int specialGun = 1026;
 constexpr int mountCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
 constexpr int channels = 8;
-
-} // namespace
-
-namespace
-{
 
 void varyOffset(Dice dice, int heading, int & x, int & y)
 {

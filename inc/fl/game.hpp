@@ -1,7 +1,6 @@
 #pragma once
 
 #include "fl/battle.hpp"
-#include "fl/battle/ai.hpp"     // IWYU pragma: export
 #include "fl/battle/attack.hpp" // IWYU pragma: export
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp" // IWYU pragma: export

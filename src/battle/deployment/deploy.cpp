@@ -11,7 +11,6 @@
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/occupancy.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -237,8 +236,8 @@ int score(const MatchState * session, const Unit * sample, int x, int y, int rad
 
 } // namespace
 
-/* The undamaged ground units in the tutorial have up to four banks. The third is a single-use
-   mount and never allows Snap Fire. */
+// Gives a unit its movement and shots for a round. The third bank is a single-use mount and
+// never allows Snap Fire.
 void refreshAllowance(Unit * unit, int round, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit->unitType;
@@ -596,7 +595,7 @@ bool deployForce(MatchState * session, int side, Random * rng, bool sharedTurn)
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         pending.at(i) =
-            (cards.at(i) != nullptr) && ((session->armies.at(side).detachmentFlags.at(i) & unit_flag::destroyed) == 0U);
+            (cards.at(i) != nullptr) && ((session->armies.at(side).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
         armyPoints += pending.at(i) ? cards.at(i)->price : 0;
     }
 
@@ -714,11 +713,6 @@ void stride(int dir, int * x, int * y)
     *x = step_x.at(dir) * (1 + binary::parity(dir));
     *y = step_y.front().at(dir) + ((binary::parity(dir) != 0) ? step_y.at(1).at(dir) : 0);
 }
-
-} // namespace
-
-namespace
-{
 
 bool largeVehicle(const Unit & unit)
 {

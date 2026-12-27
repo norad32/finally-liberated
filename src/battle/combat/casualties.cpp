@@ -3,9 +3,7 @@
 #include "battle/map/structures.hpp"
 #include "battle/turn/turn.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
-#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
@@ -13,9 +11,7 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
@@ -31,11 +27,6 @@ namespace
 
 constexpr int casualtyDelayMs = 500;
 constexpr int shadowDepth = -6;
-
-} // namespace
-
-namespace
-{
 
 void beginCasualty(BattleGame & game, const Unit * target)
 {

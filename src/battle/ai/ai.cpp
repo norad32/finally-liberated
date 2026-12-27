@@ -1,4 +1,3 @@
-#include "fl/battle/ai.hpp"
 #include "battle/ai/ai.hpp"
 #include "battle/ai/threat.hpp"
 #include "battle/combat/combat_rules.hpp"
@@ -11,15 +10,12 @@
 #include "battle/units/weapons.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/combat_rules.hpp"
 #include "fl/battle/command.hpp"
-#include "fl/battle/deployment.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/movement.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/turn.hpp"
@@ -750,11 +746,6 @@ void rankMove(BattleGame * game, Unit * unit)
         hold(*game, *unit);
     }
 }
-
-} // namespace
-
-namespace
-{
 
 void rateDetachment(BattleGame * game, MatchState * session, int detachment, Unit *& best, int & total)
 {

@@ -5,7 +5,6 @@
 #include "battle/movement/occupancy.hpp"
 #include "battle/movement/step.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"

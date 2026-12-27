@@ -5,25 +5,21 @@
 #include "battle/movement/orders.hpp"
 #include "battle/turn/selection.hpp"
 #include "battle/turn/turn.hpp"
+#include "battle/units/undo.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/ai.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/transport.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
-#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -52,18 +48,10 @@ Unit & select(MatchState & session, int unitIndex)
     return session.units.at(unitIndex);
 }
 
-void keepMoves(MatchState & session)
-{
-    for (Unit & unit : std::span{session.units}.first(static_cast<size_t>(session.count)))
-    {
-        unit.undo.valid = false;
-    }
-}
-
 void finishUnit(MatchState & session, Unit & unit)
 {
     unit.flags |= unit_flag::cargo;
-    keepMoves(session);
+    cancelUndo(session);
 }
 
 Result carryOut(BattleGame & game, const battle_command::Move & move)
@@ -201,7 +189,7 @@ Result carryOut(BattleGame & game, const battle_command::Select & order)
 
 Result carryOut(BattleGame & game, const battle_command::SelectNext & /*order*/)
 {
-    keepMoves(game.session);
+    cancelUndo(game.session);
     cycleUnit(&game, game.session.selected);
     return {};
 }

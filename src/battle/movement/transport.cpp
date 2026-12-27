@@ -8,7 +8,6 @@
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"

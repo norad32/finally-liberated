@@ -7,7 +7,6 @@
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"

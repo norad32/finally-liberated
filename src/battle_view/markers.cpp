@@ -4,7 +4,6 @@
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/geometry.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit_view.hpp"

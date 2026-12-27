@@ -4,12 +4,9 @@
 #include "battle/movement/occupancy.hpp"
 #include "battle/movement/travel_cost.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/ai.hpp"
-#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/match.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
 #include "fl/data.hpp"
 #include <cstddef>

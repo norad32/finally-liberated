@@ -1,11 +1,7 @@
 #include "battle/movement/travel_cost.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/deployment.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/movement.hpp"
-#include "fl/battle/occupancy.hpp"
-#include "fl/battle/transport.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/data.hpp"
 #include <array>
@@ -36,11 +32,6 @@ constexpr std::array<std::array<uint8_t, 8>, 10> costs = {
         {1, 1, 1, 1, 1, 1, 1, 1},
     },
 };
-
-} // namespace
-
-namespace
-{
 
 bool edge(unsigned mask, int d)
 {

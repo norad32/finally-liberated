@@ -3,6 +3,7 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "battle/movement/step.hpp"
+#include "battle/units/undo.hpp"
 #include "battle/weapons/launch.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
@@ -13,8 +14,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/movement.hpp"
-#include "fl/battle/occupancy.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -26,7 +25,6 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstddef>
-#include <span>
 #include <utility>
 
 namespace
@@ -277,14 +275,6 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
 bool hasRoom(const Battle & battle, int shots)
 {
     return std::cmp_less_equal(battle.shot_count + shots, battle.shots.size());
-}
-
-void cancelUndo(MatchState & session)
-{
-    for (Unit & unit : std::span{session.units}.first(session.count))
-    {
-        unit.undo.valid = false;
-    }
 }
 
 void spendDetachmentUses(const Unit * left, MatchState * session, const Weapon & weapon)

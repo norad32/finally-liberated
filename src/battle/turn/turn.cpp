@@ -15,7 +15,6 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
@@ -93,7 +92,7 @@ void scoreObjectives(MatchState * session, std::array<int, 2> & scores)
     }
 }
 
-int checkPlayer(MatchState * session, int side)
+void checkPlayer(MatchState * session, int side)
 {
     int & points = session->armies.at(side).points;
 
@@ -101,12 +100,11 @@ int checkPlayer(MatchState * session, int side)
     {
         if ((session->units.at(i).side == side) && ((session->units.at(i).flags & unit_flag::inactive) == 0U))
         {
-            return points;
+            return;
         }
     }
 
     points = 0;
-    return 0;
 }
 
 namespace

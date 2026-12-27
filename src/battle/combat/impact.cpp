@@ -1,20 +1,15 @@
 #include "battle/combat/impact.hpp"
-#include "battle/combat/area_damage.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/combat/force_field.hpp"
-#include "battle/combat/targeting.hpp"
 #include "battle/map/sight.hpp"
 #include "battle/movement/occupancy.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
-#include "fl/battle/combat_rules.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/match.hpp"
-#include "fl/battle/occupancy.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/data.hpp"
 #include "fl/runtime.hpp"
@@ -27,11 +22,6 @@ constexpr int redirectHeight = 10;
 constexpr int redirectDelayMs = 100;
 constexpr int redirectSpread = 11;
 constexpr int impactTries = 7;
-
-} // namespace
-
-namespace
-{
 
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a

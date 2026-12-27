@@ -3,7 +3,6 @@
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/launch.hpp"
 #include "fl/battle.hpp"
-#include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
