@@ -1,8 +1,10 @@
 #include "battle/movement/altitude.hpp"
 #include "battle/movement/orders.hpp"
+#include "battle/movement/step.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
@@ -59,6 +61,24 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_MovementIsSpent", "[bat
 {
     shooter->movement = 0;
     CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_DriveIsDestroyed", "[battle][orders]")
+{
+    shooter->disabledSlots = drive_flag::destroyed;
+    CHECK_FALSE(advance());
+    CHECK(shooter->movement == 8);
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay", "[battle][orders]")
+{
+    REQUIRE(advance());
+    routes::midpoint(*session, *shooter);
+    shooter->disabledSlots = drive_flag::destroyed;
+    CHECK_FALSE(routes::beginStep(*game, *shooter));
+    CHECK(shooter->route.count == 0);
+    CHECK(shooter->movement == 6);
 }
 
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsDugIn", "[battle][orders]")
@@ -127,6 +147,54 @@ TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithAircraft", "[battle]
     shooter->altitude = 2 * board::elevationStep;
     REQUIRE(adjustFlight(*game, *shooter, board::elevationStep));
     CHECK(session->battleView->marker_dz == board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_TakeBackEveryOrder_If_UnitMovedTwice", "[battle][orders]")
+{
+    REQUIRE(advance());
+    routes::stop(*game, *shooter);
+    battle->phase.rest();
+    shooter->position = {.x = 10, .y = 7};
+    REQUIRE(issueOrder(*game, 10, 5));
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->movement == 8);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnToTileWhereEnemyAppeared", "[battle][orders]")
+{
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 9};
+    updateLinesOfSight(*session, *shooter);
+    shooter->position = {.x = 10, .y = 7};
+    shooter->movement = 2;
+    updateLinesOfSight(*session, *shooter);
+    undoOrder(*game);
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movement == 6);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnToStart_If_EnemyWasInSightBefore", "[battle][orders]")
+{
+    updateLinesOfSight(*session, *shooter);
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 9};
+    updateLinesOfSight(*session, *shooter);
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnSquadToCover_If_ItMovedInFormation", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    mate.flags |= unit_flag::squad;
+    mate.dugIn = true;
+    mate.movement = 8;
+    session->moveInFormation = true;
+    REQUIRE(advance());
+    CHECK_FALSE(mate.dugIn);
+    undoOrder(*game);
+    CHECK(mate.dugIn);
 }
 
 TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
@@ -388,6 +456,7 @@ struct DigIn : Orders
         type.count = 1;
         shooter->flags |= unit_flag::squad;
         timing->idleCount.fill(1);
+        std::ranges::for_each(timing->dugIn, [](auto & steps) { steps.count = 1; });
     }
 };
 
@@ -403,6 +472,26 @@ TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadHasMoved", "[battle][ord
 {
     shooter->movement = type.speed - 1;
     CHECK(digIn(*game, *shooter) == DigInResult::Refused);
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadIsDugInAlready", "[battle][orders]")
+{
+    shooter->dugIn = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::Refused);
+}
+
+TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][orders]")
+{
+    shooter->dugIn = true;
+    const int movement = shooter->movement;
+    const auto dice = game->rng.state;
+    session->viewOf(*shooter).childDugIn = true;
+    CHECK(leaveCover(*game, *shooter));
+    CHECK_FALSE(shooter->dugIn);
+    CHECK_FALSE(session->viewOf(*shooter).childDugIn);
+    CHECK(shooter->movement == movement);
+    CHECK(game->rng.state == dice);
+    CHECK_FALSE(leaveCover(*game, *shooter));
 }
 
 TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_BattleIsInCity", "[battle][orders]")

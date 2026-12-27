@@ -84,6 +84,14 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_PlaceSquadBehindTransport", "[battl
     CHECK(squad->position.y == 6);
 }
 
+TEST_CASE_METHOD(Boarding, "Disembark_Should_LeaveSquadInTheOpen_If_ItBoardedFromCover", "[battle][transport]")
+{
+    squad->dugIn = true;
+    REQUIRE(board(*squad));
+    REQUIRE(disembark(*session, *vehicle));
+    CHECK_FALSE(squad->dugIn);
+}
+
 TEST_CASE_METHOD(Boarding, "Disembark_Should_ReduceMovement_If_TransportHasDriven", "[battle][transport]")
 {
     squad->movement = 5;

@@ -398,8 +398,15 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
             continue;
         }
 
+        const bool found = (other.flags & own) == 0U;
         other.flags |= own;
         movingUnit.flags |= binary::bit(other.side);
+
+        // A move that finds an enemy can only be undone up to here.
+        if (found && movingUnit.undo.valid)
+        {
+            movingUnit.undo = movingUnit.undoPoint();
+        }
     }
 }
 

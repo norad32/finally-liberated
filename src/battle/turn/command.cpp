@@ -126,7 +126,19 @@ Result carryOut(BattleGame & game, const battle_command::DigIn & order)
         return std::unexpected{result == DigInResult::WrongGround ? Rejection::WrongGround : Rejection::Refused};
     }
 
+    game.battlefield.actionMode = 1;
     finishUnit(game.battlefield, unit);
+    return {};
+}
+
+Result carryOut(BattleGame & game, const battle_command::LeaveCover & order)
+{
+    if (!leaveCover(game, select(game.battlefield, order.unitIndex)))
+    {
+        return std::unexpected{Rejection::Refused};
+    }
+
+    game.battlefield.actionMode = 1;
     return {};
 }
 
@@ -181,6 +193,7 @@ Result carryOut(BattleGame & game, const battle_command::Select & order)
         return std::unexpected{Rejection::Refused};
     }
 
+    cancelUndo(battlefield);
     battlefield.selected = order.unitIndex;
     battlefield.battle->bank = weapon_bank::selection(unit.uses);
     aimSelected(game);

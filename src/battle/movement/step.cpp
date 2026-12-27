@@ -294,6 +294,12 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
         return false;
     }
 
+    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
+    {
+        routes::stop(game, unit);
+        return false;
+    }
+
     const int d = route.runs.front().direction;
     const bool animate = (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
                          isWatched(game, unit);

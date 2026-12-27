@@ -110,7 +110,7 @@ When naming a commander, type the name and use `Backspace` to erase.
 | `I` | Toggle formation movement |
 | `U` | Undo movement |
 | `B` | Embark or disembark |
-| `E` | Dig in |
+| `E` | Dig in or out |
 | `,` / `.` | Lower / raise altitude |
 | Right-click empty terrain | Turn the selected unit |
 

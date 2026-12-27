@@ -85,6 +85,7 @@ constexpr int targetBlocked = 10036;
 constexpr int boardingPointer = 7;
 constexpr int labelBytes = 40;
 constexpr int firstTerrain = 11000;
+constexpr int dugInHint = 10019;
 constexpr int terrainCost = 8;
 constexpr int boardingHint = 0x272c;
 constexpr int mapCommand = 1020;
@@ -705,10 +706,16 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
         return true;
     }
 
+    if (unit->dugIn)
+    {
+        message(text, tactical_layout::dugInHint, game->notice.data(), sizeof game->notice);
+        return true;
+    }
+
     const Cell * cell = mapCell(session->map, col, row);
     std::array<char, tactical_layout::labelBytes> label{};
 
-    if ((unit->movement == 0) || unit->dugIn)
+    if (unit->movement == 0)
     {
         if (message(text, tactical_layout::firstTerrain + board::terrainKind(cell->terrain), label.data(), sizeof label))
         {
@@ -2143,6 +2150,10 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     {
         battle->range = (battle->range + 1) % 3;
     }
+    else if ((id == tactical_id::digInButton) && unit->dugIn)
+    {
+        std::ignore = submit(*game, battle_command::LeaveCover{.unitIndex = session->selected});
+    }
     else if ((id == tactical_id::next) || (id == tactical_id::digInButton) || (id == tactical_id::hold))
     {
         if (!finishSelected(game, id))
@@ -2612,6 +2623,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
             break;
 
         case 'e':
+            view.key_hover = tactical_id::digInButton;
             command(game, tactical_id::digInButton);
             break;
 
