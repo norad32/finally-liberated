@@ -35,6 +35,11 @@ void play(Game & game, const battle_event::CloseCombatStrike & event)
     closeCombatSound(&game, event.weapon);
 }
 
+void play(Game & game, const battle_event::TowerDischarged & /*event*/)
+{
+    towerSound(game);
+}
+
 void play(Game & game, const battle_event::ShieldHit & /*event*/)
 {
     impactSound(&game, true);

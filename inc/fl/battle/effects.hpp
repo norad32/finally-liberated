@@ -67,6 +67,7 @@ struct Projectile
     bool lift{};
     bool dropping{};
     bool redirected{};
+    bool overload{}; // Not a shot: the time until a Weirdboy Tower explodes.
     bool clipped{};
     int payload{};
     int endHeight{board::elevationStep / 2};
@@ -83,6 +84,17 @@ struct Projectile
         result = impact;
         hits = static_cast<int>(impact == combat::ImpactResult::Penetrated);
     }
+};
+
+// Glows at a unit, then flies to the Weirdboy Tower that the unit powers.
+struct Spark
+{
+    static constexpr int hidden = -1;
+    Position tower{};
+    bool flying{};
+    int frame{hidden};
+    int delay{};
+    Projectile flight{};
 };
 
 namespace missile_art

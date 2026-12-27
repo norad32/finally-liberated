@@ -11,5 +11,6 @@ if(FL_BUILD_GAME)
         damage_test.cpp
         morale_test.cpp
         targeting_test.cpp
+        tower_power_test.cpp
     )
 endif()

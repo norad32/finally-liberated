@@ -49,6 +49,10 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             weapon::fireKustom(game, attacker, *target, *weapon);
             return;
 
+        case WeaponEffect::WeirdboyTower:
+            weapon::fireTower(game, attacker, *target, *weapon);
+            return;
+
         case WeaponEffect::BarrageMissile:
             weapon::launchBarrage(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
             return;
@@ -102,7 +106,6 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
 
         // These should have effects of their own. Until then, they fire ordinary shots.
-        case WeaponEffect::WeirdboyTower:
         case WeaponEffect::BubbleChukka:
         case WeaponEffect::Flame:
         case WeaponEffect::Snapper:

@@ -32,6 +32,12 @@ void advanceTrails(int elapsed, Battle & battle, const EventSink & events)
         {
             battle.trails.at(visible++) = projectile;
         }
+        else if (projectile.weapon->effect() == WeaponEffect::WeirdboyTower)
+        {
+            /* As in the original, a missed tower shot that leaves the map also ends the wait
+               for shots fired after it. */
+            battle.impactForgotten = true;
+        }
     }
 
     battle.trailCount = visible;
@@ -126,7 +132,13 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 
     if (!shot.dropping)
     {
+        const bool waiting = shot.frame == 0;
         weapon::stepProjectile(battle, game.events, shot, elapsed);
+
+        if (waiting && (shot.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
+        {
+            weapon::dischargeTower(game, shot);
+        }
     }
 
     if (shot.redirected && (shot.remaining <= 0))
@@ -192,6 +204,7 @@ void advanceProjectiles(BattleGame & game, int elapsed)
     advanceTrails(elapsed, *battle, game.events);
     advanceFlashes(elapsed, *battle, game.events);
     advanceVolley(game, elapsed, *battle);
+    weapon::advanceSparks(game, elapsed);
 
     /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest
        sprite first, reversing the hit order. */

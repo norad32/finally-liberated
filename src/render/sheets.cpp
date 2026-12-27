@@ -234,6 +234,11 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
+    if ((unitType->key == unit_key::weirdboyTower) && !actions(game, set, key, board::charge, board::directions, art->charge))
+    {
+        return false;
+    }
+
     if ((unitType->split != 0) && !actions(game, set, key, sprite_art::secondaryRecoil, board::directions, art->recoil.at(1)))
     {
         return false;
@@ -819,6 +824,20 @@ void loadPulseArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
     }
 }
 
+void loadSparkArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
+{
+    constexpr int sparkPage = 896;
+    auto & art = game->session.battleView->sparkArt;
+
+    if ((w->effect() != WeaponEffect::WeirdboyTower) || (art.front().front().count != 0))
+    {
+        return;
+    }
+
+    ok = ok && actions(game, set.asFile(), sparkPage, 0, art.size(), art);
+    std::ranges::transform(art, game->session.battle->timing.spark.begin(), frameTimes<game_limits::pulseFrames>);
+}
+
 void loadBeamArt(Game * game, const Asset & set, bool & ok)
 {
     for (int size = 0; size < 2; size++)
@@ -882,6 +901,7 @@ UnitTiming unitTiming(const UnitArt & art)
     };
     std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
     std::ranges::transform(art.dugInRecoil, times.dugInRecoil.begin(), directionTimes);
+    times.charge = directionTimes(art.charge);
     std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
     std::ranges::transform(art.drive, times.drive.begin(), motionOf);
     std::ranges::transform(art.idle, times.idle.begin(), motionStep);
@@ -1015,6 +1035,8 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
             }
 
             loadPulseArt(game, set, ok, w);
+
+            loadSparkArt(game, set, ok, w);
 
             const bool lift = w->effect() == WeaponEffect::LiftaDroppa;
 

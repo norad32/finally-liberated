@@ -4,11 +4,13 @@ struct Battle;
 struct BattleGame;
 struct Position;
 struct Unit;
+struct UnitView;
 
 namespace combat
 {
 
 void tickRecoil(Unit & unit, int elapsed);
+void startRecoil(Unit & unit, UnitView & unitView, int bank);
 
 } // namespace combat
 

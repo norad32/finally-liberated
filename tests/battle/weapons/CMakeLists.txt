@@ -11,5 +11,6 @@ if(FL_BUILD_GAME)
         shot_test.cpp
         vortex_missile_test.cpp
         warp_missile_test.cpp
+        weirdboy_tower_test.cpp
     )
 endif()

@@ -134,6 +134,7 @@ struct UnitArt
     using Steps = std::array<Pose, game_limits::walkFrames>;
     using Directions = std::array<Steps, record_size::directions>;
     std::array<Directions, 2> dugInRecoil{};
+    Directions charge{};
     std::array<Steps, record_size::directions> walk{};
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> drive{};
     std::array<Pose, game_limits::idleBanks> dig{};

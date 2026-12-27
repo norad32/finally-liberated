@@ -113,6 +113,7 @@ struct BattleView
     std::array<Pose, game_limits::effectFrames> target_marker{};
     std::array<std::array<Pose, game_limits::pulseFrames>, game_limits::pulseSheets> pulse_art{};
     std::array<std::array<Pose, game_limits::pulseFrames>, 3> vortexArt{};
+    std::array<std::array<Pose, game_limits::pulseFrames>, 2> sparkArt{};
     BattleEffects effects;
     std::array<Pose, game_limits::effectFrames> flash{};
     std::array<std::array<Pose, ShieldFlash::frames>, 3> shieldArt{};

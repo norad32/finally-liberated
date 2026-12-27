@@ -38,6 +38,12 @@ void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const We
 // Returns false once the victim has landed.
 [[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
+void fireTower(BattleGame & game, const Unit & tower, Unit & target, const Weapon & weapon);
+// The shot leaves the tower after a wait.
+void dischargeTower(BattleGame & game, const Projectile & shot);
+void landTowerShot(BattleGame & game, const Projectile & shot);
+void advanceSparks(BattleGame & game, int elapsed);
+
 void fireKustom(BattleGame & game, Unit & attacker, Unit & target, const Weapon & weapon);
 
 } // namespace weapon

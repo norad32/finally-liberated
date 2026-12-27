@@ -31,12 +31,15 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landDestroyerRocket(game, shot);
             break;
 
+        case WeaponEffect::WeirdboyTower:
+            weapon::landTowerShot(game, shot);
+            break;
+
         case WeaponEffect::LiftaDroppa:
             // Only the last beam has an effect, and dropVictim() has already handled it.
             break;
 
         case WeaponEffect::KustomKannon:
-        case WeaponEffect::WeirdboyTower:
         case WeaponEffect::BubbleChukka:
         case WeaponEffect::Flame:
         case WeaponEffect::Snapper:

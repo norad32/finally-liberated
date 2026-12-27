@@ -566,6 +566,16 @@ void closeCombatSound(Game * game, const Weapon * weapon)
     requestSample(*game, "weapon_sound:3", bladed ? bladeSample : weapon->sound, game->options.effects);
 }
 
+void towerSound(Game & game)
+{
+    constexpr int dischargeSample = 2'046;
+
+    if (game.options.effects != 0)
+    {
+        requestSample(game, "tower_event:1", dischargeSample, game.options.effects);
+    }
+}
+
 void selectionSound(Game * game, const Unit * unit, bool audition)
 {
     const size_t soundGroup = unit->unitType->voice;

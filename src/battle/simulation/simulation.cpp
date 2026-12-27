@@ -182,7 +182,7 @@ void expireDelay(BattleGame & game)
     Battle * battle = game.battlefield.battle.get();
     bool contact = false;
 
-    for (int i = battle->volleyStart; i < battle->shotCount; i++)
+    for (int i = battle->volleyStart; !battle->impactForgotten && (i < battle->shotCount); i++)
     {
         if ((battle->shots.at(i).result != combat::ImpactResult::None) || (battle->shots.at(i).area != 0) ||
             battle->shots.at(i).lift)
@@ -280,7 +280,8 @@ bool stepBattle(BattleGame & game, int ms, StepView & view)
     advanceProjectiles(game, ms);
     view.afterShots();
 
-    if ((battle.shotCount == 0) && (battle.blastCount == 0) && battle.phase.is(Phase::AwaitingImpact))
+    if ((((battle.shotCount == 0) && (battle.blastCount == 0)) || battle.impactForgotten) &&
+        battle.phase.is(Phase::AwaitingImpact))
     {
         constexpr int pauseMs = 750;
         battle.phase.pause(pauseMs);

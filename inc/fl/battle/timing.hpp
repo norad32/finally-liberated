@@ -66,6 +66,7 @@ struct UnitTiming
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
     std::array<Directions, 2> dugInRecoil{};
+    Directions charge{};                     // Only units that load up before a shot.
     std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units. Weapons sound at the marks.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
@@ -114,6 +115,7 @@ struct BattleTiming
     static constexpr size_t fieldSheets = 6;
     std::array<FrameTimes<fieldFrames>, fieldSheets> pulse{};
     std::array<FrameTimes<fieldFrames>, 3> vortex{};
+    std::array<FrameTimes<fieldFrames>, 2> spark{}; // Glowing and flying.
     FrameTimes<missile_art::blastFrames> blast{};
     std::array<FrameTimes<2>, 2> liftBeam{}; // For small and wide units.
 };

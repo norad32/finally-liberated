@@ -16,4 +16,5 @@ target_sources(fl_battle PRIVATE
     volley.cpp
     vortex_missile.cpp
     warp_missile.cpp
+    weirdboy_tower.cpp
 )

@@ -297,6 +297,7 @@ void clickSound(Game * game);
 void selectionSound(Game * game, const Unit * unit, bool audition);
 void weaponSound(Game * game, const Weapon * weapon, bool preview);
 void closeCombatSound(Game * game, const Weapon * weapon);
+void towerSound(Game & game);
 void motionSound(Game * game, const Unit * unit);
 void raiseMotionSound(Game * game, const Unit * unit);
 void stopMotionSound(Game * game, const Unit * unit);
