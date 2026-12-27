@@ -1,4 +1,6 @@
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"

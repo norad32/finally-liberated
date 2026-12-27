@@ -1,10 +1,10 @@
 #pragma once
 
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/deployment_zones.hpp"
-#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"

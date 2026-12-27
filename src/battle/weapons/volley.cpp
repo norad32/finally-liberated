@@ -1,14 +1,16 @@
 #include "battle/weapons/volley.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/combat/force_field.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 
 Pixel weapon::mountOffset(const Unit & unit, int slot, int direction)

@@ -1,5 +1,8 @@
 #include "battle/map/sight.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include <catch2/catch_test_macros.hpp>
 

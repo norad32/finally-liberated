@@ -1,8 +1,10 @@
 #pragma once
 
 #include "battle/movement/route_search.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/session.hpp"
 #include <catch2/catch_test_macros.hpp>

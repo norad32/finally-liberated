@@ -1,6 +1,7 @@
 #include "fl/battle/event.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/battle_view/effects.hpp"
-#include "fl/game.hpp"
+#include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>

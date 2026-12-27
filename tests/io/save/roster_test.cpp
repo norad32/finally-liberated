@@ -1,7 +1,8 @@
 #include "fl/battle/army.hpp"
-#include "fl/game.hpp"
+#include "fl/campaign/forces.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "support/roster_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

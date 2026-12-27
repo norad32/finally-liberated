@@ -1,9 +1,10 @@
 #include "io/save/roster_detachment.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"
 #include <utility>

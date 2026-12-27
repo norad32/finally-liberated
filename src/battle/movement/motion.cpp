@@ -1,15 +1,18 @@
 #include "battle/movement/motion.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
-#include "fl/data.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -19,8 +22,6 @@ namespace
 {
 
 constexpr int restingSquad = 0x1600;
-constexpr int climbing = 0x800;
-constexpr int descending = 0x1000;
 
 /* Choose a straight run, rounding each component independently. Diagonals count twice in
    the error comparison, not in the travel. */
@@ -120,7 +121,7 @@ void captureSquadPositions(const Battlefield & battlefield, Unit & unit)
 
 } // namespace
 
-void map_input::rotateSelected(Battlefield & battlefield, int direction)
+void rotateSelected(Battlefield & battlefield, int direction)
 {
     Unit & unit = battlefield.units.at(battlefield.selected);
 
@@ -219,63 +220,6 @@ void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bo
     unit.secondHalf = static_cast<int16_t>(second);
     unit.squadPose = static_cast<int16_t>(pose);
     unit.squadFlags = restingSquad;
-}
-
-int unitFrame(const Unit & unit)
-{
-    if (unit.recallFrame != 0)
-    {
-        return unit.recallFrame;
-    }
-
-    if (unit.transferAction != 0)
-    {
-        return unit.transferAction;
-    }
-
-    if (unit.embarkedPose)
-    {
-        return 0;
-    }
-
-    if (unit.flightDelta != 0)
-    {
-        return board::withHeading(unit.flightDelta > 0 ? climbing : descending, board::heading(unit.position.facing));
-    }
-
-    if (unit.route.rotating)
-    {
-        return unit.route.heading;
-    }
-
-    if (unit.route.active && !unit.isSquad())
-    {
-        return board::standing(board::heading(unit.position.facing));
-    }
-
-    if (unit.recoil != 0)
-    {
-        const bool addDugIn =
-            unit.dugIn && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::dugIn)) == 0);
-        return board::withHeading(unit.recoil + (addDugIn ? board::dugIn : 0), board::heading(unit.position.facing));
-    }
-
-    if (unit.digging)
-    {
-        return board::digPose;
-    }
-
-    if (unit.dugIn)
-    {
-        return board::withHeading(board::dugIn, board::heading(unit.position.facing));
-    }
-
-    if (unit.isSquad() && unit.route.active)
-    {
-        return unit.members.at(board::leader).action;
-    }
-
-    return board::heading(unit.position.facing);
 }
 
 namespace

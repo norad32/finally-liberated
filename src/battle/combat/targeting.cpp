@@ -1,13 +1,18 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -68,13 +73,6 @@ int combat::averageArmour(const Unit & attacker, const Unit & target)
     }
 
     return (n != 0) ? total / n : 0;
-}
-
-int detachmentExperience(const Battlefield & battlefield, int side, int detachment)
-{
-    return (side == battlefield.viewer) && (battlefield.forceCount != 0)
-               ? battlefield.armies.at(side).roster.experience.at(detachment)
-               : 1;
 }
 
 int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot)

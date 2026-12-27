@@ -1,5 +1,5 @@
 #include "battle/combat/combat_rules.hpp"
-#include "fl/battle/combat_rules.hpp"
+#include "fl/battle/attack.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"

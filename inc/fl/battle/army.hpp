@@ -8,8 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 
-struct DetachmentCard;
 struct Battlefield;
+struct DetachmentCard;
 
 namespace faction_id
 {
@@ -73,3 +73,5 @@ void setOnlyHuman(Battlefield & battlefield, int side);
 [[nodiscard]] int teamPoints(const Battlefield & battlefield, int side);
 // False as soon as one team has no points left.
 [[nodiscard]] bool isContested(const Battlefield & battlefield);
+void clearDefeatedArmy(Battlefield & battlefield, int side);
+int detachmentExperience(const Battlefield & battlefield, int side, int detachment);

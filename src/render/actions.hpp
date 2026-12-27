@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/render/sprites.hpp"
 #include <array>

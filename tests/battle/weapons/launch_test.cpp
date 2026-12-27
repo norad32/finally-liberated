@@ -1,7 +1,6 @@
 #include "battle/weapons/launch.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>

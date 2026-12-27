@@ -1,9 +1,13 @@
 #include "fl/samples.hpp"
 #include "audio/resampler.hpp"
 #include "fl/battle/unit_view.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/music_filter.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/record_size.hpp"

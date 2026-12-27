@@ -1,9 +1,11 @@
 #include "fl/campaign/forces.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
+#include "fl/campaign/regions.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

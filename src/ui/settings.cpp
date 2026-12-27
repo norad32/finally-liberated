@@ -1,7 +1,10 @@
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/core/options.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/music.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include <algorithm>
 #include <array>

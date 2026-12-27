@@ -1,9 +1,10 @@
 #include "battle/weapons/pulsa_rokkit.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>

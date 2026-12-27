@@ -1,9 +1,10 @@
 #include "battle/movement/route_progress.hpp"
-#include "battle/movement/transport.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/transport.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>

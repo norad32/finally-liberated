@@ -5,10 +5,12 @@ target_link_libraries(fl_battle
 )
 
 add_subdirectory(ai)
+add_subdirectory(board)
 add_subdirectory(combat)
 add_subdirectory(deployment)
 add_subdirectory(map)
 add_subdirectory(movement)
+add_subdirectory(simulation)
 add_subdirectory(turn)
 add_subdirectory(units)
 add_subdirectory(weapons)

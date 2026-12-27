@@ -1,14 +1,15 @@
 #include "battle/movement/route_search.hpp"
+#include "battle/board/occupancy.hpp"
+#include "battle/board/travel_cost.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "battle/map/sight.hpp"
-#include "battle/movement/occupancy.hpp"
-#include "battle/movement/travel_cost.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/movement.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/io/reader.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -312,25 +313,6 @@ int routeCost(Battlefield & battlefield, Unit & unit, int x, int y, bool closeCo
     return cost;
 }
 
-bool withinMovement(Battlefield & battlefield, int x, int y)
-{
-    Unit & unit = battlefield.units.at(battlefield.selected);
-
-    if (mapCell(battlefield.map, x, y) == nullptr)
-    {
-        return false;
-    }
-
-    /* If contact ends before the route poll, the last score field still belongs to the reverse
-       search from the click. */
-    if (!battlefield.battle->routePreview)
-    {
-        routes::search(battlefield, unit, unit.position.x, unit.position.y, true, Occupancy::Live);
-    }
-
-    return battlefield.search.routeCosts.at(cellIndex(battlefield.map, x, y)) <= unit.movement + 1;
-}
-
 int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, bool project)
 {
     const Occupancy mode = project ? Occupancy::Vacate : Occupancy::Live;
@@ -347,49 +329,6 @@ int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, 
     }
 
     return result;
-}
-
-bool updateRange(Battlefield & battlefield)
-{
-    Map & map = battlefield.map;
-    Battle * battle = battlefield.battle.get();
-    Unit & unit = battlefield.units.at(battlefield.selected);
-    bool dirty = battle->range != 0;
-
-    if (battle->range == 2)
-    {
-        plotRange(map, unit, &battle->bank);
-    }
-    else
-    {
-        // The movement search projects detachment mates even with the
-        // overlay off. Restoring a displaced mate re-marks its current cell.
-        for (Unit & mate : battlefield.allUnits())
-        {
-            if ((&unit != &mate) && sameDetachment(unit, mate) && !sameTile(mate.position, mate.route.goal))
-            {
-                mate.reserved = false;
-                mate.stripped = false;
-            }
-        }
-
-        for (int i = 0; i < map.width * map.height; i++)
-        {
-            if (binary::masked(map.cells.at(i).feature, 3U) != 0)
-            {
-                dirty = true;
-            }
-
-            map.cells.at(i).feature &= ~3U;
-        }
-
-        if (battle->range == 1)
-        {
-            findRoute(battlefield, unit, unit.position.x, unit.position.y, true, false);
-        }
-    }
-
-    return dirty;
 }
 
 bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)

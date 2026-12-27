@@ -1,5 +1,5 @@
 #include "fl/battle/army.hpp"
-#include "fl/session.hpp"
+#include "fl/battle/battlefield.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 

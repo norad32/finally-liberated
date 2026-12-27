@@ -1,0 +1,65 @@
+#pragma once
+
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+struct Regiment
+{
+    std::array<size_t, 4> companyOffset;
+    std::array<int16_t, map_limits::detachmentSlots> keys;
+    std::array<uint8_t, map_limits::detachmentSlots> slots;
+    std::array<uint8_t, map_limits::detachmentSlots> strength;
+    std::array<uint8_t, map_limits::detachmentSlots> company;
+    uint8_t companies;
+    std::array<uint32_t, map_limits::detachmentSlots> live;
+    std::array<uint8_t, map_limits::detachmentSlots> serial;
+    std::array<uint8_t, map_limits::detachmentSlots> experience;
+    std::array<std::array<uint8_t, map_limits::leaderBytes>, 4> leaders;
+    std::array<uint8_t, 4> cursor;
+    std::array<uint8_t, 4> nextSerial;
+    std::array<uint8_t, map_limits::detachmentSlots> tail;
+    std::array<size_t, map_limits::detachmentSlots> slotOffset;
+    std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> names;
+    std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels;
+    using Strip = std::array<Position, record_size::unitsPerCard>;
+    std::array<Strip, map_limits::detachmentSlots> strips;
+    int detachmentCount;
+};
+
+struct Region
+{
+    std::array<char, map_limits::regionTextBytes> label;
+    std::array<char, map_limits::regionTextBytes> text;
+    std::array<char, map_limits::regionTextBytes> map;
+    int8_t income;
+    std::array<int8_t, record_size::directions> neighbors;
+    int32_t x;
+    int32_t y;
+    uint16_t scenario;
+    std::array<uint32_t, map_limits::rewardSlots> rewards;
+    uint32_t rewardCount;
+    std::array<std::array<uint32_t, 2>, map_limits::objectiveSlots> objectives;
+    uint32_t objectiveCount;
+    uint8_t enemies;
+    uint8_t chosen;
+    bool stacked;
+    bool residentDefeated;
+    Regiment enemy;
+    /* Validated, unchanged sections of the source v0x410 records. */
+    Reader prefix;
+    Reader garrison;
+    Reader retained;
+    Reader suffix;
+    /* A mobile regiment keeps its own companies, but borrows the
+       deployment grid of the static regiment at its current location. */
+    Reader mobile;
+    int mobileCardKey;
+    uint8_t mobileKind;
+    uint32_t scenes;
+    uint8_t retainedCount;
+};

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "battle/movement/occupancy.hpp"
+#include "battle/board/occupancy.hpp"
 
 struct Battlefield;
 struct Position;

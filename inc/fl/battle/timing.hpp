@@ -1,7 +1,8 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>

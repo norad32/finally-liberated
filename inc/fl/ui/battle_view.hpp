@@ -3,6 +3,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/render/sprites.hpp"

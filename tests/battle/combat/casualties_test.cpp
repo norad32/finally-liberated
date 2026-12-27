@@ -4,7 +4,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
 #include "support/skirmish.hpp"
 #include <array>

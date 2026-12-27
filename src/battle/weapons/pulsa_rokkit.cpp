@@ -1,25 +1,29 @@
 #include "battle/weapons/pulsa_rokkit.hpp"
+#include "battle/board/occupancy.hpp"
+#include "battle/board/travel_cost.hpp"
 #include "battle/combat/area_damage.hpp"
 #include "battle/combat/casualties.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/movement/occupancy.hpp"
-#include "battle/movement/travel_cost.hpp"
-#include "battle/weapons/effects.hpp"
-#include "battle/weapons/pulse_field.hpp"
-#include "fl/battle.hpp"
+#include "battle/weapons/field_tiles.hpp"
+#include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
-#include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
 #include <cstdlib>
@@ -27,6 +31,7 @@
 namespace
 {
 
+constexpr int finalState = 5;
 constexpr int minimumRange = 12;
 constexpr int rangeDivisor = 7;
 constexpr int edgeLimit = 67;
@@ -168,7 +173,7 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
         .weapon = pulse.weapon,
         .state = pulse.state,
         .distance = distance,
-        .pause = (pulse.state == 0) || (pulse.state == weapon::finalState) ? longPauseMs : shortPauseMs,
+        .pause = (pulse.state == 0) || (pulse.state == finalState) ? longPauseMs : shortPauseMs,
     };
     Projectile & motion = push.motion;
     motion.cell = start;

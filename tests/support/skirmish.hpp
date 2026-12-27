@@ -1,14 +1,20 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
+#include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>

@@ -3,6 +3,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/simulation.hpp"
+#include "fl/battle/turn.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"

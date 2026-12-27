@@ -1,9 +1,10 @@
 #include "battle/combat/close_combat.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 

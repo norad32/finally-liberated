@@ -1,5 +1,6 @@
-#include "fl/battle.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <type_traits>
 

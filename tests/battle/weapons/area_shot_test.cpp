@@ -1,6 +1,5 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,8 +1,6 @@
 #include "battle/weapons/vortex_missile.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>

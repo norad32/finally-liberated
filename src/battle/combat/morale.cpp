@@ -1,12 +1,13 @@
 #include "battle/combat/morale.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/targeting.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/combat_rules.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>

@@ -1,7 +1,8 @@
 #include "battle/combat/flight.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/game.hpp"
+#include "fl/battle/unit.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 

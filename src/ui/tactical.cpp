@@ -1,15 +1,27 @@
 #include "battle_view/view.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/allowance.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/command.hpp"
+#include "fl/battle/contact.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/range_overlay.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/battle/selection.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle/unit_view.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/music.hpp"
+#include "fl/render/terrain.hpp"
+#include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -870,11 +882,6 @@ bool prepareBattle(Game * game)
 
     return true;
 }
-
-namespace
-{
-
-} // namespace
 
 void flashTarget(Session * session, const Unit * unit)
 {

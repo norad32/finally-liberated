@@ -1,8 +1,9 @@
 #include "battle/combat/targeting.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>

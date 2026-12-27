@@ -1,8 +1,9 @@
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_test_macros.hpp>

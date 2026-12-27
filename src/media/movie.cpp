@@ -4,7 +4,6 @@
 #include "audio/movie_filter.hpp"
 #include "audio/resampler.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
 #include "fl/music.hpp"
 #include "fl/surface.hpp"
@@ -22,6 +21,9 @@
 #include <utility>
 extern "C"
 {
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include <libavcodec/avcodec.h>
 #include <libavcodec/codec.h>
 #include <libavcodec/codec_id.h>

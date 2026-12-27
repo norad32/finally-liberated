@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
 

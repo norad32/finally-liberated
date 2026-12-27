@@ -1,6 +1,7 @@
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
 #include <algorithm>

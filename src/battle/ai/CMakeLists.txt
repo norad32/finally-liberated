@@ -1,5 +1,7 @@
 target_sources(fl_battle PRIVATE
     ai.cpp
-    ai_army.cpp
+    assessment.cpp
+    positioning.cpp
     threat.cpp
+    tile_score.cpp
 )

@@ -1,8 +1,7 @@
-#include "battle/turn/selection.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/game.hpp"
-#include "fl/render/sprites.hpp"
+#include "fl/battle/selection.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>

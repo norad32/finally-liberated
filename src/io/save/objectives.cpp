@@ -1,6 +1,7 @@
 #include "io/save/objectives.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"

@@ -1,7 +1,10 @@
-#include "battle/turn/turn.hpp"
-#include "fl/battle.hpp"
+#include "battle/turn/scoring.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/battle/turn.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

@@ -1,14 +1,11 @@
 #pragma once
 
-#include "fl/battle/army.hpp"
-#include "fl/battle/combat_rules.hpp" // IWYU pragma: export
+#include "fl/battle/attack.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/buffer.hpp"
 #include "fl/runtime.hpp"
 #include <array>
 #include <cstddef>

@@ -1,5 +1,5 @@
 #include "battle/combat/flight.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/limits.hpp"

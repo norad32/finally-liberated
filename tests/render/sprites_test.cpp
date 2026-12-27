@@ -1,5 +1,4 @@
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/sprite_files.hpp"

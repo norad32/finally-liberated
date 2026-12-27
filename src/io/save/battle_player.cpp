@@ -1,6 +1,6 @@
 #include "io/save/battle_player.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/deployment_edge.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"

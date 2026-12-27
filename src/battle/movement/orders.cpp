@@ -1,17 +1,21 @@
 #include "battle/movement/orders.hpp"
-#include "battle/movement/occupancy.hpp"
+#include "battle/board/occupancy.hpp"
+#include "battle/board/travel_cost.hpp"
 #include "battle/movement/route_search.hpp"
 #include "battle/movement/step.hpp"
-#include "battle/movement/travel_cost.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/formation.hpp"
-#include "fl/battle/movement.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/pose.hpp"
+#include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/runtime.hpp"
 #include <cstring>
 
 void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
@@ -279,31 +283,6 @@ bool issueOrder(BattleGame & game, int x, int y)
     }
 
     return !battlefield.battle->phase.idle();
-}
-
-/* The logical height changes immediately. Both channels retain the original height until
-   the first SET step. */
-bool adjustFlight(BattleGame & game, Unit & unit, int change)
-{
-    Battlefield & battlefield = game.battlefield;
-    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
-    const int goal = unit.altitude + change;
-
-    if (!unit.isAircraft() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
-        (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
-    {
-        return false;
-    }
-
-    unit.flightStart = unit.altitude;
-    unit.flightFloor = binary::masked(cell->feature, board::heightMask);
-
-    unit.flightDelta = change;
-    unit.flightDelay = 0;
-    unit.altitude = goal;
-    game.events(battle_event::AltitudeChanged{.unitIndex = battlefield.unitIndex(unit), .change = change});
-    battlefield.battle->phase.move();
-    return true;
 }
 
 void undoOrder(BattleGame & game)

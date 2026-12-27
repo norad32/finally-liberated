@@ -2,10 +2,33 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <numeric>
 #include <ranges>
 #include <span>
+
+int detachmentExperience(const Battlefield & battlefield, int side, int detachment)
+{
+    return (side == battlefield.viewer) && (battlefield.forceCount != 0)
+               ? battlefield.armies.at(side).roster.experience.at(detachment)
+               : 1;
+}
+
+void clearDefeatedArmy(Battlefield & battlefield, int side)
+{
+    int & points = battlefield.armies.at(side).points;
+
+    for (int i = 0; i < battlefield.count; i++)
+    {
+        if ((battlefield.units.at(i).side == side) && battlefield.units.at(i).isActive())
+        {
+            return;
+        }
+    }
+
+    points = 0;
+}
 
 bool isHuman(const Battlefield & battlefield, int side)
 {

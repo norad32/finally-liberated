@@ -9,9 +9,7 @@ if(FL_BUILD_GAME)
         casualties_test.cpp
         close_combat_test.cpp
         damage_test.cpp
-        firing_test.cpp
         morale_test.cpp
-        projectiles_test.cpp
         targeting_test.cpp
     )
 endif()

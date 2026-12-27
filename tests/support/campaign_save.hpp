@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"

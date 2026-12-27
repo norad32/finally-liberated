@@ -1,8 +1,8 @@
 #pragma once
 
 struct BattleGame;
-struct Map;
 struct Battlefield;
+struct Map;
 struct Position;
 struct Unit;
 struct UnitView;
@@ -24,5 +24,4 @@ bool followAi(BattleGame & game, Unit & unit);
 
 } // namespace routes
 
-bool rotateUnit(Unit & unit, int direction, bool moving);
 bool continueRotation(BattleGame & game, Unit & unit);

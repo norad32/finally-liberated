@@ -1,4 +1,7 @@
 target_sources(fl_battle PRIVATE
-    deploy.cpp
-    deployment_zones.cpp
+    ai_army.cpp
+    auto_placement.cpp
+    detachment.cpp
+    manual_placement.cpp
+    placement.cpp
 )

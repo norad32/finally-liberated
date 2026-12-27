@@ -2,7 +2,6 @@
 
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
-#include "fl/session.hpp"
 #include "support/private_directory.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>

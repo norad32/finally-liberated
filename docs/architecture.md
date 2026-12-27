@@ -49,20 +49,6 @@ their own 10 ms timer and end most phases.
 The build embeds the menu artwork, resampling filter and version in headers
 under `build/<preset>/generated/fl/`.
 
-### Battle folders
-
-| Folder in `src/battle/` | Job |
-| --- | --- |
-| `map/` | Tiles, terrain, buildings and lines of sight |
-| `units/` | Armies, squads and weapon mounts |
-| `movement/` | Orders, routes, steps and transports |
-| `combat/` | Targets, hits, damage and losses |
-| `weapons/` | One file per weapon effect |
-| `ai/` | The computer's decisions |
-| `deployment/` | Placing the armies |
-| `turn/` | Commands, turns and battle steps |
-| `session/` | Setup, clock and animation of the running battle, part of `fl_game` |
-
 ### Add a source file
 
 Add the file to the `CMakeLists.txt` beside it. In `src/battle/` and `tests/battle/`, each

@@ -1,6 +1,6 @@
 #include "io/structures.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstddef>

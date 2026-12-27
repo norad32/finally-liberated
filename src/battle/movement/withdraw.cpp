@@ -3,74 +3,29 @@
 #include "battle/movement/orders.hpp"
 #include "battle/movement/route_search.hpp"
 #include "battle/movement/step.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/deployment_edge.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/formation.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
-#include <algorithm>
 
 namespace
 {
 
-constexpr int exitHeight = 15;
-constexpr int boundary = 68;
-constexpr int northLimit = 5;
-constexpr int lastRow = 73;
 constexpr int attempts = 6;
 constexpr int interiorLimit = 67;
 constexpr int firstInteriorRow = 7;
 constexpr unsigned retreating = unit_flag::retreating | unit_flag::withdrawing;
 constexpr unsigned withdrawalMask = unit_flag::inactive | retreating;
-
-bool exitTile(const Cell * cell)
-{
-    return (cell != nullptr) && ((cell->feature >> 4U) == exitHeight) &&
-           (board::terrainKind(cell->terrain) == board::blockedTerrain);
-}
-
-} // namespace
-
-/* Scan past the north boundary or up to the south one. */
-Position boundaryCell(const Battlefield & battlefield, Position goal)
-{
-    goal.x = std::max(goal.x, 1);
-
-    goal.x = std::min(goal.x, boundary);
-
-    if (goal.y <= 1)
-    {
-        while ((goal.y < northLimit) && exitTile(mapCell(battlefield.map, goal.x, goal.y)))
-        {
-            goal.y++;
-        }
-    }
-    else if (goal.y >= boundary)
-    {
-        while (const Cell * cell = mapCell(battlefield.map, goal.x, goal.y))
-        {
-            if (exitTile(cell) || ((goal.y >= lastRow) && (board::terrainKind(cell->terrain) == board::blockedTerrain)))
-            {
-                break;
-            }
-
-            goal.y++;
-        }
-
-        goal.y--;
-    }
-
-    return goal;
-}
-
-namespace
-{
 
 /* Each failed search shifts the wildcard axis in the same randomly
    chosen direction, even after the last of six attempts. */
@@ -126,7 +81,7 @@ bool atExit(const Map & map, Position position)
     {
         const Position tile = board::adjacent(position, d);
 
-        if (exitTile(mapCell(map, tile.x, tile.y)))
+        if (isExitTile(mapCell(map, tile.x, tile.y)))
         {
             return true;
         }

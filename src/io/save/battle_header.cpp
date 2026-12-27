@@ -1,7 +1,8 @@
 #include "io/save/battle_header.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/phase.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -10,6 +11,7 @@
 #include "io/save/header.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>

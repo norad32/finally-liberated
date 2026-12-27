@@ -1,9 +1,15 @@
 #include "campaign/view.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/text.hpp"
 #include <array>
 #include <cstddef>

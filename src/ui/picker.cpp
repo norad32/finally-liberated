@@ -1,7 +1,10 @@
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <algorithm>

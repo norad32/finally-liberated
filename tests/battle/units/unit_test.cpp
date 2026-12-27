@@ -1,5 +1,5 @@
-#include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include <catch2/catch_test_macros.hpp>

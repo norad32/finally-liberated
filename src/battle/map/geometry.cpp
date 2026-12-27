@@ -1,5 +1,8 @@
 #include "fl/battle/geometry.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstdlib>

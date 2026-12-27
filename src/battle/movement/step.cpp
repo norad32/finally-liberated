@@ -1,24 +1,30 @@
 #include "battle/movement/step.hpp"
+#include "battle/board/occupancy.hpp"
+#include "battle/board/rotation.hpp"
+#include "battle/board/travel_cost.hpp"
 #include "battle/combat/close_combat.hpp"
-#include "battle/combat/firing.hpp"
-#include "battle/map/structures.hpp"
+#include "battle/movement/altitude.hpp"
 #include "battle/movement/motion.hpp"
-#include "battle/movement/occupancy.hpp"
-#include "battle/movement/orders.hpp"
 #include "battle/movement/route_search.hpp"
-#include "battle/movement/travel_cost.hpp"
-#include "fl/battle.hpp"
+#include "battle/weapons/firing.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/contact.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/occupancy.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/runtime.hpp"
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -52,43 +58,6 @@ void routes::stop(const BattleGame & game, Unit & unit)
     unit.route.rotating = false;
     unit.route.count = 0;
     unit.route.goal = unit.position;
-}
-
-namespace
-{
-
-/* Facing holds the requested direction while the SET action turns one octant at a time.
-   Ties at four octants are directional. */
-int nextHeading(int heading, int goal)
-{
-    const int delta = heading - goal;
-    const int step = (delta < 4) && ((delta <= -4) || (delta > 0)) ? -1 : 1;
-    return binary::masked((heading + step), board::directionMask);
-}
-
-} // namespace
-
-bool rotateUnit(Unit & unit, int direction, bool moving)
-{
-    Route & route = unit.route;
-    const int heading = route.rotating ? route.heading : board::heading(unit.position.facing);
-    const int delta = heading - direction;
-    unit.position.facing = board::withHeading(moving ? board::advancing : unit.position.facing, direction);
-    route.rotating = delta != 0;
-
-    if (delta == 0)
-    {
-        return false;
-    }
-
-    if (unit.unitType->isWide())
-    {
-        unit.stripped = unit.unmarkedRotation = false;
-    }
-
-    route.heading = nextHeading(heading, direction);
-    route.active = moving;
-    return true;
 }
 
 /* The departure and arrival halves use their own tile's slope. A level crossing can still

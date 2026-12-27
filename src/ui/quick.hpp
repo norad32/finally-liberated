@@ -1,12 +1,17 @@
 #pragma once
 
+#include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <list>
+#include <memory>
+#include <vector>
 
 namespace quick_ui
 {

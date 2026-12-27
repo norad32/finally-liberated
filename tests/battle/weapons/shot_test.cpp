@@ -1,9 +1,8 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>

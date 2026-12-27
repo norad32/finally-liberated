@@ -1,9 +1,10 @@
 #include "battle/ai/threat.hpp"
 #include "battle/map/sight.hpp"
-#include "battle/units/weapons.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
@@ -19,25 +20,8 @@
 namespace
 {
 
-constexpr int threatCap = 50;
-constexpr int unitWeight = 25;
 constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::retreating;
 constexpr int objectiveWeight = 50;
-
-} // namespace
-
-storage::Buffer<uint8_t> createSight(int width, int height)
-{
-    if ((width < 1) || (height <= map_limits::rowBias))
-    {
-        return {};
-    }
-
-    return storage::Buffer<uint8_t>{static_cast<size_t>(width) * height};
-}
-
-namespace
-{
 
 /* Unlike the sparse deployment fan, the AI scans every perimeter column,
    including both copies of the apex. The weighted scan omits indirect-only
@@ -101,48 +85,6 @@ void denseSight(const Map & map, const Unit & unit, Position position, bool weig
 void targetSight(const Map & map, const Unit & unit, Position target, uint8_t * threats)
 {
     denseSight(map, unit, target, false, threats);
-}
-
-/* Count visible occupied cells, including a large vehicle's secondary cells. The bonus
-   saturates after the second cell. */
-int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t * threats)
-{
-    const std::span cells{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
-    int count = 0;
-
-    for (const Unit & other : battlefield.allUnits())
-    {
-        const Position position = other.position;
-
-        if (!hostile(battlefield, side, other.side) || !other.isActive() || (position.y < 0))
-        {
-            continue;
-        }
-
-        if (binary::masked(storage::at(cells, cellIndex(battlefield.map, position.x, position.y)), board::inLineOfSight) != 0)
-        {
-            count++;
-        }
-
-        forEachExtraTile(
-            *other.unitType,
-            position,
-            [&](Position tile)
-            {
-                if ((mapCell(battlefield.map, tile.x, tile.y) != nullptr) &&
-                    (binary::masked(storage::at(cells, cellIndex(battlefield.map, tile.x, tile.y)), board::inLineOfSight) != 0))
-                {
-                    count++;
-                }
-            });
-
-        if (count >= 2)
-        {
-            return threatCap;
-        }
-    }
-
-    return unitWeight * count;
 }
 
 void accumulateUnitSight(const Map & map, const Unit & units, int count, uint8_t * threats)

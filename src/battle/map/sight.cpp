@@ -1,17 +1,33 @@
 #include "battle/map/sight.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
-#include "fl/data.hpp"
+#include "fl/buffer.hpp"
+#include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
+
+storage::Buffer<uint8_t> createSight(int width, int height)
+{
+    if ((width < 1) || (height <= map_limits::rowBias))
+    {
+        return {};
+    }
+
+    return storage::Buffer<uint8_t>{static_cast<size_t>(width) * height};
+}
 
 namespace
 {
@@ -387,61 +403,15 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
     }
 }
 
-/* The overlay tests direct visibility at maximum range, even for indirect weapons with a
-   minimum. Both sweeps include the center column. */
-int plotRange(Map & map, const Unit & unit, int * bank)
+void clearLinesOfSight(Battlefield & battlefield, unsigned sides)
 {
-    const WeaponProfile profile = weaponProfile(unit, *bank);
-    *bank = profile.bank;
-    const int x = unit.position.x;
-    const int y = unit.position.y;
-    int first = y - profile.maximum;
-    int last = y + profile.maximum;
-    int queries = 0;
-
-    for (int i = 0; i < map.width * map.height; i++)
+    for (Unit & unit : battlefield.allUnits())
     {
-        map.cells.at(i).feature &= ~3U;
-    }
+        const unsigned owner = binary::bit(unit.side);
 
-    for (int dx = 0; first <= last; dx++)
-    {
-        for (int ty = first; ty <= last; ty++)
+        if ((sides & owner) != 0U)
         {
-            if ((dx == 0) && (ty == y))
-            {
-                continue;
-            }
-
-            for (int sign = 1; sign >= -1; sign -= 2)
-            {
-                const int tx = x + (sign * dx);
-
-                Cell * cell = mapCell(map, tx, ty);
-
-                if (cell == nullptr)
-                {
-                    continue;
-                }
-
-                queries++;
-
-                if (hasLineOfSight(map, x, y, sightHeight(unit), tx, ty, 0))
-                {
-                    cell->feature |= 1U;
-                }
-            }
-        }
-
-        if (binary::parity((x + dx)) != 0)
-        {
-            last--;
-        }
-        else
-        {
-            first++;
+            unit.flags = (unit.flags & ~unit_flag::lineOfSightMask) | owner;
         }
     }
-
-    return queries;
 }

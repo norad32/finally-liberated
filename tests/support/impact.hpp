@@ -1,8 +1,9 @@
 #pragma once
 
-#include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>

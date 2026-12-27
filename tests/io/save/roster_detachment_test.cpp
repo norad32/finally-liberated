@@ -1,5 +1,5 @@
+#include "fl/battle/battlefield.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/session.hpp"
 #include "support/roster_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <string>

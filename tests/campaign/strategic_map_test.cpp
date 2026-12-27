@@ -1,7 +1,8 @@
-#include "fl/battle.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "support/campaign_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

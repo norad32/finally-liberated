@@ -1,3 +1,4 @@
+#include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"

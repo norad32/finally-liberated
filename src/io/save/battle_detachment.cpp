@@ -1,5 +1,5 @@
 #include "io/save/battle_detachment.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"

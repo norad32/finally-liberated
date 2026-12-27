@@ -1,12 +1,11 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include <array>
 #include <cstddef>

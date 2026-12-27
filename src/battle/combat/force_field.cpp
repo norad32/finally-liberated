@@ -1,10 +1,12 @@
 #include "battle/combat/force_field.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/fields.hpp"
-#include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 
 namespace
 {

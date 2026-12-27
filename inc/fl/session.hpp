@@ -1,21 +1,16 @@
 #pragma once
 
-#include "fl/battle.hpp"
-#include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp" // IWYU pragma: export
-#include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/search.hpp"
-#include "fl/battle/state.hpp"
-#include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/forces.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "fl/ui/match_view.hpp"

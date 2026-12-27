@@ -1,19 +1,27 @@
 #include "fl/audio/battle_sound.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/movement.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "fl/ui/text_rows.hpp"
 #include "fl/version.hpp"
 #include "ui/button_art.hpp"
@@ -1046,7 +1054,7 @@ bool handleRightButton(Game & game, Input input)
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
         session.battleView->panel_direction = direction;
-        map_input::rotateSelected(session, direction);
+        rotateSelected(session, direction);
     }
 
     return true;

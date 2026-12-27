@@ -1,17 +1,13 @@
 #include "battle/weapons/launch.hpp"
-#include "battle/combat/area_damage.hpp"
-#include "battle/combat/impact.hpp"
-#include "battle/weapons/effects.hpp"
-#include "battle/weapons/pulsa_rokkit.hpp"
-#include "battle/weapons/vortex_missile.hpp"
-#include "fl/battle.hpp"
+#include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/data.hpp"
+#include "fl/io/catalog.hpp"
 
 namespace
 {
@@ -107,39 +103,4 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, cell));
             return;
     }
-}
-
-bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
-{
-    switch (shot.missile)
-    {
-        case Missile::Barrage:
-            return weapon::landBarrage(game, shot);
-
-        case Missile::Warp:
-            weapon::landWarp(game, shot);
-            return false;
-
-        case Missile::Vortex:
-            weapon::startVortex(game, shot);
-            return false;
-
-        case Missile::None:
-            break;
-    }
-
-    if (shot.pulsa)
-    {
-        startPulse(game, shot);
-    }
-    else if (shot.area != 0)
-    {
-        combat::areaHit(game, shot);
-    }
-    else
-    {
-        weapon::landShot(game, shot);
-    }
-
-    return false;
 }
