@@ -187,7 +187,7 @@ combat::ImpactResult combat::impact(Game & game, const Unit * attacker, Unit * t
         }
 
         Point field{.x = end.x, .y = end.y};
-        const bool indirect = (weapon->flags & weapon_flag::indirectClass) != 0U;
+        const bool indirect = weapon->isIndirect();
         const bool hit = indirect ? combat::coveredByField(map, end)
                                   : traceField(map, start.x, start.y, end.x, end.y, &field.x, &field.y, true);
 

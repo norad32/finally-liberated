@@ -54,21 +54,15 @@ inline constexpr uint32_t indirect = 0x80U;
 inline constexpr uint32_t closeCombat = 0x100U;
 inline constexpr uint32_t ignoresCover = 0x8000000U;
 
-inline constexpr uint32_t classMask = 0xe0000000U;
 inline constexpr uint32_t indirectClass = 0x20000000U;
 inline constexpr uint32_t effectClass = 0x40000000U;
 inline constexpr uint32_t specialClass = 0x80000000U;
 
-// The low four bits select a weapon within its class.
-inline constexpr uint32_t effectMask = effectClass | 0xfU;
-inline constexpr uint32_t liftBeam = effectClass | 0xbU;
-inline constexpr uint32_t weirdboyTower = effectClass | 0xcU;
-inline constexpr uint32_t kustomBurst = effectClass | 0xdU;
-inline constexpr uint32_t specialMask = specialClass | 0xfU;
-inline constexpr uint32_t pulse = specialClass;
-inline constexpr uint32_t barrage = specialClass | 1U;
-inline constexpr uint32_t warp = specialClass | 2U;
-inline constexpr uint32_t vortex = specialClass | 4U;
+// Selects a weapon within its class.
+inline constexpr uint32_t numberMask = 0xfU;
+inline constexpr uint32_t liftaDroppa = 11U;
+inline constexpr uint32_t weirdboyTower = 12U;
+inline constexpr uint32_t kustomKannon = 13U;
 
 } // namespace weapon_flag
 
@@ -88,8 +82,6 @@ namespace weapon_key
 
 inline constexpr int bubbleChukka = 1011;
 inline constexpr int explosiveGutbuster = 1028;
-inline constexpr int pulsaRokkit = 1052;
-inline constexpr int vortexMissile = 1069;
 
 } // namespace weapon_key
 
@@ -132,6 +124,24 @@ inline constexpr unsigned nibble = 15U;
 
 } // namespace weapon_bank
 
+// What a shot does. Every other weapon fires an ordinary shot.
+enum class WeaponEffect : uint8_t
+{
+    Shot,
+    AreaShot,
+    PulsaRokkit,
+    BarrageMissile,
+    WarpMissile,
+    VortexMissile,
+    LiftaDroppa,
+    KustomKannon,
+    WeirdboyTower,
+    BubbleChukka,
+    Flame,
+    Snapper,
+    DestroyerRockets,
+};
+
 struct Weapon
 {
     int16_t key;
@@ -143,6 +153,57 @@ struct Weapon
     int8_t penetration;
     int8_t multiplier;
     std::array<char, record_size::weaponNameBytes> name;
+
+    [[nodiscard]] constexpr WeaponEffect effect() const noexcept
+    {
+        if (key == weapon_key::bubbleChukka)
+        {
+            return WeaponEffect::BubbleChukka;
+        }
+
+        const uint32_t number = flags & weapon_flag::numberMask;
+
+        if ((flags & weapon_flag::effectClass) != 0U)
+        {
+            switch (number)
+            {
+                case weapon_flag::liftaDroppa:
+                    return WeaponEffect::LiftaDroppa;
+                case weapon_flag::weirdboyTower:
+                    return WeaponEffect::WeirdboyTower;
+                case weapon_flag::kustomKannon:
+                    return WeaponEffect::KustomKannon;
+                default:
+                    return WeaponEffect::Shot;
+            }
+        }
+
+        if (isSpecial())
+        {
+            constexpr std::array effects = {
+                WeaponEffect::PulsaRokkit,
+                WeaponEffect::BarrageMissile,
+                WeaponEffect::WarpMissile,
+                WeaponEffect::Flame,
+                WeaponEffect::VortexMissile,
+                WeaponEffect::Snapper,
+                WeaponEffect::DestroyerRockets,
+            };
+            return number < effects.size() ? effects.at(number) : WeaponEffect::Shot;
+        }
+
+        return isIndirect() ? WeaponEffect::AreaShot : WeaponEffect::Shot;
+    }
+
+    [[nodiscard]] constexpr bool isSpecial() const noexcept { return (flags & weapon_flag::specialClass) != 0U; }
+
+    // Also true for Barrage Missiles and Destroyer Rockets.
+    [[nodiscard]] constexpr bool isIndirect() const noexcept { return (flags & weapon_flag::indirectClass) != 0U; }
+
+    [[nodiscard]] constexpr bool needsLineOfSight() const noexcept
+    {
+        return (effect() != WeaponEffect::AreaShot) && ((flags & weapon_flag::indirect) == 0U);
+    }
 };
 
 // UNIT.DAT defines shared statistics. A Unit owns the state of one deployment.

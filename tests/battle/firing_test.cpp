@@ -235,7 +235,7 @@ TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomGunDestroysItself", "[ba
     for (uint32_t i = 0; i < 100; i++)
     {
         Firing firing;
-        firing.gun.flags = weapon_flag::kustomBurst;
+        firing.gun.flags = weapon_flag::effectClass | weapon_flag::kustomKannon;
         firing.game->rng.counter = i;
         firing.fire();
 

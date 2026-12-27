@@ -98,12 +98,12 @@ TEST_CASE("LossPenalty_Should_StopIncreasingAtTotalLoss", "[battle][combat]")
 
 TEST_CASE("WeaponReaches_Should_RejectPulsaShotInsideMinimumRange", "[battle][combat]")
 {
-    const Weapon pulsa{.key = 1052, .flags = 0x20, .range = 32};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
     CHECK_FALSE(weaponReaches(&pulsa, 11));
 }
 
 TEST_CASE("WeaponReaches_Should_AllowPulsaShotAtMinimumRange", "[battle][combat]")
 {
-    const Weapon pulsa{.key = 1052, .flags = 0x20, .range = 32};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
     CHECK(weaponReaches(&pulsa, 12));
 }

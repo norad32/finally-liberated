@@ -38,7 +38,7 @@ constexpr auto vortexRecord = []
 
 struct FieldLoad
 {
-    Weapon vortex{.key = 1069};
+    Weapon vortex{.key = 1069, .flags = weapon_flag::specialClass | 4U};
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
 
     FieldLoad()
@@ -74,7 +74,7 @@ TEST_CASE("SaveFields_Should_EncodeZeroCount_If_NoFieldsAreActive", "[io][save][
 
 TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][save][fields]")
 {
-    const Weapon pulsa{.key = 1052};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
     battle->pulse_count = 1;
     battle->pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
@@ -87,7 +87,7 @@ TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][s
 
 TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save][fields]")
 {
-    const Weapon pulsa{.key = 1052};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
     battle->pulse_count = 1;
     battle->pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[i
 
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapshotsOnResave", "[io][save][roundtrip]")
 {
-    std::array<Weapon, 2> weapons{Weapon{.key = 1052}, vortex};
+    std::array<Weapon, 2> weapons{Weapon{.key = 1052, .flags = weapon_flag::specialClass}, vortex};
     game->catalog.weapons = weapons.data();
     game->catalog.weapon_count = weapons.size();
     game->session.battle->timing.pulse.front().count = 1;

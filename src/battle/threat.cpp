@@ -58,7 +58,7 @@ void denseSight(const Map * map, const Unit * unit, Position position, bool weig
             break;
         }
 
-        if (weighted && ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass))
+        if (weighted && (weapon->effect() == WeaponEffect::AreaShot))
         {
             continue;
         }

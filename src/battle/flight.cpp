@@ -141,8 +141,8 @@ void flight::stepProjectile(const Battle & battle, const EventSink & events, Pro
     }
 
     const auto & times = battle.timing.missiles.at(projectile->sheet).flight.at(projectile->angle);
-    const bool trailDisabled = (projectile->missile != Missile::None) ||
-                               ((projectile->weapon->flags & weapon_flag::effectMask) == weapon_flag::liftBeam);
+    const bool trailDisabled =
+        (projectile->missile != Missile::None) || (projectile->weapon->effect() == WeaponEffect::LiftaDroppa);
     const int trail = trailDisabled ? -1 : missileSheet(battle.timing, projectile->weapon->secondary);
 
     /* A new sprite appears at the preceding position and advances on the following animation

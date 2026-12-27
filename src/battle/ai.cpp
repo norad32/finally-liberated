@@ -150,8 +150,7 @@ void recordLaterTarget(const Session & session, bool first, int target, Choices 
 void selectTarget(Session * session, Dice dice, Unit * attacker, const Weapon * weapon, int slot, Choices * c)
 {
     const bool first = c->move == ai_order::noScore;
-    const bool indirect = ((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
-                          ((weapon->flags & weapon_flag::indirect) != 0U);
+    const bool indirect = !weapon->needsLineOfSight();
     int best = -1;
     int value = static_cast<int>(!first);
     int range = weapon->range;

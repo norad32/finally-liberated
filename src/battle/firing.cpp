@@ -209,8 +209,9 @@ int shotLimit(const Unit & unit, const WeaponProfile & profile)
     for (int i = profile.first; i < profile.end; i++)
     {
         const Weapon * weapon = unitWeapon(&unit, i);
-        const unsigned effect = (weapon != nullptr) ? weapon->flags & weapon_flag::effectMask : 0;
-        shots += (effect == weapon_flag::kustomBurst) || (effect == weapon_flag::liftBeam) ? combat_rules::burstLimit : 1;
+        const WeaponEffect effect = weapon != nullptr ? weapon->effect() : WeaponEffect::Shot;
+        const bool burst = (effect == WeaponEffect::KustomKannon) || (effect == WeaponEffect::LiftaDroppa);
+        shots += burst ? combat_rules::burstLimit : 1;
     }
 
     return shots;
@@ -388,9 +389,7 @@ namespace
 
 bool canFireAtCell(const Weapon & weapon)
 {
-    // Cell-capable launchers (Pulsa) are not ordinary area weapons.
-    return ((weapon.flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
-           ((weapon.flags & weapon_flag::specialMask) == weapon_flag::pulse);
+    return (weapon.effect() == WeaponEffect::AreaShot) || (weapon.effect() == WeaponEffect::PulsaRokkit);
 }
 
 bool canFire(const Unit & unit, int slot, int distance)
@@ -607,9 +606,8 @@ void rateSnapFireBanks(Game & game, const Unit & target, Unit & attacker, Reacti
         {
             const Weapon * weapon = unitWeapon(&attacker, i);
 
-            if ((weapon == nullptr) ||
-                (((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) && (target.altitude > 1)) ||
-                (((weapon->flags & weapon_flag::specialClass) != 0U) && (target.altitude != 0)))
+            if ((weapon == nullptr) || ((weapon->effect() == WeaponEffect::AreaShot) && (target.altitude > 1)) ||
+                (weapon->isSpecial() && (target.altitude != 0)))
             {
                 continue;
             }

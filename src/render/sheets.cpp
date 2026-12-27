@@ -781,13 +781,13 @@ void loadPulseArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
 {
     BattleView & view = *game->session.battleView;
 
-    if (((w->flags & weapon_flag::specialMask) == weapon_flag::vortex) && (view.vortexArt.front().front().count == 0))
+    if ((w->effect() == WeaponEffect::VortexMissile) && (view.vortexArt.front().front().count == 0))
     {
         ok = ok && loadVortexArt(game, set);
         return;
     }
 
-    if (((w->flags & weapon_flag::specialMask) == weapon_flag::pulse) && (view.pulse_art.front().front().count == 0))
+    if ((w->effect() == WeaponEffect::PulsaRokkit) && (view.pulse_art.front().front().count == 0))
     {
         if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, view.pulse_art) ||
             !actions(game, set.asFile(), sprite_art::pulseStartPage, 0, 1, view.pulse_art.at(4), sprite_art::pulseFrames) ||
@@ -1008,7 +1008,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
 
             loadPulseArt(game, set, ok, w);
 
-            const bool lift = (w->flags & weapon_flag::effectMask) == weapon_flag::liftBeam;
+            const bool lift = w->effect() == WeaponEffect::LiftaDroppa;
 
             if (lift && (session->battleView->lift_beam.front().front().count == 0))
             {

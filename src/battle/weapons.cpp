@@ -158,8 +158,7 @@ WeaponProfile weaponProfile(const Unit & unit, int bank)
 
         profile.maximum = std::max<int>(weapon->range, profile.maximum);
 
-        if (((weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass) ||
-            ((weapon->flags & weapon_flag::indirect) != 0U))
+        if (!weapon->needsLineOfSight())
         {
             profile.indirect = true;
         }
@@ -171,7 +170,7 @@ WeaponProfile weaponProfile(const Unit & unit, int bank)
 
         if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
-            profile.minimum = weapon->key == weapon_key::pulsaRokkit ? weapons_rules::pulsaMinimum : weapon->range / 4;
+            profile.minimum = weapon->effect() == WeaponEffect::PulsaRokkit ? weapons_rules::pulsaMinimum : weapon->range / 4;
         }
     }
 

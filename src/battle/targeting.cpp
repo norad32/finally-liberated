@@ -204,7 +204,7 @@ int targetValue(const Session & session, Dice dice, const Unit * attacker, const
         return 0;
     }
 
-    if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::liftBeam)
+    if (weapon->effect() == WeaponEffect::LiftaDroppa)
     {
         return liftValue(*target->unitType);
     }
@@ -212,13 +212,13 @@ int targetValue(const Session & session, Dice dice, const Unit * attacker, const
     Weapon preview{};
     int chance{};
 
-    if ((weapon->flags & weapon_flag::effectMask) == weapon_flag::weirdboyTower)
+    if (weapon->effect() == WeaponEffect::WeirdboyTower)
     {
         preview = *weapon;
         chance = towerPreview(&session, dice, attacker, &preview);
         weapon = &preview;
     }
-    else if (((weapon->flags & weapon_flag::effectClass) == 0U) && (weapon->key == weapon_key::bubbleChukka))
+    else if (weapon->effect() == WeaponEffect::BubbleChukka)
     {
         if ((target->unitType->flags & unit_type_flag::kindMask) == unit_type_flag::infantry)
         {

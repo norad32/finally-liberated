@@ -195,15 +195,15 @@ void projectVolley(const Session & session, const Unit & left, int slot, Project
 
 Missile missileKind(const Weapon & weapon)
 {
-    switch (weapon.flags & weapon_flag::specialMask)
+    switch (weapon.effect())
     {
-        case weapon_flag::barrage:
+        case WeaponEffect::BarrageMissile:
             return Missile::Barrage;
 
-        case weapon_flag::warp:
+        case WeaponEffect::WarpMissile:
             return Missile::Warp;
 
-        case weapon_flag::vortex:
+        case WeaponEffect::VortexMissile:
             return Missile::Vortex;
 
         default:
@@ -268,15 +268,15 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
     Session & session = game->session;
     Battle & battle = *session.battle;
     const Weapon * weapon = unitWeapon(left, slot);
-    const unsigned effect = weapon->flags & weapon_flag::effectMask;
+    const WeaponEffect effect = weapon->effect();
 
-    if (effect == weapon_flag::liftBeam)
+    if (effect == WeaponEffect::LiftaDroppa)
     {
         combat::liftAttack(*game, left, t, weapon, previous);
         return;
     }
 
-    if ((effect == weapon_flag::kustomBurst) && (t != nullptr))
+    if ((effect == WeaponEffect::KustomKannon) && (t != nullptr))
     {
         combat::kustomVolley(*game, left, t, weapon);
         return;
@@ -298,7 +298,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
         return;
     }
 
-    if ((weapon->flags & weapon_flag::specialMask) == weapon_flag::pulse)
+    if (effect == WeaponEffect::PulsaRokkit)
     {
         launchPulsa(game, left, &shot);
 
@@ -312,7 +312,7 @@ void combat_effects::launch(Game * game, Unit * left, Unit * t, int slot, int pr
     }
     else
     {
-        const bool indirect = (weapon->flags & weapon_flag::classMask) == weapon_flag::indirectClass;
+        const bool indirect = effect == WeaponEffect::AreaShot;
         projectVolley(session,
                       *left,
                       slot,

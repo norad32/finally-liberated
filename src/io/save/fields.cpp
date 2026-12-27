@@ -117,7 +117,7 @@ bool restoreField(Map & map, Pulse & field)
 
     if (field.vortex)
     {
-        if ((static_cast<unsigned>(field.state) >= board::dieSides) || (field.weapon->key != weapon_key::vortexMissile))
+        if ((static_cast<unsigned>(field.state) >= board::dieSides) || (field.weapon->effect() != WeaponEffect::VortexMissile))
         {
             return false;
         }
@@ -128,7 +128,8 @@ bool restoreField(Map & map, Pulse & field)
     }
 
     if ((static_cast<unsigned>(field.state) > 4) || (field.radius != 2) ||
-        (static_cast<unsigned>(field.direction) > slot_rules::lastHeading) || (field.weapon->key != weapon_key::pulsaRokkit))
+        (static_cast<unsigned>(field.direction) > slot_rules::lastHeading) ||
+        (field.weapon->effect() != WeaponEffect::PulsaRokkit))
     {
         return false;
     }

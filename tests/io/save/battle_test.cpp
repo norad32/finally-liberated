@@ -91,7 +91,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewRoundInOpeningBattl
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpanding", "[io][save][battle]")
 {
     write("0.dat", "previous");
-    const Weapon pulsa{.key = 1052};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulse_count = 1;
     battle.pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
@@ -100,7 +100,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeCasualtyCount", "[io][save][battle]")
 {
-    const Weapon pulsa{.key = 1052};
+    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulse_count = 1;
     battle.pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
