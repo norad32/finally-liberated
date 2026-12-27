@@ -1,5 +1,6 @@
 #include "battle/movement/altitude.hpp"
 #include "battle/movement/orders.hpp"
+#include "battle/movement/route_progress.hpp"
 #include "battle/movement/step.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
@@ -112,6 +113,128 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_MoveWholeDetachment_If_MovingInForma
     CHECK(mate.route.goal.x == 12);
     CHECK(mate.route.goal.y == 7);
     CHECK_FALSE(stranger.route.active);
+}
+
+namespace
+{
+
+bool isWaiting(const Unit & unit)
+{
+    return (unit.flags & unit_flag::waiting) != 0U;
+}
+
+// A second vehicle stands on the next tile.
+struct Queue : Orders
+{
+    Unit * ahead = &add(type, 0, {.x = 10, .y = 9});
+
+    Queue()
+    {
+        ahead->movement = 8;
+        ahead->route.goal = ahead->position;
+        shooter->route.goal = {.x = 10, .y = 7};
+        shooter->route.count = 1;
+        shooter->route.runs.front() = {.length = 3, .direction = 0};
+    }
+
+    void drive(int y) const
+    {
+        ahead->route.goal = {.x = 10, .y = y};
+        ahead->route.resume = true;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_Wait_If_UnitAheadIsUnderWay", "[battle][orders]")
+{
+    drive(6);
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK(isWaiting(*shooter));
+    CHECK_FALSE(shooter->route.active);
+    CHECK(shooter->route.count == 1);
+    CHECK(shooter->movement == 8);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_MoveOn_If_WayIsClearAgain", "[battle][orders]")
+{
+    drive(6);
+    REQUIRE(routes::beginStep(*game, *shooter));
+    ahead->position = {.x = 10, .y = 8};
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.active);
+    CHECK(shooter->route.next.y == 9);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_GoAround_If_UnitAheadStandsStill", "[battle][orders]")
+{
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.count != 0);
+    CHECK(shooter->route.runs.front().direction != 0);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_NotWait_If_UnitAheadHasNoOrder", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    ahead->route.goal = {};
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_NotWait_If_UnitAheadIsWaitingToo", "[battle][orders]")
+{
+    drive(6);
+    ahead->flags |= unit_flag::waiting;
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+}
+
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishTurning_If_AnotherOneWaits", "[battle][orders]")
+{
+    drive(6);
+    session->moveInFormation = true;
+    battle->phase.move();
+    ahead->route.rotating = true;
+    ahead->route.heading = 2;
+    REQUIRE(routes::beginStep(*game, *shooter));
+    REQUIRE(isWaiting(*shooter));
+
+    for (int poll = 0; (poll < 10) && !ahead->route.active; poll++)
+    {
+        pollRoutes(*game);
+    }
+
+    CHECK(ahead->route.active);
+}
+
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetEveryUnitTurn_If_DetachmentMovesInFormation", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    shooter->route = {};
+    ahead->position.x = 12;
+    REQUIRE(issueOrder(*game, 14, 10));
+    REQUIRE(shooter->route.rotating);
+    REQUIRE(ahead->route.rotating);
+
+    for (int poll = 0; poll < 10; poll++)
+    {
+        pollRoutes(*game);
+    }
+
+    CHECK((ahead->flags & unit_flag::inTransit) != 0U);
+    CHECK((shooter->flags & unit_flag::inTransit) != 0U);
+}
+
+TEST_CASE_METHOD(Queue, "IssueOrder_Should_LetRearUnitWait_If_DetachmentMovesInFormation", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    shooter->route = {};
+    REQUIRE(issueOrder(*game, 10, 7));
+    CHECK(isWaiting(*shooter));
+    CHECK(shooter->undo.valid);
+    CHECK(ahead->route.active);
 }
 
 TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestorePositionAndMovement", "[battle][orders]")

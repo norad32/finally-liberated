@@ -185,7 +185,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
             route.charging = false;
             unit.position.facing = board::standing(board::heading(unit.position.facing));
         }
-        else if (routes::beginStep(game, unit))
+        else if (routes::beginStep(game, unit) && ((unit.flags & unit_flag::waiting) == 0U))
         {
             /* Only the leader retries at time zero when its callback chains the next step. */
             if (unit.isSquad())
@@ -310,63 +310,87 @@ bool isWaitingAtMidpoint(const Unit & unit)
     return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::leader).wait != 0);
 }
 
+/* Poll only the selected route or formation. An unrelated squad can still be finishing a
+   previous withdrawal. */
+bool isPolled(const Battlefield & battlefield, const Unit & unit)
+{
+    const Unit & selected = battlefield.units.at(battlefield.selected);
+    return (&unit == &selected) || (battlefield.moveInFormation && sameDetachment(unit, selected));
+}
+
+enum class PollResult : uint8_t
+{
+    Finished,
+    Busy, // Moving, turning, climbing or waiting.
+    StepStarted,
+};
+
+PollResult pollRoute(BattleGame & game, Unit & unit)
+{
+    const auto isStepping = [&unit] { return (unit.flags & unit_flag::inTransit) != 0U; };
+
+    if (unit.flightDelta != 0)
+    {
+        return PollResult::Busy;
+    }
+
+    const bool stepping = isStepping();
+
+    if ((unit.flightDelay != 0) && unit.route.active)
+    {
+        unit.flightDelay = 0;
+
+        if (routes::beginStep(game, unit))
+        {
+            return !stepping && isStepping() ? PollResult::StepStarted : PollResult::Busy;
+        }
+    }
+
+    if (continueRotation(game, unit))
+    {
+        return !stepping && isStepping() ? PollResult::StepStarted : PollResult::Busy;
+    }
+
+    if ((unit.route.active && !isWaitingAtMidpoint(unit)) || unit.isWalking())
+    {
+        return PollResult::Busy;
+    }
+
+    if (unit.route.active)
+    {
+        unit.route.count = 0;
+        unit.route.goal = unit.position;
+        unit.route.finishing = true;
+        game.battlefield.battle->finishingStep = true;
+        game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
+    }
+
+    return PollResult::Finished;
+}
+
+// Only one unit starts a step in each poll. The others get their turn in the next one.
 bool resumeRoutes(BattleGame & game)
 {
-    Battlefield & battlefield = game.battlefield;
+    bool busy = false;
 
-    for (int i = 0; i < battlefield.count; i++)
+    for (Unit & unit : game.battlefield.allUnits())
     {
-        Unit & unit = battlefield.units.at(i);
-
-        /* Poll only the selected route or formation. An unrelated squad can still be finishing a
-           previous withdrawal. */
-        if ((i != battlefield.selected) &&
-            (!battlefield.moveInFormation || !sameDetachment(unit, battlefield.units.at(battlefield.selected))))
+        if (!isPolled(game.battlefield, unit))
         {
             continue;
         }
 
-        if (unit.flightDelta != 0)
+        const PollResult result = pollRoute(game, unit);
+
+        if (result == PollResult::StepStarted)
         {
             return true;
         }
 
-        if ((unit.flightDelay != 0) && unit.route.active)
-        {
-            unit.flightDelay = 0;
-
-            if (routes::beginStep(game, unit))
-            {
-                return true;
-            }
-        }
-
-        if (continueRotation(game, unit))
-        {
-            return true;
-        }
-
-        if (unit.route.active && !isWaitingAtMidpoint(unit))
-        {
-            return true;
-        }
-
-        if (unit.isWalking())
-        {
-            return true;
-        }
-
-        if (unit.route.active)
-        {
-            unit.route.count = 0;
-            unit.route.goal = unit.position;
-            unit.route.finishing = true;
-            battlefield.battle->finishingStep = true;
-            game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
-        }
+        busy |= result == PollResult::Busy;
     }
 
-    return false;
+    return busy;
 }
 
 void finishRoutePoll(BattleGame & game)

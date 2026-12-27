@@ -104,14 +104,7 @@ bool updateRange(Battlefield & battlefield)
     {
         // The movement search projects detachment mates even with the
         // overlay off. Restoring a displaced mate re-marks its current cell.
-        for (Unit & mate : battlefield.allUnits())
-        {
-            if ((&unit != &mate) && sameDetachment(unit, mate) && !sameTile(mate.position, mate.route.goal))
-            {
-                mate.reserved = false;
-                mate.stripped = false;
-            }
-        }
+        remarkDetachment(battlefield, unit);
 
         for (int i = 0; i < map.width * map.height; i++)
         {

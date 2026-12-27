@@ -77,23 +77,7 @@ void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment
 
         pauseSearch(game);
         findRoute(battlefield, unit, unit.position.x, unit.position.y, true, true);
-
-        /* Restoring projected detachment mates to their live anchors drops the previous step's
-           reservation bit. */
-        for (Unit & mate : battlefield.allUnits())
-        {
-            if ((&mate == &unit) || !sameDetachment(unit, mate))
-            {
-                continue;
-            }
-
-            if (!sameTile(mate.position, mate.route.goal))
-            {
-                mate.reserved = false;
-                mate.stripped = false;
-            }
-        }
-
+        remarkDetachment(battlefield, unit);
         total += rateUnit(game, unit);
 
         if (battlefield.ratingOf(unit).score > ((best != nullptr) ? battlefield.ratingOf(*best).score : 0))

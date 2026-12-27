@@ -91,6 +91,7 @@ inline constexpr uint32_t shielded = 0x400U;
 inline constexpr uint32_t titan = 0x800U;
 inline constexpr uint32_t aircraft = 0x1000U;
 inline constexpr uint32_t inTransit = 0x2000U;
+inline constexpr uint32_t waiting = 0x4000U; // For the unit on the next tile to move on.
 inline constexpr uint32_t moveOrFire = 0x10000U;
 inline constexpr uint32_t fireAndMove = 0x20000U;
 inline constexpr uint32_t inCloseCombat = 0x40000U;
