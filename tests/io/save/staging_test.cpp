@@ -1,3 +1,4 @@
+#include "battle/turn/turn.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle_view/announcements.hpp"

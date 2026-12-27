@@ -1,68 +1,19 @@
-add_fl_library(fl_battle
-    ai.cpp
-    ai_army.cpp
-    area_damage.cpp
-    army.cpp
-    casualties.cpp
-    close_combat.cpp
-    combat_rules.cpp
-    command.cpp
-    damage.cpp
-    deploy.cpp
-    deployment_zones.cpp
-    firing.cpp
-    flight.cpp
-    force_field.cpp
-    formation.cpp
-    geometry.cpp
-    grid.cpp
-    impact.cpp
-    map.cpp
-    morale.cpp
-    motion.cpp
-    mounts.cpp
-    occupancy.cpp
-    orders.cpp
-    projectiles.cpp
-    route_progress.cpp
-    route_search.cpp
-    selection.cpp
-    sight.cpp
-    simulation.cpp
-    squad_layout.cpp
-    state_hash.cpp
-    step.cpp
-    structures.cpp
-    targeting.cpp
-    threat.cpp
-    transport.cpp
-    travel_cost.cpp
-    turn.cpp
-    weapons.cpp
-    weapons/area_shot.cpp
-    weapons/barrage_missile.cpp
-    weapons/kustom_kannon.cpp
-    weapons/launch.cpp
-    weapons/lifta_droppa.cpp
-    weapons/missile.cpp
-    weapons/pulsa_rokkit.cpp
-    weapons/pulse_field.cpp
-    weapons/shot.cpp
-    weapons/volley.cpp
-    weapons/vortex_missile.cpp
-    weapons/warp_missile.cpp
-    withdraw.cpp
+add_fl_library(fl_battle)
+target_link_libraries(fl_battle
+    PUBLIC fl_io
+    PRIVATE fl_platform
 )
-target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
-# These set up a battle or show it.
+add_subdirectory(ai)
+add_subdirectory(combat)
+add_subdirectory(deployment)
+add_subdirectory(map)
+add_subdirectory(movement)
+add_subdirectory(turn)
+add_subdirectory(units)
+add_subdirectory(weapons)
+
+# The running battle of the game, with its screen.
 if(FL_BUILD_GAME)
-    target_sources(fl_game PRIVATE
-        animation.cpp
-        loop.cpp
-        muster.cpp
-        playback.cpp
-        preset_battle.cpp
-        session.cpp
-    )
+    add_subdirectory(session)
 endif()

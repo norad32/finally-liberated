@@ -1,0 +1,12 @@
+if(FL_BUILD_GAME)
+    target_sources(game_tests PRIVATE
+        area_shot_test.cpp
+        barrage_missile_test.cpp
+        launch_test.cpp
+        lifta_droppa_test.cpp
+        pulse_field_test.cpp
+        shot_test.cpp
+        vortex_missile_test.cpp
+        warp_missile_test.cpp
+    )
+endif()

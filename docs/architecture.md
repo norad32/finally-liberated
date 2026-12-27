@@ -12,7 +12,7 @@ The diagram leaves out links already implied by a longer path. The
 
 - Only `src/app/main.cpp` includes SDL headers, and only `src/media/movie.cpp` includes FFmpeg headers.
 - No library may depend on `fl_game`. Of the libraries, only `fl_media` and `fl_game` need FFmpeg.
-- `fl_battle` holds all battle rules and runs without a screen. `tests/headless/` links to it alone and plays a battle between two computer armies.
+- `fl_battle` holds all battle rules and runs without a screen. `tests/battle/headless/` links to it alone and plays a battle between two computer armies.
 - The rules report what happens as events (`inc/fl/battle/event.hpp`). `src/battle_view/` and the battle sounds listen and run at once, because their timing affects random rolls.
 - The campaign, save and interface code inside `fl_game` is still mutually dependent.
 
@@ -49,9 +49,24 @@ their own 10 ms timer and end most phases.
 The build embeds the menu artwork, resampling filter and version in headers
 under `build/<preset>/generated/fl/`.
 
+### Battle folders
+
+| Folder in `src/battle/` | Job |
+| --- | --- |
+| `map/` | Tiles, terrain, buildings and lines of sight |
+| `units/` | Armies, squads and weapon mounts |
+| `movement/` | Orders, routes, steps and transports |
+| `combat/` | Targets, hits, damage and losses |
+| `weapons/` | One file per weapon effect |
+| `ai/` | The computer's decisions |
+| `deployment/` | Placing the armies |
+| `turn/` | Commands, turns and battle steps |
+| `session/` | Setup, clock and animation of the running battle, part of `fl_game` |
+
 ### Add a source file
 
-Add the file to the `CMakeLists.txt` beside it. Independent code belongs in
+Add the file to the `CMakeLists.txt` beside it. In `src/battle/` and `tests/battle/`, each
+folder lists its own files with `target_sources`. Independent code belongs in
 the folder's own library. Battle rules go in `fl_battle`. Code that needs the interface goes in `fl_game`
 through `target_sources`. Prefer small inputs over passing the whole `Game`.
 

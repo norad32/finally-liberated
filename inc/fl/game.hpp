@@ -431,3 +431,6 @@ void pickerInput(Game * g, Input in);
 void advanceCaret(Picker * picker, uint32_t elapsed);
 void drawPicker(Game * g);
 void freePicker(Picker * p);
+
+// Sets up and deploys both armies of a tutorial or campaign battle.
+[[nodiscard]] bool deployArmies(Game * game, const Regiment * enemy);

@@ -1,4 +1,4 @@
-#include "battle/view.hpp"
+#include "battle_view/view.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/command.hpp"

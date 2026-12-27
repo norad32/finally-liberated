@@ -1,3 +1,6 @@
+#include "battle/turn/turn.hpp"
+#include "battle/weapons/pulsa_rokkit.hpp"
+#include "battle/weapons/pulse_field.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"

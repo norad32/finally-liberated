@@ -1,9 +1,8 @@
 #include "fl/battle_view/effects.hpp"
-#include "battle/combat_rules.hpp"
-#include "battle/footprint.hpp"
-#include "battle/geometry.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/footprint.hpp"
+#include "fl/battle/geometry.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit_view.hpp"
 #include "fl/data.hpp"
@@ -24,6 +23,7 @@ namespace
 {
 
 constexpr int footprintBytes = 6;
+constexpr int smokeCycles = 20;
 constexpr int effectFrames = game_limits::effectFrames;
 constexpr int lastSmokeFrame = effectFrames + game_limits::wreckFrames;
 constexpr size_t dustSlots = 256;
@@ -156,7 +156,7 @@ void show(Game & game, const battle_event::PartDestroyed & event)
 {
     game.session.battleView->effects.hullSmoke.push_back(HullSmoke{
         .unitIndex = event.unitIndex,
-        .cycles = combat_rules::smokeCycles,
+        .cycles = smokeCycles,
         .channel = event.channel,
         .bursting = true,
     });
@@ -170,7 +170,7 @@ void show(Game & game, const battle_event::VehicleWrecked & event)
 void show(Game & game, const battle_event::WreckIgnited & event)
 {
     game.session.battleView->effects.wreckFires.push_back(
-        {.fallenIndex = event.fallenIndex, .animation = {.cycles = combat_rules::smokeCycles}});
+        {.fallenIndex = event.fallenIndex, .animation = {.cycles = smokeCycles}});
 }
 
 void show(Game & game, const battle_event::VehicleSwallowed & event)
@@ -179,7 +179,7 @@ void show(Game & game, const battle_event::VehicleSwallowed & event)
     game.session.battleView->effects.vortexBursts.push_back(VortexBurst{
         .x = position.x * board::tilePixels,
         .y = screenY(&game.session.map, position),
-        .animation = {.cycles = combat_rules::smokeCycles},
+        .animation = {.cycles = smokeCycles},
     });
 }
 

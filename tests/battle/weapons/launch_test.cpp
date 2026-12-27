@@ -1,3 +1,4 @@
+#include "battle/weapons/launch.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/game.hpp"

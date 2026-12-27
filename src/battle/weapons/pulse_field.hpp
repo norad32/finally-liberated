@@ -1,7 +1,7 @@
 #pragma once
 
-struct FieldSnapshot;
 struct BattleGame;
+struct FieldSnapshot;
 struct Map;
 struct Position;
 struct Pulse;
@@ -41,3 +41,5 @@ void resolve(BattleGame & game, Pulse & field);
 void tickDrift(BattleGame & game, Pulse & field, int elapsed);
 
 } // namespace vortex
+
+void pollPulses(BattleGame * g);

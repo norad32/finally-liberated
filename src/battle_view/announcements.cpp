@@ -1,5 +1,5 @@
 #include "fl/battle_view/announcements.hpp"
-#include "battle/view.hpp"
+#include "battle_view/view.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"

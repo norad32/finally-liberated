@@ -1,5 +1,6 @@
 #pragma once
 
+#include "battle/movement/route_search.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/io/catalog.hpp"

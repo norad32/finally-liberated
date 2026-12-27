@@ -1,3 +1,4 @@
+#include "battle/weapons/vortex_missile.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"

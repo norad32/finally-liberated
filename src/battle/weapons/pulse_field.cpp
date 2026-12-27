@@ -1,4 +1,6 @@
 #include "battle/weapons/pulse_field.hpp"
+#include "battle/combat/flight.hpp"
+#include "battle/weapons/pulsa_rokkit.hpp"
 #include "fl/battle.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"

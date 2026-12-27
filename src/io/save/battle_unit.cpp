@@ -1,6 +1,6 @@
 #include "io/save/battle_unit.hpp"
-#include "battle/firing.hpp"
 #include "fl/battle.hpp"
+#include "fl/battle/attack.hpp"
 #include "fl/battle/formation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"

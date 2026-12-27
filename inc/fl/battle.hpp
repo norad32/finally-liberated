@@ -4,7 +4,10 @@
 #include "fl/battle/grid.hpp"   // IWYU pragma: export
 #include "fl/battle/limits.hpp" // IWYU pragma: export
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include <array>
@@ -307,12 +310,8 @@ bool readRegionalCompany(Reader * r, Regiment * dest, int index, const uint8_t *
 bool readDetachment(Reader * r, Regiment * dest, int i, int j, const uint8_t * army, const Catalog * catalog);
 bool loadMap(const char * root, const char * name, Map * map);
 bool restoreStructures(Reader * r, Map * map);
-Structure * findStructure(Map * map, int x, int y);
 Structure * findDamageable(Map * map, int x, int y);
-bool damageObject(Map * map, Structure * structure);
-bool updateCrater(Map * map, int x, int y, Structure * structure, char theme);
 void markWreck(Map * map, const UnitType * unitType, Position position, int direction);
-void markObjects(Map * map);
 bool canDigIn(const Map * map, int x, int y);
 void freeMap(Map * map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
@@ -354,8 +353,5 @@ void scanVisibility(MatchState * session, Unit * movingUnit);
 
 // The height in elevation levels from which a unit sees and is seen.
 int sightHeight(const Unit & unit);
-bool traceField(const Map * map, int x, int y, int tx, int ty, int * hitX, int * hitY, bool field);
-bool sightRay(const Map * map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * seen);
-int tileSight(const Map * map, int x, int y, int radius, int minimum, uint8_t * seen);
 void drawTerrain(Surface * s, const Map * map, int left, int top, int zoom, bool grid, File font);
 bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int * x, int * y);

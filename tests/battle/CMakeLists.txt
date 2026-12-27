@@ -1,0 +1,13 @@
+add_subdirectory(ai)
+add_subdirectory(combat)
+add_subdirectory(deployment)
+add_subdirectory(map)
+add_subdirectory(movement)
+add_subdirectory(turn)
+add_subdirectory(units)
+add_subdirectory(weapons)
+add_subdirectory(headless)
+
+if(FL_BUILD_GAME)
+    add_subdirectory(session)
+endif()
