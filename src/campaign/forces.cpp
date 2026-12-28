@@ -34,7 +34,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalog
     };
     memcpy(force->name.data(), start, sizeof force->name);
     memcpy(force->labels.data(), army.labels.data(), sizeof force->labels);
-    PlayerRoster * roster = &force->roster;
+    RegimentRoster * roster = &force->roster;
     roster->region = storage::at(header, regiment_record::region);
     roster->currentCompany = storage::at(header, regiment_record::cursor);
     roster->mask = storage::at(header, regiment_record::presence);
@@ -85,7 +85,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalog
         force->slots.at(i) = army.slots.at(i);
         roster->strength.at(i) = army.strength.at(i);
         roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::status);
-        roster->understrength.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::understrength);
+        roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::hasMissingUnits);
         roster->live.at(i) = army.live.at(i);
     }
 

@@ -49,10 +49,10 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_ExcludeDetachedUnitsFromLiveCo
     CHECK(savedDetachment().substr(34, 8) == "\x01\0\x01\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_IncludeVacanciesInDetachmentSize", "[io][save][detachment]")
+TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_IncludeMissingUnitsInDetachmentSize", "[io][save][detachment]")
 {
     game->session.count = 2;
-    game->session.armies.at(1).vacancies.front() = 1;
+    game->session.armies.at(1).missingUnits.front() = 1;
     CHECK(savedDetachment().substr(2, 2) == "\x03\0"sv);
 }
 

@@ -26,7 +26,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UseBothPresetCompanyLabels_If_Open
     CHECK(savedRoster().substr(4130, 7) == "\002II\003Red"sv);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasVacancies", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasEmptySlots", "[io][save][roster]")
 {
     useCampaignForce();
     const DetachmentCard card{.key = 100, .count = 1};

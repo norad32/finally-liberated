@@ -57,8 +57,8 @@ inline constexpr size_t low = middle + 1;
 inline constexpr size_t keyLow = low + 1;
 inline constexpr size_t keyHigh = keyLow + 1;
 inline constexpr size_t status = keyHigh + 1;
-inline constexpr size_t understrength = status + 1;
-inline constexpr size_t region = understrength + 1;
+inline constexpr size_t hasMissingUnits = status + 1;
+inline constexpr size_t region = hasMissingUnits + 1;
 static_assert(region + 1 == regiment_record::detachmentBytes);
 
 } // namespace reserve_record

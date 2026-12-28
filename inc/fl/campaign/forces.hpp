@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/battle/limits.hpp"
-#include "fl/battle/roster.hpp" // IWYU pragma: export
+#include "fl/battle/regiment_roster.hpp" // IWYU pragma: export
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
@@ -26,7 +26,7 @@ struct CampaignForce
 {
     std::vector<uint8_t> source; // The regiment as the save stores it.
     std::array<CompanyRecord, 4> originals{};
-    PlayerRoster roster{};
+    RegimentRoster roster{};
     std::array<char, record_size::titleBytes> name{};
     std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels{};
     int actions{};

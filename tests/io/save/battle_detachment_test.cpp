@@ -34,10 +34,10 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_GroupInterleavedUnitsByDetachmen
     CHECK(players().at(firstUnit + unitId) == 7);
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_NotWritePlaceholdersForVacancies", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_NotWritePlaceholdersForMissingUnits", "[io][save][tactical]")
 {
     splitDetachments();
-    session.armies.at(1).vacancies.front() = 1;
+    session.armies.at(1).missingUnits.front() = 1;
     CHECK(players().size() == firstDetachment + (2 * (42 + 56)));
 }
 

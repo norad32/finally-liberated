@@ -92,7 +92,7 @@ void reviewDetachment(Game * game,
                       const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                       int detachment)
 {
-    PlayerRoster * army = &session->armies.at(session->viewer).roster;
+    RegimentRoster * army = &session->armies.at(session->viewer).roster;
     int alive = 0;
     const int count = (session->forceCount != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
     unsigned live = 0;
@@ -421,7 +421,7 @@ void companyRow(Game * game, int company, int y, bool selected)
     /* Halve the unconverted 555 white using the display's 565 masks before converting the text
        colour. */
     const int ink = selected ? palette::light : palette::half(palette::white);
-    const PlayerRoster * army = &session->armies.at(session->viewer).roster;
+    const RegimentRoster * army = &session->armies.at(session->viewer).roster;
     const auto name = text::field<record_size::titleBytes>(army->companyCommander.at(company));
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());

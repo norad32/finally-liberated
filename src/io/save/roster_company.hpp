@@ -11,7 +11,7 @@ namespace save_io
 
 struct RosterSource
 {
-    std::reference_wrapper<const PlayerRoster> roster;
+    std::reference_wrapper<const RegimentRoster> roster;
     const CampaignForce * force{};
     int armyIndex{};
 

@@ -2,7 +2,7 @@
 
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/roster.hpp"
+#include "fl/battle/regiment_roster.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +34,7 @@ struct Army
     bool human{};
     int companies{};
     std::array<char, game_limits::armyLeaderBytes> armyLeader{};
-    PlayerRoster roster{};
+    RegimentRoster roster{};
     std::vector<uint8_t> source;
 
     // One entry per detachment. Slots count from one within each company.
@@ -42,7 +42,7 @@ struct Army
     std::array<int, map_limits::detachmentSlots> slots{};
     std::array<uint8_t, map_limits::detachmentSlots> company{};
     std::array<uint32_t, map_limits::detachmentSlots> detachmentFlags{};
-    std::array<uint8_t, map_limits::detachmentSlots> vacancies{};
+    std::array<uint8_t, map_limits::detachmentSlots> missingUnits{};
     std::array<int16_t, map_limits::detachmentSlots> baseline{};
     std::array<int16_t, map_limits::detachmentSlots> losses{};
     std::array<Position, map_limits::detachmentSlots> anchors{};

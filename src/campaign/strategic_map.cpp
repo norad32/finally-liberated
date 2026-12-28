@@ -127,7 +127,7 @@ void storeForce(Session * session, int actions)
 
 void moveCard(Session * session, int dest, int src)
 {
-    PlayerRoster * army = &session->armies.front().roster;
+    RegimentRoster * army = &session->armies.front().roster;
     Army & player = session->armies.front();
     player.cards.at(dest) = player.cards.at(src);
     player.company.at(dest) = player.company.at(src);
@@ -136,7 +136,7 @@ void moveCard(Session * session, int dest, int src)
     army->experience.at(dest) = army->experience.at(src);
     army->serial.at(dest) = army->serial.at(src);
     army->strength.at(dest) = army->strength.at(src);
-    army->understrength.at(dest) = army->understrength.at(src);
+    army->hasMissingUnits.at(dest) = army->hasMissingUnits.at(src);
     army->live.at(dest) = army->live.at(src);
     army->tail.at(dest) = army->tail.at(src);
     memcpy(army->detachmentCommanders.at(dest).data(),
@@ -149,7 +149,7 @@ void moveCard(Session * session, int dest, int src)
 void finishForce(Session * session)
 {
     CampaignForce * force = &session->forces.at(session->force_index);
-    PlayerRoster * army = &session->armies.at(session->viewer).roster;
+    RegimentRoster * army = &session->armies.at(session->viewer).roster;
     int count = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
@@ -505,8 +505,8 @@ bool assembleReinforcements(Game * game, Session * session)
 
     Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
     unsigned count = dword(&companyCommanders);
-    PlayerRoster replacement = {.mask = 3, .currentCompany = 1};
-    PlayerRoster * army = &replacement;
+    RegimentRoster replacement = {.mask = 3, .currentCompany = 1};
+    RegimentRoster * army = &replacement;
     bool ok =
         (count >= strategic_map_rules::minimumNames) && (count * record_size::companyCommanderBytes == companyCommanders.left);
 

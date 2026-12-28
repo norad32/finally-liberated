@@ -383,13 +383,13 @@ void selectRosterCompany(Game * game, int slot)
             if (std::cmp_equal(session->armies.front().company.at(i), slot) &&
                 std::cmp_less(session->armies.front().roster.strength.at(i), session->armies.front().cards.at(i)->count))
             {
-                session->armies.front().roster.understrength.at(i) = 1;
+                session->armies.front().roster.hasMissingUnits.at(i) = 1;
             }
         }
     }
 }
 
-void reserve::importCompanyCommander(QuickGame & quick, const PlayerRoster & army, int slot)
+void reserve::importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot)
 {
     CompanyCommander & companyCommander = quick.imported.at(slot);
     Reader fields = {
@@ -458,7 +458,7 @@ void commitRegiment(Session & session)
 bool editCompany(Game * game, int index)
 {
     const Session * session = &game->session;
-    const PlayerRoster * army = &session->armies.front().roster;
+    const RegimentRoster * army = &session->armies.front().roster;
 
     if (game->quick || (static_cast<unsigned>(index) >= 4) || ((army->mask & binary::bit(index)) == 0))
     {
@@ -492,7 +492,7 @@ bool editCompany(Game * game, int index)
 int insertCard(Game * game, const Company * c, int slot)
 {
     Session * session = &game->session;
-    PlayerRoster * army = &session->armies.front().roster;
+    RegimentRoster * army = &session->armies.front().roster;
     const int company = game->quick->slot;
     int i = 0;
 
@@ -521,7 +521,7 @@ int insertCard(Game * game, const Company * c, int slot)
     army->experience.at(i) = card->experience;
     army->serial.at(i) = c->serial.at(slot);
     army->strength.at(i) = card->count;
-    army->understrength.at(i) = 0U;
+    army->hasMissingUnits.at(i) = 0U;
     army->live.at(i) = regiment_record::liveUnits(card->count);
     army->tail.at(i) = 0;
     memcpy(army->detachmentCommanders.at(i).data(),
@@ -1162,7 +1162,7 @@ void assembleCompanies(Game * game,
                        QuickGame * quick,
                        Session * session,
                        int armyIndex,
-                       PlayerRoster * army,
+                       RegimentRoster * army,
                        int & detachmentCount)
 {
     for (int i = 0; i < 4; i++)
@@ -1405,7 +1405,7 @@ void finishArmy(Game * game)
         return;
     }
 
-    PlayerRoster * army = &session->armies.at(armyIndex).roster;
+    RegimentRoster * army = &session->armies.at(armyIndex).roster;
     army->currentCompany = chosenCompany(*quick);
     army->budget = session->budget;
 

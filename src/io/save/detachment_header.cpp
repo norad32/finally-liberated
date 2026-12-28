@@ -69,7 +69,7 @@ bool countUnits(DetachmentHeader & header, const Session & session, DetachmentCo
         header.count++;
     }
 
-    header.count += session.armies.at(context.armyIndex).vacancies.at(context.index);
+    header.count += session.armies.at(context.armyIndex).missingUnits.at(context.index);
     return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
@@ -121,8 +121,8 @@ int deploymentPoints(Session & session,
         return card.price;
     }
 
-    // Vacancies count towards size, but not towards the suppression baseline.
-    const PlayerRoster & roster = session.armies.at(context.armyIndex).roster;
+    // Missing units count towards size, but not towards the suppression baseline.
+    const RegimentRoster & roster = session.armies.at(context.armyIndex).roster;
     const unsigned live = roster.live.at(context.index);
     int points = 0;
 
@@ -140,13 +140,13 @@ int deploymentPoints(Session & session,
         }
     }
 
-    session.armies.at(context.armyIndex).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
+    session.armies.at(context.armyIndex).missingUnits.at(context.index) = card.count - roster.strength.at(context.index);
     return points;
 }
 
-bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, DetachmentHeader & header, int vacancies)
+bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, DetachmentHeader & header, int missingUnits)
 {
-    int total = vacancies;
+    int total = missingUnits;
 
     for (size_t i = 0; i < header.runs.size(); i++)
     {
@@ -279,7 +279,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     session.armies.at(armyIndex).baseline.at(index) = static_cast<int16_t>(baseline);
     session.armies.at(armyIndex).anchors.at(index).facing = record.facing;
 
-    if (!restoreRuns(log, record, header, session.armies.at(armyIndex).vacancies.at(index)))
+    if (!restoreRuns(log, record, header, session.armies.at(armyIndex).missingUnits.at(index)))
     {
         return std::nullopt;
     }

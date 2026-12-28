@@ -70,7 +70,7 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
     target.route = Route{};
     target.target = -1;
     target.undo.valid = false;
-    bool empty = battlefield.armies.at(target.armyIndex).vacancies.at(target.detachment) == 0U;
+    bool empty = battlefield.armies.at(target.armyIndex).missingUnits.at(target.detachment) == 0U;
 
     for (const Unit & other : battlefield.allUnits())
     {

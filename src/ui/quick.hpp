@@ -178,7 +178,7 @@ namespace reserve
 
 void openCompany(Game & game, int slot);
 int companyPoints(const Company & company);
-void importCompanyCommander(QuickGame & quick, const PlayerRoster & army, int slot);
+void importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot);
 
 } // namespace reserve
 void drawTransfer(Game * game);

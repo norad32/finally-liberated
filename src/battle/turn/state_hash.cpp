@@ -94,7 +94,7 @@ void addUnit(Hash & hash, const Unit & unit)
 
 void addArmy(Hash & hash, const Army & army)
 {
-    hash.add(army.points, army.detachmentFlags, army.vacancies, army.baseline, army.losses);
+    hash.add(army.points, army.detachmentFlags, army.missingUnits, army.baseline, army.losses);
 }
 
 void addMap(Hash & hash, const Map & map)

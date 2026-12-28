@@ -419,7 +419,8 @@ int shortage(const Game * game, int slot)
         for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
             if (std::cmp_equal(session->armies.front().company.at(i), game->quick->slot) &&
-                (session->armies.front().slots.at(i) == slot + 1) && (session->armies.front().roster.understrength.at(i) != 0U))
+                (session->armies.front().slots.at(i) == slot + 1) &&
+                (session->armies.front().roster.hasMissingUnits.at(i) != 0U))
             {
                 return i;
             }
@@ -887,9 +888,9 @@ void confirmRepair(Game * game, bool accept)
     if (accept)
     {
         const int i = roster->repairDetachment;
-        PlayerRoster * army = &game->session.armies.front().roster;
+        RegimentRoster * army = &game->session.armies.front().roster;
         army->strength.at(i) = game->session.armies.front().cards.at(i)->count;
-        army->understrength.at(i) = 0U;
+        army->hasMissingUnits.at(i) = 0U;
         army->live.at(i) = regiment_record::liveUnits(army->strength.at(i));
         game->setup.points.front() -= roster->repair_price;
         army->budget = game->setup.points.front();

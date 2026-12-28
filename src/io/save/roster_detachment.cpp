@@ -15,7 +15,7 @@ namespace save_io
 {
 
 roster_file::DetachmentRecord
-captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
+captureRosterDetachment(const RegimentRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
 {
     const bool campaign = kind == RosterKind::Campaign;
     const int startingExperience = kind == RosterKind::QuickBattle ? card.experience : 1;
@@ -32,7 +32,7 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     };
     record.card = card.key;
     record.status = roster.status.at(index);
-    record.understrength = roster.understrength.at(index);
+    record.hasMissingUnits = roster.hasMissingUnits.at(index);
     record.home = roster.tail.at(index);
     return record;
 }

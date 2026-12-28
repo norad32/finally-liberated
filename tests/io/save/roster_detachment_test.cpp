@@ -58,7 +58,7 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepRosterNameBytesAfter
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_PreserveDetachmentStatusBytes", "[io][save][roster]")
 {
     force.roster.status.front() = 1;
-    force.roster.understrength.front() = 2;
+    force.roster.hasMissingUnits.front() = 2;
     force.roster.tail.front() = 0xee;
     CHECK(savedCard().ends_with("\x01\x02\xee"sv));
 }

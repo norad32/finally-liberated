@@ -55,7 +55,7 @@ To buy a detachment:
 
 ### Repairs and reserves
 
-- **Repair:** Click the repair icon on an understrength detachment and confirm the price to replace all missing units. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 points. Replacing two together costs 35.
+- **Repair:** To replace all missing units, click the detachment’s repair icon and confirm the cost. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 points. Replacing two together costs 35.
 - **Transfer:** Right-click a detachment or company and choose **Transfer** to put it in reserve for free. Right-click a compatible empty slot to assign it. Transfers within the same region are immediate. Other regions must wait until next turn.
 - **Remove:** Permanently disband a detachment or company for half its point value. You must leave at least one detachment in the regiment.
 

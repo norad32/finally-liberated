@@ -115,7 +115,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
     /* Count linked units before casualties. The detachment total also includes empty strategic
        slots. */
     battlefield.armies.at(armyIndex).baseline.at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
-    battlefield.armies.at(armyIndex).vacancies.at(detachment) = card.count - (battlefield.count - first);
+    battlefield.armies.at(armyIndex).missingUnits.at(detachment) = card.count - (battlefield.count - first);
 
     if (strip == nullptr)
     {

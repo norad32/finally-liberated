@@ -105,7 +105,7 @@ struct DetachmentRecord
     std::array<uint8_t, 3> live{}; // One bit per unit, highest byte first.
     uint16_t card{};
     uint8_t status{};
-    uint8_t understrength{};
+    uint8_t hasMissingUnits{};
     uint8_t home{};
 
     static void fields(auto & file, auto & detachment)
@@ -117,7 +117,7 @@ struct DetachmentRecord
              detachment.live,
              detachment.card,
              detachment.status,
-             detachment.understrength,
+             detachment.hasMissingUnits,
              detachment.home);
     }
 };

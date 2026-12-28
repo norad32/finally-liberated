@@ -262,7 +262,7 @@ namespace
 bool removeCard(Game * game, int slot, bool transfer)
 {
     Session * session = &game->session;
-    PlayerRoster * army = &session->armies.front().roster;
+    RegimentRoster * army = &session->armies.front().roster;
     auto * quick = game->quick.get();
     Company * company = &quick->companies.at(quick->slot);
     int i = 0;
@@ -302,7 +302,7 @@ bool removeCard(Game * game, int slot, bool transfer)
         item.at(reserve_record::keyLow) = static_cast<uint8_t>(card->key);
         item.at(reserve_record::keyHigh) = static_cast<uint8_t>(static_cast<uint16_t>(card->key) >> binary::byteBits);
         item.at(reserve_record::status) = army->status.at(i);
-        item.at(reserve_record::understrength) = army->understrength.at(i);
+        item.at(reserve_record::hasMissingUnits) = army->hasMissingUnits.at(i);
         item.at(reserve_record::region) = army->region;
     }
     else
@@ -385,11 +385,11 @@ int assignCard(Game * game, int slot, unsigned index)
         return transfer_layout::noSpace;
     }
 
-    PlayerRoster * army = &session->armies.front().roster;
+    RegimentRoster * army = &session->armies.front().roster;
     army->experience.at(i) = item.at(0);
     army->strength.at(i) = item.at(reserve_record::strength);
-    army->understrength.at(i) =
-        std::cmp_less(item.at(reserve_record::strength), card->count) ? 1 : item.at(reserve_record::understrength);
+    army->hasMissingUnits.at(i) =
+        std::cmp_less(item.at(reserve_record::strength), card->count) ? 1 : item.at(reserve_record::hasMissingUnits);
     army->live.at(i) = (uint32_t{item.at(reserve_record::high)} << binary::wordBits) |
                        (uint32_t{item.at(reserve_record::middle)} << binary::byteBits) | item.at(reserve_record::low);
     army->status.at(i) = item.at(reserve_record::status);
@@ -628,7 +628,7 @@ void assignCompany(Game & game, int slot, int index)
         army.live.at(dest) = source.live.at(i);
         army.tail.at(dest) = source.tail.at(i);
         army.status.at(dest) = record.bytes.at(source.slotOffset.at(i) + reserve_record::status);
-        army.understrength.at(dest) = record.bytes.at(source.slotOffset.at(i) + reserve_record::understrength);
+        army.hasMissingUnits.at(dest) = record.bytes.at(source.slotOffset.at(i) + reserve_record::hasMissingUnits);
     }
 
     army.mask |= binary::bit(slot);
@@ -912,9 +912,9 @@ void drawChoices(Game * game, const Transfer * t)
          card->unitTypes.front()->icon / transfer_layout::iconBytes,
          x + transfer_layout::lastIcon,
          y + transfer_layout::iconsTop);
-    const bool understrengthDetachment = std::cmp_less(item.at(reserve_record::strength), card->count);
+    const bool detachmentHasMissingUnits = std::cmp_less(item.at(reserve_record::strength), card->count);
 
-    if (understrengthDetachment)
+    if (detachmentHasMissingUnits)
     {
         text::write(text, "%u of %d", item.at(reserve_record::strength), card->count);
     }
@@ -926,7 +926,7 @@ void drawChoices(Game * game, const Transfer * t)
     centre(game,
            font,
            text.data(),
-           x + (understrengthDetachment ? transfer_layout::shortCountLeft : transfer_layout::countLeft),
+           x + (detachmentHasMissingUnits ? transfer_layout::shortCountLeft : transfer_layout::countLeft),
            y + transfer_layout::iconsTop,
            palette::white);
 }
