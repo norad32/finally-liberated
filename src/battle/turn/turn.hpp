@@ -6,7 +6,7 @@ struct Battlefield;
 struct Unit;
 
 void repairExtended(BattleGame & game, Unit & unit);
-[[nodiscard]] int armPulses(Battle & battle, int currentPlayer, bool detachmentMode);
+[[nodiscard]] int armMovingBarrages(Battle & battle, int currentPlayer, bool detachmentMode);
 bool hasOrders(const Battlefield & battlefield, int armyIndex);
 
 void finishOrders(Battlefield & battlefield, int detachment);

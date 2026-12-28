@@ -4,8 +4,8 @@ struct BattleGame;
 struct Map;
 struct Position;
 
-void markPulseNeighbours(Map & map, Position centre);
-void advancePulses(BattleGame & game, int elapsed);
+void markMovingBarrageNeighbours(Map & map, Position centre);
+void advanceMovingBarrages(BattleGame & game, int elapsed);
 
 namespace weapon
 {

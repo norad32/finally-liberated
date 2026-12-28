@@ -99,8 +99,8 @@ namespace battle_effects
 {
 
 void listen(Game & game);
-void beforePulses(const Game & game, int elapsed);
-void afterPulses(Game & game, int elapsed);
+void beforeMovingBarrages(const Game & game, int elapsed);
+void afterMovingBarrages(Game & game, int elapsed);
 void afterShots(Game & game);
 void advance(Game & game, int elapsed);
 

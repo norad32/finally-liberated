@@ -48,8 +48,8 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][sa
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
 {
-    battle.pulseCount = 1;
-    battle.pulses.front().stage = MovingBarrageStage::Expanding;
+    battle.movingBarrageCount = 1;
+    battle.movingBarrages.front().stage = MovingBarrageStage::Expanding;
     const auto saved = saveSlot(game.get(), 1, "Battle");
     REQUIRE_FALSE(saved);
     CHECK(saved.error().kind == SaveFailure::Busy);
@@ -71,7 +71,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", 
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringPhaseEffects", "[io][save][battle]")
 {
-    battle.activity.activatePulses(false);
+    battle.activity.activateMovingBarrages(false);
     CHECK(isAllowed());
 }
 
@@ -100,8 +100,8 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
 {
     write("0.dat", "previous");
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
-    battle.pulseCount = 1;
-    battle.pulses.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
+    battle.movingBarrageCount = 1;
+    battle.movingBarrages.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }
@@ -109,8 +109,8 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeLossCount", "[io][save][battle]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
-    battle.pulseCount = 1;
-    battle.pulses.front() = {
+    battle.movingBarrageCount = 1;
+    battle.movingBarrages.front() = {
         .weapon = &pulsa,
         .radius = 2,
         .direction = 6,

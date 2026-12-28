@@ -11,8 +11,8 @@ namespace weapon
 void fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot);
 void landShot(BattleGame & game, const Projectile & shot);
 
-void fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot);
-void landAreaShot(BattleGame & game, const Projectile & shot);
+void fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot);
+void landBarrage(BattleGame & game, const Projectile & shot);
 
 [[nodiscard]] bool launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot);
 void landPulsaRokkit(BattleGame & game, const Projectile & shot);
@@ -20,8 +20,8 @@ void landPulsaRokkit(BattleGame & game, const Projectile & shot);
 [[nodiscard]] bool launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projectile & shot);
 void landDestruktorRokkit(BattleGame & game, const Projectile & shot);
 
-void launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot);
-[[nodiscard]] bool landBarrage(BattleGame & game, Projectile & shot);
+void launchBarrageMissile(BattleGame & game, const Unit & unit, Projectile & shot);
+[[nodiscard]] bool landBarrageMissile(BattleGame & game, Projectile & shot);
 
 void launchWarp(BattleGame & game, const Unit & unit, Projectile & shot);
 void landWarp(BattleGame & game, const Projectile & shot);

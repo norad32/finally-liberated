@@ -69,13 +69,13 @@ constexpr int areaFrames = 16;
 constexpr int secondaryFrames = 10;
 constexpr int primaryFrames = 20;
 constexpr int blastTypes = 6;
-constexpr int fieldPage = 986;
+constexpr int deflectorShieldPage = 986;
 constexpr int pulsePage = 988;
 constexpr int pulseStartPage = 987;
-constexpr int pulseFrames = 24;
+constexpr int movingBarrageFrames = 24;
 constexpr int pulseEndPage = 989;
-constexpr int lastPulseSheet = 5;
-constexpr int pulseSheets = 6;
+constexpr int lastMovingBarrageSheet = 5;
+constexpr int movingBarrageSheets = 6;
 constexpr int beamPage = 898;
 constexpr int objectivePage = 975;
 constexpr int objectiveFrames = 20;
@@ -727,16 +727,16 @@ void loadBlastArt(const BattleView & view, bool & ok)
     }
 }
 
-bool loadFieldArt(Game * game, const Asset & set, bool & ok, const Unit * unit)
+bool loadDeflectorShieldArt(Game * game, const Asset & set, bool & ok, const Unit * unit)
 {
     BattleView & view = *game->session.battleView;
 
-    if ((unit->unitType->key == unit_key::dragster) && (view.field.front().count == 0))
+    if ((unit->unitType->key == unit_key::dragster) && (view.deflectorShield.front().count == 0))
     {
         auto & collapse = view.shieldArt.at(ShieldFlash::dragster);
-        ok = actions(game, set.asFile(), sprite_art::fieldPage, 1, 1, view.field, 2) && (view.field.front().duration > 0) &&
-             (view.field.at(1).duration > 0) &&
-             actions(game, set.asFile(), sprite_art::fieldPage, 2, 1, collapse, collapse.size()) &&
+        ok = actions(game, set.asFile(), sprite_art::deflectorShieldPage, 1, 1, view.deflectorShield, 2) &&
+             (view.deflectorShield.front().duration > 0) && (view.deflectorShield.at(1).duration > 0) &&
+             actions(game, set.asFile(), sprite_art::deflectorShieldPage, 2, 1, collapse, collapse.size()) &&
              std::ranges::all_of(collapse, [](const Pose & pose) { return (pose.count == 1) && (pose.duration > 0); });
 
         if (!ok)
@@ -787,11 +787,11 @@ bool loadVortexArt(Game * game, const Asset & set)
         }
     }
 
-    std::ranges::transform(art, game->session.battle->timing.vortex.begin(), frameTimes<game_limits::pulseFrames>);
+    std::ranges::transform(art, game->session.battle->timing.vortex.begin(), frameTimes<game_limits::movingBarrageFrames>);
     return true;
 }
 
-void loadPulseArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
+void loadMovingBarrageArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
 {
     BattleView & view = *game->session.battleView;
 
@@ -801,25 +801,31 @@ void loadPulseArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
         return;
     }
 
-    if ((w->effect() == WeaponEffect::PulsaRokkit) && (view.pulse_art.front().front().count == 0))
+    if ((w->effect() == WeaponEffect::PulsaRokkit) && (view.moving_barrage_art.front().front().count == 0))
     {
-        if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, view.pulse_art) ||
-            !actions(game, set.asFile(), sprite_art::pulseStartPage, 0, 1, view.pulse_art.at(4), sprite_art::pulseFrames) ||
+        if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, view.moving_barrage_art) ||
+            !actions(game,
+                     set.asFile(),
+                     sprite_art::pulseStartPage,
+                     0,
+                     1,
+                     view.moving_barrage_art.at(4),
+                     sprite_art::movingBarrageFrames) ||
             !actions(game,
                      set.asFile(),
                      sprite_art::pulseEndPage,
                      0,
                      1,
-                     view.pulse_art.at(sprite_art::lastPulseSheet),
-                     sprite_art::pulseFrames))
+                     view.moving_barrage_art.at(sprite_art::lastMovingBarrageSheet),
+                     sprite_art::movingBarrageFrames))
         {
             ok = false;
         }
 
-        for (int k = 0; ok && (k < sprite_art::pulseSheets); k++)
+        for (int k = 0; ok && (k < sprite_art::movingBarrageSheets); k++)
         {
-            auto & times = game->session.battle->timing.pulse.at(k);
-            times = frameTimes(view.pulse_art.at(k));
+            auto & times = game->session.battle->timing.movingBarrage.at(k);
+            times = frameTimes(view.moving_barrage_art.at(k));
             ok = std::ranges::all_of(std::span{times.ms}.first(times.count), [](int ms) { return ms > 0; });
         }
     }
@@ -836,7 +842,7 @@ void loadSparkArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
     }
 
     ok = ok && actions(game, set.asFile(), sparkPage, 0, art.size(), art);
-    std::ranges::transform(art, game->session.battle->timing.spark.begin(), frameTimes<game_limits::pulseFrames>);
+    std::ranges::transform(art, game->session.battle->timing.spark.begin(), frameTimes<game_limits::movingBarrageFrames>);
 }
 
 // The tip of a flame looks like the fires it leaves behind.
@@ -1049,7 +1055,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
             break;
         }
 
-        if (loadFieldArt(game, set, ok, unit))
+        if (loadDeflectorShieldArt(game, set, ok, unit))
         {
             break;
         }
@@ -1070,7 +1076,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
                 continue;
             }
 
-            loadPulseArt(game, set, ok, w);
+            loadMovingBarrageArt(game, set, ok, w);
 
             loadSparkArt(game, set, ok, w);
             loadFlameArt(game, set, ok, sheets, w);

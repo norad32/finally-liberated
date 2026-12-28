@@ -11,7 +11,7 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
-#include "fl/io/save/fields.hpp"
+#include "fl/io/save/moving_barrages.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
@@ -41,14 +41,14 @@ bool canSavePhase(const Session & session, int slot)
 
     if ((battle.recordedCount != battle.lossCount) || (session.turn < 1) ||
         (session.turn > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
-        ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isFieldSpreading(battle))
+        ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isMovingBarrageSpreading(battle))
     {
         return false;
     }
 
     return battle.activity.idle() || ((slot == 0) && (battle.activity.is(BattleActivity::Handover) ||
                                                       battle.activity.is(BattleActivity::MovingRoutedUnits) ||
-                                                      battle.activity.is(BattleActivity::PulsesActive)));
+                                                      battle.activity.is(BattleActivity::MovingBarrages)));
 }
 
 bool canSaveMatch(const Session & session, int slot)
@@ -156,9 +156,9 @@ std::expected<void, SaveError> canSaveBattle(const Session & session, int slot)
 std::optional<SavedBattle> captureBattle(const Session & session)
 {
     auto players = capturePlayers(session);
-    auto pulses = capturePulses(*session.battle);
+    auto movingBarrages = captureMovingBarrages(*session.battle);
 
-    if (!players || !pulses)
+    if (!players || !movingBarrages)
     {
         return std::nullopt;
     }
@@ -169,7 +169,7 @@ std::optional<SavedBattle> captureBattle(const Session & session)
         .objectives = captureObjectives(session, *battleRegion(session)),
         .players = std::move(*players),
         .selection = captureSelection(session),
-        .pulses = std::move(*pulses),
+        .movingBarrages = std::move(*movingBarrages),
         .losses = captureLosses(*session.battle),
     };
 }
@@ -209,9 +209,9 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
     selection = restoreAirStrike(log, session, saved.selection, selection);
     prepareRestoredUnits(session, game.rng);
 
-    if (!restorePulses(game, saved.pulses, header->activity))
+    if (!restoreMovingBarrages(game, saved.movingBarrages, header->activity))
     {
-        return log.reject(LoadFailure::Damaged, "the pulse fields don't fit");
+        return log.reject(LoadFailure::Damaged, "the moving barrages don't fit");
     }
 
     restoreLosses(log, session, saved.losses);

@@ -747,7 +747,7 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
 namespace
 {
 
-void drawFields(Game * game, const Session * session, const Battle * battle)
+void drawDeflectorShieldsAndMovingBarrages(Game * game, const Session * session, const Battle * battle)
 {
     BattleView & view = *session->battleView;
 
@@ -762,9 +762,9 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
             paint(game, sprite, x, y, -1, 0, ShieldFlash::depth);
         }
     }
-    for (int i = 0; i < battle->pulseCount; i++)
+    for (int i = 0; i < battle->movingBarrageCount; i++)
     {
-        const Pulse * p = &battle->pulses.at(i);
+        const MovingBarrage * p = &battle->movingBarrages.at(i);
 
         if ((p->delay == 0) || (p->stage == MovingBarrageStage::Detonate))
         {
@@ -797,7 +797,7 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
         }
 
         paintPose(game,
-                  &view.pulse_art.at(p->action).at(p->frame),
+                  &view.moving_barrage_art.at(p->action).at(p->frame),
                   (p->centre.x - session->left) * board::tilePixels,
                   screenY(session->map, p->centre) - (session->top * board::tilePixels),
                   -1);
@@ -859,7 +859,7 @@ void drawShots(Game * game)
 
     if (battle != nullptr)
     {
-        drawFields(game, session, battle);
+        drawDeflectorShieldsAndMovingBarrages(game, session, battle);
         drawSparks(game, *session);
         drawFires(game, *session);
     }
@@ -1854,17 +1854,17 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     int x = (position.x - session->left) * board::tilePixels;
     int y = groundY(session->map, position) - (session->top * board::tilePixels);
 
-    /* The attached field is visible even when the emitter itself is concealed. Destruction
+    /* The attached deflector shield is visible even when the emitter itself is concealed. Destruction
        unlinks it. */
-    if ((battle != nullptr) && (unit->unitType->key == unit_key::dragster) && (view.field_delay != 0) &&
+    if ((battle != nullptr) && (unit->unitType->key == unit_key::dragster) && (view.deflectorShieldDelay != 0) &&
         ((unit->flags & unit_flag::inactive) == 0U))
     {
-        Pose field = view.field.at(view.field_frame);
-        field.layers.front().depth += ShieldFlash::depth;
+        Pose deflectorShield = view.deflectorShield.at(view.deflectorShieldFrame);
+        deflectorShield.layers.front().depth += ShieldFlash::depth;
 
         offsetMovingUnit(session, unit, x, y);
 
-        paintPose(game, &field, x - 1, y, -1);
+        paintPose(game, &deflectorShield, x - 1, y, -1);
     }
 
     const bool marked = ((unit->flags & unit_flag::inactive) == 0U) && session->painted && (i == session->selected) &&

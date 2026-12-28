@@ -1,4 +1,4 @@
-#include "battle/weapons/field_tiles.hpp"
+#include "battle/weapons/moving_barrage_tiles.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
@@ -16,7 +16,7 @@ constexpr unsigned fieldHeight = 0x20U;
 
 } // namespace
 
-bool weapon::inPulse(const Map & map, Position position)
+bool weapon::inMovingBarrage(const Map & map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
     return (cell != nullptr) && (board::terrainKind(cell->terrain) == board::fieldTerrain);
@@ -24,9 +24,9 @@ bool weapon::inPulse(const Map & map, Position position)
 
 /* Overlapping fields keep the earlier snapshot for any cell already marked. Store just the
    two affected terrain components. */
-void weapon::snapshot(Map & map, Position position, FieldSnapshot & saved, bool save)
+void weapon::snapshot(Map & map, Position position, MovingBarrageSnapshot & saved, bool save)
 {
-    for (int i = 0; std::cmp_less(i, game_limits::pulseCells); i++)
+    for (int i = 0; std::cmp_less(i, game_limits::movingBarrageCells); i++)
     {
         const int x = position.x + (i % 5) - (i / 5);
         const int y = position.y - 2 + (((i / 5) + (i % 5) + static_cast<int>(binary::parity(position.x) == 0)) / 2);
@@ -51,7 +51,7 @@ void weapon::snapshot(Map & map, Position position, FieldSnapshot & saved, bool 
     }
 }
 
-void weapon::markPulse(Map & map, Position position)
+void weapon::markMovingBarrage(Map & map, Position position)
 {
     Cell * cell = mapCell(map, position.x, position.y);
 

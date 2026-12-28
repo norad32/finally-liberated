@@ -9,7 +9,7 @@ enum class BattleActivity : uint8_t
     Idle = 0,
     Moving = 1,
     AwaitingImpact = 2,
-    PulsesActive = 3,
+    MovingBarrages = 3,
     FollowingShot = 4,
     FacingEnemy = 5,
     CloseCombat = 6,
@@ -48,15 +48,15 @@ public:
         bank_ = bank;
     }
 
-    void activatePulses(bool moveRoutedUnitsAfterwards)
+    void activateMovingBarrages(bool moveRoutedUnitsAfterwards)
     {
-        activity_ = BattleActivity::PulsesActive;
-        moveRoutedUnitsAfterPulses_ = moveRoutedUnitsAfterwards;
+        activity_ = BattleActivity::MovingBarrages;
+        moveRoutedUnitsAfterMovingBarrages_ = moveRoutedUnitsAfterwards;
     }
 
-    void finishPulses()
+    void finishMovingBarrages()
     {
-        activity_ = moveRoutedUnitsAfterPulses_ ? BattleActivity::MovingRoutedUnits : BattleActivity::Handover;
+        activity_ = moveRoutedUnitsAfterMovingBarrages_ ? BattleActivity::MovingRoutedUnits : BattleActivity::Handover;
     }
 
     void followShot(int ms) { enter(BattleActivity::FollowingShot, ms); }
@@ -98,5 +98,5 @@ private:
     BattleActivity activity_{};
     int bank_{};
     int delay_{};
-    bool moveRoutedUnitsAfterPulses_{};
+    bool moveRoutedUnitsAfterMovingBarrages_{};
 };

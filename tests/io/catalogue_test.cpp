@@ -65,7 +65,7 @@ TEST_CASE("Weapon_Should_NameItsEffect", "[io][catalogue]")
     };
 
     const auto weapon = GENERATE(Case{1001, 0x00000000U, WeaponEffect::Shot},
-                                 Case{1021, 0x20000000U, WeaponEffect::AreaShot},
+                                 Case{1021, 0x20000000U, WeaponEffect::Barrage},
                                  Case{1052, 0x800400e0U, WeaponEffect::PulsaRokkit},
                                  Case{1003, 0xa0080001U, WeaponEffect::BarrageMissile},
                                  Case{1071, 0x80080002U, WeaponEffect::WarpMissile},

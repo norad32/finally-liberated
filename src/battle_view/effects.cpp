@@ -470,16 +470,16 @@ void battle_effects::listen(Game & game)
                     { std::visit([&game](const auto & occurred) { show(game, occurred); }, event); });
 }
 
-void battle_effects::beforePulses(const Game & game, int elapsed)
+void battle_effects::beforeMovingBarrages(const Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceShields(view, elapsed);
     advanceFires(view, elapsed);
 }
 
-// A pulse can start effects that already move in the same tick.
+// A moving barrage can start effects that already move in the same tick.
 // Those of a shot start with the next one.
-void battle_effects::afterPulses(Game & game, int elapsed)
+void battle_effects::afterMovingBarrages(Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceDust(view, elapsed);
@@ -496,14 +496,14 @@ void battle_effects::afterShots(Game & game)
 void battle_effects::advance(Game & game, int elapsed)
 {
     const Battle & battle = *game.session.battle;
-    beforePulses(game, elapsed);
+    beforeMovingBarrages(game, elapsed);
 
-    if ((battle.pulseCount != 0) || (battle.pushCount != 0))
+    if ((battle.movingBarrageCount != 0) || (battle.pushCount != 0))
     {
-        advancePulses(game, elapsed);
+        advanceMovingBarrages(game, elapsed);
     }
 
-    afterPulses(game, elapsed);
+    afterMovingBarrages(game, elapsed);
     advanceProjectiles(game, elapsed);
     afterShots(game);
 }

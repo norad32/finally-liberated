@@ -12,7 +12,7 @@ target_sources(fl_game PRIVATE
     detachment_header.cpp
     equipment.cpp
     losses.cpp
-    fields.cpp
+    moving_barrages.cpp
     header.cpp
     load_log.cpp
     objectives.cpp

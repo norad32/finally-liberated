@@ -45,13 +45,13 @@ struct AreaDamage : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushVehicle_If_FinalPulseIsNear", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushVehicle_If_FinalMovingBarrageIsNear", "[battle][area-damage]")
 {
     land({.state = finalPulse});
     CHECK(destroyed());
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalPulseIsNear", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalMovingBarrageIsNear", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;

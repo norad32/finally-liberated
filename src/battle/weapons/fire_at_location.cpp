@@ -28,7 +28,7 @@ namespace
 
 bool canFireAtLocation(const Weapon & weapon)
 {
-    return (weapon.effect() == WeaponEffect::AreaShot) || (weapon.effect() == WeaponEffect::PulsaRokkit);
+    return (weapon.effect() == WeaponEffect::Barrage) || (weapon.effect() == WeaponEffect::PulsaRokkit);
 }
 
 bool canFire(const Unit & unit, int slot, int distance)

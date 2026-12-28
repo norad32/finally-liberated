@@ -33,7 +33,7 @@ their own 10 ms timer and end most activities.
 - **Losses can happen in any activity.** That's why their transitions start at the border. After "Unit done", landing shots no longer cause a pause.
 - **The delay runs on its own.** It isn't reset when the activity changes, and only its end releases a pause.
 - **Short redirected shots and Vortex missiles** keep the activity and delay they started from.
-- **Saves** only hold idle, moving routed units, handover and active fields.
+- **Saves** only hold idle, moving routed units, handover and active moving barrages.
 
 ## Source layout
 

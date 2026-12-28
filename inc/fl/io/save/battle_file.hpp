@@ -298,24 +298,31 @@ struct SelectionRecord
     }
 };
 
-struct PulseRecord
+struct MovingBarrageRecord
 {
     uint32_t page{};
     int32_t owner{};
-    std::array<uint32_t, game_limits::pulseCells> terrain{};
-    std::array<uint32_t, game_limits::pulseCells> height{};
+    std::array<uint32_t, game_limits::movingBarrageCells> terrain{};
+    std::array<uint32_t, game_limits::movingBarrageCells> height{};
     uint32_t marked{};
     uint16_t x{};
     int16_t y{};
     int32_t state{};
 
-    static void fields(auto & file, auto & pulse)
+    static void fields(auto & file, auto & movingBarrage)
     {
-        file(pulse.page, pulse.owner, pulse.terrain, pulse.height, pulse.marked, pulse.x, pulse.y, pulse.state);
+        file(movingBarrage.page,
+             movingBarrage.owner,
+             movingBarrage.terrain,
+             movingBarrage.height,
+             movingBarrage.marked,
+             movingBarrage.x,
+             movingBarrage.y,
+             movingBarrage.state);
     }
 };
 
-struct PulseMotionRecord
+struct MovingBarrageMotionRecord
 {
     int32_t radius{};
     int32_t direction{};

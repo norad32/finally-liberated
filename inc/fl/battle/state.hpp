@@ -58,9 +58,9 @@ struct Battle
     std::array<int, 2> poseTime{};
     std::array<Projectile, game_limits::projectileSlots> shots{};
     std::array<Projectile, game_limits::projectileSlots> trails{};
-    std::array<Pulse, game_limits::maxUnits> pulses{};
+    std::array<MovingBarrage, game_limits::maxUnits> movingBarrages{};
     std::array<Push, game_limits::maxUnits> pushes{};
-    int pulseCount{};
+    int movingBarrageCount{};
     int pushCount{};
     bool effectBusy{};
     uint32_t lastEffect{};

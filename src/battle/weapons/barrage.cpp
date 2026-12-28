@@ -37,7 +37,7 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
     cell = combat::clampToMap(map, cell);
 }
 
-Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
+Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
     shot.area = weapon::shotCount(attacker, slot) * shot.weapon->rateOfFire;
@@ -61,12 +61,12 @@ Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target,
 
 } // namespace
 
-void weapon::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
+void weapon::fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
 {
-    weapon::project(game.battlefield, unit, slot, shot, aimAreaShot(game, unit, target, slot, shot));
+    weapon::project(game.battlefield, unit, slot, shot, aimBarrage(game, unit, target, slot, shot));
 }
 
-void weapon::landAreaShot(BattleGame & game, const Projectile & shot)
+void weapon::landBarrage(BattleGame & game, const Projectile & shot)
 {
     if (shot.area != 0)
     {

@@ -55,7 +55,7 @@ save_io::SavedBattle battle()
     saved.players.push_back(player);
     saved.structures.emplace_back().damage = 3;
     saved.objectives.emplace_back().owner = -1;
-    saved.pulses.emplace_back().motion.emplace().radius = 2;
+    saved.movingBarrages.emplace_back().motion.emplace().radius = 2;
     saved.losses.emplace_back().frame = 5;
     saved.selection.selected = 6;
     return saved;

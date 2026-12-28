@@ -5,7 +5,7 @@
 #include "battle/movement/route_progress.hpp"
 #include "battle/movement/routed_units.hpp"
 #include "battle/weapons/firing.hpp"
-#include "battle/weapons/pulse_field.hpp"
+#include "battle/weapons/moving_barrage.hpp"
 #include "battle/weapons/recoil.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_activity.hpp"
@@ -15,8 +15,8 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
@@ -65,9 +65,9 @@ BattleActivityResult dispatchActivity(BattleGame & game)
         return BattleActivityResult::Continue;
     }
 
-    if (battle->activity.is(BattleActivity::PulsesActive))
+    if (battle->activity.is(BattleActivity::MovingBarrages))
     {
-        pollPulses(game);
+        pollMovingBarrages(game);
 
         return BattleActivityResult::Continue;
     }
@@ -268,14 +268,14 @@ bool stepBattle(BattleGame & game, int ms, StepView & view)
         advanceCloseCombat(game, ms);
     }
 
-    view.beforePulses(ms);
+    view.beforeMovingBarrages(ms);
 
-    if ((battle.pulseCount != 0) || (battle.pushCount != 0))
+    if ((battle.movingBarrageCount != 0) || (battle.pushCount != 0))
     {
-        advancePulses(game, ms);
+        advanceMovingBarrages(game, ms);
     }
 
-    view.afterPulses(ms);
+    view.afterMovingBarrages(ms);
     advanceProjectiles(game, ms);
     view.afterShots();
 

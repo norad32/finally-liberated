@@ -19,13 +19,13 @@ constexpr int barrageShots = 7;
 
 } // namespace
 
-void weapon::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchBarrageMissile(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.rng})};
     weapon::launchMissile(game, unit, shot);
 }
 
-bool weapon::landBarrage(BattleGame & game, Projectile & shot)
+bool weapon::landBarrageMissile(BattleGame & game, Projectile & shot)
 {
     auto & battle = *game.battlefield.battle;
     const auto & map = game.battlefield.map;

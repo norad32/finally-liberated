@@ -134,7 +134,7 @@ inline constexpr unsigned nibble = 15U;
 enum class WeaponEffect : uint8_t
 {
     Shot,
-    AreaShot,
+    Barrage,
     PulsaRokkit,
     BarrageMissile,
     WarpMissile,
@@ -198,7 +198,7 @@ struct Weapon
             return number < effects.size() ? effects.at(number) : WeaponEffect::Shot;
         }
 
-        return isIndirect() ? WeaponEffect::AreaShot : WeaponEffect::Shot;
+        return isIndirect() ? WeaponEffect::Barrage : WeaponEffect::Shot;
     }
 
     [[nodiscard]] constexpr bool isSpecial() const noexcept { return (flags & weapon_flag::specialClass) != 0U; }
@@ -214,7 +214,7 @@ struct Weapon
 
     [[nodiscard]] constexpr bool needsLineOfSight() const noexcept
     {
-        return (effect() != WeaponEffect::AreaShot) && ((flags & weapon_flag::indirect) == 0U);
+        return (effect() != WeaponEffect::Barrage) && ((flags & weapon_flag::indirect) == 0U);
     }
 };
 

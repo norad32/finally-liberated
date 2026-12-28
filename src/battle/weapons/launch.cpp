@@ -62,7 +62,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
 
         case WeaponEffect::BarrageMissile:
-            weapon::launchBarrage(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::launchBarrageMissile(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
             return;
 
         case WeaponEffect::WarpMissile:
@@ -91,10 +91,10 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
         }
 
-        case WeaponEffect::AreaShot:
+        case WeaponEffect::Barrage:
         {
             Projectile & shot = addShot(battlefield, attacker, target, *weapon, cell);
-            weapon::fireAreaShot(game, attacker, target, slot, shot);
+            weapon::fireBarrage(game, attacker, target, slot, shot);
 
             if (cell != nullptr)
             {

@@ -99,7 +99,7 @@ valign=center</panel_attributes>
       <w>140</w>
       <h>80</h>
     </coordinates>
-    <panel_attributes>*Turning for*
+    <panel_attributes>*Rotating for*
 *Close Combat*
 bg=#cfe2ff
 fg=#10305c
@@ -199,7 +199,7 @@ valign=center</panel_attributes>
       <w>140</w>
       <h>80</h>
     </coordinates>
-    <panel_attributes>*Turning to fire*
+    <panel_attributes>*Rotating to fire*
 bg=#cfe2ff
 fg=#10305c
 transparency=0
@@ -264,8 +264,8 @@ valign=center</panel_attributes>
       <w>140</w>
       <h>80</h>
     </coordinates>
-    <panel_attributes>*Pulsa and*
-*Vortex fields*
+    <panel_attributes>*Moving*
+*barrages*
 bg=#e6e1f5
 fg=#35215c
 transparency=0
@@ -723,7 +723,7 @@ fg=#6e7781</panel_attributes>
       <w>150</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>fire [must turn]
+    <panel_attributes>fire [must rotate]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -748,7 +748,7 @@ fg=#6e7781</panel_attributes>
       <w>130</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>turned / fire
+    <panel_attributes>rotated / fire
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -935,7 +935,7 @@ fg=#6e7781</panel_attributes>
       <w>230</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>phase ends [fields active]
+    <panel_attributes>phase ends [barrages active]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -1010,7 +1010,7 @@ fg=#6e7781</panel_attributes>
       <w>110</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>fields done
+    <panel_attributes>all settled
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -1047,7 +1047,7 @@ fg=#6e7781</panel_attributes>
       <w>110</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>fields done
+    <panel_attributes>all settled
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>

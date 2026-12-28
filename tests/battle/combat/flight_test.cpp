@@ -35,7 +35,7 @@ TEST_CASE("ProjectilePosition_Should_PreserveRoundingOnWestboundFlight", "[battl
     CHECK(position(shot, 1) == std::array{-3, -14, 15});
 }
 
-TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]")
+TEST_CASE("ProjectilePosition_Should_UseMovingBarrageHeightAndStride", "[battle][flight]")
 {
     const Flight shot{
         .x = 10,
@@ -44,7 +44,7 @@ TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]
         .dy = -50,
         .height = 30,
         .endHeight = 16,
-        .travelStep = Flight::pulseStep,
+        .travelStep = Flight::movingBarrageStep,
     };
     CHECK(position(shot, 1) == std::array{20, 50, 23});
 }

@@ -217,19 +217,19 @@ void tickAreas(const Battle & battle, BattleView & view, int delta)
 {
     if (battle.deflectorShields)
     {
-        if (view.field_delay == 0)
+        if (view.deflectorShieldDelay == 0)
         {
-            view.field_delay = view.field.front().duration;
+            view.deflectorShieldDelay = view.deflectorShield.front().duration;
         }
         else
         {
-            view.field_delay -= delta;
+            view.deflectorShieldDelay -= delta;
         }
 
-        while (view.field_delay <= 0)
+        while (view.deflectorShieldDelay <= 0)
         {
-            view.field_frame = 1 - view.field_frame;
-            view.field_delay += view.field.at(view.field_frame).duration;
+            view.deflectorShieldFrame = 1 - view.deflectorShieldFrame;
+            view.deflectorShieldDelay += view.deflectorShield.at(view.deflectorShieldFrame).duration;
         }
     }
 
@@ -353,8 +353,8 @@ public:
         view.terrain_dirty |= std::exchange(view.redraw_due, false);
     }
 
-    void beforePulses(int ms) override { battle_effects::beforePulses(*game_, ms); }
-    void afterPulses(int ms) override { battle_effects::afterPulses(*game_, ms); }
+    void beforeMovingBarrages(int ms) override { battle_effects::beforeMovingBarrages(*game_, ms); }
+    void afterMovingBarrages(int ms) override { battle_effects::afterMovingBarrages(*game_, ms); }
     void afterShots() override { battle_effects::afterShots(*game_); }
 
     void beforeUnits(int ms) override

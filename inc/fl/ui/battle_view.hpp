@@ -22,8 +22,8 @@ namespace game_limits
 inline constexpr size_t collapseStages = 7;
 inline constexpr size_t effectFrames = 5;
 inline constexpr size_t objectiveFrames = 20;
-inline constexpr size_t pulseFrames = 24;
-inline constexpr size_t pulseSheets = 6;
+inline constexpr size_t movingBarrageFrames = 24;
+inline constexpr size_t movingBarrageSheets = 6;
 inline constexpr size_t wreckFrames = 6;
 inline constexpr size_t coverageLookahead = 10;
 inline constexpr size_t orderBytes = 256;
@@ -96,8 +96,8 @@ struct BattleView
     int passengerPanelUnit{};
     std::array<int, map_limits::objectiveSlots> objective_frame{};
     std::array<int, map_limits::objectiveSlots> objective_delay{};
-    int field_frame{};
-    int field_delay{};
+    int deflectorShieldFrame{};
+    int deflectorShieldDelay{};
     int target_frame{};
     int target_delay{};
     int target_cycles{};
@@ -112,11 +112,11 @@ struct BattleView
     bool rejectedOrderHint{};
     std::list<AreaAnimation> areas;
     std::array<std::array<Pose, game_limits::objectiveFrames>, 3> objective{};
-    std::array<Pose, 2> field{};
+    std::array<Pose, 2> deflectorShield{};
     std::array<Pose, game_limits::effectFrames> target_marker{};
-    std::array<std::array<Pose, game_limits::pulseFrames>, game_limits::pulseSheets> pulse_art{};
-    std::array<std::array<Pose, game_limits::pulseFrames>, 3> vortexArt{};
-    std::array<std::array<Pose, game_limits::pulseFrames>, 2> sparkArt{};
+    std::array<std::array<Pose, game_limits::movingBarrageFrames>, game_limits::movingBarrageSheets> moving_barrage_art{};
+    std::array<std::array<Pose, game_limits::movingBarrageFrames>, 3> vortexArt{};
+    std::array<std::array<Pose, game_limits::movingBarrageFrames>, 2> sparkArt{};
     std::array<std::array<Pose, game_limits::collapseStages>, 3> emberArt{};
     BattleEffects effects;
     std::array<Pose, game_limits::effectFrames> flash{};

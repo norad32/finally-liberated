@@ -50,7 +50,7 @@ void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, 
         {
             const Weapon * weapon = unitWeapon(attacker, i);
 
-            if ((weapon == nullptr) || ((weapon->effect() == WeaponEffect::AreaShot) && (target.altitude > 1)) ||
+            if ((weapon == nullptr) || ((weapon->effect() == WeaponEffect::Barrage) && (target.altitude > 1)) ||
                 (weapon->isSpecial() && (target.altitude != 0)))
             {
                 continue;

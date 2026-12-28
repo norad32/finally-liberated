@@ -83,7 +83,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
     session.viewer = static_cast<int>(record.viewer);
     constexpr std::array saved = {
         BattleActivity::Idle,
-        BattleActivity::PulsesActive,
+        BattleActivity::MovingBarrages,
         BattleActivity::MovingRoutedUnits,
         BattleActivity::Handover,
     };

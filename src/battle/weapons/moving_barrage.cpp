@@ -1,4 +1,4 @@
-#include "battle/weapons/pulse_field.hpp"
+#include "battle/weapons/moving_barrage.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/pulsa_rokkit.hpp"
 #include "battle/weapons/vortex_missile.hpp"
@@ -7,8 +7,8 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/timing.hpp"
 #include <algorithm>
 #include <array>
@@ -20,77 +20,78 @@ namespace
 
 constexpr int effectDelayMs = 750;
 
-bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
+bool tickMovingBarrage(BattleGame & game, MovingBarrage & movingBarrage, int elapsed)
 {
     const BattleTiming & timing = game.battlefield.battle->timing;
 
-    if (pulse.stage == MovingBarrageStage::Detonate)
+    if (movingBarrage.stage == MovingBarrageStage::Detonate)
     {
-        weapon::detonatePulsa(game, pulse);
+        weapon::detonatePulsa(game, movingBarrage);
     }
 
-    if (pulse.stage == MovingBarrageStage::Drifting)
+    if (movingBarrage.stage == MovingBarrageStage::Drifting)
     {
-        weapon::tickVortexDrift(game, pulse, elapsed);
+        weapon::tickVortexDrift(game, movingBarrage, elapsed);
         return true;
     }
 
-    const auto & times = pulse.vortex ? timing.vortex.at(pulse.action) : timing.pulse.at(pulse.action);
+    const auto & times =
+        movingBarrage.vortex ? timing.vortex.at(movingBarrage.action) : timing.movingBarrage.at(movingBarrage.action);
 
-    if (pulse.delay == 0)
+    if (movingBarrage.delay == 0)
     {
-        pulse.delay = times.ms.at(pulse.frame);
+        movingBarrage.delay = times.ms.at(movingBarrage.frame);
     }
     else
     {
-        pulse.delay -= elapsed;
+        movingBarrage.delay -= elapsed;
     }
 
-    while (pulse.delay <= 0)
+    while (movingBarrage.delay <= 0)
     {
-        pulse.frame++;
+        movingBarrage.frame++;
 
-        if (pulse.frame < times.count)
+        if (movingBarrage.frame < times.count)
         {
-            pulse.delay += times.ms.at(pulse.frame);
+            movingBarrage.delay += times.ms.at(movingBarrage.frame);
             continue;
         }
 
-        pulse.frame = 0;
+        movingBarrage.frame = 0;
 
         /* Only the initial transition to continuous playback resets the step clock. */
-        if ((pulse.stage == MovingBarrageStage::Dormant) || (pulse.stage == MovingBarrageStage::Armed))
+        if ((movingBarrage.stage == MovingBarrageStage::Dormant) || (movingBarrage.stage == MovingBarrageStage::Armed))
         {
-            pulse.delay += times.ms.front();
+            movingBarrage.delay += times.ms.front();
             continue;
         }
 
-        pulse.delay = 0;
+        movingBarrage.delay = 0;
 
-        if (pulse.stage == MovingBarrageStage::Expiring)
+        if (movingBarrage.stage == MovingBarrageStage::Expiring)
         {
             return false;
         }
 
-        if (pulse.vortex && (pulse.stage == MovingBarrageStage::Touchdown))
+        if (movingBarrage.vortex && (movingBarrage.stage == MovingBarrageStage::Touchdown))
         {
-            weapon::resolveVortex(game, pulse);
+            weapon::resolveVortex(game, movingBarrage);
         }
-        else if (pulse.stage == MovingBarrageStage::Touchdown)
+        else if (movingBarrage.stage == MovingBarrageStage::Touchdown)
         {
-            pulse.stage = MovingBarrageStage::Detonate;
+            movingBarrage.stage = MovingBarrageStage::Detonate;
         }
-        else if (pulse.stage == MovingBarrageStage::Expanding)
+        else if (movingBarrage.stage == MovingBarrageStage::Expanding)
         {
-            if (!weapon::finishExpandingPulsa(game, pulse))
+            if (!weapon::finishExpandingPulsa(game, movingBarrage))
             {
                 return false;
             }
         }
         else
         {
-            pulse.stage = MovingBarrageStage::Dormant;
-            pulse.delay = times.ms.front();
+            movingBarrage.stage = MovingBarrageStage::Dormant;
+            movingBarrage.delay = times.ms.front();
         }
 
         break;
@@ -138,22 +139,23 @@ void tickPush(BattleGame & game, int index, int elapsed)
 
 } // namespace
 
-void advancePulses(BattleGame & game, int elapsed)
+void advanceMovingBarrages(BattleGame & game, int elapsed)
 {
     Battle * battle = game.battlefield.battle.get();
     bool active = false;
 
-    for (int i = battle->pulseCount - 1; i >= 0; i--)
+    for (int i = battle->movingBarrageCount - 1; i >= 0; i--)
     {
-        Pulse & pulse = battle->pulses.at(i);
+        MovingBarrage & movingBarrage = battle->movingBarrages.at(i);
 
-        if (!tickPulse(game, pulse, elapsed))
+        if (!tickMovingBarrage(game, movingBarrage, elapsed))
         {
-            battle->pulseCount--;
-            const auto pulses = std::span{battle->pulses}.subspan(static_cast<size_t>(i));
-            std::ranges::move(pulses.subspan(1, static_cast<size_t>(battle->pulseCount - i)), pulses.begin());
+            battle->movingBarrageCount--;
+            const auto movingBarrages = std::span{battle->movingBarrages}.subspan(static_cast<size_t>(i));
+            std::ranges::move(movingBarrages.subspan(1, static_cast<size_t>(battle->movingBarrageCount - i)),
+                              movingBarrages.begin());
         }
-        else if (pulse.stage < MovingBarrageStage::Dormant)
+        else if (movingBarrage.stage < MovingBarrageStage::Dormant)
         {
             active = true;
         }
@@ -176,7 +178,7 @@ void advancePulses(BattleGame & game, int elapsed)
 
 /* Only the effects of the army whose phase begins are armed. Start at most one on each slow poll, using
    unscaled time between completions. */
-void pollPulses(BattleGame & game)
+void pollMovingBarrages(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
@@ -186,30 +188,30 @@ void pollPulses(BattleGame & game)
         return;
     }
 
-    for (int i = 0; i < battle->pulseCount; i++)
+    for (int i = 0; i < battle->movingBarrageCount; i++)
     {
-        Pulse & pulse = battle->pulses.at(i);
+        MovingBarrage & movingBarrage = battle->movingBarrages.at(i);
 
-        if (pulse.stage != MovingBarrageStage::Armed)
+        if (movingBarrage.stage != MovingBarrageStage::Armed)
         {
             continue;
         }
 
-        game.events(battle_event::LocationActed{.cell = pulse.centre});
+        game.events(battle_event::LocationActed{.cell = movingBarrage.centre});
         battle->effectBusy = true;
-        pulse.stage = MovingBarrageStage::Touchdown;
+        movingBarrage.stage = MovingBarrageStage::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
            clears the delay but retains the next SET step. Vortex changes altitude. */
-        const int next = pulse.frame + 1;
-        const bool resume =
-            !pulse.vortex && (pulse.action == 0) && (pulse.delay != 0) && (next < battle->timing.pulse.front().count);
-        pulse.frame = resume ? next : 0;
-        pulse.delay = 0;
-        pulse.action = static_cast<int>(pulse.vortex);
+        const int next = movingBarrage.frame + 1;
+        const bool resume = !movingBarrage.vortex && (movingBarrage.action == 0) && (movingBarrage.delay != 0) &&
+                            (next < battle->timing.movingBarrage.front().count);
+        movingBarrage.frame = resume ? next : 0;
+        movingBarrage.delay = 0;
+        movingBarrage.action = static_cast<int>(movingBarrage.vortex);
         return;
     }
 
-    battle->activity.finishPulses();
+    battle->activity.finishMovingBarrages();
 
     if (battle->activity.is(BattleActivity::MovingRoutedUnits))
     {

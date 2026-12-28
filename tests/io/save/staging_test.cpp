@@ -562,8 +562,8 @@ struct DueAutosave : QuickBattle
     {
         battle_announcements::listen(*game);
         game->options.autosave = 1;
-        battle.pulseCount = 1;
-        battle.pulses.front().stage = MovingBarrageStage::Expanding;
+        battle.movingBarrageCount = 1;
+        battle.movingBarrages.front().stage = MovingBarrageStage::Expanding;
         game->events(battle_event::AutosaveDue{});
     }
 
@@ -579,7 +579,7 @@ struct DueAutosave : QuickBattle
 TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][save][staging][autosave]")
 {
     CHECK_FALSE(isWritten());
-    battle.pulseCount = 0;
+    battle.movingBarrageCount = 0;
     CHECK(isWritten());
     CHECK_FALSE(view.autosaveFailed);
 }
@@ -587,7 +587,7 @@ TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][
 TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenFieldSettles", "[io][save][staging][autosave]")
 {
     battle.activity.move();
-    battle.pulseCount = 0;
+    battle.movingBarrageCount = 0;
     CHECK_FALSE(isWritten());
     CHECK_FALSE(view.autosaveFailed);
     battle.activity.rest();

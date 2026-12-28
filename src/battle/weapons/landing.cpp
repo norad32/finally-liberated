@@ -9,7 +9,7 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
     switch (shot.weapon->effect())
     {
         case WeaponEffect::BarrageMissile:
-            return weapon::landBarrage(game, shot);
+            return weapon::landBarrageMissile(game, shot);
 
         case WeaponEffect::Flame:
             return weapon::landFlame(game, shot);
@@ -26,8 +26,8 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landPulsaRokkit(game, shot);
             break;
 
-        case WeaponEffect::AreaShot:
-            weapon::landAreaShot(game, shot);
+        case WeaponEffect::Barrage:
+            weapon::landBarrage(game, shot);
             break;
 
         case WeaponEffect::DestruktorRokkits:

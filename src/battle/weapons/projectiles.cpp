@@ -243,7 +243,7 @@ bool hasEffect(const Projectile & shot)
         case WeaponEffect::WeirdboyTower:
             return std::holds_alternative<TowerOverload>(shot.data);
 
-        case WeaponEffect::AreaShot:
+        case WeaponEffect::Barrage:
         case WeaponEffect::BubbleChukka:
         case WeaponEffect::DestruktorRokkits:
         case WeaponEffect::KustomKannon:

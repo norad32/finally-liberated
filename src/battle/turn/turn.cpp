@@ -293,15 +293,15 @@ bool refreshTurn(BattleGame & game)
     return movingRoutedUnits;
 }
 
-int armPulses(Battle & battle, int currentPlayer, bool detachmentMode)
+int armMovingBarrages(Battle & battle, int currentPlayer, bool detachmentMode)
 {
     int ready = 0;
 
-    for (auto & field : std::span{battle.pulses}.first(battle.pulseCount))
+    for (auto & barrage : std::span{battle.movingBarrages}.first(battle.movingBarrageCount))
     {
-        if ((detachmentMode || (field.owner == currentPlayer)) && (field.stage >= MovingBarrageStage::Settling))
+        if ((detachmentMode || (barrage.owner == currentPlayer)) && (barrage.stage >= MovingBarrageStage::Settling))
         {
-            field.stage = MovingBarrageStage::Armed;
+            barrage.stage = MovingBarrageStage::Armed;
             ready++;
         }
     }
@@ -326,9 +326,9 @@ void handOverTurn(BattleGame & game, bool movingRoutedUnits)
         battle->activity.handOver();
     }
 
-    if (armPulses(*battle, battlefield.currentPlayer, game.playMode != 0) != 0)
+    if (armMovingBarrages(*battle, battlefield.currentPlayer, game.playMode != 0) != 0)
     {
-        battle->activity.activatePulses(movingRoutedUnits);
+        battle->activity.activateMovingBarrages(movingRoutedUnits);
         battle->lastEffect = battle->animation.start() - effectOffsetMs;
     }
 

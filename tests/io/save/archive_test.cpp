@@ -60,8 +60,8 @@ TEMPLATE_TEST_CASE("Decode_Should_KeepEveryByte",
                    battle::EquipmentRecord,
                    battle::TitanRecord,
                    battle::SelectionRecord,
-                   battle::PulseRecord,
-                   battle::PulseMotionRecord,
+                   battle::MovingBarrageRecord,
+                   battle::MovingBarrageMotionRecord,
                    battle::LossRecord)
 {
     const auto bytes = pattern(sizeOf<TestType>());

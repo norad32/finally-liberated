@@ -136,10 +136,16 @@ void addShots(Hash & hash, const Battle & battle)
         addPosition(hash, shot.cell);
     }
 
-    for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulseCount)))
+    for (const MovingBarrage & movingBarrage :
+         std::span{battle.movingBarrages}.first(static_cast<size_t>(battle.movingBarrageCount)))
     {
-        hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.stage);
-        addPosition(hash, pulse.centre);
+        hash.add(keyOf(movingBarrage.weapon),
+                 movingBarrage.owner,
+                 movingBarrage.state,
+                 movingBarrage.radius,
+                 movingBarrage.direction,
+                 movingBarrage.stage);
+        addPosition(hash, movingBarrage.centre);
     }
 }
 

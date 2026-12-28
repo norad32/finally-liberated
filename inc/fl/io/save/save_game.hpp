@@ -151,18 +151,18 @@ struct SavedPlayer
     }
 };
 
-struct SavedPulse
+struct SavedMovingBarrage
 {
     static constexpr uint32_t vortexPage = 984;
 
-    battle_file::PulseRecord pulse;
-    std::optional<battle_file::PulseMotionRecord> motion;
+    battle_file::MovingBarrageRecord movingBarrage;
+    std::optional<battle_file::MovingBarrageMotionRecord> motion;
     uint16_t weapon{};
 
     static void fields(auto & file, auto & saved)
     {
-        file(saved.pulse);
-        file.optional(saved.motion, saved.pulse.page != vortexPage);
+        file(saved.movingBarrage);
+        file.optional(saved.motion, saved.movingBarrage.page != vortexPage);
         file(saved.weapon);
     }
 };
@@ -174,7 +174,7 @@ struct SavedBattle
     std::vector<battle_file::ObjectiveRecord> objectives;
     std::vector<SavedPlayer> players;
     battle_file::SelectionRecord selection;
-    std::vector<SavedPulse> pulses;
+    std::vector<SavedMovingBarrage> movingBarrages;
     std::vector<battle_file::LossRecord> losses;
 
     static void fields(auto & file, auto & saved)
@@ -184,7 +184,7 @@ struct SavedBattle
         file.template counted<uint32_t>(saved.objectives);
         file.template counted<uint32_t>(saved.players);
         file(saved.selection);
-        file.template counted<uint32_t>(saved.pulses);
+        file.template counted<uint32_t>(saved.movingBarrages);
         file.template counted<uint32_t>(saved.losses);
     }
 };

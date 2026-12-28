@@ -1,6 +1,6 @@
 if(FL_BUILD_GAME)
     target_sources(game_tests PRIVATE
-        area_shot_test.cpp
+        barrage_test.cpp
         barrage_missile_test.cpp
         bubble_chukka_test.cpp
         destruktor_rokkits_test.cpp
@@ -9,7 +9,7 @@ if(FL_BUILD_GAME)
         launch_test.cpp
         lifta_droppa_test.cpp
         projectiles_test.cpp
-        pulse_field_test.cpp
+        moving_barrage_test.cpp
         shot_test.cpp
         vortex_missile_test.cpp
         warp_missile_test.cpp

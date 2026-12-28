@@ -17,7 +17,7 @@ struct Weapon;
 namespace game_limits
 {
 
-inline constexpr size_t pulseCells = 25;
+inline constexpr size_t movingBarrageCells = 25;
 
 } // namespace game_limits
 
@@ -35,16 +35,16 @@ enum class ImpactResult : uint8_t
 
 } // namespace combat
 
-struct FieldSnapshot
+struct MovingBarrageSnapshot
 {
-    std::array<uint8_t, game_limits::pulseCells> terrain{};
-    std::array<uint8_t, game_limits::pulseCells> height{};
+    std::array<uint8_t, game_limits::movingBarrageCells> terrain{};
+    std::array<uint8_t, game_limits::movingBarrageCells> height{};
 };
 
 struct Flight
 {
     static constexpr int shotStep = 20;
-    static constexpr int pulseStep = 25;
+    static constexpr int movingBarrageStep = 25;
     static constexpr int dropStep = 15;
     static constexpr int flameStep = 30;
     int x{};
@@ -84,7 +84,7 @@ struct WarpShot
 struct VortexShot
 {
     bool offMap{};
-    FieldSnapshot ground{};
+    MovingBarrageSnapshot ground{};
 };
 
 struct PulsaShot
@@ -216,7 +216,7 @@ enum class MovingBarrageStage : uint8_t
     Armed,
 };
 
-struct Pulse
+struct MovingBarrage
 {
     const Weapon * weapon{};
     Position centre{};
@@ -224,7 +224,7 @@ struct Pulse
     int state{};
     int radius{};
     int direction{};
-    FieldSnapshot snapshot{};
+    MovingBarrageSnapshot snapshot{};
     bool vortex{};
     Flight drift{};
     bool marked{};

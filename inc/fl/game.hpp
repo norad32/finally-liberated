@@ -6,10 +6,10 @@
 #include "fl/battle/deflector_shield.hpp" // IWYU pragma: export
 #include "fl/battle/effects.hpp"          // IWYU pragma: export
 #include "fl/battle/event.hpp"            // IWYU pragma: export
-#include "fl/battle/fields.hpp"           // IWYU pragma: export
 #include "fl/battle/limits.hpp"
-#include "fl/battle/playback.hpp"    // IWYU pragma: export
-#include "fl/battle/projectiles.hpp" // IWYU pragma: export
+#include "fl/battle/moving_barrages.hpp" // IWYU pragma: export
+#include "fl/battle/playback.hpp"        // IWYU pragma: export
+#include "fl/battle/projectiles.hpp"     // IWYU pragma: export
 #include "fl/battle/region.hpp"
 #include "fl/battle/state.hpp"      // IWYU pragma: export
 #include "fl/battle/structures.hpp" // IWYU pragma: export
@@ -20,9 +20,9 @@
 #include "fl/core/input.hpp"             // IWYU pragma: export
 #include "fl/io/catalogue.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/io/save.hpp"        // IWYU pragma: export
-#include "fl/io/save/fields.hpp" // IWYU pragma: export
-#include "fl/media/movie.hpp"    // IWYU pragma: export
+#include "fl/io/save.hpp"                 // IWYU pragma: export
+#include "fl/io/save/moving_barrages.hpp" // IWYU pragma: export
+#include "fl/media/movie.hpp"             // IWYU pragma: export
 #include "fl/music.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp" // IWYU pragma: export

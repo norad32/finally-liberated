@@ -110,15 +110,15 @@ struct BattleTiming
 {
     std::array<MissileTiming, missile_art::missileSheets> missiles{};
     std::list<UnitTiming> units;
-    static constexpr size_t fieldFrames = 24;
-    static constexpr size_t fieldSheets = 6;
-    std::array<FrameTimes<fieldFrames>, fieldSheets> pulse{};
-    std::array<FrameTimes<fieldFrames>, 3> vortex{};
+    static constexpr size_t movingBarrageFrames = 24;
+    static constexpr size_t movingBarrageSheets = 6;
+    std::array<FrameTimes<movingBarrageFrames>, movingBarrageSheets> movingBarrage{};
+    std::array<FrameTimes<movingBarrageFrames>, 3> vortex{};
     static constexpr size_t fireFrames = 7;
     int flameSheet{-1}; // The entry in missiles for the tip of a flame.
     FrameTimes<fireFrames> fire{};
     std::array<FrameTimes<fireFrames>, 3> embers{};
-    std::array<FrameTimes<fieldFrames>, 2> spark{}; // Glowing and flying.
+    std::array<FrameTimes<movingBarrageFrames>, 2> spark{}; // Glowing and flying.
     FrameTimes<missile_art::blastFrames> blast{};
     std::array<FrameTimes<2>, 2> liftBeam{}; // For small and wide units.
 };

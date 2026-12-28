@@ -45,7 +45,7 @@ void denseSight(const Map & map, const Unit & unit, Position position, bool weig
             break;
         }
 
-        if (weighted && (weapon->effect() == WeaponEffect::AreaShot))
+        if (weighted && (weapon->effect() == WeaponEffect::Barrage))
         {
             continue;
         }

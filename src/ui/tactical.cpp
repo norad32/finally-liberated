@@ -1338,9 +1338,9 @@ void drawStatus(Game * game)
     }
 
     if (session->battle->activity.is(BattleActivity::MovingRoutedUnits) ||
-        session->battle->activity.is(BattleActivity::PulsesActive))
+        session->battle->activity.is(BattleActivity::MovingBarrages))
     {
-        const int id = session->battle->activity.is(BattleActivity::PulsesActive) ? 0x275a : 0x275b;
+        const int id = session->battle->activity.is(BattleActivity::MovingBarrages) ? 0x275a : 0x275b;
 
         if (!message(resource(session->view.messages.asFile(), "MouseMess"), id, text.data(), sizeof text))
         {
@@ -1845,7 +1845,7 @@ void drawPanelControls(Game * game,
                             ((game->screen == Screen::Vanquished) && keepsRemotePanel(*session));
         const bool restore = i >= tactical_id::buttons;
         const bool reverse = detached || (remote && !battle->activity.is(BattleActivity::MovingRoutedUnits) &&
-                                          !battle->activity.is(BattleActivity::PulsesActive));
+                                          !battle->activity.is(BattleActivity::MovingBarrages));
         const int initial = reverse ? tactical_id::buttons - 1 - i : i;
         const int index = restore ? i - tactical_id::buttons : initial;
         const Button * button = &(ork ? view.ork_buttons : view.buttons).at(index);

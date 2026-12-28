@@ -4,7 +4,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/save/fields.hpp"
+#include "fl/io/save/moving_barrages.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -36,12 +36,12 @@ constexpr auto vortexRecord = []
     return bytes;
 }();
 
-struct FieldLoad
+struct MovingBarrageLoad
 {
     Weapon vortex{.key = 1069, .flags = weapon_flag::specialClass | 4U};
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
 
-    FieldLoad()
+    MovingBarrageLoad()
     {
         REQUIRE(game);
         game->catalogue.weapons = &vortex;
@@ -58,26 +58,26 @@ struct FieldLoad
     [[nodiscard]] bool load(std::span<const uint8_t> bytes) const
     {
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return save_io::loadPulses(game.get(), &reader, BattleActivity::PulsesActive);
+        return save_io::loadMovingBarrages(game.get(), &reader, BattleActivity::MovingBarrages);
     }
 };
 
 } // namespace
 
-TEST_CASE("SaveFields_Should_EncodeZeroCount_If_NoFieldsAreActive", "[io][save][fields]")
+TEST_CASE("SaveMovingBarrages_Should_EncodeZeroCount_If_NoMovingBarragesAreActive", "[io][save][moving-barrages]")
 {
     const auto battle = std::make_unique<Battle>();
-    const auto bytes = save_io::savePulses(*battle);
+    const auto bytes = save_io::saveMovingBarrages(*battle);
 
     CHECK(std::ranges::equal(bytes, std::array<uint8_t, 4>{}));
 }
 
-TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][save][fields]")
+TEST_CASE("SaveMovingBarrages_Should_IncludeRadiusAndDirection_If_MovingBarrageIsPulsa", "[io][save][moving-barrages]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
-    battle->pulseCount = 1;
-    battle->pulses.front() = {
+    battle->movingBarrageCount = 1;
+    battle->movingBarrages.front() = {
         .weapon = &pulsa,
         .radius = 2,
         .direction = 6,
@@ -85,67 +85,73 @@ TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][s
         .stage = MovingBarrageStage::Dormant,
     };
 
-    const auto bytes = save_io::savePulses(*battle);
+    const auto bytes = save_io::saveMovingBarrages(*battle);
     REQUIRE(bytes.size() == 234);
     constexpr std::array<uint8_t, 10> tail{2, 0, 0, 0, 6, 0, 0, 0, 0x1c, 0x04};
     CHECK(std::ranges::equal(bytes | std::views::drop(bytes.size() - tail.size()), tail));
 }
 
-TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save][fields]")
+TEST_CASE("SaveMovingBarrages_Should_RejectMovingBarrage_If_ImpactIsStillInProgress", "[io][save][moving-barrages]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
-    battle->pulseCount = 1;
-    battle->pulses.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
+    battle->movingBarrageCount = 1;
+    battle->movingBarrages.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
 
-    CHECK(save_io::savePulses(*battle).empty());
+    CHECK(save_io::saveMovingBarrages(*battle).empty());
 }
 
-TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[io][save][fields]")
+TEST_CASE_METHOD(MovingBarrageLoad, "LoadMovingBarrages_Should_PreserveVortexBytesOnResave", "[io][save][moving-barrages]")
 {
     REQUIRE(load(vortexRecord));
-    const auto bytes = save_io::savePulses(*game->session.battle);
+    const auto bytes = save_io::saveMovingBarrages(*game->session.battle);
 
     CHECK(std::ranges::equal(bytes, vortexRecord));
 }
 
-TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapshotsOnResave", "[io][save][roundtrip]")
+TEST_CASE_METHOD(MovingBarrageLoad,
+                 "LoadMovingBarrages_Should_PreserveMixedMovingBarrageOrderAndSnapshotsOnResave",
+                 "[io][save][roundtrip]")
 {
     std::array<Weapon, 2> weapons{Weapon{.key = 1052, .flags = weapon_flag::specialClass}, vortex};
     game->catalogue.weapons = weapons.data();
     game->catalogue.weapon_count = weapons.size();
-    game->session.battle->timing.pulse.front().count = 1;
+    game->session.battle->timing.movingBarrage.front().count = 1;
     const auto original = std::make_unique<Battle>();
-    original->pulseCount = 2;
-    auto & field = original->pulses.front();
-    field.weapon = &weapons.front();
-    field.centre = {.x = 3, .y = -1};
-    field.owner = 1;
-    field.radius = 2;
-    field.direction = 6;
-    field.marked = true;
-    field.snapshot.height.back() = 5;
-    field.stage = MovingBarrageStage::Dormant;
-    auto & second = original->pulses.at(1);
+    original->movingBarrageCount = 2;
+    auto & barrage = original->movingBarrages.front();
+    barrage.weapon = &weapons.front();
+    barrage.centre = {.x = 3, .y = -1};
+    barrage.owner = 1;
+    barrage.radius = 2;
+    barrage.direction = 6;
+    barrage.marked = true;
+    barrage.snapshot.height.back() = 5;
+    barrage.stage = MovingBarrageStage::Dormant;
+    auto & second = original->movingBarrages.at(1);
     second.weapon = &weapons.back();
     second.centre = {.x = 6, .y = 1};
     second.vortex = true;
     second.snapshot.terrain.front() = 3;
     second.stage = MovingBarrageStage::Dormant;
 
-    const auto saved = save_io::savePulses(*original);
+    const auto saved = save_io::saveMovingBarrages(*original);
     REQUIRE(saved.size() == 456);
     REQUIRE(load(saved));
-    const auto restored = save_io::savePulses(*game->session.battle);
+    const auto restored = save_io::saveMovingBarrages(*game->session.battle);
     CHECK(std::ranges::equal(restored, saved));
 }
 
-TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_RejectRecord_If_WeaponKeyIsTruncated", "[io][save][fields]")
+TEST_CASE_METHOD(MovingBarrageLoad,
+                 "LoadMovingBarrages_Should_RejectRecord_If_WeaponKeyIsTruncated",
+                 "[io][save][moving-barrages]")
 {
     CHECK_FALSE(load(std::span{vortexRecord}.first(vortexRecord.size() - 1)));
 }
 
-TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_RejectRecord_If_TerrainIsOutOfRange", "[io][save][fields]")
+TEST_CASE_METHOD(MovingBarrageLoad,
+                 "LoadMovingBarrages_Should_RejectRecord_If_TerrainIsOutOfRange",
+                 "[io][save][moving-barrages]")
 {
     auto bytes = vortexRecord;
     bytes.at(12) = 8;
