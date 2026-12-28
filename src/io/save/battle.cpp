@@ -43,7 +43,7 @@ bool canSaveTurn(const Session & session, int slot)
 
     if ((battle.recordedCount != battle.fallenCount) || (session.round < 1) ||
         (session.round > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
-        ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0))
+        ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isFieldSpreading(battle))
     {
         return false;
     }

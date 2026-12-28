@@ -14,7 +14,9 @@ struct Reader;
 namespace save_io
 {
 
-// Empty if a field is still growing.
+// Whether a field still spreads. It has no place in a save until it has settled.
+[[nodiscard]] bool isFieldSpreading(const Battle & battle);
+// Empty if a field is still spreading.
 [[nodiscard]] std::optional<std::vector<SavedPulse>> capturePulses(const Battle & battle);
 [[nodiscard]] bool restorePulses(Game & game, std::span<const SavedPulse> saved, Phase phase);
 [[nodiscard]] std::vector<uint8_t> savePulses(const Battle & battle);

@@ -1,12 +1,16 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "support/campaign_save.hpp"
 #include "support/quick_battle.hpp"
 #include <algorithm>
@@ -526,4 +530,20 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ChooseFirstCompany_If_CurrentOneD
     const auto saved = captureSave(*game, 1, "Battle");
     REQUIRE(saved);
     CHECK(saved->players.front().transform([](const auto & player) { return player.regiment.currentCompany; }) == 0);
+}
+
+TEST_CASE_METHOD(QuickBattle, "Autosave_Should_WaitUntilFieldHasSettled", "[io][save][staging][autosave]")
+{
+    battle_announcements::listen(*game);
+    game->options.autosave = 1;
+    Battle & battle = *game->session.battle;
+    battle.pulseCount = 1;
+    battle.pulses.front().phase = PulsePhase::Expanding;
+    game->events(battle_event::AutosaveDue{});
+    battle_announcements::writeDueAutosave(*game);
+    CHECK_FALSE(std::filesystem::exists(root / "0.dat"));
+    battle.pulseCount = 0;
+    battle_announcements::writeDueAutosave(*game);
+    CHECK(std::filesystem::exists(root / "0.dat"));
+    CHECK_FALSE(game->session.battleView->autosaveFailed);
 }

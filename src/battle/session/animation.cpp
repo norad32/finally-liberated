@@ -10,6 +10,7 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit_view.hpp"
+#include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
@@ -380,7 +381,11 @@ public:
         view.repaint = true;
     }
 
-    void afterUnits(int ms) override { tickUnits(game_, ms); }
+    void afterUnits(int ms) override
+    {
+        tickUnits(game_, ms);
+        battle_announcements::writeDueAutosave(*game_);
+    }
 };
 
 } // namespace

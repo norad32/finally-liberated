@@ -46,6 +46,15 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][sa
     CHECK_FALSE(isAllowed());
 }
 
+TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
+{
+    battle.pulseCount = 1;
+    battle.pulses.front().phase = PulsePhase::Expanding;
+    const auto saved = saveSlot(game.get(), 1, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::Busy);
+}
+
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowReviewAutosaveDuringBlast", "[io][save][battle]")
 {
     battle.blastCount = 1;

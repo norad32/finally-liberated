@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Battles can be saved at almost any moment between two orders. ([#151](https://github.com/norad32/finally-liberated/issues/151))
 - Battles with Land Speeders and Thunderhawks can be saved. ([#150](https://github.com/norad32/finally-liberated/issues/150))
 - Quick Battles can be saved after cancelling the list of leaders, and such saves from 0.1.0 load. ([#157](https://github.com/norad32/finally-liberated/issues/157))
+- The autosave is no longer lost while a Pulsa Rokkit field spreads. ([#158](https://github.com/norad32/finally-liberated/issues/158))
 
 ## [0.1.0] - 2026-12-25
 

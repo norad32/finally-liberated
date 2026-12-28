@@ -4,6 +4,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/fields.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <print>
 #include <variant>
@@ -49,7 +50,7 @@ void announce(Game & game, const battle_event::ReviewEnded & /*event*/)
     battle_view::review(&game);
 }
 
-void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
+void writeAutosave(Game & game)
 {
     if ((game.options.autosave == 0) || (game.saves == nullptr))
     {
@@ -58,6 +59,13 @@ void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
 
     const auto saved = saveSlot(&game, 0, "AUTOSAVE");
     BattleView & view = *game.session.battleView;
+    view.autosaveDue = !saved && save_io::isFieldSpreading(*game.session.battle);
+
+    if (view.autosaveDue)
+    {
+        return;
+    }
+
     view.autosaveFailed = !saved;
     view.autosaveFailureShown = view.autosaveFailureShown && !saved;
 
@@ -67,7 +75,20 @@ void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
     }
 }
 
+void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
+{
+    writeAutosave(game);
+}
+
 } // namespace
+
+void battle_announcements::writeDueAutosave(Game & game)
+{
+    if (game.session.battle && game.session.battleView->autosaveDue)
+    {
+        writeAutosave(game);
+    }
+}
 
 void battle_announcements::listen(Game & game)
 {

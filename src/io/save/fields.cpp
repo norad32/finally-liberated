@@ -31,17 +31,23 @@ constexpr int maximumHeight = 15;
 
 } // namespace slot_rules
 
+bool save_io::isFieldSpreading(const Battle & battle)
+{
+    return std::ranges::any_of(std::span{battle.pulses}.first(battle.pulseCount),
+                               [](const Pulse & field) { return field.phase < PulsePhase::Settling; });
+}
+
 std::optional<std::vector<save_io::SavedPulse>> save_io::capturePulses(const Battle & battle)
 {
+    if (isFieldSpreading(battle))
+    {
+        return std::nullopt;
+    }
+
     std::vector<SavedPulse> saved;
 
     for (const Pulse & field : std::span{battle.pulses}.first(battle.pulseCount))
     {
-        if (field.phase < PulsePhase::Settling)
-        {
-            return std::nullopt;
-        }
-
         SavedPulse & pulse = saved.emplace_back();
         battle_file::PulseRecord & record = pulse.pulse;
         record.page = field.vortex ? SavedPulse::vortexPage : slot_rules::pulsePage;
