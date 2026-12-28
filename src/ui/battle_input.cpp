@@ -1153,7 +1153,7 @@ void enterBattle(Game * game)
     else
     {
         session->cursor = 0;
-        b->localDirection = -1;
+        b->localFacing = -1;
         view.hide_hint = true;
     }
 }
@@ -1732,24 +1732,24 @@ void selectFacingDialFrame(const Session * session,
     const BattleView & view = *session->battleView;
 
     int facing = battle->activity.is(BattleActivity::Moving) || battle->activity.is(BattleActivity::RotatingToFire)
-                     ? view.panel_direction
+                     ? view.panelFacing
                      : board::facing(unit->position.facing);
 
     if (unit->route.rotating && (unit->route.count != 0) && !unit->route.active)
     {
         if (battle->activity.idle())
         {
-            facing = unit->undo.valid ? view.panel_direction : unit->route.facing;
+            facing = unit->undo.valid ? view.panelFacing : unit->route.facing;
         }
         else if (battle->activity.is(BattleActivity::Handover))
         {
-            facing = battle->localDirection;
+            facing = battle->localFacing;
         }
     }
 
     if (remote || (detached && !restore))
     {
-        facing = battle->localDirection;
+        facing = battle->localFacing;
     }
     else if (battle->noSelection && (session->review != 0))
     {
@@ -1788,7 +1788,7 @@ void drawPanelButton(Game * game,
             enabled = battle->localUndo;
         }
 
-        if (remote && (battle->localDirection < 0))
+        if (remote && (battle->localFacing < 0))
         {
             enabled = true;
         }

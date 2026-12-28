@@ -213,7 +213,7 @@ struct RangeRefreshed
 
 struct MoveOrdered
 {
-    int direction{};
+    int facing{};
     bool operator==(const MoveOrdered &) const = default;
 };
 

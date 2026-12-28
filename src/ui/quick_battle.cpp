@@ -1337,7 +1337,7 @@ void deployCompanies(Game * game,
         session->selected = first;
     }
 
-    session->view.first_row = session->direction = session->departures_count = session->view.facing_dial_front = 0;
+    session->view.first_row = session->deploymentFacing = session->departures_count = session->view.facing_dial_front = 0;
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_battle_ui::lineBytes> text{};

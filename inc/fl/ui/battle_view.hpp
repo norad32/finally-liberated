@@ -87,7 +87,7 @@ struct BattleView
     int marker_dy{};
     int marker_dz{};
     Position charge_origin{};
-    int panel_direction{};
+    int panelFacing{};
     int key_hover{};
     bool combat_hover{};
     std::array<int, game_limits::squadMembers> pre_pan_frame{};

@@ -400,7 +400,7 @@ namespace map_input
 {
 
 bool deferBattleMotion(Game & game, Input input);
-void rotateDeployment(Game & game, int direction);
+void rotateDeployment(Game & game, int facing);
 void scrollStrategicMap(Session & session, int horizontal, int vertical);
 void scrollAtEdge(Game & game);
 

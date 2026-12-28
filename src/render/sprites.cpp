@@ -1848,7 +1848,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     if ((battle != nullptr) && (i == session->selected) && battle->rotationPending)
     {
-        spriteFacing = view.panel_direction;
+        spriteFacing = view.panelFacing;
     }
 
     int x = (position.x - session->left) * board::tilePixels;

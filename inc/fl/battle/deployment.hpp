@@ -15,6 +15,6 @@ void addDetachment(BattleGame & game,
 // With a random stream, squad members get random offsets during placement. Armies that are ready to act also
 // roll their movement.
 bool deployArmy(Battlefield & battlefield, int armyIndex, Random * random = nullptr, bool playMode = false);
-bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
+bool placeSelected(Battlefield & battlefield, int x, int y, int facing);
 bool canPlace(const Battlefield & battlefield, int x, int y);
 [[nodiscard]] bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex);

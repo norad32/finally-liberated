@@ -94,7 +94,7 @@ struct ScreenState
     int left{};
     int top{};
     int zoom{};
-    int direction{};
+    int deploymentFacing{};
     int cursor{};
 
     struct Departure

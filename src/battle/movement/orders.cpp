@@ -282,7 +282,7 @@ bool issueOrder(BattleGame & game, int x, int y)
     if (!battlefield.battle->activity.idle())
     {
         const bool turned = battlefield.moveInFormation && !lead.route.rotating;
-        game.events(battle_event::MoveOrdered{.direction = turned ? board::facing(unitFrame(lead)) : direction});
+        game.events(battle_event::MoveOrdered{.facing = turned ? board::facing(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
            installs its first layer. Keep the previous air pose until then. */

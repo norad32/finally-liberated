@@ -54,14 +54,14 @@ void mark(const Game & game, const battle_event::MotionStarted & event)
 
     if (sameDetachment(session.units.at(event.unitIndex), selected))
     {
-        session.battleView->panel_direction = board::facing(unitFrame(selected));
+        session.battleView->panelFacing = board::facing(unitFrame(selected));
     }
 }
 
 void mark(const Game & game, const battle_event::ChargeOrdered & event)
 {
     const Position from = game.session.units.at(event.unitIndex).position;
-    game.session.battleView->panel_direction = board::facing(from.facing);
+    game.session.battleView->panelFacing = board::facing(from.facing);
     game.session.battleView->charge_origin = from;
 }
 
@@ -101,7 +101,7 @@ void mark(Game & game, const battle_event::MoveOrdered & event)
     BattleView & view = *game.session.battleView;
     battle_view::clearSelectionMarker(&game);
     view.passengerPanelUnit = 0;
-    view.panel_direction = event.direction;
+    view.panelFacing = event.facing;
     view.marker_dx = view.marker_dy = view.marker_dz = 0;
 }
 
@@ -164,7 +164,7 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
     constexpr int holdMs = 300;
     BattleView & view = *game.session.battleView;
     const Unit & unit = game.session.units.at(event.unitIndex);
-    view.panel_direction = board::facing(unit.position.facing);
+    view.panelFacing = board::facing(unit.position.facing);
 
     if (unit.route.active)
     {
@@ -210,7 +210,7 @@ void mark(const Game & game, const battle_event::AttackStarted & event)
 
     if (!unit.route.rotating)
     {
-        game.session.battleView->panel_direction = board::facing(unitFrame(unit));
+        game.session.battleView->panelFacing = board::facing(unitFrame(unit));
     }
 }
 
@@ -296,7 +296,7 @@ void mark(Game & game, const battle_event::PhaseEnding & /*event*/)
     Battle & battle = *game.session.battle;
     const Unit & unit = game.session.units.at(game.session.selected);
     const bool turning = unit.route.rotating && (unit.route.count != 0) && !unit.route.active && unit.undo.valid;
-    battle.localDirection = turning ? game.session.battleView->panel_direction : board::facing(unit.position.facing);
+    battle.localFacing = turning ? game.session.battleView->panelFacing : board::facing(unit.position.facing);
     battle.localUndo = unit.undo.valid;
 
     if (battle.markerTime >= 0)

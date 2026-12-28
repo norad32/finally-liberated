@@ -51,7 +51,7 @@ struct Battle
     int rangeOverlay{};
     int bank{};
     int markerTime{};
-    int localDirection{};
+    int localFacing{};
     bool rotationPending{};
     bool localUndo{};
     bool locationOrder{};

@@ -755,14 +755,14 @@ void command(Game * g, int id)
     if ((id >= deployment_id::north) && (id < deployment_id::north + board::directions))
     {
         session->view.facing_dial_front = 0;
-        session->direction = id - deployment_id::north;
+        session->deploymentFacing = id - deployment_id::north;
 
         if (!session->moveInFormation)
         {
             positionSquadMembers(*g, session->units.at(session->selected));
         }
 
-        move(g, selectedPosition.x, selectedPosition.y, session->direction);
+        move(g, selectedPosition.x, selectedPosition.y, session->deploymentFacing);
     }
     else if (id == deployment_id::entrench)
     {
@@ -1097,9 +1097,9 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
 
 } // namespace
 
-void map_input::rotateDeployment(Game & game, int direction)
+void map_input::rotateDeployment(Game & game, int facing)
 {
-    command(&game, deployment_id::north + direction);
+    command(&game, deployment_id::north + facing);
 }
 
 void deploymentInput(Game * game, Input input)

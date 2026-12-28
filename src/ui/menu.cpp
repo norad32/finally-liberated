@@ -1048,19 +1048,19 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    const int direction = facingToCursor(session, unit, input);
+    const int facing = facingToCursor(session, unit, input);
 
     if (game.screen == Screen::Deploy)
     {
-        map_input::rotateDeployment(game, direction);
+        map_input::rotateDeployment(game, facing);
     }
-    else if (direction != board::facing(unit.position.facing))
+    else if (facing != board::facing(unit.position.facing))
     {
         // The facing dial repaints on right-down, the old button highlight on the next hover poll.
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
-        session.battleView->panel_direction = direction;
-        rotateSelected(session, direction);
+        session.battleView->panelFacing = facing;
+        rotateSelected(session, facing);
     }
 
     return true;
