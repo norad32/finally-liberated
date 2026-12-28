@@ -33,7 +33,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
 {
     const Battlefield & battlefield = game.battlefield;
     const int direction = tileDirection(
-        unit.position.x, unit.position.y, opponent.position.x, opponent.position.y, board::heading(unitFrame(unit)));
+        unit.position.x, unit.position.y, opponent.position.x, opponent.position.y, board::facing(unitFrame(unit)));
 
     if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
     {
@@ -57,7 +57,7 @@ void startPose(Unit & unit)
 {
     constexpr int closeCombatPose = 0x100;
     const auto & times =
-        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::heading(unit.position.facing));
+        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::facing(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.entrenched ? board::entrenched : 0);
     unit.recoilTime = 2 * (times.total() + (times.count * unit.squadMemberDelays.at(board::squadLeader)));
     unit.recoilPending = true;
@@ -78,7 +78,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
     const auto & times =
-        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::heading(unit.position.facing));
+        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::facing(unit.position.facing));
     const int delay = unit.squadMemberDelays.at(board::squadLeader);
     const int cycle = times.total() + (times.count * delay);
     const int before = (2 * cycle) - remaining;
@@ -122,7 +122,7 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
     battle->activity.faceEnemy();
     attacker.flags &= ~unit_flag::acted;
     attacker.undo.valid = false;
-    attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
+    attacker.position.facing = board::withFacing(board::charging, board::facing(attacker.position.facing));
     // Both units must keep rotating, even if the first is not done.
     const bool attackerRotates = faceOpponent(game, attacker, defender);
     const bool defenderRotates = faceOpponent(game, defender, attacker);
@@ -134,7 +134,7 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
 
     battle->activity.fight();
     battle->markerTime = marker_state::markerAbsent;
-    attacker.position.facing = board::withHeading(board::defending, board::heading(attacker.position.facing));
+    attacker.position.facing = board::withFacing(board::defending, board::facing(attacker.position.facing));
     resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->duel);
 
     if (((battle->duel.front().traits & combat::specialTrait) != 0U) &&
@@ -263,7 +263,7 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
 
         if (!unit.isDestroyed())
         {
-            unit.position.facing = board::standing(board::heading(unit.position.facing));
+            unit.position.facing = board::standing(board::facing(unit.position.facing));
             unit.arrived = false;
             positionSquadMembers(game, unit);
         }

@@ -241,7 +241,7 @@ struct Push
     int distance{};
     int hit{};
     int impactRoll{};
-    int heading{};
+    int facing{};
     int pause{};
     Position from{};
     Flight flight{};

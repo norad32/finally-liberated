@@ -447,7 +447,7 @@ bool positionDriveSteps(UnitArt * art, int bank)
         for (int j = 0; j < sprite_art::driveFrames; j++)
         {
             const Pose * a0 = &steps.at(j);
-            const Pose * a1 = &steps.at(board::heading(j + 1));
+            const Pose * a1 = &steps.at(board::facing(j + 1));
 
             if ((a0->count == 0) || (a0->duration <= 0) ||
                 (a0->layers.front().dx + a1->layers.front().dx != (d > 4 ? -dx : dx)) ||

@@ -9,8 +9,8 @@ struct UnitType;
 namespace combat
 {
 
-[[nodiscard]] int relativeHeading(const Unit * attacker, const Unit & target);
-[[nodiscard]] int protection(const UnitType & unitType, int row, int heading);
+[[nodiscard]] int relativeFacing(const Unit * attacker, const Unit & target);
+[[nodiscard]] int protection(const UnitType & unitType, int row, int facing);
 [[nodiscard]] int averageArmour(const Unit & attacker, const Unit & target);
 
 } // namespace combat

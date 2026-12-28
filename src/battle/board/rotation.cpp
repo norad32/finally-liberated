@@ -7,19 +7,19 @@
 
 /* Facing holds the requested direction while the SET action rotates one octant at a time.
    Ties at four octants are directional. */
-int nextHeading(int heading, int goal)
+int nextFacing(int facing, int goal)
 {
-    const int delta = heading - goal;
+    const int delta = facing - goal;
     const int step = (delta < 4) && ((delta <= -4) || (delta > 0)) ? -1 : 1;
-    return binary::masked((heading + step), board::directionMask);
+    return binary::masked((facing + step), board::directionMask);
 }
 
 bool rotateUnit(Unit & unit, int direction, bool moving)
 {
     Route & route = unit.route;
-    const int heading = route.rotating ? route.heading : board::heading(unit.position.facing);
-    const int delta = heading - direction;
-    unit.position.facing = board::withHeading(moving ? board::advancing : unit.position.facing, direction);
+    const int facing = route.rotating ? route.facing : board::facing(unit.position.facing);
+    const int delta = facing - direction;
+    unit.position.facing = board::withFacing(moving ? board::advancing : unit.position.facing, direction);
     route.rotating = delta != 0;
 
     if (delta == 0)
@@ -32,7 +32,7 @@ bool rotateUnit(Unit & unit, int direction, bool moving)
         unit.stripped = unit.unmarkedRotation = false;
     }
 
-    route.heading = nextHeading(heading, direction);
+    route.facing = nextFacing(facing, direction);
     route.active = moving;
     return true;
 }

@@ -186,7 +186,7 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
         }
 
         SquadMember & squadMember = unit.squadMembers.at(i);
-        const auto & steps = squadMemberTiming(unit.timing, i).walk.at(board::heading(squadMember.action));
+        const auto & steps = squadMemberTiming(unit.timing, i).walk.at(board::facing(squadMember.action));
         squadMember.delay -= elapsed;
 
         while (squadMember.walking && (squadMember.delay <= 0))
@@ -288,11 +288,11 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     }
 
     const Position position = transport.position;
-    const int facing = board::heading(unitFrame(transport));
+    const int facing = board::facing(unitFrame(transport));
     const int rear = board::opposite(facing);
     const Position exit = board::adjacent(position, rear);
 
-    /* The exit is behind the transport, but movement cost uses the original heading. A blocked
+    /* The exit is behind the transport, but movement cost uses the original facing. A blocked
        exit still consumes the undo slot. */
     if ((exit.x <= 0) || (exit.y <= 0) || !canDisembark(battlefield, *unit, position, exit.x, exit.y, facing))
     {

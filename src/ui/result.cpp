@@ -35,7 +35,7 @@ constexpr int controlCount = 6;
 constexpr int listControl = 997;
 constexpr int dialogTail = 30;
 constexpr int accept = 102;
-constexpr int headingMessage = 113;
+constexpr int reportHeadingMessage = 113;
 constexpr int labelMessage = 114;
 constexpr int bannerWidth = 339;
 constexpr int bannerHeight = 141;
@@ -238,7 +238,8 @@ bool resultAssets(Game * game)
         (controlCount == result_layout::controlCount) && (dword(&dialog) == result_layout::listControl) &&
         (take(&dialog, result_layout::dialogTail) != nullptr) && readButton(&session->view.report.done, game->root, &dialog) &&
         (session->view.report.done.command == result_layout::accept) &&
-        message(text, result_layout::headingMessage, session->view.report.title.data(), sizeof session->view.report.title) &&
+        message(
+            text, result_layout::reportHeadingMessage, session->view.report.title.data(), sizeof session->view.report.title) &&
         message(text, result_layout::labelMessage, label.data(), sizeof label);
 
     loadRewardLabels(game, session, text, ok);

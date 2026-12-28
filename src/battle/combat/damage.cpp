@@ -28,7 +28,7 @@
 namespace
 {
 
-constexpr int lastRearHeading = 5;
+constexpr int lastRearFacing = 5;
 constexpr int armourBase = 75;
 constexpr int armourSpread = 51;
 constexpr int specialGun = 1026;
@@ -36,7 +36,7 @@ constexpr int weaponSlotCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
 constexpr int systems = 8;
 
-void varyOffset(Dice dice, int heading, int & x, int & y)
+void varyOffset(Dice dice, int facing, int & x, int & y)
 {
     static const std::array<const char *, 16> sites = {
         {
@@ -69,23 +69,23 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
         y = 1;
     }
 
-    const int n = dice.roll(sites.at(size_t{2} * heading));
-    const int sign = (binary::parity(dice.roll(sites.at((2 * heading) + 1))) != 0) ? -1 : 1;
+    const int n = dice.roll(sites.at(size_t{2} * facing));
+    const int sign = (binary::parity(dice.roll(sites.at((2 * facing) + 1))) != 0) ? -1 : 1;
 
-    if (binary::parity(heading) != 0)
+    if (binary::parity(facing) != 0)
     {
         x -= n % x;
 
-        if (heading < 4)
+        if (facing < 4)
         {
             x = -x;
         }
     }
-    else if (binary::masked(heading, 2U) != 0)
+    else if (binary::masked(facing, 2U) != 0)
     {
         y = (y - (n % y)) * sign;
 
-        if (heading == 2)
+        if (facing == 2)
         {
             x = -x;
         }
@@ -95,7 +95,7 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
         x = (n % x) * sign;
     }
 
-    if ((heading >= 3) && (heading <= lastRearHeading))
+    if ((facing >= 3) && (facing <= lastRearFacing))
     {
         y = -y;
     }
@@ -103,7 +103,7 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
 
 int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & point)
 {
-    const int heading = combat::relativeHeading(attacker, target);
+    const int facing = combat::relativeFacing(attacker, target);
     const int hit = 1 + (dice.roll("roll_armor:1") % 5);
     int row = 0;
 
@@ -118,21 +118,21 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & po
     const int u = static_cast<int16_t>(word(&reader));
     const int v = static_cast<int16_t>(word(&reader));
     const int z = static_cast<int16_t>(word(&reader));
-    const int facing = board::heading(unitFrame(target));
-    Pixel offset = combat::project(facing, {.x = u, .y = v});
+    const int targetFacing = board::facing(unitFrame(target));
+    Pixel offset = combat::project(targetFacing, {.x = u, .y = v});
 
-    if (binary::masked(facing, 3U) == 2)
+    if (binary::masked(targetFacing, 3U) == 2)
     {
-        varyOffset(dice, heading, offset.y, offset.x);
+        varyOffset(dice, facing, offset.y, offset.x);
     }
     else
     {
-        varyOffset(dice, heading, offset.x, offset.y);
+        varyOffset(dice, facing, offset.x, offset.y);
     }
 
     point.x += offset.x;
     point.y += offset.y - z;
-    return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(*target.unitType, row, heading) /
+    return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(*target.unitType, row, facing) /
            board::percent;
 }
 

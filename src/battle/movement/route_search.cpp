@@ -43,7 +43,7 @@ int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y,
     for (int i = (preferred >= 0) && (preferred < board::directions) ? -1 : 0; i < board::directions; i++)
     {
         const int index = i < 0 ? preferred : i;
-        const int d = routes::headings.at(index);
+        const int d = routes::facings.at(index);
         const Position next = board::adjacent({.x = x, .y = y}, d);
 
         if (mapTile(battlefield.map, next.x, next.y) == nullptr)
@@ -82,7 +82,7 @@ void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project)
             return;
         }
 
-        const int d = routes::headings.at(step);
+        const int d = routes::facings.at(step);
 
         if ((route.count == first) || std::cmp_not_equal(route.runs.at(route.count - 1).direction, d))
         {
@@ -166,7 +166,7 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
     for (int i = 0; i < board::directions; i++)
     {
-        const int d = routes::headings.at(i);
+        const int d = routes::facings.at(i);
         const Position next = board::adjacent({.x = x, .y = y}, d);
         const int nx = next.x;
         const int ny = next.y;

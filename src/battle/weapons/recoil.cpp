@@ -72,7 +72,7 @@ const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
 
 void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Directions & directions, int pose)
 {
-    const auto & times = directions.at(board::heading(unit.position.facing));
+    const auto & times = directions.at(board::facing(unit.position.facing));
 
     if (times.count == 0)
     {

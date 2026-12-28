@@ -69,7 +69,7 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
         anchor.y += offset.y;
     }
 
-    const Pixel offset = weaponSlotOffset(attacker, slot, board::heading(attacker.position.facing));
+    const Pixel offset = weaponSlotOffset(attacker, slot, board::facing(attacker.position.facing));
     const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
     const int angle = board::pointDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);

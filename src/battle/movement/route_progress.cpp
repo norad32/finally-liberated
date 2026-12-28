@@ -26,7 +26,7 @@ namespace
 
 void flightTick(Unit & unit, int elapsed)
 {
-    const int dir = board::heading(unit.position.facing);
+    const int dir = board::facing(unit.position.facing);
     const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(dir);
 
     if (unit.flightDelay != 0)
@@ -106,7 +106,7 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
     game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     unit.route.active = false;
     unit.route.charging = false;
-    unit.position.facing = board::standing(board::heading(unit.position.facing));
+    unit.position.facing = board::standing(board::facing(unit.position.facing));
 
     if ((unit.flags & unit_flag::routed) == 0U)
     {
@@ -183,7 +183,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
             route.active = false;
             route.resume = true;
             route.charging = false;
-            unit.position.facing = board::standing(board::heading(unit.position.facing));
+            unit.position.facing = board::standing(board::facing(unit.position.facing));
         }
         else if (routes::beginStep(game, unit) && ((unit.flags & unit_flag::waiting) == 0U))
         {

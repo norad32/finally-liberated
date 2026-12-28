@@ -128,7 +128,7 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
         unit.position.facing = board::standing(landingFacing);
     }
 
-    flight.angle = squad ? board::heading(unitFrame(unit)) : landingFacing;
+    flight.angle = squad ? board::facing(unitFrame(unit)) : landingFacing;
 }
 
 } // namespace
@@ -150,7 +150,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
     const Position targetTile = victim.position;
     Landing landing;
     int beams = 1;
-    int facing = board::heading(unitFrame(victim));
+    int facing = board::facing(unitFrame(victim));
     const bool hit = Dice{game.rng}.roll("special_attack:7") % board::dieSides <=
                      ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? 1 : 2);
 
@@ -159,12 +159,12 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
         landing = chooseLanding(battlefield, Dice{game.rng}, attacker, victim);
         victim.position = victim.route.goal = landing.tile;
         victim.stripped = false;
-        facing = board::heading(facing + (((Dice{game.rng}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
+        facing = board::facing(facing + (((Dice{game.rng}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
         beams = std::clamp(staggeredDistance(start, targetTile) / 2, 2, combat::burstLimit);
     }
 
     const int angle = tileDirection(start.x, start.y, targetTile.x, targetTile.y, 0);
-    const Pixel muzzle = weapon::muzzle(battlefield.map, attacker, 0, board::heading(start.facing));
+    const Pixel muzzle = weapon::muzzle(battlefield.map, attacker, 0, board::facing(start.facing));
     const Pixel aim = combat::tilePoint(battlefield.map, targetTile);
 
     for (int i = 0; i < beams; i++)

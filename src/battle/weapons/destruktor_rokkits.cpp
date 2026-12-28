@@ -41,7 +41,7 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
         return false;
     }
 
-    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, 0, board::heading(unit.position.facing));
+    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, 0, board::facing(unit.position.facing));
     const Pixel aim = combat::tilePoint(battlefield.map, shot.tile);
     const int angle = tileDirection(unit.position.x, unit.position.y, shot.tile.x, shot.tile.y, 0);
     const int span = combat::longestSide(muzzle, aim);

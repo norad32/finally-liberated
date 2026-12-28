@@ -35,7 +35,7 @@ void positionUnit(const Regiment::Strip * strip,
     unit.position = (strip != nullptr) ? strip->at(j) : Position{.x = 0, .y = -2, .facing = 1};
 
     /* A short regional strip still creates the trailing units.
-       The unused grid tile retains the detachment's constructor heading. */
+       The unused grid tile retains the detachment's constructor facing. */
     if ((strip != nullptr) && (unit.position.y == -2))
     {
         unit.position.facing = anchor.facing;

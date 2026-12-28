@@ -938,7 +938,7 @@ void prepareBattlePoses(Game * game, Session * session)
     {
         Unit * unit = &session->units.at(i);
         UnitView & unitView = session->viewOf(*unit);
-        unit->position.facing = board::standing(board::heading(unit->position.facing));
+        unit->position.facing = board::standing(board::facing(unit->position.facing));
 
         if (!session->restored)
         {
@@ -946,7 +946,7 @@ void prepareBattlePoses(Game * game, Session * session)
 
             /* Stamp the deployment footprint again to mark overlapping secondary tiles for repair. */
             if (((unit->unitType->flags & unit_type_flag::wide) != 0U) &&
-                (unit->unitType->facing.at(board::heading(unit->position.facing)) != 0U))
+                (unit->unitType->facing.at(board::facing(unit->position.facing)) != 0U))
             {
                 unit->flags |= unit_flag::footprintPending;
             }
@@ -1711,13 +1711,13 @@ void selectCompassFrame(const Session * session,
 
     int facing = battle->activity.is(BattleActivity::Moving) || battle->activity.is(BattleActivity::RotatingToFire)
                      ? view.panel_direction
-                     : board::heading(unit->position.facing);
+                     : board::facing(unit->position.facing);
 
     if (unit->route.rotating && (unit->route.count != 0) && !unit->route.active)
     {
         if (battle->activity.idle())
         {
-            facing = unit->undo.valid ? view.panel_direction : unit->route.heading;
+            facing = unit->undo.valid ? view.panel_direction : unit->route.facing;
         }
         else if (battle->activity.is(BattleActivity::Handover))
         {
@@ -2220,7 +2220,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
     }
     else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
     {
-        std::ignore = submit(*game, battle_order::Face{.unitIndex = session->selected, .heading = id - tactical_id::north});
+        std::ignore = submit(*game, battle_order::Face{.unitIndex = session->selected, .facing = id - tactical_id::north});
     }
     else if (id != 0)
     {

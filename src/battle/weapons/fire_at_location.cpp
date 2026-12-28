@@ -96,7 +96,7 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position tile, int bank, con
     game.events(battle_event::AttackPending{});
     game.events(battle_event::AttackStarted{.unitIndex = battlefield.unitIndex(unit)});
 
-    const int direction = tileDirection(from.x, from.y, tile.x, tile.y, board::heading(unitFrame(unit)));
+    const int direction = tileDirection(from.x, from.y, tile.x, tile.y, board::facing(unitFrame(unit)));
 
     if (rotateUnit(unit, direction, false))
     {

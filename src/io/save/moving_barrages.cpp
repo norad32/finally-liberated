@@ -106,7 +106,7 @@ bool restoreMovingBarrage(Map & map, MovingBarrage & barrage)
     }
 
     if ((static_cast<unsigned>(barrage.state) > 4) || (barrage.radius != 2) ||
-        (static_cast<unsigned>(barrage.direction) > slot_rules::lastHeading) ||
+        (static_cast<unsigned>(barrage.direction) > slot_rules::lastFacing) ||
         (barrage.weapon->effect() != WeaponEffect::PulsaRokkit))
     {
         return false;

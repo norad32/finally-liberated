@@ -76,13 +76,13 @@ int approach(int dx, int dy, int pose, int * x, int * y)
     return best;
 }
 
-void nextRun(SquadMember & squadMember, int facing, int pose, bool firstSquadLeader)
+void nextRun(SquadMember & squadMember, int savedFacing, int pose, bool firstSquadLeader)
 {
     int x{};
     int y{};
     const int d = approach(squadMember.goalX - squadMember.x, squadMember.goalY - squadMember.y, pose, &x, &y);
     squadMember.walking = d >= 0;
-    const int action = squadMember.walking ? board::withHeading(pose, d) : facing;
+    const int action = squadMember.walking ? board::withFacing(pose, d) : savedFacing;
 
     if (action != squadMember.action)
     {
@@ -134,9 +134,9 @@ void rotateSelected(Battlefield & battlefield, int direction)
     }
 
     // The compass and requested facing change immediately, the pose on the next route poll.
-    const int heading = board::heading(unitFrame(unit));
-    unit.position.facing = board::withHeading(unit.position.facing, direction);
-    unit.route = Route{.heading = heading, .goal = unit.position, .rotating = true, .inPlace = true};
+    const int facing = board::facing(unitFrame(unit));
+    unit.position.facing = board::withFacing(unit.position.facing, direction);
+    unit.route = Route{.facing = facing, .goal = unit.position, .rotating = true, .inPlace = true};
     battlefield.battle->activity.move();
 }
 
@@ -148,7 +148,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
     unit.entrenched = false;
     const Position position = unit.position;
     const Position q = unit.route.next;
-    const int d = board::heading(q.facing);
+    const int d = board::facing(q.facing);
 
     if ((slope != 0) && ((unit.timing->drive.at(slope).at(d).count == 0) ||
                          (squadMemberTiming(unit.timing, 0).drive.at(slope).at(d).count == 0)))
@@ -157,7 +157,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
     }
 
     constexpr std::array<int, 3> walkModes{16, 0x2008, 0x4008};
-    const int pose = board::withHeading(walkModes.at(slope), d);
+    const int pose = board::withFacing(walkModes.at(slope), d);
     int x = position.x * board::tilePixels;
     int y = groundY(battlefield.map, position);
     bool centred = false;
@@ -226,7 +226,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
     unit.squadFlags = restingSquad;
 }
 
-void rotateSquadToFire(BattleGame & game, int priorHeading)
+void rotateSquadToFire(BattleGame & game, int priorFacing)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -253,18 +253,18 @@ void rotateSquadToFire(BattleGame & game, int priorHeading)
         return;
     }
 
-    const int facing = unit.position.facing;
+    const int savedFacing = unit.position.facing;
 
     if (!unit.arrived && !unit.isWalking())
     {
-        unit.position.facing = board::standing(priorHeading);
+        unit.position.facing = board::standing(priorFacing);
         captureSquadPositions(battlefield, unit);
-        unit.position.facing = facing;
+        unit.position.facing = savedFacing;
     }
 
-    const int heading = unit.route.heading;
+    const int facing = unit.route.facing;
     unit.route = Route{
-        .heading = heading,
+        .facing = facing,
         .goal = unit.position,
         .next = unit.position,
         .active = true,
@@ -272,8 +272,8 @@ void rotateSquadToFire(BattleGame & game, int priorHeading)
     };
     startWalk(game, unit, true, 0);
     unit.route.rotating = true; // Only now: the places depend on it.
-    unit.squadPose = static_cast<int16_t>(board::standing(heading));
-    unit.position.facing = facing;
+    unit.squadPose = static_cast<int16_t>(board::standing(facing));
+    unit.position.facing = savedFacing;
 }
 
 namespace
@@ -294,8 +294,8 @@ void advanceWalkingSquadMember(const BattleGame & game,
         const int frame = squadMember.frame < walkingSteps(timing, action).count ? squadMember.frame : 0;
         /* Poll at the squad leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
-        const int bearing = (i == board::squadLeader) && (unit.secondHalf == 0) ? board::heading(squadMember.action)
-                                                                                : board::heading(unit.position.facing);
+        const int bearing = (i == board::squadLeader) && (unit.secondHalf == 0) ? board::facing(squadMember.action)
+                                                                                : board::facing(unit.position.facing);
         nextRun(squadMember, bearing, unit.squadPose, false);
 
         /* When the other squad members are ready, skip the idle pose. Continuing on the same bearing retains
@@ -312,7 +312,7 @@ void advanceWalkingSquadMember(const BattleGame & game,
         /* Switching to idle before posing preserves the squad leader's next walking frame index. */
         if ((i == board::squadLeader) && !squadMember.walking && (unit.secondHalf != 0))
         {
-            const int dir = board::heading(unit.position.facing);
+            const int dir = board::facing(unit.position.facing);
             const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
 
             /* A waiting squad leader installs the idle step even with a route remaining. Its
@@ -425,7 +425,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         {
             unit.route.resume = true;
             unit.route.count = 0;
-            unit.position.facing = board::standing(board::heading(unit.position.facing));
+            unit.position.facing = board::standing(board::facing(unit.position.facing));
         }
     }
 

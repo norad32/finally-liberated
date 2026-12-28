@@ -19,7 +19,7 @@ namespace routes
 {
 
 /* Search order also breaks ties when tracing equal-cost routes. */
-inline constexpr std::array<int, 8> headings = {{7, 1, 3, 5, 6, 0, 2, 4}};
+inline constexpr std::array<int, 8> facings = {{7, 1, 3, 5, 6, 0, 2, 4}};
 
 struct Step
 {

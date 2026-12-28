@@ -10,7 +10,7 @@
 TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", "[battle][motion]")
 {
     rotateSelected(*session, 3);
-    CHECK(board::heading(shooter->position.facing) == 3);
+    CHECK(board::facing(shooter->position.facing) == 3);
     CHECK(shooter->route.rotating);
     CHECK(shooter->route.inPlace);
     CHECK(battle->activity.is(BattleActivity::Moving));

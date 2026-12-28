@@ -986,7 +986,7 @@ void drawCrash(Game * game, const Session * session, const Loss * item)
     if (item->crashFrame > 0)
     {
         const auto & art = *session->units.at(item->crashingUnit - 1).art->crash;
-        const int direction = board::heading(item->frame);
+        const int direction = board::facing(item->frame);
         const auto frame = static_cast<size_t>(item->crashFrame - 1) % art.flyer.front().size();
         const int x = item->x - (board::tilePixels * session->left);
         const int top = board::tilePixels * session->top;
@@ -1058,7 +1058,7 @@ void drawWreck(Game * game, const Session * session, const Loss * item)
        depth the wreck's runs precede that later filter. */
     if ((poses != nullptr) && item->closeCombatBurst)
     {
-        paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
+        paintPose(game, &poses->at(board::facing(item->frame)), x, y, -1);
     }
 
     const auto index = static_cast<int>(item - session->battle->losses.data());
@@ -1070,7 +1070,7 @@ void drawWreck(Game * game, const Session * session, const Loss * item)
 
     if ((poses != nullptr) && !item->closeCombatBurst)
     {
-        paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
+        paintPose(game, &poses->at(board::facing(item->frame)), x, y, -1);
     }
 }
 
@@ -1595,12 +1595,12 @@ void positionWalker(const Game * game, const MobileView & mobile, SquadMemberVie
     }
     else if (unit->arrived && !unit->route.active && (unitView.poseDelay.at(k) > 0))
     {
-        const int heading = board::heading(squadMember->action);
-        pose = &art->idle.at(art->start.at(heading) + unitView.poseFrame.at(k));
+        const int facing = board::facing(squadMember->action);
+        pose = &art->idle.at(art->start.at(facing) + unitView.poseFrame.at(k));
     }
     else if (!unitView.nextPose.at(k) && !automatic)
     {
-        pose = unit->sheet->squadLeader.idle.at(board::heading(squadMember->action)).data();
+        pose = unit->sheet->squadLeader.idle.at(board::facing(squadMember->action)).data();
     }
 }
 
@@ -1763,7 +1763,7 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
             const Loss * item = &battle->losses.at(unitView.lossIndices.at(k) - 1);
             const auto & loss = binary::masked(item->frame, board::entrenched) != 0 ? art->entrenchedLoss : art->destroyed;
             paintPose(game,
-                      &loss.at(board::heading(item->frame)),
+                      &loss.at(board::facing(item->frame)),
                       item->x - (board::tilePixels * session->left),
                       item->y - (board::tilePixels * session->top),
                       -1);
@@ -1809,7 +1809,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     if ((battle != nullptr) && (flight.remaining > 0) && (flight.frame > 0))
     {
-        const int direction = board::heading(unit->recallFrame);
+        const int direction = board::facing(unit->recallFrame);
         const int x = flight.x - (session->left * board::tilePixels);
         // The trajectory starts at the elevated sprite and ends at ground
         // Y. Divide each absolute coordinate before subtracting the intercept.
@@ -1844,7 +1844,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
         return;
     }
 
-    int dir = unit->route.rotating ? unit->route.heading : board::heading(position.facing);
+    int dir = unit->route.rotating ? unit->route.facing : board::facing(position.facing);
 
     if ((battle != nullptr) && (i == session->selected) && battle->rotationPending)
     {

@@ -27,35 +27,35 @@ constexpr int baseChance = 25;
 
 } // namespace
 
-int combat::relativeHeading(const Unit * attacker, const Unit & target)
+int combat::relativeFacing(const Unit * attacker, const Unit & target)
 {
     if (attacker == nullptr)
     {
         return 0;
     }
 
-    const int heading = board::heading(unitFrame(target));
+    const int facing = board::facing(unitFrame(target));
     const int direction =
-        tileDirection(target.position.x, target.position.y, attacker->position.x, attacker->position.y, heading);
-    return binary::masked((direction - heading), board::directionMask);
+        tileDirection(target.position.x, target.position.y, attacker->position.x, attacker->position.y, facing);
+    return binary::masked((direction - facing), board::directionMask);
 }
 
-int combat::protection(const UnitType & unitType, int row, int heading)
+int combat::protection(const UnitType & unitType, int row, int facing)
 {
-    const int frontOrSide = (heading < 2) || (heading == board::directions - 1) ? 2 : 3;
-    const int column = heading == 4 ? 4 : frontOrSide;
+    const int frontOrSide = (facing < 2) || (facing == board::directions - 1) ? 2 : 3;
+    const int column = facing == 4 ? 4 : frontOrSide;
     return static_cast<int8_t>(unitType.armour.at(row).at(column));
 }
 
 int combat::averageArmour(const Unit & attacker, const Unit & target)
 {
-    const int heading = combat::relativeHeading(&attacker, target);
+    const int facing = combat::relativeFacing(&attacker, target);
     int total = 0;
     int n = 0;
 
     for (; n < 4; n++)
     {
-        const int rating = combat::protection(*target.unitType, n, heading);
+        const int rating = combat::protection(*target.unitType, n, facing);
 
         if (rating == 0)
         {

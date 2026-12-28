@@ -55,7 +55,7 @@ Tiles extraTiles(const UnitType & type, int column)
 
 } // namespace
 
-TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentHeading_If_VehicleIsLarge", "[battle][map]")
+TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentFacing_If_VehicleIsLarge", "[battle][map]")
 {
     UnitType type{.flags = unit_type_flag::wide};
     type.facing.at(2) = 0b00001010U; // North-east and south-east.

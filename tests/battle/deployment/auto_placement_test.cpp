@@ -17,7 +17,7 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsDeploymentArea_
     REQUIRE(deployForce(*session, 0));
     const auto & position = session->units.front().position;
     REQUIRE(position.x >= 50);
-    CHECK(board::heading(position.facing) == (position.y < 10 ? 4 : 0));
+    CHECK(board::facing(position.facing) == (position.y < 10 ? 4 : 0));
 }
 
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_LeaveFlankUnshaded_If_PlayerLeadsFlankAttack", "[battle][deployment]")

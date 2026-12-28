@@ -52,7 +52,7 @@ bool routes::isWatched(const BattleGame & game, const Unit & unit)
 void routes::stop(const BattleGame & game, Unit & unit)
 {
     game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
-    unit.position.facing = board::standing(board::heading(unit.position.facing));
+    unit.position.facing = board::standing(board::facing(unit.position.facing));
     unit.flags &= ~(unit_flag::inTransit | unit_flag::waiting);
 
     if ((unit.flags & unit_flag::routed) == 0U)
@@ -101,7 +101,7 @@ int routes::stepSlope(const Map & map, Position from, Position position, bool se
 void routes::driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second)
 {
     SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
-    const int d = board::heading(position.facing);
+    const int d = board::facing(position.facing);
     int slope = routes::stepSlope(map, from, position, second);
 
     if (unit.timing->drive.at(slope).at(d).count == 0)
@@ -110,7 +110,7 @@ void routes::driveHalf(const Map & map, Unit & unit, Position from, Position pos
     }
 
     unit.route.driveSlope = slope;
-    unit.route.driveHeading = d;
+    unit.route.driveFacing = d;
     unit.route.elapsed = unit.route.frame = 0;
     squadMember.endX = squadMember.x + (step_x.at(d) * board::elevationStep);
     squadMember.endY = squadMember.y + ((position.y - from.y) * board::elevationStep) +
@@ -164,11 +164,11 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
         return false;
     }
 
-    const int heading = board::heading(attacker.position.facing);
-    const Position tilePosition = board::adjacent(attacker.position, heading);
+    const int facing = board::facing(attacker.position.facing);
+    const Position tilePosition = board::adjacent(attacker.position, facing);
     const Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y);
     return (tile != nullptr) && (binary::masked(tile->feature, board::heightMask) <= attacker.altitude) &&
-           (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movementPoints);
+           (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, facing, true) <= movementPoints);
 }
 
 void startOverrun(BattleGame & game, Unit & attacker)
@@ -176,7 +176,7 @@ void startOverrun(BattleGame & game, Unit & attacker)
     Battlefield & battlefield = game.battlefield;
     attacker.recoil = attacker.recoilTime = battlefield.battle->poseTime.front() = 0;
     attacker.recoilPending = false;
-    const Position next = board::adjacent(attacker.position, board::heading(attacker.position.facing));
+    const Position next = board::adjacent(attacker.position, board::facing(attacker.position.facing));
     attacker.route = Route{.goal = next, .next = next, .active = true, .independent = true};
     attacker.route.next.facing = attacker.position.facing;
     attacker.flags |= unit_flag::inTransit;
@@ -315,10 +315,10 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
             unit.position.facing = board::standing(d);
         }
 
-        if (animate && unit.isSquad() && unit.arrived && (d != board::heading(position.facing)))
+        if (animate && unit.isSquad() && unit.arrived && (d != board::facing(position.facing)))
         {
             unit.position.facing = board::standing(d);
-            route.heading = board::heading(position.facing);
+            route.facing = board::facing(position.facing);
             route.rotating = true;
         }
 
@@ -354,7 +354,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     unit.flags |= unit_flag::inTransit;
     route.active = true;
     route.next = board::adjacent(position, d);
-    route.next.facing = board::withHeading(route.charging ? board::charging : board::advancing, d);
+    route.next.facing = board::withFacing(route.charging ? board::charging : board::advancing, d);
     route.elapsed = 0;
 
     /* Unanimated movement keeps a squad entrenched through both halves of the step. Animated movement
@@ -367,9 +367,9 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     return true;
 }
 
-/* Snapping to the new heading resets a charge to idle. Arrival checks Snap Fire normally,
+/* Snapping to the new facing resets a charge to idle. Arrival checks Snap Fire normally,
    and the next AI order can initiate contact from this tile. */
-void snapHeading(Unit & unit, int direction)
+void snapFacing(Unit & unit, int direction)
 {
     unit.position.facing = board::standing(direction);
     unit.route.charging = false;
@@ -399,7 +399,7 @@ void waitForWay(const BattleGame & game, Unit & unit, int d)
         game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
-    unit.position.facing = board::withHeading(board::advancing, d);
+    unit.position.facing = board::withFacing(board::advancing, d);
     unit.flags |= unit_flag::waiting;
     route.active = false;
     route.resume = true;
@@ -474,7 +474,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
 
         if (!animate)
         {
-            snapHeading(unit, d);
+            snapFacing(unit, d);
         }
     }
 
@@ -548,9 +548,9 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
 
         if (result != StepStart::Started)
         {
-            const int heading = board::heading(unit.position.facing);
+            const int facing = board::facing(unit.position.facing);
             stop(game, unit);
-            unit.position.facing = board::withHeading(board::advancing, heading);
+            unit.position.facing = board::withFacing(board::advancing, facing);
         }
     }
 
@@ -579,7 +579,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
 
     if (unit.route.inPlace && (unit.entrenched || !unit.isSquad()))
     {
-        return rotateUnit(unit, board::heading(unit.position.facing), false);
+        return rotateUnit(unit, board::facing(unit.position.facing), false);
     }
 
     if (unit.isSquad())
@@ -598,7 +598,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
         /* The detachment projects onto its final bearing, but the saved pose records just the
            first octant of the rotation. */
         unit.squadPose =
-            static_cast<int16_t>(board::standing(nextHeading(unit.route.heading, board::heading(unit.position.facing))));
+            static_cast<int16_t>(board::standing(nextFacing(unit.route.facing, board::facing(unit.position.facing))));
         return true;
     }
 
@@ -620,7 +620,7 @@ bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
     SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
-    const auto & steps = unit.timing->drive.at(route.driveSlope).at(route.driveHeading);
+    const auto & steps = unit.timing->drive.at(route.driveSlope).at(route.driveFacing);
 
     if (route.elapsed != 0)
     {
@@ -662,7 +662,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
     {
         const int d = binary::masked(unit.squadMembers.at(board::squadLeader).action, 7U);
         Position next = board::adjacent(from, d);
-        next.facing = board::withHeading(board::advancing, d);
+        next.facing = board::withFacing(board::advancing, d);
 
         if (mapTile(battlefield.map, next.x, next.y) == nullptr)
         {
@@ -757,7 +757,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
     if (unit.route.count == 0)
     {
         unit.route.charging = false;
-        unit.position.facing = board::standing(board::heading(unit.position.facing));
+        unit.position.facing = board::standing(board::facing(unit.position.facing));
         return false;
     }
 

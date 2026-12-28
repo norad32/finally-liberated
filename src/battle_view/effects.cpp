@@ -438,7 +438,7 @@ void explodeParts(Session & session, CosmeticRandom random, const DoomedVehicle 
     const Loss & wreck = session.battle->losses.at(doomed.lossIndex);
     const Unit & unit = session.units.at(doomed.unitIndex);
     const UnitArt & art = *unit.art;
-    const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
+    const Pose & pose = art.idle.at(art.start.at(board::facing(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
 
     for (int i = 1; i < art.layers; i++)
     {

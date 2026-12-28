@@ -186,15 +186,15 @@ void displace(Battlefield & battlefield, Dice dice, const MovingBarrage & pulse,
     flight.height = unit.isSquad() ? 0 : vehicleHeight;
     push.hit = dice.roll("impact_event:4");
     push.impactRoll = dice.roll("impact_event:5");
-    push.heading = board::heading(unitFrame(unit));
+    push.facing = board::facing(unitFrame(unit));
 
     if (!unit.isTitan())
     {
-        push.heading = binary::masked((push.heading + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)),
-                                      board::directionMask);
+        push.facing =
+            binary::masked((push.facing + ((binary::parity(dice.roll("impact_event:6")) != 0) ? 1 : -1)), board::directionMask);
     }
 
-    flight.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
+    flight.angle = unit.isSquad() ? board::facing(unitFrame(unit)) : push.facing;
 }
 
 void throwWreck(Loss & wreck, const Unit & unit, const Push & push)
@@ -203,7 +203,7 @@ void throwWreck(Loss & wreck, const Unit & unit, const Push & push)
     wreck.x = end.x;
     wreck.y = end.y;
     wreck.frame =
-        board::withHeading(board::wreck, board::heading(wreck.frame + push.heading - board::heading(unit.position.facing)));
+        board::withFacing(board::wreck, board::facing(wreck.frame + push.facing - board::facing(unit.position.facing)));
 }
 
 void resolvePush(BattleGame & game, Unit & unit, const Push & push, int rolls, bool crushed)

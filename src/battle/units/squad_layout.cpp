@@ -64,8 +64,8 @@ Pixel memberOffset(const Unit & unit, int squadMember)
             {4, 0, 5, 0, -4},
         },
     };
-    const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.heading : unit.position.facing;
-    const int dir = board::heading((unit.transferAction != 0) ? unit.transferAction : facing);
+    const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.facing : unit.position.facing;
+    const int dir = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
     const int j = (squadMember + 1) % 5;
     return {
         .x = dx.at(dir).at(j) + unit.memberOffsets.at(squadMember).front(),

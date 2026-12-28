@@ -118,7 +118,7 @@ void recall(BattleGame & game)
         unit->recallFrame = board::standing(hostile(battlefield, unit->armyIndex, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;
-        const int edge = board::heading(unit->recallFrame) == board::west ? 0 : eastEdge;
+        const int edge = board::facing(unit->recallFrame) == board::west ? 0 : eastEdge;
         const int distance = abs(x - edge);
         game.events(battle_event::FlyerRecalled{
             .unitIndex = battlefield.unitIndex(*unit),

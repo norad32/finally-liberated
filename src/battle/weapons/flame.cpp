@@ -141,7 +141,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
     for (const int rotation : turns)
     {
-        const Position adjacentTile = board::adjacent(tilePosition, board::heading(shot.flight.angle + rotation));
+        const Position adjacentTile = board::adjacent(tilePosition, board::facing(shot.flight.angle + rotation));
 
         if (mapTile(map, adjacentTile.x, adjacentTile.y) == nullptr)
         {
@@ -183,7 +183,7 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     const Battlefield & battlefield = game.battlefield;
     const Map & map = battlefield.map;
     Battle & battle = *battlefield.battle;
-    const int direction = board::heading(attacker.position.facing);
+    const int direction = board::facing(attacker.position.facing);
     const Pixel muzzle = weapon::muzzle(map, attacker, 0, direction);
     const Pixel aim = combat::tilePoint(map, shot.tile);
     const Position first = board::adjacent(attacker.position, direction);

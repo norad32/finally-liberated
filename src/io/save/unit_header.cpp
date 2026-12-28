@@ -76,14 +76,14 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 
 bool resumesPhase(const Session & session, const Unit & unit, int frame)
 {
-    return hasRetainedLeg(session, unit) && (board::withHeading(unit.position.facing, 0) == board::advancing) &&
+    return hasRetainedLeg(session, unit) && (board::withFacing(unit.position.facing, 0) == board::advancing) &&
            (frame < board::directions) &&
-           std::cmp_equal(unit.route.runs.front().direction, board::heading(unit.position.facing));
+           std::cmp_equal(unit.route.runs.front().direction, board::facing(unit.position.facing));
 }
 
 bool keepsFacing(const Session & session, const Unit & unit, int frame, bool turning)
 {
-    const int mode = board::withHeading(unit.position.facing, 0);
+    const int mode = board::withFacing(unit.position.facing, 0);
 
     if (mode == board::standing(0))
     {
@@ -99,8 +99,8 @@ bool keepsFacing(const Session & session, const Unit & unit, int frame, bool tur
     }
 
     // A vehicle can finish its last run in advancing mode with an idle pose.
-    const bool arrived = (session.forceCount != 0) && sameTile(unit.route.goal, unit.position) &&
-                         (frame == board::heading(unit.position.facing));
+    const bool arrived =
+        (session.forceCount != 0) && sameTile(unit.route.goal, unit.position) && (frame == board::facing(unit.position.facing));
     return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || turning);
 }
 
@@ -120,7 +120,7 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
 
     const Run run = route.runs.front();
 
-    if ((run.length == 0U) || (run.direction > slot_rules::lastHeading))
+    if ((run.length == 0U) || (run.direction > slot_rules::lastFacing))
     {
         return false;
     }
@@ -212,7 +212,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    const int mode = board::withHeading(unit.position.facing, 0);
+    const int mode = board::withFacing(unit.position.facing, 0);
     const bool turning = resumesPhase(session, unit, frame);
     const UnitHeader header{.frame = frame, .parked = parked};
 
@@ -223,14 +223,14 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
 
     if (!keepsFacing(session, unit, frame, turning))
     {
-        unit.position.facing = board::standing(board::heading(unit.position.facing));
+        unit.position.facing = board::standing(board::facing(unit.position.facing));
     }
 
     // The squad had turned its order, but not its figures.
     if ((squadSize(*unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
     {
-        unit.route.heading = frame;
-        unit.route.rotating = frame != board::heading(unit.position.facing);
+        unit.route.facing = frame;
+        unit.route.rotating = frame != board::facing(unit.position.facing);
     }
 
     return header;

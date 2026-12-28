@@ -121,13 +121,13 @@ struct CompanyRecord
     uint32_t detachments{};
     uint32_t index{};
     std::array<uint32_t, 2> unused{};
-    uint32_t heading{};
+    uint32_t facing{};
     std::array<uint32_t, 3> unused2{};
     uint16_t unused3{};
 
     static void fields(auto & file, auto & company)
     {
-        file(company.detachments, company.index, company.unused, company.heading, company.unused2, company.unused3);
+        file(company.detachments, company.index, company.unused, company.facing, company.unused2, company.unused3);
     }
 };
 

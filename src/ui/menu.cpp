@@ -1050,7 +1050,7 @@ bool handleRightButton(Game & game, Input input)
     {
         map_input::rotateDeployment(game, direction);
     }
-    else if (direction != board::heading(unit.position.facing))
+    else if (direction != board::facing(unit.position.facing))
     {
         // The compass repaints on right-down, the old button highlight on the next hover poll.
         session.battleView->key_hover = session.battleView->displayedHover;

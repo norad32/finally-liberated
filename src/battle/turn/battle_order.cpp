@@ -77,21 +77,21 @@ Result carryOut(BattleGame & game, const battle_order::Move & move)
     return {};
 }
 
-Result fired(BattleGame & game, int priorHeading, bool accepted)
+Result fired(BattleGame & game, int priorFacing, bool accepted)
 {
-    rotateSquadToFire(game, priorHeading);
+    rotateSquadToFire(game, priorFacing);
     return require(accepted, Rejection::Refused);
 }
 
 Result carryOut(BattleGame & game, const battle_order::Fire & fire)
 {
     Unit & unit = select(game.battlefield, fire.unitIndex);
-    const int heading = board::heading(unitFrame(unit));
+    const int facing = board::facing(unitFrame(unit));
     game.battlefield.battle->bank = fire.bank;
 
     if (fire.target == battle_order::Fire::chooseTarget)
     {
-        return fired(game, heading, fireSelected(game, "battle_dispatch:2"));
+        return fired(game, facing, fireSelected(game, "battle_dispatch:2"));
     }
 
     if ((fire.target < 0) || (fire.target >= game.battlefield.count))
@@ -100,14 +100,14 @@ Result carryOut(BattleGame & game, const battle_order::Fire & fire)
     }
 
     unit.target = fire.target;
-    return fired(game, heading, fireSelected(game, "battle_input:1"));
+    return fired(game, facing, fireSelected(game, "battle_input:1"));
 }
 
 Result carryOut(BattleGame & game, const battle_order::FireAtLocation & fire)
 {
-    const int heading = board::heading(unitFrame(select(game.battlefield, fire.unitIndex)));
+    const int facing = board::facing(unitFrame(select(game.battlefield, fire.unitIndex)));
     game.battlefield.battle->bank = fire.bank;
-    return fired(game, heading, fireAtLocation(game, fire.tile));
+    return fired(game, facing, fireAtLocation(game, fire.tile));
 }
 
 Result carryOut(BattleGame & game, const battle_order::Charge & charge)
@@ -128,7 +128,7 @@ Result carryOut(BattleGame & game, const battle_order::ChangeAltitude & order)
 
 Result carryOut(BattleGame & game, const battle_order::Face & face)
 {
-    if ((face.heading < 0) || (face.heading >= board::directions))
+    if ((face.facing < 0) || (face.facing >= board::directions))
     {
         return std::unexpected{Rejection::Refused};
     }
@@ -140,7 +140,7 @@ Result carryOut(BattleGame & game, const battle_order::Face & face)
     }
 
     Unit & unit = select(game.battlefield, face.unitIndex);
-    unit.position.facing = board::standing(face.heading);
+    unit.position.facing = board::standing(face.facing);
     positionSquadMembers(game, unit);
     return {};
 }

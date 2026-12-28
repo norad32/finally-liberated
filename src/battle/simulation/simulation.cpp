@@ -48,7 +48,7 @@ BattleActivityResult dispatchActivity(BattleGame & game)
 
     if (battle->activity.rotatingWith(battle->bank))
     {
-        const int heading = board::heading(unitFrame(game.battlefield.units.at(game.battlefield.selected)));
+        const int facing = board::facing(unitFrame(game.battlefield.units.at(game.battlefield.selected)));
         battle->activity.rest();
 
         if (battle->locationOrder)
@@ -60,7 +60,7 @@ BattleActivityResult dispatchActivity(BattleGame & game)
             fireSelected(game, "battle_dispatch:1");
         }
 
-        rotateSquadToFire(game, heading);
+        rotateSquadToFire(game, facing);
 
         return BattleActivityResult::Continue;
     }

@@ -48,7 +48,7 @@ struct ChangeAltitude
 struct Face
 {
     int unitIndex{};
-    int heading{};
+    int facing{};
 };
 
 struct Entrench

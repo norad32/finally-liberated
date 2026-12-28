@@ -85,11 +85,11 @@ TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay",
 
 TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasRotated", "[battle][orders]")
 {
-    for (int heading = 0; heading < board::directions; heading++)
+    for (int facing = 0; facing < board::directions; facing++)
     {
-        auto & drive = timing->drive.front().at(heading);
+        auto & drive = timing->drive.front().at(facing);
         drive.count = 1;
-        drive.steps.front() = {.ms = 10, .dx = heading == 2 ? 2 : 0, .dy = heading == 0 ? -2 : 0};
+        drive.steps.front() = {.ms = 10, .dx = facing == 2 ? 2 : 0, .dy = facing == 0 ? -2 : 0};
     }
 
     REQUIRE(advance());
@@ -229,7 +229,7 @@ TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishRotating_If_Another
     session->moveInFormation = true;
     battle->activity.move();
     ahead->route.rotating = true;
-    ahead->route.heading = 2;
+    ahead->route.facing = 2;
     REQUIRE(routes::beginStep(*game, *shooter));
     REQUIRE(isWaiting(*shooter));
 
@@ -839,7 +839,7 @@ struct LastStep : Orders
     {
         shooter->flags |= unit_flag::squad;
         shooter->movementPoints = 0;
-        shooter->squadMembers.at(board::squadLeader).action = board::withHeading(board::advancing, 1);
+        shooter->squadMembers.at(board::squadLeader).action = board::withFacing(board::advancing, 1);
         shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
     }
 };

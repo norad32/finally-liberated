@@ -88,7 +88,7 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_PreserveAutosave_If_LauncherHasNoRep
     CHECK(read("0.dat") == "previous");
 }
 
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_UseHeadingForStationaryVehicleFrame", "[io][save][unit]")
+TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_UseFacingForStationaryVehicleFrame", "[io][save][unit]")
 {
     CHECK(savedUnit().substr(48, 2) == "\x04\0"sv);
 }

@@ -74,7 +74,7 @@ TEST_CASE_METHOD(CompanySave, "SaveSlot_Should_CountOnlyDetachmentsAssignedToCom
     CHECK(savedCompanies().starts_with("\x01\0\0\0"sv));
 }
 
-TEST_CASE_METHOD(CompanySave, "SaveSlot_Should_KeepEmptyCompanyWithZeroHeading", "[io][save][company]")
+TEST_CASE_METHOD(CompanySave, "SaveSlot_Should_KeepEmptyCompanyWithZeroFacing", "[io][save][company]")
 {
     const std::string emptyCompany = std::string{"\0\0\0\0\x01\0\0\0", 8} + std::string(26, '\0');
     CHECK(savedCompanies().ends_with(emptyCompany));

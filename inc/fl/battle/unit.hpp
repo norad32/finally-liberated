@@ -33,10 +33,10 @@ struct Route
     std::array<Run, game_limits::routeSegments> runs;
     int count;
     int elapsed;
-    int heading;
+    int facing;
     int frame;
     int driveSlope;
-    int driveHeading;
+    int driveFacing;
     Position goal;
     Position next;
     bool active;

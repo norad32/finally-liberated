@@ -64,7 +64,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
         return;
     }
 
-    const int facing = board::heading(attacker.position.facing);
+    const int facing = board::facing(attacker.position.facing);
     const Pixel muzzle = weapon::muzzle(battlefield.map, attacker, 0, facing);
     const Pixel origin = combat::tilePoint(battlefield.map, attacker.position);
     combat::ImpactResult result = combat::ImpactResult::None;

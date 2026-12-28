@@ -131,7 +131,7 @@ void moveRoutedUnits(BattleGame & game)
             {
                 unit.route.active = false;
                 unit.arrived = true;
-                unit.position.facing = board::standing(board::heading(unit.position.facing));
+                unit.position.facing = board::standing(board::facing(unit.position.facing));
             }
             else
             {

@@ -16,7 +16,7 @@
 namespace
 {
 
-constexpr int previousHeading = 7;
+constexpr int previousFacing = 7;
 constexpr int passableLimit = 250;
 
 constexpr std::array<std::array<uint8_t, 8>, 10> costs = {
@@ -51,7 +51,7 @@ bool canPassFlank(const Map & map, Position from, int d, int bend)
     }
 
     const int back = board::opposite(d);
-    return ((tile->crossings & binary::bit(back)) != 0) && ((tile->crossings & binary::bit(board::heading(back + bend))) != 0);
+    return ((tile->crossings & binary::bit(back)) != 0) && ((tile->crossings & binary::bit(board::facing(back + bend))) != 0);
 }
 
 bool canClearFlank(const Tile & tile, bool wide, UnitClass unitClass)
@@ -101,7 +101,7 @@ int footprintCost(const Battlefield & battlefield,
             continue;
         }
 
-        const int dir = wide ? i : routes::headings.at(i);
+        const int dir = wide ? i : routes::facings.at(i);
         const Position tilePosition = board::adjacent(step.to, dir);
         const int cx = tilePosition.x;
         const int cy = tilePosition.y;
@@ -198,7 +198,7 @@ int routes::price(const Battlefield & battlefield, const Unit & unit, const Step
 
         if ((binary::parity(d) == 0) &&
             (!canPassFlank(battlefield.map, step.from, d + 1, 2) ||
-             !canPassFlank(battlefield.map, step.from, binary::masked((d + previousHeading), board::directionMask), -2)))
+             !canPassFlank(battlefield.map, step.from, binary::masked((d + previousFacing), board::directionMask), -2)))
         {
             return route_flag::impassable;
         }

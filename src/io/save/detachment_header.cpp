@@ -181,7 +181,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
 
     const Army & army = session.armies.at(armyIndex);
     battle_file::DetachmentRecord record;
-    record.facing = board::heading(army.anchors.at(index).facing);
+    record.facing = board::facing(army.anchors.at(index).facing);
     record.units = header.count;
     record.rows = 1;
     record.columns = slot_rules::lineFormation;
@@ -216,7 +216,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     const int baseline = record.points;
     const int key = record.card;
 
-    if (!log.inRange("facing", record.facing, 0, slot_rules::lastHeading) || !log.expect("rows", record.rows, 1) ||
+    if (!log.inRange("facing", record.facing, 0, slot_rules::lastFacing) || !log.expect("rows", record.rows, 1) ||
         !log.expect("columns", record.columns, slot_rules::lineFormation) ||
         !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("slot", slot, 1, 4) ||
         !log.expect("unused value", record.unused, 0))

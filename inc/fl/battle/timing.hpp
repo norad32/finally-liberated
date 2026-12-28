@@ -90,19 +90,19 @@ struct UnitTiming
 {
     constexpr unsigned climbing = 0x2000U;
     constexpr unsigned descending = 0x4000U;
-    const auto heading = static_cast<size_t>(board::heading(action));
+    const auto facing = static_cast<size_t>(board::facing(action));
 
     if (binary::masked(action, climbing) != 0)
     {
-        return timing.drive.at(1).at(heading);
+        return timing.drive.at(1).at(facing);
     }
 
     if (binary::masked(action, descending) != 0)
     {
-        return timing.drive.at(2).at(heading);
+        return timing.drive.at(2).at(facing);
     }
 
-    return timing.walk.at(heading);
+    return timing.walk.at(facing);
 }
 
 // Loaded from the artwork. In the original, animations decide when a shot lands or a unit arrives.

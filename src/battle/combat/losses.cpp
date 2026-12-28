@@ -202,7 +202,7 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
     constexpr unsigned fallingPose = 0x400U;
     const bool entrenched =
         squadMember == board::squadLeader ? binary::masked(frame, entrenchedBit) != 0 : target.squadMembersEntrenched;
-    const auto direction = static_cast<unsigned>(board::heading(frame + rotation - 1));
+    const auto direction = static_cast<unsigned>(board::facing(frame + rotation - 1));
     item.frame = static_cast<int>(fallingPose | (entrenched ? entrenchedBit : 0U) | direction);
 
     if (target.isFlyer())
@@ -376,7 +376,7 @@ bool combat::advanceCrash(BattleGame & game, int lossIndex, int elapsed)
     Loss & item = battle.losses.at(lossIndex);
     const int index = item.crashingUnit - 1;
     const auto & unit = battlefield.units.at(index);
-    const auto & steps = unit.timing->crash.at(board::heading(item.frame));
+    const auto & steps = unit.timing->crash.at(board::facing(item.frame));
 
     if (item.fallingMs != 0)
     {

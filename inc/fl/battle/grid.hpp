@@ -26,7 +26,7 @@ struct Position
     int32_t facing;
 };
 
-// Column and row offsets by heading, clockwise from north. Neighbouring columns are half a row apart.
+// Column and row offsets by facing, clockwise from north. Neighbouring columns are half a row apart.
 inline constexpr std::array<int, board::directions> step_x = {{0, 1, 2, 1, 0, -1, -2, -1}};
 inline constexpr std::array<std::array<int, board::directions>, 2> step_y = {
     {{-1, 0, 0, 1, 1, 1, 0, 0}, {-1, -1, 0, 0, 1, 0, 0, -1}},

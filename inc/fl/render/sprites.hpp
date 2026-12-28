@@ -161,19 +161,19 @@ inline const UnitArt::Steps & walkingSteps(const UnitArt * art, int action)
 {
     constexpr unsigned climbing = 0x2000U;
     constexpr unsigned descending = 0x4000U;
-    const auto heading = static_cast<size_t>(board::heading(action));
+    const auto facing = static_cast<size_t>(board::facing(action));
 
     if (binary::masked(action, climbing) != 0)
     {
-        return art->drive.at(1).at(heading);
+        return art->drive.at(1).at(facing);
     }
 
     if (binary::masked(action, descending) != 0)
     {
-        return art->drive.at(2).at(heading);
+        return art->drive.at(2).at(facing);
     }
 
-    return art->walk.at(heading);
+    return art->walk.at(facing);
 }
 
 inline const UnitArt::Directions & recoilPoses(const Unit & unit, const UnitArt & art, int bank)

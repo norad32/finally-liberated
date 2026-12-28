@@ -63,14 +63,14 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
 {
     Battlefield & battlefield = game.battlefield;
     const Position from = unit.position;
-    const int direction = tileDirection(from.x, from.y, target.position.x, target.position.y, board::heading(from.facing));
+    const int direction = tileDirection(from.x, from.y, target.position.x, target.position.y, board::facing(from.facing));
 
     if (isSnapFire)
     {
         retainFootprint(battlefield, unit, direction);
     }
 
-    const bool rotate = direction != board::heading(unitFrame(unit));
+    const bool rotate = direction != board::facing(unitFrame(unit));
     unit.position.facing = board::standing(direction);
 
     if (unit.unitType->isWide() && !isSnapFire && (rotate || (battlefield.currentPlayer != battlefield.viewer)))
@@ -214,7 +214,7 @@ bool fireSelected(BattleGame & game, const char * site)
     game.events(battle_event::AttackStarted{.unitIndex = battlefield.unitIndex(attacker)});
 
     const int direction = tileDirection(
-        attacker.position.x, attacker.position.y, target.position.x, target.position.y, board::heading(unitFrame(attacker)));
+        attacker.position.x, attacker.position.y, target.position.x, target.position.y, board::facing(unitFrame(attacker)));
 
     if (rotateUnit(attacker, direction, false))
     {

@@ -14,7 +14,7 @@ class LoadLog;
 struct CompanyHeader
 {
     unsigned detachmentCount;
-    unsigned heading;
+    unsigned facing;
 };
 
 [[nodiscard]] battle_file::CompanyRecord

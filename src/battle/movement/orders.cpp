@@ -29,7 +29,7 @@ void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
     attacker.route = Route{.goal = attacker.position, .charging = true};
     attacker.route.runs = runs;
     game.events(battle_event::ChargeOrdered{.unitIndex = battlefield.unitIndex(attacker)});
-    attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
+    attacker.position.facing = board::withFacing(board::charging, board::facing(attacker.position.facing));
     battlefield.detachmentActivated = 1;
     battlefield.moveInFormation = false;
     battlefield.battle->activity.move();
@@ -55,14 +55,14 @@ bool canAffordStep(const Battlefield & battlefield, const Unit & unit)
     return (cost <= unit.movementPoints) || (cost >= route_flag::blocked);
 }
 
-void leaveHalfTurned(Unit & unit, int heading)
+void leaveHalfTurned(Unit & unit, int facing)
 {
-    const int goal = board::heading(unit.position.facing);
-    unit.position.facing = board::withHeading(board::advancing, goal);
+    const int goal = board::facing(unit.position.facing);
+    unit.position.facing = board::withFacing(board::advancing, goal);
 
-    if (unit.isSquad() && (goal != heading))
+    if (unit.isSquad() && (goal != facing))
     {
-        unit.route.heading = heading;
+        unit.route.facing = facing;
         unit.route.rotating = true;
     }
 }
@@ -86,7 +86,7 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
 
     encodeRoute(battlefield, unit, false);
     battlefield.detachmentActivated = 1;
-    const int heading = board::heading(unit.position.facing);
+    const int facing = board::facing(unit.position.facing);
     const bool affordable = canAffordStep(battlefield, unit);
 
     if (unit.recoil == 0)
@@ -98,7 +98,7 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     // half turned.
     if (!affordable && (unit.recoil == 0))
     {
-        leaveHalfTurned(unit, heading);
+        leaveHalfTurned(unit, facing);
         return true;
     }
 
@@ -231,7 +231,7 @@ bool issueOrder(BattleGame & game, int x, int y)
         return false;
     }
 
-    const int direction = lead.route.rotating ? lead.route.heading : board::heading(lead.position.facing);
+    const int direction = lead.route.rotating ? lead.route.facing : board::facing(lead.position.facing);
     game.events(battle_event::MovePlanned{.unitIndex = battlefield.selected});
     bool failedSearch = false;
     lead.route.goal = Position{.x = x, .y = y, .facing = lead.position.facing};
@@ -282,7 +282,7 @@ bool issueOrder(BattleGame & game, int x, int y)
     if (!battlefield.battle->activity.idle())
     {
         const bool turned = battlefield.moveInFormation && !lead.route.rotating;
-        game.events(battle_event::MoveOrdered{.direction = turned ? board::heading(unitFrame(lead)) : direction});
+        game.events(battle_event::MoveOrdered{.direction = turned ? board::facing(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
            installs its first layer. Keep the previous air pose until then. */

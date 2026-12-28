@@ -92,7 +92,7 @@ bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon & weapon)
 {
     Battle & battle = *battlefield.battle;
-    const int heading = board::heading(tower.position.facing);
+    const int facing = board::facing(tower.position.facing);
     battle.shots.at(battle.shotCount++) = Projectile{
         .weapon = &weapon,
         .source = battlefield.unitIndex(tower),
@@ -100,7 +100,7 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
         .tile = tower.position,
         .flight =
             {
-                .remaining = overloadMs + tower.timing->charge.at(heading).total(),
+                .remaining = overloadMs + tower.timing->charge.at(facing).total(),
                 .sheet = -1,
             },
         .data = TowerOverload{},
@@ -144,7 +144,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
     Weapon charged = weapon;
     charged.penetration = static_cast<int8_t>(power->strength);
     const int chance = power->chance - coverValue(*mapTile(battlefield.map, target.position.x, target.position.y));
-    const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::heading(tower.position.facing));
+    const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::facing(tower.position.facing));
     const int angle = tileDirection(tower.position.x, tower.position.y, target.position.x, target.position.y, 0);
     // As in the original, no shot of a volley penetrates once a shield or armour has held.
     auto hit = combat::ImpactResult::Penetrated;

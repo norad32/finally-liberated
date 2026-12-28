@@ -54,14 +54,14 @@ void mark(const Game & game, const battle_event::MotionStarted & event)
 
     if (sameDetachment(session.units.at(event.unitIndex), selected))
     {
-        session.battleView->panel_direction = board::heading(unitFrame(selected));
+        session.battleView->panel_direction = board::facing(unitFrame(selected));
     }
 }
 
 void mark(const Game & game, const battle_event::ChargeOrdered & event)
 {
     const Position from = game.session.units.at(event.unitIndex).position;
-    game.session.battleView->panel_direction = board::heading(from.facing);
+    game.session.battleView->panel_direction = board::facing(from.facing);
     game.session.battleView->charge_origin = from;
 }
 
@@ -138,20 +138,20 @@ void restartPoses(Game & game, const Unit & unit, int previousLength)
 void mark(Game & game, const battle_event::EntrenchStarted & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
-    restartPoses(game, unit, unit.timing->idleCount.at(board::heading(unit.position.facing)));
+    restartPoses(game, unit, unit.timing->idleCount.at(board::facing(unit.position.facing)));
 }
 
 void mark(Game & game, const battle_event::Unentrenched & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
-    const int heading = board::heading(unit.position.facing);
+    const int facing = board::facing(unit.position.facing);
     UnitView & unitView = game.session.viewOf(unit);
-    restartPoses(game, unit, unit.timing->entrenched.at(heading).count);
+    restartPoses(game, unit, unit.timing->entrenched.at(facing).count);
 
-    // As in the original, the squad leader can run past its idle animation into that of the next heading.
+    // As in the original, the squad leader can run past its idle animation into that of the next facing.
     int & frame = unitView.poseFrame.at(board::squadLeader);
 
-    if (unit.timing->idle.at(unit.timing->idleStart.at(heading) + frame).ms == 0)
+    if (unit.timing->idle.at(unit.timing->idleStart.at(facing) + frame).ms == 0)
     {
         frame = 0;
     }
@@ -164,7 +164,7 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
     constexpr int holdMs = 300;
     BattleView & view = *game.session.battleView;
     const Unit & unit = game.session.units.at(event.unitIndex);
-    view.panel_direction = board::heading(unit.position.facing);
+    view.panel_direction = board::facing(unit.position.facing);
 
     if (unit.route.active)
     {
@@ -210,7 +210,7 @@ void mark(const Game & game, const battle_event::AttackStarted & event)
 
     if (!unit.route.rotating)
     {
-        game.session.battleView->panel_direction = board::heading(unitFrame(unit));
+        game.session.battleView->panel_direction = board::facing(unitFrame(unit));
     }
 }
 
@@ -296,7 +296,7 @@ void mark(Game & game, const battle_event::PhaseEnding & /*event*/)
     Battle & battle = *game.session.battle;
     const Unit & unit = game.session.units.at(game.session.selected);
     const bool turning = unit.route.rotating && (unit.route.count != 0) && !unit.route.active && unit.undo.valid;
-    battle.localDirection = turning ? game.session.battleView->panel_direction : board::heading(unit.position.facing);
+    battle.localDirection = turning ? game.session.battleView->panel_direction : board::facing(unit.position.facing);
     battle.localUndo = unit.undo.valid;
 
     if (battle.markerTime >= 0)

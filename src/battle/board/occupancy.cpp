@@ -33,7 +33,7 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
         return -1;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::heading(position.facing));
+    const unsigned mask = unit.unitType->facing.at(board::facing(position.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
@@ -81,7 +81,7 @@ bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
     for (int i = 0; i < (wide ? occupancy_rules::outerTiles : board::directions); i++)
     {
         if (wide && (i < board::directions) &&
-            ((attacker.unitType->facing.at(board::heading(unitFrame(attacker))) & binary::bit(i)) != 0))
+            ((attacker.unitType->facing.at(board::facing(unitFrame(attacker))) & binary::bit(i)) != 0))
         {
             continue;
         }
@@ -156,7 +156,7 @@ void retainFootprint(Battlefield & battlefield, Unit & unit, int direction)
 {
     const Position position = unit.position;
 
-    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::heading(position.facing) == direction))
+    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::facing(position.facing) == direction))
     {
         return;
     }
@@ -186,7 +186,7 @@ Occupant routes::occupant(const Battlefield & battlefield, const Unit & movingUn
 
     if ((tile != nullptr) && (binary::masked(tile->retainedTags, spokeFlag) != 0))
     {
-        const int back = board::opposite(board::heading(tile->retainedTags));
+        const int back = board::opposite(board::facing(tile->retainedTags));
         const Position anchor = board::adjacent({.x = x, .y = y}, back);
         x = anchor.x;
         y = anchor.y;
@@ -247,7 +247,7 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
         return;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::heading(from.facing));
+    const unsigned mask = unit.unitType->facing.at(board::facing(from.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
@@ -264,7 +264,7 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
             tile->retainedTags = 0;
         }
         else if (((unit.flags & unit_flag::footprintPending) != 0U) &&
-                 (binary::masked(tile->retainedTags, spokeMask) == board::withHeading(board::directions, d)))
+                 (binary::masked(tile->retainedTags, spokeMask) == board::withFacing(board::directions, d)))
         {
             origin.retainedTags = occupancyAt(unit, from.x, from.y, false, battlefield.viewer) >> spokeShift;
         }

@@ -61,7 +61,7 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_KeepOneBasedDetachmentSlot", "
     CHECK(savedDetachment().substr(14, 2) == "\x03\0"sv);
 }
 
-TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_StripPoseFlagsFromDetachmentHeading", "[io][save][detachment]")
+TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_StripPoseFlagsFromDetachmentFacing", "[io][save][detachment]")
 {
     game->session.armies.at(1).anchors.front().facing = 0x15;
     CHECK(savedDetachment().starts_with("\x05\0"sv));

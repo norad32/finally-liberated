@@ -121,7 +121,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
         return;
     }
 
-    const int dir = board::heading(unit.position.facing);
+    const int dir = board::facing(unit.position.facing);
     const bool infantry = (unit.flags & unit_flag::squad) != 0U;
 
     /* A multi-layer vehicle's passengers resume their idle sequence
@@ -281,7 +281,7 @@ void tickObjectives(Game * game, int delta)
 void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
 {
     auto & flight = unitView.returning;
-    const auto & steps = unit.timing->drive.front().at(board::heading(unit.recallFrame));
+    const auto & steps = unit.timing->drive.front().at(board::facing(unit.recallFrame));
     flight.delay -= elapsed;
 
     while ((flight.remaining > 0) && (flight.delay <= 0))
@@ -292,7 +292,7 @@ void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
         }
 
         constexpr int speed = 4;
-        flight.x += board::heading(unit.recallFrame) == board::west ? -speed : speed;
+        flight.x += board::facing(unit.recallFrame) == board::west ? -speed : speed;
         flight.delay += steps.steps.at(flight.frame++).ms;
         flight.remaining -= speed;
     }
@@ -407,7 +407,7 @@ void tickDeployment(Session & session, int elapsed)
         }
 
         UnitView & unitView = session.viewOf(unit);
-        const int direction = board::heading(unit.position.facing);
+        const int direction = board::facing(unit.position.facing);
         const int squadMembers = squadSize(*unit.unitType);
 
         for (int j = 0; j < squadMembers; j++)

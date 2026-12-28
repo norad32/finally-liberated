@@ -331,16 +331,16 @@ TEST_CASE_METHOD(Interrupted,
                  "LoadSlot_Should_LetVehicleStand_If_ItRanOutOfMovementWhileRotating",
                  "[io][save][staging][roundtrip]")
 {
-    unit.position.facing = board::withHeading(board::advancing, 3);
+    unit.position.facing = board::withFacing(board::advancing, 3);
     unit.movementPoints = 0;
     checkStanding(reload());
 }
 
 TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItWasRotating", "[io][save][staging][roundtrip]")
 {
-    unit.position.facing = board::withHeading(board::advancing, 3);
+    unit.position.facing = board::withFacing(board::advancing, 3);
     unit.route.active = unit.route.rotating = true;
-    unit.route.heading = 1;
+    unit.route.facing = 1;
     unit.route.count = 2;
     checkStanding(reload());
 }

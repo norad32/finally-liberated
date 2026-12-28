@@ -439,7 +439,7 @@ void drawDeployment(Game * game)
     drawTerrain(out, &session->map, session->left, session->top, session->zoom, game->options.grid != 0, game->font.asFile());
     drawSprites(game);
     drawList(game);
-    const int active = deployment_id::north + board::heading(session->units.at(session->selected).position.facing);
+    const int active = deployment_id::north + board::facing(session->units.at(session->selected).position.facing);
     // Controls lose their highlight behind the deployment area warning.
     const int hover = game->screen == Screen::DeploymentAreaLimit ? 0 : session->view.deploymentFocus;
     const Button * front = nullptr;
@@ -549,8 +549,8 @@ void move(Game * game, int x, int y, int dir)
 {
     Session * session = &game->session;
     const auto units = placedTogether(*session);
-    std::array<int, record_size::unitsPerCard> headings{};
-    std::ranges::transform(units, headings.begin(), [](const Unit & unit) { return board::heading(unit.position.facing); });
+    std::array<int, record_size::unitsPerCard> facings{};
+    std::ranges::transform(units, facings.begin(), [](const Unit & unit) { return board::facing(unit.position.facing); });
 
     if (!placeSelected(*session, x, y, dir))
     {
@@ -562,7 +562,7 @@ void move(Game * game, int x, int y, int dir)
     // In formation, rotating a squad sets its member offsets twice.
     for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
-        if (headings.at(i) != dir)
+        if (facings.at(i) != dir)
         {
             positionSquadMembers(*game, units.subspan(i).front());
         }
@@ -792,7 +792,7 @@ void command(Game * g, int id)
 
         if (session->moveInFormation)
         {
-            move(g, pos.x, pos.y, board::heading(pos.facing));
+            move(g, pos.x, pos.y, board::facing(pos.facing));
         }
     }
     else if (id == deployment_id::centre)
@@ -860,7 +860,7 @@ void point(Game * game, int x, int y, bool click)
 
     if (click)
     {
-        move(game, x, y, board::heading(unit->position.facing));
+        move(game, x, y, board::facing(unit->position.facing));
     }
 }
 

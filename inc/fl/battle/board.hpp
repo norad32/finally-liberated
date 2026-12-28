@@ -16,7 +16,7 @@ inline constexpr int defending = 0x60;
 inline constexpr int wreck = 0x400;
 inline constexpr int entrenched = 0x1000;
 inline constexpr int diagonalCrossing = 8;
-[[nodiscard]] constexpr int withHeading(int pose, int direction) noexcept
+[[nodiscard]] constexpr int withFacing(int pose, int direction) noexcept
 {
     return static_cast<int>((static_cast<unsigned>(pose) & ~directionMask) | static_cast<unsigned>(direction));
 }
@@ -49,9 +49,9 @@ inline constexpr int elevationStep = 16;
 inline constexpr unsigned heightMask = 0xf0U;
 inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or influence scan.
 
-[[nodiscard]] constexpr int opposite(int heading) noexcept
+[[nodiscard]] constexpr int opposite(int facing) noexcept
 {
-    return static_cast<int>(static_cast<unsigned>(heading) ^ 4U);
+    return static_cast<int>(static_cast<unsigned>(facing) ^ 4U);
 }
 
 [[nodiscard]] constexpr int standing(int direction) noexcept
@@ -64,10 +64,10 @@ inline constexpr int blockedTerrain = 5;
 inline constexpr int buildingTerrain = 6;
 inline constexpr int fieldTerrain = 7;
 
-// The low three bits select a heading; higher bits carry pose flags.
-[[nodiscard]] constexpr int heading(int facing) noexcept
+// The low three bits select a facing; higher bits carry pose flags.
+[[nodiscard]] constexpr int facing(int pose) noexcept
 {
-    return binary::masked(facing, directionMask);
+    return binary::masked(pose, directionMask);
 }
 [[nodiscard]] constexpr int terrainKind(int terrain) noexcept
 {

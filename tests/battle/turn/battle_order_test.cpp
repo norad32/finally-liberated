@@ -58,7 +58,7 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_AnotherOrderIsUnderWay"
     const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {.x = 10, .y = 8}}},
                                              BattleOrder{Fire{.target = 1}},
                                              BattleOrder{Charge{.target = 1}},
-                                             BattleOrder{Face{.heading = 3}},
+                                             BattleOrder{Face{.facing = 3}},
                                              BattleOrder{MarkUnitDone{}},
                                              BattleOrder{CycleUnit{}},
                                              BattleOrder{EndPhase{}});
@@ -190,7 +190,7 @@ TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitGotAnOrder", "[ba
 {
     add(type, 0, {.x = 14, .y = 10});
     shooter->undo = {.position = {.x = 10, .y = 12}, .movementPoints = 8, .valid = true};
-    CHECK(order(Face{.unitIndex = 2, .heading = 1}));
+    CHECK(order(Face{.unitIndex = 2, .facing = 1}));
     CHECK(order(battle_order::Undo{}) == rejected(Rejection::NothingToUndo));
 }
 
@@ -219,7 +219,7 @@ TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[bat
 {
     shooter->route.active = true;
     const uint64_t before = hash();
-    CHECK(order(Face{.heading = 3}) == rejected(Rejection::Busy));
+    CHECK(order(Face{.facing = 3}) == rejected(Rejection::Busy));
     CHECK(hash() == before);
 }
 
@@ -237,11 +237,11 @@ TEST_CASE_METHOD(Orders, "ShowRange_Should_BeRefused_If_ModeDoesNotExist", "[bat
     CHECK(order(battle_order::ShowRange{.mode = mode}) == rejected(Rejection::Refused));
 }
 
-TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_HeadingDoesNotExist", "[battle][order]")
+TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_FacingDoesNotExist", "[battle][order]")
 {
-    const int heading = GENERATE(-1, 8, 100);
+    const int facing = GENERATE(-1, 8, 100);
     const uint64_t before = hash();
-    CHECK(order(Face{.heading = heading}) == rejected(Rejection::Refused));
+    CHECK(order(Face{.facing = facing}) == rejected(Rejection::Refused));
     CHECK(hash() == before);
 }
 
