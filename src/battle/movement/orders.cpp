@@ -114,7 +114,7 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     return true;
 }
 
-void startWithdrawal(BattleGame & game, Unit & unit, Position goal)
+void startRoutedUnitMove(BattleGame & game, Unit & unit, Position goal)
 {
     unit.route = Route{.goal = goal};
     unit.stripped = true;

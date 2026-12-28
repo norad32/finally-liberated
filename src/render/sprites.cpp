@@ -1871,8 +1871,8 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
                         ((battle == nullptr) ||
                          ((session->currentPlayer == session->viewer) && !battle->noSelection &&
                           (!battle->activity.is(BattleActivity::Moving) || battle->rotationPending || unit->route.inPlace) &&
-                          !battle->activity.is(BattleActivity::Handover) && !battle->activity.is(BattleActivity::Withdrawing) &&
-                          (battle->markerTime >= 0)));
+                          !battle->activity.is(BattleActivity::Handover) &&
+                          !battle->activity.is(BattleActivity::MovingRoutedUnits) && (battle->markerTime >= 0)));
 
     drawSquadMarker(game, session, battle, squadMarker, unit, position, marked);
 

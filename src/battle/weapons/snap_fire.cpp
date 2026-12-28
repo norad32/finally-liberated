@@ -22,7 +22,7 @@
 namespace
 {
 
-constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
+constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::routed;
 
 struct Reaction
 {

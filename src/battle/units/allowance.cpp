@@ -11,7 +11,7 @@
 namespace
 {
 
-constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::done;
+constexpr unsigned resetOrders = initialOrders | unit_flag::routMovePending | unit_flag::inCloseCombat | unit_flag::done;
 
 } // namespace
 

@@ -84,7 +84,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
     constexpr std::array saved = {
         BattleActivity::Idle,
         BattleActivity::PulsesActive,
-        BattleActivity::Withdrawing,
+        BattleActivity::MovingRoutedUnits,
         BattleActivity::Handover,
     };
 

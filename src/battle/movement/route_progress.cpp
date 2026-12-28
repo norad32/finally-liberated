@@ -67,7 +67,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
         battlefield.battle->finishingStep = true;
     }
     else if (!battlefield.battle->activity.is(BattleActivity::Moving) &&
-             !battlefield.battle->activity.is(BattleActivity::Withdrawing) &&
+             !battlefield.battle->activity.is(BattleActivity::MovingRoutedUnits) &&
              !battlefield.battle->activity.is(BattleActivity::RotatingToFire))
     {
         return true;
@@ -108,7 +108,7 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
     unit.route.charging = false;
     unit.position.facing = board::standing(board::heading(unit.position.facing));
 
-    if ((unit.flags & unit_flag::retreating) == 0U)
+    if ((unit.flags & unit_flag::routed) == 0U)
     {
         unit.flags &= ~unit_flag::acted;
     }

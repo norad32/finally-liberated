@@ -18,7 +18,7 @@ bool reachedContact(BattleGame & game, Unit & unit);
 void fight(BattleGame & game, Unit & attacker);
 [[nodiscard]] bool isOverrunning(const Battlefield & battlefield, const Unit & unit);
 bool finishOverrun(BattleGame & game, Unit & unit);
-// Whether the current order moves this unit. Another squad can still be finishing an earlier withdrawal.
+// Whether the current order moves this unit. A routed squad may still be finishing its move.
 [[nodiscard]] bool isPolled(const Battlefield & battlefield, const Unit & unit);
 
 bool beginStep(BattleGame & game, Unit & unit);

@@ -40,7 +40,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
         return false;
     }
 
-    if (((unit.flags & unit_flag::retreating) == 0U) &&
+    if (((unit.flags & unit_flag::routed) == 0U) &&
         (((battlefield.currentPlayer != battlefield.viewer) && (game.options.watch_ai == 0)) ||
          !hasLineOfSight(battlefield.viewer, unit)))
     {

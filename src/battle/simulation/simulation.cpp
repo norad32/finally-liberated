@@ -3,7 +3,7 @@
 #include "battle/combat/close_combat.hpp"
 #include "battle/movement/motion.hpp"
 #include "battle/movement/route_progress.hpp"
-#include "battle/movement/withdraw.hpp"
+#include "battle/movement/routed_units.hpp"
 #include "battle/weapons/firing.hpp"
 #include "battle/weapons/pulse_field.hpp"
 #include "battle/weapons/recoil.hpp"
@@ -72,9 +72,9 @@ BattleActivityResult dispatchActivity(BattleGame & game)
         return BattleActivityResult::Continue;
     }
 
-    if (battle->activity.is(BattleActivity::Withdrawing))
+    if (battle->activity.is(BattleActivity::MovingRoutedUnits))
     {
-        withdrawUnits(game);
+        moveRoutedUnits(game);
 
         return BattleActivityResult::Continue;
     }
@@ -86,7 +86,7 @@ BattleActivityResult dispatchActivity(BattleGame & game)
         return BattleActivityResult::Continue;
     }
 
-    // A shot that lands late can interrupt the withdrawal before the next player's phase.
+    // A shot that lands late can interrupt the movement of routed units before the next player's phase.
     if (battle->activity.idle() && (game.battlefield.currentPlayer != game.battlefield.viewer) &&
         isHuman(game.battlefield, game.battlefield.currentPlayer) && (game.battlefield.review == 0))
     {
@@ -218,7 +218,7 @@ void advanceUnits(BattleGame & game, int ms)
     Battlefield & battlefield = game.battlefield;
     const Battle & battle = *battlefield.battle;
 
-    if ((battle.activity.is(BattleActivity::Moving) || battle.activity.is(BattleActivity::Withdrawing) ||
+    if ((battle.activity.is(BattleActivity::Moving) || battle.activity.is(BattleActivity::MovingRoutedUnits) ||
          battle.activity.is(BattleActivity::RotatingToFire) || battle.finishingStep) &&
         (ms > 0))
     {

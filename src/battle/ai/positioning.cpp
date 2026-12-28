@@ -25,7 +25,7 @@ namespace
 
 constexpr int pressureWeight = 10;
 constexpr int initialDistance = 99;
-constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
+constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::routed;
 constexpr unsigned influenceMask = 127U;
 constexpr int terrainMargin = 314;
 constexpr int rejectedScore = 999;

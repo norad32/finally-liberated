@@ -281,7 +281,8 @@ valign=center</panel_attributes>
       <w>140</w>
       <h>80</h>
     </coordinates>
-    <panel_attributes>*Withdrawing*
+    <panel_attributes>*Moving routed*
+*units*
 bg=#e6e1f5
 fg=#35215c
 transparency=0
@@ -909,7 +910,7 @@ fg=#6e7781</panel_attributes>
       <w>230</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>phase ends [units retreat]
+    <panel_attributes>phase ends [units rout]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -1058,7 +1059,7 @@ fg=#6e7781</panel_attributes>
       <w>150</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>[units retreat]
+    <panel_attributes>[units rout]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>

@@ -153,7 +153,7 @@ TEST_CASE_METHOD(BattleActivities,
 }
 
 TEST_CASE_METHOD(BattleActivities,
-                 "BattleActivity_Should_HandOver_If_WithdrawalOfNextPlayerIsInterrupted",
+                 "BattleActivity_Should_HandOver_If_MovementOfRoutedUnitsIsInterrupted",
                  "[battle][battle-activity]")
 {
     session->armies.front().human = session->armies.at(1).human = true;

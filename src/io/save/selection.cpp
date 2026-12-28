@@ -18,20 +18,20 @@ namespace save_io
 namespace
 {
 
-void restoreWithdrawal(LoadLog & log, Session & session)
+void restoreRoutedUnits(LoadLog & log, Session & session)
 {
-    constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
+    constexpr unsigned routMask = unit_flag::routed | unit_flag::routMovePending;
 
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
-        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.armyIndex != session.currentPlayer))
+        if (((unit.flags & routMask) != routMask) || (unit.armyIndex != session.currentPlayer))
         {
             continue;
         }
 
-        log.replace("movement of a retreating unit", std::exchange(unit.movementPoints, 0), 0);
-        log.replace("snap fire of a retreating unit", std::exchange(unit.snapFireShots, 0), 0);
-        log.replace("shots of a retreating unit", std::exchange(unit.shotsRemaining, 0), 0);
+        log.replace("movement of a routed unit", std::exchange(unit.movementPoints, 0), 0);
+        log.replace("snap fire of a routed unit", std::exchange(unit.snapFireShots, 0), 0);
+        log.replace("shots of a routed unit", std::exchange(unit.shotsRemaining, 0), 0);
     }
 }
 
@@ -97,9 +97,9 @@ battle_file::SelectionRecord captureSelection(const Session & session)
 
 SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, BattleActivity activity)
 {
-    if (activity == BattleActivity::Withdrawing)
+    if (activity == BattleActivity::MovingRoutedUnits)
     {
-        restoreWithdrawal(log, session);
+        restoreRoutedUnits(log, session);
         return SelectionStatus::Empty;
     }
 

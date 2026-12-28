@@ -1157,7 +1157,7 @@ bool reviewing(const Session * session)
 {
     return (session->currentPlayer == session->viewer) && (session->review != 0) && !isHotseat(*session) &&
            (session->battle->activity.is(BattleActivity::Handover) ||
-            session->battle->activity.is(BattleActivity::Withdrawing));
+            session->battle->activity.is(BattleActivity::MovingRoutedUnits));
 }
 
 void drawUnitStatus(Game * game, bool dismissed);
@@ -1178,7 +1178,7 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
              ((isHotseat(*session) ? session->currentPlayer : static_cast<int>(session->currentPlayer != session->viewer)) !=
               0) &&
              (session->battle->activity.is(BattleActivity::Handover) ||
-              session->battle->activity.is(BattleActivity::Withdrawing))))
+              session->battle->activity.is(BattleActivity::MovingRoutedUnits))))
         {
             score = session->battleView->displayed_score.at(i);
         }
@@ -1337,7 +1337,8 @@ void drawStatus(Game * game)
         return;
     }
 
-    if (session->battle->activity.is(BattleActivity::Withdrawing) || session->battle->activity.is(BattleActivity::PulsesActive))
+    if (session->battle->activity.is(BattleActivity::MovingRoutedUnits) ||
+        session->battle->activity.is(BattleActivity::PulsesActive))
     {
         const int id = session->battle->activity.is(BattleActivity::PulsesActive) ? 0x275a : 0x275b;
 
@@ -1769,7 +1770,7 @@ void drawPanelButton(Game * game,
             enabled = true;
         }
 
-        if ((battle->activity.is(BattleActivity::Handover) || battle->activity.is(BattleActivity::Withdrawing)) &&
+        if ((battle->activity.is(BattleActivity::Handover) || battle->activity.is(BattleActivity::MovingRoutedUnits)) &&
             (game->screen == Screen::Battle))
         {
             enabled = battle->localUndo;
@@ -1843,7 +1844,7 @@ void drawPanelControls(Game * game,
                              (!battle->activity.is(BattleActivity::Handover) || (game->screen != Screen::Battle))) ||
                             ((game->screen == Screen::Vanquished) && keepsRemotePanel(*session));
         const bool restore = i >= tactical_id::buttons;
-        const bool reverse = detached || (remote && !battle->activity.is(BattleActivity::Withdrawing) &&
+        const bool reverse = detached || (remote && !battle->activity.is(BattleActivity::MovingRoutedUnits) &&
                                           !battle->activity.is(BattleActivity::PulsesActive));
         const int initial = reverse ? tactical_id::buttons - 1 - i : i;
         const int index = restore ? i - tactical_id::buttons : initial;

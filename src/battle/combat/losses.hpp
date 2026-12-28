@@ -15,7 +15,7 @@ void impactLoss(BattleGame & game, Unit & unit, const char * site);
 
 } // namespace combat
 
-void withdrawLoss(BattleGame & game, Unit & unit);
+void routLoss(BattleGame & game, Unit & unit);
 
 namespace combat
 {

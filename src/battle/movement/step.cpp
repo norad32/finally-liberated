@@ -40,7 +40,7 @@ constexpr int flightClearance = 32;
 
 bool routes::isAnimated(const BattleGame & game, const Unit & unit)
 {
-    return (game.battlefield.currentPlayer == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
+    return (game.battlefield.currentPlayer == game.battlefield.viewer) || ((unit.flags & unit_flag::routed) != 0U) ||
            isWatched(game, unit);
 }
 
@@ -55,7 +55,7 @@ void routes::stop(const BattleGame & game, Unit & unit)
     unit.position.facing = board::standing(board::heading(unit.position.facing));
     unit.flags &= ~(unit_flag::inTransit | unit_flag::waiting);
 
-    if ((unit.flags & unit_flag::retreating) == 0U)
+    if ((unit.flags & unit_flag::routed) == 0U)
     {
         unit.flags &= ~unit_flag::acted;
     }

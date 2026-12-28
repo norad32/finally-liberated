@@ -90,16 +90,16 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyWrecksOfKnownUnitsOnTheMap", "
     CHECK(repairs == Repairs{"no wreck of unit type 77 at 4, 3", "no wreck of unit type 1 at 400, 3"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRetreatingUnitWithoutMovement", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRoutedUnitWithoutMovement", "[io][save][repair]")
 {
     const auto repairs = loadChanged(
         [](save_io::SavedBattle & battle)
         {
-            battle.battle.activity = std::to_underlying(BattleActivity::Withdrawing);
-            unitOf(battle, 0).unit.flags |= unit_flag::retreating | unit_flag::withdrawing;
+            battle.battle.activity = std::to_underlying(BattleActivity::MovingRoutedUnits);
+            unitOf(battle, 0).unit.flags |= unit_flag::routed | unit_flag::routMovePending;
         });
     CHECK(game->session.units.front().movementPoints == 0);
-    CHECK(repairs == Repairs{"movement of a retreating unit 10 instead of 0"});
+    CHECK(repairs == Repairs{"movement of a routed unit 10 instead of 0"});
 }
 
 TEST_CASE_METHOD(Repair, "LoadSlot_Should_SelectFlyerInTheAir", "[io][save][repair]")

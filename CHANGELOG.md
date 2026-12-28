@@ -82,7 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Campaigns can be saved on every difficulty and after any order of conquests. ([#29](https://github.com/norad32/finally-liberated/issues/29))
 - Clicking a unit moves the map so that its target is visible too. ([#140](https://github.com/norad32/finally-liberated/issues/140))
 - After loading, the pointer and the hint line fit the unit below the pointer at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))
-- Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))
+- Battles between human players no longer hang if a shot lands while routed units move. ([#142](https://github.com/norad32/finally-liberated/issues/142))
 - A unit fires at its target even if an earlier shot at a tile was interrupted. ([#143](https://github.com/norad32/finally-liberated/issues/143))
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
 - Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))

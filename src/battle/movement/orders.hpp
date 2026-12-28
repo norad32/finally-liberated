@@ -8,7 +8,7 @@ struct Unit;
 
 bool aiMove(BattleGame & game, Unit & unit, int x, int y);
 void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target);
-void startWithdrawal(BattleGame & game, Unit & unit, Position goal);
+void startRoutedUnitMove(BattleGame & game, Unit & unit, Position goal);
 bool issueOrder(BattleGame & game, int x, int y);
 void undoOrder(BattleGame & game);
 

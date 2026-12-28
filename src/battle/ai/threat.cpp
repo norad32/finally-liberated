@@ -20,7 +20,7 @@
 namespace
 {
 
-constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::retreating;
+constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::routed;
 constexpr int objectiveWeight = 50;
 
 /* Unlike the sparse deployment fan, the AI scans every perimeter column,

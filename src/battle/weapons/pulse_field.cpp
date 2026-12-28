@@ -211,7 +211,7 @@ void pollPulses(BattleGame & game)
 
     battle->activity.finishPulses();
 
-    if (battle->activity.is(BattleActivity::Withdrawing))
+    if (battle->activity.is(BattleActivity::MovingRoutedUnits))
     {
         battle->noSelection = true;
     }

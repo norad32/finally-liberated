@@ -179,12 +179,12 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverPhase_If_NoFieldIsLeft", "[b
     CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_MoveRoutedUnits_If_AnyAreWaiting", "[battle][weapons]")
 {
     game->now = 1000;
     battle->activity.activatePulses(true);
     pollPulses(*game);
-    CHECK(battle->activity.is(BattleActivity::Withdrawing));
+    CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
 }
 
 TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")

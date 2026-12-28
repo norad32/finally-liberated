@@ -53,11 +53,11 @@ void testMorale(const Battlefield & battlefield, Dice dice, Unit & unit, int per
 
     if (test >= percent)
     {
-        unit.flags &= ~unit_flag::retreating;
+        unit.flags &= ~unit_flag::routed;
     }
     else if (binary::parity(losses) != 0)
     {
-        unit.flags |= unit_flag::retreating;
+        unit.flags |= unit_flag::routed;
     }
 }
 

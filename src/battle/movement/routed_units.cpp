@@ -1,4 +1,4 @@
-#include "battle/movement/withdraw.hpp"
+#include "battle/movement/routed_units.hpp"
 #include "battle/combat/losses.hpp"
 #include "battle/movement/orders.hpp"
 #include "battle/movement/route_search.hpp"
@@ -24,8 +24,8 @@ namespace
 constexpr int attempts = 6;
 constexpr int interiorLimit = 67;
 constexpr int firstInteriorRow = 7;
-constexpr unsigned retreating = unit_flag::retreating | unit_flag::withdrawing;
-constexpr unsigned withdrawalMask = unit_flag::inactive | retreating;
+constexpr unsigned pendingRoutMove = unit_flag::routed | unit_flag::routMovePending;
+constexpr unsigned routMask = unit_flag::inactive | pendingRoutMove;
 
 /* Each failed search shifts the wildcard axis in the same randomly
    chosen direction, even after the last of six attempts. */
@@ -92,10 +92,9 @@ bool atExit(const Map & map, Position position)
 
 } // namespace
 
-/* The activity timer waits for the active route and every remaining squad member before granting at
-   most one more withdrawal. A withdrawal always animates, even while the AI's normal
-   movement is hidden. */
-void withdrawUnits(BattleGame & game)
+/* The activity timer waits for the active route and every squad member before moving the next routed unit.
+   Routed units always animate, even when normal AI movement is hidden. */
+void moveRoutedUnits(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
@@ -146,7 +145,7 @@ void withdrawUnits(BattleGame & game)
 
         if (atExit(battlefield.map, unit.position))
         {
-            withdrawLoss(game, unit);
+            routLoss(game, unit);
         }
     }
 
@@ -154,12 +153,12 @@ void withdrawUnits(BattleGame & game)
     {
         Unit & unit = battlefield.units.at(i);
 
-        if ((unit.flags & withdrawalMask) != retreating)
+        if ((unit.flags & routMask) != pendingRoutMove)
         {
             continue;
         }
 
-        unit.flags &= ~unit_flag::withdrawing;
+        unit.flags &= ~unit_flag::routMovePending;
         unit.movementPoints = 2 * unit.unitType->halfMovementRate;
         battlefield.selected = i;
         battle->noSelection = false;
@@ -167,7 +166,7 @@ void withdrawUnits(BattleGame & game)
 
         game.events(battle_event::RouteTraced{.site = "withdraw_actors:1", .unitIndex = i, .x = goal.x, .y = goal.y});
 
-        startWithdrawal(game, unit, goal);
+        startRoutedUnitMove(game, unit, goal);
         return;
     }
 

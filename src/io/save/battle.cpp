@@ -46,9 +46,9 @@ bool canSavePhase(const Session & session, int slot)
         return false;
     }
 
-    return battle.activity.idle() ||
-           ((slot == 0) && (battle.activity.is(BattleActivity::Handover) || battle.activity.is(BattleActivity::Withdrawing) ||
-                            battle.activity.is(BattleActivity::PulsesActive)));
+    return battle.activity.idle() || ((slot == 0) && (battle.activity.is(BattleActivity::Handover) ||
+                                                      battle.activity.is(BattleActivity::MovingRoutedUnits) ||
+                                                      battle.activity.is(BattleActivity::PulsesActive)));
 }
 
 bool canSaveMatch(const Session & session, int slot)

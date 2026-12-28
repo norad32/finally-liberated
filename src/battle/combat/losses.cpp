@@ -360,7 +360,7 @@ void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
     }
 }
 
-void withdrawLoss(BattleGame & game, Unit & unit)
+void routLoss(BattleGame & game, Unit & unit)
 {
     /* No weapon: the other squad members are removed in random order, but there
        are no falling-pose draws, blocked cells or battle-list entries. */

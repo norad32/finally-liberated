@@ -8,7 +8,7 @@
 namespace
 {
 
-constexpr unsigned retreating = 0x10U;
+constexpr unsigned routed = 0x10U;
 
 struct Morale : test_support::Skirmish
 {
@@ -16,24 +16,24 @@ struct Morale : test_support::Skirmish
 
     Morale() { session->armies.at(1).baseline.front() = 100; }
 
-    [[nodiscard]] bool retreats() const { return (target->flags & retreating) != 0U; }
+    [[nodiscard]] bool isRouted() const { return (target->flags & routed) != 0U; }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Morale, "TestMorale_Should_StartRetreat_If_LossesExceedEveryRoll", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_StartRout_If_LossesExceedEveryRoll", "[battle][morale]")
 {
     *losses = 201;
     testMorale(*session, Dice{game->rng}, 1, 0);
-    CHECK(retreats());
+    CHECK(isRouted());
 }
 
-TEST_CASE_METHOD(Morale, "TestMorale_Should_EndRetreat_If_LossesAreLight", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_EndRout_If_LossesAreLight", "[battle][morale]")
 {
     *losses = 21;
-    target->flags = retreating;
+    target->flags = routed;
     testMorale(*session, Dice{game->rng}, 1, 0);
-    CHECK_FALSE(retreats());
+    CHECK_FALSE(isRouted());
 }
 
 TEST_CASE_METHOD(Morale, "TestMorale_Should_RecoverPartOfTheLosses", "[battle][morale]")
@@ -48,9 +48,9 @@ TEST_CASE_METHOD(Morale, "TestMorale_Should_HoldTheLine_If_MoraleSupportIsNear",
     const UnitType moraleSupport{.flags = 0x20000000U};
     add(moraleSupport, 1, {.x = 10, .y = 16}).detachment = 1;
     *losses = 75;
-    target->flags = retreating;
+    target->flags = routed;
     testMorale(*session, Dice{game->rng}, 1, 0);
-    CHECK_FALSE(retreats());
+    CHECK_FALSE(isRouted());
 }
 
 TEST_CASE_METHOD(Morale, "TestMorale_Should_ClearLosses_If_DetachmentFlies", "[battle][morale]")

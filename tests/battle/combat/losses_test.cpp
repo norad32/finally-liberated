@@ -43,50 +43,50 @@ bool lost(const Unit & unit)
 
 } // namespace
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_RemoveWholeSquad", "[battle][losses]")
 {
     shooter->unitType = &troops;
     shooter->flags = unit_flag::squad;
     shooter->squadMemberDelays = {1, 1, 1, 1, 1};
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK(shooter->squadMemberDelays == std::array<uint8_t, 5>{});
 }
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LosePassengersWithTheirTransport", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_LosePassengersWithTheirTransport", "[battle][losses]")
 {
     const Unit & first = board(1);
     const Unit & second = board(2);
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK((lost(first) && lost(second)));
 }
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_SubtractPriceOfTransportAndPassengers", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_SubtractPriceOfTransportAndPassengers", "[battle][losses]")
 {
     add(troops, 0, {.x = 2, .y = 2});
     board(1);
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK(session->armies.front().points == 100);
 }
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_KeepEnemyPassengersAlive", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_KeepEnemyPassengersAlive", "[battle][losses]")
 {
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK_FALSE(lost(*target));
 }
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LeaveNoBody", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_LeaveNoBody", "[battle][losses]")
 {
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK(battle->lossCount == 0);
 }
 
-TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LosePassengersOfCarriedTransport", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_LosePassengersOfCarriedTransport", "[battle][losses]")
 {
     Unit & inner = board(1);
     inner.unitType = &carrier;
     Unit & squad = board(1);
     squad.transportId = inner.id;
-    withdrawLoss(*game, *shooter);
+    routLoss(*game, *shooter);
     CHECK(lost(squad));
 }
 

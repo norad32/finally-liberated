@@ -17,7 +17,7 @@ enum class BattleActivity : uint8_t
     FlyerCrashing = 8,
     FollowingShotToTile = 9,
     UnitDone = 10,
-    Withdrawing = 11,
+    MovingRoutedUnits = 11,
     Handover = 12,
     Barrage = 13,
     RotatingToFire = 15,
@@ -39,7 +39,7 @@ public:
     void fight() { activity_ = BattleActivity::CloseCombat; }
     void awaitImpact() { activity_ = BattleActivity::AwaitingImpact; }
     void followToTile() { activity_ = BattleActivity::FollowingShotToTile; }
-    void withdraw() { activity_ = BattleActivity::Withdrawing; }
+    void moveRoutedUnits() { activity_ = BattleActivity::MovingRoutedUnits; }
     void handOver() { activity_ = BattleActivity::Handover; }
 
     void rotateToFire(int bank)
@@ -48,13 +48,16 @@ public:
         bank_ = bank;
     }
 
-    void activatePulses(bool withdrawAfterwards)
+    void activatePulses(bool moveRoutedUnitsAfterwards)
     {
         activity_ = BattleActivity::PulsesActive;
-        withdrawAfterPulses_ = withdrawAfterwards;
+        moveRoutedUnitsAfterPulses_ = moveRoutedUnitsAfterwards;
     }
 
-    void finishPulses() { activity_ = withdrawAfterPulses_ ? BattleActivity::Withdrawing : BattleActivity::Handover; }
+    void finishPulses()
+    {
+        activity_ = moveRoutedUnitsAfterPulses_ ? BattleActivity::MovingRoutedUnits : BattleActivity::Handover;
+    }
 
     void followShot(int ms) { enter(BattleActivity::FollowingShot, ms); }
     void followToTile(int ms) { enter(BattleActivity::FollowingShotToTile, ms); }
@@ -95,5 +98,5 @@ private:
     BattleActivity activity_{};
     int bank_{};
     int delay_{};
-    bool withdrawAfterPulses_{};
+    bool moveRoutedUnitsAfterPulses_{};
 };

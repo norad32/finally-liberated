@@ -85,9 +85,9 @@ namespace unit_flag
 {
 
 inline constexpr uint32_t lineOfSightMask = 0xfU; // One bit per army with a line of sight to the unit.
-inline constexpr uint32_t retreating = 0x10U;
+inline constexpr uint32_t routed = 0x10U;
 inline constexpr uint32_t footprintPending = 0x20U;
-inline constexpr uint32_t withdrawing = 0x80U;
+inline constexpr uint32_t routMovePending = 0x80U;
 inline constexpr uint32_t squad = 0x200U;
 inline constexpr uint32_t shielded = 0x400U;
 inline constexpr uint32_t titan = 0x800U;

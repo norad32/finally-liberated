@@ -33,7 +33,7 @@ constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
 constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
-constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::done;
+constexpr unsigned routOrders = unit_flag::routMovePending | unit_flag::inCloseCombat | unit_flag::done;
 constexpr int effectOffsetMs = 751;
 
 void setSnapFireShots(Unit & unit)
@@ -192,8 +192,7 @@ void prepareTurn(BattleGame & game)
                 continue;
             }
 
-            /* Finish detachments without an actionable unit before withdrawals grant temporary
-               movement. */
+            /* Mark detachments done before routed units get temporary movement points. */
             battlefield.armies.at(armyIndex).detachmentFlags.at(j) |= detachment_flag::done;
 
             if ((battlefield.armies.at(armyIndex).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
@@ -246,7 +245,7 @@ void applyLossPenalty(Battlefield & battlefield, Unit & unit)
 bool refreshTurn(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
-    bool withdrawing = false;
+    bool movingRoutedUnits = false;
 
     for (Unit & f : battlefield.allUnits())
     {
@@ -275,14 +274,14 @@ bool refreshTurn(BattleGame & game)
             }
         }
 
-        if ((f.flags & unit_flag::retreating) != 0U)
+        if ((f.flags & unit_flag::routed) != 0U)
         {
             f.shotsRemaining = f.movementPoints = f.snapFireShots = 0;
-            f.flags |= retreatOrders;
+            f.flags |= routOrders;
 
             if ((f.flags & unit_flag::embarked) == 0U)
             {
-                withdrawing = true;
+                movingRoutedUnits = true;
             }
 
             continue;
@@ -291,7 +290,7 @@ bool refreshTurn(BattleGame & game)
         applyLossPenalty(battlefield, f);
     }
 
-    return withdrawing;
+    return movingRoutedUnits;
 }
 
 int armPulses(Battle & battle, int currentPlayer, bool detachmentMode)
@@ -313,14 +312,14 @@ int armPulses(Battle & battle, int currentPlayer, bool detachmentMode)
 namespace
 {
 
-void handOverTurn(BattleGame & game, bool withdrawing)
+void handOverTurn(BattleGame & game, bool movingRoutedUnits)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
 
-    if (withdrawing)
+    if (movingRoutedUnits)
     {
-        battle->activity.withdraw();
+        battle->activity.moveRoutedUnits();
     }
     else
     {
@@ -329,11 +328,11 @@ void handOverTurn(BattleGame & game, bool withdrawing)
 
     if (armPulses(*battle, battlefield.currentPlayer, game.playMode != 0) != 0)
     {
-        battle->activity.activatePulses(withdrawing);
+        battle->activity.activatePulses(movingRoutedUnits);
         battle->lastEffect = battle->animation.start() - effectOffsetMs;
     }
 
-    if (battle->activity.is(BattleActivity::Withdrawing))
+    if (battle->activity.is(BattleActivity::MovingRoutedUnits))
     {
         battle->noSelection = true;
     }
@@ -380,7 +379,7 @@ void finishTurn(BattleGame & game)
     Battlefield & battlefield = game.battlefield;
     battlefield.battle->awaitingAnswer = false;
     prepareTurn(game);
-    const bool withdrawing = refreshTurn(game);
+    const bool movingRoutedUnits = refreshTurn(game);
 
     for (int armyIndex = 0; (game.playMode != 0) && (battlefield.review == 0) && (armyIndex < battlefield.armyCount);
          armyIndex++)
@@ -392,5 +391,5 @@ void finishTurn(BattleGame & game)
         }
     }
 
-    handOverTurn(game, withdrawing);
+    handOverTurn(game, movingRoutedUnits);
 }
