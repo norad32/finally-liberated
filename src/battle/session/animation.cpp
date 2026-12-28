@@ -407,13 +407,13 @@ void tickDeployment(Session & session, int elapsed)
         }
 
         UnitView & unitView = session.viewOf(unit);
-        const int direction = board::facing(unit.position.facing);
+        const int facing = board::facing(unit.position.facing);
         const int squadMembers = squadSize(*unit.unitType);
 
         for (int j = 0; j < squadMembers; j++)
         {
             const int squadMember = (j + 4) % board::squadMembers;
-            const auto & sequence = unit.sheet->sequence(squadMember, direction, unit.entrenched);
+            const auto & sequence = unit.sheet->sequence(squadMember, facing, unit.entrenched);
             auto & frame = unitView.poseFrame.at(squadMember);
             auto & delay = unitView.poseDelay.at(squadMember);
 

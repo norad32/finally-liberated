@@ -47,4 +47,4 @@ void clearFootprint(Battlefield & battlefield, const Unit & unit);
 Position ringTile(Position centre, int parity, int i);
 const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUnit, int x, int y);
 uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer);
-void retainFootprint(Battlefield & battlefield, Unit & unit, int direction);
+void retainFootprint(Battlefield & battlefield, Unit & unit, int facing);

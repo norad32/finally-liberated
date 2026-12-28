@@ -109,7 +109,7 @@ namespace
 /* Shorten the line by truncating each sixth first. The five parallel trajectories share a
    displacement but have their own SET frame delays. The squad leader alone owns the completion
    event. */
-void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transport, int direction)
+void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transport, int facing)
 {
     const bool embarking = unit.transportId.has_value();
     int x = unit.position.x * board::tilePixels;
@@ -134,7 +134,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     int ty = groundY(battlefield.map, transport.position) - (embarking ? 0 : transport.altitude);
     tx = x + ((tx - x) / approachDivisor * approachSteps);
     ty = y + ((ty - y) / approachDivisor * approachSteps);
-    unit.transferAction = board::standing(direction);
+    unit.transferAction = board::standing(facing);
     unit.transferDx = embarking ? tx - x : x - tx;
     unit.transferDy = embarking ? ty - y : y - ty;
     const int distance = abs(unit.transferDx) > abs(unit.transferDy) ? abs(unit.transferDx) : abs(unit.transferDy);

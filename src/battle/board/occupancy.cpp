@@ -152,11 +152,11 @@ uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
 
 /* Snap Fire changes facing without clearing the old secondary tags. A later cleanup uses
    the new direction and can miss those tags. */
-void retainFootprint(Battlefield & battlefield, Unit & unit, int direction)
+void retainFootprint(Battlefield & battlefield, Unit & unit, int facing)
 {
     const Position position = unit.position;
 
-    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::facing(position.facing) == direction))
+    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::facing(position.facing) == facing))
     {
         return;
     }

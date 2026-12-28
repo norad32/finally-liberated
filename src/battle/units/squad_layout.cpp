@@ -65,10 +65,10 @@ Pixel memberOffset(const Unit & unit, int squadMember)
         },
     };
     const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.facing : unit.position.facing;
-    const int direction = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
+    const int spriteFacing = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
     const int j = (squadMember + 1) % 5;
     return {
-        .x = dx.at(direction).at(j) + unit.memberOffsets.at(squadMember).front(),
-        .y = dy.at(direction).at(j) + unit.memberOffsets.at(squadMember).at(1),
+        .x = dx.at(spriteFacing).at(j) + unit.memberOffsets.at(squadMember).front(),
+        .y = dy.at(spriteFacing).at(j) + unit.memberOffsets.at(squadMember).at(1),
     };
 }

@@ -369,9 +369,9 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 
 /* Snapping to the new facing resets a charge to idle. Arrival checks Snap Fire normally,
    and the next AI order can initiate contact from this tile. */
-void snapFacing(Unit & unit, int direction)
+void snapFacing(Unit & unit, int facing)
 {
-    unit.position.facing = board::standing(direction);
+    unit.position.facing = board::standing(facing);
     unit.route.charging = false;
 
     if (unit.unitType->isWide())

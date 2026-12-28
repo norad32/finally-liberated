@@ -124,7 +124,7 @@ void captureSquadPositions(const Battlefield & battlefield, Unit & unit)
 
 } // namespace
 
-void rotateSelected(Battlefield & battlefield, int direction)
+void rotateSelected(Battlefield & battlefield, int targetFacing)
 {
     Unit & unit = battlefield.units.at(battlefield.selected);
 
@@ -135,7 +135,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
 
     // The facing dial and requested facing change immediately, the pose on the next route poll.
     const int facing = board::facing(unitFrame(unit));
-    unit.position.facing = board::withFacing(unit.position.facing, direction);
+    unit.position.facing = board::withFacing(unit.position.facing, targetFacing);
     unit.route = Route{.facing = facing, .goal = unit.position, .rotating = true, .inPlace = true};
     battlefield.battle->activity.move();
 }

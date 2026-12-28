@@ -16,9 +16,9 @@ inline constexpr int defending = 0x60;
 inline constexpr int wreck = 0x400;
 inline constexpr int entrenched = 0x1000;
 inline constexpr int diagonalCrossing = 8;
-[[nodiscard]] constexpr int withFacing(int pose, int direction) noexcept
+[[nodiscard]] constexpr int withFacing(int pose, int facing) noexcept
 {
-    return static_cast<int>((static_cast<unsigned>(pose) & ~directionMask) | static_cast<unsigned>(direction));
+    return static_cast<int>((static_cast<unsigned>(pose) & ~directionMask) | static_cast<unsigned>(facing));
 }
 inline constexpr int tilePixels = 32;
 inline constexpr int halfTile = tilePixels / 2;
@@ -54,10 +54,10 @@ inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or
     return static_cast<int>(static_cast<unsigned>(facing) ^ 4U);
 }
 
-[[nodiscard]] constexpr int standing(int direction) noexcept
+[[nodiscard]] constexpr int standing(int facing) noexcept
 {
     constexpr unsigned standingBit = 16U;
-    return static_cast<int>(standingBit | static_cast<unsigned>(direction));
+    return static_cast<int>(standingBit | static_cast<unsigned>(facing));
 }
 
 inline constexpr int openTerrain = 0;

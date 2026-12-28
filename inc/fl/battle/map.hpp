@@ -101,7 +101,7 @@ bool loadMap(const char * root, const char * name, Map & map);
 bool restoreBuildings(Reader * reader, Map & map);
 bool restoreBuildings(std::span<const save_io::battle_file::BuildingRecord> records, Map & map);
 Building * findDamageable(Map & map, int x, int y);
-void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
+void markWreck(Map & map, const UnitType & unitType, Position position, int facing);
 bool canEntrench(const Map & map, int x, int y);
 void freeMap(Map & map);
 // Tiles are stored by column, with a few hidden rows above and below the map.

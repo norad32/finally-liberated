@@ -303,7 +303,7 @@ bool updateCrater(Map & map, int x, int y, Building * building, char theme)
 
 /* Both combat and restored wrecks block ground travel. A neighbouring footprint cannot
    occupy column zero, but the anchor can. */
-void markWreck(Map & map, const UnitType & unitType, Position position, int direction)
+void markWreck(Map & map, const UnitType & unitType, Position position, int facing)
 {
     const UnitClass unitClass = unitType.unitClass();
 
@@ -315,7 +315,7 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
     }
 
     anchor->sealed = true;
-    position.facing = direction;
+    position.facing = facing;
     forEachExtraTile(unitType,
                      position,
                      [&map](Position tilePosition)
