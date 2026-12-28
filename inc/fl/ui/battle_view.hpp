@@ -82,7 +82,7 @@ struct BattleView
     std::array<std::array<uint8_t, game_limits::fieldWidth>, game_limits::fieldHeight> odd_starts{};
     std::array<std::list<UnitArt>, game_limits::armySlots> art;
     int music_delay{};
-    std::array<int, game_limits::armySlots> displayed_score{};
+    std::array<int, game_limits::armySlots> displayedMoraleScore{};
     int marker_dx{};
     int marker_dy{};
     int marker_dz{};

@@ -92,7 +92,7 @@ play two against two or one against three.
 - Every army takes its own phase, in order. A destroyed army is skipped.
 - Each army sees only what its own units see. Allies don't share spotted enemies,
   and their units disappear when none of yours can see them.
-- An objective belongs to a side. Each opposing army loses 25 morale points for it every turn.
+- An objective belongs to a side. It reduces each opposing army's morale score by 25 per turn.
 - The battle ends when all armies of one side have a morale score of zero. Every human player
   then sees their own report.
 

@@ -1170,13 +1170,16 @@ bool reviewing(const Session * session)
 
 void drawUnitStatus(Game * game, bool dismissed);
 
-void drawScores(const Game * game, Session * session, Surface * out, std::array<char, battle_input_layout::captionBytes> & text)
+void drawMoraleScores(const Game * game,
+                      Session * session,
+                      Surface * out,
+                      std::array<char, battle_input_layout::captionBytes> & text)
 {
     for (int i = 0; i < session->armyCount; i++)
     {
         int score = session->armies.at(i).moraleScore;
         /* The victory prompt covers the last painted scores. An army whose last flyer just
-           parked can already have zero points. */
+           parked can already have a morale score of zero. */
         const bool parked = !session->battle->noSelection && (session->units.at(session->selected).recallFrame != 0) &&
                             (session->units.at(session->selected).armyIndex == i);
 
@@ -1188,7 +1191,7 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
              (session->battle->activity.is(BattleActivity::Handover) ||
               session->battle->activity.is(BattleActivity::MovingRoutedUnits))))
         {
-            score = session->battleView->displayed_score.at(i);
+            score = session->battleView->displayedMoraleScore.at(i);
         }
 
         text::write(text, "%d", score);
@@ -1328,7 +1331,7 @@ void drawStatus(Game * game)
          },
          palette::paper);
 
-    drawScores(game, session, out, text);
+    drawMoraleScores(game, session, out, text);
 
     fill(out,
          Rect{

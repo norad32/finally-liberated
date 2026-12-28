@@ -6,12 +6,12 @@
 | Column | Meaning |
 | --- | --- |
 | Cost | Resource points per unit. Detachment costs can differ. |
-| Move | Codex movement allowance |
+| Move | Movement rate shown in the Codex |
 | CAF | Close Assault Factor |
 | Armour | Average front/side/rear ratings |
 | Hits | Structural limits above one |
 | Range | Maximum distance in tiles unless a minimum is also shown |
-| R | Shot multiplier against infantry, cavalry and bikes, or area multiplier for indirect fire |
+| R | Rate of fire. Multiplies the number of shots against infantry, cavalry and bikes, or the area affected by indirect fire. |
 | Pen | Armour penetration. A dash means the Codex shows no rating. |
 | Hit | Base chance to hit before modifiers |
 

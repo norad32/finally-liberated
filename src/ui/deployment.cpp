@@ -723,7 +723,7 @@ void finishDeployment(Game * game)
     {
         if (!warnDeploymentAreaLimit(*game))
         {
-            strcpy(game->notice.data(), "Too many points in one deployment area.");
+            strcpy(game->notice.data(), "Too many resource points in one deployment area.");
         }
 
         return;

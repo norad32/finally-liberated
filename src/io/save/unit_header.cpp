@@ -71,7 +71,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
     }
 
     return (unit.movementPoints <= movementLimit) ||
-           log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movementPoints, movementLimit);
+           log.reject(LoadFailure::Damaged, "movement points {} instead of at most {}", unit.movementPoints, movementLimit);
 }
 
 bool resumesPhase(const Session & session, const Unit & unit, int frame)

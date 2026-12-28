@@ -241,7 +241,7 @@ bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int ar
 
     if (header->computerControlled && (session.campaignRegimentCount != 0))
     {
-        // Use deployed strength, not the surviving score. In a counterattack
+        // Use deployed strength, not the remaining morale score. In a counterattack
         // the computer buys first, before the human contributes to the cap.
         const auto & baseline = session.armies.front().baseline;
         const int strength = armyIndex != 0 ? std::accumulate(baseline.begin(), baseline.end(), 0) : 0;

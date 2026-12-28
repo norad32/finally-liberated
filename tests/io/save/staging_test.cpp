@@ -459,7 +459,7 @@ TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NameBothValues_If_UnitCannotBeLoa
     game->session.units.front().movementPoints = 40;
     const auto saved = saveSlot(game.get(), 2, "Battle");
     REQUIRE_FALSE(saved);
-    CHECK(saved.error().detail == "army 1, detachment 1, unit 1: movement 40 instead of at most 20");
+    CHECK(saved.error().detail == "army 1, detachment 1, unit 1: movement points 40 instead of at most 20");
 }
 
 TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingDetachment", "[io][save][staging]")

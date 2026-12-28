@@ -137,7 +137,7 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_LeaveDetachmentSlotEmpty_If_NoImper
     CHECK(keys(army_type::imperial, largestRegionalArmy) == std::vector<int16_t>{-1, 11138});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000Points_If_LargeOrkArmy", "[battle][ai]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000ResourcePoints_If_LargeOrkArmy", "[battle][ai]")
 {
     struct Example
     {

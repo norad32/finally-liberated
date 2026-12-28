@@ -1124,7 +1124,7 @@ void playRandomScene(Game * game)
         seen &= ~mask;
     }
 
-    // Rejected duplicates still consume an RNG draw.
+    // Rejected duplicates still consume a random draw.
     while (true)
     {
         const int choice = drawAt(&game->random, "one_scene:1") % static_cast<int>(scenes.size());

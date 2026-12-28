@@ -29,7 +29,7 @@ void restoreRoutedUnits(LoadLog & log, Session & session)
             continue;
         }
 
-        log.replace("movement of a routed unit", std::exchange(unit.movementPoints, 0), 0);
+        log.replace("movement points of a routed unit", std::exchange(unit.movementPoints, 0), 0);
         log.replace("snap fire of a routed unit", std::exchange(unit.snapFireShots, 0), 0);
         log.replace("shots of a routed unit", std::exchange(unit.shotsRemaining, 0), 0);
     }

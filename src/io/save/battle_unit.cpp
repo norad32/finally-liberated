@@ -82,7 +82,7 @@ void restoreExpendedLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
     const int movementPoints = finished ? 0 : unit.movementPoints;
     log.replace("snap fire of a launcher", std::exchange(unit.snapFireShots, 0), 0);
     log.replace("shots of a launcher", std::exchange(unit.shotsRemaining, shotsRemaining), shotsRemaining);
-    log.replace("movement of a launcher", std::exchange(unit.movementPoints, movementPoints), movementPoints);
+    log.replace("movement points of a launcher", std::exchange(unit.movementPoints, movementPoints), movementPoints);
 }
 
 bool restorePose(LoadLog & log,
