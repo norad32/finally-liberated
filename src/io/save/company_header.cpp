@@ -38,7 +38,7 @@ std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
     if (!log.inRange("detachments", count, 0, 4) ||
         (preset && !log.expect("detachments", count, company == 0U ? firstCompanyCount : 0U)) ||
         ((index != company) && !log.expect("company number", index, compact)) ||
-        !log.inRange("heading", facing, 0, count == 0U ? 0 : slot_rules::lastFacing))
+        !log.inRange("facing", facing, 0, count == 0U ? 0 : slot_rules::lastFacing))
     {
         return std::nullopt;
     }

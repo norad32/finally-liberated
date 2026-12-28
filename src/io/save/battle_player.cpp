@@ -224,7 +224,7 @@ bool validDeployment(LoadLog & log,
     }
 
     return ((totals.deployed == 0) || log.expect("detachments", totals.detachment, totals.deployed)) &&
-           ((header.moraleScore >= 0) || log.reject(LoadFailure::Damaged, "points {}", header.moraleScore));
+           ((header.moraleScore >= 0) || log.reject(LoadFailure::Damaged, "morale score {}", header.moraleScore));
 }
 
 bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int armyIndex)
