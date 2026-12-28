@@ -883,7 +883,7 @@ bool prepareBattle(Game * game)
     {
         if (session->units.at(i).unitType->key == unit_key::dragster)
         {
-            battle->forceFields = true;
+            battle->deflectorShields = true;
         }
     }
 
@@ -1054,9 +1054,9 @@ void enterBattle(Game * game)
     b->phase.wait(session->placementProgress);
     session->placementProgress = 0;
 
-    if (b->forceFields)
+    if (b->deflectorShields)
     {
-        rebuildForceFields(*session);
+        rebuildDeflectorShields(*session);
     }
 
     b->lastUnitIndex = -1;

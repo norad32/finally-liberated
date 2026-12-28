@@ -1,5 +1,5 @@
 #include "battle/combat/area_damage.hpp"
-#include "battle/combat/force_field.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -53,8 +53,8 @@ Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target,
         scatterAim(game.battlefield.map, Dice{game.rng}, shot.cell);
     }
 
-    shot.redirected = battlefield.battle->forceFields && !attacker.isTitan() &&
-                      combat::coveredByForceField(battlefield.map, shot.cell) &&
+    shot.redirected = battlefield.battle->deflectorShields && !attacker.isTitan() &&
+                      combat::coveredByDeflectorShield(battlefield.map, shot.cell) &&
                       ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
     return combat::tilePoint(battlefield.map, shot.cell);
 }

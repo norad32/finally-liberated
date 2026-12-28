@@ -215,7 +215,7 @@ void tickTarget(BattleView & view, int delta)
 
 void tickAreas(const Battle & battle, BattleView & view, int delta)
 {
-    if (battle.forceFields)
+    if (battle.deflectorShields)
     {
         if (view.field_delay == 0)
         {

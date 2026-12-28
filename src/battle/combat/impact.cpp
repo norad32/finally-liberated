@@ -2,8 +2,8 @@
 #include "battle/board/occupancy.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/combat/force_field.hpp"
 #include "battle/map/sight.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -96,7 +96,8 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
     if (shot.area != 0)
     {
         shot.cell = leg.to;
-        shot.redirected = combat::coveredByForceField(map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
+        shot.redirected =
+            combat::coveredByDeflectorShield(map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
         return true;
     }
 
@@ -157,7 +158,7 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
 
     if (shot.redirected)
     {
-        shot.target = combat::forceFieldSource(battlefield, leg.to, battlefield.units.at(shot.source).target);
+        shot.target = combat::deflectorShieldSource(battlefield, leg.to, battlefield.units.at(shot.source).target);
     }
 
     Pixel to = combat::tilePoint(battlefield.map, leg.to);

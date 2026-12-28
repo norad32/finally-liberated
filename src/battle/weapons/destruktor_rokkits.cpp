@@ -1,7 +1,7 @@
 #include "battle/combat/area_damage.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/combat/force_field.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -24,7 +24,7 @@ constexpr int rocketDelayMs = 10;
 bool isDeflected(BattleGame & game, const Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
-    return battlefield.battle->forceFields && combat::coveredByForceField(battlefield.map, shot.cell) &&
+    return battlefield.battle->deflectorShields && combat::coveredByDeflectorShield(battlefield.map, shot.cell) &&
            ((Dice{game.rng}.roll("launch_special:4") % 3) != 0);
 }
 

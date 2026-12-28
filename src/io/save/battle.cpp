@@ -215,7 +215,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
 
     restoreLosses(log, session, saved.losses);
     session.battle->noSelection = selection == SelectionStatus::Empty;
-    log.replace("force fields", saved.battle.forceFields, static_cast<int>(session.battle->forceFields));
+    log.replace("deflector shields", saved.battle.deflectorShields, static_cast<int>(session.battle->deflectorShields));
     restoreHandover(session, header->phase);
     return true;
 }

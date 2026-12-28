@@ -4,9 +4,9 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -45,12 +45,12 @@ void beginCasualty(BattleGame & game, const Unit & target)
     }
 }
 
-void loseForceField(BattleGame & game, const Unit & target)
+void loseDeflectorShield(BattleGame & game, const Unit & target)
 {
     // The deflection footprint disappears immediately, while the detached
     // field plays its final sequence at the wreck.
-    rebuildForceFields(game.battlefield);
-    game.events(battle_event::ForceFieldLost{.unitIndex = game.battlefield.unitIndex(target)});
+    rebuildDeflectorShields(game.battlefield);
+    game.events(battle_event::DeflectorShieldLost{.unitIndex = game.battlefield.unitIndex(target)});
 }
 
 void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
@@ -64,7 +64,7 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
 
     if (target.unitType->key == unit_key::dragster)
     {
-        loseForceField(game, target);
+        loseDeflectorShield(game, target);
     }
 
     target.route = Route{};

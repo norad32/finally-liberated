@@ -5,8 +5,8 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/phase.hpp"
@@ -472,7 +472,7 @@ void pollRoutes(BattleGame & game)
 
     if (selected.unitType->key == unit_key::dragster)
     {
-        rebuildForceFields(battlefield);
+        rebuildDeflectorShields(battlefield);
     }
 
     finishRoutePoll(game);

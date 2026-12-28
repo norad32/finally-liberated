@@ -1,6 +1,6 @@
-#include "battle/combat/force_field.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/fields.hpp"
+#include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
@@ -17,7 +17,7 @@ constexpr unsigned fieldBit = 8U;
 
 /* Each Dragster covers the four cardinal neighbors and their eight neighbors. The centers
    can be outside the playable grid. */
-void rebuildForceFields(Battlefield & battlefield)
+void rebuildDeflectorShields(Battlefield & battlefield)
 {
     Map & map = battlefield.map;
 
@@ -50,13 +50,13 @@ void rebuildForceFields(Battlefield & battlefield)
     }
 }
 
-bool combat::coveredByForceField(const Map & map, Position position)
+bool combat::coveredByDeflectorShield(const Map & map, Position position)
 {
     const Cell * cell = mapCell(map, position.x, position.y);
     return (cell != nullptr) && (binary::masked(cell->feature, fieldBit) != 0);
 }
 
-int combat::forceFieldSource(const Battlefield & battlefield, Position position, int fallback)
+int combat::deflectorShieldSource(const Battlefield & battlefield, Position position, int fallback)
 {
     for (int d = 0; d < board::directions; d += 2)
     {

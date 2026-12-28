@@ -135,11 +135,11 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_EndNameOfArmyLeader", "[io][save][repa
     CHECK(game->session.armies.front().armyLeader.back() == '\0');
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_DetermineForceFieldsFromUnits", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_DetermineDeflectorShieldsFromUnits", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.battle.forceFields = 1; });
-    CHECK_FALSE(game->session.battle->forceFields);
-    CHECK(repairs == Repairs{"force fields 1 instead of 0"});
+    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.battle.deflectorShields = 1; });
+    CHECK_FALSE(game->session.battle->deflectorShields);
+    CHECK(repairs == Repairs{"deflector shields 1 instead of 0"});
 }
 
 TEST_CASE_METHOD(Repair, "LoadSlot_Should_ShowVehicle_If_ItIsNoLauncher", "[io][save][repair]")

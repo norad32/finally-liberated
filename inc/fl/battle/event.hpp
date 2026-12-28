@@ -85,10 +85,10 @@ struct ShieldHeld
     bool operator==(const ShieldHeld &) const = default;
 };
 
-struct ForceFieldLost
+struct DeflectorShieldLost
 {
     int unitIndex{};
-    bool operator==(const ForceFieldLost &) const = default;
+    bool operator==(const DeflectorShieldLost &) const = default;
 };
 
 struct HullDamaged
@@ -486,7 +486,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MemberLost,
                            battle_event::UnitCrashed,
                            battle_event::ShieldHeld,
-                           battle_event::ForceFieldLost,
+                           battle_event::DeflectorShieldLost,
                            battle_event::HullDamaged,
                            battle_event::PartDestroyed,
                            battle_event::BikeDestroyed,

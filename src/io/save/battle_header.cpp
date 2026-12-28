@@ -26,7 +26,7 @@ battle_file::BattleRecord captureBattleHeader(const Session & session)
     record.bankMask = weapon_bank::mask(session.battle->bank);
     record.round = session.round;
     record.turn = session.turn;
-    record.forceFields = static_cast<uint32_t>(session.battle->forceFields);
+    record.deflectorShields = static_cast<uint32_t>(session.battle->deflectorShields);
     record.region = session.enemyRegion;
     record.review = session.review;
     record.zoom = session.zoom;

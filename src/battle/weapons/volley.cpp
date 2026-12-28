@@ -1,6 +1,6 @@
 #include "battle/weapons/volley.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/combat/force_field.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
@@ -88,6 +88,6 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 
     if (shot.redirected)
     {
-        shot.target = combat::forceFieldSource(battlefield, shot.cell, attacker.target);
+        shot.target = combat::deflectorShieldSource(battlefield, shot.cell, attacker.target);
     }
 }

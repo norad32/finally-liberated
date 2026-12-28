@@ -5,7 +5,7 @@ target_sources(fl_battle PRIVATE
     combat_rules.cpp
     damage.cpp
     flight.cpp
-    force_field.cpp
+    deflector_shield.cpp
     impact.cpp
     morale.cpp
     separation.cpp

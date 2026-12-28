@@ -46,7 +46,7 @@ struct Battle
     bool rotationPending{};
     bool localUndo{};
     bool cellOrder{};
-    bool forceFields{};
+    bool deflectorShields{};
     Position areaFocus{};
     bool finishingStep{};
     Timer phaseTimer;

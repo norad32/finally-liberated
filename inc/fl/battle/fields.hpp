@@ -2,12 +2,10 @@
 
 struct BattleGame;
 struct Map;
-struct Battlefield;
 struct Position;
 
 void markPulseNeighbors(Map & map, Position center);
 void advancePulses(BattleGame & game, int elapsed);
-void rebuildForceFields(Battlefield & battlefield);
 
 namespace weapon
 {

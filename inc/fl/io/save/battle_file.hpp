@@ -23,7 +23,7 @@ struct BattleRecord
     uint32_t bankMask{};
     int32_t round{};
     int32_t turn{};
-    uint32_t forceFields{};
+    uint32_t deflectorShields{};
     int32_t region{};
     uint32_t review{};
     int32_t zoom{};
@@ -37,7 +37,7 @@ struct BattleRecord
              battle.bankMask,
              battle.round,
              battle.turn,
-             battle.forceFields,
+             battle.deflectorShields,
              battle.region,
              battle.review,
              battle.zoom);

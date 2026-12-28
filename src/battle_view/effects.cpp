@@ -128,7 +128,7 @@ void show(Game & game, const battle_event::ShieldHeld & event)
     game.session.battleView->effects.shields.push_back(ShieldFlash{.unitIndex = event.unitIndex, .bank = bank});
 }
 
-void show(Game & game, const battle_event::ForceFieldLost & event)
+void show(Game & game, const battle_event::DeflectorShieldLost & event)
 {
     game.session.battleView->effects.shields.push_back(
         ShieldFlash{.unitIndex = event.unitIndex, .bank = ShieldFlash::dragster});

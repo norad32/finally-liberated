@@ -393,7 +393,10 @@ void reserve::importCompanyCommander(QuickGame & quick, const PlayerRoster & arm
 {
     CompanyCommander & companyCommander = quick.imported.at(slot);
     Reader fields = {
-        .p = army.companyCommander.at(slot).data(), .left = sizeof army.companyCommander.at(slot), .failed = false};
+        .p = army.companyCommander.at(slot).data(),
+        .left = sizeof army.companyCommander.at(slot),
+        .failed = false,
+    };
     memcpy(companyCommander.name.data(), take(&fields, record_size::titleBytes), record_size::titleBytes);
     companyCommander.rank = binary::signExtend(byte(&fields));
 

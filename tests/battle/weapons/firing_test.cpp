@@ -311,8 +311,8 @@ TEST_CASE("FireSelected_Should_FollowTarget_If_DeflectingDragsterIsRightBesideIt
         const UnitType dragster{.key = unit_key::dragster, .count = 0};
         firing.add(dragster, 1, {.x = 10, .y = 15});
         firing.gun.flags = weapon_flag::indirectClass;
-        firing.battle->forceFields = true;
-        rebuildForceFields(*firing.session);
+        firing.battle->deflectorShields = true;
+        rebuildDeflectorShields(*firing.session);
         firing.game->rng.counter = i;
         firing.fire();
         REQUIRE(firing.battle->shotCount == 1);

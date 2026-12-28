@@ -1,6 +1,6 @@
 #include "battle/combat/damage.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "battle/combat/force_field.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/map/sight.hpp"
 #include "fl/battle/army.hpp"
@@ -179,14 +179,14 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
 combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & target, const Weapon & weapon, Pixel aim)
 {
-    if ((attacker != nullptr) && game.battlefield.battle->forceFields && !target.isTitan())
+    if ((attacker != nullptr) && game.battlefield.battle->deflectorShields && !target.isTitan())
     {
         const Map & map = game.battlefield.map;
         Position start = attacker->position;
         const Position end = target.position;
         const int dir = tileDirection(start.x, start.y, end.x, end.y, 0);
 
-        for (int i = 0; (i < mountCount) && combat::coveredByForceField(map, start); i++)
+        for (int i = 0; (i < mountCount) && combat::coveredByDeflectorShield(map, start); i++)
         {
             start = board::adjacent(start, dir);
         }
@@ -198,7 +198,7 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         {
             field = traceField(map, start, end, true);
         }
-        else if (combat::coveredByForceField(map, end))
+        else if (combat::coveredByDeflectorShield(map, end))
         {
             field = Tile{.column = end.x, .row = end.y};
         }
