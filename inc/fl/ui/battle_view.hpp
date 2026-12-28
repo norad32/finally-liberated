@@ -64,8 +64,8 @@ struct BattleView
     bool picked{};
     int pick_x{};
     int pick_y{};
-    int pick_col{};
-    int pick_row{};
+    int pickedColumn{};
+    int pickedRow{};
     int target_x{};
     int target_y{};
     int backing_left{};

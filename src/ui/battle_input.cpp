@@ -453,7 +453,8 @@ bool battleTile(const Session * session, int x, int y, int * column, int * row)
 
     if (!view.picked || (view.pick_x != x) || (view.pick_y != y))
     {
-        view.picked = pickTile(&session->map, session->left, session->top, session->zoom, x, y, &view.pick_col, &view.pick_row);
+        view.picked =
+            pickTile(&session->map, session->left, session->top, session->zoom, x, y, &view.pickedColumn, &view.pickedRow);
 
         if (!view.picked)
         {
@@ -464,8 +465,8 @@ bool battleTile(const Session * session, int x, int y, int * column, int * row)
         view.pick_y = y;
     }
 
-    *column = view.pick_col;
-    *row = view.pick_row;
+    *column = view.pickedColumn;
+    *row = view.pickedRow;
     return true;
 }
 
