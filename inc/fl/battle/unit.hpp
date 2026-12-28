@@ -137,8 +137,8 @@ struct Unit
     const struct UnitTiming * timing{};
     const Weapon * replacement{};
     std::array<const Weapon *, record_size::weaponSlots> weaponSlots{};
-    unsigned disabledSlots{};
-    unsigned markedSlots{};
+    unsigned disabledWeaponSlotsAndDrive{};
+    unsigned markedWeaponSlotsAndDrive{};
     unsigned damagedSystems{};
     int shields{};
     int shieldsDown{};

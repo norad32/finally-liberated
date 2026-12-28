@@ -140,16 +140,16 @@ void repairExtended(BattleGame & game, Unit & unit)
         }
     }
 
-    if (unit.markedSlots != unit.disabledSlots)
+    if (unit.markedWeaponSlotsAndDrive != unit.disabledWeaponSlotsAndDrive)
     {
-        if (((unit.disabledSlots & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
+        if (((unit.disabledWeaponSlotsAndDrive & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
         {
-            unit.disabledSlots &= ~drive_flag::destroyed;
+            unit.disabledWeaponSlotsAndDrive &= ~drive_flag::destroyed;
         }
 
-        if (((unit.disabledSlots & drive_flag::damaged) != 0U) && ((dice.roll("repair_extended:7") % 3) == 0))
+        if (((unit.disabledWeaponSlotsAndDrive & drive_flag::damaged) != 0U) && ((dice.roll("repair_extended:7") % 3) == 0))
         {
-            unit.disabledSlots &= ~drive_flag::damaged;
+            unit.disabledWeaponSlotsAndDrive &= ~drive_flag::damaged;
         }
     }
 }

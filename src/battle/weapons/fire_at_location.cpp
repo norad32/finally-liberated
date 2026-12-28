@@ -33,7 +33,7 @@ bool canFireAtLocation(const Weapon & weapon)
 
 bool canFire(const Unit & unit, int weaponSlotIndex, int distance)
 {
-    return ((unit.disabledSlots & binary::bit(weaponSlotIndex)) == 0U) &&
+    return ((unit.disabledWeaponSlotsAndDrive & binary::bit(weaponSlotIndex)) == 0U) &&
            weaponReaches(*unitWeapon(unit, weaponSlotIndex), distance);
 }
 
@@ -41,7 +41,8 @@ int weaponSlotEnd(const Unit & unit, const WeaponBank & profile)
 {
     int end = profile.first;
 
-    while ((end < profile.end) && (((unit.disabledSlots & binary::bit(end)) != 0U) || (unitWeapon(unit, end) != nullptr)))
+    while ((end < profile.end) &&
+           (((unit.disabledWeaponSlotsAndDrive & binary::bit(end)) != 0U) || (unitWeapon(unit, end) != nullptr)))
     {
         end++;
     }

@@ -26,7 +26,7 @@ TEST_CASE("UnitWeapon_Should_PreferSlotWeapon_If_UnitIsTitan", "[battle][weapons
     CHECK(unitWeapon(unit, 0) == &slotWeapon);
 }
 
-TEST_CASE("UnitWeapon_Should_IgnoreWeaponSlot_If_SlotIsPastWeaponCount", "[battle][weapons]")
+TEST_CASE("UnitWeapon_Should_IgnoreWeaponSlot_If_WeaponSlotIsPastWeaponCount", "[battle][weapons]")
 {
     const Weapon slotWeapon{};
     UnitType type{};

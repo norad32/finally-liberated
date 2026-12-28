@@ -246,14 +246,14 @@ void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool 
         mask |= mask << 1U;
     }
 
-    target.disabledSlots |= mask;
+    target.disabledWeaponSlotsAndDrive |= mask;
 
     if (!permanent)
     {
         return;
     }
 
-    target.markedSlots |= mask;
+    target.markedWeaponSlotsAndDrive |= mask;
 
     if (systemIndex >= systems)
     {
@@ -278,7 +278,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
         case 1:
             if (permanent)
             {
-                target.markedSlots |= drive_flag::destroyed;
+                target.markedWeaponSlotsAndDrive |= drive_flag::destroyed;
 
                 if ((weaponSlot != 0) && (systemIndex < systems))
                 {
@@ -286,7 +286,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
                 }
             }
 
-            target.disabledSlots |= drive_flag::destroyed;
+            target.disabledWeaponSlotsAndDrive |= drive_flag::destroyed;
             break;
 
         case 2:
@@ -300,7 +300,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
                 return false;
             }
 
-            target.disabledSlots |= drive_flag::damaged;
+            target.disabledWeaponSlotsAndDrive |= drive_flag::damaged;
             break;
 
         case 4:

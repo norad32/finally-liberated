@@ -38,7 +38,7 @@ TEST_CASE_METHOD(OptionalWeapons, "SetSlotWeapon_Should_RejectWeapon_If_ChassisC
     CHECK(unitWeapon(titan, 0) == nullptr);
 }
 
-TEST_CASE_METHOD(OptionalWeapons, "SetSlotWeapon_Should_RejectWeapon_If_SlotIsFixed", "[battle][weapons]")
+TEST_CASE_METHOD(OptionalWeapons, "SetSlotWeapon_Should_RejectWeapon_If_WeaponSlotIsFixed", "[battle][weapons]")
 {
     type.weapons.front() = 1067;
     CHECK_FALSE(setSlotWeapon(&catalogue, titan, 0, 1045));

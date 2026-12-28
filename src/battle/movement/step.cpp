@@ -456,7 +456,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
         return StepStart::Stopped;
     }
 
-    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledWeaponSlotsAndDrive & drive_flag::destroyed) != 0U)
     {
         routes::stop(game, unit);
         return StepStart::Stopped;

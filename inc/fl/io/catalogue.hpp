@@ -261,7 +261,7 @@ struct UnitType
     }
 
     // The first weapon slot of a bank, or zero if there is no such bank.
-    [[nodiscard]] constexpr int firstSlot(int bank) const
+    [[nodiscard]] constexpr int firstWeaponSlot(int bank) const
     {
         const std::array<int, 4> weaponSlotIndices{0, split, lastBankStarts.front(), lastBankStarts.at(1)};
         return weaponSlotIndices.at(bank);

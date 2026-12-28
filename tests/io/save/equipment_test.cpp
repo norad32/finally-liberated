@@ -121,8 +121,8 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte",
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedWeaponSlotsSeparate", "[io][save][equipment]")
 {
-    unit.disabledSlots = 0x4001;
-    unit.markedSlots = 0x8002;
+    unit.disabledWeaponSlotsAndDrive = 0x4001;
+    unit.markedWeaponSlotsAndDrive = 0x8002;
     CHECK(savedEquipment().substr(4, 4) == "\x01\x40\x02\x80"sv);
 }
 

@@ -67,7 +67,7 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_MovementIsSpent", "[bat
 
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_DriveIsDestroyed", "[battle][orders]")
 {
-    shooter->disabledSlots = drive_flag::destroyed;
+    shooter->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
     CHECK_FALSE(advance());
     CHECK(shooter->movementPoints == 8);
     CHECK_FALSE(shooter->route.active);
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay",
 {
     REQUIRE(advance());
     routes::midpoint(*session, *shooter);
-    shooter->disabledSlots = drive_flag::destroyed;
+    shooter->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
     CHECK_FALSE(routes::beginStep(*game, *shooter));
     CHECK(shooter->route.count == 0);
     CHECK(shooter->movementPoints == 6);

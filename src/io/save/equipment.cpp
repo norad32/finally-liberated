@@ -78,7 +78,7 @@ void restoreDamagedSystems(Unit & unit)
 
     for (int i = 0; std::cmp_less(i, type.count); i++)
     {
-        if ((unit.markedSlots & binary::bit(i)) == 0U)
+        if ((unit.markedWeaponSlotsAndDrive & binary::bit(i)) == 0U)
         {
             continue;
         }
@@ -144,8 +144,8 @@ battle_file::EquipmentRecord captureEquipment(const Unit & unit)
     record.shieldsDown = unit.shieldsDown;
     record.hitsTaken = unit.hitsTaken;
     record.reserved = unit.equipmentReserved;
-    record.disabledSlots = unit.disabledSlots;
-    record.markedSlots = unit.markedSlots;
+    record.disabledWeaponSlotsAndDrive = unit.disabledWeaponSlotsAndDrive;
+    record.markedWeaponSlotsAndDrive = unit.markedWeaponSlotsAndDrive;
     return record;
 }
 
@@ -178,10 +178,10 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
     unit.shieldsDown = record->shieldsDown;
     unit.hitsTaken = record->hitsTaken;
     unit.equipmentReserved = record->reserved;
-    unit.disabledSlots = record->disabledSlots;
-    unit.markedSlots = record->markedSlots;
+    unit.disabledWeaponSlotsAndDrive = record->disabledWeaponSlotsAndDrive;
+    unit.markedWeaponSlotsAndDrive = record->markedWeaponSlotsAndDrive;
 
-    const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
+    const unsigned allowedDamageFlags = driveMask | (binary::bit(type.count) - 1);
 
     if (!validShields(unit.shields, type))
     {
@@ -198,9 +198,12 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
                           type.hits);
     }
 
-    if (((unit.markedSlots | unit.disabledSlots) & ~allowedSlots) != 0U)
+    if (((unit.markedWeaponSlotsAndDrive | unit.disabledWeaponSlotsAndDrive) & ~allowedDamageFlags) != 0U)
     {
-        return log.reject(LoadFailure::Damaged, "damaged weapons {:#x}, {:#x}", unit.markedSlots, unit.disabledSlots);
+        return log.reject(LoadFailure::Damaged,
+                          "damaged weapons {:#x}, {:#x}",
+                          unit.markedWeaponSlotsAndDrive,
+                          unit.disabledWeaponSlotsAndDrive);
     }
 
     if ((unit.flags & unit_flag::titan) == 0U)

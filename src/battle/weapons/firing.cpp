@@ -133,7 +133,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         const Weapon * weapon = unitWeapon(attacker, i);
         range = inBubble ? 0 : range;
 
-        if ((weapon == nullptr) || ((attacker.disabledSlots & binary::bit(i)) != 0U) ||
+        if ((weapon == nullptr) || ((attacker.disabledWeaponSlotsAndDrive & binary::bit(i)) != 0U) ||
             !gunnery::weaponSlotReaches(*weapon, target, &range))
         {
             continue;

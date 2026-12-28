@@ -89,19 +89,19 @@ constexpr unsigned driveDisabled = 0x8000U;
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_StopTheDrive", "[battle][damage]")
 {
     roll(1U);
-    CHECK((target->disabledSlots & driveDisabled) != 0U);
+    CHECK((target->disabledWeaponSlotsAndDrive & driveDisabled) != 0U);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_PreventRepair_If_DriveDamageIsPermanent", "[battle][damage]")
 {
     roll(1U | permanent);
-    CHECK((target->markedSlots & driveDisabled) != 0U);
+    CHECK((target->markedWeaponSlotsAndDrive & driveDisabled) != 0U);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DisableListedWeapon", "[battle][damage]")
 {
     roll(2U | (3U << 16U));
-    CHECK(target->disabledSlots == (1U << 3U));
+    CHECK(target->disabledWeaponSlotsAndDrive == (1U << 3U));
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DestroyTitan_If_ReactorFails", "[battle][damage]")
@@ -125,7 +125,7 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DamageHull_If_TableListsNoPart", 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DoNothingElse_If_TableListsLuckyEscape", "[battle][damage]")
 {
     roll(4U);
-    CHECK(((target->hitsTaken == 1) && (target->disabledSlots == 0U)));
+    CHECK(((target->hitsTaken == 1) && (target->disabledWeaponSlotsAndDrive == 0U)));
 }
 
 // The original reads the tile's column and row as pixels.

@@ -595,7 +595,7 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
 
     for (int weaponSlotIndex = profile.first; weaponSlotIndex < profile.end; weaponSlotIndex++)
     {
-        if ((unit->disabledSlots & (1U << static_cast<unsigned>(weaponSlotIndex))) == 0)
+        if ((unit->disabledWeaponSlotsAndDrive & (1U << static_cast<unsigned>(weaponSlotIndex))) == 0)
         {
             weaponSound(game, unitWeapon(*unit, weaponSlotIndex), true);
             break;

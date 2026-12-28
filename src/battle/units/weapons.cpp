@@ -33,7 +33,8 @@ const Weapon * unitWeapon(const Unit & unit, int weaponSlotIndex)
 
 bool weaponDisabled(const Unit & unit, int weaponSlotIndex)
 {
-    return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(weaponSlotIndex)) != 0U);
+    return ((unit.flags & unit_flag::shielded) != 0U) &&
+           ((unit.disabledWeaponSlotsAndDrive & binary::bit(weaponSlotIndex)) != 0U);
 }
 
 void weaponBounds(const Unit & unit, int * maximum, int * minimum)
@@ -71,7 +72,7 @@ namespace
 bool findBank(const Unit & unit, int bank, WeaponBank * profile)
 {
     const UnitType * unitType = unit.unitType;
-    int start = unitType->firstSlot(bank);
+    int start = unitType->firstWeaponSlot(bank);
     int end = unitType->count;
 
     if ((bank != weapon_bank::primary) && (start <= 0))

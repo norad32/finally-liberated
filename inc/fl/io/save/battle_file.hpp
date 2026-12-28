@@ -261,8 +261,8 @@ struct EquipmentRecord
     uint8_t shieldsDown{};
     uint8_t hitsTaken{};
     uint8_t reserved{};
-    uint16_t disabledSlots{};
-    uint16_t markedSlots{};
+    uint16_t disabledWeaponSlotsAndDrive{};
+    uint16_t markedWeaponSlotsAndDrive{};
 
     static void fields(auto & file, auto & equipment)
     {
@@ -270,8 +270,8 @@ struct EquipmentRecord
              equipment.shieldsDown,
              equipment.hitsTaken,
              equipment.reserved,
-             equipment.disabledSlots,
-             equipment.markedSlots);
+             equipment.disabledWeaponSlotsAndDrive,
+             equipment.markedWeaponSlotsAndDrive);
     }
 };
 

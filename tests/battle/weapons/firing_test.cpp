@@ -248,7 +248,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][fir
     type.count = 2;
     type.weapon.at(1) = &gun;
     type.weaponsInSlot.at(1) = 1;
-    shooter->disabledSlots = 1;
+    shooter->disabledWeaponSlotsAndDrive = 1;
     fire();
     CHECK(battle->shotCount == 1);
 }
@@ -272,14 +272,14 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
     game->screen = Screen::Battle;
     battle->speed = 1;
     game->timers.schedule(battle->animation, battle, 10, 0);
-    REQUIRE((shooter->disabledSlots & binary::bit(3)) == 0U);
+    REQUIRE((shooter->disabledWeaponSlotsAndDrive & binary::bit(3)) == 0U);
 
     for (uint32_t now = 10; now <= 40; now += 10)
     {
         pollGame(game.get(), now);
     }
 
-    CHECK((shooter->disabledSlots & binary::bit(3)) != 0U);
+    CHECK((shooter->disabledWeaponSlotsAndDrive & binary::bit(3)) != 0U);
 }
 
 TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomKannonDestroysItself", "[battle][firing]")

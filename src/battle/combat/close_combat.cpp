@@ -35,7 +35,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
     const int direction = tileDirection(
         unit.position.x, unit.position.y, opponent.position.x, opponent.position.y, board::facing(unitFrame(unit)));
 
-    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledWeaponSlotsAndDrive & drive_flag::destroyed) != 0U)
     {
         return false;
     }

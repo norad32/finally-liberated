@@ -6,7 +6,7 @@
 #include <utility>
 
 /* The weapon slot index in a set of optional weapons and the layer in its SET are independent. Keep the
-   choices shared by the editor and slot reader. */
+   choices shared by the editor and save reader. */
 const WeaponSlot * weaponSlotOptions(int key, int weaponSlotIndex)
 {
     static const std::array<OptionalWeapon, 4> missiles = {
@@ -171,7 +171,7 @@ const OptionalWeapon * choice(const UnitType & unitType, int weaponSlotIndex, co
         return nullptr;
     }
 
-    /* Deathstrike has no first weapon. Compact selectable slots so its Secondary bank uses editor
+    /* Deathstrike has no first weapon. Compact selectable weapon slots so its Secondary bank uses editor
        button zero. */
     int button = 0;
 

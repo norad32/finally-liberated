@@ -1412,7 +1412,7 @@ void formatAllowance(std::span<char> text, const UnitType & type, int movementPo
     }
     else if (type.lastBankStarts.front() != 0)
     {
-        // A launcher with an empty primary slot displays only the One Shot bank.
+        // A launcher with an empty primary weapon slot displays only the One Shot bank.
         if (type.weapons.front() == -2)
         {
             text::write(text, "%d move, %d fire", movementPoints, oneShot);
@@ -1535,7 +1535,7 @@ void drawDefenceStatus(bool dismissed,
 
         for (int i = 0; i < 2; i++)
         {
-            const bool disabled = (unit->disabledSlots & (0x8000U >> static_cast<unsigned>(i))) != 0U;
+            const bool disabled = (unit->disabledWeaponSlotsAndDrive & (0x8000U >> static_cast<unsigned>(i))) != 0U;
             const char * status = disabled ? "XX" : "OK";
             paintText(out,
                       session->view.small_font.asFile(),

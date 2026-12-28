@@ -459,7 +459,7 @@ void list(Game * game, const OptionControl * c)
 }
 
 /* The two fixed wells have a medium shadow and dark corner joints.
-   Interactive slots instead use the normal raised control bevel. */
+   Interactive weapon slots instead use the normal raised control bevel. */
 void well(Surface * surface, Rect rect)
 {
     bevel(surface, rect, 1, true);

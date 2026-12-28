@@ -35,8 +35,8 @@ void combat::finishLaunch(Unit & unit)
     }
     else if (unit.unitType->key == unit_key::warlord)
     {
-        unit.disabledSlots |= missileSlot;
-        unit.markedSlots |= missileSlot;
+        unit.disabledWeaponSlotsAndDrive |= missileSlot;
+        unit.markedWeaponSlotsAndDrive |= missileSlot;
         unit.damagedSystems |= missileSystem;
     }
 }

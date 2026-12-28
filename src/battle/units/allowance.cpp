@@ -30,10 +30,11 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 
     for (int i = 0; i < 4; i++)
     {
-        const int index = unitType->firstSlot(i);
+        const int index = unitType->firstWeaponSlot(i);
         const Weapon * weapon = unitWeapon(unit, index);
 
-        if (((i != 0) && (index == 0)) || (weapon == nullptr) || ((unit.disabledSlots & binary::bit(index)) != 0U))
+        if (((i != 0) && (index == 0)) || (weapon == nullptr) ||
+            ((unit.disabledWeaponSlotsAndDrive & binary::bit(index)) != 0U))
         {
             continue;
         }
@@ -48,7 +49,8 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 
         constexpr uint32_t otherClasses = weapon_flag::effectClass | weapon_flag::specialClass;
         const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
-        const bool singleShot = (i == weapon_bank::oneShot) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
+        const bool singleShot = (i == weapon_bank::oneShot) ||
+                                ((unit.disabledWeaponSlotsAndDrive & drive_flag::damaged) != 0U) ||
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
         unit.shotsRemaining =
             static_cast<int>(static_cast<unsigned>(unit.shotsRemaining) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
@@ -66,11 +68,11 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
         unit.movementPoints += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }
 
-    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledWeaponSlotsAndDrive & drive_flag::destroyed) != 0U)
     {
         unit.movementPoints = 0;
     }
-    else if ((unit.disabledSlots & drive_flag::damaged) != 0U)
+    else if ((unit.disabledWeaponSlotsAndDrive & drive_flag::damaged) != 0U)
     {
         unit.movementPoints /= 2;
     }
