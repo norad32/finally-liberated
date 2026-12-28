@@ -339,7 +339,7 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnToStart_If_EnemyWasInSightBefor
     CHECK(shooter->position.y == 10);
 }
 
-TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnSquadToCover_If_ItMovedInFormation", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestoreEntrenchment_If_ItMovedInFormation", "[battle][orders]")
 {
     Unit & mate = add(type, 0, {.x = 12, .y = 10});
     mate.flags |= unit_flag::squad;

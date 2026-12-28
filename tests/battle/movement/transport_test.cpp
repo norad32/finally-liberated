@@ -84,7 +84,7 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_PlaceSquadBehindTransport", "[batt
     CHECK(squad->position.y == 6);
 }
 
-TEST_CASE_METHOD(Embarking, "Disembark_Should_LeaveSquadInTheOpen_If_ItEmbarkedFromCover", "[battle][transport]")
+TEST_CASE_METHOD(Embarking, "Disembark_Should_LeaveSquadUnentrenched_If_ItEmbarkedWhileEntrenched", "[battle][transport]")
 {
     squad->entrenched = true;
     REQUIRE(embarkSquad(*squad));
