@@ -21,6 +21,6 @@ struct WeaponSlot
     std::span<const OptionalWeapon> options;
 };
 
-const WeaponSlot * weaponSlotOptions(int key, int slot);
-bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key);
+const WeaponSlot * weaponSlotOptions(int key, int weaponSlotIndex);
+bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int weaponSlotIndex, int key);
 bool validWeaponSlots(const Unit & unit);

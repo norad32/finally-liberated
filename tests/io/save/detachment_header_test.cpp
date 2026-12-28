@@ -21,7 +21,7 @@ struct DetachmentSave : test_support::BattleSave
         auto & session = game->session;
         session.armies.at(1).companies = 1;
         session.armies.at(1).cards.front() = &card;
-        session.armies.at(1).slots.front() = 3;
+        session.armies.at(1).detachmentSlots.front() = 3;
         session.count = 3;
         session.units.front() = {.unitType = &first, .armyIndex = 1, .id = UnitId{0}};
         session.units.at(1) = {.unitType = &first, .armyIndex = 1, .id = UnitId{1}};

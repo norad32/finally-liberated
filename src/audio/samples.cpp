@@ -133,7 +133,7 @@ namespace
     return (sample.low >= 1) && (sample.low <= maximumRate_Hz) && (sample.high >= 0) && (sample.high <= maximumRate_Hz);
 }
 
-[[nodiscard]] bool loadSample(const char * root, int key, Sample & slot)
+[[nodiscard]] bool loadSample(const char * root, int key, Sample & sampleSlot)
 {
     constexpr size_t maxSampleBytes = 1'500'000;
     std::array<char, sizeof("bnk/99999999.mel")> path{};
@@ -160,7 +160,7 @@ namespace
         return false;
     }
 
-    slot = std::move(sample);
+    sampleSlot = std::move(sample);
     return true;
 }
 
@@ -593,11 +593,11 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
 
     const WeaponBank profile = weaponBank(*unit, game->session.battle->bank);
 
-    for (int slot = profile.first; slot < profile.end; slot++)
+    for (int weaponSlotIndex = profile.first; weaponSlotIndex < profile.end; weaponSlotIndex++)
     {
-        if ((unit->disabledSlots & (1U << static_cast<unsigned>(slot))) == 0)
+        if ((unit->disabledSlots & (1U << static_cast<unsigned>(weaponSlotIndex))) == 0)
         {
-            weaponSound(game, unitWeapon(*unit, slot), true);
+            weaponSound(game, unitWeapon(*unit, weaponSlotIndex), true);
             break;
         }
     }

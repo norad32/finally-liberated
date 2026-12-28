@@ -123,7 +123,7 @@ bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int resour
 
         Army & army = session->armies.at(armyIndex);
         army.company.at(i) = enemy->company.at(i);
-        army.slots.at(i) = enemy->slots.at(i);
+        army.detachmentSlots.at(i) = enemy->detachmentSlots.at(i);
         addDetachment(*game, armyIndex, *card, i, &tiles);
         spent += card->cost;
     }
@@ -169,7 +169,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
         {
             Army & army = session->armies.at(1);
             army.company.at(i) = campaignRegiment->company.at(i);
-            army.slots.at(i) = campaignRegiment->slots.at(i);
+            army.detachmentSlots.at(i) = campaignRegiment->detachmentSlots.at(i);
             addDetachment(*game, 1, *campaignRegiment->cards.at(i), i, nullptr);
         }
 

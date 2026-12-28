@@ -49,11 +49,11 @@ void initialiseStage(Game & next, const Game & game, const SaveGame & saved, boo
 
     Session & session = next.session;
     session.savedProgress = encode(saved.progress);
-    session.resourcePoints = saved.slot.resourcePoints;
-    session.armyType = saved.slot.armyType;
-    session.flags = std::bit_cast<int>(saved.slot.flags);
+    session.resourcePoints = saved.saveSlotRecord.resourcePoints;
+    session.armyType = saved.saveSlotRecord.armyType;
+    session.flags = std::bit_cast<int>(saved.saveSlotRecord.flags);
     session.resumed_loop = game.session.battle && game.session.restored;
-    session.show_hint = !game.session.battle && ((saved.slot.flags & session_flag::quickBattle) != 0U) &&
+    session.show_hint = !game.session.battle && ((saved.saveSlotRecord.flags & session_flag::quickBattle) != 0U) &&
                         ((game.session.regionCount != 0) || (game.nextUnitId != 0U));
     // Quick Battle inherits the current difficulty.
     session.difficulty = game.session.difficulty;
@@ -68,14 +68,14 @@ void discardStage(Game & staged)
 void exposeSlot(Game & game, std::span<const uint8_t> bytes)
 {
     Reader reader = readerOf(bytes);
-    const auto slot = decode<header_file::SlotRecord>(reader);
+    const auto saveSlotRecord = decode<header_file::SlotRecord>(reader);
 
-    if (slot && (slot->version == saveVersion) && (reader.left < encode(header_file::CampaignRecord{}).size()) &&
-        !game.session.battle && !game.session.strategicMap)
+    if (saveSlotRecord && (saveSlotRecord->version == saveVersion) &&
+        (reader.left < encode(header_file::CampaignRecord{}).size()) && !game.session.battle && !game.session.strategicMap)
     {
-        game.session.resourcePoints = slot->resourcePoints;
-        game.session.armyType = slot->armyType;
-        game.session.flags = std::bit_cast<int>(slot->flags);
+        game.session.resourcePoints = saveSlotRecord->resourcePoints;
+        game.session.armyType = saveSlotRecord->armyType;
+        game.session.flags = std::bit_cast<int>(saveSlotRecord->flags);
     }
 }
 

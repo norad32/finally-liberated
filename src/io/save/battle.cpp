@@ -34,26 +34,27 @@ namespace save_io
 namespace
 {
 
-bool canSavePhase(const Session & session, int slot)
+bool canSavePhase(const Session & session, int saveSlotNumber)
 {
     const Battle & battle = *session.battle;
     const bool review = session.review != 0;
 
     if ((battle.recordedCount != battle.lossCount) || (session.turn < 1) ||
         (session.turn > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
-        ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isMovingBarrageSpreading(battle))
+        ((battle.blastCount != 0) && (!review || (saveSlotNumber != 0))) || (battle.pushCount != 0) ||
+        isMovingBarrageSpreading(battle))
     {
         return false;
     }
 
-    return battle.activity.idle() || ((slot == 0) && (battle.activity.is(BattleActivity::Handover) ||
-                                                      battle.activity.is(BattleActivity::MovingRoutedUnits) ||
-                                                      battle.activity.is(BattleActivity::MovingBarrages)));
+    return battle.activity.idle() || ((saveSlotNumber == 0) && (battle.activity.is(BattleActivity::Handover) ||
+                                                                battle.activity.is(BattleActivity::MovingRoutedUnits) ||
+                                                                battle.activity.is(BattleActivity::MovingBarrages)));
 }
 
-bool canSaveBattleState(const Session & session, int slot)
+bool canSaveBattleState(const Session & session, int saveSlotNumber)
 {
-    if (((session.flags & session_flag::quickBattle) == 0) || (slot == 0))
+    if (((session.flags & session_flag::quickBattle) == 0) || (saveSlotNumber == 0))
     {
         return true;
     }
@@ -134,19 +135,19 @@ void restoreHandover(Session & session, BattleActivity activity)
 
 } // namespace
 
-std::expected<void, SaveError> canSaveBattle(const Session & session, int slot)
+std::expected<void, SaveError> canSaveBattle(const Session & session, int saveSlotNumber)
 {
-    if (!session.battle || !canSaveBattleState(session, slot))
+    if (!session.battle || !canSaveBattleState(session, saveSlotNumber))
     {
         return std::unexpected(SaveError{.kind = SaveFailure::Unsupported, .detail = "this battle can't be saved"});
     }
 
-    if (!canSavePhase(session, slot))
+    if (!canSavePhase(session, saveSlotNumber))
     {
         return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "an action is still running"});
     }
 
-    if (!canSaveUnits(session, slot))
+    if (!canSaveUnits(session, saveSlotNumber))
     {
         return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "a unit is boarding or in the air"});
     }

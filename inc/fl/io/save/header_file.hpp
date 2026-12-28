@@ -18,9 +18,15 @@ struct SlotRecord
     int32_t armyType{};
     uint32_t flags{};
 
-    static void fields(auto & file, auto & slot)
+    static void fields(auto & file, auto & saveSlotRecord)
     {
-        file(slot.title, slot.version, slot.battle, slot.scenario, slot.resourcePoints, slot.armyType, slot.flags);
+        file(saveSlotRecord.title,
+             saveSlotRecord.version,
+             saveSlotRecord.battle,
+             saveSlotRecord.scenario,
+             saveSlotRecord.resourcePoints,
+             saveSlotRecord.armyType,
+             saveSlotRecord.flags);
     }
 };
 

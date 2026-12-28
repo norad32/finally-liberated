@@ -148,12 +148,13 @@ bool restoreCompany(LoadLog & log,
             return log.reject(LoadFailure::Damaged, "only {} detachments can be deployed", totals.deployed);
         }
 
-        const DetachmentSlot slot{
+        const DetachmentSlot detachmentSlot{
             .armyIndex = armyIndex,
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const bool complete = restoreDetachment(log, saved.detachments.at(j), session, game.catalogue, game.random, slot);
+        const bool complete =
+            restoreDetachment(log, saved.detachments.at(j), session, game.catalogue, game.random, detachmentSlot);
 
         if (!complete)
         {

@@ -263,8 +263,8 @@ struct UnitType
     // The first weapon slot of a bank, or zero if there is no such bank.
     [[nodiscard]] constexpr int firstSlot(int bank) const
     {
-        const std::array<int, 4> slots{0, split, lastBankStarts.front(), lastBankStarts.at(1)};
-        return slots.at(bank);
+        const std::array<int, 4> weaponSlotIndices{0, split, lastBankStarts.front(), lastBankStarts.at(1)};
+        return weaponSlotIndices.at(bank);
     }
 
     [[nodiscard]] constexpr bool isInfantry() const { return unitClass() == UnitClass::Infantry; }

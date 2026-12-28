@@ -97,15 +97,15 @@ bool pushRoute(RouteHeap * heap, RouteNode node)
     }
 
     heap->count++;
-    auto slot = static_cast<size_t>(heap->count);
+    auto heapIndex = static_cast<size_t>(heap->count);
 
-    while ((slot > 1) && isEarlier(node, heap->nodes.at(slot / 2)))
+    while ((heapIndex > 1) && isEarlier(node, heap->nodes.at(heapIndex / 2)))
     {
-        heap->nodes.at(slot) = heap->nodes.at(slot / 2);
-        slot /= 2;
+        heap->nodes.at(heapIndex) = heap->nodes.at(heapIndex / 2);
+        heapIndex /= 2;
     }
 
-    heap->nodes.at(slot) = node;
+    heap->nodes.at(heapIndex) = node;
     return true;
 }
 
@@ -120,11 +120,11 @@ bool popRoute(RouteHeap * heap, RouteNode * out)
     const RouteNode last = heap->nodes.at(static_cast<size_t>(heap->count));
     heap->count--;
     const auto count = static_cast<size_t>(heap->count);
-    size_t slot = 1;
+    size_t heapIndex = 1;
 
-    while ((slot * 2) <= count)
+    while ((heapIndex * 2) <= count)
     {
-        size_t child = slot * 2;
+        size_t child = heapIndex * 2;
 
         if ((child < count) && isEarlier(heap->nodes.at(child + 1), heap->nodes.at(child)))
         {
@@ -136,10 +136,10 @@ bool popRoute(RouteHeap * heap, RouteNode * out)
             break;
         }
 
-        heap->nodes.at(slot) = heap->nodes.at(child);
-        slot = child;
+        heap->nodes.at(heapIndex) = heap->nodes.at(child);
+        heapIndex = child;
     }
 
-    heap->nodes.at(slot) = last;
+    heap->nodes.at(heapIndex) = last;
     return true;
 }

@@ -135,11 +135,11 @@ bool restorePose(LoadLog & log,
     return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
 }
 
-bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitClass unitClass)
+bool checkSaveUnit(int saveSlotNumber, const Session * session, const Unit * unit, UnitClass unitClass)
 {
     if (unitClass == UnitClass::Flyer)
     {
-        const bool eligible = canSaveFlyer(*session, *unit, slot);
+        const bool eligible = canSaveFlyer(*session, *unit, saveSlotNumber);
 
         if (!eligible || ((session->flags & session_flag::quickBattle) != 0))
         {
@@ -237,7 +237,7 @@ bool restoreUnit(LoadLog & log,
     return true;
 }
 
-bool canSaveUnits(const Session & session, int slot)
+bool canSaveUnits(const Session & session, int saveSlotNumber)
 {
     for (int i = 0; i < session.count; i++)
     {
@@ -249,7 +249,7 @@ bool canSaveUnits(const Session & session, int slot)
             continue;
         }
 
-        if (!checkSaveUnit(slot, &session, unit, unitClass))
+        if (!checkSaveUnit(saveSlotNumber, &session, unit, unitClass))
         {
             return false;
         }

@@ -12,7 +12,7 @@ namespace save_io
 
 class LoadLog;
 
-[[nodiscard]] std::expected<void, SaveError> canSaveBattle(const Session & session, int slot);
+[[nodiscard]] std::expected<void, SaveError> canSaveBattle(const Session & session, int saveSlotNumber);
 [[nodiscard]] std::optional<SavedBattle> captureBattle(const Session & session);
 [[nodiscard]] bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game);
 

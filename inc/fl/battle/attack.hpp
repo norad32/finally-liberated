@@ -10,7 +10,7 @@ struct CloseCombatScore
     unsigned traits;
 };
 
-int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot);
+int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int weaponSlotIndex);
 
 namespace combat
 {

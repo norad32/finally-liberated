@@ -57,8 +57,8 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.at(1).companies = 1;
         session.armies.front().cards.front() = &cards.front();
         session.armies.at(1).cards.front() = &cards.front();
-        session.armies.front().slots.front() = 1;
-        session.armies.at(1).slots.front() = 1;
+        session.armies.front().detachmentSlots.front() = 1;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.armies.front().moraleScore = session.armies.at(1).moraleScore = 100;
         session.count = 2;
 
@@ -82,7 +82,7 @@ struct QuickBattle : test_support::BattleFiles
     {
         auto & session = game->session;
         session.armies.front().cards.at(1) = &cards.back();
-        session.armies.front().slots.at(1) = 2;
+        session.armies.front().detachmentSlots.at(1) = 2;
         session.armies.front().roster.serial.at(1) = 2;
         session.armies.front().baseline.at(1) = 100;
         session.armies.front().detachmentFlags.at(1) = 0x200000U;

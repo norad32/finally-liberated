@@ -99,9 +99,9 @@ bool connectWeapons(UnitType & unitType, const Catalogue & catalogue)
     // A negative key designates an unassigned weapon slot with a placeholder range.
     constexpr uint8_t unassignedRange = 200;
 
-    for (size_t slot = 0; slot < unitType.count; slot++)
+    for (size_t weaponSlotIndex = 0; weaponSlotIndex < unitType.count; weaponSlotIndex++)
     {
-        const auto key = unitType.weapons.at(slot);
+        const auto key = unitType.weapons.at(weaponSlotIndex);
         uint8_t range = unassignedRange;
 
         if (key >= 0)
@@ -113,11 +113,11 @@ bool connectWeapons(UnitType & unitType, const Catalogue & catalogue)
                 return false;
             }
 
-            unitType.weapon.at(slot) = weapon;
+            unitType.weapon.at(weaponSlotIndex) = weapon;
             range = weapon->range;
         }
 
-        const auto bank = ((unitType.split != 0) && std::cmp_greater_equal(slot, unitType.split)) ? 1U : 0U;
+        const auto bank = ((unitType.split != 0) && std::cmp_greater_equal(weaponSlotIndex, unitType.split)) ? 1U : 0U;
         auto & maximum = unitType.range.at(bank);
         maximum = std::max(maximum, range);
     }

@@ -61,7 +61,7 @@ bool restoreQuickBattleDetachments(LoadLog & log,
         }
 
         target.cards.at(i) = card;
-        target.slots.at(i) = army.slots.at(i);
+        target.detachmentSlots.at(i) = army.detachmentSlots.at(i);
         target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
         roster.detachmentCommanders.at(i) = army.detachmentCommanders.at(i);

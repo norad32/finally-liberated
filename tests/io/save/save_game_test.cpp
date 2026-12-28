@@ -64,8 +64,8 @@ save_io::SavedBattle battle()
 SaveGame quickBattle()
 {
     SaveGame saved;
-    saved.slot.version = 1090;
-    saved.slot.flags = session_flag::quickBattle;
+    saved.saveSlotRecord.version = 1090;
+    saved.saveSlotRecord.flags = session_flag::quickBattle;
     saved.players.front().emplace().regiment.name.front() = 'A';
     saved.battle = battle();
     return saved;
@@ -74,7 +74,7 @@ SaveGame quickBattle()
 SaveGame campaign()
 {
     SaveGame saved;
-    saved.slot.version = 1090;
+    saved.saveSlotRecord.version = 1090;
     auto & content = saved.campaign.emplace();
     content.regions.resize(map_limits::regionCount);
     content.regions.front().rewardRegiment.emplace();
@@ -110,8 +110,8 @@ TEST_CASE("DecodeSave_Should_KeepCampaign", "[io][save][snapshot]")
 TEST_CASE("DecodeSave_Should_KeepCampaignBattle", "[io][save][snapshot]")
 {
     auto saved = campaign();
-    saved.slot.flags = session_flag::tacticalSave;
-    saved.slot.battle = 1;
+    saved.saveSlotRecord.flags = session_flag::tacticalSave;
+    saved.saveSlotRecord.battle = 1;
     saved.battle = battle();
     CHECK(survivesRoundTrip(saved));
 }

@@ -76,7 +76,7 @@ void useList(const Catalogue & catalogue, Regiment & army, const ArmyList & list
     for (int i = 0; i < army.detachmentCount; i++)
     {
         army.company.at(i) = static_cast<uint8_t>(i / 4);
-        army.slots.at(i) = static_cast<uint8_t>((i % 4) + 1);
+        army.detachmentSlots.at(i) = static_cast<uint8_t>((i % 4) + 1);
         assignCard(catalogue, army, i, list.at(i));
     }
 }
@@ -132,14 +132,14 @@ void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & random)
         return;
     }
 
-    std::array<int, 4> slots{};
+    std::array<int, 4> weaponSlotIndices{};
     int count = 0;
 
-    for (int i = 0; std::cmp_less(i, type.count) && std::cmp_less(count, slots.size()); i++)
+    for (int i = 0; std::cmp_less(i, type.count) && std::cmp_less(count, weaponSlotIndices.size()); i++)
     {
         if (type.weapons.at(i) == -1)
         {
-            slots.at(count++) = i;
+            weaponSlotIndices.at(count++) = i;
         }
     }
 
@@ -156,6 +156,6 @@ void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & random)
             key = rollWeapon(catalogue, *weaponSlotOptions(type.key, weaponSlot), random, site);
         }
 
-        setSlotWeapon(&catalogue, unit, slots.at(weaponSlot), key);
+        setSlotWeapon(&catalogue, unit, weaponSlotIndices.at(weaponSlot), key);
     }
 }

@@ -25,14 +25,14 @@ namespace
 static_assert(record_size::weaponSlots == slot_rules::weaponSlots);
 static_assert(game_limits::spritePages == slot_rules::pageSlots);
 
-int slotWeaponKey(const Unit & unit, int slot)
+int slotWeaponKey(const Unit & unit, int weaponSlotIndex)
 {
-    if (std::cmp_greater_equal(slot, unit.unitType->count))
+    if (std::cmp_greater_equal(weaponSlotIndex, unit.unitType->count))
     {
         return 0;
     }
 
-    const auto * weapon = unit.weaponSlots.at(slot);
+    const auto * weapon = unit.weaponSlots.at(weaponSlotIndex);
     return weapon != nullptr ? weapon->key : -1;
 }
 

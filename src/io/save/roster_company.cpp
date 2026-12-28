@@ -46,12 +46,12 @@ const auto & rosterCards(const Session & session, RosterSource source)
     return source.campaignRegiment != nullptr ? source.campaignRegiment->cards : armyCards;
 }
 
-CompanySlots collectSlots(const Session & session, RosterSource source, int company)
+CompanySlots collectDetachmentSlots(const Session & session, RosterSource source, int company)
 {
     const auto & cards = rosterCards(session, source);
     const auto & companies =
         source.campaignRegiment != nullptr ? source.campaignRegiment->company : session.armies.at(source.armyIndex).company;
-    CompanySlots slots;
+    CompanySlots detachmentSlots;
 
     // The mask uses one-based roster slots, but records follow the compact card order.
     for (int i = 0; i < board::detachmentSlots; i++)
@@ -61,13 +61,13 @@ CompanySlots collectSlots(const Session & session, RosterSource source, int comp
             continue;
         }
 
-        const int active = session.armies.at(source.armyIndex).slots.at(i);
-        const int slot = source.campaignRegiment != nullptr ? source.campaignRegiment->slots.at(i) : active;
-        slots.mask |= binary::bit(slot - 1);
-        slots.indices.at(slots.count++) = i;
+        const int active = session.armies.at(source.armyIndex).detachmentSlots.at(i);
+        const int detachmentSlot = source.campaignRegiment != nullptr ? source.campaignRegiment->detachmentSlots.at(i) : active;
+        detachmentSlots.mask |= binary::bit(detachmentSlot - 1);
+        detachmentSlots.indices.at(detachmentSlots.count++) = i;
     }
 
-    return slots;
+    return detachmentSlots;
 }
 
 std::array<std::string, 2> captureLabels(const Session & session, RosterSource source, int company)
@@ -82,7 +82,7 @@ std::array<std::string, 2> captureLabels(const Session & session, RosterSource s
 }
 
 std::optional<SavedRosterCompany>
-captureCompany(const Session & session, RosterSource source, int company, const CompanySlots & slots)
+captureCompany(const Session & session, RosterSource source, int company, const CompanySlots & detachmentSlots)
 {
     SavedRosterCompany saved;
     roster_file::CompanyRecord & record = saved.company;
@@ -104,9 +104,9 @@ captureCompany(const Session & session, RosterSource source, int company, const 
             return std::nullopt;
         }
 
-        record.currentSlot = roster.currentSlot.at(company);
-        record.detachments = static_cast<uint8_t>(slots.count);
-        record.slotMask = static_cast<uint8_t>(slots.mask);
+        record.currentDetachmentSlot = roster.currentDetachmentSlot.at(company);
+        record.detachments = static_cast<uint8_t>(detachmentSlots.count);
+        record.detachmentSlotMask = static_cast<uint8_t>(detachmentSlots.mask);
         record.nextSerial = nextSerial;
         return saved;
     }
@@ -117,11 +117,11 @@ captureCompany(const Session & session, RosterSource source, int company, const 
     const auto companyCommander = std::span{preset ? session.companyCommander : roster.companyCommander.at(company)};
     std::ranges::copy(companyCommander.first(record.companyCommander.size()), record.companyCommander.begin());
     std::ranges::copy(companyCommander.subspan(record.companyCommander.size()), record.companyCommanderTail.begin());
-    record.currentSlot = preset ? 3 : roster.currentSlot.at(company);
-    record.detachments = static_cast<uint8_t>(slots.count);
-    record.slotMask = static_cast<uint8_t>(slots.mask);
+    record.currentDetachmentSlot = preset ? 3 : roster.currentDetachmentSlot.at(company);
+    record.detachments = static_cast<uint8_t>(detachmentSlots.count);
+    record.detachmentSlotMask = static_cast<uint8_t>(detachmentSlots.mask);
     record.nextSerial =
-        static_cast<uint8_t>(((kind == RosterKind::Campaign) && (nextSerial != 0U)) ? nextSerial : slots.count + 1);
+        static_cast<uint8_t>(((kind == RosterKind::Campaign) && (nextSerial != 0U)) ? nextSerial : detachmentSlots.count + 1);
     record.home = UINT8_MAX;
     return saved;
 }
@@ -142,15 +142,15 @@ captureRosterCompanies(const Session & session, RosterSource source, unsigned pr
             continue;
         }
 
-        const auto slots = collectSlots(session, source, company);
-        auto saved = captureCompany(session, source, company, slots);
+        const auto detachmentSlots = collectDetachmentSlots(session, source, company);
+        auto saved = captureCompany(session, source, company, detachmentSlots);
 
         if (!saved)
         {
             return std::nullopt;
         }
 
-        for (const int index : std::span{slots.indices}.first(slots.count))
+        for (const int index : std::span{detachmentSlots.indices}.first(detachmentSlots.count))
         {
             saved->detachments.push_back(captureRosterDetachment(source.roster, *cards.at(index), index, kind));
         }

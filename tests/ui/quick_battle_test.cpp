@@ -18,13 +18,13 @@ TEST_CASE_METHOD(Companies, "ChosenCompany_Should_StayOnScreen", "[ui][quick-bat
 {
     quickBattleSetup->companies.front().companyCommander = quickBattleSetup->companies.at(2).companyCommander =
         &companyCommander;
-    quickBattleSetup->slot = 2;
+    quickBattleSetup->companySlot = 2;
     CHECK(chosenCompany(*quickBattleSetup) == 2);
 }
 
 TEST_CASE_METHOD(Companies, "ChosenCompany_Should_BeTheFirst_If_CompanyCommanderListWasCancelled", "[ui][quick-battle]")
 {
     quickBattleSetup->companies.at(1).companyCommander = &companyCommander;
-    quickBattleSetup->slot = 3;
+    quickBattleSetup->companySlot = 3;
     CHECK(chosenCompany(*quickBattleSetup) == 1);
 }

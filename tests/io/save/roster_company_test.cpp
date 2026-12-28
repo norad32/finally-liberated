@@ -32,8 +32,8 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasEm
     const DetachmentCard card{.key = 100, .count = 1};
     campaignRegiment.cards.front() = &card;
     campaignRegiment.cards.at(1) = &card;
-    campaignRegiment.slots.front() = 1;
-    campaignRegiment.slots.at(1) = 4;
+    campaignRegiment.detachmentSlots.front() = 1;
+    campaignRegiment.detachmentSlots.at(1) = 4;
     CHECK(savedRoster().substr(4132 + 29, 1) == "\x09"sv);
 }
 
@@ -68,6 +68,6 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateImportedCursorAfterVariableL
     original.header = 7;
     original.bytes = {2, 'I', 'V', 3, 'R', 'e', 'd'};
     original.bytes.resize(73);
-    campaignRegiment.roster.currentSlot.front() = 3;
+    campaignRegiment.roster.currentDetachmentSlot.front() = 3;
     CHECK(savedRoster().at(4137 + 25) == 3);
 }

@@ -19,7 +19,7 @@ struct RosterDetachmentSave : test_support::RosterSave
     {
         useCampaignRegiment();
         campaignRegiment.cards.front() = &card;
-        campaignRegiment.slots.front() = 2;
+        campaignRegiment.detachmentSlots.front() = 2;
         campaignRegiment.roster.strength.front() = 2;
         campaignRegiment.roster.live.front() = 0xa00000U;
     }
@@ -69,7 +69,7 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_Qui
     session.campaignRegimentCount = 0;
     session.armies.front().roster.mask = 1;
     session.armies.front().cards.front() = &card;
-    session.armies.front().slots.front() = 1;
+    session.armies.front().detachmentSlots.front() = 1;
     session.armies.front().detachmentFlags.front() = 0x40U;
     CHECK(savedCard().front() == 2);
 }
@@ -80,6 +80,6 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseOneBasedRosterPositio
     session.campaignRegimentCount = 0;
     session.armies.front().companies = 0;
     session.armies.front().cards.at(2) = &card;
-    session.armies.front().slots.at(2) = 1;
+    session.armies.front().detachmentSlots.at(2) = 1;
     CHECK(savedCard().at(1) == 3);
 }

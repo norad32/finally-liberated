@@ -33,11 +33,11 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
 
 /* A ground salvo has no unit target. Each weapon slot inherits the preceding
    weapon slot's scattered tile, but the bank tests range against the original. */
-void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * tile)
+void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int weaponSlotIndex, int previous, Position * tile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const Weapon * weapon = unitWeapon(attacker, slot);
+    const Weapon * weapon = unitWeapon(attacker, weaponSlotIndex);
 
     switch (weapon->effect())
     {
@@ -54,7 +54,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
 
         case WeaponEffect::BubbleChukka:
-            weapon::fireChukka(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, tile));
+            weapon::fireChukka(game, attacker, *target, weaponSlotIndex, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::Flame:
@@ -94,7 +94,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
         case WeaponEffect::Barrage:
         {
             Projectile & shot = addShot(battlefield, attacker, target, *weapon, tile);
-            weapon::fireBarrage(game, attacker, target, slot, shot);
+            weapon::fireBarrage(game, attacker, target, weaponSlotIndex, shot);
 
             if (tile != nullptr)
             {
@@ -116,7 +116,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
         // These should have effects of their own. Until then, they fire ordinary shots.
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:
-            weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, tile));
+            weapon::fireShot(game, attacker, *target, weaponSlotIndex, addShot(battlefield, attacker, target, *weapon, tile));
             return;
     }
 }

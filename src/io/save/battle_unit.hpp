@@ -14,7 +14,7 @@ namespace save_io
 class LoadLog;
 struct DetachmentContext;
 
-[[nodiscard]] bool canSaveUnits(const Session & session, int slot);
+[[nodiscard]] bool canSaveUnits(const Session & session, int saveSlotNumber);
 [[nodiscard]] SavedUnit captureUnit(const Unit & unit);
 [[nodiscard]] bool restoreUnit(LoadLog & log,
                                const SavedUnit & saved,

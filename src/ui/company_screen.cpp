@@ -250,7 +250,7 @@ void filterCompanyScreen(const Game * game, bool narrow)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
     CompanyScreen * companyScreen = &quickBattleSetup->companyScreen;
-    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
+    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
     collectRosterCards(game, narrow, companyScreen, company);
 
     // Rebinding the list starts the candidate in phase with a new purchase,
@@ -271,7 +271,7 @@ int neighbour(const QuickBattleSetup * quickBattleSetup, int id)
 {
     const int step = id == company_screen_id::previous ? -1 : 1;
 
-    for (int i = quickBattleSetup->slot + step; (i >= 0) && (i < 4); i += step)
+    for (int i = quickBattleSetup->companySlot + step; (i >= 0) && (i < 4); i += step)
     {
         if (quickBattleSetup->companies.at(i).companyCommander != nullptr)
         {
@@ -282,7 +282,7 @@ int neighbour(const QuickBattleSetup * quickBattleSetup, int id)
     return -1;
 }
 
-int shortage(const Game * game, int slot);
+int shortage(const Game * game, int detachmentSlot);
 
 int hitControl(const Game * game, int x, int y)
 {
@@ -319,7 +319,8 @@ void hint(const Game * game, int id)
     if ((id >= company_screen_id::detachment) && (id < company_screen_id::buy))
     {
         id = (game->session.strategicMap ? company_screen_id::detachment : company_screen_layout::quickBattleMessage) +
-             ((quickBattleSetup->companies.at(quickBattleSetup->slot).cards.at(id - company_screen_id::detachment) == nullptr)
+             ((quickBattleSetup->companies.at(quickBattleSetup->companySlot).cards.at(id - company_screen_id::detachment) ==
+               nullptr)
                   ? 1
                   : 0);
     }
@@ -359,7 +360,7 @@ void openCompanyScreen(Game * game)
         return;
     }
 
-    selectRosterCompany(game, quickBattleSetup->slot);
+    selectRosterCompany(game, quickBattleSetup->companySlot);
     filterCompanyScreen(game, false);
     quickBattleSetup->focus = hitControl(game, game->x, game->y);
     hint(game, quickBattleSetup->focus);
@@ -379,7 +380,7 @@ void openCompanyScreen(Game * game)
 namespace
 {
 
-void restrictions(Game * game, const CompanyCommander * companyCommander, int slot, int x, int y)
+void restrictions(Game * game, const CompanyCommander * companyCommander, int detachmentSlot, int x, int y)
 {
     static constexpr std::array<uint32_t, 26> masks = {
         {
@@ -391,7 +392,8 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
 
     for (int i = 0; i < company_screen_layout::labelCount; i++)
     {
-        const uint32_t mask = i < 14 ? companyCommander->nationality.at(slot) : companyCommander->category.at(slot);
+        const uint32_t mask =
+            i < 14 ? companyCommander->nationality.at(detachmentSlot) : companyCommander->category.at(detachmentSlot);
 
         if ((mask == (masks.at(i) << binary::wordBits)) &&
             message(table, company_screen_layout::firstLabel + i, label.data(), sizeof label))
@@ -406,7 +408,7 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
         }
     }
 
-    if ((companyCommander->category.at(slot) == UINT32_MAX) &&
+    if ((companyCommander->category.at(detachmentSlot) == UINT32_MAX) &&
         message(table, company_screen_layout::lastLabel, label.data(), sizeof label))
     {
         centre(game,
@@ -418,7 +420,7 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
     }
 }
 
-int shortage(const Game * game, int slot)
+int shortage(const Game * game, int detachmentSlot)
 {
     const Session * session = &game->session;
 
@@ -426,8 +428,8 @@ int shortage(const Game * game, int slot)
     {
         for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->armies.front().company.at(i), game->quickBattleSetup->slot) &&
-                (session->armies.front().slots.at(i) == slot + 1) &&
+            if (std::cmp_equal(session->armies.front().company.at(i), game->quickBattleSetup->companySlot) &&
+                (session->armies.front().detachmentSlots.at(i) == detachmentSlot + 1) &&
                 (session->armies.front().roster.hasMissingUnits.at(i) != 0U))
             {
                 return i;
@@ -438,7 +440,7 @@ int shortage(const Game * game, int slot)
     return -1;
 }
 
-void drawCardPreview(Game * game, int slot, const UnitType * unitType)
+void drawCardPreview(Game * game, int previewSlot, const UnitType * unitType)
 {
     const uint32_t tick = game->setup.update.start();
 
@@ -448,8 +450,8 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
     }
 
     auto & companyScreen = game->quickBattleSetup->companyScreen;
-    const bool candidate = slot == company_screen_layout::candidateSlot;
-    auto & image = companyScreen.previews.at(slot);
+    const bool candidate = previewSlot == company_screen_layout::candidateSlot;
+    auto & image = companyScreen.previews.at(previewSlot);
 
     if (image.unitType != unitType)
     {
@@ -462,13 +464,13 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
 
     const Rect bounds{
         .x = candidate ? company_screen_layout::imageX
-                       : company_screen_layout::imageLeft + (company_screen_layout::cardPitch * (slot / 2)),
+                       : company_screen_layout::imageLeft + (company_screen_layout::cardPitch * (previewSlot / 2)),
         .y = candidate ? company_screen_layout::imageY
-                       : company_screen_layout::imageTop + (company_screen_layout::rowPitch * (slot % 2)),
+                       : company_screen_layout::imageTop + (company_screen_layout::rowPitch * (previewSlot % 2)),
         .w = company_screen_layout::imageWidth,
         .h = company_screen_layout::imageHeight,
     };
-    const int anchor = slot < 2 ? company_screen_layout::leftAnchor : company_screen_layout::rightAnchor;
+    const int anchor = previewSlot < 2 ? company_screen_layout::leftAnchor : company_screen_layout::rightAnchor;
     art::drawPreview(game, image, bounds, candidate ? company_screen_layout::candidateAnchor : anchor, candidate ? 1 : 0, tick);
 }
 
@@ -489,11 +491,11 @@ void panel(Game * game, const Company * company, int j, int x, int y)
 
     Surface * surface = &game->surface;
     blit(surface, (card != nullptr) ? &companyScreen->box : &companyScreen->empty, 0, x, y, false);
-    const int slot = candidate ? company_screen_layout::candidateSlot : j;
+    const int previewSlot = candidate ? company_screen_layout::candidateSlot : j;
 
     if (card == nullptr)
     {
-        companyScreen->previews.at(slot).unitType = nullptr;
+        companyScreen->previews.at(previewSlot).unitType = nullptr;
 
         if (candidate)
         {
@@ -516,7 +518,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
         return;
     }
 
-    drawCardPreview(game, slot, card->unitTypes.front());
+    drawCardPreview(game, previewSlot, card->unitTypes.front());
     const File font = game->setup.small_font.asFile();
     std::array<char, company_screen_layout::labelBytes> text{};
 
@@ -727,7 +729,7 @@ void drawCompanyScreen(Game * game)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
     CompanyScreen * companyScreen = &quickBattleSetup->companyScreen;
-    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
+    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
     Surface * surface = &game->surface;
     const bool ork = game->session.armyType == army_type::ork;
     blit(surface, &companyScreen->background, 0, 0, 0, false);
@@ -751,7 +753,7 @@ void drawCompanyScreen(Game * game)
                company_screen_id::white);
     }
 
-    companyTitle(game, quickBattleSetup->slot, text.data(), sizeof text);
+    companyTitle(game, quickBattleSetup->companySlot, text.data(), sizeof text);
     centre(game,
            game->font.asFile(),
            text.data(),
@@ -870,9 +872,9 @@ void selectCard(Game * game, int index, bool page)
 
 /* Charge half the sum of the missing units' individual costs, even for mixed detachments
    or gaps in the survival mask. */
-void quoteRepair(Game * game, int slot)
+void quoteRepair(Game * game, int detachmentSlot)
 {
-    const int detachment = shortage(game, slot);
+    const int detachment = shortage(game, detachmentSlot);
 
     if (detachment < 0)
     {
@@ -953,7 +955,7 @@ void confirmRepair(Game * game, bool accept)
         army->resourcePoints = game->setup.resourcePoints.front();
         companyScreen->preview_cleared = true;
 
-        hint(game, company_screen_id::detachment + game->session.armies.front().slots.at(i) - 1);
+        hint(game, company_screen_id::detachment + game->session.armies.front().detachmentSlots.at(i) - 1);
     }
 
     game->screen = Screen::CompanyScreen;
@@ -1036,7 +1038,7 @@ namespace
 void inspectCandidate(Game * game, const QuickBattleSetup & quickBattleSetup)
 {
     const auto & companyScreen = quickBattleSetup.companyScreen;
-    const auto & cards = quickBattleSetup.companies.at(quickBattleSetup.slot).cards;
+    const auto & cards = quickBattleSetup.companies.at(quickBattleSetup.companySlot).cards;
     const auto * const first = std::ranges::find_if(cards, [](const auto * card) { return card != nullptr; });
     const auto * fallback = first == cards.end() ? nullptr : *first;
     openCard(game, companyScreen.count > 0 ? companyScreen.cards.at(companyScreen.index) : fallback);
@@ -1070,9 +1072,9 @@ void command(Game * game, int id)
     }
     else if ((id == company_screen_id::previous) || (id == company_screen_id::next))
     {
-        const int slot = neighbour(quickBattleSetup, id);
+        const int companySlot = neighbour(quickBattleSetup, id);
 
-        if (slot < 0)
+        if (companySlot < 0)
         {
             if (game->session.strategicMap && layoutPrompt(game, game->disabled.data()))
             {
@@ -1085,7 +1087,7 @@ void command(Game * game, int id)
             return;
         }
 
-        selectRosterCompany(game, slot);
+        selectRosterCompany(game, companySlot);
         filterCompanyScreen(game, false);
     }
     else if (((id == company_screen_id::buy) || (id == company_screen_id::listControl)) && (companyScreen->count != 0))
@@ -1106,7 +1108,7 @@ void command(Game * game, int id)
     }
     else if ((id >= company_screen_id::detachment) && (id < company_screen_id::buy))
     {
-        Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
+        Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
 
         if (company->cards.at(id - company_screen_id::detachment) == nullptr)
         {

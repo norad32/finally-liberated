@@ -65,7 +65,7 @@ bool restoreCampaignRegiments(LoadLog & log, const SavedCampaign & saved, Sessio
         defender.companies = campaignRegiment.companies;
         defender.cards = campaignRegiment.cards;
         defender.company = campaignRegiment.company;
-        defender.slots = campaignRegiment.slots;
+        defender.detachmentSlots = campaignRegiment.detachmentSlots;
         session.armies.front().cards.fill(nullptr);
     }
 

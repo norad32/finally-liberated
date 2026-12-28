@@ -39,7 +39,7 @@ struct Army
 
     // One entry per detachment. Slots count from one within each company.
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};
-    std::array<int, map_limits::detachmentSlots> slots{};
+    std::array<int, map_limits::detachmentSlots> detachmentSlots{};
     std::array<uint8_t, map_limits::detachmentSlots> company{};
     std::array<uint32_t, map_limits::detachmentSlots> detachmentFlags{};
     std::array<uint8_t, map_limits::detachmentSlots> missingUnits{};

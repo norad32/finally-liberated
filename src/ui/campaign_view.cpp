@@ -320,7 +320,7 @@ void drawStrategicMapControls(Game * game,
 
     for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        const int left = 57 + (99 * campaignRegiment->company.at(i)) + (21 * (campaignRegiment->slots.at(i) - 1));
+        const int left = 57 + (99 * campaignRegiment->company.at(i)) + (21 * (campaignRegiment->detachmentSlots.at(i) - 1));
         blit(out,
              &icons,
              art::iconIndex(campaignRegiment->cards.at(i)->unitTypes.front()->icon),

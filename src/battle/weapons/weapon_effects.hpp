@@ -8,10 +8,10 @@ struct Weapon;
 namespace weapon
 {
 
-void fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot);
+void fireShot(BattleGame & game, const Unit & unit, Unit & target, int weaponSlotIndex, Projectile & shot);
 void landShot(BattleGame & game, const Projectile & shot);
 
-void fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot);
+void fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int weaponSlotIndex, Projectile & shot);
 void landBarrage(BattleGame & game, const Projectile & shot);
 
 [[nodiscard]] bool launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot);
@@ -33,7 +33,7 @@ void landVortex(BattleGame & game, const Projectile & shot);
 void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const Weapon & weapon, int previous);
 [[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
-void fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot);
+void fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int weaponSlotIndex, Projectile & shot);
 
 void fireFlame(const BattleGame & game, const Unit & attacker, Projectile & shot);
 [[nodiscard]] bool landFlame(BattleGame & game, Projectile & shot);

@@ -11,7 +11,7 @@ struct RegimentRoster
     std::array<std::array<uint8_t, map_limits::companyCommanderBytes>, 4> companyCommander;
     uint8_t mask;
     uint8_t currentCompany;
-    std::array<uint8_t, 4> currentSlot;
+    std::array<uint8_t, 4> currentDetachmentSlot;
     std::array<uint8_t, 4> nextSerial;
     std::array<uint8_t, map_limits::detachmentSlots> serial;
     uint8_t region;

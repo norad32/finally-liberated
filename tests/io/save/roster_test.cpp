@@ -37,7 +37,7 @@ struct VeteranRegiment : RosterSave
         campaignRegiment.labels.front().front() = {'I', 'V'};
         campaignRegiment.labels.front().back() = {'R', 'e', 'd'};
         campaignRegiment.cards.front() = &card;
-        campaignRegiment.slots.front() = 3;
+        campaignRegiment.detachmentSlots.front() = 3;
         campaignRegiment.roster.serial.front() = 5;
         campaignRegiment.roster.nextSerial.front() = 9;
         campaignRegiment.roster.experience.front() = 2;
@@ -81,7 +81,7 @@ TEST_CASE_METHOD(VeteranRegiment,
 {
     CampaignRegiment restored{};
     restore(restored);
-    CHECK(restored.slots.front() == 3);
+    CHECK(restored.detachmentSlots.front() == 3);
 }
 
 TEST_CASE_METHOD(VeteranRegiment, "SaveSlot_Should_ReproduceCampaignSaveAfterReimportingRegiment", "[io][save][roundtrip]")

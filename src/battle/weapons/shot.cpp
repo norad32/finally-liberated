@@ -40,7 +40,7 @@ void accumulateHits(Projectile & shot, combat::ImpactResult result)
     }
 }
 
-Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot)
+Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target, int weaponSlotIndex, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
     const Weapon * weapon = shot.weapon;
@@ -52,7 +52,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     // As in the original, a unit in a bubble fires as many shots as its real target allows.
     const Unit & chosen = inBubble ? battlefield.units.at(attacker.target) : target;
     const bool multi = chosen.unitType->isSquad();
-    int shots = weapon::shotCount(attacker, slot);
+    int shots = weapon::shotCount(attacker, weaponSlotIndex);
 
     if (multi)
     {
@@ -64,7 +64,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
         }
     }
 
-    const int chance = hitChance(battlefield, attacker, target, slot);
+    const int chance = hitChance(battlefield, attacker, target, weaponSlotIndex);
     std::optional<TilePosition> deflection;
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
@@ -128,9 +128,10 @@ void resolveImpact(BattleGame & game, const Projectile & shot, Unit & target)
 
 } // namespace
 
-void weapon::fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot)
+void weapon::fireShot(BattleGame & game, const Unit & unit, Unit & target, int weaponSlotIndex, Projectile & shot)
 {
-    weapon::project(game.battlefield, unit, slot, shot, resolveDirectShots(game, unit, target, slot, shot));
+    weapon::project(
+        game.battlefield, unit, weaponSlotIndex, shot, resolveDirectShots(game, unit, target, weaponSlotIndex, shot));
 }
 
 void weapon::landShot(BattleGame & game, const Projectile & shot)

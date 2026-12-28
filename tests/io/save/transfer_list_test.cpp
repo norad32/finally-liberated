@@ -84,7 +84,7 @@ TEST_CASE_METHOD(TransferListSave, "SaveSlot_Should_DistinguishChildTailFromComp
 {
     const DetachmentCard card{.key = 123, .count = 1};
     session.armies.front().cards.front() = &card;
-    session.armies.front().slots.front() = 1;
+    session.armies.front().detachmentSlots.front() = 1;
     auto & roster = session.armies.front().roster;
     roster.strength.front() = 1;
     roster.serial.front() = 1;

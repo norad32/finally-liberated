@@ -36,7 +36,7 @@ constexpr int tilePathBytes = 20;
 constexpr int signatureLength = 26;
 constexpr int version = 50;
 
-bool readTiles(Reader reader, TileSet * set, int slot)
+bool readTiles(Reader reader, TileSet * set, int tileSetIndex)
 {
     static constexpr auto signature = std::to_array("Tileset (C) 1996 HDI Ver 3.00\x1a");
     const uint8_t * tag = take(&reader, sizeof signature - 1);
@@ -49,7 +49,7 @@ bool readTiles(Reader reader, TileSet * set, int slot)
     set->count = binary::signedDword(&reader);
     set->kind = binary::signedDword(&reader);
 
-    if ((set->count < 1) || (set->count > tilesPerSet) || ((slot != 0) && (set->kind == 2)) ||
+    if ((set->count < 1) || (set->count > tilesPerSet) || ((tileSetIndex != 0) && (set->kind == 2)) ||
         (reader.left < static_cast<size_t>(set->count) * tileBytes))
     {
         return false;
@@ -240,15 +240,15 @@ bool readMapGrid(Reader & reader, Map & map, const char * root)
         {
             Tile & tile = map.tiles.at(tileIndex(map, x, y));
             tile.flags = word(&reader);
-            const int slot = binary::masked(tile.flags, board::setMask);
+            const int tileSetIndex = binary::masked(tile.flags, board::setMask);
             const int code = binary::masked((tile.flags >> 7U), 127U);
 
-            if ((slot >= map_limits::mapSlots) || (code >= map.sets.at(slot).count))
+            if ((tileSetIndex >= map_limits::mapSlots) || (code >= map.sets.at(tileSetIndex).count))
             {
                 return false;
             }
 
-            tile.terrain = map.sets.at(slot).terrain.at(code);
+            tile.terrain = map.sets.at(tileSetIndex).terrain.at(code);
         }
     }
 

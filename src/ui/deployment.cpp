@@ -317,7 +317,7 @@ void drawList(Game * game)
         if (session->moveInFormation)
         {
             std::array<char, deployment_layout::labelBytes> label{};
-            text::write(label, "Detachment %d", session->armies.at(unit->armyIndex).slots.at(unit->detachment));
+            text::write(label, "Detachment %d", session->armies.at(unit->armyIndex).detachmentSlots.at(unit->detachment));
             centreText(out,
                        session->view.small_font.asFile(),
                        deployment_layout::labelX,
@@ -920,9 +920,9 @@ void controlHint(Game * game, int id)
 
     if ((id >= deployment_id::north) && (id < deployment_id::north + board::directions))
     {
-        char * slot = strstr(game->notice.data(), "%s");
+        char * placeholder = strstr(game->notice.data(), "%s");
 
-        if (slot == nullptr)
+        if (placeholder == nullptr)
         {
             return;
         }
@@ -935,10 +935,10 @@ void controlHint(Game * game, int id)
             return;
         }
 
-        const size_t offset = slot - game->notice.data();
+        const size_t offset = placeholder - game->notice.data();
         const auto * suffix = &game->notice.at(offset + 2);
         memmove(&game->notice.at(offset + n), suffix, strlen(suffix) + 1);
-        std::copy_n(name, n, slot);
+        std::copy_n(name, n, placeholder);
     }
 }
 
@@ -995,7 +995,7 @@ void inspectDeploymentUnit(Game * game, Input input, Session * s, const SpritePi
     text::write(game->notice,
                 "Select %s, Company A, Detachment %d",
                 unit->unitType->name.data(),
-                s->armies.at(unit->armyIndex).slots.at(unit->detachment));
+                s->armies.at(unit->armyIndex).detachmentSlots.at(unit->detachment));
 
     if ((input.type == EventType::Down) && (index != s->selected))
     {

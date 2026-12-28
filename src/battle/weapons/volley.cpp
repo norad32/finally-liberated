@@ -12,22 +12,22 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 
-Pixel weapon::weaponSlotOffset(const Unit & unit, int slot, int direction)
+Pixel weapon::weaponSlotOffset(const Unit & unit, int weaponSlotIndex, int direction)
 {
-    const auto & slotOffset = unit.unitType->offsets.at(slot);
+    const auto & slotOffset = unit.unitType->offsets.at(weaponSlotIndex);
     const Pixel offset = combat::project(direction, {.x = slotOffset.front(), .y = slotOffset.at(1)});
     return {.x = offset.x, .y = offset.y - slotOffset.at(2)};
 }
 
-int weapon::weaponSlotHeight(const Unit & unit, int slot)
+int weapon::weaponSlotHeight(const Unit & unit, int weaponSlotIndex)
 {
-    return unit.unitType->offsets.at(slot).at(2);
+    return unit.unitType->offsets.at(weaponSlotIndex).at(2);
 }
 
-Pixel weapon::muzzle(const Map & map, const Unit & unit, int slot, int direction)
+Pixel weapon::muzzle(const Map & map, const Unit & unit, int weaponSlotIndex, int direction)
 {
     const Pixel origin = combat::tilePoint(map, unit.position);
-    const Pixel offset = weaponSlotOffset(unit, slot, direction);
+    const Pixel offset = weaponSlotOffset(unit, weaponSlotIndex, direction);
     return {.x = origin.x + offset.x, .y = origin.y + offset.y};
 }
 
@@ -46,12 +46,12 @@ Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Po
     return aim;
 }
 
-int weapon::shotCount(const Unit & unit, int slot)
+int weapon::shotCount(const Unit & unit, int weaponSlotIndex)
 {
-    return unit.isTitan() ? unit.quantity.at(slot) : unit.unitType->weaponsInSlot.at(slot);
+    return unit.isTitan() ? unit.quantity.at(weaponSlotIndex) : unit.unitType->weaponsInSlot.at(weaponSlotIndex);
 }
 
-void weapon::project(const Battlefield & battlefield, const Unit & attacker, int slot, Projectile & shot, Pixel aim)
+void weapon::project(const Battlefield & battlefield, const Unit & attacker, int weaponSlotIndex, Projectile & shot, Pixel aim)
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
        has no slope bias. */
@@ -69,14 +69,14 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
         anchor.y += offset.y;
     }
 
-    const Pixel offset = weaponSlotOffset(attacker, slot, board::facing(attacker.position.facing));
+    const Pixel offset = weaponSlotOffset(attacker, weaponSlotIndex, board::facing(attacker.position.facing));
     const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
     const int angle = board::pointDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
     Flight & flight = shot.flight;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
-    flight.height = weaponSlotHeight(attacker, slot);
+    flight.height = weaponSlotHeight(attacker, weaponSlotIndex);
 
     if ((shot.result == combat::ImpactResult::None) && (shot.area == 0) &&
         ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))

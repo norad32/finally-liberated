@@ -158,7 +158,7 @@ bool restoreTransferList(const SavedCampaign & saved, Session & session, const C
 
 } // namespace save_io
 
-bool transfer_list::storeCompany(Session & session, int slot)
+bool transfer_list::storeCompany(Session & session, int companySlot)
 {
     if (session.transferList.records.size() >= game_limits::transferListEntries)
     {
@@ -168,9 +168,9 @@ bool transfer_list::storeCompany(Session & session, int slot)
     auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
     campaignRegiment.cards = session.armies.front().cards;
     campaignRegiment.company = session.armies.front().company;
-    campaignRegiment.slots = session.armies.front().slots;
+    campaignRegiment.detachmentSlots = session.armies.front().detachmentSlots;
     const save_io::RosterSource source{.roster = session.armies.front().roster, .campaignRegiment = &campaignRegiment};
-    auto companies = save_io::captureRosterCompanies(session, source, binary::bit(slot));
+    auto companies = save_io::captureRosterCompanies(session, source, binary::bit(companySlot));
 
     if (!companies || companies->empty())
     {

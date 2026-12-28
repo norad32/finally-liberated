@@ -37,10 +37,10 @@ void scatterAim(const Map & map, Dice dice, Position & tile)
     tile = combat::clampToMap(map, tile);
 }
 
-Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
+Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, int weaponSlotIndex, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
-    shot.area = weapon::shotCount(attacker, slot) * shot.weapon->rateOfFire;
+    shot.area = weapon::shotCount(attacker, weaponSlotIndex) * shot.weapon->rateOfFire;
 
     if (!hasLineOfSight(battlefield.map,
                         attacker.position.x,
@@ -61,9 +61,9 @@ Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, 
 
 } // namespace
 
-void weapon::fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot)
+void weapon::fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int weaponSlotIndex, Projectile & shot)
 {
-    weapon::project(game.battlefield, unit, slot, shot, aimBarrage(game, unit, target, slot, shot));
+    weapon::project(game.battlefield, unit, weaponSlotIndex, shot, aimBarrage(game, unit, target, weaponSlotIndex, shot));
 }
 
 void weapon::landBarrage(BattleGame & game, const Projectile & shot)

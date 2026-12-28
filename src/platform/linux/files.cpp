@@ -496,7 +496,7 @@ namespace
 bool titleBefore(const SaveRow & left, const SaveRow & right)
 {
     const int order = compareText(left.title.data(), right.title.data());
-    return (order != 0) ? order < 0 : left.slot < right.slot;
+    return (order != 0) ? order < 0 : left.saveSlotNumber < right.saveSlotNumber;
 }
 
 } // namespace
@@ -566,9 +566,9 @@ try
 
         char * end{};
         constexpr int decimal = 10;
-        const long slot = strtol(name, &end, decimal);
+        const long saveSlotNumber = strtol(name, &end, decimal);
 
-        if ((end != extension.data()) || !std::in_range<int>(slot))
+        if ((end != extension.data()) || !std::in_range<int>(saveSlotNumber))
         {
             continue;
         }
@@ -576,11 +576,11 @@ try
         SaveRow & row = rows.emplace_back();
         memcpy(row.title.data(), header.data(), sizeof row.title - 1);
         row.title.at(sizeof row.title - 1) = '\0';
-        row.slot = static_cast<int>(slot);
+        row.saveSlotNumber = static_cast<int>(saveSlotNumber);
         static_assert(std::endian::native == std::endian::little);
         memcpy(&row.version, std::span{header}.last(sizeof row.version).data(), sizeof row.version);
 
-        *highest = std::max(row.slot, *highest);
+        *highest = std::max(row.saveSlotNumber, *highest);
     }
 
     std::ranges::sort(std::span{rows}.subspan(first), titleBefore);
@@ -672,7 +672,7 @@ SaveFile::CreateResult SaveFile::tryCreate(const char * root, int number)
     return CreateResult::Created;
 }
 
-bool SaveFile::commit(int slot, std::span<const uint8_t> contents)
+bool SaveFile::commit(int saveSlotNumber, std::span<const uint8_t> contents)
 {
     if ((fd_ < 0) || contents.empty())
     {
@@ -706,7 +706,7 @@ bool SaveFile::commit(int slot, std::span<const uint8_t> contents)
     }
 
     std::array<char, record_size::temporaryNameBytes> name{};
-    text::write(name, "%d.dat", slot);
+    text::write(name, "%d.dat", saveSlotNumber);
     const std::string usual{name.data()};
     const std::vector<std::string> existing = spellings(directory_, usual.c_str());
     const std::string target = existing.empty() || std::ranges::contains(existing, usual) ? usual : existing.front();

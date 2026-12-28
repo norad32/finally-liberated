@@ -13,13 +13,13 @@ int chosenCompany(const QuickBattleSetup & quickBattleSetup)
 {
     const auto exists = [](const Company & company) { return company.companyCommander != nullptr; };
 
-    if (exists(quickBattleSetup.companies.at(quickBattleSetup.slot)))
+    if (exists(quickBattleSetup.companies.at(quickBattleSetup.companySlot)))
     {
-        return quickBattleSetup.slot;
+        return quickBattleSetup.companySlot;
     }
 
     const auto * const first = std::ranges::find_if(quickBattleSetup.companies, exists);
-    return first == quickBattleSetup.companies.end() ? quickBattleSetup.slot
+    return first == quickBattleSetup.companies.end() ? quickBattleSetup.companySlot
                                                      : static_cast<int>(first - quickBattleSetup.companies.begin());
 }
 

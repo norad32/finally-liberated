@@ -45,13 +45,13 @@ Make it executable with `chmod +x ~/.local/bin/play-liberated`.
 ## Saves
 
 Saves are numbered files in the original format, such as `1.dat`.
-Slot 0 is the autosave.
+Save slot 0 is the autosave.
 
 To continue a game from the Windows version:
 
 1. Copy the file from the original `SAV` folder into your profile's `SAV` folder. Keep the original as a backup.
 2. Name it in lower case with an unused number, for example `1.dat`.
-3. Press `L` at the main menu and choose the slot.
+3. Press `L` at the main menu and choose the save slot.
 
 ## Options
 
@@ -80,7 +80,7 @@ stored in the `[Options]` section of your options file:
 
 ## Known issues
 
-- **Upper-case save names:** if a slot's file is named `1.DAT`, saving to that slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
+- **Upper-case save names:** if a save slot's file is named `1.DAT`, saving to that save slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
 - **Long lines in the options file:** a line over 255 characters can be misread as a setting. Keep comments short.
 - **Missing modes:** network play is unavailable.
 

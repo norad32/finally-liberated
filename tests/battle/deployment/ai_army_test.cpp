@@ -44,7 +44,7 @@ struct ArmyRequest
     {
         const int index = region->detachmentCount++;
         region->keys.at(index) = key;
-        region->slots.at(index) = static_cast<uint8_t>(index + 1);
+        region->detachmentSlots.at(index) = static_cast<uint8_t>(index + 1);
         region->strength.at(index) = 5;
     }
 
@@ -84,11 +84,11 @@ struct Workshop
         unit.unitType = &type;
     }
 
-    void arm(int key, int slots)
+    void arm(int key, int weaponSlotCount)
     {
         type.key = static_cast<int16_t>(key);
-        type.count = static_cast<uint8_t>(slots);
-        std::ranges::fill(std::span{type.weapons}.first(slots), int16_t{-1});
+        type.count = static_cast<uint8_t>(weaponSlotCount);
+        std::ranges::fill(std::span{type.weapons}.first(weaponSlotCount), int16_t{-1});
         armAiUnit(catalogue, unit, random);
     }
 };
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeAr
     const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, random));
     CHECK(army->detachmentCount == 8);
     CHECK(army->company == std::array<uint8_t, 16>{0, 0, 0, 0, 1, 1, 1, 1});
-    CHECK(army->slots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
+    CHECK(army->detachmentSlots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][ai]")

@@ -28,10 +28,10 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
 
     const auto end = shot.tile;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
-    const int slot = (vortex || unit.isTitan()) ? 2 : 0;
-    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, slot, angle);
+    const int weaponSlotIndex = (vortex || unit.isTitan()) ? 2 : 0;
+    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, weaponSlotIndex, angle);
     Flight & flight = shot.flight;
-    flight.height = weapon::weaponSlotHeight(unit, slot);
+    flight.height = weapon::weaponSlotHeight(unit, weaponSlotIndex);
     flight.endHeight = vortex ? board::elevationStep : flight.height + combat::missileRise;
     flight.x = muzzle.x;
     flight.y = muzzle.y;

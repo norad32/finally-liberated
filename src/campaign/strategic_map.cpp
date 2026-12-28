@@ -120,7 +120,7 @@ void storeCampaignRegiment(Session * session, int actions)
     const Army & army = session->armies.front();
     campaignRegiment->cards = army.cards;
     campaignRegiment->company = army.company;
-    campaignRegiment->slots = army.slots;
+    campaignRegiment->detachmentSlots = army.detachmentSlots;
 }
 
 } // namespace
@@ -131,7 +131,7 @@ void moveCard(Session * session, int destination, int source)
     Army & player = session->armies.front();
     player.cards.at(destination) = player.cards.at(source);
     player.company.at(destination) = player.company.at(source);
-    player.slots.at(destination) = player.slots.at(source);
+    player.detachmentSlots.at(destination) = player.detachmentSlots.at(source);
     army->status.at(destination) = army->status.at(source);
     army->experience.at(destination) = army->experience.at(source);
     army->serial.at(destination) = army->serial.at(source);
@@ -163,7 +163,7 @@ void finishCampaignRegiment(Session * session)
 
         if (army->strength.at(i) == 0U)
         {
-            army->currentSlot.at(campaignRegiment->company.at(i)) = campaignRegiment->slots.at(i) - 1;
+            army->currentDetachmentSlot.at(campaignRegiment->company.at(i)) = campaignRegiment->detachmentSlots.at(i) - 1;
             continue;
         }
 
@@ -210,7 +210,7 @@ void selectCampaignRegiment(Session * session, int index)
     Army & army = session->armies.front();
     army.cards = campaignRegiment->cards;
     army.company = campaignRegiment->company;
-    army.slots = campaignRegiment->slots;
+    army.detachmentSlots = campaignRegiment->detachmentSlots;
 }
 
 /* PCX packets can continue onto the next row. NEWMAP3 has one byte per pixel and no
@@ -578,9 +578,9 @@ bool assembleReinforcements(Game * game, Session * session)
         army->strength.at(i) = card->count;
         army->live.at(i) = regiment_record::liveUnits(card->count);
         session->armies.front().company.at(i) = i / 4;
-        army->currentSlot.at(i / 4) = i % 4;
+        army->currentDetachmentSlot.at(i / 4) = i % 4;
         army->nextSerial.at(i / 4) = (i % 4) + 2;
-        session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
+        session->armies.front().detachmentSlots.at(i) = army->serial.at(i) = (i % 4) + 1;
         const auto name = chooseName(&game->random, pool, used, card->nationality);
         text::write(army->detachmentCommanders.at(i), "%s", name.data());
     }

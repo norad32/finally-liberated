@@ -141,12 +141,13 @@ namespace
 void selectInitialSlot(const Game * game, bool saving, Picker * picker)
 {
     picker->count = static_cast<int>(picker->rows.size());
-    picker->editing = (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
-                                  ((game->session.campaignRegimentCount != 0) && !game->session.restored) ||
-                                  (picker->count == 1) || ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
-                      (!saving && (picker->count != 0) &&
-                       (((game->session.flags & session_flag::quickBattle) != 0) ||
-                        ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
+    picker->editing =
+        (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
+                    ((game->session.campaignRegimentCount != 0) && !game->session.restored) || (picker->count == 1) ||
+                    ((picker->count == 2) && (picker->rows.at(1).saveSlotNumber == 0)))) ||
+        (!saving && (picker->count != 0) &&
+         (((game->session.flags & session_flag::quickBattle) != 0) ||
+          ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
     choose(picker, 0, true);
 
     if (picker->editing && ((picker->parent == Screen::Menu) ||
@@ -495,7 +496,7 @@ void closePicker(Game * game)
 }
 
 // Fills Picker::problem if it fails.
-bool trySave(Game * g, Picker * picker, int slot)
+bool trySave(Game * g, Picker * picker, int saveSlotNumber)
 {
     constexpr int cannotWrite = 103;
     constexpr int titleNeeded = 10002;
@@ -503,7 +504,7 @@ bool trySave(Game * g, Picker * picker, int slot)
 
     if (((*picker->title.data()) != 0) && (strcmp(picker->title.data(), picker->placeholder.data()) != 0))
     {
-        const auto saved = saveSlot(g, slot, picker->title.data());
+        const auto saved = saveSlot(g, saveSlotNumber, picker->title.data());
 
         if (saved)
         {
@@ -533,37 +534,37 @@ bool trySave(Game * g, Picker * picker, int slot)
     return false;
 }
 
-bool tryLoad(Game * g, Picker * picker, int slot)
+bool tryLoad(Game * g, Picker * picker, int saveSlotNumber)
 {
-    const auto loaded = loadSlot(g, slot);
+    const auto loaded = loadSlot(g, saveSlotNumber);
 
     if (loaded)
     {
         for (const auto & repair : *loaded)
         {
-            std::println(stderr, "Repaired {}.dat: {}", slot, repair);
+            std::println(stderr, "Repaired {}.dat: {}", saveSlotNumber, repair);
         }
 
         return true;
     }
 
-    std::println(stderr, "Cannot load {}.dat: {}", slot, loaded.error().detail);
+    std::println(stderr, "Cannot load {}.dat: {}", saveSlotNumber, loaded.error().detail);
     text::write(picker->problem, "%s", explain(loaded.error().kind));
     return false;
 }
 
 void submitSlot(Game * g, Picker * picker)
 {
-    int slot = picker->rows.at(picker->index).slot;
+    int saveSlotNumber = picker->rows.at(picker->index).saveSlotNumber;
 
     if (picker->saving)
     {
         if (picker->index == 0)
         {
-            slot = picker->highest + 1;
+            saveSlotNumber = picker->highest + 1;
         }
 
-        if (trySave(g, picker, slot))
+        if (trySave(g, picker, saveSlotNumber))
         {
             g->strategicMapTitleFocus = (picker->parent == Screen::StrategicMap) && picker->editing;
             closePicker(g);
@@ -581,7 +582,7 @@ void submitSlot(Game * g, Picker * picker)
             return;
         }
     }
-    else if (tryLoad(g, picker, slot))
+    else if (tryLoad(g, picker, saveSlotNumber))
     {
         g->strategicMapTitleFocus = false;
         freePicker(picker);

@@ -139,7 +139,7 @@ struct FourArmies : QuickBattle
                 .companies = 1,
             };
             army.cards.front() = &cards.front();
-            army.slots.front() = 1;
+            army.detachmentSlots.front() = 1;
             army.baseline.front() = 100;
             army.detachmentFlags.front() = 0x80U;
             auto & unit = session.units.at(armyIndex) = session.units.at(armyIndex - 2);
@@ -364,7 +364,7 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInIt
     auto & session = game->session;
     auto & army = session.armies.front();
     army.cards.at(1) = &cards.front();
-    army.slots.at(1) = 2;
+    army.detachmentSlots.at(1) = 2;
     army.roster.serial.at(1) = 2;
     army.baseline.at(1) = 100;
     army.detachmentFlags.front() = detachment_flag::empty;
@@ -417,9 +417,9 @@ struct BrokenSave : QuickBattle
         write("2.dat", data);
     }
 
-    [[nodiscard]] LoadError failure(int slot = 2) const
+    [[nodiscard]] LoadError failure(int saveSlotNumber = 2) const
     {
-        const auto loaded = loadSlot(game.get(), slot);
+        const auto loaded = loadSlot(game.get(), saveSlotNumber);
         REQUIRE_FALSE(loaded);
         return loaded.error();
     }

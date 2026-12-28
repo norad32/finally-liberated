@@ -5,7 +5,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
 
-void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot)
+void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int weaponSlotIndex, Projectile & shot)
 {
     constexpr int bubbles = 2;
     constexpr int odds = 4;
@@ -18,5 +18,5 @@ void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target,
         }
     }
 
-    weapon::project(game.battlefield, attacker, slot, shot, weapon::aimAtUnit(game.battlefield, target, shot.tile));
+    weapon::project(game.battlefield, attacker, weaponSlotIndex, shot, weapon::aimAtUnit(game.battlefield, target, shot.tile));
 }

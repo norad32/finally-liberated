@@ -39,21 +39,21 @@ bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, 
     roster->currentCompany = storage::at(header, regiment_record::cursor);
     roster->mask = storage::at(header, regiment_record::presence);
 
-    for (int slot = 0; slot < 4; slot++)
+    for (int companySlot = 0; companySlot < 4; companySlot++)
     {
-        if ((roster->mask & binary::bit(slot)) == 0U)
+        if ((roster->mask & binary::bit(companySlot)) == 0U)
         {
             continue;
         }
 
-        const auto record = header.subspan(army.companyOffset.at(slot));
-        auto & original = campaignRegiment->originals.at(slot);
+        const auto record = header.subspan(army.companyOffset.at(companySlot));
+        auto & original = campaignRegiment->originals.at(companySlot);
         original.header = record.front() + 2U + storage::at(record, record.front() + 1U);
         const auto prefix = record.first(original.header + regiment_record::companyBytes);
         original.bytes.assign(prefix.begin(), prefix.end());
     }
 
-    memcpy(roster->currentSlot.data(), army.cursor.data(), sizeof army.cursor);
+    memcpy(roster->currentDetachmentSlot.data(), army.cursor.data(), sizeof army.cursor);
     memcpy(roster->nextSerial.data(), army.nextSerial.data(), sizeof army.nextSerial);
     memcpy(roster->tail.data(), army.tail.data(), sizeof army.tail);
     memcpy(roster->experience.data(), army.experience.data(), sizeof army.experience);
@@ -82,7 +82,7 @@ bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, 
 
         campaignRegiment->cards.at(i) = card;
         campaignRegiment->company.at(i) = army.company.at(i);
-        campaignRegiment->slots.at(i) = army.slots.at(i);
+        campaignRegiment->detachmentSlots.at(i) = army.detachmentSlots.at(i);
         roster->strength.at(i) = army.strength.at(i);
         roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::status);
         roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::hasMissingUnits);

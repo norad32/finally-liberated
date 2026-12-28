@@ -90,13 +90,13 @@ bool isValidHint(int flags, unsigned battleHint)
     return true;
 }
 
-header_file::SlotRecord captureSlot(const Session & session, const char * title, int slot)
+header_file::SlotRecord captureSaveSlot(const Session & session, const char * title, int saveSlotNumber)
 {
     const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     header_file::SlotRecord record;
 
-    if (session.battle && (slot == 0))
+    if (session.battle && (saveSlotNumber == 0))
     {
         /* Copy all 24 bytes, including the adjacent path and NewPlayer resource name after the
            terminator. */

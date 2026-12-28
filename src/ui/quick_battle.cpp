@@ -376,22 +376,22 @@ bool openArmy(Game * game)
 
 } // namespace
 
-void selectRosterCompany(Game * game, int slot)
+void selectRosterCompany(Game * game, int companySlot)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
-    quickBattleSetup->slot = slot;
-    quickBattleSetup->companies.at(slot).current = 0;
+    quickBattleSetup->companySlot = companySlot;
+    quickBattleSetup->companies.at(companySlot).current = 0;
     Session * session = &game->session;
 
     if (session->strategicMap)
     {
-        session->armies.front().roster.currentCompany = slot;
-        session->armies.front().roster.currentSlot.at(slot) = 0;
+        session->armies.front().roster.currentCompany = companySlot;
+        session->armies.front().roster.currentDetachmentSlot.at(companySlot) = 0;
         session->armies.front().roster.resourcePoints = game->setup.resourcePoints.front();
 
         for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->armies.front().company.at(i), slot) &&
+            if (std::cmp_equal(session->armies.front().company.at(i), companySlot) &&
                 std::cmp_less(session->armies.front().roster.strength.at(i), session->armies.front().cards.at(i)->count))
             {
                 session->armies.front().roster.hasMissingUnits.at(i) = 1;
@@ -400,12 +400,12 @@ void selectRosterCompany(Game * game, int slot)
     }
 }
 
-void transfer_list::importCompanyCommander(QuickBattleSetup & quickBattleSetup, const RegimentRoster & army, int slot)
+void transfer_list::importCompanyCommander(QuickBattleSetup & quickBattleSetup, const RegimentRoster & army, int companySlot)
 {
-    CompanyCommander & companyCommander = quickBattleSetup.imported.at(slot);
+    CompanyCommander & companyCommander = quickBattleSetup.imported.at(companySlot);
     Reader fields = {
-        .p = army.companyCommander.at(slot).data(),
-        .left = sizeof army.companyCommander.at(slot),
+        .p = army.companyCommander.at(companySlot).data(),
+        .left = sizeof army.companyCommander.at(companySlot),
         .failed = false,
     };
     memcpy(companyCommander.name.data(), take(&fields, record_size::titleBytes), record_size::titleBytes);
@@ -421,8 +421,8 @@ void transfer_list::importCompanyCommander(QuickBattleSetup & quickBattleSetup, 
         category = dword(&fields);
     }
 
-    quickBattleSetup.companies.at(slot).companyCommander = &companyCommander;
-    quickBattleSetup.companies.at(slot).assigned = army.nextSerial.at(slot) - 1;
+    quickBattleSetup.companies.at(companySlot).companyCommander = &companyCommander;
+    quickBattleSetup.companies.at(companySlot).assigned = army.nextSerial.at(companySlot) - 1;
 }
 
 namespace
@@ -434,7 +434,7 @@ void importRegiment(QuickBattleSetup & quickBattleSetup, const Session & session
 {
     const auto & army = session.armies.front().roster;
     quickBattleSetup.companies = {};
-    quickBattleSetup.slot = army.currentCompany;
+    quickBattleSetup.companySlot = army.currentCompany;
 
     for (int i = 0; i < 4; i++)
     {
@@ -447,10 +447,10 @@ void importRegiment(QuickBattleSetup & quickBattleSetup, const Session & session
     for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
     {
         auto & company = quickBattleSetup.companies.at(session.armies.front().company.at(i));
-        const int slot = session.armies.front().slots.at(i) - 1;
-        company.cards.at(slot) = session.armies.front().cards.at(i);
-        company.serial.at(slot) = army.serial.at(i);
-        company.detachmentCommanders.at(slot) = army.detachmentCommanders.at(i);
+        const int detachmentSlot = session.armies.front().detachmentSlots.at(i) - 1;
+        company.cards.at(detachmentSlot) = session.armies.front().cards.at(i);
+        company.serial.at(detachmentSlot) = army.serial.at(i);
+        company.detachmentCommanders.at(detachmentSlot) = army.detachmentCommanders.at(i);
     }
 }
 
@@ -461,7 +461,7 @@ void commitRegiment(Session & session)
     campaignRegiment.companies = session.armies.front().companies;
     campaignRegiment.cards = session.armies.front().cards;
     campaignRegiment.company = session.armies.front().company;
-    campaignRegiment.slots = session.armies.front().slots;
+    campaignRegiment.detachmentSlots = session.armies.front().detachmentSlots;
 }
 
 } // namespace
@@ -484,7 +484,7 @@ bool editCompany(Game * game, int index)
         imageLoad(game->root, "bin/scroll.img", &game->setup.scroll, false) && openArmy(game))
     {
         importRegiment(*quickBattleSetup, *session);
-        quickBattleSetup->slot = index;
+        quickBattleSetup->companySlot = index;
         openCompanyScreen(game);
 
         if (game->screen == Screen::CompanyScreen)
@@ -500,16 +500,17 @@ bool editCompany(Game * game, int index)
 }
 
 /* Keep the strategic vectors in company/slot order. */
-int insertCard(Game * game, const Company * c, int slot)
+int insertCard(Game * game, const Company * c, int detachmentSlot)
 {
     Session * session = &game->session;
     RegimentRoster * army = &session->armies.front().roster;
-    const int company = game->quickBattleSetup->slot;
+    const int company = game->quickBattleSetup->companySlot;
     int i = 0;
 
     while ((i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr) &&
            (std::cmp_less(session->armies.front().company.at(i), company) ||
-            (std::cmp_equal(session->armies.front().company.at(i), company) && (session->armies.front().slots.at(i) <= slot))))
+            (std::cmp_equal(session->armies.front().company.at(i), company) &&
+             (session->armies.front().detachmentSlots.at(i) <= detachmentSlot))))
     {
         i++;
     }
@@ -524,22 +525,22 @@ int insertCard(Game * game, const Company * c, int slot)
         moveCard(session, j, j - 1);
     }
 
-    const DetachmentCard * card = c->cards.at(slot);
+    const DetachmentCard * card = c->cards.at(detachmentSlot);
     session->armies.front().cards.at(i) = card;
     session->armies.front().company.at(i) = company;
-    session->armies.front().slots.at(i) = slot + 1;
+    session->armies.front().detachmentSlots.at(i) = detachmentSlot + 1;
     army->status.at(i) = 0;
     army->experience.at(i) = card->experience;
-    army->serial.at(i) = c->serial.at(slot);
+    army->serial.at(i) = c->serial.at(detachmentSlot);
     army->strength.at(i) = card->count;
     army->hasMissingUnits.at(i) = 0U;
     army->live.at(i) = regiment_record::liveUnits(card->count);
     army->tail.at(i) = 0;
     memcpy(army->detachmentCommanders.at(i).data(),
-           c->detachmentCommanders.at(slot).data(),
+           c->detachmentCommanders.at(detachmentSlot).data(),
            sizeof army->detachmentCommanders.at(i));
     army->nextSerial.at(company) = c->assigned + 1;
-    army->currentSlot.at(company) = slot;
+    army->currentDetachmentSlot.at(company) = detachmentSlot;
     army->resourcePoints = game->setup.resourcePoints.front();
     return i;
 }
@@ -753,10 +754,10 @@ void drawBadge(Game * game, int x, int y, unsigned primary, unsigned secondary, 
     }
 }
 
-void badges(Game * game, const CompanyCommander * companyCommander, int slot, int x, int y)
+void badges(Game * game, const CompanyCommander * companyCommander, int detachmentSlot, int x, int y)
 {
-    const uint32_t category = companyCommander->category.at(slot);
-    const uint32_t nationality = companyCommander->nationality.at(slot) >> 16U;
+    const uint32_t category = companyCommander->category.at(detachmentSlot);
+    const uint32_t nationality = companyCommander->nationality.at(detachmentSlot) >> 16U;
 
     if (category == UINT32_MAX)
     {
@@ -873,11 +874,11 @@ void companyCommanderPreview(Game * game)
 
 } // namespace
 
-void companyTitle(const Game * game, int slot, char * text, size_t size)
+void companyTitle(const Game * game, int companySlot, char * text, size_t size)
 {
     const Session * session = &game->session;
-    const char * name = session->strategicMap ? session->view.report.labels.at(slot).at(1).data() : "";
-    text::write({text, size}, "Company %d%s%s", slot + 1, ((*name) != 0) ? "    " : "", name);
+    const char * name = session->strategicMap ? session->view.report.labels.at(companySlot).at(1).data() : "";
+    text::write({text, size}, "Company %d%s%s", companySlot + 1, ((*name) != 0) ? "    " : "", name);
 }
 
 namespace
@@ -1128,7 +1129,7 @@ void selectRow(const Game * game, int index)
 int buyCard(Game * game, const DetachmentCard * card)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
-    Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
+    Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
 
     if (card->cost > game->setup.resourcePoints.at(quickBattleSetup->player))
     {
@@ -1184,7 +1185,7 @@ void purchase(Game * game, bool defaults)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
     const CompanyCommander * companyCommander = &quickBattleSetup->companyCommanders.at(quickBattleSetup->index);
-    Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
+    Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
     company->companyCommander = companyCommander;
     game->session.resourcePoints -= companyCommander->rank * quick_battle_layout::rankCost;
     game->setup.resourcePoints.at(quickBattleSetup->player) = game->session.resourcePoints;
@@ -1248,7 +1249,7 @@ void assembleCompanies(Game * game,
             }
         }
 
-        army->currentSlot.at(i) = company->current;
+        army->currentDetachmentSlot.at(i) = company->current;
 
         for (int j = 0; j < 4; j++)
         {
@@ -1261,7 +1262,7 @@ void assembleCompanies(Game * game,
 
             Army & target = session->armies.at(armyIndex);
             target.cards.at(detachmentCount) = card;
-            target.slots.at(detachmentCount) = j + 1;
+            target.detachmentSlots.at(detachmentCount) = j + 1;
             target.company.at(detachmentCount) = i;
             army->serial.at(detachmentCount) = company->serial.at(j);
 
@@ -1393,18 +1394,18 @@ void assignArmies(Session & session, const Setup & setup)
         army.human = false;
     }
 
-    for (size_t slot = 0; slot < setup.armyType.size(); slot++)
+    for (size_t playerSlot = 0; playerSlot < setup.armyType.size(); playerSlot++)
     {
-        if (setup.armyType.at(slot) == empty)
+        if (setup.armyType.at(playerSlot) == empty)
         {
             continue;
         }
 
         Army & army = session.armies.at(session.armyCount++);
-        army.armyType = army_type::imperial + setup.armyType.at(slot);
-        army.human = setup.computer.at(slot) == 0;
-        army.resourcePoints = setup.resourcePoints.at(slot);
-        memcpy(army.armyLeader.data(), setup.armyLeaders.at(slot).data(), sizeof army.armyLeader);
+        army.armyType = army_type::imperial + setup.armyType.at(playerSlot);
+        army.human = setup.computer.at(playerSlot) == 0;
+        army.resourcePoints = setup.resourcePoints.at(playerSlot);
+        memcpy(army.armyLeader.data(), setup.armyLeaders.at(playerSlot).data(), sizeof army.armyLeader);
     }
 }
 
@@ -1545,14 +1546,14 @@ void changeRegiment(Session & session, QuickBattleSetup & quickBattleSetup, int 
 
 int firstVacancy(const QuickBattleSetup & quickBattleSetup)
 {
-    int slot = 0;
+    int companySlot = 0;
 
-    while ((slot < 4) && (quickBattleSetup.companies.at(slot).companyCommander != nullptr))
+    while ((companySlot < 4) && (quickBattleSetup.companies.at(companySlot).companyCommander != nullptr))
     {
-        slot++;
+        companySlot++;
     }
 
-    return slot;
+    return companySlot;
 }
 
 bool handleCompanyCommand(int id, Game * game, QuickBattleSetup * quickBattleSetup)
@@ -1565,33 +1566,34 @@ bool handleCompanyCommand(int id, Game * game, QuickBattleSetup * quickBattleSet
 
     if ((id == quick_battle_layout::transferScreen) && game->session.strategicMap)
     {
-        const int slot = firstVacancy(*quickBattleSetup);
+        const int companySlot = firstVacancy(*quickBattleSetup);
 
-        if (slot < 4)
+        if (companySlot < 4)
         {
-            transfer_list::openCompany(*game, slot);
+            transfer_list::openCompany(*game, companySlot);
         }
 
         return true;
     }
 
-    if ((id == quick_battle_ui::add) || ((id >= quick_battle_ui::slot) && (id < quick_battle_ui::slot + 4)))
+    if ((id == quick_battle_ui::add) || ((id >= quick_battle_ui::companySlot) && (id < quick_battle_ui::companySlot + 4)))
     {
-        const int slot = id == quick_battle_ui::add ? firstVacancy(*quickBattleSetup) : id - quick_battle_ui::slot;
+        const int companySlot =
+            id == quick_battle_ui::add ? firstVacancy(*quickBattleSetup) : id - quick_battle_ui::companySlot;
 
-        if (slot == 4)
+        if (companySlot == 4)
         {
             return true;
         }
 
-        if (game->session.strategicMap && (quickBattleSetup->companies.at(slot).companyCommander == nullptr))
+        if (game->session.strategicMap && (quickBattleSetup->companies.at(companySlot).companyCommander == nullptr))
         {
             return true;
         }
 
-        quickBattleSetup->slot = slot;
+        quickBattleSetup->companySlot = companySlot;
 
-        if (quickBattleSetup->companies.at(slot).companyCommander != nullptr)
+        if (quickBattleSetup->companies.at(companySlot).companyCommander != nullptr)
         {
             openCompanyScreen(game);
             return true;
@@ -1650,23 +1652,23 @@ bool handlePurchaseCommand(int id, Game * game, QuickBattleSetup * quickBattleSe
 
 void refundPurchase(Game * game, QuickBattleSetup & quickBattleSetup)
 {
-    const int slot = quickBattleSetup.companyScreen.transferScreen.slot;
+    const int transferSlot = quickBattleSetup.companyScreen.transferScreen.transferSlot;
     auto & resourcePoints = game->setup.resourcePoints.at(quickBattleSetup.player);
 
     if (!quickBattleSetup.companyScreen.active)
     {
-        auto & company = quickBattleSetup.companies.at(slot);
+        auto & company = quickBattleSetup.companies.at(transferSlot);
         game->session.resourcePoints += transfer_list::companyCost(company);
         resourcePoints = game->session.resourcePoints;
         company = {};
         return;
     }
 
-    auto & company = quickBattleSetup.companies.at(quickBattleSetup.slot);
-    auto & card = company.cards.at(slot);
+    auto & company = quickBattleSetup.companies.at(quickBattleSetup.companySlot);
+    auto & card = company.cards.at(transferSlot);
     resourcePoints += card->cost;
     card = nullptr;
-    company.current = slot;
+    company.current = transferSlot;
     refreshCompanyScreen(game);
 }
 
@@ -1775,7 +1777,7 @@ void armyShortcut(Game * game, int key)
     }
     else if ((key >= '1') && (key <= '4'))
     {
-        command(game, quick_battle_ui::slot + key - '1');
+        command(game, quick_battle_ui::companySlot + key - '1');
     }
 }
 
@@ -1852,10 +1854,10 @@ void armyHint(QuickBattleSetup * quickBattleSetup, int key, bool campaign)
     constexpr int occupiedSlot = 202;
     constexpr int vacantSlot = 203;
 
-    if ((key >= quick_battle_ui::slot) && (key < quick_battle_ui::slot + 4))
+    if ((key >= quick_battle_ui::companySlot) && (key < quick_battle_ui::companySlot + 4))
     {
-        key =
-            quickBattleSetup->companies.at(key - quick_battle_ui::slot).companyCommander != nullptr ? occupiedSlot : vacantSlot;
+        key = quickBattleSetup->companies.at(key - quick_battle_ui::companySlot).companyCommander != nullptr ? occupiedSlot
+                                                                                                             : vacantSlot;
 
         if (campaign)
         {
@@ -1993,9 +1995,9 @@ void quickBattleInput(Game * game, Input input)
             const bool activate = game->pressed == -hit;
             game->pressed = 0;
 
-            if (activate && (hit >= quick_battle_ui::slot) && (hit < quick_battle_ui::slot + 4))
+            if (activate && (hit >= quick_battle_ui::companySlot) && (hit < quick_battle_ui::companySlot + 4))
             {
-                transfer_list::openCompany(*game, hit - quick_battle_ui::slot);
+                transfer_list::openCompany(*game, hit - quick_battle_ui::companySlot);
             }
         }
 

@@ -191,7 +191,7 @@ struct SavedBattle
 
 struct SaveGame
 {
-    header_file::SlotRecord slot;
+    header_file::SlotRecord saveSlotRecord;
     header_file::CampaignRecord progress;
     uint32_t playMode{};
     std::array<std::optional<SavedRegiment>, game_limits::armySlots> players;
@@ -200,8 +200,8 @@ struct SaveGame
 
     static void fields(auto & file, auto & saved)
     {
-        file(saved.slot, saved.progress, saved.playMode);
-        const bool quickBattleSetup = (saved.slot.flags & session_flag::quickBattle) != 0U;
+        file(saved.saveSlotRecord, saved.progress, saved.playMode);
+        const bool quickBattleSetup = (saved.saveSlotRecord.flags & session_flag::quickBattle) != 0U;
 
         if (quickBattleSetup)
         {
@@ -212,7 +212,7 @@ struct SaveGame
         }
 
         file.optional(saved.campaign, !quickBattleSetup);
-        file.optional(saved.battle, quickBattleSetup || ((saved.slot.flags & session_flag::tacticalSave) != 0U));
+        file.optional(saved.battle, quickBattleSetup || ((saved.saveSlotRecord.flags & session_flag::tacticalSave) != 0U));
     }
 };
 

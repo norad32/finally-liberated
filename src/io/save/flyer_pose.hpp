@@ -10,7 +10,7 @@ namespace save_io
 
 class LoadLog;
 
-[[nodiscard]] bool canSaveFlyer(const Session & session, const Unit & unit, int slot);
+[[nodiscard]] bool canSaveFlyer(const Session & session, const Unit & unit, int saveSlotNumber);
 [[nodiscard]] battle_file::FlyerRecord captureFlyerPose(const Unit & unit);
 
 // Parked flyers use an off-map tile. Validate the location before reading the altitude.

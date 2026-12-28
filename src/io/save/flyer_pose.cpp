@@ -80,7 +80,7 @@ bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altit
 
 } // namespace
 
-bool canSaveFlyer(const Session & session, const Unit & unit, int slot)
+bool canSaveFlyer(const Session & session, const Unit & unit, int saveSlotNumber)
 {
     if (!isStrikeCraft(unit) || !matchesType(unit))
     {
@@ -99,7 +99,7 @@ bool canSaveFlyer(const Session & session, const Unit & unit, int slot)
         return true;
     }
 
-    return (slot == 0) || parked;
+    return (saveSlotNumber == 0) || parked;
 }
 
 battle_file::FlyerRecord captureFlyerPose(const Unit & unit)

@@ -32,16 +32,16 @@ TEST_CASE_METHOD(ManualSlot, "ListSlots_Should_ReturnNewTitle_If_ManualSaveIsOve
 {
     REQUIRE(saveSlot(game.get(), 7, "Before the attack"));
     REQUIRE(saveSlot(game.get(), 7, "Victory"));
-    const auto slot = listedSlot();
-    CHECK(std::string_view{slot.title.data()} == "Victory");
+    const auto saveRow = listedSlot();
+    CHECK(std::string_view{saveRow.title.data()} == "Victory");
 }
 
 TEST_CASE_METHOD(ManualSlot, "ListSlots_Should_KeepManualTitle_If_ReplacementIsRejected", "[io][save][roundtrip]")
 {
     REQUIRE(saveSlot(game.get(), 7, "Before the attack"));
     REQUIRE_FALSE(saveSlot(game.get(), 7, ""));
-    const auto slot = listedSlot();
-    CHECK(std::string_view{slot.title.data()} == "Before the attack");
+    const auto saveRow = listedSlot();
+    CHECK(std::string_view{saveRow.title.data()} == "Before the attack");
 }
 
 TEST_CASE_METHOD(test_support::QuickBattle, "SaveSlot_Should_RetryTemporaryNameCollision", "[io][save][slot]")

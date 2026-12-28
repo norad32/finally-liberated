@@ -51,10 +51,10 @@ bool restoreDetachment(LoadLog & log,
                        Session & session,
                        const Catalogue & catalogue,
                        Random & random,
-                       DetachmentSlot slot)
+                       DetachmentSlot detachmentSlot)
 {
-    const auto context = detachmentContext(session, slot.armyIndex, slot.index);
-    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalogue, context, slot.rosterIndex);
+    const auto context = detachmentContext(session, detachmentSlot.armyIndex, detachmentSlot.index);
+    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalogue, context, detachmentSlot.rosterIndex);
 
     if (!header)
     {
@@ -82,7 +82,7 @@ bool restoreDetachment(LoadLog & log,
 
     if (header->count == 0)
     {
-        session.armies.at(slot.armyIndex).detachmentFlags.at(slot.index) |= detachment_flag::done;
+        session.armies.at(detachmentSlot.armyIndex).detachmentFlags.at(detachmentSlot.index) |= detachment_flag::done;
     }
 
     return true;

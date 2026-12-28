@@ -13,26 +13,27 @@ constexpr int pulsaMinimum = 12;
 
 } // namespace
 
-const Weapon * unitWeapon(const Unit & unit, int slot)
+const Weapon * unitWeapon(const Unit & unit, int weaponSlotIndex)
 {
     const UnitType * unitType = unit.unitType;
 
-    if ((slot < 0) || std::cmp_greater_equal(slot, unitType->count) || (unitType->weapons.at(slot) == -2))
+    if ((weaponSlotIndex < 0) || std::cmp_greater_equal(weaponSlotIndex, unitType->count) ||
+        (unitType->weapons.at(weaponSlotIndex) == -2))
     {
         return nullptr;
     }
 
     if (unit.isTitan())
     {
-        return unit.weaponSlots.at(slot);
+        return unit.weaponSlots.at(weaponSlotIndex);
     }
 
-    return unitType->weapons.at(slot) == -1 ? unit.replacement : unitType->weapon.at(slot);
+    return unitType->weapons.at(weaponSlotIndex) == -1 ? unit.replacement : unitType->weapon.at(weaponSlotIndex);
 }
 
-bool weaponDisabled(const Unit & unit, int slot)
+bool weaponDisabled(const Unit & unit, int weaponSlotIndex)
 {
-    return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(slot)) != 0U);
+    return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(weaponSlotIndex)) != 0U);
 }
 
 void weaponBounds(const Unit & unit, int * maximum, int * minimum)

@@ -7,7 +7,7 @@
 
 /* The weapon slot index in a set of optional weapons and the layer in its SET are independent. Keep the
    choices shared by the editor and slot reader. */
-const WeaponSlot * weaponSlotOptions(int key, int slot)
+const WeaponSlot * weaponSlotOptions(int key, int weaponSlotIndex)
 {
     static const std::array<OptionalWeapon, 4> missiles = {
         {{.key = 1003, .page = 0}, {.key = 1072, .page = 0}, {.key = 1069, .page = 0}, {}},
@@ -141,7 +141,7 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
         },
     });
 
-    if (static_cast<unsigned>(slot) >= 4)
+    if (static_cast<unsigned>(weaponSlotIndex) >= 4)
     {
         return nullptr;
     }
@@ -153,7 +153,7 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
             continue;
         }
 
-        const WeaponSlot * weaponSlot = &layout.weaponSlots.at(slot);
+        const WeaponSlot * weaponSlot = &layout.weaponSlots.at(weaponSlotIndex);
         return !weaponSlot->options.empty() ? weaponSlot : nullptr;
     }
 
@@ -163,10 +163,10 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
 namespace
 {
 
-const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon * gun, int * layer)
+const OptionalWeapon * choice(const UnitType & unitType, int weaponSlotIndex, const Weapon * gun, int * layer)
 {
-    if ((gun == nullptr) || ((unitType.flags & unit_type_flag::hasOptionalWeapons) == 0U) || (slot < 0) ||
-        std::cmp_greater_equal(slot, unitType.count) || (unitType.weapons.at(slot) != -1))
+    if ((gun == nullptr) || ((unitType.flags & unit_type_flag::hasOptionalWeapons) == 0U) || (weaponSlotIndex < 0) ||
+        std::cmp_greater_equal(weaponSlotIndex, unitType.count) || (unitType.weapons.at(weaponSlotIndex) != -1))
     {
         return nullptr;
     }
@@ -175,7 +175,7 @@ const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon 
        button zero. */
     int button = 0;
 
-    for (int i = 0; i < slot; i++)
+    for (int i = 0; i < weaponSlotIndex; i++)
     {
         button += static_cast<int>(unitType.weapons.at(i) == -1);
     }
@@ -207,11 +207,11 @@ const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon 
 
 } // namespace
 
-bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key)
+bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int weaponSlotIndex, int key)
 {
     int layer{};
     const Weapon * gun = findWeapon(catalogue, key);
-    const OptionalWeapon * option = choice(*unit.unitType, slot, gun, &layer);
+    const OptionalWeapon * option = choice(*unit.unitType, weaponSlotIndex, gun, &layer);
 
     if (option == nullptr)
     {
@@ -224,7 +224,7 @@ bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key)
     }
     else
     {
-        unit.weaponSlots.at(slot) = gun;
+        unit.weaponSlots.at(weaponSlotIndex) = gun;
         unit.pages.at(layer) = static_cast<int16_t>(option->page);
     }
 

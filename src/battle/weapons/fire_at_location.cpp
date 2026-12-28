@@ -31,9 +31,10 @@ bool canFireAtLocation(const Weapon & weapon)
     return (weapon.effect() == WeaponEffect::Barrage) || (weapon.effect() == WeaponEffect::PulsaRokkit);
 }
 
-bool canFire(const Unit & unit, int slot, int distance)
+bool canFire(const Unit & unit, int weaponSlotIndex, int distance)
 {
-    return ((unit.disabledSlots & binary::bit(slot)) == 0U) && weaponReaches(*unitWeapon(unit, slot), distance);
+    return ((unit.disabledSlots & binary::bit(weaponSlotIndex)) == 0U) &&
+           weaponReaches(*unitWeapon(unit, weaponSlotIndex), distance);
 }
 
 int weaponSlotEnd(const Unit & unit, const WeaponBank & profile)

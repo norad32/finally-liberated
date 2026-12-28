@@ -68,9 +68,9 @@ int combat::averageArmour(const Unit & attacker, const Unit & target)
     return (n != 0) ? total / n : 0;
 }
 
-int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot)
+int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int weaponSlotIndex)
 {
-    const Weapon * weapon = unitWeapon(attacker, slot);
+    const Weapon * weapon = unitWeapon(attacker, weaponSlotIndex);
     const Tile * tile = mapTile(battlefield.map, target.position.x, target.position.y);
 
     if ((weapon == nullptr) || (tile == nullptr))
@@ -81,7 +81,7 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
     const int penalty =
         ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*tile) + (target.entrenched ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
-    int chance = (board::percent - penalty) * attacker.unitType->baseHitChance.at(slot) / board::percent;
+    int chance = (board::percent - penalty) * attacker.unitType->baseHitChance.at(weaponSlotIndex) / board::percent;
     chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.armyIndex, attacker.detachment) - 1))) *
              chance / board::percent;
 
@@ -129,9 +129,9 @@ int penetrationShare(int penetration, int armour)
 
 } // namespace
 
-int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & target, int slot)
+int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & target, int weaponSlotIndex)
 {
-    const Weapon * weapon = unitWeapon(attacker, slot);
+    const Weapon * weapon = unitWeapon(attacker, weaponSlotIndex);
 
     if (weapon == nullptr)
     {
@@ -170,7 +170,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
     }
     else
     {
-        chance = hitChance(battlefield, attacker, target, slot);
+        chance = hitChance(battlefield, attacker, target, weaponSlotIndex);
     }
 
     int value = target.unitType->cost * (chance > board::percent ? board::percent : chance);

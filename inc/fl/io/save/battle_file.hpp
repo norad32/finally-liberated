@@ -139,7 +139,7 @@ struct DetachmentRecord
     uint16_t columns{};
     uint32_t flags{};
     uint16_t armyIndex{};
-    uint16_t slot{};
+    uint16_t detachmentSlot{};
     uint16_t unused{};
     uint16_t detachmentCost{};
     uint16_t experience{};
@@ -156,7 +156,7 @@ struct DetachmentRecord
              detachment.columns,
              detachment.flags,
              detachment.armyIndex,
-             detachment.slot,
+             detachment.detachmentSlot,
              detachment.unused,
              detachment.detachmentCost,
              detachment.experience,

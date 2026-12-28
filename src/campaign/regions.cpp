@@ -35,7 +35,7 @@ bool readRegiment(Reader * reader, Regiment * destination, const Catalogue * cat
     const uint8_t * start = reader->p;
     const auto record = save_io::decode<roster_file::RegimentRecord>(*reader);
 
-    if (!record || (record->companyMask > regiment_record::slotMask) ||
+    if (!record || (record->companyMask > regiment_record::detachmentSlotMask) ||
         (std::popcount(record->companyMask) != record->companies))
     {
         return false;
@@ -104,15 +104,15 @@ bool readRegionalCompany(Reader * reader, Regiment * destination, int index, con
 
     const auto company = save_io::decode<roster_file::CompanyRecord>(*reader);
 
-    if (!company || (company->slotMask > regiment_record::slotMask) ||
-        (std::popcount(company->slotMask) != company->detachments))
+    if (!company || (company->detachmentSlotMask > regiment_record::detachmentSlotMask) ||
+        (std::popcount(company->detachmentSlotMask) != company->detachments))
     {
         return false;
     }
 
     if (destination != nullptr)
     {
-        destination->cursor.at(index) = company->currentSlot;
+        destination->cursor.at(index) = company->currentDetachmentSlot;
         destination->nextSerial.at(index) = company->nextSerial;
         auto * const tail = std::ranges::copy(company->companyCommander, destination->companyCommanders.at(index).begin()).out;
         std::ranges::copy(company->companyCommanderTail, tail);
@@ -120,7 +120,8 @@ bool readRegionalCompany(Reader * reader, Regiment * destination, int index, con
 
     for (int j = 0; j < 4; j++)
     {
-        if (((company->slotMask & binary::bit(j)) != 0U) && !readDetachment(reader, destination, index, j, army, catalogue))
+        if (((company->detachmentSlotMask & binary::bit(j)) != 0U) &&
+            !readDetachment(reader, destination, index, j, army, catalogue))
         {
             return false;
         }
@@ -154,7 +155,7 @@ bool readDetachment(Reader * reader, Regiment * destination, int i, int j, const
         const int index = destination->detachmentCount++;
         destination->keys.at(index) = card->key;
         destination->company.at(index) = i;
-        destination->slots.at(index) = j + 1;
+        destination->detachmentSlots.at(index) = j + 1;
         destination->strength.at(index) = record->strength;
         destination->live.at(index) = live;
         destination->experience.at(index) = record->experience;

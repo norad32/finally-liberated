@@ -12,7 +12,7 @@ struct Regiment
 {
     std::array<size_t, 4> companyOffset;
     std::array<int16_t, map_limits::detachmentSlots> keys;
-    std::array<uint8_t, map_limits::detachmentSlots> slots;
+    std::array<uint8_t, map_limits::detachmentSlots> detachmentSlots;
     std::array<uint8_t, map_limits::detachmentSlots> strength;
     std::array<uint8_t, map_limits::detachmentSlots> company;
     uint8_t companies;

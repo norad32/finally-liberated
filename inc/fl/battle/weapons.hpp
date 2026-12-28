@@ -13,8 +13,8 @@ struct WeaponBank
     bool antiAir;
     int bank;
 };
-const Weapon * unitWeapon(const Unit & unit, int slot);
+const Weapon * unitWeapon(const Unit & unit, int weaponSlotIndex);
 [[nodiscard]] WeaponBank weaponBank(const Unit & unit, int bank);
 
-[[nodiscard]] bool weaponDisabled(const Unit & unit, int slot);
+[[nodiscard]] bool weaponDisabled(const Unit & unit, int weaponSlotIndex);
 void weaponBounds(const Unit & unit, int * maximum, int * minimum);

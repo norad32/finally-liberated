@@ -82,7 +82,7 @@ TEST_CASE_METHOD(CampaignRegimentRecord,
 TEST_CASE_METHOD(CampaignRegimentRecord, "ReadCampaignRegiment_Should_PreserveSparseDetachmentSlots", "[campaign][regiments]")
 {
     REQUIRE(decode());
-    CHECK(std::array{campaignRegiment.slots.front(), campaignRegiment.slots.at(1)} == std::array{2, 4});
+    CHECK(std::array{campaignRegiment.detachmentSlots.front(), campaignRegiment.detachmentSlots.at(1)} == std::array{2, 4});
 }
 
 TEST_CASE_METHOD(CampaignRegimentRecord, "ReadCampaignRegiment_Should_LeaveFollowingRecordUnread", "[campaign][regiments]")

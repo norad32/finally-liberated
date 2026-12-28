@@ -47,7 +47,7 @@ bool presetCards(Session * session, const Catalogue * catalogue)
         }
 
         session->armies.front().cards.at(detachment) = card;
-        session->armies.front().slots.at(detachment++) = i + 1;
+        session->armies.front().detachmentSlots.at(detachment++) = i + 1;
     }
 
     return true;

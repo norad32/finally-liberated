@@ -153,18 +153,18 @@ void preview(Game * game, int index)
     file = {};
 }
 
-bool selectWeaponSlot(Game * game, int slot)
+bool selectWeaponSlot(Game * game, int weaponSlotIndex)
 {
     OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
     const UnitOptionalWeapons * item = &optionalWeapons->items.at(optionalWeapons->current);
-    const WeaponSlot * weaponSlot = weaponSlotOptions(item->unitType->key, slot);
+    const WeaponSlot * weaponSlot = weaponSlotOptions(item->unitType->key, weaponSlotIndex);
 
     if (weaponSlot == nullptr)
     {
         return false;
     }
 
-    optionalWeapons->slot = slot;
+    optionalWeapons->weaponSlotIndex = weaponSlotIndex;
     optionalWeapons->choices = optionalWeapons->top = 0;
 
     for (const auto & option : weaponSlot->options)
@@ -193,7 +193,7 @@ bool selectWeaponSlot(Game * game, int slot)
 
     for (int i = 0; i < optionalWeapons->choices; i++)
     {
-        if (optionalWeapons->options.at(i) != item->weapons.at(slot))
+        if (optionalWeapons->options.at(i) != item->weapons.at(weaponSlotIndex))
         {
             continue;
         }
@@ -238,7 +238,7 @@ struct OptionalWeaponsHit
 
 OptionalWeaponsHit hit(const OptionalWeapons * optionalWeapons, int x, int y)
 {
-    for (int i = 0; i < optionalWeapons->slots; i++)
+    for (int i = 0; i < optionalWeapons->weaponSlotCount; i++)
     {
         if (contains(optionalWeapons->weaponSlots.at(i), x, y))
         {
@@ -273,7 +273,7 @@ bool showUnit(Game * game)
         previousUnit--;
     }
 
-    optionalWeapons->slots = 0;
+    optionalWeapons->weaponSlotCount = 0;
 
     for (int j = 0; std::cmp_less(j, item->unitType->count); j++)
     {
@@ -282,7 +282,7 @@ bool showUnit(Game * game)
             continue;
         }
 
-        const int i = optionalWeapons->slots++;
+        const int i = optionalWeapons->weaponSlotCount++;
         const WeaponSlot * weaponSlot = weaponSlotOptions(key, i);
 
         if (weaponSlot == nullptr)
@@ -309,7 +309,7 @@ bool showUnit(Game * game)
         }
     }
 
-    if ((optionalWeapons->slots == 0) || (weaponSlotOptions(key, optionalWeapons->slots) != nullptr))
+    if ((optionalWeapons->weaponSlotCount == 0) || (weaponSlotOptions(key, optionalWeapons->weaponSlotCount) != nullptr))
     {
         return false;
     }
@@ -541,7 +541,7 @@ void drawOptionalWeapons(Game * game)
     weaponStats(game,
                 optionalWeapons->options.at(optionalWeapons->index),
                 1,
-                item->unitType->baseHitChance.at(optionalWeapons->slot),
+                item->unitType->baseHitChance.at(optionalWeapons->weaponSlotIndex),
                 optional_weapons_layout::labelLeft,
                 optional_weapons_layout::weaponSlotTop);
     centre(game,
@@ -587,7 +587,7 @@ void drawOptionalWeapons(Game * game)
         }
     }
 
-    for (int i = 0; i < optionalWeapons->slots; i++)
+    for (int i = 0; i < optionalWeapons->weaponSlotCount; i++)
     {
         const Rect rect = optionalWeapons->weaponSlots.at(i);
         const char * label = item->weapons.at(i)->name.data();
@@ -607,7 +607,7 @@ void drawOptionalWeapons(Game * game)
                label,
                rect.x + optional_weapons_layout::weaponSlotCentre,
                rect.y + 4,
-               i == optionalWeapons->slot ? quick_battle_ui::light : quick_battle_ui::dim);
+               i == optionalWeapons->weaponSlotIndex ? quick_battle_ui::light : quick_battle_ui::dim);
     }
 }
 
@@ -620,11 +620,11 @@ void activate(Game * game, int id)
 
     if (id == optional_weapons_id::optionsButton)
     {
-        optionalWeapons->items.at(optionalWeapons->current).weapons.at(optionalWeapons->slot) =
+        optionalWeapons->items.at(optionalWeapons->current).weapons.at(optionalWeapons->weaponSlotIndex) =
             optionalWeapons->options.at(optionalWeapons->index);
     }
     else if ((id >= optional_weapons_id::weaponSlotButton) &&
-             (id < optional_weapons_id::weaponSlotButton + optionalWeapons->slots))
+             (id < optional_weapons_id::weaponSlotButton + optionalWeapons->weaponSlotCount))
     {
         if (!selectWeaponSlot(game, id - optional_weapons_id::weaponSlotButton))
         {

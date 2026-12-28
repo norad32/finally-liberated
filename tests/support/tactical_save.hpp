@@ -23,7 +23,7 @@ struct TacticalSave : BattleSave
     {
         session.armies.at(1).companies = 1;
         session.armies.at(1).cards.front() = &card;
-        session.armies.at(1).slots.front() = 1;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.count = 2;
         first = {.unitType = &type, .armyIndex = 1, .id = UnitId{19}};
         second = {.unitType = &type, .armyIndex = 1, .id = UnitId{7}};
@@ -32,7 +32,7 @@ struct TacticalSave : BattleSave
     void splitDetachments()
     {
         session.armies.at(1).cards.at(1) = &card;
-        session.armies.at(1).slots.at(1) = 2;
+        session.armies.at(1).detachmentSlots.at(1) = 2;
         second.detachment = 1;
     }
 

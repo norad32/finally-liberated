@@ -81,7 +81,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     memcpy(session->view.report.labels.data(), old->view.report.labels.data(), sizeof session->view.report.labels);
     session->armies.front().cards = old->armies.front().cards;
     session->armies.front().company = old->armies.front().company;
-    session->armies.front().slots = old->armies.front().slots;
+    session->armies.front().detachmentSlots = old->armies.front().detachmentSlots;
     bool ok = loadMap(game->root, target->map.data(), session->map);
 
     for (unsigned i = 0; ok && (i < target->objectiveCount); i++)

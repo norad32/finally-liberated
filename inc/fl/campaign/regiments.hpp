@@ -31,7 +31,7 @@ struct CampaignRegiment
     std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels{};
     int actions{};
     int companies{};
-    std::array<int, map_limits::detachmentSlots> slots{};
+    std::array<int, map_limits::detachmentSlots> detachmentSlots{};
     std::array<uint8_t, map_limits::detachmentSlots> company{};
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};
 };

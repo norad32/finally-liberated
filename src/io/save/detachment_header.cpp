@@ -73,7 +73,12 @@ bool countUnits(DetachmentHeader & header, const Session & session, DetachmentCo
     return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
-bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, int slot, const DetachmentCard & card, bool ai)
+bool assignDetachmentSlot(Session & session,
+                          DetachmentContext context,
+                          int rosterIndex,
+                          int detachmentSlot,
+                          const DetachmentCard & card,
+                          bool ai)
 {
     const int armyIndex = context.armyIndex;
     const int index = context.index;
@@ -83,7 +88,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
 
     if (!ai)
     {
-        if ((army.cards.at(index) != &card) || (army.slots.at(index) != slot))
+        if ((army.cards.at(index) != &card) || (army.detachmentSlots.at(index) != detachmentSlot))
         {
             return false;
         }
@@ -92,7 +97,8 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     {
         const Regiment & enemy = battleRegion(session)->enemy;
 
-        if ((rosterIndex >= enemy.detachmentCount) || std::cmp_not_equal(slot, enemy.slots.at(rosterIndex)) ||
+        if ((rosterIndex >= enemy.detachmentCount) ||
+            std::cmp_not_equal(detachmentSlot, enemy.detachmentSlots.at(rosterIndex)) ||
             (enemy.keys.at(rosterIndex) != card.key) || (enemy.company.at(rosterIndex) != companies.at(index)))
         {
             return false;
@@ -100,12 +106,12 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     }
 
     if ((armyIndex != 0) && quickBattle && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
-        (slot <= army.slots.at(index - 1)))
+        (detachmentSlot <= army.detachmentSlots.at(index - 1)))
     {
         return false;
     }
 
-    army.slots.at(index) = slot;
+    army.detachmentSlots.at(index) = detachmentSlot;
     army.cards.at(index) = &card;
     return true;
 }
@@ -171,7 +177,7 @@ std::optional<battle_file::DetachmentRecord>
 captureDetachmentHeader(const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [armyIndex, index, experience] = context;
-    const int slot = session.armies.at(armyIndex).slots.at(index);
+    const int detachmentSlot = session.armies.at(armyIndex).detachmentSlots.at(index);
     DetachmentHeader header{.flags = session.armies.at(armyIndex).detachmentFlags.at(index)};
 
     if (!collectUnitTypes(header, card) || !countUnits(header, session, context) || (header.count > card.count))
@@ -187,7 +193,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
     record.columns = slot_rules::lineFormation;
     record.flags = header.flags;
     record.armyIndex = armyIndex;
-    record.slot = slot;
+    record.detachmentSlot = detachmentSlot;
     record.detachmentCost = army.baseline.at(index);
     record.experience = experience;
     record.losses = army.losses.at(index);
@@ -212,13 +218,13 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
 {
     const auto [armyIndex, index, experience] = context;
     DetachmentHeader header{.count = record.units, .flags = record.flags};
-    const int slot = record.slot;
+    const int detachmentSlot = record.detachmentSlot;
     const int baseline = record.detachmentCost;
     const int key = record.card;
 
     if (!log.inRange("facing", record.facing, 0, slot_rules::lastFacing) || !log.expect("rows", record.rows, 1) ||
         !log.expect("columns", record.columns, slot_rules::lineFormation) ||
-        !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("slot", slot, 1, 4) ||
+        !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("detachment slot", detachmentSlot, 1, 4) ||
         !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
@@ -253,9 +259,9 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    if (!assignSlot(session, context, rosterIndex, slot, *card, ai))
+    if (!assignDetachmentSlot(session, context, rosterIndex, detachmentSlot, *card, ai))
     {
-        log.reject(LoadFailure::Damaged, "detachment {} in slot {} isn't the one of the army", key, slot);
+        log.reject(LoadFailure::Damaged, "detachment {} in detachment slot {} isn't the one of the army", key, detachmentSlot);
         return std::nullopt;
     }
 

@@ -114,7 +114,7 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     for (int i = 0; i < army.detachmentCount; i++)
     {
         if ((army.keys.at(i) != session.armies.front().cards.at(i)->key) ||
-            std::cmp_not_equal(army.slots.at(i), session.armies.front().slots.at(i)) ||
+            std::cmp_not_equal(army.detachmentSlots.at(i), session.armies.front().detachmentSlots.at(i)) ||
             std::cmp_not_equal(army.strength.at(i), session.armies.front().cards.at(i)->count))
         {
             return false;
@@ -185,7 +185,7 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
 std::optional<Destination>
 restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & random, const Catalogue & catalogue)
 {
-    const unsigned scenario = saved.slot.scenario;
+    const unsigned scenario = saved.saveSlotRecord.scenario;
     session.restored = true;
     // Even Quick Battle initialises the transfer list, despite having no list payload or difficulty field.
     session.transferList.initialised = true;

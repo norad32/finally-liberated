@@ -52,14 +52,14 @@ struct SaveError
 using Repairs = std::vector<std::string>;
 
 // Doesn't check whether the game can load it.
-std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int slot, const char * title);
-std::expected<Repairs, LoadError> loadSlot(Game * game, int slot);
+std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int saveSlotNumber, const char * title);
+std::expected<Repairs, LoadError> loadSlot(Game * game, int saveSlotNumber);
 // Only replaces an old save with one that loads again.
-std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title);
+std::expected<void, SaveError> saveSlot(Game * game, int saveSlotNumber, const char * title);
 
 namespace transfer_list
 {
 
-[[nodiscard]] bool storeCompany(Session & session, int slot);
+[[nodiscard]] bool storeCompany(Session & session, int companySlot);
 
 } // namespace transfer_list

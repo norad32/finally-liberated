@@ -105,7 +105,12 @@ void recordLaterTarget(const Battlefield & battlefield, bool first, int target, 
 
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
-void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const Weapon & weapon, int slot, Choices * c)
+void selectTarget(Battlefield & battlefield,
+                  Dice dice,
+                  Unit & attacker,
+                  const Weapon & weapon,
+                  int weaponSlotIndex,
+                  Choices * c)
 {
     const bool first = c->move == noScore;
     const bool indirect = !weapon.needsLineOfSight();
@@ -131,7 +136,7 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
             continue;
         }
 
-        const int targetScore = targetValue(battlefield, dice, attacker, target, slot);
+        const int targetScore = targetValue(battlefield, dice, attacker, target, weaponSlotIndex);
         /* The initial search rates every enemy. Subsequent searches update the scratch target only
            for enemies in range. */
         c->scanned = i;

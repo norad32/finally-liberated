@@ -700,7 +700,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
                 "Select %s, Company %c, Detachment %d",
                 hit->unitType->name.data(),
                 'A' + session->armies.at(hit->armyIndex).company.at(hit->detachment),
-                session->armies.at(hit->armyIndex).slots.at(hit->detachment));
+                session->armies.at(hit->armyIndex).detachmentSlots.at(hit->detachment));
 
     return false;
 }
@@ -828,20 +828,20 @@ void hint(Game * game)
             return;
         }
 
-        char * slot = strstr(buffer.data(), "%s");
+        char * placeholder = strstr(buffer.data(), "%s");
 
-        if (slot == nullptr)
+        if (placeholder == nullptr)
         {
             strcpy(game->notice.data(), buffer.data());
         }
         else if ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions))
         {
-            *slot = 0;
+            *placeholder = 0;
             text::write(game->notice,
                         "%.40s%s%.40s",
                         buffer.data(),
                         unit->unitType->name.data(),
-                        &buffer.at(static_cast<size_t>(slot - buffer.data()) + 2));
+                        &buffer.at(static_cast<size_t>(placeholder - buffer.data()) + 2));
         }
         else if (id == battle_input_id::fire)
         {
@@ -1450,9 +1450,12 @@ void drawMovementStatus(Session * session,
         }
     }
 
-    const int slot = session->armies.at(unit->armyIndex).slots.at(unit->detachment);
-    text::write(
-        text, "%c%d %s", 'A' + session->armies.at(unit->armyIndex).company.at(unit->detachment), slot, unitType->name.data());
+    const int detachmentSlot = session->armies.at(unit->armyIndex).detachmentSlots.at(unit->detachment);
+    text::write(text,
+                "%c%d %s",
+                'A' + session->armies.at(unit->armyIndex).company.at(unit->detachment),
+                detachmentSlot,
+                unitType->name.data());
     paintText(out,
               session->view.small_font.asFile(),
               text.data(),
@@ -1466,14 +1469,16 @@ void drawMovementStatus(Session * session,
               battle_input_layout::nameX,
               battle_input_layout::nameY,
               palette::white);
-    const std::array<int, 4> slots = {{0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.back()}};
+    const std::array<int, 4> weaponSlotIndices = {
+        {0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.back()},
+    };
     int bank = weapon_bank::primary;
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
     {
         for (int j = 1; j < 4; j++)
         {
-            if ((i != 0) && (slots.at(j) == i))
+            if ((i != 0) && (weaponSlotIndices.at(j) == i))
             {
                 bank = j;
             }
@@ -2541,10 +2546,12 @@ void selectWeaponBank(Game & game, Input input)
 
     const Unit * unit = &session->units.at(session->selected);
     const UnitType * unitType = unit->unitType;
-    const std::array<int, 4> slots = {{1, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.at(1)}};
+    const std::array<int, 4> weaponSlotIndices = {
+        {1, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.at(1)},
+    };
     const int bank = input.key - '1';
 
-    if (slots.at(bank) == 0)
+    if (weaponSlotIndices.at(bank) == 0)
     {
         return;
     }

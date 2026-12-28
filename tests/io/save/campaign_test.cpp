@@ -54,7 +54,7 @@ Bytes regiment(int region, bool manned, int actions)
     {
         constexpr uint16_t card = 123;
         bytes.insert(bytes.end(), {1, 'A', 0});
-        append(bytes, roster_file::CompanyRecord{.detachments = 1, .slotMask = 1, .nextSerial = 2});
+        append(bytes, roster_file::CompanyRecord{.detachments = 1, .detachmentSlotMask = 1, .nextSerial = 2});
         append(bytes, roster_file::DetachmentRecord{.serial = 1, .strength = 1, .live = {0x80, 0, 0}, .card = card});
     }
 
@@ -92,7 +92,7 @@ struct CampaignBattle : test_support::QuickBattle
         session.armies.front().armyType = army_type::imperial;
         session.armies.at(1).armyType = army_type::ork;
         session.armies.at(1).human = false;
-        session.armies.front().slots.front() = 1;
+        session.armies.front().detachmentSlots.front() = 1;
         session.units.front().flags |= unit_flag::acted;
     }
 

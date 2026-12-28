@@ -71,10 +71,10 @@ struct RegionRecord
 struct CompanyRecord
 {
     std::array<uint8_t, regiment_record::cursor> companyCommander{};
-    uint8_t currentSlot{};
+    uint8_t currentDetachmentSlot{};
     uint8_t detachments{};
     std::array<uint8_t, 2> unknown{};
-    uint8_t slotMask{};
+    uint8_t detachmentSlotMask{};
     uint8_t unknown2{};
     std::array<uint8_t, regiment_record::companyCommanderTailBytes> companyCommanderTail{};
     uint8_t nextSerial{};
@@ -84,10 +84,10 @@ struct CompanyRecord
     static void fields(auto & file, auto & company)
     {
         file(company.companyCommander,
-             company.currentSlot,
+             company.currentDetachmentSlot,
              company.detachments,
              company.unknown,
-             company.slotMask,
+             company.detachmentSlotMask,
              company.unknown2,
              company.companyCommanderTail,
              company.nextSerial,
