@@ -550,7 +550,7 @@ bool editArmy(Game & game, int armyIndex)
     auto & setup = game.setup;
     const Army & army = session.armies.at(armyIndex);
     session.deploy_timer.cancel();
-    session.overview_timer.cancel();
+    session.corner_map_timer.cancel();
     session.viewer = armyIndex;
     setup.armyType.at(armyIndex) = army.armyType - army_type::imperial;
     setup.resourcePoints.at(armyIndex) = army.resourcePoints;
@@ -1334,7 +1334,7 @@ void deployCompanies(Game * game,
         session->selected = first;
     }
 
-    session->view.first_row = session->direction = session->departures_count = session->view.compass_front = 0;
+    session->view.first_row = session->direction = session->departures_count = session->view.facing_dial_front = 0;
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_battle_ui::lineBytes> text{};
@@ -1963,7 +1963,7 @@ void quickBattleInput(Game * game, Input input)
 
         if ((game->screen == Screen::Army) && (input.type == EventType::Up))
         {
-            // Closing a modal can expose a newly vacated slot under the pointer.
+            // Closing a modal can expose a newly vacated slot under the cursor.
             controlHit(game, input);
         }
 
@@ -1980,7 +1980,7 @@ void quickBattleInput(Game * game, Input input)
     game->y = input.y;
     const int hit = controlHit(game, input);
 
-    if ((game->screen == Screen::Army) && (binary::masked(input.key, pointer_button::pointerRight) != 0))
+    if ((game->screen == Screen::Army) && (binary::masked(input.key, cursor_button::cursorRight) != 0))
     {
         if (input.type == EventType::Down)
         {

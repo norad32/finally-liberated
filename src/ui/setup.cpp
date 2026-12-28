@@ -961,7 +961,7 @@ void choose(Game * game, const OptionControl * c)
 namespace
 {
 
-void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionControl *& hit)
+void handleSetupCursor(Game * game, Input input, Setup * setup, const OptionControl *& hit)
 {
     for (int i = 0; i < setup->count; i++)
     {
@@ -1103,7 +1103,7 @@ void setupInput(Game * game, Input input)
     setup->hint.front() = 0;
     const OptionControl * hit = nullptr;
 
-    handleSetupPointer(game, input, setup, hit);
+    handleSetupCursor(game, input, setup, hit);
 
     if ((input.type == EventType::Down) && (hit != nullptr))
     {

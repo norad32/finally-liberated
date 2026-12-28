@@ -123,7 +123,7 @@ using Frame = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
     }
 }
 
-void dispatchPointer(Game & game, SDL_Window * window, const SDL_Event & event)
+void dispatchCursor(Game & game, SDL_Window * window, const SDL_Event & event)
 {
     const bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
     const bool rightButton = !motion && (event.button.button == SDL_BUTTON_RIGHT);
@@ -175,8 +175,8 @@ void dispatchPointer(Game & game, SDL_Window * window, const SDL_Event & event)
 
     const EventType buttonAction = (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) ? EventType::Down : EventType::Up;
     const bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0U;
-    const unsigned modifiers = (shift ? static_cast<unsigned>(pointer_button::pointerShift) : 0U) |
-                               (rightButton ? static_cast<unsigned>(pointer_button::pointerRight) : 0U);
+    const unsigned modifiers = (shift ? static_cast<unsigned>(cursor_button::cursorShift) : 0U) |
+                               (rightButton ? static_cast<unsigned>(cursor_button::cursorRight) : 0U);
     handleInput(&game,
                 Input{
                     .type = motion ? EventType::Move : buttonAction,
@@ -224,7 +224,7 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
 
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             scroll_bar::cancel(game);
-            game.session.view.pointerOnMap = false;
+            game.session.view.cursorOnMap = false;
             game.session.view.edgeTicks = 0;
             break;
 
@@ -245,7 +245,7 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            dispatchPointer(game, window, event);
+            dispatchCursor(game, window, event);
             break;
 
         default:

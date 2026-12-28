@@ -75,7 +75,7 @@ constexpr int linePitch = 12;
 constexpr int halfRows = 56;
 constexpr int mapMargin = 8;
 constexpr int rows = 112;
-constexpr int blockedPointer = 9;
+constexpr int blockedCursor = 9;
 constexpr int outsideMessage = 0x2733;
 constexpr int blockedMessage = 0x2732;
 constexpr int terrainBytes = 40;
@@ -148,7 +148,7 @@ bool loadDeployment(Game * game, File resources)
                    session->view.leave.data(),
                    sizeof session->view.leave) &&
            imageLoad(game->root, "bin/scroll.img", &session->view.scroll, false) &&
-           imageLoad(game->root, "bin/mousex.img", &session->view.pointers, false);
+           imageLoad(game->root, "bin/mousex.img", &session->view.cursors, false);
 }
 
 /* The same list control alternates between units of the active detachment
@@ -467,7 +467,7 @@ void drawDeployment(Game * game)
 
         blit(out, &button->art, frame, button->rect.x, button->rect.y, true);
 
-        if (((id == session->view.compass_front) && (id == active)) ||
+        if (((id == session->view.facing_dial_front) && (id == active)) ||
             ((id == hover) && (id != active) && (id >= deployment_id::north) &&
              (id < deployment_id::north + board::directions)))
         {
@@ -555,7 +555,7 @@ void move(Game * game, int x, int y, int dir)
     if (!placeSelected(*session, x, y, dir))
     {
         strcpy(game->notice.data(), "Cannot deploy here.");
-        session->pointer = deployment_layout::blockedPointer;
+        session->cursor = deployment_layout::blockedCursor;
         return;
     }
 
@@ -603,7 +603,7 @@ namespace
 
 void resetDeploymentMarker(Game * g, Session * session)
 {
-    session->view.compass_front = 0;
+    session->view.facing_dial_front = 0;
 
     if (!session->moveInFormation)
     {
@@ -681,12 +681,12 @@ bool needsObjective(const Session & session)
 
 void toggleTransport(Session & session, const Unit & selected)
 {
-    constexpr int embarkingPointer = 7;
+    constexpr int embarkingCursor = 7;
 
     if ((squadSize(*selected.unitType) == board::squadMembers) && !selected.transportId)
     {
         session.view.loadingTransport = !session.view.loadingTransport;
-        session.pointer = session.view.loadingTransport ? embarkingPointer : 0;
+        session.cursor = session.view.loadingTransport ? embarkingCursor : 0;
     }
     else if ((selected.unitType->flags & unit_type_flag::transport) != 0U)
     {
@@ -754,7 +754,7 @@ void command(Game * g, int id)
 
     if ((id >= deployment_id::north) && (id < deployment_id::north + board::directions))
     {
-        session->view.compass_front = 0;
+        session->view.facing_dial_front = 0;
         session->direction = id - deployment_id::north;
 
         if (!session->moveInFormation)
@@ -839,7 +839,7 @@ void point(Game * game, int x, int y, bool click)
 
     if (!canPlace(*session, x, y))
     {
-        session->pointer = deployment_layout::blockedPointer;
+        session->cursor = deployment_layout::blockedCursor;
         message(resource(session->view.messages.asFile(), "MouseMess"),
                 tile->outside ? deployment_layout::outsideMessage : deployment_layout::blockedMessage,
                 game->notice.data(),
@@ -847,7 +847,7 @@ void point(Game * game, int x, int y, bool click)
         return;
     }
 
-    session->pointer = session->moveInFormation ? 2 : 1;
+    session->cursor = session->moveInFormation ? 2 : 1;
     std::array<char, deployment_layout::terrainBytes> label{};
 
     if (message(resource(session->view.messages.asFile(), "MouseMess"),
@@ -953,16 +953,16 @@ void hoverDeployment(Game * game, Input input, Session * s, int x, int y, int id
 
     if ((x >= viewport::width) || (y >= viewport::height))
     {
-        s->pointer = 0;
+        s->cursor = 0;
         game->last_column = game->last_row = -1;
 
         if (input.type == EventType::Move)
         {
             s->show_hint = true;
-            const bool overview = (x >= 490) && (x < 630) && (y >= 10) && (y < 150);
+            const bool cornerMap = (x >= 490) && (x < 630) && (y >= 10) && (y < 150);
             constexpr int listHint = 120;
-            constexpr int overviewHint = 1020;
-            const int mapHint = overview ? overviewHint : id;
+            constexpr int cornerMapHint = 1020;
+            const int mapHint = cornerMap ? cornerMapHint : id;
             controlHint(game, list ? listHint + static_cast<int>(s->moveInFormation) : mapHint);
         }
     }
@@ -991,7 +991,7 @@ void inspectDeploymentUnit(Game * game, Input input, Session * s, const SpritePi
     const int index = picked->owner - 1;
     const Unit * unit = &s->units.at(index);
     game->last_column = game->last_row = -1;
-    s->pointer = 0;
+    s->cursor = 0;
     text::write(game->notice,
                 "Select %s, Company A, Detachment %d",
                 unit->unitType->name.data(),
@@ -1032,8 +1032,8 @@ void selectDeploymentRow(Game * game, const Session * s, int x, int y)
     }
 }
 
-/* The list starts with the focus. Empty panel pixels and the overview leave it on the last
-   control under the pointer. */
+/* The list starts with the focus. Empty panel pixels and the corner map leave it on the last
+   control under the cursor. */
 void updateFocus(Session & session, int x, int y, int button)
 {
     const bool list = (x >= viewport::mapLeft) && (x < viewport::mapLeft + deployment_layout::frameWidth) &&
@@ -1058,7 +1058,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
         if (input.type == EventType::Down)
         {
             session.view.loadingTransport = false;
-            session.pointer = 0;
+            session.cursor = 0;
 
             if (picked != nullptr)
             {
@@ -1148,7 +1148,8 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'd':
-                s->view.compass_front = buttonAt(s->view.controls.data(), deployment_layout::controlCount, game->x, game->y);
+                s->view.facing_dial_front =
+                    buttonAt(s->view.controls.data(), deployment_layout::controlCount, game->x, game->y);
                 command(game, deployment_id::widthButton);
                 break;
 
@@ -1178,7 +1179,7 @@ void deploymentInput(Game * game, Input input)
 
         if ((id != prior) && (prior >= deployment_id::north) && (prior < deployment_id::north + board::directions))
         {
-            s->view.compass_front = prior;
+            s->view.facing_dial_front = prior;
         }
 
         updateFocus(*s, x, y, id);

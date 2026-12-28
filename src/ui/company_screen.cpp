@@ -991,7 +991,7 @@ void openCard(Game * game, const DetachmentCard * card)
             : card->unitTypes.front();
     openSetup(game, Screen::Codex);
 
-    // The pointer is already inside the newly opened window. A control
+    // The cursor is already inside the newly opened window. A control
     // under it takes focus; empty background keeps the initial selection.
     if (game->screen == Screen::Codex)
     {
@@ -1227,7 +1227,7 @@ void companyScreenInput(Game * game, Input input)
     const int id = hitControl(game, input.x, input.y);
     hint(game, id);
 
-    if (binary::masked(input.key, pointer_button::pointerRight) != 0)
+    if (binary::masked(input.key, cursor_button::cursorRight) != 0)
     {
         if (input.type == EventType::Down)
         {

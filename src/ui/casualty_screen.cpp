@@ -722,7 +722,7 @@ void drawCasualtyScreen(Game * game)
 namespace
 {
 
-void handleReportPointer(Game * game, Input input, const Rect & rect, bool & dismiss)
+void handleReportCursor(Game * game, Input input, const Rect & rect, bool & dismiss)
 {
     if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
     {
@@ -815,7 +815,7 @@ void casualtyScreenInput(Game * game, Input input)
                    ((input.type == EventType::Key) &&
                     ((input.key == 'd') || (input.key == key_code::escape) || (input.key == key_code::enter)));
 
-    handleReportPointer(game, input, rect, dismiss);
+    handleReportCursor(game, input, rect, dismiss);
 
     if (dismiss)
     {

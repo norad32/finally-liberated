@@ -90,7 +90,7 @@ TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_SelectLowerButton_If_TopPi
     CHECK(buttonAt(buttons.data(), 2, 21, 10) == 10);
 }
 
-TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_ReturnNoCommand_If_PointerIsPastRightEdge", "[ui][button]")
+TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_ReturnNoCommand_If_CursorIsPastRightEdge", "[ui][button]")
 {
     CHECK(buttonAt(buttons.data(), 2, 22, 10) == 0);
 }

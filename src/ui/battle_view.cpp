@@ -286,7 +286,7 @@ void idleHover(Game * game)
         }
     }
 
-    // After loading, wait until the units are drawn. Only then can the pointer find them.
+    // After loading, wait until the units are drawn. Only then can the cursor find them.
     if (std::exchange(view.skipHover, false))
     {
         view.await_hover = true;
@@ -296,7 +296,7 @@ void idleHover(Game * game)
     battleInput(game,
                 Input{
                     .type = EventType::Move,
-                    .key = game->session.battleView->shifted ? pointer_button::pointerShift : 0,
+                    .key = game->session.battleView->shifted ? cursor_button::cursorShift : 0,
                     .x = game->x,
                     .y = game->y,
                 });

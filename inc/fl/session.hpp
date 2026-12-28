@@ -86,7 +86,7 @@ struct ScreenState
 {
     std::array<UnitView, game_limits::maxUnits> unitViews;
     std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
-    Timer overview_timer;
+    Timer corner_map_timer;
     Timer deploy_timer;
     bool painted{};
     bool show_hint{};
@@ -95,7 +95,7 @@ struct ScreenState
     int top{};
     int zoom{};
     int direction{};
-    int pointer{};
+    int cursor{};
 
     struct Departure
     {

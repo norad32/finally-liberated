@@ -109,7 +109,7 @@ void endSession(Game * game)
     battle_view::finish(game);
     const int lastPending = s->last_pending;
     s->deploy_timer.cancel();
-    s->overview_timer.cancel();
+    s->corner_map_timer.cancel();
     freePages(s);
     s->reset(retain);
     s->difficulty = difficulty;

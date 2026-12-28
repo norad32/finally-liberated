@@ -35,7 +35,7 @@ void initialiseStage(Game & next, const Game & game, const SaveGame & saved, boo
     next.font = Asset::borrow(game.font.asFile());
     next.x = game.x;
     next.y = game.y;
-    next.pointer_moved = game.pointer_moved;
+    next.cursor_moved = game.cursor_moved;
     static_cast<Catalogue &>(next.catalogue) = game.catalogue.asCatalogue();
     next.extra_clock_env = game.extra_clock_env;
     next.nextUnitId = game.nextUnitId;

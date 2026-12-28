@@ -24,7 +24,7 @@ TEST_CASE("PointDirection_Should_FaceNorth_If_OffsetIsOnePixelSideways", "[battl
     CHECK(board::pointDirection(GENERATE(-1, 0, 1), 0) == 0);
 }
 
-TEST_CASE("PointDirection_Should_FollowCompass_If_OffsetPointsInEachDirection", "[battle][grid]")
+TEST_CASE("PointDirection_Should_FollowFacingDial_If_OffsetPointsInEachDirection", "[battle][grid]")
 {
     struct Example
     {

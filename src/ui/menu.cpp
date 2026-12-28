@@ -261,7 +261,7 @@ bool loadInterface(Game * game, const char * root)
     return valid && readAsset(root, "char1216.fnt", &game->font) &&
            ((game->background.pixels != nullptr) || imageLoad(root, "tga/mainmenu.tga", &game->background, true)) &&
            (game->background.width == canvas::width) && (game->background.height == canvas::height) &&
-           imageLoad(root, "mouse.msk", &game->pointer, false) && imageLoad(root, "tga/im0.tga", &game->panel, true) &&
+           imageLoad(root, "mouse.msk", &game->cursor, false) && imageLoad(root, "tga/im0.tga", &game->panel, true) &&
            imageLoad(root, "bin/impbrdrc.img", &game->corner, false) && (game->corner.frames == 4) &&
            imageLoad(root, "bin/impbrdrh.img", &game->horizontal, false) &&
            imageLoad(root, "tga/or0.tga", &game->ork_panel, true) &&
@@ -575,7 +575,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, game->session.battleView->order_error.data());
     }
 
-    if (((game->screen == Screen::Deploy) || (game->screen == Screen::Battle)) && (game->session.pointer != 0))
+    if (((game->screen == Screen::Deploy) || (game->screen == Screen::Battle)) && (game->session.cursor != 0))
     {
         static constexpr std::array<std::array<int, 2>, 13> hotspots = {
             {
@@ -594,9 +594,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
                 {10, 19},
             },
         };
-        const int index = game->session.pointer;
+        const int index = game->session.cursor;
         blit(surface,
-             &game->session.view.pointers,
+             &game->session.view.cursors,
              index,
              game->x - hotspots.at(index).front(),
              game->y - hotspots.at(index).at(1),
@@ -604,7 +604,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
     }
     else
     {
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
 }
 
@@ -651,7 +651,7 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
         drawPicker(game);
     }
 
-    blit(surface, &game->pointer, 0, game->x, game->y, true);
+    blit(surface, &game->cursor, 0, game->x, game->y, true);
 }
 
 } // namespace
@@ -679,22 +679,22 @@ void drawGame(Game * game)
             drawPicker(game);
         }
 
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if (game->quickBattleSetup && (game->screen != Screen::Codex))
     {
         drawQuickBattleSetup(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if ((game->screen == Screen::Codex) || (game->screen == Screen::QuickBattle))
     {
         drawSetup(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if (game->screen == Screen::CasualtyScreen)
     {
         drawCasualtyScreen(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
@@ -707,7 +707,7 @@ void drawGame(Game * game)
     else if (game->screen == Screen::SoundError)
     {
         drawPrompt(game, game->error.data());
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else
     {
@@ -928,7 +928,7 @@ void handleMenuKey(Game * game, Input input, std::span<const Button> buttons, in
     }
 }
 
-void handleMenuPointer(Game * game, Input input, std::span<const Button> buttons, int n)
+void handleMenuCursor(Game * game, Input input, std::span<const Button> buttons, int n)
 {
     game->x = input.x;
     game->y = input.y;
@@ -975,7 +975,7 @@ void handleMenuPointer(Game * game, Input input, std::span<const Button> buttons
     }
 }
 
-int facingToPointer(const Session & session, const Unit & unit, Input input)
+int facingToCursor(const Session & session, const Unit & unit, Input input)
 {
     const auto position = unit.position;
     int x = position.x * board::tilePixels;
@@ -1004,7 +1004,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
 bool handleRightButton(Game & game, Input input)
 {
     if (((input.type != EventType::Down) && (input.type != EventType::Up)) ||
-        (binary::masked(input.key, pointer_button::pointerRight) == 0) || (game.screen == Screen::CompanyScreen) ||
+        (binary::masked(input.key, cursor_button::cursorRight) == 0) || (game.screen == Screen::CompanyScreen) ||
         (game.screen == Screen::Army))
     {
         return false;
@@ -1044,7 +1044,7 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    const int direction = facingToPointer(session, unit, input);
+    const int direction = facingToCursor(session, unit, input);
 
     if (game.screen == Screen::Deploy)
     {
@@ -1157,7 +1157,7 @@ void press(Game & game, Rect bar, int index, int count, int page, ScrollHold::Se
     };
     hold.step = stepAt(game, hold);
     hold.delay = abs(hold.step) == 1 ? arrowDelayMs : pageDelayMs;
-    game.session.view.pointerOnMap = false;
+    game.session.view.cursorOnMap = false;
 
     if (hold.step == 0)
     {
@@ -1248,7 +1248,7 @@ void handleInput(Game * game, Input input)
     {
         scroll_bar::cancel(*game);
         game->keyboard_focus = input.key != 0;
-        game->session.view.pointerOnMap = false;
+        game->session.view.cursorOnMap = false;
         game->session.view.edgeTicks = 0;
         return;
     }
@@ -1265,8 +1265,8 @@ void handleInput(Game * game, Input input)
 
     if (input.type == EventType::Move)
     {
-        game->pointer_moved = true;
-        game->session.view.pointerOnMap =
+        game->cursor_moved = true;
+        game->session.view.cursorOnMap =
             (game->screen == Screen::Deploy) || (game->screen == Screen::Battle) || (game->screen == Screen::StrategicMap);
     }
 
@@ -1321,6 +1321,6 @@ void handleInput(Game * game, Input input)
     }
     else
     {
-        handleMenuPointer(game, input, buttons, n);
+        handleMenuCursor(game, input, buttons, n);
     }
 }

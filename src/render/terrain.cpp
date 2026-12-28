@@ -18,7 +18,7 @@ constexpr int roundUp = 7;
 constexpr int fogStrength = 31;
 constexpr int displayGreenBits = 6;
 constexpr int tileShift = 7;
-constexpr int overviewStrength = 41;
+constexpr int cornerMapStrength = 41;
 constexpr int sourceGreenBits = 5;
 constexpr unsigned fieldBit = 8U;
 
@@ -322,7 +322,7 @@ void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, 
 namespace
 {
 
-void drawOverviewColumn(const Map * map, Surface * surface, int x)
+void drawCornerMapColumn(const Map * map, Surface * surface, int x)
 {
     for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
     {
@@ -333,7 +333,7 @@ void drawOverviewColumn(const Map * map, Surface * surface, int x)
 
         if (c->outside || (binary::parity(c->feature) != 0))
         {
-            v = shade(v, terrain_art::overviewStrength, terrain_art::sourceGreenBits);
+            v = shade(v, terrain_art::cornerMapStrength, terrain_art::sourceGreenBits);
         }
 
         const int py = 11 + (y * 2) - binary::parity(x);
@@ -420,7 +420,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
     for (int x = 0; x < map->width; x++)
     {
-        drawOverviewColumn(map, surface, x);
+        drawCornerMapColumn(map, surface, x);
     }
 
     const int x = 490 + (left * 2);

@@ -26,7 +26,7 @@ inline constexpr size_t warningBytes = 256;
 struct BattleScreen
 {
     int edgeTicks{};
-    bool pointerOnMap{};
+    bool cursorOnMap{};
     bool loadingTransport{};
     bool placingObjective{};
     Bitmap announcement;
@@ -35,12 +35,12 @@ struct BattleScreen
     std::array<char, game_limits::messageBytes> caption{};
     int deploymentFocus{}; // Button command, focus on the unit list, or zero for the map.
     int first_row{};
-    int compass_front{};
+    int facing_dial_front{};
     std::array<Button, game_limits::deploymentControls> controls;
     Asset small_font;
     Asset messages;
     Bitmap scroll;
-    Bitmap pointers;
+    Bitmap cursors;
     std::list<Page> pages;
     storage::Buffer<SpritePixel> overlay;
     std::array<bool, game_limits::fieldHeight> active_rows{};

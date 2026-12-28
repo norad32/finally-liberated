@@ -6,7 +6,7 @@ void map_input::scrollAtEdge(Game & game)
 {
     auto & session = game.session;
 
-    if (!game.keyboard_focus || !session.view.pointerOnMap)
+    if (!game.keyboard_focus || !session.view.cursorOnMap)
     {
         return;
     }

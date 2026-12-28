@@ -852,7 +852,7 @@ void resumeStrategicMap(Game * game)
        only the keyboard since loading. */
     strategicMap->clear_hint = strategicMap->briefing = false;
     strategicMap->hover =
-        (game->pointer_moved || (game->screen == Screen::CasualtyScreen)) ? controlAt(strategicMap, game->x, game->y) : 0;
+        (game->cursor_moved || (game->screen == Screen::CasualtyScreen)) ? controlAt(strategicMap, game->x, game->y) : 0;
     strategicMap->focus = (strategicMap->hover == strategic_map_rules::mapControl) || (strategicMap->hover == 0)
                               ? firstControl(session)
                               : strategicMap->hover;
@@ -1139,7 +1139,7 @@ void playRandomScene(Game * game)
     }
 }
 
-void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * strategicMap)
+void finishIncome(Game * game, bool cursor, Session * session, StrategicMap * strategicMap)
 {
     for (auto & company : session->transferList.records)
     {
@@ -1207,7 +1207,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     }
 
     loadBriefing(game);
-    const int hit = pointer ? controlAt(strategicMap, game->x, game->y) : strategicMap->hover;
+    const int hit = cursor ? controlAt(strategicMap, game->x, game->y) : strategicMap->hover;
     strategicMap->clear_hint = hit == strategicMap->hover;
     strategicMap->hover = hit;
     strategicMap->focus = (strategicMap->hover != 0) && (strategicMap->hover != strategic_map_rules::mapControl)
@@ -1220,7 +1220,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     shade(session);
 }
 
-void nextCampaignTurn(Game * game, bool pointer)
+void nextCampaignTurn(Game * game, bool cursor)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
@@ -1256,7 +1256,7 @@ void nextCampaignTurn(Game * game, bool pointer)
     strategicMap->previousResourcePoints = session->resourcePoints;
     session->resourcePoints += income;
 
-    finishIncome(game, pointer, session, strategicMap);
+    finishIncome(game, cursor, session, strategicMap);
 }
 
 void beginAttack(Game * game, int region)
@@ -1439,7 +1439,7 @@ void handleOrdersPrompt(Game * game, Input input, const StrategicMap * strategic
     }
     else if (accept && (game->screen == Screen::StrategicMapExit))
     {
-        game->pointer_moved = false;
+        game->cursor_moved = false;
         endSession(game);
     }
     else if (accept)
@@ -1522,7 +1522,7 @@ void canFocusControl(const Session * session, StrategicMap * strategicMap, int h
     }
 }
 
-bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap * strategicMap)
+bool handleMapCursor(Game * game, Input input, Session * session, StrategicMap * strategicMap)
 {
     const int x = (input.x - strategicMap->x) * strategic_map_layout::mapWidth / strategicMap->width;
     const int y =
@@ -1704,7 +1704,7 @@ void dispatchStrategicMapInput(Game * game, Input input, Session * session, Stra
         if ((hit == strategic_map_rules::mapControl) && (input.type == EventType::Down) && (input.x >= 0) &&
             (input.x < canvas::width))
         {
-            if (handleMapPointer(game, input, session, strategicMap))
+            if (handleMapCursor(game, input, session, strategicMap))
             {
                 return;
             }

@@ -73,17 +73,17 @@ constexpr int orderOffset = 84;
 constexpr int orderHint = 0x2753;
 constexpr int reviewHint = 0x2742;
 constexpr int statusHint = 0x2751;
-constexpr int shiftPointer = 6;
+constexpr int shiftCursor = 6;
 constexpr int rangeHint = 0x2730;
 constexpr int targetHint = 0x274d;
-constexpr int firePointer = 5;
+constexpr int fireCursor = 5;
 constexpr int fireHint = 0x2735;
-constexpr int shadowPointer = 11;
-constexpr int targetPointer = 10;
+constexpr int shadowCursor = 11;
+constexpr int targetCursor = 10;
 constexpr int actionBlocked = 10061;
 constexpr int moveBlocked = 10032;
 constexpr int targetBlocked = 10036;
-constexpr int embarkingPointer = 7;
+constexpr int embarkingCursor = 7;
 constexpr int labelBytes = 40;
 constexpr int firstTerrain = 11000;
 constexpr int entrenchedHint = 10019;
@@ -135,7 +135,7 @@ constexpr int noFlyerError = 0x273f;
 constexpr int airborneError = 0x2741;
 constexpr int wrongGroundError = 0x2750;
 constexpr int entrenchError = 0x2724;
-constexpr int blockedPointer = 9;
+constexpr int blockedCursor = 9;
 constexpr int heightStep = 16;
 
 } // namespace battle_input_layout
@@ -408,13 +408,13 @@ bool map_input::deferBattleMotion(Game & game, Input input)
     game.y = input.y;
 
     // Defer a new button's hint until the next hover poll, but keep the
-    // lit frame when the pointer moves within the same button.
+    // lit frame when the cursor moves within the same button.
     if (onControls && (view.key_hover == 0) && (previous != commandAt(&game)))
     {
         view.key_hover = -1;
     }
 
-    game.session.battleView->shifted = binary::masked(input.key, pointer_button::pointerShift) != 0;
+    game.session.battleView->shifted = binary::masked(input.key, cursor_button::cursorShift) != 0;
     view.await_hover = true;
     return true;
 }
@@ -435,8 +435,8 @@ bool fieldHover(const Game * game)
            ((unit->flags & unit_flag::shielded) != 0U) && (unit->unitType->shield_mode == 4);
 }
 
-/* Key the last overview tile by both view and pointer pixels. Following a shot can pan the
-   map beneath a stationary pointer. */
+/* Key the last corner map tile by both view and cursor pixels. Following a shot can pan the
+   map beneath a stationary cursor. */
 namespace
 {
 
@@ -599,7 +599,7 @@ bool tileHint(Game * game, int x, int y, Reader text)
 
     if (!weaponReaches(*weapon, d))
     {
-        session->pointer = battle_input_layout::shiftPointer;
+        session->cursor = battle_input_layout::shiftCursor;
         message(text,
                 std::cmp_greater(d, weapon->range) ? battle_input_layout::rangeHint : battle_input_layout::targetHint,
                 game->notice.data(),
@@ -607,7 +607,7 @@ bool tileHint(Game * game, int x, int y, Reader text)
     }
     else
     {
-        session->pointer = battle_input_layout::firePointer;
+        session->cursor = battle_input_layout::fireCursor;
 
         if (building)
         {
@@ -628,7 +628,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 
     if ((hit == unit) && ((unit->flags & unit_flag::flyer) != 0U))
     {
-        session->pointer = picked->shadow ? battle_input_layout::shadowPointer : battle_input_layout::targetPointer;
+        session->cursor = picked->shadow ? battle_input_layout::shadowCursor : battle_input_layout::targetCursor;
         return true;
     }
 
@@ -639,7 +639,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
         if (contact ||
             (session->battleView->shifted && (unit->movementPoints != 0) && ((unit->flags & unit_flag::strikeCraft) == 0U)))
         {
-            session->pointer = 3;
+            session->cursor = 3;
             text::write(game->notice,
                         "%sMelee %s at %+d vs %+d (+%dx bonus for previous attacks.)",
                         contact ? "" : "Move to ",
@@ -676,7 +676,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
         if (reason != 0)
         {
             message(text, reason, game->notice.data(), sizeof game->notice);
-            session->pointer = battle_input_layout::shiftPointer;
+            session->cursor = battle_input_layout::shiftCursor;
         }
         else
         {
@@ -685,7 +685,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
                         unit->unitType->name.data(),
                         hit->unitType->name.data(),
                         hitChance(*session, *unit, *hit, profile.first));
-            session->pointer = battle_input_layout::firePointer;
+            session->cursor = battle_input_layout::fireCursor;
         }
 
         return true;
@@ -693,7 +693,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 
     if (session->battleView->embarking)
     {
-        session->pointer = battle_input_layout::embarkingPointer;
+        session->cursor = battle_input_layout::embarkingCursor;
     }
 
     text::write(game->notice,
@@ -731,8 +731,8 @@ bool hintTile(Game * game, Session * session, const Unit * unit, int col, int ro
         return true;
     }
 
-    const int movePointer = session->moveInFormation ? 2 : 1;
-    session->pointer = !withinMovement(*session, col, row) ? battle_input_layout::terrainCost : movePointer;
+    const int moveCursor = session->moveInFormation ? 2 : 1;
+    session->cursor = !withinMovement(*session, col, row) ? battle_input_layout::terrainCost : moveCursor;
 
     if (message(text, battle_input_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
     {
@@ -766,7 +766,7 @@ void hint(Game * game)
     session->battleView->hide_hint = false;
     session->battleView->await_hover = false;
     session->battleView->rejectedOrderHint = false;
-    session->pointer = 0;
+    session->cursor = 0;
     game->notice.front() = 0;
     const Reader text = resource(session->view.messages.asFile(), "MouseMess");
 
@@ -793,7 +793,7 @@ void hint(Game * game)
     }
     else if ((x < session->map.viewWidth()) && (y < viewport::height) && session->battleView->embarking)
     {
-        session->pointer = battle_input_layout::embarkingPointer;
+        session->cursor = battle_input_layout::embarkingCursor;
         message(text, battle_input_layout::embarkingHint, game->notice.data(), sizeof game->notice);
     }
     else if (session->restored && !session->painted && (x < session->map.viewWidth()) && (y < viewport::height))
@@ -1015,7 +1015,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     const Position first = session->units.at(session->selected).position;
 
-    /* An AI opening starts without a selection. The overview stays at its origin until a
+    /* An AI opening starts without a selection. The corner map stays at its origin until a
        unit outside that viewport needs tracking. */
     if (b->noSelection || ((session->currentPlayer != session->viewer) && !session->restored))
     {
@@ -1034,11 +1034,11 @@ void enterBattle(Game * game)
 {
     Session * session = &game->session;
     session->view.edgeTicks = 0;
-    session->view.pointerOnMap = false;
+    session->view.cursorOnMap = false;
     Battle * b = session->battle.get();
     BattleView & view = *session->battleView;
     session->deploy_timer.cancel();
-    session->overview_timer.cancel();
+    session->corner_map_timer.cancel();
     session->flags &= ~(session_flag::deployment | session_flag::tacticalSave);
     session->moveInFormation = false;
 
@@ -1131,7 +1131,7 @@ void enterBattle(Game * game)
     prepareBattleUnits(game, session, b);
 
     boundView(session);
-    game->timers.schedule(session->overview_timer, &session->map, battle_input_layout::mapMs, game->now);
+    game->timers.schedule(session->corner_map_timer, &session->map, battle_input_layout::mapMs, game->now);
     game->timers.schedule(b->activityTimer, b, battle_input_layout::activityIntervalMs, game->now);
     game->timers.schedule(b->animation, b, battle_input_layout::animationMs, game->now);
     /* The playlist keeps a one-second timer even at zero volume. */
@@ -1146,7 +1146,7 @@ void enterBattle(Game * game)
     }
     else
     {
-        session->pointer = 0;
+        session->cursor = 0;
         b->localDirection = -1;
         view.hide_hint = true;
     }
@@ -1699,8 +1699,7 @@ void restoreExposedArea(Game * game, const Session * session, Battle * battle)
 
     if (view.repaint && !view.zoom_changed && view.refresh_hint && (game->screen == Screen::Battle))
     {
-        if ((session->pointer != battle_input_layout::targetPointer) &&
-            (session->pointer != battle_input_layout::shadowPointer))
+        if ((session->cursor != battle_input_layout::targetCursor) && (session->cursor != battle_input_layout::shadowCursor))
         {
             hint(game);
         }
@@ -1710,14 +1709,14 @@ void restoreExposedArea(Game * game, const Session * session, Battle * battle)
     }
 }
 
-void selectCompassFrame(const Session * session,
-                        const Battle * battle,
-                        const Unit * unit,
-                        bool detached,
-                        bool remote,
-                        bool restore,
-                        int id,
-                        int & frame)
+void selectFacingDialFrame(const Session * session,
+                           const Battle * battle,
+                           const Unit * unit,
+                           bool detached,
+                           bool remote,
+                           bool restore,
+                           int id,
+                           int & frame)
 {
     const BattleView & view = *session->battleView;
 
@@ -1870,7 +1869,7 @@ void drawPanelControls(Game * game,
 
         const int id = button->command;
         int frame = game->pressed == id ? 2 : static_cast<int>(hover == id);
-        selectCompassFrame(session, battle, unit, detached, remote, restore, id, frame);
+        selectFacingDialFrame(session, battle, unit, detached, remote, restore, id, frame);
 
         if ((id == battle_input_id::panel) && session->map.fullWidth && (frame != 2))
         {
@@ -2088,7 +2087,7 @@ void toggleEmbarking(Game * game, const Unit * unit)
     if ((unit->flags & unit_flag::squad) != 0U)
     {
         view.embarking = !view.embarking;
-        session->pointer = view.embarking ? battle_input_layout::embarkingPointer : 0;
+        session->cursor = view.embarking ? battle_input_layout::embarkingCursor : 0;
     }
     else if ((unit->unitType->flags & unit_type_flag::transport) != 0U)
     {
@@ -2321,11 +2320,11 @@ bool handleBattleExit(Game * game, Input input, Session * session, const Battle 
     return false;
 }
 
-bool handleBattlePointer(Game * game, Input input, Session * session, const Battle * battle, int previous, int x, int y)
+bool handleBattleCursor(Game * game, Input input, Session * session, const Battle * battle, int previous, int x, int y)
 {
     BattleView & view = *session->battleView;
 
-    view.shifted = (input.type != EventType::Up) && (binary::masked(input.key, pointer_button::pointerShift) != 0);
+    view.shifted = (input.type != EventType::Up) && (binary::masked(input.key, cursor_button::cursorShift) != 0);
 
     if (!session->map.fullWidth && (x >= viewport::mapLeft) && (x < viewport::mapRight) && (y >= viewport::mapTop) &&
         (y < viewport::mapBottom))
@@ -2389,7 +2388,7 @@ bool handleBattlePointer(Game * game, Input input, Session * session, const Batt
     return false;
 }
 
-bool handlePendingPointer(Game * game, Input input, Session * session, const Battle * battle, int x, int y)
+bool handlePendingCursor(Game * game, Input input, Session * session, const Battle * battle, int x, int y)
 {
     BattleView & view = *session->battleView;
 
@@ -2397,7 +2396,7 @@ bool handlePendingPointer(Game * game, Input input, Session * session, const Bat
     {
         if (input.type != EventType::Up)
         {
-            session->pointer = battle_input_layout::blockedPointer;
+            session->cursor = battle_input_layout::blockedCursor;
         }
 
         if (input.type == EventType::Up)
@@ -2410,8 +2409,8 @@ bool handlePendingPointer(Game * game, Input input, Session * session, const Bat
 
     /* A blocked Shift order keeps its range diagnostic until the
        next hover, even after the button and modifier are released. */
-    const bool blocked = (input.type == EventType::Up) && (binary::masked(input.key, pointer_button::pointerShift) != 0) &&
-                         (session->pointer == 6) && battle->activity.idle() &&
+    const bool blocked = (input.type == EventType::Up) && (binary::masked(input.key, cursor_button::cursorShift) != 0) &&
+                         (session->cursor == 6) && battle->activity.idle() &&
                          (session->units.at(session->selected).shotsRemaining != 0);
 
     if (blocked)
@@ -2461,17 +2460,17 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         const int change = picked->shadow ? -battle_input_layout::heightStep : battle_input_layout::heightStep;
         std::ignore = submit(*game, battle_order::ChangeAltitude{.unitIndex = unitIndex, .change = change});
     }
-    else if ((session->units.at(unitIndex).armyIndex != session->viewer) && (session->review == 0) && (session->pointer == 3))
+    else if ((session->units.at(unitIndex).armyIndex != session->viewer) && (session->review == 0) && (session->cursor == 3))
     {
         std::ignore = submit(*game, battle_order::Charge{.unitIndex = session->selected, .target = unitIndex});
-        session->pointer = session->battleView->shifted ? battle_input_layout::shiftPointer : 0;
+        session->cursor = session->battleView->shifted ? battle_input_layout::shiftCursor : 0;
     }
     else if ((session->units.at(unitIndex).armyIndex != session->viewer) && (session->review == 0) &&
-             (session->pointer == battle_input_layout::firePointer))
+             (session->cursor == battle_input_layout::fireCursor))
     {
         std::ignore =
             submit(*game, battle_order::Fire{.unitIndex = session->selected, .bank = battle->bank, .target = unitIndex});
-        session->pointer = 0;
+        session->cursor = 0;
     }
     else if ((session->units.at(unitIndex).armyIndex == session->viewer) &&
              ((game->playMode == 0) || (session->detachmentActivated != 1) ||
@@ -2500,21 +2499,21 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
 
 void targetBattleTile(Game * game, Session * session, int x, int y, int & col, int & row)
 {
-    if ((session->pointer == battle_input_layout::firePointer) && battleTile(session, x, y, &col, &row))
+    if ((session->cursor == battle_input_layout::fireCursor) && battleTile(session, x, y, &col, &row))
     {
         const Position tile = {.x = col, .y = row, .facing = 0};
         std::ignore = submit(
             *game, battle_order::FireAtLocation{.unitIndex = session->selected, .bank = session->battle->bank, .tile = tile});
     }
 
-    session->pointer = session->battleView->shifted ? battle_input_layout::shiftPointer : 0;
+    session->cursor = session->battleView->shifted ? battle_input_layout::shiftCursor : 0;
 }
 
 void pressBattleControl(Game * game, Session * session, const Battle * battle, int id)
 {
     if (!battle->activity.idle())
     {
-        session->pointer = 0;
+        session->cursor = 0;
     }
 
     if ((id != 0) && (id == game->pressed))
@@ -2761,7 +2760,7 @@ bool orderMove(Game & game, Position goal)
         .has_value();
 }
 
-bool processBattlePointer(Game * game, Input input, Session * session, Battle * battle)
+bool processBattleCursor(Game * game, Input input, Session * session, Battle * battle)
 {
     BattleView & view = *session->battleView;
 
@@ -2769,7 +2768,7 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
     const int x = game->x = input.x;
     const int y = game->y = input.y;
 
-    if (handleBattlePointer(game, input, session, battle, previous, x, y))
+    if (handleBattleCursor(game, input, session, battle, previous, x, y))
     {
         return false;
     }
@@ -2777,7 +2776,7 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
     view.key_hover = 0;
     const int id = commandAt(game);
 
-    if (handlePendingPointer(game, input, session, battle, x, y))
+    if (handlePendingCursor(game, input, session, battle, x, y))
     {
         return false;
     }
@@ -2797,7 +2796,7 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
             if (view.embarking)
             {
                 view.embarking = false;
-                session->pointer = 0;
+                session->cursor = 0;
 
                 selectFriendlyUnit(game, session, unitIndex);
 
@@ -2808,21 +2807,21 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
             {
                 handlePickedUnit(game, session, battle, picked, unitIndex);
             }
-            else if ((session->pointer == battle_input_layout::firePointer) ||
-                     (session->pointer == battle_input_layout::shiftPointer))
+            else if ((session->cursor == battle_input_layout::fireCursor) ||
+                     (session->cursor == battle_input_layout::shiftCursor))
             {
                 targetBattleTile(game, session, x, y, col, row);
             }
             else if (!battleTile(session, x, y, &col, &row) || !orderMove(*game, {.x = col, .y = row}))
             {
-                session->pointer = battle_input_layout::blockedPointer;
+                session->cursor = battle_input_layout::blockedCursor;
             }
 
             /* Restore the modifier cursor after any tile order, including movement with a spent
                launcher. */
             else
             {
-                session->pointer = view.shifted ? battle_input_layout::shiftPointer : 0;
+                session->cursor = view.shifted ? battle_input_layout::shiftCursor : 0;
             }
         }
     }
@@ -2852,7 +2851,7 @@ void battleInput(Game * game, Input input)
     }
     else
     {
-        if (!processBattlePointer(game, input, session, battle))
+        if (!processBattleCursor(game, input, session, battle))
         {
             return;
         }

@@ -21,7 +21,7 @@ struct Firing : test_support::TwoUnits
 {
     Firing()
     {
-        session->pointer = 0;
+        session->cursor = 0;
         shooter->target = 1;
         shooter->movementPoints = 6;
         shooter->position.facing = board::standing(4);

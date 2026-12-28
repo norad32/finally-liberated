@@ -259,7 +259,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     ScrollHold scrollHold{};
     int hover{};
     int replayed_hover{};
-    bool pointer_moved{};
+    bool cursor_moved{};
     bool strategicMapTitleFocus{};
     bool keyboard_focus{};
     bool audio_unavailable{};
@@ -269,7 +269,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     Bitmap corner;
     Bitmap horizontal;
     Bitmap vertical;
-    Bitmap pointer;
+    Bitmap cursor;
     Bitmap ork_panel;
     Bitmap ork_corner;
     Bitmap ork_horizontal;

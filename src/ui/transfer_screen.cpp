@@ -462,7 +462,7 @@ void transferKey(Input input, TransferScreen * transferScreen, int & command, in
     }
 }
 
-void transferPointer(Game * game, Input input, TransferScreen * transferScreen, int & command, int total)
+void transferCursor(Game * game, Input input, TransferScreen * transferScreen, int & command, int total)
 {
     int hit = 0;
 
@@ -769,7 +769,7 @@ void transferScreenInput(Game * game, Input input)
     }
     else
     {
-        transferPointer(game, input, transferScreen, command, total);
+        transferCursor(game, input, transferScreen, command, total);
     }
 
     transferCommand(game, transferScreen, command);

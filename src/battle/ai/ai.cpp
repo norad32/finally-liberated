@@ -225,8 +225,8 @@ void aiOrder(BattleGame & game)
         return;
     }
 
-    /* Finishing an order restores the default pointer. An early unopposed return leaves the
-       outgoing map pointer intact. */
+    /* Finishing an order restores the default cursor. An early unopposed return leaves the
+       outgoing map cursor intact. */
     game.events(battle_event::AiDecides{});
 
     if ((battle->airStrikeUnit != nullptr) && battle->airStrikeUnit->detached)

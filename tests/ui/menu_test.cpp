@@ -28,7 +28,7 @@ struct Slider
 
 } // namespace
 
-TEST_CASE_METHOD(Slider, "Press_Should_CentreHandleOnPointer_If_HandleIsPressed", "[ui][menu]")
+TEST_CASE_METHOD(Slider, "Press_Should_CentreHandleOnCursor_If_HandleIsPressed", "[ui][menu]")
 {
     CHECK(press(80) == 6);
 }

@@ -307,17 +307,17 @@ void mark(Game & game, const battle_event::PhaseEnding & /*event*/)
 
 void mark(Game & game, const battle_event::AiDecides & /*event*/)
 {
-    game.session.pointer = 0;
+    game.session.cursor = 0;
 }
 
 void mark(Game & game, const battle_event::TurnStarted & event)
 {
-    constexpr int blockedPointer = 8;
+    constexpr int blockedCursor = 8;
     BattleView & view = *game.session.battleView;
 
     if (event.blocked)
     {
-        game.session.pointer = blockedPointer;
+        game.session.cursor = blockedCursor;
     }
 
     view.hide_hint = true;

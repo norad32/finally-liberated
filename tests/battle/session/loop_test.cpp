@@ -34,7 +34,7 @@ struct Barrage : test_support::TwoUnits
         type.weapon.at(1) = &howitzer;
         type.offsets.at(1) = {24, -20, 0};
         session->zoom = 2;
-        session->pointer = 0;
+        session->cursor = 0;
         shooter->target = 1;
         shooter->position.facing = board::standing(4);
 
@@ -52,7 +52,7 @@ struct Barrage : test_support::TwoUnits
         }
 
         game->root = FL_TEST_DIRECTORY;
-        // Keep the pointer off the map, which has no artwork to point at.
+        // Keep the cursor off the map, which has no artwork to point at.
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->rng.counter = seed;

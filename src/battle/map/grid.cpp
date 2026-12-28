@@ -17,7 +17,7 @@ namespace
     return (left.priority < right.priority) || ((left.priority == right.priority) && (left.cost > right.cost));
 }
 
-int compassDirection(int horizontal, int vertical, bool west, bool north)
+int facingDialDirection(int horizontal, int vertical, bool west, bool north)
 {
     enum class Direction : uint8_t
     {
@@ -62,7 +62,7 @@ int board::pointDirection(int dx, int dy)
     // Halving first makes a one-pixel horizontal offset count as no motion.
     const int horizontal = abs(dx) / 2;
     const int vertical = abs(dy);
-    return (horizontal == 0) && (vertical == 0) ? 0 : compassDirection(horizontal, vertical, dx < 0, dy < 0);
+    return (horizontal == 0) && (vertical == 0) ? 0 : facingDialDirection(horizontal, vertical, dx < 0, dy < 0);
 }
 
 int tileDirection(int x, int y, int targetX, int targetY, int fallback)
@@ -86,7 +86,7 @@ int tileDirection(int x, int y, int targetX, int targetY, int fallback)
     }
 
     const bool north = (targetY < y) || ((targetY == y) && (parity(x) == 0));
-    return compassDirection(horizontal, vertical, targetX < x, north);
+    return facingDialDirection(horizontal, vertical, targetX < x, north);
 }
 
 bool pushRoute(RouteHeap * heap, RouteNode node)

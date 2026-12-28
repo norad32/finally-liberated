@@ -15,7 +15,7 @@
 namespace announcement_rules
 {
 
-constexpr int targetPointer = 9;
+constexpr int targetCursor = 9;
 constexpr int mapTickMs = 250;
 constexpr int deployTickMs = 10;
 
@@ -71,7 +71,7 @@ void startPhase(Game * game, Session * session)
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
     }
 
-    session->pointer = announcement_rules::targetPointer;
+    session->cursor = announcement_rules::targetCursor;
     view.hide_hint = true;
     view.await_hover = true;
     battle_view::resetHoverOutsidePanel(game);
@@ -127,7 +127,7 @@ void handleButton(Game * game, Input input, Session * session)
 
             session->strategicMap.reset();
             game->screen = Screen::Deploy;
-            game->timers.schedule(session->overview_timer, &session->map, announcement_rules::mapTickMs, game->now);
+            game->timers.schedule(session->corner_map_timer, &session->map, announcement_rules::mapTickMs, game->now);
 
             for (int i = 0; i < session->count; i++)
             {

@@ -362,7 +362,7 @@ void activate(Game * game, int id)
 
         freeOptions(&game->session.battleView->optionsScreen);
         game->screen = Screen::Battle;
-        /* Let the normal map hover timer refresh the pointer and hint.
+        /* Let the normal map hover timer refresh the cursor and hint.
            Closing a modal dialog is not an immediate tile inspection. */
         handleInput(game, Input{.type = EventType::Move, .key = 0, .x = game->x, .y = game->y});
 

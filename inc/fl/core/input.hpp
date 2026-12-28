@@ -20,13 +20,13 @@ inline constexpr int keyFire = keyEnd + 1;
 
 } // namespace key_code
 
-namespace pointer_button
+namespace cursor_button
 {
 
-inline constexpr int pointerShift = 1;
-inline constexpr int pointerRight = 2;
+inline constexpr int cursorShift = 1;
+inline constexpr int cursorRight = 2;
 
-} // namespace pointer_button
+} // namespace cursor_button
 
 enum class EventType : uint8_t
 {

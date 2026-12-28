@@ -62,7 +62,7 @@ constexpr int overlayDepth = 6;
 
 } // namespace sprite_art
 
-/* Extend the hit interval by four unscaled columns on each side. The pointer may lie
+/* Extend the hit interval by four unscaled columns on each side. The cursor may lie
    between two runs of a squad sprite. Keep this separate from the exact coverage used by
    modal repaint. */
 const SpritePixel * pickUnit(const Session * session, int x, int y)
@@ -1110,9 +1110,9 @@ void drawLosses(Game * game)
     }
 }
 
-/* The overview draws a complete four-pixel tile for each segment of the outline,
+/* The corner map draws a complete four-pixel tile for each segment of the outline,
    suppressing even a partially covered dot. */
-void overviewDot(Game * game, int x, int y, int colour)
+void cornerMapDot(Game * game, int x, int y, int colour)
 {
     const Session * session = &game->session;
 
@@ -1257,11 +1257,11 @@ void drawObjectives(Game * game, Session * session, const Battle * battle)
             }
         }
 
-        overviewDot(game, x, y, palette::white);
+        cornerMapDot(game, x, y, palette::white);
     }
 }
 
-void drawOverviewColumn(Game * game, const Session * session, int x)
+void drawCornerMapColumn(Game * game, const Session * session, int x)
 {
     for (int y = 0; y < session->map.height - map_limits::rowBias; y++)
     {
@@ -1271,7 +1271,7 @@ void drawOverviewColumn(Game * game, const Session * session, int x)
         {
             // The last army wins if two stand on the same tile.
             const int armyIndex = std::bit_width((tags & sprite_art::armyMask) >> sprite_art::armyShift) - 1;
-            overviewDot(game, x, y, palette::armies.at(armyIndex));
+            cornerMapDot(game, x, y, palette::armies.at(armyIndex));
         }
     }
 }
@@ -1482,13 +1482,13 @@ void drawUnitMarker(Game * game, const Battle * battle, const Unit * unit, Posit
     }
 }
 
-void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & position)
+void drawCornerMapUnit(Game * game, const Unit * unit, bool hidden, Position & position)
 {
     if (!hidden)
     {
         const int colour = palette::armies.at(unit->armyIndex);
         position = unit->position;
-        overviewDot(game, position.x, position.y, colour);
+        cornerMapDot(game, position.x, position.y, colour);
 
         if (!unit->unmarkedRotation)
         {
@@ -1501,7 +1501,7 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
                                  if ((static_cast<unsigned>(tile.x) <= sprite_art::mapTiles) &&
                                      (static_cast<unsigned>(tile.y) < sprite_art::mapTiles))
                                  {
-                                     overviewDot(game, tile.x, tile.y, colour);
+                                     cornerMapDot(game, tile.x, tile.y, colour);
                                  }
                              });
         }
@@ -1892,7 +1892,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
                      x,
                      y);
 
-    drawOverviewUnit(game, unit, hidden, position);
+    drawCornerMapUnit(game, unit, hidden, position);
 }
 
 void drawMobile(Game * game)
@@ -1907,11 +1907,11 @@ void drawMobile(Game * game)
 
     drawObjectives(game, session, battle);
 
-    /* The overview reads terrain occupancy, including tags left behind
+    /* The corner map reads terrain occupancy, including tags left behind
        by a wide gunner that changed facing during Snap Fire. */
     for (int x = 0; (battle != nullptr) && (x < session->map.width); x++)
     {
-        drawOverviewColumn(game, session, x);
+        drawCornerMapColumn(game, session, x);
     }
 
     const Unit * squadMarker = nullptr;

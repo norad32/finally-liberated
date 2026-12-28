@@ -76,7 +76,7 @@ TEST_CASE_METHOD(Briefing, "DrawSession_Should_RestoreIdleFrame_If_ReleasedOutsi
     CHECK(game->surface.pixels.at(240).at(300) == 0x1234);
 }
 
-TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveOverviewFrameImmediately", "[ui][feedback]")
+TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveCornerMapFrameImmediately", "[ui][feedback]")
 {
     followUnit(game.get(), &game->session.units.front(), false);
     CHECK(game->surface.pixels.at(44).at(522) == whitePixel);

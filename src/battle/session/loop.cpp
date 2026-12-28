@@ -33,8 +33,8 @@ bool pollHover(Game * game, uint32_t now)
             {
                 battle_view::resetHoverOutsidePanel(game);
 
-                constexpr int busyPointer = 9;
-                game->session.pointer = busyPointer;
+                constexpr int busyCursor = 9;
+                game->session.cursor = busyCursor;
             }
             else if (view.combat_hover && view.repaint)
             {
