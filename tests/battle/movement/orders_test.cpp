@@ -451,7 +451,7 @@ TEST_CASE_METHOD(test_support::CloseCombat, "ChargeTarget_Should_KeepLastRoute",
 namespace
 {
 
-// The human leads army two and watches army one, which the AI plays.
+// The human leads army two and watches army one, which the computer plays.
 struct WatchedMove : Orders
 {
     WatchedMove()

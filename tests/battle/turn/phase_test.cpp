@@ -16,7 +16,7 @@ namespace
 
 constexpr unsigned done = 0x80U;
 
-// The human's army faces two Ork armies of the AI. Each has one unit.
+// The human's army faces two computer-controlled Ork armies. Each has one unit.
 struct ThreeArmies : test_support::TwoUnits
 {
     DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&foe}};
@@ -156,7 +156,7 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_ActionIsRunni
     CHECK(session->currentPlayer == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_AiMoves", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_ComputerMoves", "[battle][phase]")
 {
     session->detachmentActivated = 1;
     session->currentPlayer = 1;

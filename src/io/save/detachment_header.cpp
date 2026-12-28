@@ -78,7 +78,7 @@ bool assignDetachmentSlot(Session & session,
                           int rosterIndex,
                           int detachmentSlot,
                           const DetachmentCard & card,
-                          bool ai)
+                          bool computerControlled)
 {
     const int armyIndex = context.armyIndex;
     const int index = context.index;
@@ -86,7 +86,7 @@ bool assignDetachmentSlot(Session & session,
     const auto & companies = army.company;
     const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
-    if (!ai)
+    if (!computerControlled)
     {
         if ((army.cards.at(index) != &card) || (army.detachmentSlots.at(index) != detachmentSlot))
         {
@@ -119,10 +119,10 @@ bool assignDetachmentSlot(Session & session,
 int detachmentCost(Session & session,
                    DetachmentContext context,
                    const DetachmentCard & card,
-                   bool ai,
+                   bool computerControlled,
                    DetachmentHeader & header)
 {
-    if (ai || (session.campaignRegimentCount == 0))
+    if (computerControlled || (session.campaignRegimentCount == 0))
     {
         return card.cost;
     }
@@ -252,14 +252,14 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    const bool ai = !isHuman(session, armyIndex);
+    const bool computerControlled = !isHuman(session, armyIndex);
 
     if ((card->count == 0) || !log.inRange("units", header.count, 0, card->count))
     {
         return std::nullopt;
     }
 
-    if (!assignDetachmentSlot(session, context, rosterIndex, detachmentSlot, *card, ai))
+    if (!assignDetachmentSlot(session, context, rosterIndex, detachmentSlot, *card, computerControlled))
     {
         log.reject(LoadFailure::Damaged, "detachment {} in detachment slot {} isn't the one of the army", key, detachmentSlot);
         return std::nullopt;
@@ -268,7 +268,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     constexpr unsigned flyerMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeCraftFlags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
     const bool parkedStrikeCraft =
-        ((ai && (session.campaignRegimentCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
+        ((computerControlled && (session.campaignRegimentCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
         ((card->unitTypes.front()->flags & flyerMask) == strikeCraftFlags);
 
     if (((header.flags & detachment_flag::parked) != 0U) != parkedStrikeCraft)
@@ -278,7 +278,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     }
 
     if ((baseline == 0) || !collectUnitTypes(header, *card) ||
-        !log.expect("cost", baseline, detachmentCost(session, context, *card, ai, header)))
+        !log.expect("cost", baseline, detachmentCost(session, context, *card, computerControlled, header)))
     {
         return std::nullopt;
     }

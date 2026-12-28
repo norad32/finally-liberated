@@ -93,7 +93,7 @@ bool atExit(const Map & map, Position position)
 } // namespace
 
 /* The activity timer waits for the active route and every squad member before moving the next routed unit.
-   Routed units always animate, even when normal AI movement is hidden. */
+   Routed units always animate, even when the computer's movement is hidden. */
 void moveRoutedUnits(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;

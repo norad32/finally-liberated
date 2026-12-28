@@ -16,7 +16,7 @@ struct PlayerHeader
     unsigned companies;
     int moraleScore;
     bool quickBattle;
-    bool ai;
+    bool computerControlled;
 };
 
 [[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyIndex, Position edge);

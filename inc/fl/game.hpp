@@ -340,7 +340,7 @@ int deploymentCards(const Game * game,
                     int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices);
 bool startQuickBattle(Game * game);
-// Musters the AI's armies in order, up to the next human who has to buy one. After the
+// Musters the computer's armies in order, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int armyIndex);
 void clearMarker(Game * game);

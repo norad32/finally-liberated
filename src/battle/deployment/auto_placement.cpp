@@ -343,7 +343,7 @@ bool deployMatchingUnits(Battlefield & battlefield,
     return true;
 }
 
-/* AI armies start on regional positions. These attract allies but must not block
+/* Computer armies start on regional positions. These attract allies but must not block
    the tiles until each unit is placed. */
 void releaseTiles(Battlefield & battlefield, int armyIndex)
 {

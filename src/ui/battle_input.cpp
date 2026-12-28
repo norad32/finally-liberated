@@ -1018,7 +1018,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     const Position first = session->units.at(session->selected).position;
 
-    /* An AI opening starts without a selection. The corner map stays at its origin until a
+    /* A computer opening starts without a selection. The corner map stays at its origin until a
        unit outside that viewport needs tracking. */
     if (b->noSelection || ((session->currentPlayer != session->viewer) && !session->restored))
     {
@@ -2636,7 +2636,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
 
         case 'q':
             /* The modal prompt takes the next idle poll. A queued map
-               hover must not be delivered on return from the AI phase. */
+               hover must not be delivered on return from the computer's phase. */
             view.await_hover = false;
             view.key_hover = battle_input_id::finish;
             view.rejectedOrderHint = false;

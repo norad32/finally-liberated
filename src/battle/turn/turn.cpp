@@ -338,7 +338,7 @@ void handOverTurn(BattleGame & game, bool movingRoutedUnits)
     }
 
     /* Only the incoming local player gets a map cursor on review.
-       Handing the empty field to the AI retains the button arrow. */
+       Handing the empty field to the computer retains the button arrow. */
     if ((battlefield.currentPlayer == battlefield.viewer) && (battlefield.review != 0) && !isHotseat(battlefield) &&
         !battle->skippedOpponents)
     {

@@ -47,7 +47,7 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterResourcePoints_If_H
     CHECK(savedPlayers().substr(36, 4) == "\x7b\x02\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiResourcePoints_If_QuickBattle", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerResourcePoints_If_QuickBattle", "[io][save][player]")
 {
     game->session.resourcePoints = 635;
     game->session.armies.at(1).resourcePoints = 1500;
@@ -75,7 +75,7 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsAi_If_HumanPlaysS
     CHECK(savedPlayers().substr(20, 4) == "\x02\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiResourcePoints_If_HumanPlaysSecond", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepComputerResourcePoints_If_HumanPlaysSecond", "[io][save][player]")
 {
     game->session.viewer = 1;
     setOnlyHuman(game->session, 1);

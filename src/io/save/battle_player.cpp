@@ -106,7 +106,7 @@ bool restoreCompany(LoadLog & log,
                     const SavedCompany & saved,
                     Game & game,
                     int armyIndex,
-                    bool ai,
+                    bool computerControlled,
                     unsigned company,
                     unsigned compact,
                     DeploymentTotals & totals)
@@ -136,7 +136,7 @@ bool restoreCompany(LoadLog & log,
         const Place place{log, "detachment", index + 1};
         auto & assigned = session.armies.at(armyIndex).company.at(index);
 
-        if (!ai && !log.expect("company", int64_t{assigned} + 1, int64_t{company} + 1))
+        if (!computerControlled && !log.expect("company", int64_t{assigned} + 1, int64_t{company} + 1))
         {
             return false;
         }
@@ -175,8 +175,8 @@ bool restoreCompanies(LoadLog & log,
                       DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse =
-        (header.quickBattle && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && !header.ai);
+    const bool sparse = (header.quickBattle && isHuman(session, armyIndex)) ||
+                        ((session.campaignRegimentCount != 0) && !header.computerControlled);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)
@@ -194,7 +194,7 @@ bool restoreCompanies(LoadLog & log,
         }
 
         if ((compact >= saved.companies.size()) ||
-            !restoreCompany(log, saved.companies.at(compact), game, armyIndex, header.ai, i, compact, totals))
+            !restoreCompany(log, saved.companies.at(compact), game, armyIndex, header.computerControlled, i, compact, totals))
         {
             return false;
         }
@@ -218,7 +218,7 @@ bool validDeployment(LoadLog & log,
         return log.reject(LoadFailure::Damaged, "no detachments");
     }
 
-    if ((totals.detachment < board::detachmentSlots) && !header.ai && (cards.at(totals.detachment) != nullptr))
+    if ((totals.detachment < board::detachmentSlots) && !header.computerControlled && (cards.at(totals.detachment) != nullptr))
     {
         return log.reject(LoadFailure::Damaged, "only {} of its detachments are in the battle", totals.detachment);
     }
@@ -239,10 +239,10 @@ bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int ar
 
     DeploymentTotals totals;
 
-    if (header->ai && (session.campaignRegimentCount != 0))
+    if (header->computerControlled && (session.campaignRegimentCount != 0))
     {
         // Use deployed strength, not the surviving score. In a counterattack
-        // the AI buys first, before the human contributes to the cap.
+        // the computer buys first, before the human contributes to the cap.
         const auto & baseline = session.armies.front().baseline;
         const int strength = armyIndex != 0 ? std::accumulate(baseline.begin(), baseline.end(), 0) : 0;
         totals.deployed = deploymentCards(&game, &battleRegion(session)->enemy, strength, totals.indices);

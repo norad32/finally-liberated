@@ -92,7 +92,7 @@ struct SecondPlayer : QuickBattle
 
 } // namespace
 
-TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RetainSave_If_AiPlaysFirst", "[io][save][staging][roundtrip]")
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RetainSave_If_ComputerPlaysFirst", "[io][save][staging][roundtrip]")
 {
     saveAndExit();
     const auto original = read("2.dat");
@@ -100,7 +100,7 @@ TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RetainSave_If_AiPlaysFirst", "[i
     CHECK(std::ranges::equal(resave(), original));
 }
 
-TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_ReturnControlToSecondPlayer_If_AiPlaysFirst", "[io][save][staging]")
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_ReturnControlToSecondPlayer_If_ComputerPlaysFirst", "[io][save][staging]")
 {
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
@@ -121,7 +121,7 @@ TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExist
 namespace
 {
 
-// Two humans on different sides, each with an AI ally.
+// Two humans on different sides, each with a computer ally.
 struct FourArmies : QuickBattle
 {
     FourArmies()

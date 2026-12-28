@@ -27,7 +27,7 @@ namespace
 constexpr int defeatScore = 10;
 constexpr int contactDelayMs = 330;
 
-/* Hidden AI movement snaps both units into place. This repositions the squad members again even
+/* Hidden movement by the computer snaps both units into place. This repositions the squad members again even
    if it already faces its target. */
 bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
 {

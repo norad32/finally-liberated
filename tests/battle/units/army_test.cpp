@@ -91,7 +91,7 @@ TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeFalse_If_OneSideIsOut", "[batt
 namespace
 {
 
-// The human leads the first army. An ally and two enemies belong to the AI.
+// The human leads the first army. An ally and two enemies belong to the computer.
 struct FourArmies : TwoArmies
 {
     FourArmies()

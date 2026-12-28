@@ -20,7 +20,7 @@ namespace
 
 constexpr int defaultResourcePoints = 1000;
 constexpr int computer = 2;
-constexpr int minimumAiResourcePoints = 500;
+constexpr int minimumComputerResourcePoints = 500;
 
 bool isLastHuman(const Session & session, int armyIndex)
 {
@@ -35,8 +35,8 @@ bool validArmyType(const Session & session, int armyIndex)
            (!isLastHuman(session, armyIndex) || (armyType == session.armyType));
 }
 
-// Quick setup leaves the last human's unspent points in the session.
-// In hot-seat each player also retains a separate roster resource points.
+// Quick Battle setup leaves the last human's unspent resource points in the session.
+// In hot-seat play each human's roster also keeps its own total.
 void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool quickBattle, int resourcePoints)
 {
     Army & army = session.armies.at(armyIndex);
@@ -44,7 +44,7 @@ void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool
 
     if (quickBattle && !isHuman(session, armyIndex))
     {
-        used = army.resourcePoints = std::clamp(resourcePoints, minimumAiResourcePoints, slot_rules::maxResourcePoints);
+        used = army.resourcePoints = std::clamp(resourcePoints, minimumComputerResourcePoints, slot_rules::maxResourcePoints);
     }
     else if (isHotseat(session))
     {
@@ -88,11 +88,11 @@ std::optional<PlayerHeader>
 restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int armyIndex)
 {
     const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
-    const bool ai = !isHuman(session, armyIndex);
+    const bool computerControlled = !isHuman(session, armyIndex);
     Army & army = session.armies.at(armyIndex);
     unsigned expected = quickBattle || (session.campaignRegimentCount != 0) ? static_cast<unsigned>(army.companies) : 1;
 
-    if (ai)
+    if (computerControlled)
     {
         expected = quickBattle ? record.companies : battleRegion(session)->enemy.companies;
     }
@@ -112,7 +112,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     }
 
     if (!log.expect("army number", record.armyIndex, armyIndex) ||
-        !log.expect("controller", record.controller, ai ? computer : 0))
+        !log.expect("controller", record.controller, computerControlled ? computer : 0))
     {
         return std::nullopt;
     }
@@ -135,7 +135,12 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
         army.armyLeader.back() = '\0';
     }
 
-    return PlayerHeader{.companies = record.companies, .moraleScore = record.moraleScore, .quickBattle = quickBattle, .ai = ai};
+    return PlayerHeader{
+        .companies = record.companies,
+        .moraleScore = record.moraleScore,
+        .quickBattle = quickBattle,
+        .computerControlled = computerControlled,
+    };
 }
 
 } // namespace save_io

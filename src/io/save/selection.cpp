@@ -66,7 +66,7 @@ int unitBeforeAirStrike(const Session & session, unsigned reference)
 
 bool validSelectionArmy(const Session & session, BattleActivity activity, int armyIndex)
 {
-    // The AI's outgoing selection can survive into the last zero-point
+    // The computer's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped phases.
     const bool handover = activity == BattleActivity::Handover;
     const bool terminal =

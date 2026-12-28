@@ -139,7 +139,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 {
     Session * session = &game->session;
 
-    /* On a counterattack the AI builds first, against the empty player's minimum resource points.
+    /* On a counterattack the computer builds first, against the empty player's minimum resource points.
        Both armies auto-place. */
     if ((session->flags & session_flag::defence) != 0)
     {

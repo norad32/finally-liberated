@@ -39,7 +39,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteTwoAsPlayerCount", "[io][sa
     CHECK(read("0.dat").substr(6527, 4) == "\x02\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepAiCompaniesContiguous_If_RosterMaskHasGaps", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepComputerCompaniesContiguous_If_RosterMaskHasGaps", "[io][save][tactical]")
 {
     session.armies.at(1).roster.mask = 8;
     CHECK(players().substr(128, 8) == "\x01\0\0\0\0\0\0\0"sv);
