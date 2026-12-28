@@ -157,7 +157,7 @@ three and Warlord four. Weapon choices depend on the weapon slot.
 | Lifta Droppa | 50 | 16 | 2 | 58/48/37 | - | - |
 | Lungbursta | 45 | 16 | 1 | 80/64/50 | - | - |
 | Madboyz | 15 | 8 | 1 | 5/5/5 | - | - |
-| Mekboy Gargant | 400 | 16 | 10 | 81/66/51 | 4 | 1 Kustom Field |
+| Mekboy Gargant | 400 | 16 | 10 | 81/66/51 | 4 | 1 Kustom Force Field |
 | Nobz Warbikes | 40 | 24 | 5 | 33/30/26 | - | - |
 | Pulsa Rokkit | 40 | 6 | 0 | 59/48/38 | - | - |
 | Rokkit Speedsta | 45 | 16 | 2 | 58/48/37 | - | - |

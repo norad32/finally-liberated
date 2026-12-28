@@ -581,7 +581,7 @@ struct DueAutosave : QuickBattle
 
 } // namespace
 
-TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][save][staging][autosave]")
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilMovingBarrageHasSettled", "[io][save][staging][autosave]")
 {
     CHECK_FALSE(isWritten());
     battle.movingBarrageCount = 0;
@@ -589,7 +589,7 @@ TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][
     CHECK_FALSE(view.autosaveFailed);
 }
 
-TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenFieldSettles", "[io][save][staging][autosave]")
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenMovingBarrageSettles", "[io][save][staging][autosave]")
 {
     battle.activity.move();
     battle.movingBarrageCount = 0;

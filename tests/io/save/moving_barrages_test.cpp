@@ -17,7 +17,7 @@
 namespace
 {
 
-// One version-1090 Vortex record, including the field count. The two
+// One version-1090 Vortex record, including the moving barrage count. The two
 // 25-tile snapshots have one nonzero terrain and height sample each.
 constexpr auto vortexRecord = []
 {
