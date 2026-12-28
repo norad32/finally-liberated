@@ -49,7 +49,7 @@ struct BattleView
     Settings settings;
     std::array<Button, 2> arrows;
     std::array<char, game_limits::orderBytes> order_error{};
-    bool autosaveDue{}; // A field was still spreading at the start of the turn.
+    bool autosaveDue{}; // Written once no action is running any more.
     bool autosaveFailed{};
     bool autosaveFailureShown{};
     bool errorKeepsHint{};

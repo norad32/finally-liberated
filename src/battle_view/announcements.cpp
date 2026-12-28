@@ -4,7 +4,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
-#include "fl/io/save/fields.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <print>
 #include <variant>
@@ -59,7 +58,7 @@ void writeAutosave(Game & game)
 
     const auto saved = saveSlot(&game, 0, "AUTOSAVE");
     BattleView & view = *game.session.battleView;
-    view.autosaveDue = !saved && save_io::isFieldSpreading(*game.session.battle);
+    view.autosaveDue = !saved && (saved.error().kind == SaveFailure::Busy);
 
     if (view.autosaveDue)
     {
@@ -77,6 +76,8 @@ void writeAutosave(Game & game)
 
 void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
 {
+    // The battle was never at rest during the whole last turn.
+    game.session.battleView->autosaveFailed |= game.session.battleView->autosaveDue;
     writeAutosave(game);
 }
 

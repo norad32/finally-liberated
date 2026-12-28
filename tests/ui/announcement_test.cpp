@@ -3,6 +3,7 @@
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "support/battle_feedback.hpp"
 #include "support/typeface.hpp"
@@ -68,6 +69,8 @@ struct FailedAutosave : Announcement
         game->font = Asset::borrow(typeface.file());
         game->options.autosave = 1;
         game->saves = "/missing";
+        game->session.round = 1;
+        type.flags = unit_type_flag::vehicle;
     }
 
     void startTurn()

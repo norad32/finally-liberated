@@ -550,18 +550,53 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ChooseFirstCompany_If_CurrentOneD
     CHECK(saved->players.front().transform([](const auto & player) { return player.regiment.currentCompany; }) == 0);
 }
 
-TEST_CASE_METHOD(QuickBattle, "Autosave_Should_WaitUntilFieldHasSettled", "[io][save][staging][autosave]")
+namespace
 {
-    battle_announcements::listen(*game);
-    game->options.autosave = 1;
+
+struct DueAutosave : QuickBattle
+{
     Battle & battle = *game->session.battle;
-    battle.pulseCount = 1;
-    battle.pulses.front().phase = PulsePhase::Expanding;
-    game->events(battle_event::AutosaveDue{});
-    battle_announcements::writeDueAutosave(*game);
-    CHECK_FALSE(std::filesystem::exists(root / "0.dat"));
+    const BattleView & view = *game->session.battleView;
+
+    DueAutosave()
+    {
+        battle_announcements::listen(*game);
+        game->options.autosave = 1;
+        battle.pulseCount = 1;
+        battle.pulses.front().phase = PulsePhase::Expanding;
+        game->events(battle_event::AutosaveDue{});
+    }
+
+    [[nodiscard]] bool isWritten() const
+    {
+        battle_announcements::writeDueAutosave(*game);
+        return std::filesystem::exists(root / "0.dat");
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][save][staging][autosave]")
+{
+    CHECK_FALSE(isWritten());
     battle.pulseCount = 0;
-    battle_announcements::writeDueAutosave(*game);
-    CHECK(std::filesystem::exists(root / "0.dat"));
-    CHECK_FALSE(game->session.battleView->autosaveFailed);
+    CHECK(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+}
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenFieldSettles", "[io][save][staging][autosave]")
+{
+    battle.phase.move();
+    battle.pulseCount = 0;
+    CHECK_FALSE(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+    battle.phase.rest();
+    CHECK(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+}
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_Fail_If_BattleIsStillBusyInNextTurn", "[io][save][staging][autosave]")
+{
+    game->events(battle_event::AutosaveDue{});
+    CHECK(view.autosaveFailed);
 }
