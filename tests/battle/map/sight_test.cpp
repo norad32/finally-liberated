@@ -52,18 +52,18 @@ TEST_CASE_METHOD(Ridge, "LineOfSight_Should_IgnoreFeatureOnTargetTile", "[battle
     CHECK(hasLineOfSight(map, 2, 0, 1, 4, 0, 1));
 }
 
-TEST_CASE_METHOD(Ridge, "TraceField_Should_StopAtFirstFieldAlongRay", "[battle][sight]")
+TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_StopAtFirstDeflectorShieldAlongRay", "[battle][sight]")
 {
     obstacle() = Tile{.feature = 8};
     map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    const auto field = traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
-    CHECK((field && (field->column == 4)));
+    const auto shieldTile = traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
+    CHECK((shieldTile && (shieldTile->column == 4)));
 }
 
-TEST_CASE_METHOD(Ridge, "TraceField_Should_IgnoreFieldBehindRidge", "[battle][sight]")
+TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_IgnoreDeflectorShieldBehindRidge", "[battle][sight]")
 {
     map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    CHECK_FALSE(traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
+    CHECK_FALSE(traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
 }
 
 TEST_CASE("SightHeight_Should_FollowAltitude", "[battle][sight]")

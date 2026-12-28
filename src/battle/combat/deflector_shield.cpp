@@ -11,7 +11,7 @@
 namespace
 {
 
-constexpr unsigned fieldBit = 8U;
+constexpr unsigned deflectorShieldBit = 8U;
 
 } // namespace
 
@@ -23,7 +23,7 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 
     for (int i = 0; i < map.width * map.height; i++)
     {
-        map.tiles.at(i).feature &= ~fieldBit;
+        map.tiles.at(i).feature &= ~deflectorShieldBit;
     }
 
     for (const Unit & unit : battlefield.allUnits())
@@ -43,7 +43,7 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 
                 if (Tile * tile = mapTile(map, position.x, position.y))
                 {
-                    tile->feature |= fieldBit;
+                    tile->feature |= deflectorShieldBit;
                 }
             }
         }
@@ -53,7 +53,7 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 bool combat::coveredByDeflectorShield(const Map & map, Position position)
 {
     const Tile * tile = mapTile(map, position.x, position.y);
-    return (tile != nullptr) && (binary::masked(tile->feature, fieldBit) != 0);
+    return (tile != nullptr) && (binary::masked(tile->feature, deflectorShieldBit) != 0);
 }
 
 int combat::deflectorShieldSource(const Battlefield & battlefield, Position position, int fallback)

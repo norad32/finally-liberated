@@ -24,8 +24,8 @@ constexpr int redirectDelayMs = 100;
 constexpr int redirectSpread = 11;
 constexpr int impactTries = 7;
 
-/* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
-   before looking for a second field or a new victim. Area fire takes one step plus a
+/* The redirected leg starts at the deflector shield, not at the gun. Direct fire skips the emitter
+   before looking for a second deflector shield or a new victim. Area fire takes one step plus a
    separate scatter die. */
 const Unit * hitBystander(BattleGame & game, Projectile & shot, TilePosition tile)
 {
@@ -70,7 +70,7 @@ Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction,
     }
     else if (range >= 0)
     {
-        for (int i = 0; (i < impactTries) && traceField(map, leg.from, leg.to, true); i++)
+        for (int i = 0; (i < impactTries) && traceShotObstruction(map, leg.from, leg.to, true); i++)
         {
             leg.from = leg.to;
             leg.to = board::adjacent(leg.to, direction);
@@ -101,14 +101,14 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
         return true;
     }
 
-    if (const auto field = traceField(map, leg.from, leg.to, true))
+    if (const auto shieldTile = traceShotObstruction(map, leg.from, leg.to, true))
     {
-        leg.to = Position{.x = field->column, .y = field->row};
+        leg.to = Position{.x = shieldTile->column, .y = shieldTile->row};
         shot.redirected = (Dice{game.random}.roll("deflect_projectile:4") % 3) != 0;
         return shot.redirected;
     }
 
-    const auto occupied = traceField(map, leg.from, leg.to, false);
+    const auto occupied = traceShotObstruction(map, leg.from, leg.to, false);
 
     if (!occupied)
     {

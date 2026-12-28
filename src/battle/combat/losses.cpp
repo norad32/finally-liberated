@@ -48,7 +48,7 @@ void beginLoss(BattleGame & game, const Unit & target)
 void loseDeflectorShield(BattleGame & game, const Unit & target)
 {
     // The deflection footprint disappears immediately, while the detached
-    // field plays its final sequence at the wreck.
+    // deflector shield plays its final sequence at the wreck.
     rebuildDeflectorShields(game.battlefield);
     game.events(battle_event::DeflectorShieldLost{.unitIndex = game.battlefield.unitIndex(target)});
 }

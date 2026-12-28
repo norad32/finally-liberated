@@ -33,7 +33,7 @@ namespace
 {
 
 constexpr int maxElevation = 7;
-constexpr unsigned fieldBit = 8U;
+constexpr unsigned deflectorShieldBit = 8U;
 constexpr unsigned secondaryMask = 31U;
 constexpr int maxWeight = std::numeric_limits<uint8_t>::max();
 
@@ -179,7 +179,7 @@ bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to)
     return hasLineOfSight(map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
 }
 
-std::optional<TilePosition> traceField(const Map & map, Position start, Position end, bool field)
+std::optional<TilePosition> traceShotObstruction(const Map & map, Position start, Position end, bool checkDeflectorShields)
 {
     const Tile * from = mapTile(map, start.x, start.y);
     const Tile * tile = mapTile(map, end.x, end.y);
@@ -193,7 +193,7 @@ std::optional<TilePosition> traceField(const Map & map, Position start, Position
 
     if (from == tile)
     {
-        if (binary::masked(from->feature, fieldBit) == 0)
+        if (binary::masked(from->feature, deflectorShieldBit) == 0)
         {
             return std::nullopt;
         }
@@ -213,7 +213,8 @@ std::optional<TilePosition> traceField(const Map & map, Position start, Position
                 return std::nullopt;
             }
 
-            if ((field ? binary::masked(c->feature, fieldBit) : binary::masked(c->secondary, secondaryMask)) != 0)
+            if ((checkDeflectorShields ? binary::masked(c->feature, deflectorShieldBit)
+                                       : binary::masked(c->secondary, secondaryMask)) != 0)
             {
                 break;
             }

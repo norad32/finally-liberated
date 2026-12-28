@@ -192,20 +192,20 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         }
 
         const bool indirect = weapon.isIndirect();
-        std::optional<TilePosition> field;
+        std::optional<TilePosition> shieldTile;
 
         if (!indirect)
         {
-            field = traceField(map, start, end, true);
+            shieldTile = traceShotObstruction(map, start, end, true);
         }
         else if (combat::coveredByDeflectorShield(map, end))
         {
-            field = TilePosition{.column = end.x, .row = end.y};
+            shieldTile = TilePosition{.column = end.x, .row = end.y};
         }
 
-        if (field && ((Dice{game.random}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        if (shieldTile && ((Dice{game.random}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
         {
-            return {.result = ImpactResult::Deflected, .point = aim, .deflection = field};
+            return {.result = ImpactResult::Deflected, .point = aim, .deflection = shieldTile};
         }
     }
 

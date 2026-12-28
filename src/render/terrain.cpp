@@ -20,7 +20,7 @@ constexpr int displayGreenBits = 6;
 constexpr int tileShift = 7;
 constexpr int cornerMapStrength = 41;
 constexpr int sourceGreenBits = 5;
-constexpr unsigned fieldBit = 8U;
+constexpr unsigned deflectorShieldBit = 8U;
 
 } // namespace terrain_art
 
@@ -397,10 +397,10 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
                      grid ? 3 : 0,
                      map->viewWidth());
 
-            /* Draw the field sign into the backing plane before buildings and filters. Its offset is
+            /* Draw the barrage or deflector shield sign into the backing plane before buildings and filters. Its offset is
                independent of zoom. */
             if ((font.size >= 4) && ((board::terrainKind(tile->terrain) == board::barrageTerrain) ||
-                                     (binary::masked(tile->feature, terrain_art::fieldBit) != 0)))
+                                     (binary::masked(tile->feature, terrain_art::deflectorShieldBit) != 0)))
             {
                 clippedText(surface,
                             font,
