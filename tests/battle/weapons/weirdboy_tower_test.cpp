@@ -1,3 +1,4 @@
+#include "battle/weapons/firing.hpp"
 #include "battle/weapons/launch.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
@@ -106,6 +107,20 @@ TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ReportDischarge_If_TowerS
     CHECK(std::ranges::count(events, discharge) == 0);
     advanceProjectiles(*game, 10);
     CHECK(std::ranges::count(events, discharge) == 1);
+}
+
+TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ReportDischarge_If_EveryTowerShotMisses", "[battle][weapons]")
+{
+    recordEvents();
+    battle->timing.missiles.front().key = gun.primary = 1;
+    battle->timing.missiles.front().flight.fill({.ms = {10}, .count = 1});
+    timing->recoil.front().fill({.ms = {100}, .count = 1});
+    land(tower).flight = {.remaining = 20, .sheet = 0, .steps = 5};
+    releaseMisses(*battle);
+    REQUIRE(battle->shotCount == 0);
+    advanceProjectiles(*game, 20);
+    CHECK(std::ranges::count(events, Event{battle_event::TowerDischarged{.unitIndex = 0}}) == 1);
+    CHECK(shooter->recoil != 0);
 }
 
 TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_ForgetNextImpact_If_MissedTowerShotLeavesMap", "[battle][weapons]")

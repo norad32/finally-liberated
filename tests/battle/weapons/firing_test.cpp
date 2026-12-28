@@ -116,6 +116,14 @@ TEST_CASE_METHOD(Firing, "FireCell_Should_LaunchBarrageAtTile", "[battle][firing
     CHECK(battle->shotCount == 1);
 }
 
+TEST_CASE_METHOD(Firing, "FireCell_Should_WaitForItsImpact_If_EarlierImpactWasForgotten", "[battle][firing]")
+{
+    gun.flags = 0x20000000U;
+    battle->impactForgotten = true;
+    REQUIRE(fireCell(*game, {.x = 10, .y = 14}));
+    CHECK_FALSE(battle->impactForgotten);
+}
+
 TEST_CASE_METHOD(Firing, "FireCell_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
 {
     fireCell(*game, {.x = 10, .y = 14});

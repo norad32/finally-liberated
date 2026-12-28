@@ -22,14 +22,27 @@ namespace
 
 constexpr int impactDelayMs = 200;
 
-void advanceTrails(int elapsed, Battle & battle, const EventSink & events)
+// A Weirdboy Tower recoils whenever a shot leaves it, whether it hits or not.
+void stepShot(BattleGame & game, Projectile & shot, int elapsed)
 {
+    const bool waiting = shot.flight.frame == 0;
+    weapon::stepProjectile(*game.battlefield.battle, game.events, shot, elapsed);
+
+    if (waiting && (shot.flight.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
+    {
+        weapon::dischargeTower(game, shot);
+    }
+}
+
+void advanceTrails(BattleGame & game, int elapsed)
+{
+    Battle & battle = *game.battlefield.battle;
     int visible = 0;
 
     for (int i = 0; i < battle.trailCount; i++)
     {
         Projectile projectile = battle.trails.at(i);
-        weapon::stepProjectile(battle, events, projectile, elapsed);
+        stepShot(game, projectile, elapsed);
 
         if (projectile.flight.remaining > 0)
         {
@@ -153,17 +166,9 @@ bool advanceLiftBeam(BattleGame & game, Projectile & shot, int first, int elapse
 
 bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
-    const Battle & battle = *game.battlefield.battle;
-
     if (!shot.isFalling())
     {
-        const bool waiting = shot.flight.frame == 0;
-        weapon::stepProjectile(battle, game.events, shot, elapsed);
-
-        if (waiting && (shot.flight.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
-        {
-            weapon::dischargeTower(game, shot);
-        }
+        stepShot(game, shot, elapsed);
     }
 
     if (shot.redirected && (shot.flight.remaining <= 0))
@@ -225,7 +230,7 @@ void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
 void advanceProjectiles(BattleGame & game, int elapsed)
 {
     Battle * battle = game.battlefield.battle.get();
-    advanceTrails(elapsed, *battle, game.events);
+    advanceTrails(game, elapsed);
     advanceFlashes(elapsed, *battle, game.events);
     weapon::advanceFires(game, elapsed);
     advanceVolley(game, elapsed, *battle);

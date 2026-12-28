@@ -109,6 +109,46 @@ void spendWeapon(Unit & unit, int bank, bool isSnapFire)
 
 } // namespace
 
+namespace
+{
+
+// The others have missed and are only seen flying on.
+bool hasEffect(const Projectile & shot)
+{
+    if ((shot.result != combat::ImpactResult::None) || (shot.area != 0))
+    {
+        return true;
+    }
+
+    switch (shot.weapon->effect())
+    {
+        case WeaponEffect::BarrageMissile:
+        case WeaponEffect::WarpMissile:
+        case WeaponEffect::VortexMissile:
+        case WeaponEffect::PulsaRokkit:
+        case WeaponEffect::Flame:
+            return true; // Decided on the way or on landing.
+
+        case WeaponEffect::LiftaDroppa:
+            return shot.isLifting();
+
+        case WeaponEffect::WeirdboyTower:
+            return std::holds_alternative<TowerOverload>(shot.data);
+
+        case WeaponEffect::AreaShot:
+        case WeaponEffect::BubbleChukka:
+        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::KustomKannon:
+        case WeaponEffect::Snapper:
+        case WeaponEffect::Shot:
+            break;
+    }
+
+    return false;
+}
+
+} // namespace
+
 /* A miss can still be visible beyond the target when contact ends.
    Keep its sprite independent of the next gunner's attack. */
 void releaseMisses(Battle & battle)
@@ -119,9 +159,7 @@ void releaseMisses(Battle & battle)
     {
         const Projectile projectile = battle.shots.at(i);
 
-        if ((projectile.result != combat::ImpactResult::None) || (projectile.area != 0) || projectile.isLifting() ||
-            std::holds_alternative<TowerOverload>(projectile.data) || projectile.weapon->isMissile() ||
-            (projectile.weapon->effect() == WeaponEffect::PulsaRokkit) || (projectile.weapon->effect() == WeaponEffect::Flame))
+        if (hasEffect(projectile))
         {
             battle.shots.at(active++) = projectile;
         }
@@ -520,6 +558,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
     }
 
     battle.volleyStart = battle.shotCount;
+    battle.impactForgotten = false;
     spendWeapon(unit, bank, false);
     const Weapon * first = nullptr;
 
