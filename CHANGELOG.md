@@ -78,7 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Squads turn towards their target before they fire. ([#127](https://github.com/norad32/finally-liberated/issues/127))
 - If the selected unit is destroyed, the game goes on with the right unit of its detachment. ([#128](https://github.com/norad32/finally-liberated/issues/128))
 - Destroyed bikes explode and smoke, and the interface panel shows how many squad members a bike squad really has. ([#129](https://github.com/norad32/finally-liberated/issues/129))
-- The arrows around the selected unit stay after return fire. ([#130](https://github.com/norad32/finally-liberated/issues/130))
+- The arrows stay around the selected unit when an enemy answers its shots with Snap Fire. ([#130](https://github.com/norad32/finally-liberated/issues/130))
 - Campaigns can be saved on every difficulty and after any order of conquests. ([#29](https://github.com/norad32/finally-liberated/issues/29))
 - Clicking a unit moves the map so that its target is visible too. ([#140](https://github.com/norad32/finally-liberated/issues/140))
 - After loading, the cursor and the message bar fit the unit below the cursor at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))

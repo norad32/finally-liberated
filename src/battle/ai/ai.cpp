@@ -217,8 +217,7 @@ void aiOrder(BattleGame & game)
     Battle * battle = battlefield.battle.get();
     battlefield.moveInFormation = false;
 
-    /* Check for opposition before every order. A reaction shot can exhaust the AI's
-       points during its own phase. */
+    // Snap Fire can reduce the computer's morale score to zero during its own phase.
     if ((battlefield.review != 0) || !isContested(battlefield))
     {
         give(game, battle_order::EndPhase{});
