@@ -179,7 +179,7 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
             return false;
         }
 
-        unitType->shield_mode = byte(&reader);
+        unitType->shieldType = byte(&reader);
         unitType->shields = byte(&reader);
         unitType->hits = byte(&reader);
         unitType->cost = binary::signedWord(&reader);

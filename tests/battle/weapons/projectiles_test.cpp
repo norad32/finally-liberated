@@ -14,7 +14,7 @@ namespace
 struct Volley
 {
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
-    UnitType type{.shield_mode = 4, .hits = 5};
+    UnitType type{.shieldType = shield_type::kustomForceField, .hits = 5};
     Weapon weapon{};
     static constexpr auto intercepted = combat::ImpactResult::Intercepted;
     static constexpr auto penetrated = combat::ImpactResult::Penetrated;

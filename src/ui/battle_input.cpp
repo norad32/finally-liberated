@@ -438,7 +438,7 @@ bool hoveringOverKustomForceField(const Game * game)
     const Unit * unit = &session->units.at(session->selected);
     return !session->map.fullWidth && (game->x >= viewport::mapLeft) && (game->x < viewport::mapRight) &&
            (game->y >= battle_input_layout::orderY) && (game->y < battle_input_layout::footerY) && (session->review == 0) &&
-           ((unit->flags & unit_flag::multipleHits) != 0U) && (unit->unitType->shield_mode == 4);
+           ((unit->flags & unit_flag::multipleHits) != 0U) && (unit->unitType->shieldType == shield_type::kustomForceField);
 }
 
 /* Key the last corner map tile by both view and cursor pixels. Following a shot can pan the
@@ -561,7 +561,8 @@ int panelRow(Game & game, int x, int y, bool click)
             return battle_input_layout::orderHint;
         }
 
-        return unit->unitType->shield_mode == 4 ? battle_input_layout::reviewHint : battle_input_layout::statusHint;
+        return unit->unitType->shieldType == shield_type::kustomForceField ? battle_input_layout::reviewHint
+                                                                           : battle_input_layout::statusHint;
     }
 
     return panelWeaponRow(game, y, click);

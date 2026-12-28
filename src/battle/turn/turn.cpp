@@ -102,9 +102,9 @@ void finishOrders(Battlefield & battlefield, int detachment)
 void repairExtended(BattleGame & game, Unit & unit)
 {
     const Dice dice{game.random};
-    const int mode = unit.unitType->shield_mode;
+    const auto shieldType = unit.unitType->shieldType;
 
-    if ((mode == 4) && (unit.shieldsDown < unit.shields))
+    if ((shieldType == shield_type::kustomForceField) && (unit.shieldsDown < unit.shields))
     {
         int total = 0;
 
@@ -129,7 +129,7 @@ void repairExtended(BattleGame & game, Unit & unit)
         }
     }
 
-    if (mode == 1)
+    if (shieldType == shield_type::voidShield)
     {
         for (int i = unit.shieldsDown; i > 0; i--)
         {

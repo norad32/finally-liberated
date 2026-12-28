@@ -148,7 +148,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
         return false;
     }
 
-    if (unit.unitType->shield_mode == 4)
+    if (unit.unitType->shieldType == shield_type::kustomForceField)
     {
         if (Dice{game.random}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
         {

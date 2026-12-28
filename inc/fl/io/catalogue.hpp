@@ -19,6 +19,14 @@ enum class UnitClass : uint8_t
     Flyer = 9,
 };
 
+namespace shield_type
+{
+
+inline constexpr uint8_t voidShield = 1;
+inline constexpr uint8_t kustomForceField = 4;
+
+} // namespace shield_type
+
 namespace unit_type_flag
 {
 
@@ -241,7 +249,7 @@ struct UnitType
     std::array<std::array<uint8_t, record_size::armourRowBytes>, 4> armour;
     uint8_t voice;
     uint8_t count;
-    uint8_t shield_mode;
+    uint8_t shieldType;
     uint8_t shields;
     uint8_t hits;
     std::array<uint8_t, record_size::directions> facing;

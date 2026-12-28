@@ -578,11 +578,11 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
             const int shields = binary::signExtend(unitType->shields);
             const char * kind = "Power Fields";
 
-            if (unitType->shield_mode == 1)
+            if (unitType->shieldType == shield_type::voidShield)
             {
                 kind = "Void Shields";
             }
-            else if (unitType->shield_mode == 4)
+            else if (unitType->shieldType == shield_type::kustomForceField)
             {
                 kind = "Kustom Field";
             }

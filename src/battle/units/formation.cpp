@@ -44,8 +44,7 @@ void makeSquad(Unit & unit, CosmeticRandom random)
     unit.squadMemberDelays.at(board::squadLeader) = best;
 }
 
-/* A negative capacity is a base plus a seeded D6. Only Titans own a mutable copy of the
-   weapon banks. */
+// A negative shield count encodes the base number of Power Fields before the die roll.
 void equipUnit(Unit & unit, Dice dice)
 {
     const UnitType * unitType = unit.unitType;
