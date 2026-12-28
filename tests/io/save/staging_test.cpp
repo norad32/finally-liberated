@@ -517,3 +517,13 @@ TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_RefuseBattleWithMissingCompany", 
     CHECK(saved.error().kind == SaveFailure::NotLoadable);
     CHECK_FALSE(std::filesystem::exists(root / "2.dat"));
 }
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ChooseFirstCompany_If_CurrentOneDoesNotExist", "[io][save][staging][roundtrip]")
+{
+    game->session.armies.front().roster.currentCompany = GENERATE(uint8_t{2}, uint8_t{9});
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    const auto saved = captureSave(*game, 1, "Battle");
+    REQUIRE(saved);
+    CHECK(saved->players.front().transform([](const auto & player) { return player.regiment.currentCompany; }) == 0);
+}

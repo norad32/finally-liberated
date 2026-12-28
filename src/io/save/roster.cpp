@@ -12,7 +12,9 @@
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
 #include <algorithm>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -98,21 +100,21 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool restoreHuman(const SavedRegiment & saved, Session & session, const Catalog & catalog, int side)
+bool restoreHuman(SavedRegiment saved, Session & session, const Catalog & catalog, int side)
 {
+    const uint8_t present = saved.regiment.companyMask;
+
+    // 0.1.0 stored an empty slot if the player had cancelled its leader list.
+    if ((saved.regiment.currentCompany >= 4) || ((present & binary::bit(saved.regiment.currentCompany)) == 0U))
+    {
+        saved.regiment.currentCompany = static_cast<uint8_t>(std::countr_zero(present));
+    }
+
     const auto bytes = encode(saved);
     Reader reader = readerOf(bytes);
     Regiment army{};
 
     if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
-    {
-        return false;
-    }
-
-    const auto cursor = saved.regiment.currentCompany;
-    const auto present = saved.regiment.companyMask;
-
-    if ((cursor >= 4) || ((present & binary::bit(cursor)) == 0U))
     {
         return false;
     }
