@@ -91,7 +91,6 @@ bool menuControls(Game * game, const char * root, File resourceFile)
     const Reader strings = resource(resourceFile, "MainStr");
     Reader dialog = resource(resourceFile, "Main_Screen");
 
-    // Only the comparison host needs the original Win32 resource string.
     if ((game->background.pixels == nullptr) &&
         !message(strings, menu_layout::versionMessage, game->referenceVersion.data(), sizeof game->referenceVersion))
     {

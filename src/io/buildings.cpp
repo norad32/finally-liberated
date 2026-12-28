@@ -54,7 +54,7 @@ std::vector<BuildingRecord> capture(const Map & map)
 {
     std::vector<BuildingRecord> records;
 
-    // Win32 prepends each building when restoring the list.
+    // The save lists buildings in reverse map order.
     for (int i = map.buildings - 1; i >= 0; i--)
     {
         const Building & building = map.objects.at(i);

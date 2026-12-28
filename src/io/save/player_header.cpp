@@ -126,7 +126,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     log.replace("scenario", record.map, quickBattle ? session.scenario : slot_rules::defaultMap);
     restoreResourcePoints(log, session, armyIndex, quickBattle, record.resourcePoints);
 
-    // Win32 saves can contain nonzero bytes after the terminator.
+    // Saved names can contain nonzero bytes after the terminator.
     army.armyLeader = record.armyLeader;
 
     if (!std::ranges::contains(army.armyLeader, '\0'))

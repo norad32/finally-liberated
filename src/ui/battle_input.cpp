@@ -1102,8 +1102,7 @@ void enterBattle(Game * game)
 
     session->battleView->terrain_dirty |= checkBuildings(*session);
 
-    // Win32 skips passengers and spent launchers in the sprite scan. Both
-    // carry the embarked bit and keep their saved sightings on reload.
+    // Passengers and expended launchers share the embarked bit and keep their saved sightings.
     for (int i = session->count - 1; i >= 0; i--)
     {
         Unit & unit = session->units.at(i);

@@ -17,8 +17,7 @@ std::vector<battle_file::ObjectiveRecord> captureObjectives(const Session & sess
 {
     std::vector<battle_file::ObjectiveRecord> records;
 
-    // Win32 prepends each loaded objective. Only the tactical list reverses;
-    // the saved region suffix retains the strategic coordinate order.
+    // The save reverses the battle objectives but keeps the region coordinates in their original order.
     for (int i = static_cast<int>(region.objectiveCount) - 1; i >= 0; i--)
     {
         const auto [x, y] = region.objectives.at(i);
