@@ -22,7 +22,7 @@ constexpr int objectiveScore = 25;
 
 } // namespace
 
-/* A tie at the closest distance neutralizes the marker. With no eligible unit in range the
+/* A tie at the closest distance neutralises the marker. With no eligible unit in range the
    last owner keeps scoring. */
 void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores)
 {

@@ -43,7 +43,7 @@ void widenApproach(const Position & edge, Position & position, int & attempts)
 namespace air_support
 {
 
-/* Entry is randomized along the deployment edge, but the initial flight bearing always
+/* Entry is randomised along the deployment edge, but the initial flight bearing always
    follows player zero's army type. */
 Unit * launchFlyer(BattleGame & game)
 {

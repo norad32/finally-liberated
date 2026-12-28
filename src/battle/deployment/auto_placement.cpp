@@ -394,7 +394,7 @@ bool deployArmy(Battlefield & battlefield, int armyIndex, Random * random, bool 
     }
 
     const auto & cards = battlefield.armies.at(armyIndex).cards;
-    /* Ties favor the first detachment. All copies of the same card share a score map for each
+    /* Ties favour the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
     int armyCost = 0;
