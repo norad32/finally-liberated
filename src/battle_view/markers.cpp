@@ -113,13 +113,13 @@ void mark(Game & game, const battle_event::MoveUndone & event)
 
     if ((event.unitIndex == session.selected) && unit.arrived && (session.battle->markerTime >= marker_state::markerDurationMs))
     {
-        /* The follow marker is attached relative to the leader's
+        /* The follow marker is attached relative to the squad leader's
            rounded pixel anchor, not relative to the cell. */
         const Pixel offset = memberOffset(unit, 4);
-        const Member & leader = unit.members.at(4);
+        const Member & squadLeader = unit.members.at(4);
         const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;
-        session.battleView->marker_dx += offset.x - (leader.x - (event.from.x * board::tilePixels));
-        session.battleView->marker_dy += offset.y - (leader.y - (event.from.y * board::tilePixels) - stagger);
+        session.battleView->marker_dx += offset.x - (squadLeader.x - (event.from.x * board::tilePixels));
+        session.battleView->marker_dy += offset.y - (squadLeader.y - (event.from.y * board::tilePixels) - stagger);
     }
 
     unitView.posePending = true;
@@ -128,10 +128,10 @@ void mark(Game & game, const battle_event::MoveUndone & event)
 void restartPoses(Game & game, const Unit & unit, int previousLength)
 {
     UnitView & unitView = game.session.viewOf(unit);
-    const int next = unitView.poseFrame.at(board::leader) + 1;
+    const int next = unitView.poseFrame.at(board::squadLeader) + 1;
     unitView.poseFrame.fill(0);
     unitView.poseDelay.fill(0);
-    unitView.poseFrame.at(board::leader) = next % previousLength;
+    unitView.poseFrame.at(board::squadLeader) = next % previousLength;
     unitView.posePending = true;
 }
 
@@ -148,8 +148,8 @@ void mark(Game & game, const battle_event::CoverLeft & event)
     UnitView & unitView = game.session.viewOf(unit);
     restartPoses(game, unit, unit.timing->dugIn.at(heading).count);
 
-    // As in the original, the leader can run past its idle animation into that of the next heading.
-    int & frame = unitView.poseFrame.at(board::leader);
+    // As in the original, the squad leader can run past its idle animation into that of the next heading.
+    int & frame = unitView.poseFrame.at(board::squadLeader);
 
     if (unit.timing->idle.at(unit.timing->idleStart.at(heading) + frame).ms == 0)
     {

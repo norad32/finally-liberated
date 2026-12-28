@@ -13,7 +13,7 @@ namespace save_io
 namespace
 {
 
-// The leader is always counted. Each other member occupies a full nibble.
+// The squad leader is always counted. Each other member occupies a full nibble.
 constexpr std::array memberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
 
 } // namespace

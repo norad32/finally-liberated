@@ -113,8 +113,8 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint
     {
         dest->cursor.at(index) = company->currentSlot;
         dest->nextSerial.at(index) = company->nextSerial;
-        auto * const tail = std::ranges::copy(company->leader, dest->leaders.at(index).begin()).out;
-        std::ranges::copy(company->leaderTail, tail);
+        auto * const tail = std::ranges::copy(company->companyCommander, dest->companyCommanders.at(index).begin()).out;
+        std::ranges::copy(company->companyCommanderTail, tail);
     }
 
     for (int j = 0; j < 4; j++)
@@ -160,8 +160,8 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
         dest->serial.at(index) = record->serial;
         dest->tail.at(index) = record->home;
         dest->slotOffset.at(index) = offset;
-        std::ranges::copy(record->name, dest->names.at(index).begin());
-        dest->names.at(index).at(record_size::titleBytes) = 0;
+        std::ranges::copy(record->name, dest->detachmentCommanders.at(index).begin());
+        dest->detachmentCommanders.at(index).at(record_size::titleBytes) = 0;
     }
 
     return true;

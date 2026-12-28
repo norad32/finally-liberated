@@ -422,17 +422,17 @@ struct TileEntered
     bool operator==(const TileEntered &) const = default;
 };
 
-struct LeaderStopped
+struct SquadLeaderStopped
 {
     int unitIndex{};
     int frame{};
-    bool operator==(const LeaderStopped &) const = default;
+    bool operator==(const SquadLeaderStopped &) const = default;
 };
 
-struct LeaderWaited
+struct SquadLeaderWaited
 {
     int unitIndex{};
-    bool operator==(const LeaderWaited &) const = default;
+    bool operator==(const SquadLeaderWaited &) const = default;
 };
 
 struct RecoilStarted
@@ -541,8 +541,8 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::SquadSnapped,
                            battle_event::ArrivedUnseen,
                            battle_event::TileEntered,
-                           battle_event::LeaderStopped,
-                           battle_event::LeaderWaited,
+                           battle_event::SquadLeaderStopped,
+                           battle_event::SquadLeaderWaited,
                            battle_event::RecoilStarted,
                            battle_event::ModelFell,
                            battle_event::ChannelDamaged,

@@ -100,8 +100,9 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     auto & roster = session.armies.front().roster;
     roster.mask = regiment.companyMask;
     memcpy(session.view.report.labels.data(), army.labels.data(), sizeof army.labels);
-    memcpy(roster.leader.front().data(), army.leaders.front().data(), sizeof army.leaders.front());
-    memcpy(roster.names.data(), army.names.data(), sizeof army.names);
+    memcpy(
+        roster.companyCommander.front().data(), army.companyCommanders.front().data(), sizeof army.companyCommanders.front());
+    memcpy(roster.detachmentCommanders.data(), army.detachmentCommanders.data(), sizeof army.detachmentCommanders);
     memcpy(roster.serial.data(), army.serial.data(), sizeof army.serial);
 
     for (int i = 0; i < army.detachmentCount; i++)

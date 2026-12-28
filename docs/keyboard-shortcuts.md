@@ -33,7 +33,7 @@ Press `Alt+Enter` on any screen to toggle fullscreen.
 | `Enter` | Choose a map |
 | `Esc` | Go back |
 
-When naming a commander, type the name and use `Backspace` to erase.
+When naming an army leader, type the name and use `Backspace` to erase.
 
 ## Regiment
 

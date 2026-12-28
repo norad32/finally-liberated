@@ -5,8 +5,8 @@
 namespace record_size
 {
 
-inline constexpr size_t companyLeaderBytes = 73;
-inline constexpr size_t detachmentLeaderBytes = 28;
+inline constexpr size_t companyCommanderBytes = 73;
+inline constexpr size_t detachmentCommanderBytes = 28;
 inline constexpr size_t armourRowBytes = 11;
 inline constexpr size_t damageEntries = 12;
 inline constexpr size_t directions = 8;

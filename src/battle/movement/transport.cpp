@@ -106,7 +106,7 @@ namespace
 {
 
 /* Shorten the line by truncating each sixth first. The five parallel trajectories share a
-   displacement but have their own SET frame delays. The leader alone owns the completion
+   displacement but have their own SET frame delays. The squad leader alone owns the completion
    event. */
 void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transport, int direction)
 {
@@ -118,12 +118,12 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     {
         if (unit.arrived)
         {
-            x = unit.members.at(board::leader).x;
-            y = unit.members.at(board::leader).y;
+            x = unit.members.at(board::squadLeader).x;
+            y = unit.members.at(board::squadLeader).y;
         }
         else
         {
-            const Pixel offset = memberOffset(unit, board::leader);
+            const Pixel offset = memberOffset(unit, board::squadLeader);
             x += offset.x;
             y += offset.y;
         }
@@ -209,7 +209,7 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
         }
     }
 
-    if (!unit.members.at(board::leader).walking)
+    if (!unit.members.at(board::squadLeader).walking)
     {
         unit.transferAction = 0;
 

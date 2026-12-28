@@ -43,10 +43,10 @@ TEST_CASE_METHOD(Morale, "CheckSuppression_Should_RecoverPartOfTheLosses", "[bat
     CHECK(*losses == 180);
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_HoldTheLine_If_LeaderIsNear", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "CheckSuppression_Should_HoldTheLine_If_MoraleSupportIsNear", "[battle][morale]")
 {
-    const UnitType leader{.flags = 0x20000000U};
-    add(leader, 1, {.x = 10, .y = 16}).detachment = 1;
+    const UnitType moraleSupport{.flags = 0x20000000U};
+    add(moraleSupport, 1, {.x = 10, .y = 16}).detachment = 1;
     *losses = 75;
     target->flags = retreating;
     checkSuppression(*session, Dice{game->rng}, 1, 0);

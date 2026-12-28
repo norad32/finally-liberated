@@ -51,7 +51,7 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepReducedStrengthInCam
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepRosterNameBytesAfterTerminator", "[io][save][roster]")
 {
-    force.roster.names.front().at(23) = 'Q';
+    force.roster.detachmentCommanders.front().at(23) = 'Q';
     CHECK(savedCard().at(25) == 'Q');
 }
 

@@ -34,7 +34,7 @@ struct CampaignRecord
     uint8_t stage{};
     uint8_t substep{};
     uint8_t victory{};
-    uint8_t noLeader{};
+    uint8_t noCompanyCommander{};
     uint16_t unused{};
     std::array<char, game_limits::campaignPathBytes> map{};
 
@@ -48,7 +48,7 @@ struct CampaignRecord
              campaign.stage,
              campaign.substep,
              campaign.victory,
-             campaign.noLeader,
+             campaign.noCompanyCommander,
              campaign.unused,
              campaign.map);
     }

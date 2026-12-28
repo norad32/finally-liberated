@@ -32,7 +32,7 @@ bool restoreProgress(Session & session, const header_file::CampaignRecord & reco
     session.stage = record.stage;
     session.substep = record.substep;
     session.victory = record.victory != 0U;
-    session.no_leader = record.noLeader != 0U;
+    session.noCompanyCommander = record.noCompanyCommander != 0U;
     return true;
 }
 

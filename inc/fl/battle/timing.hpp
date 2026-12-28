@@ -78,7 +78,7 @@ struct UnitTiming
     Directions dugIn{};
     FrameTimes<idleBanks> dig{};
     int channels{};
-    std::unique_ptr<UnitTiming> members; // Null if they move like their leader.
+    std::unique_ptr<UnitTiming> members; // Null if they move like their squad leader.
 };
 
 [[nodiscard]] inline const UnitTiming & memberTiming(const UnitTiming * timing, int member)

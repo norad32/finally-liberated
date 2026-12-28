@@ -71,7 +71,7 @@ enum class Screen : uint8_t
     MapPicker,
     Army,
     EmptyArmy,
-    Leader,
+    CompanyCommander,
     Package,
     Unspent,
     Roster,
@@ -136,7 +136,7 @@ struct Setup
     std::array<int, 4> armyType{};
     std::array<int, 4> computer{};
     std::array<int, 4> points{};
-    std::array<std::array<char, game_limits::commanderBytes>, 4> names{};
+    std::array<std::array<char, game_limits::armyLeaderBytes>, 4> armyLeaders{};
     std::array<char, game_limits::setupHintBytes> hint{};
     Bitmap background;
     Bitmap scroll;

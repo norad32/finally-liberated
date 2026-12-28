@@ -32,7 +32,7 @@ TEST_CASE_METHOD(Poses, "Listen_Should_LetEachModelRecoilForItsOwnTime", "[battl
     shooter->memberDelays = {1, 2, 3, 4, 5};
     game->events(battle_event::RecoilStarted{.unitIndex = 0, .durationMs = 100, .frames = 2});
     CHECK(view().poseDelay.front() == -102);
-    CHECK(view().poseDelay.at(board::leader) == -110);
+    CHECK(view().poseDelay.at(board::squadLeader) == -110);
 }
 
 TEST_CASE_METHOD(Poses, "Listen_Should_KeepFrameOfModel_If_ItsPlaceStaysTheSame", "[battle_view][poses]")

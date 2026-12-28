@@ -62,9 +62,9 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_WriteOpponentScoreSeparatelyFromBu
     CHECK(savedPlayers().substr(64 + 44, 4) == "\xac\x03\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterCommanderName", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_PreserveBytesAfterArmyLeaderName", "[io][save][player]")
 {
-    game->session.armies.front().commander = {'A', 'd', 'a', '\0', 'X', 'Y'};
+    game->session.armies.front().armyLeader = {'A', 'd', 'a', '\0', 'X', 'Y'};
     CHECK(savedPlayers().substr(48, 16) == "Ada\0XY\0\0\0\0\0\0\0\0\0\0"sv);
 }
 

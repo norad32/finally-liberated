@@ -79,7 +79,7 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyI
     record.budget = budget;
     record.map = quick ? session.scenario : slot_rules::defaultMap;
     record.points = army.points;
-    record.commander = army.commander;
+    record.armyLeader = army.armyLeader;
     return record;
 }
 
@@ -126,12 +126,12 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     restoreBudget(log, session, armyIndex, quick, record.budget);
 
     // Win32 saves can contain nonzero bytes after the terminator.
-    army.commander = record.commander;
+    army.armyLeader = record.armyLeader;
 
-    if (!std::ranges::contains(army.commander, '\0'))
+    if (!std::ranges::contains(army.armyLeader, '\0'))
     {
-        log.repair("the commander's name has no end");
-        army.commander.back() = '\0';
+        log.repair("the army leader's name has no end");
+        army.armyLeader.back() = '\0';
     }
 
     return PlayerHeader{.companies = record.companies, .points = record.points, .quick = quick, .ai = ai};

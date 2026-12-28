@@ -192,8 +192,8 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
     {
         if (company->cards.at(i) == nullptr)
         {
-            nationalities |= company->leader->nationality.at(i);
-            classes |= company->leader->category.at(i);
+            nationalities |= company->companyCommander->nationality.at(i);
+            classes |= company->companyCommander->category.at(i);
         }
     }
 
@@ -269,7 +269,7 @@ int neighbor(const QuickGame * quick, int id)
 
     for (int i = quick->slot + step; (i >= 0) && (i < 4); i += step)
     {
-        if (quick->companies.at(i).leader != nullptr)
+        if (quick->companies.at(i).companyCommander != nullptr)
         {
             return i;
         }
@@ -372,7 +372,7 @@ void openRoster(Game * game)
 namespace
 {
 
-void restrictions(Game * game, const Leader * leader, int slot, int x, int y)
+void restrictions(Game * game, const CompanyCommander * companyCommander, int slot, int x, int y)
 {
     static constexpr std::array<uint32_t, 26> masks = {
         {
@@ -384,7 +384,7 @@ void restrictions(Game * game, const Leader * leader, int slot, int x, int y)
 
     for (int i = 0; i < roster_layout::labelCount; i++)
     {
-        const uint32_t mask = i < 14 ? leader->nationality.at(slot) : leader->category.at(slot);
+        const uint32_t mask = i < 14 ? companyCommander->nationality.at(slot) : companyCommander->category.at(slot);
 
         if ((mask == (masks.at(i) << binary::wordBits)) &&
             message(table, roster_layout::firstLabel + i, label.data(), sizeof label))
@@ -398,7 +398,8 @@ void restrictions(Game * game, const Leader * leader, int slot, int x, int y)
         }
     }
 
-    if ((leader->category.at(slot) == UINT32_MAX) && message(table, roster_layout::lastLabel, label.data(), sizeof label))
+    if ((companyCommander->category.at(slot) == UINT32_MAX) &&
+        message(table, roster_layout::lastLabel, label.data(), sizeof label))
     {
         center(game,
                game->font.asFile(),
@@ -500,7 +501,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
                  quick_ui::highlight);
         }
 
-        restrictions(game, company->leader, j, x, y);
+        restrictions(game, company->companyCommander, j, x, y);
         return;
     }
 
@@ -514,7 +515,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
         center(game, font, text.data(), x + roster_layout::cardCenter, y + 3, roster_layout::titleColor);
         center(game,
                font,
-               company->names.at(j).data(),
+               company->detachmentCommanders.at(j).data(),
                x + roster_layout::cardCenter,
                y + roster_layout::descriptionTop,
                roster_id::white);
@@ -700,7 +701,7 @@ void drawRoster(Game * game)
     blit(surface, &roster->banner, 0, roster_layout::cardLeft, roster_layout::bannerY, true);
     std::array<char, roster_layout::captionBytes> text{};
     std::array<char, roster_layout::fieldBytes> rank{};
-    const int level = company->leader->rank;
+    const int level = company->companyCommander->rank;
 
     if (message(quick->strings,
                 (ork ? roster_layout::orkRank : roster_layout::imperialRank) +
@@ -708,7 +709,7 @@ void drawRoster(Game * game)
                 rank.data(),
                 sizeof rank))
     {
-        text::write(text, "%s %s", rank.data(), company->leader->name.data());
+        text::write(text, "%s %s", rank.data(), company->companyCommander->name.data());
         center(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::rankTop, roster_id::white);
     }
 

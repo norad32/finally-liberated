@@ -44,7 +44,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
 {
     const Battlefield & battlefield = game.battlefield;
     const Weapon * weapon = shot.weapon;
-    /* The initial aim follows the leader sprite. Only a penetrating
+    /* The initial aim follows the squad leader sprite. Only a penetrating
        hit replaces that point with the center of the target tile. */
     Pixel aim = weapon::aimAtUnit(battlefield, target, shot.cell);
 

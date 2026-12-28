@@ -19,12 +19,12 @@ struct Regiment
     std::array<uint32_t, map_limits::detachmentSlots> live;
     std::array<uint8_t, map_limits::detachmentSlots> serial;
     std::array<uint8_t, map_limits::detachmentSlots> experience;
-    std::array<std::array<uint8_t, map_limits::leaderBytes>, 4> leaders;
+    std::array<std::array<uint8_t, map_limits::companyCommanderBytes>, 4> companyCommanders;
     std::array<uint8_t, 4> cursor;
     std::array<uint8_t, 4> nextSerial;
     std::array<uint8_t, map_limits::detachmentSlots> tail;
     std::array<size_t, map_limits::detachmentSlots> slotOffset;
-    std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> names;
+    std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> detachmentCommanders;
     std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels;
     using Strip = std::array<Position, record_size::unitsPerCard>;
     std::array<Strip, map_limits::detachmentSlots> strips;

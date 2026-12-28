@@ -29,7 +29,7 @@
 namespace quick_layout
 {
 
-constexpr int leaderBytes = 73;
+constexpr int companyCommanderBytes = 73;
 constexpr unsigned orkMask = 0x0f000000U;
 constexpr unsigned imperialMask = 0x00ff0000U;
 constexpr int mapBytes = 28;
@@ -208,14 +208,14 @@ namespace
 {
 
 // The data marks a few Ork names as taken. Only the first session honours that.
-void reserveNames(Session & session, Reader names, bool firstSession)
+void reserveNames(Session & session, Reader detachmentCommanderPool, bool firstSession)
 {
     constexpr uint32_t taken = 0x80000000U;
 
     for (uint8_t & used : session.usedNames.view())
     {
-        used = static_cast<uint8_t>(firstSession && ((dword(&names) & taken) != 0U));
-        take(&names, record_size::titleBytes);
+        used = static_cast<uint8_t>(firstSession && ((dword(&detachmentCommanderPool) & taken) != 0U));
+        take(&detachmentCommanderPool, record_size::titleBytes);
     }
 }
 
@@ -226,10 +226,10 @@ bool loadNames(Game * game, QuickGame * quick)
         return false;
     }
 
-    quick->names = Reader{.p = quick->pool.bytes, .left = quick->pool.size, .failed = false};
-    const size_t count = dword(&quick->names);
+    quick->detachmentCommanderPool = Reader{.p = quick->pool.bytes, .left = quick->pool.size, .failed = false};
+    const size_t count = dword(&quick->detachmentCommanderPool);
 
-    if ((count == 0U) || (count * quick_layout::mapBytes != quick->names.left))
+    if ((count == 0U) || (count * quick_layout::mapBytes != quick->detachmentCommanderPool.left))
     {
         return false;
     }
@@ -239,13 +239,13 @@ bool loadNames(Game * game, QuickGame * quick)
     if (session.viewer == firstHuman(session))
     {
         session.usedNames.allocate(count);
-        reserveNames(session, quick->names, game->sessions_begun == 1);
+        reserveNames(session, quick->detachmentCommanderPool, game->sessions_begun == 1);
     }
 
     return static_cast<bool>(session.usedNames);
 }
 
-bool loadLeaders(Game * game, QuickGame * quick, bool ork)
+bool loadCompanyCommanders(Game * game, QuickGame * quick, bool ork)
 {
     Asset asset;
 
@@ -257,49 +257,49 @@ bool loadLeaders(Game * game, QuickGame * quick, bool ork)
     Reader reader = {.p = asset.bytes, .left = asset.size, .failed = false};
     const size_t count = dword(&reader);
 
-    if ((count != 0U) && (count * quick_layout::leaderBytes == reader.left))
+    if ((count != 0U) && (count * quick_layout::companyCommanderBytes == reader.left))
     {
-        quick->leaders.allocate(count);
+        quick->companyCommanders.allocate(count);
     }
 
-    for (size_t i = 0; quick->leaders && (i < count); i++)
+    for (size_t i = 0; quick->companyCommanders && (i < count); i++)
     {
-        Leader leader = {};
-        memcpy(leader.name.data(), take(&reader, record_size::titleBytes), record_size::titleBytes);
-        leader.rank = binary::signExtend(byte(&reader));
+        CompanyCommander companyCommander = {};
+        memcpy(companyCommander.name.data(), take(&reader, record_size::titleBytes), record_size::titleBytes);
+        companyCommander.rank = binary::signExtend(byte(&reader));
 
         for (int j = 0; j < 4; j++)
         {
-            leader.nationality.at(j) = dword(&reader);
+            companyCommander.nationality.at(j) = dword(&reader);
         }
 
         for (int j = 0; j < 4; j++)
         {
-            leader.category.at(j) = dword(&reader);
+            companyCommander.category.at(j) = dword(&reader);
         }
 
         for (int j = 0; j < 4; j++)
         {
-            leader.package.at(j) = findDetachmentCard(&game->catalog, binary::signedDword(&reader));
+            companyCommander.package.at(j) = findDetachmentCard(&game->catalog, binary::signedDword(&reader));
 
-            if (leader.package.at(j) != nullptr)
+            if (companyCommander.package.at(j) != nullptr)
             {
-                leader.cost += leader.package.at(j)->price;
+                companyCommander.cost += companyCommander.package.at(j)->price;
             }
         }
 
-        if ((leader.nationality.front() & (ork ? quick_layout::orkMask : quick_layout::imperialMask)) == 0U)
+        if ((companyCommander.nationality.front() & (ork ? quick_layout::orkMask : quick_layout::imperialMask)) == 0U)
         {
             continue;
         }
 
-        if ((leader.package.front() == nullptr) || (leader.package.at(1) == nullptr) || (leader.package.at(2) == nullptr) ||
-            (leader.package.at(3) == nullptr))
+        if ((companyCommander.package.front() == nullptr) || (companyCommander.package.at(1) == nullptr) ||
+            (companyCommander.package.at(2) == nullptr) || (companyCommander.package.at(3) == nullptr))
         {
             continue;
         }
 
-        quick->leaders.at(quick->total++) = leader;
+        quick->companyCommanders.at(quick->total++) = companyCommander;
     }
 
     return (quick->total != 0) && loadNames(game, quick);
@@ -322,11 +322,12 @@ bool openArmy(Game * game)
                       root,
                       resource(quick->resources.asFile(), ork ? "OrkRegScrn" : "ImpRegScrn"),
                       quick_layout::armyButtons) ||
-        !readControls(quick->officers.data(), &quick->chooser, root, resource(quick->resources.asFile(), "CmpLdr"), 3) ||
+        !readControls(
+            quick->companyCommanderControls.data(), &quick->chooser, root, resource(quick->resources.asFile(), "CmpLdr"), 3) ||
         !imageLoad(root, ork ? "tga/orback.tga" : "tga/irback.tga", &quick->background, true) ||
         !imageLoad(root, ork ? "bin/okreghdr.img" : "bin/ipreghdr.img", &quick->header, false) ||
         !imageLoad(root, ork ? "bin/okcmpbox.img" : "bin/ipcmpbox.img", &quick->box, false) ||
-        !imageLoad(root, "bin/genicons.img", &quick->badges, false) || !loadLeaders(game, quick, ork))
+        !imageLoad(root, "bin/genicons.img", &quick->badges, false) || !loadCompanyCommanders(game, quick, ork))
     {
         return false;
     }
@@ -388,24 +389,25 @@ void selectRosterCompany(Game * game, int slot)
     }
 }
 
-void reserve::importLeader(QuickGame & quick, const PlayerRoster & army, int slot)
+void reserve::importCompanyCommander(QuickGame & quick, const PlayerRoster & army, int slot)
 {
-    Leader & leader = quick.imported.at(slot);
-    Reader fields = {.p = army.leader.at(slot).data(), .left = sizeof army.leader.at(slot), .failed = false};
-    memcpy(leader.name.data(), take(&fields, record_size::titleBytes), record_size::titleBytes);
-    leader.rank = binary::signExtend(byte(&fields));
+    CompanyCommander & companyCommander = quick.imported.at(slot);
+    Reader fields = {
+        .p = army.companyCommander.at(slot).data(), .left = sizeof army.companyCommander.at(slot), .failed = false};
+    memcpy(companyCommander.name.data(), take(&fields, record_size::titleBytes), record_size::titleBytes);
+    companyCommander.rank = binary::signExtend(byte(&fields));
 
-    for (auto & nationality : leader.nationality)
+    for (auto & nationality : companyCommander.nationality)
     {
         nationality = dword(&fields);
     }
 
-    for (auto & category : leader.category)
+    for (auto & category : companyCommander.category)
     {
         category = dword(&fields);
     }
 
-    quick.companies.at(slot).leader = &leader;
+    quick.companies.at(slot).companyCommander = &companyCommander;
     quick.companies.at(slot).assigned = army.nextSerial.at(slot) - 1;
 }
 
@@ -424,7 +426,7 @@ void importRegiment(QuickGame & quick, const Session & session)
     {
         if ((army.mask & binary::bit(i)) != 0U)
         {
-            reserve::importLeader(quick, army, i);
+            reserve::importCompanyCommander(quick, army, i);
         }
     }
 
@@ -434,7 +436,7 @@ void importRegiment(QuickGame & quick, const Session & session)
         const int slot = session.armies.front().slots.at(i) - 1;
         company.cards.at(slot) = session.armies.front().cards.at(i);
         company.serial.at(slot) = army.serial.at(i);
-        company.names.at(slot) = army.names.at(i);
+        company.detachmentCommanders.at(slot) = army.detachmentCommanders.at(i);
     }
 }
 
@@ -519,7 +521,9 @@ int insertCard(Game * game, const Company * c, int slot)
     army->understrength.at(i) = 0U;
     army->live.at(i) = regiment_record::liveUnits(card->count);
     army->tail.at(i) = 0;
-    memcpy(army->names.at(i).data(), c->names.at(slot).data(), sizeof army->names.at(i));
+    memcpy(army->detachmentCommanders.at(i).data(),
+           c->detachmentCommanders.at(slot).data(),
+           sizeof army->detachmentCommanders.at(i));
     army->nextSerial.at(company) = c->assigned + 1;
     army->currentSlot.at(company) = slot;
     army->budget = game->setup.points.front();
@@ -581,7 +585,7 @@ namespace
 {
 
 constexpr int mapPitch = 13;
-constexpr int leaderPitch = 20;
+constexpr int companyCommanderPitch = 20;
 constexpr int scrollWidth = 18;
 constexpr int affirmative = 13;
 constexpr int negative = affirmative + 1;
@@ -636,19 +640,20 @@ bool drawListRow(const Game * game, bool maps, Rect rect, QuickGame * quick, Sur
     }
     else
     {
-        const Leader * leader = &quick->leaders.at(i);
+        const CompanyCommander * companyCommander = &quick->companyCommanders.at(i);
         std::array<char, quick_layout::rankBytes> rank{};
         std::array<char, game_limits::labelBytes> label{};
-        const int key = (game->session.armyType == army_type::ork ? 2010 : 2000) + (leader->rank >= 8 ? 4 : leader->rank / 2);
+        const int key = (game->session.armyType == army_type::ork ? 2010 : 2000) +
+                        (companyCommander->rank >= 8 ? 4 : companyCommander->rank / 2);
 
         if (!message(quick->strings, key, rank.data(), sizeof rank))
         {
             return true;
         }
 
-        text::write(label, "%s %s", rank.data(), leader->name.data());
+        text::write(label, "%s %s", rank.data(), companyCommander->name.data());
         const int availableInk = selected ? quick_ui::highlight : quick_ui::dim;
-        const int ink = leader->rank * 50 > game->session.budget ? 0x3000 : availableInk;
+        const int ink = companyCommander->rank * 50 > game->session.budget ? 0x3000 : availableInk;
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = pitch}, selected ? quick_layout::selected : quick_ui::paper);
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = 1}, ink);
         fill(surface, Rect{.x = rect.x, .y = y + pitch - 1, .w = w, .h = 1}, ink);
@@ -662,8 +667,9 @@ void drawList(Game * game, Rect rect, bool maps)
 {
     auto * quick = game->quick.get();
     Surface * surface = &game->surface;
-    const bool focus = (quick->focus == (maps ? quick_ui::mapList : quick_ui::leaders)) && (game->screen != Screen::Package);
-    const int pitch = maps ? mapPitch : leaderPitch;
+    const bool focus =
+        (quick->focus == (maps ? quick_ui::mapList : quick_ui::companyCommanders)) && (game->screen != Screen::Package);
+    const int pitch = maps ? mapPitch : companyCommanderPitch;
     const int count = maps ? quick->count : quick->total;
     rect.h -= rect.h % pitch;
     bevel(surface, rect, 1, focus);
@@ -723,10 +729,10 @@ void drawBadge(Game * game, int x, int y, unsigned primary, unsigned secondary, 
     }
 }
 
-void badges(Game * game, const Leader * leader, int slot, int x, int y)
+void badges(Game * game, const CompanyCommander * companyCommander, int slot, int x, int y)
 {
-    const uint32_t category = leader->category.at(slot);
-    const uint32_t nationality = leader->nationality.at(slot) >> 16U;
+    const uint32_t category = companyCommander->category.at(slot);
+    const uint32_t nationality = companyCommander->nationality.at(slot) >> 16U;
 
     if (category == UINT32_MAX)
     {
@@ -773,11 +779,11 @@ void badges(Game * game, const Leader * leader, int slot, int x, int y)
     drawBadge(game, x, y, primary, secondary, badge);
 }
 
-void leaderPreview(Game * game)
+void companyCommanderPreview(Game * game)
 {
     auto const * quick = game->quick.get();
     Surface * surface = &game->surface;
-    const Leader * leader = &quick->leaders.at(quick->index);
+    const CompanyCommander * companyCommander = &quick->companyCommanders.at(quick->index);
     const File font = game->setup.small_font.asFile();
     fill(surface,
          Rect{
@@ -803,11 +809,11 @@ void leaderPreview(Game * game)
     for (int i = 0; i < 4; i++)
     {
         badges(game,
-               leader,
+               companyCommander,
                i,
                quick_layout::mainSlotX + (quick_layout::mainPitch * (i / 2)),
                quick_layout::mainSlotY + (quick_layout::mainPitch * (i % 2)));
-        const UnitType * unitType = leader->package.at(i)->unitTypes.front();
+        const UnitType * unitType = companyCommander->package.at(i)->unitTypes.front();
         icon(game,
              game->unit_icons.asImage(),
              (unitType != nullptr) ? art::iconIndex(unitType->icon) : 0,
@@ -825,7 +831,7 @@ void leaderPreview(Game * game)
                quick_ui::light);
     }
 
-    text::write(text, "Cost: %d/%d", leader->rank * quick_layout::rankPrice, leader->cost);
+    text::write(text, "Cost: %d/%d", companyCommander->rank * quick_layout::rankPrice, companyCommander->cost);
     center(game, font, text.data(), quick_layout::panelCenter, quick_layout::footerY - art::fontHeight(font), quick_ui::light);
 }
 
@@ -846,16 +852,16 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
     const Company * company = &quick->companies.at(i);
     const int left = (ork ? 38 : 103) + ((i / 2) * (ork ? 331 : 223));
     const int top = (ork ? 166 : 151) + ((i % 2) * (ork ? 151 : 95));
-    blit(&game->surface, (company->leader != nullptr) ? &quick->box : &quick->blank.at(i), 0, left, top, false);
+    blit(&game->surface, (company->companyCommander != nullptr) ? &quick->box : &quick->blank.at(i), 0, left, top, false);
 
-    if (company->leader == nullptr)
+    if (company->companyCommander == nullptr)
     {
         return true;
     }
 
     center(game,
            game->setup.small_font.asFile(),
-           company->leader->name.data(),
+           company->companyCommander->name.data(),
            left + quick_layout::nameX,
            top + quick_layout::rankTop,
            palette::white);
@@ -1014,12 +1020,12 @@ void drawQuickGame(Game * game)
         paintText(surface, game->font.asFile(), quick->hint.data(), rect.x, rect.y, quick_ui::light);
     }
 
-    if ((game->screen == Screen::Leader) || (game->screen == Screen::Package))
+    if ((game->screen == Screen::CompanyCommander) || (game->screen == Screen::Package))
     {
         framePanel(game, quick->chooser, game->session.armyType == army_type::ork ? &game->ork_panel : &game->panel);
-        drawList(game, quick->officers.front().rect, false);
-        leaderPreview(game);
-        controls(game, quick->officers, game->screen == Screen::Leader);
+        drawList(game, quick->companyCommanderControls.front().rect, false);
+        companyCommanderPreview(game);
+        controls(game, quick->companyCommanderControls, game->screen == Screen::CompanyCommander);
     }
 
     if ((game->screen == Screen::Package) || (game->screen == Screen::EmptyArmy) || (game->screen == Screen::Unspent) ||
@@ -1088,17 +1094,18 @@ int buyCard(Game * game, const DetachmentCard * card)
         {
             error = quick_layout::incompatibleNationality;
         }
-        else if ((company->leader->nationality.at(j) & card->nationality) == 0U)
+        else if ((company->companyCommander->nationality.at(j) & card->nationality) == 0U)
         {
             error = quick_layout::wrongClass;
         }
-        else if ((company->leader->category.at(j) & card->class_mask) != 0U)
+        else if ((company->companyCommander->category.at(j) & card->class_mask) != 0U)
         {
             company->cards.at(j) = card;
             company->serial.at(j) = ++company->assigned;
             company->current = j;
-            const auto name = chooseName(&game->rng, quick->names, game->session.usedNames, card->nationality);
-            text::write(company->names.at(j), "%s", name.data());
+            const auto name =
+                chooseName(&game->rng, quick->detachmentCommanderPool, game->session.usedNames, card->nationality);
+            text::write(company->detachmentCommanders.at(j), "%s", name.data());
             game->setup.points.at(quick->player) -= card->price;
 
             if (game->session.strategicMap)
@@ -1119,10 +1126,10 @@ namespace
 void purchase(Game * game, bool defaults)
 {
     auto * quick = game->quick.get();
-    const Leader * leader = &quick->leaders.at(quick->index);
+    const CompanyCommander * companyCommander = &quick->companyCommanders.at(quick->index);
     Company * company = &quick->companies.at(quick->slot);
-    company->leader = leader;
-    game->session.budget -= leader->rank * quick_layout::rankPrice;
+    company->companyCommander = companyCommander;
+    game->session.budget -= companyCommander->rank * quick_layout::rankPrice;
     game->setup.points.at(quick->player) = game->session.budget;
 
     if (!defaults)
@@ -1133,7 +1140,7 @@ void purchase(Game * game, bool defaults)
 
     for (int i = 0; i < 4; i++)
     {
-        buyCard(game, leader->package.at(i));
+        buyCard(game, companyCommander->package.at(i));
     }
 
     game->session.budget = game->setup.points.at(quick->player);
@@ -1159,21 +1166,21 @@ void assembleCompanies(Game * game,
     {
         const Company * company = &quick->companies.at(i);
 
-        if (company->leader == nullptr)
+        if (company->companyCommander == nullptr)
         {
             continue;
         }
 
         army->mask |= binary::bit(i);
         session->armies.at(armyIndex).companies++;
-        const Leader * leader = company->leader;
-        auto & data = army->leader.at(i);
-        memcpy(data.data(), leader->name.data(), record_size::titleBytes);
-        data.at(record_size::titleBytes) = leader->rank;
+        const CompanyCommander * companyCommander = company->companyCommander;
+        auto & data = army->companyCommander.at(i);
+        memcpy(data.data(), companyCommander->name.data(), record_size::titleBytes);
+        data.at(record_size::titleBytes) = companyCommander->rank;
 
         for (int k = 0; k < quick_layout::categoryCount; k++)
         {
-            const unsigned mask = k < 4 ? leader->nationality.at(k) : leader->category.at(k - 4);
+            const unsigned mask = k < 4 ? companyCommander->nationality.at(k) : companyCommander->category.at(k - 4);
 
             for (int n = 0; n < 4; n++)
             {
@@ -1199,7 +1206,9 @@ void assembleCompanies(Game * game,
             target.company.at(detachmentCount) = i;
             army->serial.at(detachmentCount) = company->serial.at(j);
 
-            memcpy(army->names.at(detachmentCount).data(), company->names.at(j).data(), sizeof army->names.at(detachmentCount));
+            memcpy(army->detachmentCommanders.at(detachmentCount).data(),
+                   company->detachmentCommanders.at(j).data(),
+                   sizeof army->detachmentCommanders.at(detachmentCount));
             addDetachment(*game, armyIndex, *card, detachmentCount++, nullptr);
         }
     }
@@ -1293,9 +1302,9 @@ void deployCompanies(Game * game,
         return;
     }
 
-    const auto commander = session->armies.at(armyIndex).commander;
+    const auto armyLeader = session->armies.at(armyIndex).armyLeader;
 
-    if (snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) < 0)
+    if (snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", armyLeader.data(), &text.at(2)) < 0)
     {
         session->view.caption.front() = '\0';
     }
@@ -1335,7 +1344,7 @@ void assignArmies(Session & session, const Setup & setup)
         army.armyType = army_type::imperial + setup.armyType.at(slot);
         army.human = setup.computer.at(slot) == 0;
         army.budget = setup.points.at(slot);
-        memcpy(army.commander.data(), setup.names.at(slot).data(), sizeof army.commander);
+        memcpy(army.armyLeader.data(), setup.armyLeaders.at(slot).data(), sizeof army.armyLeader);
     }
 }
 
@@ -1359,7 +1368,7 @@ bool beginArmies(Game & game)
 } // namespace
 
 /* The map, region table and army type wallpaper become session resources.
-   Copy roster values before destroying the editor and its leader pool. */
+   Copy roster values before destroying the editor and its company commander pool. */
 void finishArmy(Game * game)
 {
     auto * quick = game->quick.get();
@@ -1475,7 +1484,7 @@ int firstVacancy(const QuickGame & quick)
 {
     int slot = 0;
 
-    while ((slot < 4) && (quick.companies.at(slot).leader != nullptr))
+    while ((slot < 4) && (quick.companies.at(slot).companyCommander != nullptr))
     {
         slot++;
     }
@@ -1512,22 +1521,22 @@ bool handleCompanyCommand(int id, Game * game, QuickGame * quick)
             return true;
         }
 
-        if (game->session.strategicMap && (quick->companies.at(slot).leader == nullptr))
+        if (game->session.strategicMap && (quick->companies.at(slot).companyCommander == nullptr))
         {
             return true;
         }
 
         quick->slot = slot;
 
-        if (quick->companies.at(slot).leader != nullptr)
+        if (quick->companies.at(slot).companyCommander != nullptr)
         {
             openRoster(game);
             return true;
         }
 
         quick->first = quick->index = 0;
-        quick->focus = quick_ui::leaders;
-        game->screen = Screen::Leader;
+        quick->focus = quick_ui::companyCommanders;
+        game->screen = Screen::CompanyCommander;
     }
     else if (id == quick_ui::done)
     {
@@ -1546,21 +1555,21 @@ bool handlePurchaseCommand(int id, Game * game, QuickGame * quick)
     }
     else if (id == quick_ui::done)
     {
-        const Leader * leader = &quick->leaders.at(quick->index);
-        const int left = game->session.budget - (leader->rank * 50);
+        const CompanyCommander * companyCommander = &quick->companyCommanders.at(quick->index);
+        const int left = game->session.budget - (companyCommander->rank * 50);
 
         if (left < 0)
         {
             return true;
         }
 
-        if (left < leader->cost)
+        if (left < companyCommander->cost)
         {
             purchase(game, false);
         }
         else
         {
-            text::write(quick->prompt, "This CC's default units cost %d.\nPurchase them as well?", leader->cost);
+            text::write(quick->prompt, "This CC's default units cost %d.\nPurchase them as well?", companyCommander->cost);
 
             if (!layoutPrompt(game, quick->prompt.data()))
             {
@@ -1599,7 +1608,7 @@ void refundPurchase(Game * game, QuickGame & quick)
 
 void command(Game * game, int id)
 {
-    if ((id != quick_ui::mapList) && (id != quick_ui::leaders))
+    if ((id != quick_ui::mapList) && (id != quick_ui::companyCommanders))
     {
         clickSound(game);
     }
@@ -1626,7 +1635,7 @@ void command(Game * game, int id)
             return;
         }
     }
-    else if (game->screen == Screen::Leader)
+    else if (game->screen == Screen::CompanyCommander)
     {
         if (handlePurchaseCommand(id, game, quick))
         {
@@ -1667,7 +1676,7 @@ void command(Game * game, int id)
 
 bool isPrompt(Screen screen)
 {
-    return (screen != Screen::MapPicker) && (screen != Screen::Leader) && (screen != Screen::Army);
+    return (screen != Screen::MapPicker) && (screen != Screen::CompanyCommander) && (screen != Screen::Army);
 }
 
 int defaultCommand(const Game * game)
@@ -1683,7 +1692,7 @@ int defaultCommand(const Game * game)
     }
 
     const int focus = game->quick->focus;
-    return (game->screen != Screen::Leader) && (focus != 0) ? focus : quick_ui::done;
+    return (game->screen != Screen::CompanyCommander) && (focus != 0) ? focus : quick_ui::done;
 }
 
 void armyShortcut(Game * game, int key)
@@ -1710,11 +1719,11 @@ void quickKey(Game * game, int key)
 {
     constexpr int escape = 27;
     const bool prompt = isPrompt(game->screen);
-    const bool leader = game->screen == Screen::Leader;
+    const bool companyCommander = game->screen == Screen::CompanyCommander;
 
     if (key == escape)
     {
-        if (prompt || leader)
+        if (prompt || companyCommander)
         {
             command(game, prompt ? negative : quick_ui::cancel);
         }
@@ -1746,7 +1755,7 @@ void quickKey(Game * game, int key)
     {
         selectRow(game, game->quick->index + (key == key_code::keyUp ? -1 : 1));
     }
-    else if (leader && key == 'c')
+    else if (companyCommander && key == 'c')
     {
         command(game, quick_ui::cancel);
     }
@@ -1756,7 +1765,7 @@ void scrollList(Game * game, Rect rect, Input input)
 {
     const QuickGame * quick = game->quick.get();
     const bool maps = game->screen == Screen::MapPicker;
-    const int pitch = maps ? mapPitch : leaderPitch;
+    const int pitch = maps ? mapPitch : companyCommanderPitch;
     rect.h -= rect.h % pitch;
 
     if (input.x < rect.x + rect.w - scrollWidth)
@@ -1781,7 +1790,7 @@ void armyHint(QuickGame * quick, int key, bool campaign)
 
     if ((key >= quick_ui::slot) && (key < quick_ui::slot + 4))
     {
-        key = quick->companies.at(key - quick_ui::slot).leader != nullptr ? occupiedSlot : vacantSlot;
+        key = quick->companies.at(key - quick_ui::slot).companyCommander != nullptr ? occupiedSlot : vacantSlot;
 
         if (campaign)
         {
@@ -1799,9 +1808,9 @@ std::span<const OptionControl> quickControls(const Game * game)
         return game->quick->maps;
     }
 
-    if (game->screen == Screen::Leader)
+    if (game->screen == Screen::CompanyCommander)
     {
-        return game->quick->officers;
+        return game->quick->companyCommanderControls;
     }
 
     return game->quick->army;

@@ -50,14 +50,14 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_StartSerialAtOne_If_NewCampaignCom
     CHECK(savedRoster().at(4132 + 63) == 1);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepImportedLeaderBytesAfterTerminator", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepImportedCompanyCommanderBytesAfterTerminator", "[io][save][roster]")
 {
     useCampaignForce();
     auto & original = force.originals.front();
     original.header = 2;
     original.bytes.resize(68);
     original.bytes.at(20) = 0xa1;
-    force.roster.leader.front().at(18) = 5;
+    force.roster.companyCommander.front().at(18) = 5;
     CHECK(savedRoster().substr(4132 + 18, 1) == "\xa1"sv);
 }
 

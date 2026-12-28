@@ -113,9 +113,9 @@ captureCompany(const Session & session, RosterSource source, int company, const 
     saved.labels = captureLabels(session, source, company);
     const auto kind = source.kind(session);
     const bool preset = kind == RosterKind::Preset;
-    const auto leader = std::span{preset ? session.company_leader : roster.leader.at(company)};
-    std::ranges::copy(leader.first(record.leader.size()), record.leader.begin());
-    std::ranges::copy(leader.subspan(record.leader.size()), record.leaderTail.begin());
+    const auto companyCommander = std::span{preset ? session.companyCommander : roster.companyCommander.at(company)};
+    std::ranges::copy(companyCommander.first(record.companyCommander.size()), record.companyCommander.begin());
+    std::ranges::copy(companyCommander.subspan(record.companyCommander.size()), record.companyCommanderTail.begin());
     record.currentSlot = preset ? 3 : roster.currentSlot.at(company);
     record.detachments = static_cast<uint8_t>(slots.count);
     record.slotMask = static_cast<uint8_t>(slots.mask);

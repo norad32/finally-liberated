@@ -33,7 +33,7 @@ constexpr int maxExperience = 2;
 CompanyRecord & appendCompany(ReserveList & list, std::span<const uint8_t> packed)
 {
     // Both labels are length-prefixed. Preserve the original bytes, including
-    // leader padding and child records, even when the company changes slots.
+    // company commander padding and child records, even when the company changes slots.
     auto & company = list.records.emplace_back();
     company.bytes.assign_range(packed);
     const size_t secondLabel = company.bytes.front() + 1U;

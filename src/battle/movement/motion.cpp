@@ -76,7 +76,7 @@ int approach(int dx, int dy, int pose, int * x, int * y)
     return best;
 }
 
-void nextRun(Member & member, int facing, int pose, bool firstLeader)
+void nextRun(Member & member, int facing, int pose, bool firstSquadLeader)
 {
     int x{};
     int y{};
@@ -102,7 +102,7 @@ void nextRun(Member & member, int facing, int pose, bool firstLeader)
     member.endX = member.x + x;
     member.endY = member.y + y;
 
-    if (!firstLeader && (approach(member.goalX - member.endX, member.goalY - member.endY, pose, &x, &y) < 0))
+    if (!firstSquadLeader && (approach(member.goalX - member.endX, member.goalY - member.endY, pose, &x, &y) < 0))
     {
         member.goalX = member.endX;
         member.goalY = member.endY;
@@ -211,9 +211,9 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
         member.goalX = x + offset.x;
         member.goalY = y + offset.y;
 
-        if ((i == board::leader) || !member.walking)
+        if ((i == board::squadLeader) || !member.walking)
         {
-            nextRun(member, d, pose, i == board::leader);
+            nextRun(member, d, pose, i == board::squadLeader);
         }
 
         unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
@@ -240,10 +240,10 @@ void turnSquadToFire(BattleGame & game, int priorHeading)
     {
         if (unit.route.inPlace && unit.route.active)
         {
-            Member & leader = unit.members.at(board::leader);
-            leader.goalX = leader.endX = leader.x;
-            leader.goalY = leader.endY = leader.y;
-            leader.walking = false;
+            Member & squadLeader = unit.members.at(board::squadLeader);
+            squadLeader.goalX = squadLeader.endX = squadLeader.x;
+            squadLeader.goalY = squadLeader.endY = squadLeader.y;
+            squadLeader.walking = false;
             unit.route.active = false;
             unit.arrived = true;
             unit.route.finishing = battle.finishingStep = unit.areFollowersWalking();
@@ -286,15 +286,15 @@ void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool read
     {
         const int action = member.action;
         const int frame = member.frame < walkingSteps(timing, action).count ? member.frame : 0;
-        /* Poll at the leader's last walking bearing. A first-half wait can outlast the route that
+        /* Poll at the squad leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
-        const int bearing = (i == board::leader) && (unit.secondHalf == 0) ? board::heading(member.action)
-                                                                           : board::heading(unit.position.facing);
+        const int bearing = (i == board::squadLeader) && (unit.secondHalf == 0) ? board::heading(member.action)
+                                                                                : board::heading(unit.position.facing);
         nextRun(member, bearing, unit.squadPose, false);
 
         /* When the children are ready, skip the idle pose. Continuing on the same bearing retains
            the next SET step. */
-        if ((i == board::leader) && !member.walking && (unit.secondHalf == 0) && ready)
+        if ((i == board::squadLeader) && !member.walking && (unit.secondHalf == 0) && ready)
         {
             member.action = action;
             member.frame = frame;
@@ -303,13 +303,13 @@ void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool read
         unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
         unit.squadY.at(i) = static_cast<int16_t>(member.goalY);
 
-        /* Switching to idle before posing preserves the leader's next walking frame index. */
-        if ((i == board::leader) && !member.walking && (unit.secondHalf != 0))
+        /* Switching to idle before posing preserves the squad leader's next walking frame index. */
+        if ((i == board::squadLeader) && !member.walking && (unit.secondHalf != 0))
         {
             const int dir = board::heading(unit.position.facing);
             const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
 
-            /* A waiting leader installs the idle step even with a route remaining. Its
+            /* A waiting squad leader installs the idle step even with a route remaining. Its
                displacement changes the origin of the next run. A direct chain skips it. */
             if ((unit.route.count == 0) || !ready)
             {
@@ -317,7 +317,7 @@ void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool read
                 member.y += idle.dy;
             }
 
-            game.events(battle_event::LeaderStopped{.unitIndex = game.battlefield.unitIndex(unit), .frame = frame});
+            game.events(battle_event::SquadLeaderStopped{.unitIndex = game.battlefield.unitIndex(unit), .frame = frame});
         }
 
         return;
@@ -352,11 +352,11 @@ void advanceMember(const BattleGame & game, Unit & unit, int i, int elapsed, boo
 
 bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
 {
-    const battle_event::LeaderWaited waited{.unitIndex = game.battlefield.unitIndex(unit)};
+    const battle_event::SquadLeaderWaited waited{.unitIndex = game.battlefield.unitIndex(unit)};
     bool ready = true;
     bool idle = true;
 
-    /* On a zero-time retry the leader is the only sprite being retried;
+    /* On a zero-time retry the squad leader is the only sprite being retried;
        the four children precede it in the linked list. */
     for (int i = 3; (elapsed != 0) && (i >= 0); i--)
     {
@@ -382,21 +382,21 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         }
     }
 
-    Member & leader = unit.members.at(board::leader);
+    Member & squadLeader = unit.members.at(board::squadLeader);
 
-    if (leader.wait != 0)
+    if (squadLeader.wait != 0)
     {
-        if (leader.wait > 0)
+        if (squadLeader.wait > 0)
         {
             /* Clamp the delay before subtracting elapsed time from the pose duration. With a long idle
                frame, the expiry tick installs a second step and the completion callback waits until
                the next tick. */
-            leader.wait -= elapsed;
+            squadLeader.wait -= elapsed;
 
-            if (leader.wait <= 0)
+            if (squadLeader.wait <= 0)
             {
                 game.events(waited);
-                leader.wait = -elapsed;
+                squadLeader.wait = -elapsed;
             }
 
             return false;
@@ -404,14 +404,14 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
 
         if (!idle)
         {
-            leader.wait = board::stepDelayMs;
+            squadLeader.wait = board::stepDelayMs;
             /* Each timed poll installs another idle step at the same
                anchor, retaining the next index until the children stop. */
             game.events(waited);
             return false;
         }
 
-        leader.wait = 0;
+        squadLeader.wait = 0;
 
         /* A timed pose still blocks chaining at completion. The slow route poll must search again
            from this cell. */
@@ -425,7 +425,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
 
     advanceMember(game, unit, 4, elapsed, ready);
 
-    if (leader.walking)
+    if (squadLeader.walking)
     {
         return false;
     }
@@ -435,7 +435,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         return true;
     }
 
-    leader.wait = board::stepDelayMs;
+    squadLeader.wait = board::stepDelayMs;
 
     /* Switching to idle before the 150 ms pose lets the retry consume the retained walking
        index before wrapping. */

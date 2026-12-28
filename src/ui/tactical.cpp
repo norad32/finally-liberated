@@ -1219,7 +1219,7 @@ bool drawTurnStatus(Game * game,
     const int armyIndex = current ? session->turn : session->battle->outgoing.value_or(previousArmy(*session, session->turn));
     paintText(out,
               game->font.asFile(),
-              session->armies.at(armyIndex).commander.data(),
+              session->armies.at(armyIndex).armyLeader.data(),
               tactical_layout::textX,
               tactical_layout::nameY,
               palette::armies.at(armyIndex));

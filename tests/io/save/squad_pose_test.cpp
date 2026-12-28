@@ -57,7 +57,7 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteSignedSquadCoordinatesByAxis",
     CHECK(savedPose().substr(18, 4) == "\xfd\xff\x02\x01"sv);
 }
 
-TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountLeader_If_AllOtherMembersAreLost", "[io][save][squad]")
+TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountSquadLeader_If_AllOtherMembersAreLost", "[io][save][squad]")
 {
     squad.memberDelays.back() = 3;
     CHECK(savedPose().substr(30, 2) == "\x01\0"sv);

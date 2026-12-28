@@ -62,8 +62,8 @@ FlightPoint projectilePosition(const Flight & flight, int frame)
 }
 
 /* The victim follows a slower path. Each squad member shares the trajectory but has a
-   separate SET clock. The leader triggers landing. Scatter the squad before removing its
-   children and finally its leader. */
+   separate SET clock. The squad leader triggers landing. Scatter the squad before removing its
+   children and finally its squad leader. */
 bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
 {
     const bool squad = unit.isSquad();
@@ -94,7 +94,7 @@ bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
         }
     }
 
-    flight.remaining = drop.delay.at(board::leader);
+    flight.remaining = drop.delay.at(board::squadLeader);
     return flight.remaining > 0;
 }
 

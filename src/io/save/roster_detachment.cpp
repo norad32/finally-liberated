@@ -22,7 +22,7 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     roster_file::DetachmentRecord record;
     record.experience = campaign ? roster.experience.at(index) : startingExperience;
     record.serial = kind == RosterKind::Preset ? index + 1 : roster.serial.at(index);
-    std::copy_n(roster.names.at(index).begin(), record.name.size(), record.name.begin());
+    std::copy_n(roster.detachmentCommanders.at(index).begin(), record.name.size(), record.name.begin());
     record.strength = campaign ? roster.strength.at(index) : card.count;
     const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
     record.live = {
@@ -60,7 +60,7 @@ bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & c
         target.slots.at(i) = army.slots.at(i);
         target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
-        roster.names.at(i) = army.names.at(i);
+        roster.detachmentCommanders.at(i) = army.detachmentCommanders.at(i);
     }
 
     return true;

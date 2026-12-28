@@ -157,10 +157,10 @@ TEST_CASE_METHOD(CampaignBattle,
 {
     const int stage = GENERATE(0, 3, 7);
     session.stage = static_cast<uint8_t>(stage);
-    session.no_leader = true;
+    session.noCompanyCommander = true;
     reload();
     CHECK(std::cmp_equal(session.stage, stage));
-    CHECK(session.no_leader);
+    CHECK(session.noCompanyCommander);
     CHECK(session.forceCount == 2);
     CHECK(session.force_index == 1);
 }

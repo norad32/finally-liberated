@@ -17,10 +17,10 @@ namespace
 constexpr int captionBytes = 80;
 constexpr int openingRegiment = 0x3f3;
 constexpr int tutorialRegiment = 0x411;
-constexpr int openingLeader = 0x3f6;
-constexpr int tutorialLeader = 0x414;
-constexpr int enemyLeader = 0x420;
-constexpr int enemyRegiment = 0x41f;
+constexpr int openingCompanyCommander = 0x3f6;
+constexpr int tutorialCompanyCommander = 0x414;
+constexpr int viewerArmyLeader = 0x420;
+constexpr int opposingArmyLeader = 0x41f;
 
 } // namespace
 
@@ -45,25 +45,25 @@ bool loadSessionResources(Game * g)
               (message(
                    names, opening ? openingRegiment : tutorialRegiment, session->regiment.data(), sizeof session->regiment) &&
                message(names,
-                       opening ? openingLeader : tutorialLeader,
+                       opening ? openingCompanyCommander : tutorialCompanyCommander,
                        session->company.at(1).data(),
                        sizeof session->company.at(1)))) &&
              message(names,
-                     enemyLeader,
-                     session->armies.at(session->viewer).commander.data(),
-                     sizeof session->armies.front().commander) &&
+                     viewerArmyLeader,
+                     session->armies.at(session->viewer).armyLeader.data(),
+                     sizeof session->armies.front().armyLeader) &&
              message(names,
-                     enemyRegiment,
-                     session->armies.at(nextArmy(*session, session->viewer)).commander.data(),
-                     sizeof session->armies.at(1).commander) &&
+                     opposingArmyLeader,
+                     session->armies.at(nextArmy(*session, session->viewer)).armyLeader.data(),
+                     sizeof session->armies.at(1).armyLeader) &&
              message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
         strcpy(session->company.front().data(), "1");
 
         if (ok)
         {
-            const auto commander = session->armies.at(session->viewer).commander;
-            ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) >=
+            const auto armyLeader = session->armies.at(session->viewer).armyLeader;
+            ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", armyLeader.data(), &text.at(2)) >=
                  0;
         }
     }

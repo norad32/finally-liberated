@@ -57,7 +57,7 @@ struct MatchView
         std::array<char, game_limits::labelBytes> title{};
         std::array<std::array<char, game_limits::labelBytes>, game_limits::armySlots> players{};
         std::array<char, game_limits::labelBytes> reward_title{};
-        std::array<std::array<char, game_limits::labelBytes>, 4> reward_leader{};
+        std::array<std::array<char, game_limits::labelBytes>, 4> rewardCompanyCommander{};
         Regiment reward{};
         std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels{};
         std::array<int, 4> rows{};

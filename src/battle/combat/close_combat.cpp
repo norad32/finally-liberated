@@ -58,7 +58,7 @@ void startPose(Unit & unit)
     constexpr int closeCombatPose = 0x100;
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
-    unit.recoilTime = 2 * (times.total() + (times.count * unit.memberDelays.at(board::leader)));
+    unit.recoilTime = 2 * (times.total() + (times.count * unit.memberDelays.at(board::squadLeader)));
     unit.recoilPending = true;
 }
 
@@ -77,7 +77,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
-    const int delay = unit.memberDelays.at(board::leader);
+    const int delay = unit.memberDelays.at(board::squadLeader);
     const int cycle = times.total() + (times.count * delay);
     const int before = (2 * cycle) - remaining;
 

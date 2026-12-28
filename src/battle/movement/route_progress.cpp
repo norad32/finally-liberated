@@ -91,7 +91,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
         if (route.finishing)
         {
-            /* Stopping the leader for the announcement leaves each child's run callback active. */
+            /* Stopping the squad leader for the announcement leaves each child's run callback active. */
             route.finishing = unit.areFollowersWalking();
         }
 
@@ -116,9 +116,9 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
 
 void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
 {
-    const auto & leader = unit.members.at(board::leader);
-    const int x = leader.x;
-    const int y = leader.y;
+    const auto & squadLeader = unit.members.at(board::squadLeader);
+    const int x = squadLeader.x;
+    const int y = squadLeader.y;
 
     if (walkTick(game, unit, elapsed))
     {
@@ -126,7 +126,7 @@ void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
         unit.route.active = unit.route.rotating = false;
     }
 
-    game.events(battle_event::SquadRotated{.dx = leader.x - x, .dy = leader.y - y});
+    game.events(battle_event::SquadRotated{.dx = squadLeader.x - x, .dy = squadLeader.y - y});
 }
 
 bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
@@ -187,7 +187,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         }
         else if (routes::beginStep(game, unit) && ((unit.flags & unit_flag::waiting) == 0U))
         {
-            /* Only the leader retries at time zero when its callback chains the next step. */
+            /* Only the squad leader retries at time zero when its callback chains the next step. */
             if (unit.isSquad())
             {
                 walkTick(game, unit, 0);
@@ -282,9 +282,9 @@ void snapDestination(BattleGame & game, Unit & unit)
 
 bool isWaitingAtMidpoint(const Unit & unit)
 {
-    // A spent squad can finish its order while the leader is idle,
+    // A spent squad can finish its order while the squad leader is idle,
     // before the midpoint callback moves the sprites and logical cell.
-    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::leader).wait != 0);
+    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::squadLeader).wait != 0);
 }
 
 enum class PollResult : uint8_t

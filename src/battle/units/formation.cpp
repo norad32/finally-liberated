@@ -32,16 +32,16 @@ void makeSquad(Unit & unit, CosmeticRandom random)
         }
     }
 
-    unit.memberDelays.at(board::leader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
+    unit.memberDelays.at(board::squadLeader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
 
-    if (unit.memberDelays.at(board::leader) <= unit.memberDelays.at(lowest))
+    if (unit.memberDelays.at(board::squadLeader) <= unit.memberDelays.at(lowest))
     {
         return;
     }
 
     const uint8_t best = unit.memberDelays.at(lowest);
-    unit.memberDelays.at(lowest) = unit.memberDelays.at(board::leader);
-    unit.memberDelays.at(board::leader) = best;
+    unit.memberDelays.at(lowest) = unit.memberDelays.at(board::squadLeader);
+    unit.memberDelays.at(board::squadLeader) = best;
 }
 
 /* A negative capacity is a base plus a seeded D6. Only Titans own a mutable copy of the

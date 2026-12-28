@@ -14,7 +14,7 @@ void scatterSquadMembers(BattleGame & game, Unit & unit);
 [[nodiscard]] Pixel memberOffset(const Unit & unit, int member);
 
 /* Mounted pairs share the five-slot squad layout with infantry, but allocate only the
-   first child and the leader. */
+   first child and the squad leader. */
 inline int squadSize(const UnitType & unitType)
 {
     if (unitType.isInfantry())

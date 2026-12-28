@@ -60,7 +60,7 @@ header_file::CampaignRecord captureProgress(const Session & session)
         record.stage = session.stage;
         record.substep = defending ? session.substep : UINT8_MAX;
         record.victory = static_cast<uint8_t>(session.victory);
-        record.noLeader = static_cast<uint8_t>(session.no_leader);
+        record.noCompanyCommander = static_cast<uint8_t>(session.noCompanyCommander);
         record.unused = 0;
 
         if (session.campaign_path.front() != 0)

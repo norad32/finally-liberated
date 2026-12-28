@@ -96,7 +96,7 @@ struct PlayerRecord
     int32_t budget{};
     uint32_t map{};
     int32_t points{};
-    std::array<char, game_limits::commanderBytes> commander{};
+    std::array<char, game_limits::armyLeaderBytes> armyLeader{};
 
     static void fields(auto & file, auto & player)
     {
@@ -112,7 +112,7 @@ struct PlayerRecord
              player.budget,
              player.map,
              player.points,
-             player.commander);
+             player.armyLeader);
     }
 };
 

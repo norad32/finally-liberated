@@ -222,14 +222,14 @@ struct Unit
     // A model that dies on the move keeps its walking mark.
     [[nodiscard]] bool isWalking(size_t member) const
     {
-        return members.at(member).walking && ((member == board::leader) || isAlive(member));
+        return members.at(member).walking && ((member == board::squadLeader) || isAlive(member));
     }
 
-    [[nodiscard]] bool isWalking() const { return areFollowersWalking() || isWalking(board::leader); }
+    [[nodiscard]] bool isWalking() const { return areFollowersWalking() || isWalking(board::squadLeader); }
 
     [[nodiscard]] bool areFollowersWalking() const
     {
-        for (size_t member = 0; member < board::leader; member++)
+        for (size_t member = 0; member < board::squadLeader; member++)
         {
             if (isWalking(member))
             {

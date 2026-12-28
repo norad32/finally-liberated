@@ -111,7 +111,7 @@ void withdrawUnits(BattleGame & game)
 
         /* A timed first-half wait can outlive the last movement point. Test the displayed action
            and keep its midpoint callback active across the player dialog. */
-        if (unit.route.active && ((unit.movement != 0) || (unit.members.at(board::leader).wait == 0)))
+        if (unit.route.active && ((unit.movement != 0) || (unit.members.at(board::squadLeader).wait == 0)))
         {
             return;
         }

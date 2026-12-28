@@ -127,7 +127,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
 
     const uint8_t present = saved.regiment.companyMask;
 
-    // 0.1.0 stored an empty slot if the player had cancelled its leader list.
+    // 0.1.0 stored an empty slot if the player had cancelled its list of company commanders.
     if ((saved.regiment.currentCompany >= 4) || ((present & binary::bit(saved.regiment.currentCompany)) == 0U))
     {
         saved.regiment.currentCompany = static_cast<uint8_t>(std::countr_zero(present));
@@ -153,9 +153,9 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
         session.view.report.labels = army.labels;
     }
 
-    for (size_t i = 0; i < roster.leader.size(); i++)
+    for (size_t i = 0; i < roster.companyCommander.size(); i++)
     {
-        std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
+        std::copy_n(army.companyCommanders.at(i).begin(), record_size::titleBytes, roster.companyCommander.at(i).begin());
     }
 
     return restoreQuickDetachments(log, session, catalog, army, armyIndex);

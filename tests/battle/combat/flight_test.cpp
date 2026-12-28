@@ -72,7 +72,7 @@ TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
     CHECK_FALSE(advanceDrop(unit, flight, drop, 1));
 }
 
-TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
+TEST_CASE("AdvanceDrop_Should_LandWithSquadLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
 {
     UnitTiming timing;
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};

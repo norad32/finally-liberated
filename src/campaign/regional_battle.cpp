@@ -181,7 +181,7 @@ bool attackRegion(Game * game, int region)
     memcpy(session->targets.data(), old->targets.data(), sizeof session->targets);
     session->substep = old->substep;
     session->victory = old->victory;
-    session->no_leader = old->no_leader;
+    session->noCompanyCommander = old->noCompanyCommander;
     session->scenes_seen = old->scenes_seen;
     session->scenes_requested = old->scenes_requested;
     memcpy(session->unlocks.data(), old->unlocks.data(), sizeof session->unlocks);

@@ -327,7 +327,7 @@ void initializePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & 
         d->armyType.at(i) = i < 2 ? i : 2;
         d->computer.at(i) = static_cast<int>(i != 0);
         d->points.at(i) = setup_layout::defaultPoints;
-        text::write(d->names.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
+        text::write(d->armyLeaders.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
     }
 }
 
@@ -760,7 +760,7 @@ void drawQuick(Game * game)
             else
             {
                 fill(surface, rect, c->paper);
-                paintText(surface, game->font.asFile(), setup->names.at(row).data(), rect.x, rect.y, ink);
+                paintText(surface, game->font.asFile(), setup->armyLeaders.at(row).data(), rect.x, rect.y, ink);
             }
         }
     }
@@ -1017,7 +1017,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
     }
 }
 
-bool editCommander(Game & game, int key)
+bool editArmyLeader(Game & game, int key)
 {
     auto & setup = game.setup;
     const int row = setup.focus - setup_id::nameControl;
@@ -1027,7 +1027,7 @@ bool editCommander(Game & game, int key)
         return false;
     }
 
-    auto & name = setup.names.at(row);
+    auto & name = setup.armyLeaders.at(row);
     const size_t length = setup.replaceName ? 0 : strlen(name.data());
 
     if (key == key_code::backspace)
@@ -1079,7 +1079,7 @@ void setupInput(Game * game, Input input)
 
     if (input.type == EventType::Key)
     {
-        if (editCommander(*game, input.key))
+        if (editArmyLeader(*game, input.key))
         {
             return;
         }

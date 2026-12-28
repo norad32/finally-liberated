@@ -100,7 +100,7 @@ int routes::stepBank(const Map & map, Position from, Position position, bool sec
 
 void routes::driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second)
 {
-    Member & member = unit.members.at(board::leader);
+    Member & member = unit.members.at(board::squadLeader);
     const int d = board::heading(position.facing);
     int bank = routes::stepBank(map, from, position, second);
 
@@ -180,7 +180,7 @@ void startOverrun(BattleGame & game, Unit & attacker)
     attacker.route = Route{.goal = next, .next = next, .active = true, .independent = true};
     attacker.route.next.facing = attacker.position.facing;
     attacker.flags |= unit_flag::inTransit;
-    Member & member = attacker.members.at(board::leader);
+    Member & member = attacker.members.at(board::squadLeader);
     member.x = attacker.position.x * board::tilePixels;
     member.y = groundY(battlefield.map, attacker.position);
     routes::driveHalf(battlefield.map, attacker, attacker.position, attacker.route.next, false);
@@ -308,7 +308,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     {
         routes::stop(game, unit);
 
-        /* Price the step with the squad's new facing while the leader still displays the preceding
+        /* Price the step with the squad's new facing while the squad leader still displays the preceding
            direction. */
         if (!animate && unit.isSquad())
         {
@@ -512,7 +512,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     else
     {
         unit.position.facing = route.next.facing;
-        Member & member = unit.members.at(board::leader);
+        Member & member = unit.members.at(board::squadLeader);
         member.x = position.x * board::tilePixels;
         member.y = groundY(game.battlefield.map, position);
         routes::driveHalf(game.battlefield.map, unit, position, route.next, false);
@@ -619,7 +619,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
 bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
-    Member & member = unit.members.at(board::leader);
+    Member & member = unit.members.at(board::squadLeader);
     const auto & steps = unit.timing->drive.at(route.driveBank).at(route.driveHeading);
 
     if (route.elapsed != 0)
@@ -660,7 +660,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
        action. The goal and facing still refer to the interrupted move. */
     if ((route.count == 0) && route.finishing && unit.isSquad())
     {
-        const int d = binary::masked(unit.members.at(board::leader).action, 7U);
+        const int d = binary::masked(unit.members.at(board::squadLeader).action, 7U);
         Position next = board::adjacent(from, d);
         next.facing = board::withHeading(board::advancing, d);
 
@@ -738,7 +738,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
     }
 
     const bool interrupted = snapFire(game, unit);
-    /* After Snap Fire only the leader changes action. Child sprites keep their snapped poses
+    /* After Snap Fire only the squad leader changes action. Child sprites keep their snapped poses
        until the next order. */
     unit.dugIn = false;
 

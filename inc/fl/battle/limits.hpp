@@ -7,7 +7,7 @@ namespace map_limits
 {
 
 inline constexpr size_t detachmentSlots = 16;
-inline constexpr size_t leaderBytes = 57;
+inline constexpr size_t companyCommanderBytes = 57;
 inline constexpr size_t maxColumns = 128;
 inline constexpr size_t objectiveSlots = 16;
 inline constexpr size_t regionTextBytes = 25;
@@ -33,6 +33,6 @@ inline constexpr int directions = static_cast<int>(record_size::directions);
 inline constexpr int detachmentSlots = static_cast<int>(map_limits::detachmentSlots);
 inline constexpr int unitsPerCard = static_cast<int>(record_size::unitsPerCard);
 inline constexpr int squadMembers = 5;
-inline constexpr int leader = squadMembers - 1;
+inline constexpr int squadLeader = squadMembers - 1;
 
 } // namespace board

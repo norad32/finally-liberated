@@ -48,7 +48,7 @@ constexpr int orkStart = 13000;
 constexpr int orkEnd = 14000;
 constexpr int regimentLabel = 0x401;
 constexpr int minimumNames = 5;
-constexpr int leaderLabel = 0x404;
+constexpr int companyCommanderLabel = 0x404;
 constexpr int startingDetachments = 7;
 constexpr int reinforced = 16;
 constexpr int previousForce = 100;
@@ -139,7 +139,9 @@ void moveCard(Session * session, int dest, int src)
     army->understrength.at(dest) = army->understrength.at(src);
     army->live.at(dest) = army->live.at(src);
     army->tail.at(dest) = army->tail.at(src);
-    memcpy(army->names.at(dest).data(), army->names.at(src).data(), sizeof army->names.at(dest));
+    memcpy(army->detachmentCommanders.at(dest).data(),
+           army->detachmentCommanders.at(src).data(),
+           sizeof army->detachmentCommanders.at(dest));
 }
 
 /* Wait until the report has consumed the tactical indices. Select the vacated slot without
@@ -501,21 +503,23 @@ bool assembleReinforcements(Game * game, Session * session)
         return false;
     }
 
-    Reader leaders = {.p = file.bytes, .left = file.size, .failed = false};
-    unsigned count = dword(&leaders);
+    Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
+    unsigned count = dword(&companyCommanders);
     PlayerRoster replacement = {.mask = 3, .currentCompany = 1};
     PlayerRoster * army = &replacement;
-    bool ok = (count >= strategic_map_rules::minimumNames) && (count * record_size::companyLeaderBytes == leaders.left);
+    bool ok =
+        (count >= strategic_map_rules::minimumNames) && (count * record_size::companyCommanderBytes == companyCommanders.left);
 
     for (int i = 0; ok && (i < 2); i++)
     {
-        memcpy(army->leader.at(i).data(),
-               std::span{leaders.p, leaders.left}.subspan(record_size::companyLeaderBytes * 4 * i).data(),
-               map_limits::leaderBytes);
+        memcpy(
+            army->companyCommander.at(i).data(),
+            std::span{companyCommanders.p, companyCommanders.left}.subspan(record_size::companyCommanderBytes * 4 * i).data(),
+            map_limits::companyCommanderBytes);
         auto & label = session->view.report.labels.at(i);
         label.front().front() = static_cast<char>('1' + i);
         label.front().at(1) = 0;
-        ok = message(names, strategic_map_rules::leaderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
+        ok = message(names, strategic_map_rules::companyCommanderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
     }
 
     file = {};
@@ -529,27 +533,26 @@ bool assembleReinforcements(Game * game, Session * session)
     count = dword(&pool);
     storage::Buffer<uint8_t> used;
 
-    if ((count != 0U) && (count * record_size::detachmentLeaderBytes == pool.left))
+    if ((count != 0U) && (count * record_size::detachmentCommanderBytes == pool.left))
     {
         used.allocate(count);
     }
 
     ok = static_cast<bool>(used);
 
-    /* Leader claims last for the life of the process. Saves restore detachment names but not
-       the claim bits. */
+    /* Detachment commander names stay in use for the life of the process. Saves restore the names but not the claim bits. */
     if (ok && !session->restored)
     {
         for (size_t j = 0; j < count; j++)
         {
             for (int i = 0; i < 4; i++)
             {
-                if (strncmp(
-                        text::field<record_size::titleBytes>(
-                            std::span{pool.p, pool.left}.subspan((record_size::detachmentLeaderBytes * j) + sizeof(uint32_t)))
-                            .data(),
-                        session->armies.front().roster.names.at(i).data(),
-                        record_size::titleBytes) == 0)
+                if (strncmp(text::field<record_size::titleBytes>(
+                                std::span{pool.p, pool.left}.subspan((record_size::detachmentCommanderBytes * j) +
+                                                                     sizeof(uint32_t)))
+                                .data(),
+                            session->armies.front().roster.detachmentCommanders.at(i).data(),
+                            record_size::titleBytes) == 0)
                 {
                     used.at(j) = 1;
                 }
@@ -579,7 +582,7 @@ bool assembleReinforcements(Game * game, Session * session)
         army->nextSerial.at(i / 4) = (i % 4) + 2;
         session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
         const auto name = chooseName(&game->rng, pool, used, card->nationality);
-        text::write(army->names.at(i), "%s", name.data());
+        text::write(army->detachmentCommanders.at(i), "%s", name.data());
     }
 
     file = {};

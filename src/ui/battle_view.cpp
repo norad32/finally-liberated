@@ -346,11 +346,11 @@ void announcePlayer(Game * game)
     /* NewPlayer's validated format has a single name and round number. */
     const char * format = session->battleView->player_format.data();
     const char * round = strstr(format, "%d");
-    const auto commander = session->armies.at(session->turn).commander;
+    const auto armyLeader = session->armies.at(session->turn).armyLeader;
     const int written = snprintf(session->view.caption.data(),
                                  session->view.caption.size(),
                                  "%s%.*s%d",
-                                 commander.data(),
+                                 armyLeader.data(),
                                  static_cast<int>(round - format - 2),
                                  &session->battleView->player_format.at(2),
                                  session->round);

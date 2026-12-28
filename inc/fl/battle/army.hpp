@@ -22,7 +22,7 @@ inline constexpr int ork = 1701;
 namespace game_limits
 {
 
-inline constexpr size_t commanderBytes = 16;
+inline constexpr size_t armyLeaderBytes = 16;
 
 } // namespace game_limits
 
@@ -33,7 +33,7 @@ struct Army
     int armyType{};
     bool human{};
     int companies{};
-    std::array<char, game_limits::commanderBytes> commander{};
+    std::array<char, game_limits::armyLeaderBytes> armyLeader{};
     PlayerRoster roster{};
     std::vector<uint8_t> source;
 

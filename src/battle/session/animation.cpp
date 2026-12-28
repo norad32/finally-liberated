@@ -61,7 +61,7 @@ void tickMember(const Unit & unit, UnitView & unitView, int i, int dir, bool dug
     }
 
     /* Each child finishes its own recoil and retries the idle pose
-       with zero elapsed time, independently of the leader. */
+       with zero elapsed time, independently of the squad leader. */
     if (delay < 0)
     {
         frame = 0;

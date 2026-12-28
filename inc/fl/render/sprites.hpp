@@ -101,14 +101,14 @@ struct DeploymentPoses
 struct DeploymentArt
 {
     const UnitType * unitType{};
-    DeploymentPoses leader;
+    DeploymentPoses squadLeader;
     std::unique_ptr<DeploymentPoses> children;
     std::array<Pose, 3> marker{};
     std::array<Pose, record_size::directions> shadow{};
 
     [[nodiscard]] const DeploymentPoses::Sequence & sequence(int member, int direction, bool dugIn) const
     {
-        const auto & poses = (member != 4) && children ? *children : leader;
+        const auto & poses = (member != 4) && children ? *children : squadLeader;
         return (dugIn ? poses.dugIn : poses.idle).at(direction);
     }
 };

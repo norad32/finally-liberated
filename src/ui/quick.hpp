@@ -30,7 +30,7 @@ inline constexpr int add = 2101;
 inline constexpr int cancel = add + 1;
 inline constexpr int done = 102;
 inline constexpr int slot = 200;
-inline constexpr int leaders = 997;
+inline constexpr int companyCommanders = 997;
 inline constexpr int light = 0x738e;
 inline constexpr int paper = 0x421;
 inline constexpr int dim = 0x3da6;
@@ -38,7 +38,7 @@ inline constexpr int highlight = 0x5248;
 
 } // namespace quick_ui
 
-struct Leader
+struct CompanyCommander
 {
     std::array<char, record_size::rosterNameBytes> name;
     int rank;
@@ -50,9 +50,9 @@ struct Leader
 
 struct Company
 {
-    const Leader * leader;
+    const CompanyCommander * companyCommander;
     std::array<const DetachmentCard *, 4> cards;
-    std::array<std::array<char, record_size::rosterNameBytes>, 4> names;
+    std::array<std::array<char, record_size::rosterNameBytes>, 4> detachmentCommanders;
     std::array<uint8_t, 4> serial;
     uint8_t current;
     uint8_t assigned;
@@ -132,7 +132,7 @@ struct QuickGame
 {
     std::array<OptionControl, 4> maps;
     std::array<OptionControl, quick_ui::armyControls> army;
-    std::array<OptionControl, 3> officers;
+    std::array<OptionControl, 3> companyCommanderControls;
     Rect picker;
     Rect chooser;
     std::vector<MapRow> rows;
@@ -152,9 +152,9 @@ struct QuickGame
     Asset global;
     Asset pool;
     Reader strings;
-    Reader names;
-    storage::Buffer<Leader> leaders;
-    std::array<Leader, 4> imported;
+    Reader detachmentCommanderPool;
+    storage::Buffer<CompanyCommander> companyCommanders;
+    std::array<CompanyCommander, 4> imported;
     int total;
     std::array<Company, 4> companies;
     Roster roster;
@@ -178,7 +178,7 @@ namespace reserve
 
 void openCompany(Game & game, int slot);
 int companyPoints(const Company & company);
-void importLeader(QuickGame & quick, const PlayerRoster & army, int slot);
+void importCompanyCommander(QuickGame & quick, const PlayerRoster & army, int slot);
 
 } // namespace reserve
 void drawTransfer(Game * game);
@@ -188,7 +188,7 @@ void confirmRepair(Game * game, bool accept);
 int buyCard(Game * game, const DetachmentCard * card);
 void acceptArmy(Game * game);
 void finishArmy(Game * game);
-// The company on the screen, or the first one if the player cancelled its leader list.
+// The company on the screen, or the first one if the player cancelled its list of company commanders.
 [[nodiscard]] int chosenCompany(const QuickGame & quick);
 bool openArmory(Game * game);
 void drawArmory(Game * game);

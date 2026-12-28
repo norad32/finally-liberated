@@ -57,9 +57,9 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
     memcpy(roster->nextSerial.data(), army.nextSerial.data(), sizeof army.nextSerial);
     memcpy(roster->tail.data(), army.tail.data(), sizeof army.tail);
     memcpy(roster->experience.data(), army.experience.data(), sizeof army.experience);
-    memcpy(roster->names.data(), army.names.data(), sizeof army.names);
+    memcpy(roster->detachmentCommanders.data(), army.detachmentCommanders.data(), sizeof army.detachmentCommanders);
     memcpy(roster->serial.data(), army.serial.data(), sizeof army.serial);
-    memcpy(roster->leader.data(), army.leaders.data(), sizeof army.leaders);
+    memcpy(roster->companyCommander.data(), army.companyCommanders.data(), sizeof army.companyCommanders);
 
     for (int i = 0; i < army.detachmentCount; i++)
     {

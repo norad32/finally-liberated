@@ -24,8 +24,8 @@ void restartVehicle(const Unit & unit, UnitView & unitView)
 {
     if (!unit.isSquad())
     {
-        unitView.poseFrame.at(board::leader) = 0;
-        unitView.poseDelay.at(board::leader) = 0;
+        unitView.poseFrame.at(board::squadLeader) = 0;
+        unitView.poseDelay.at(board::squadLeader) = 0;
     }
 }
 
@@ -48,7 +48,7 @@ void pose(Game & game, const battle_event::SquadSnapped & event)
 
     for (size_t i = 0; unit.isSquad() && (i < next.size()); i++)
     {
-        const bool changed = (i != board::leader) && (event.followersWereDugIn != unit.dugIn);
+        const bool changed = (i != board::squadLeader) && (event.followersWereDugIn != unit.dugIn);
 
         if (!unit.isAlive(i) || (unitView.poseDelay.at(i) <= 0) || changed)
         {
@@ -89,23 +89,24 @@ void pose(Game & game, const battle_event::TileEntered & event)
     restartVehicle(unit, game.session.viewOf(unit));
 }
 
-void pose(Game & game, const battle_event::LeaderStopped & event)
+void pose(Game & game, const battle_event::SquadLeaderStopped & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     UnitView & unitView = game.session.viewOf(unit);
-    const int length = memberTiming(unit.timing, board::leader).idleCount.at(board::heading(unit.position.facing));
-    unitView.nextPose.at(board::leader) = (event.frame == 1) && (event.frame < length);
+    const int length = memberTiming(unit.timing, board::squadLeader).idleCount.at(board::heading(unit.position.facing));
+    unitView.nextPose.at(board::squadLeader) = (event.frame == 1) && (event.frame < length);
     // The frame can lie beyond the end of the idle animation, in the one that follows it.
-    unitView.poseFrame.at(board::leader) = event.frame;
+    unitView.poseFrame.at(board::squadLeader) = event.frame;
 }
 
-void pose(Game & game, const battle_event::LeaderWaited & event)
+void pose(Game & game, const battle_event::SquadLeaderWaited & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     UnitView & unitView = game.session.viewOf(unit);
-    const int next = unitView.poseFrame.at(board::leader) + 1;
-    unitView.poseFrame.at(board::leader) = next < unit.timing->idleCount.at(board::heading(unit.position.facing)) ? next : 0;
-    unitView.nextPose.at(board::leader) = false;
+    const int next = unitView.poseFrame.at(board::squadLeader) + 1;
+    unitView.poseFrame.at(board::squadLeader) =
+        next < unit.timing->idleCount.at(board::heading(unit.position.facing)) ? next : 0;
+    unitView.nextPose.at(board::squadLeader) = false;
 }
 
 void pose(Game & game, const battle_event::RecoilStarted & event)
@@ -115,7 +116,7 @@ void pose(Game & game, const battle_event::RecoilStarted & event)
 
     if (!unit.isSquad())
     {
-        unitView.poseDelay.at(board::leader) = -event.durationMs;
+        unitView.poseDelay.at(board::squadLeader) = -event.durationMs;
         return;
     }
 
@@ -136,9 +137,9 @@ void pose(Game & game, const battle_event::ChannelDamaged & event)
     UnitView & unitView = game.session.viewOf(unit);
     const int length = unit.timing->idleCount.at(board::heading(unit.position.facing));
 
-    if ((unitView.poseDelay.at(board::leader) > 0) && (length > 1))
+    if ((unitView.poseDelay.at(board::squadLeader) > 0) && (length > 1))
     {
-        unitView.poseFrame.at(board::leader) = (unitView.poseFrame.at(board::leader) + 1) % length;
+        unitView.poseFrame.at(board::squadLeader) = (unitView.poseFrame.at(board::squadLeader) + 1) % length;
     }
 }
 

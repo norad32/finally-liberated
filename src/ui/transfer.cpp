@@ -148,7 +148,7 @@ void openDialog(Game * game, int slot, bool choosing, bool wholeCompany)
 void reserve::openCompany(Game & game, int slot)
 {
     const auto & session = game.session;
-    const bool choosing = game.quick->companies.at(slot).leader == nullptr;
+    const bool choosing = game.quick->companies.at(slot).companyCommander == nullptr;
 
     if (!session.strategicMap)
     {
@@ -191,7 +191,7 @@ void reserve::openCompany(Game & game, int slot)
 int reserve::companyPoints(const Company & company)
 {
     constexpr int rankPrice = 50;
-    int points = rankPrice * company.leader->rank;
+    int points = rankPrice * company.companyCommander->rank;
 
     for (const auto * card : company.cards)
     {
@@ -294,7 +294,7 @@ bool removeCard(Game * game, int slot, bool transfer)
         auto & item = list->records.at(list->count++);
         item.at(0) = army->experience.at(i);
         item.at(1) = army->serial.at(i);
-        memcpy(&item.at(reserve_record::name), army->names.at(i).data(), record_size::titleBytes);
+        memcpy(&item.at(reserve_record::name), army->detachmentCommanders.at(i).data(), record_size::titleBytes);
         item.at(reserve_record::strength) = army->strength.at(i);
         item.at(reserve_record::high) = static_cast<uint8_t>(army->live.at(i) >> binary::wordBits);
         item.at(reserve_record::middle) = static_cast<uint8_t>(army->live.at(i) >> binary::byteBits);
@@ -362,20 +362,20 @@ int assignCard(Game * game, int slot, unsigned index)
 
     const DetachmentCard * card = findDetachmentCard(&game->catalog, detachmentCardKey(item));
 
-    if ((card == nullptr) || ((card->nationality & company->leader->nationality.at(slot)) == 0U))
+    if ((card == nullptr) || ((card->nationality & company->companyCommander->nationality.at(slot)) == 0U))
     {
         return transfer_layout::incompatibleNationality;
     }
 
-    if ((card->class_mask & company->leader->category.at(slot)) == 0U)
+    if ((card->class_mask & company->companyCommander->category.at(slot)) == 0U)
     {
         return transfer_layout::wrongClass;
     }
 
     company->cards.at(slot) = card;
     company->serial.at(slot) = ++company->assigned;
-    memcpy(company->names.at(slot).data(), &item.at(reserve_record::name), record_size::titleBytes);
-    company->names.at(slot).back() = 0;
+    memcpy(company->detachmentCommanders.at(slot).data(), &item.at(reserve_record::name), record_size::titleBytes);
+    company->detachmentCommanders.at(slot).back() = 0;
     const int i = insertCard(game, company, slot);
 
     if (i < 0)
@@ -538,7 +538,7 @@ void removeCompany(Game & game, int slot, bool store)
     army.mask &= ~binary::bit(slot);
     session.armies.front().companies--;
     quick.slot = army.currentCompany = slot;
-    army.leader.at(slot) = {};
+    army.companyCommander.at(slot) = {};
     army.nextSerial.at(slot) = 0;
     army.currentSlot.at(slot) = 0;
     auto & force = session.forces.at(session.force_index);
@@ -577,8 +577,9 @@ void assignCompany(Game & game, int slot, int index)
     Reader reader{.p = record.bytes.data(), .left = record.bytes.size()};
     Regiment source{};
 
-    if ((company.leader != nullptr) || !readRegionalCompany(&reader, &source, slot, record.bytes.data(), &game.catalog) ||
-        (reader.left != 0) || (source.cursor.at(slot) >= 4) || (source.nextSerial.at(slot) == 0))
+    if ((company.companyCommander != nullptr) ||
+        !readRegionalCompany(&reader, &source, slot, record.bytes.data(), &game.catalog) || (reader.left != 0) ||
+        (source.cursor.at(slot) >= 4) || (source.nextSerial.at(slot) == 0))
     {
         return;
     }
@@ -606,10 +607,10 @@ void assignCompany(Game & game, int slot, int index)
         moveCard(&session, i + source.detachmentCount, i);
     }
 
-    army.leader.at(slot) = source.leaders.at(slot);
+    army.companyCommander.at(slot) = source.companyCommanders.at(slot);
     army.nextSerial.at(slot) = source.nextSerial.at(slot);
     army.currentSlot.at(slot) = source.cursor.at(slot);
-    reserve::importLeader(quick, army, slot);
+    reserve::importCompanyCommander(quick, army, slot);
     company.current = source.cursor.at(slot);
 
     for (int i = 0; i < source.detachmentCount; i++)
@@ -620,7 +621,7 @@ void assignCompany(Game & game, int slot, int index)
         session.armies.front().company.at(dest) = slot;
         session.armies.front().slots.at(dest) = card + 1;
         company.cards.at(card) = session.armies.front().cards.at(dest);
-        company.names.at(card) = army.names.at(dest) = source.names.at(i);
+        company.detachmentCommanders.at(card) = army.detachmentCommanders.at(dest) = source.detachmentCommanders.at(i);
         company.serial.at(card) = army.serial.at(dest) = source.serial.at(i);
         army.strength.at(dest) = source.strength.at(i);
         army.experience.at(dest) = source.experience.at(i);
@@ -635,7 +636,7 @@ void assignCompany(Game & game, int slot, int index)
     session.armies.front().companies++;
     auto & force = session.forces.at(session.force_index);
     // insert_company renumbers the first label. The second label and
-    // opaque leader bytes travel with the company.
+    // opaque company commander bytes travel with the company.
     auto & labels = source.labels.at(slot);
     text::write(labels.front(), "%d", slot + 1);
     const auto oldLength = record.bytes.front();
@@ -780,7 +781,7 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
         return;
     }
 
-    const auto categories = std::span{company.leaders.front()}.last(4 * sizeof(uint32_t));
+    const auto categories = std::span{company.companyCommanders.front()}.last(4 * sizeof(uint32_t));
     Reader badges{.p = categories.data(), .left = categories.size()};
     int next = 0;
 

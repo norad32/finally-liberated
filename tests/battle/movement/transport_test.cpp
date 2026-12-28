@@ -171,7 +171,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUn
     CHECK_FALSE(squad->arrived);
 }
 
-TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_LeaderArrives", "[battle][transport]")
+TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_SquadLeaderArrives", "[battle][transport]")
 {
     timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
     squad->memberDelays = {1, 200, 1, 1, 1};

@@ -72,16 +72,18 @@ bool presetRoster(Game * game)
         return false;
     }
 
-    Reader leaders = {.p = file.bytes, .left = file.size, .failed = false};
-    const unsigned rows = dword(&leaders);
+    Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
+    const unsigned rows = dword(&companyCommanders);
     constexpr size_t presetRow = 27;
-    const bool valid = (rows > presetRow) && (rows * record_size::companyLeaderBytes == leaders.left);
+    const bool valid = (rows > presetRow) && (rows * record_size::companyCommanderBytes == companyCommanders.left);
 
     if (valid)
     {
-        memcpy(session->company_leader.data(),
-               std::span{leaders.p, leaders.left}.subspan(presetRow * record_size::companyLeaderBytes).data(),
-               sizeof session->company_leader);
+        memcpy(session->companyCommander.data(),
+               std::span{companyCommanders.p, companyCommanders.left}
+                   .subspan(presetRow * record_size::companyCommanderBytes)
+                   .data(),
+               sizeof session->companyCommander);
     }
 
     file = {};
@@ -99,7 +101,7 @@ bool presetRoster(Game * game)
     Reader reader = {.p = file.bytes, .left = file.size, .failed = false};
     const size_t count = dword(&reader);
 
-    if ((count == 0U) || (count * record_size::detachmentLeaderBytes != reader.left))
+    if ((count == 0U) || (count * record_size::detachmentCommanderBytes != reader.left))
     {
         return false;
     }
@@ -111,7 +113,7 @@ bool presetRoster(Game * game)
     {
         const DetachmentCard * card = session->armies.front().cards.at(i);
         const auto name = chooseName(&game->rng, reader, used, card->nationality);
-        text::write(session->armies.front().roster.names.at(i), "%s", name.data());
+        text::write(session->armies.front().roster.detachmentCommanders.at(i), "%s", name.data());
     }
 
     file = {};

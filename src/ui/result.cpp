@@ -195,22 +195,22 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
                     continue;
                 }
 
-                const auto & leader = session->view.report.reward.leaders.at(i);
-                const int level = leader.at(record_size::titleBytes);
+                const auto & companyCommander = session->view.report.reward.companyCommanders.at(i);
+                const int level = companyCommander.at(record_size::titleBytes);
                 std::array<char, result_layout::rankBytes> rank{};
-                ok = message(
-                    ranks,
-                    ((leader.at(record_size::titleBytes + 3) != 0U) ? result_layout::imperialRank : result_layout::orkRank) +
-                        (level >= result_layout::rankLimit ? 4 : level / 2),
-                    rank.data(),
-                    sizeof rank);
+                ok = message(ranks,
+                             ((companyCommander.at(record_size::titleBytes + 3) != 0U) ? result_layout::imperialRank
+                                                                                       : result_layout::orkRank) +
+                                 (level >= result_layout::rankLimit ? 4 : level / 2),
+                             rank.data(),
+                             sizeof rank);
 
                 if (ok)
                 {
-                    text::write(session->view.report.reward_leader.at(i),
+                    text::write(session->view.report.rewardCompanyCommander.at(i),
                                 "%s %.24s",
                                 rank.data(),
-                                text::field<record_size::titleBytes>(leader).data());
+                                text::field<record_size::titleBytes>(companyCommander).data());
                 }
             }
 
@@ -288,8 +288,9 @@ void prepareReport(Session * session)
         {
             session->armies.front().roster.mask = 1;
             memcpy(session->view.report.labels.front().data(), session->company.data(), sizeof session->company);
-            memcpy(
-                session->armies.front().roster.leader.front().data(), session->company_leader.data(), record_size::titleBytes);
+            memcpy(session->armies.front().roster.companyCommander.front().data(),
+                   session->companyCommander.data(),
+                   record_size::titleBytes);
 
             for (int i = 0; i < 4; i++)
             {
@@ -321,7 +322,7 @@ void showReport(Game * game, int viewer)
 
     if ((session->forceCount != 0) && session->victory)
     {
-        session->no_leader = true;
+        session->noCompanyCommander = true;
 
         for (int i = 0; i < session->count; i++)
         {
@@ -329,7 +330,7 @@ void showReport(Game * game, int viewer)
 
             if ((unit->armyIndex != 0) && (unit->detachment == 0) && ((unit->flags & unit_flag::destroyed) == 0U))
             {
-                session->no_leader = false;
+                session->noCompanyCommander = false;
             }
         }
     }
@@ -421,7 +422,7 @@ void companyRow(Game * game, int company, int y, bool selected)
        colour. */
     const int ink = selected ? palette::light : palette::half(palette::white);
     const PlayerRoster * army = &session->armies.at(session->viewer).roster;
-    const auto name = text::field<record_size::titleBytes>(army->leader.at(company));
+    const auto name = text::field<record_size::titleBytes>(army->companyCommander.at(company));
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
     label(game,
@@ -454,7 +455,7 @@ void companyRow(Game * game, int company, int y, bool selected)
                 session->view.small_font.asFile(),
                 result_layout::unitX,
                 y + result_layout::secondLine,
-                army->names.at(i).data(),
+                army->detachmentCommanders.at(i).data(),
                 ink);
         const int lost = session->view.report.lost.at(i);
 
@@ -585,7 +586,7 @@ void drawReportDetails(Game * game, Session * session)
             continue;
         }
 
-        label(game, result_layout::summaryX, y, session->view.report.reward_leader.at(company).data(), palette::red);
+        label(game, result_layout::summaryX, y, session->view.report.rewardCompanyCommander.at(company).data(), palette::red);
         y += line + result_layout::lineGap;
 
         for (int i = 0; i < reward->detachmentCount; i++)
@@ -663,7 +664,7 @@ void drawResult(Game * game)
 
         for (int i = 0; (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            text::write(text, "Detachment %d: %s", i + 1, session->armies.front().roster.names.at(i).data());
+            text::write(text, "Detachment %d: %s", i + 1, session->armies.front().roster.detachmentCommanders.at(i).data());
             paintText(out,
                       session->view.small_font.asFile(),
                       text.data(),
@@ -736,7 +737,7 @@ bool finishReport(Game * game, Input input, Session * session)
         /* Defeating only the mobile guard leaves the fortress in enemy hands. */
         if ((session->enemyRegion == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
         {
-            playMovie(game, session->no_leader ? "video/Scene17.smk" : "video/Scene16.smk");
+            playMovie(game, session->noCompanyCommander ? "video/Scene17.smk" : "video/Scene16.smk");
         }
         else if ((((session->flags & session_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
         {

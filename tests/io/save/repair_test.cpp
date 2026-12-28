@@ -120,18 +120,19 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReturnToFirstUnit_If_UnitBeforeStrikeI
     CHECK(repairs == Repairs{"unit before the air strike 19 instead of 18"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepBytesAfterNameOfCommander", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepBytesAfterNameOfArmyLeader", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.commander.back() = 3; });
+    const auto repairs =
+        loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.armyLeader.back() = 3; });
     CHECK(repairs.empty());
-    CHECK(game->session.armies.front().commander.back() == 3);
+    CHECK(game->session.armies.front().armyLeader.back() == 3);
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_EndNameOfCommander", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_EndNameOfArmyLeader", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.commander.fill('A'); });
-    CHECK(repairs == Repairs{"army 1: the commander's name has no end"});
-    CHECK(game->session.armies.front().commander.back() == '\0');
+    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.armyLeader.fill('A'); });
+    CHECK(repairs == Repairs{"army 1: the army leader's name has no end"});
+    CHECK(game->session.armies.front().armyLeader.back() == '\0');
 }
 
 TEST_CASE_METHOD(Repair, "LoadSlot_Should_DetermineForceFieldsFromUnits", "[io][save][repair]")

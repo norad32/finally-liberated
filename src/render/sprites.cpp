@@ -715,11 +715,11 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
     const int y = offsetY + previewBaseline(image.poses.front().front(), bounds.h);
     const int children = squadSize(*unitType) - 1;
     const Unit unit = {.position = {.facing = 3}};
-    const Pixel leader = memberOffset(unit, 3);
+    const Pixel squadLeader = memberOffset(unit, 3);
 
     for (int i = -1; i < children; i++)
     {
-        const auto [dx, dy] = i < 0 ? leader : memberOffset(unit, (i + 4) % board::squadMembers);
+        const auto [dx, dy] = i < 0 ? squadLeader : memberOffset(unit, (i + 4) % board::squadMembers);
 
         const Pose * pose =
             previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->type != 0))), now - image.started);
@@ -730,8 +730,8 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
             previewLayer(plane,
                          bounds,
                          layer,
-                         anchorX + dx - leader.x + ((j != 0) ? layer->dx : 0),
-                         y + dy - leader.y + ((j != 0) ? layer->dy : 0));
+                         anchorX + dx - squadLeader.x + ((j != 0) ? layer->dx : 0),
+                         y + dy - squadLeader.y + ((j != 0) ? layer->dy : 0));
         }
     }
 
@@ -1360,7 +1360,7 @@ void selectAutomaticPose(const Battle * battle,
     }
     else
     {
-        const auto & idle = unit->sheet->leader.idle.at(dir);
+        const auto & idle = unit->sheet->squadLeader.idle.at(dir);
         pose = unitView.nextPose.at(k) && (idle.at(1).count != 0) ? &idle.at(1) : &idle.front();
     }
 }
@@ -1600,7 +1600,7 @@ void positionWalker(const Game * game, const MobileView & mobile, MemberView & v
     }
     else if (!unitView.nextPose.at(k) && !automatic)
     {
-        pose = unit->sheet->leader.idle.at(board::heading(member->action)).data();
+        pose = unit->sheet->squadLeader.idle.at(board::heading(member->action)).data();
     }
 }
 
@@ -1655,7 +1655,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
         pose = &art->idle.at(art->start.at(dir) + unitView.poseFrame.at(k));
     }
 
-    /* A hidden step can leave the children dug in after the leader switches back to the
+    /* A hidden step can leave the children dug in after the squad leader switches back to the
        ordinary idle. */
     selectMemberPose(unit, unitView, dir, n, k, art, pose);
 }
@@ -1750,7 +1750,7 @@ void drawMembers(Game * game, const MobileView & mobile, bool hidden, int x, int
     const UnitView & unitView = session->viewOf(*unit);
     const auto n = mobile.n;
 
-    /* The leader is first in the offset table and last in the jitter table. */
+    /* The squad leader is first in the offset table and last in the jitter table. */
     for (int j = 0; session->painted && (j < n); j++)
     {
         const int k = (j + 4) % 5;

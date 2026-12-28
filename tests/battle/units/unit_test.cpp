@@ -45,10 +45,10 @@ TEST_CASE("SquadSize_Should_DependOnClass", "[battle][unit]")
     CHECK(size(UnitClass::Aircraft) == 1);
 }
 
-TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeLeader", "[battle][unit]")
+TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeSquadLeader", "[battle][unit]")
 {
     CHECK_FALSE(unit.isWalking());
-    unit.members.at(board::leader).walking = true;
+    unit.members.at(board::squadLeader).walking = true;
     CHECK(unit.isWalking());
     CHECK_FALSE(unit.areFollowersWalking());
 }

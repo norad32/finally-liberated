@@ -7,8 +7,8 @@
 
 struct PlayerRoster
 {
-    std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> names;
-    std::array<std::array<uint8_t, map_limits::leaderBytes>, 4> leader;
+    std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> detachmentCommanders;
+    std::array<std::array<uint8_t, map_limits::companyCommanderBytes>, 4> companyCommander;
     uint8_t mask;
     uint8_t currentCompany;
     std::array<uint8_t, 4> currentSlot;

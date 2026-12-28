@@ -15,7 +15,7 @@
 std::array<char, record_size::rosterNameBytes>
 chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask)
 {
-    constexpr auto recordBytes = record_size::detachmentLeaderBytes;
+    constexpr auto recordBytes = record_size::detachmentCommanderBytes;
     constexpr std::array<char, record_size::rosterNameBytes> fallback{"Eberhardt"};
     constexpr size_t randomAttempts = 50;
     const size_t count = pool.left / recordBytes;

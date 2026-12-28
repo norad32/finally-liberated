@@ -541,7 +541,7 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return false;
     }
 
-    /* The leader can retain the next walking index across the last
+    /* The squad leader can retain the next walking index across the last
        idle direction, so keep the following action contiguous. */
     int used = 0;
 
@@ -1105,7 +1105,7 @@ bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
                                                      std::ranges::all_of(poses.dugIn, validDeploymentSequence)));
     };
 
-    if (!load(type.key % sprite_art::keyModulus, sheet.leader))
+    if (!load(type.key % sprite_art::keyModulus, sheet.squadLeader))
     {
         return false;
     }

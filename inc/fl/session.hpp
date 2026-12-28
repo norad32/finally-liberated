@@ -66,9 +66,9 @@ struct CampaignState
     std::array<uint8_t, 3> targets{};
     uint8_t substep{};
     bool victory{};
-    bool no_leader{};
+    bool noCompanyCommander{};
     std::array<std::array<char, record_size::titleBytes>, 2> company{};
-    std::array<uint8_t, map_limits::leaderBytes> company_leader{};
+    std::array<uint8_t, map_limits::companyCommanderBytes> companyCommander{};
     std::vector<uint8_t> savedProgress; // As in the save it came from.
     std::vector<uint8_t> awarded_army;
     ReserveList reserves{};
@@ -78,7 +78,7 @@ struct CampaignState
     int force_index{};
     int last_pending{};
     std::array<char, record_size::mapPathBytes> quick_map{};
-    storage::Buffer<uint8_t> usedNames; // Detachment leaders can't serve in two armies.
+    storage::Buffer<uint8_t> usedNames; // Detachment commanders can't serve in two armies.
 };
 
 // What the screen shows of a battle.

@@ -11,7 +11,7 @@ void ReleaseQuick::operator()(QuickGame * quick) const noexcept
 
 int chosenCompany(const QuickGame & quick)
 {
-    const auto exists = [](const Company & company) { return company.leader != nullptr; };
+    const auto exists = [](const Company & company) { return company.companyCommander != nullptr; };
 
     if (exists(quick.companies.at(quick.slot)))
     {

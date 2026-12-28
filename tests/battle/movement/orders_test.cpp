@@ -381,7 +381,7 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_LeaveUnitInPlace_If_ItsOldTileIsTaken
     CHECK(blocker.position.y == 10);
 }
 
-TEST_CASE_METHOD(Orders, "UndoOrder_Should_SendOnlyOneBack_If_MateFoundEnemyOnOldTileOfLeader", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_SendOnlyOneBack_If_MateFoundEnemyOnOldTileOfSquadLeader", "[battle][orders]")
 {
     Unit & mate = add(type, 0, {.x = 10, .y = 10});
     shooter->undo = shooter->undoPoint();
@@ -641,7 +641,7 @@ struct SquadMove : Orders
             timing->walk.at(d) = {.steps = {{{.ms = 40, .dx = dx.at(d), .dy = dy.at(d)}}}, .count = 1};
         }
 
-        shooter->memberDelays = {0, 5, 10, 25, 0}; // The leader waits for the others.
+        shooter->memberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
         session->zoom = 2;                         // The whole map fits, so the view never pans.
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
@@ -653,7 +653,7 @@ struct SquadMove : Orders
 
     [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->members, &Member::walking); }
 
-    // The phase ends while the leader still waits for the others halfway through the last step.
+    // The phase ends while the squad leader still waits for the others halfway through the last step.
     void spendLastPoint()
     {
         REQUIRE(issueOrder(*game, 10, 8));
@@ -829,7 +829,7 @@ TEST_CASE_METHOD(DigIn, "DigIn_Should_BlameGroundFirst_If_SquadHasMovedToo", "[b
 namespace
 {
 
-// A squad has used up its movement on the way to the north. Its leader is walking north-east.
+// A squad has used up its movement on the way to the north. Its squad leader is walking north-east.
 struct LastStep : Orders
 {
     static constexpr Position planned{.x = 10, .y = 9};
@@ -839,14 +839,14 @@ struct LastStep : Orders
     {
         shooter->flags |= unit_flag::squad;
         shooter->movement = 0;
-        shooter->members.at(board::leader).action = board::withHeading(board::advancing, 1);
+        shooter->members.at(board::squadLeader).action = board::withHeading(board::advancing, 1);
         shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(LastStep, "Midpoint_Should_FollowLeader_If_MoveHasEnded", "[battle][orders]")
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_FollowSquadLeader_If_MoveHasEnded", "[battle][orders]")
 {
     routes::midpoint(*session, *shooter);
     CHECK(sameTile(shooter->position, turned));

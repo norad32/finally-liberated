@@ -170,7 +170,7 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     game.events(battle_event::MemberLost{.unitIndex = battlefield.unitIndex(target)});
-    const int turn = Dice{game.rng}.roll(member == board::leader ? "raw_casualty:1" : "remove_figure:2") % 3;
+    const int turn = Dice{game.rng}.roll(member == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = target.isSquad();
     Fallen & item = battle->fallen.at(battle->fallenCount);
     item.inSquad = squad;
@@ -185,9 +185,9 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     {
         target.memberDelays.at(member) = 0;
 
-        /* A reused child sprite stays hidden until reload. A falling leader, by contrast, becomes
+        /* A reused child sprite stays hidden until reload. A falling squad leader, by contrast, becomes
            visible immediately. */
-        if ((member == board::leader) || hasLineOfSight(battlefield.viewer, target))
+        if ((member == board::squadLeader) || hasLineOfSight(battlefield.viewer, target))
         {
             game.events(battle_event::ModelFell{
                 .unitIndex = battlefield.unitIndex(target),
@@ -200,7 +200,7 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     const int frame = unitFrame(target);
     constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool dugIn = member == board::leader ? binary::masked(frame, dugInBit) != 0 : target.followersDugIn;
+    const bool dugIn = member == board::squadLeader ? binary::masked(frame, dugInBit) != 0 : target.followersDugIn;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
     item.frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 
