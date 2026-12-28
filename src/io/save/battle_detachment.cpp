@@ -4,6 +4,7 @@
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"
 #include "io/save/detachment_header.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <optional>
 
@@ -40,7 +41,7 @@ void writeBattleDetachment(Writer & writer, const Session & session, int side, i
 }
 
 std::optional<int>
-readBattleDetachment(Reader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot)
+readBattleDetachment(SaveReader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot)
 {
     const auto context = detachmentContext(session, slot.side, slot.index);
     const auto header = readDetachmentHeader(reader, session, catalog, context, slot.rosterIndex);
@@ -56,6 +57,8 @@ readBattleDetachment(Reader & reader, Session & session, const Catalog & catalog
     {
         for (unsigned j = 0; j < run.live; j++)
         {
+            const Place place{reader, "unit", unitSlot + 1};
+
             if (!readUnit(reader, session, catalog, rng, *run.type, context, unitSlot++))
             {
                 return std::nullopt;

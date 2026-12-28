@@ -2,6 +2,7 @@
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +26,7 @@ void writeCompanyHeader(Writer & writer, const Session & session, int side, int 
     append(&writer, nullptr, trailingPadding);
 }
 
-std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact)
+std::optional<CompanyHeader> readCompanyHeader(SaveReader & reader, const Session & session, unsigned company, unsigned compact)
 {
     constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
     const unsigned count = dword(&reader);

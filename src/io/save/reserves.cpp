@@ -12,6 +12,7 @@
 #include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_company.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
@@ -68,7 +69,7 @@ bool validCompany(const Regiment & company)
     return true;
 }
 
-bool readCompany(Reader & reader, ReserveList & list, const Catalog & catalog)
+bool readCompany(SaveReader & reader, ReserveList & list, const Catalog & catalog)
 {
     const auto start = reader.remaining();
     Regiment company{};
@@ -83,7 +84,7 @@ bool readCompany(Reader & reader, ReserveList & list, const Catalog & catalog)
     return (home == UINT8_MAX) || (home < map_limits::regionCount);
 }
 
-bool readLooseDetachments(Reader & reader, DetachmentList & loose, const Catalog & catalog)
+bool readLooseDetachments(SaveReader & reader, DetachmentList & loose, const Catalog & catalog)
 {
     loose.count = dword(&reader);
 
@@ -126,7 +127,7 @@ void writeReserves(Writer & writer, const Session & session)
     append(&writer, loose.records.data(), game_limits::detachmentBytes * loose.count);
 }
 
-bool readReserves(Reader & reader, Session & session, const Catalog & catalog)
+bool readReserves(SaveReader & reader, Session & session, const Catalog & catalog)
 {
     const unsigned count = dword(&reader);
 

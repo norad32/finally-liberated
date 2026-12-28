@@ -1911,6 +1911,20 @@ void drawBattle(Game * game)
 namespace
 {
 
+// Shows BattleView::order_error.
+bool openError(Game * game)
+{
+    if (!layoutPrompt(game, game->session.battleView->order_error.data()))
+    {
+        return false;
+    }
+
+    game->answers.front().rect.x = game->prompt.x + ((game->prompt.w - game->answers.front().rect.w) / 2);
+    game->focus = game->pressed = 0;
+    game->screen = Screen::Disabled;
+    return true;
+}
+
 // The number replaces the placeholder that some messages have.
 void orderError(Game * game, int messageId, int number = 0)
 {
@@ -1939,14 +1953,11 @@ void orderError(Game * game, int messageId, int number = 0)
         strcpy(view.order_error.data(), game->disabled.data());
     }
 
-    if (!layoutPrompt(game, view.order_error.data()))
+    if (!openError(game))
     {
         return;
     }
 
-    game->answers.front().rect.x = game->prompt.x + ((game->prompt.w - game->answers.front().rect.w) / 2);
-    game->focus = game->pressed = 0;
-    game->screen = Screen::Disabled;
     view.errorKeepsHint = (messageId == 0) || (messageId == tactical_layout::digInError);
 }
 
@@ -2012,6 +2023,14 @@ void callAirStrike(Game * game)
 }
 
 } // namespace
+
+void battle_view::showError(Game * game, const char * text)
+{
+    BattleView & view = *game->session.battleView;
+    text::write(view.order_error, "%s", text);
+    view.errorKeepsHint = false;
+    openError(game);
+}
 
 namespace
 {

@@ -7,13 +7,13 @@
 struct Catalog;
 struct DetachmentCard;
 struct Session;
-struct Reader;
 struct Session;
 struct UnitType;
 
 namespace save_io
 {
 
+class SaveReader;
 struct Writer;
 
 struct DetachmentContext
@@ -42,7 +42,10 @@ struct DetachmentHeader
 
 [[nodiscard]] bool
 writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card);
-[[nodiscard]] std::optional<DetachmentHeader>
-readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog, DetachmentContext context, int rosterIndex);
+[[nodiscard]] std::optional<DetachmentHeader> readDetachmentHeader(SaveReader & reader,
+                                                                   Session & session,
+                                                                   const Catalog & catalog,
+                                                                   DetachmentContext context,
+                                                                   int rosterIndex);
 
 } // namespace save_io

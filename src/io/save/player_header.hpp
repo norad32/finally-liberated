@@ -4,12 +4,12 @@
 
 struct Session;
 struct Position;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
+class SaveReader;
 struct Writer;
 
 // The score can only be checked and published after loading the companies.
@@ -22,6 +22,6 @@ struct PlayerHeader
 };
 
 void writePlayerHeader(Writer & writer, const Session & session, int side, Position edge);
-[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side);
+[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(SaveReader & reader, Session & session, int side);
 
 } // namespace save_io

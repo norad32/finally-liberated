@@ -4,6 +4,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <print>
 #include <variant>
 
@@ -50,9 +51,19 @@ void announce(Game & game, const battle_event::ReviewEnded & /*event*/)
 
 void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
 {
-    if ((game.options.autosave != 0) && (game.saves != nullptr) && !saveSlot(&game, 0, "AUTOSAVE"))
+    if ((game.options.autosave == 0) || (game.saves == nullptr))
     {
-        std::println(stderr, "Could not write autosave");
+        return;
+    }
+
+    const auto saved = saveSlot(&game, 0, "AUTOSAVE");
+    BattleView & view = *game.session.battleView;
+    view.autosaveFailed = !saved;
+    view.autosaveFailureShown = view.autosaveFailureShown && !saved;
+
+    if (!saved)
+    {
+        std::println(stderr, "Cannot write the autosave: {}", saved.error().detail);
     }
 }
 

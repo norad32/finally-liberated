@@ -487,3 +487,91 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LoadBattle_If_FirstArmyIsLost", "
     saveAndExit();
     CHECK(loadSlot(game.get(), 2));
 }
+
+namespace
+{
+
+struct BrokenSave : QuickBattle
+{
+    static constexpr size_t versionOffset = 24;
+
+    BrokenSave() { saveAndExit(); }
+
+    void overwrite(size_t offset, char value) const
+    {
+        auto data = read("2.dat");
+        data.at(offset) = value;
+        write("2.dat", data);
+    }
+
+    [[nodiscard]] LoadError failure(int slot = 2) const
+    {
+        const auto loaded = loadSlot(game.get(), slot);
+        REQUIRE_FALSE(loaded);
+        return loaded.error();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsMissing", "[io][save][staging]")
+{
+    CHECK(failure(3).kind == LoadFailure::Missing);
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsTooShort", "[io][save][staging]")
+{
+    write("2.dat", read("2.dat").substr(0, battleOffset + 60));
+    CHECK(failure().kind == LoadFailure::TooShort);
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameUnknownVersion", "[io][save][staging]")
+{
+    overwrite(versionOffset, 1);
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::UnknownVersion);
+    CHECK(error.detail.starts_with("version 1025 instead of 1090"));
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsDamaged", "[io][save][staging]")
+{
+    overwrite(zoomOffset, 77);
+    CHECK(failure().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingMap", "[io][save][staging]")
+{
+    std::filesystem::remove(root / "mpp/PLAIN.MPP");
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::ContentMissing);
+    CHECK(error.detail.contains("PLAIN.MPP"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NamePlaceOfUnitThatCannotBeLoaded", "[io][save][staging]")
+{
+    game->session.units.at(1).id = game->session.units.front().id;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().detail.starts_with("army 2, detachment 1, unit 1: unit number 17 is used twice"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatBattleIsBusy_If_SquadIsBoarding", "[io][save][staging]")
+{
+    game->session.units.front().transferAction = 1;
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::Busy);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatFolderIsNotWritable", "[io][save][staging]")
+{
+    const auto missing = (root / "missing").string();
+    game->saves = missing.c_str();
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::NotWritable);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_KeepOldSave_If_NewOneCannotBeLoaded", "[io][save][staging]")
+{
+    write("2.dat", "previous");
+    game->session.armies.front().points = 5000;
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::NotLoadable);
+    CHECK(read("2.dat") == "previous");
+}

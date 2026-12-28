@@ -18,7 +18,6 @@ namespace save_io
 namespace
 {
 
-constexpr int saveVersion = 1090;
 constexpr int sessionBytes = 0x8f7;
 constexpr size_t tailBytes = sessionBytes - slot_rules::sessionHeaderBytes;
 constexpr size_t targetOffset = (2 * sizeof(uint32_t)) + game_limits::unlockBytes;
@@ -144,6 +143,7 @@ HeaderStatus readSlotHeader(Reader & reader, SlotHeader & header)
     take(&reader, record_size::titleBytes);
     const unsigned version = dword(&reader);
     const unsigned battleHint = dword(&reader);
+    header.version = version;
     header.scenario = dword(&reader);
     header.budget = binary::signedDword(&reader);
     header.side = binary::signedDword(&reader);
@@ -156,6 +156,11 @@ HeaderStatus readSlotHeader(Reader & reader, SlotHeader & header)
     if (shortSession)
     {
         return HeaderStatus::ShortSession;
+    }
+
+    if (!reader.failed && (version != saveVersion))
+    {
+        return HeaderStatus::UnknownVersion;
     }
 
     if ((tail == nullptr) || (version != saveVersion) || (header.sharedTurn > 1U) || reader.failed ||

@@ -9,9 +9,11 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "io/save/aircraft_pose.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstdint>
 #include <optional>
@@ -26,14 +28,15 @@ namespace
 
 static_assert(game_limits::routeSegments == slot_rules::routeRuns);
 
-bool restoreReplacement(const Catalog & catalog, Unit & unit, uint32_t key)
+bool restoreReplacement(SaveReader & reader, const Catalog & catalog, Unit & unit, uint32_t key)
 {
     if (unit.unitType->key != unit_key::deathstrike)
     {
         return key == 0U;
     }
 
-    return (key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key));
+    return ((key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key))) ||
+           reader.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
 }
 
 bool validLocation(const Session & session, const Unit & unit, int unitSlot, bool parked)
@@ -155,7 +158,7 @@ void writeUnitHeader(Writer & writer, const Unit & unit, int frame)
 }
 
 std::optional<UnitHeader>
-readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot)
+readUnitHeader(SaveReader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot)
 {
     unit.position.x = binary::signedWord(&reader);
     unit.position.y = binary::signedWord(&reader);
@@ -178,7 +181,7 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
         run.direction = byte(&reader);
     }
 
-    if (!restoreReplacement(catalog, unit, dword(&reader)))
+    if (!restoreReplacement(reader, catalog, unit, dword(&reader)))
     {
         return std::nullopt;
     }
@@ -200,6 +203,7 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     {
         if (previous.id == unit.id)
         {
+            reader.reject(LoadFailure::Damaged, "unit number {} is used twice", std::to_underlying(unit.id));
             return std::nullopt;
         }
     }

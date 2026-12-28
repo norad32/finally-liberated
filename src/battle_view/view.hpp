@@ -38,6 +38,7 @@ void center(Session * session, Position position);
 void focus(Game * game, Position position);
 void clearSelectionMarker(Game * game);
 void announcePlayer(Game * game);
+void showError(Game * game, const char * text);
 
 // A null winner means a draw.
 void announceResult(Game * game, const Army * winner);

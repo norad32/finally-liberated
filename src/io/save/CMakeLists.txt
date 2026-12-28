@@ -20,6 +20,7 @@ target_sources(fl_game PRIVATE
     roster.cpp
     roster_company.cpp
     roster_detachment.cpp
+    save_reader.cpp
     selection.cpp
     session.cpp
     squad_pose.cpp

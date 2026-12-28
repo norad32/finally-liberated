@@ -2,17 +2,17 @@
 
 struct Catalog;
 struct Random;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
+class SaveReader;
 struct CampaignLoad;
 struct Writer;
 
 void writeCampaignRegions(Writer & writer, const Session & session);
 [[nodiscard]] bool
-readCampaignRegions(Reader & reader, Session & session, Random & rng, const Catalog & catalog, const CampaignLoad & load);
+readCampaignRegions(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog, const CampaignLoad & load);
 
 } // namespace save_io

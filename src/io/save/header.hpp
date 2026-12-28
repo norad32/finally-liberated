@@ -10,15 +10,19 @@ namespace save_io
 
 struct Writer;
 
+inline constexpr int saveVersion = 1090;
+
 enum class HeaderStatus : uint8_t
 {
     Invalid,
+    UnknownVersion,
     ShortSession, // Only the scenario, budget, side and flags were available.
     Complete,
 };
 
 struct SlotHeader
 {
+    unsigned version{};
     unsigned scenario{};
     int budget{};
     int side{};

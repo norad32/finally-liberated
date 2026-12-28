@@ -1,7 +1,13 @@
+#include "fl/battle/event.hpp"
+#include "fl/battle_view/announcements.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "support/battle_feedback.hpp"
+#include "support/typeface.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -47,4 +53,43 @@ TEST_CASE_METHOD(Announcement, "AnnouncementInput_Should_StaySilent_If_ReleasedO
     announcementInput(game.get(), {.type = EventType::Down, .x = 300, .y = 240});
     announcementInput(game.get(), {.type = EventType::Up, .x = 340, .y = 240});
     CHECK(samples.empty());
+}
+
+namespace
+{
+
+struct FailedAutosave : Announcement
+{
+    test_support::Typeface typeface;
+
+    FailedAutosave()
+    {
+        battle_announcements::listen(*game);
+        game->font = Asset::borrow(typeface.file());
+        game->options.autosave = 1;
+        game->saves = "/missing";
+    }
+
+    void startTurn()
+    {
+        game->events(battle_event::AutosaveDue{});
+        game->screen = Screen::HumanTurn;
+        announcementInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosave", "[battle][autosave]")
+{
+    startTurn();
+    CHECK(game->screen == Screen::Disabled);
+    CHECK(std::string_view{game->session.battleView->order_error.data()}.contains("autosave"));
+}
+
+TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosaveOnlyOnce", "[battle][autosave]")
+{
+    startTurn();
+    startTurn();
+    CHECK(game->screen != Screen::Disabled);
 }

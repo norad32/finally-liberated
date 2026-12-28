@@ -10,6 +10,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
@@ -20,10 +21,12 @@
 #include "io/save/fallen.hpp"
 #include "io/save/format.hpp"
 #include "io/save/objectives.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/selection.hpp"
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <algorithm>
+#include <expected>
 #include <span>
 
 namespace save_io
@@ -67,20 +70,36 @@ bool canSaveMatch(const Session & session, int slot, bool regional)
     return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) && hostile(session, 0, 1);
 }
 
-bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & header)
+bool readBattleEntities(SaveReader & reader, Game & game, const BattleHeader & header)
 {
     Session & session = game.session;
     Region & region = header.quick ? session.skirmish : session.regions.at(session.enemyRegion);
 
-    if (!loadMap(game.root, header.quick ? session.quick_map.data() : region.map.data(), session.map) ||
-        !restoreStructures(&reader, session.map) || !readObjectives(reader, session, region, header.quick))
+    const char * map = header.quick ? session.quick_map.data() : region.map.data();
+
+    if (!loadMap(game.root, map, session.map))
+    {
+        return reader.reject(LoadFailure::ContentMissing, "cannot load the map {}", map);
+    }
+
+    if (!restoreStructures(&reader, session.map) || !readObjectives(reader, session, region, header.quick))
+    {
+        return reader.reject(LoadFailure::Damaged, "the buildings or objectives don't fit the map");
+    }
+
+    if (!readPlayers(reader, game))
     {
         return false;
     }
 
-    if (!readPlayers(reader, game) || (session.count == 0) || !restorePassengers(session))
+    if (session.count == 0)
     {
-        return false;
+        return reader.reject(LoadFailure::Damaged, "no units are left");
+    }
+
+    if (!restorePassengers(session))
+    {
+        return reader.reject(LoadFailure::Damaged, "a passenger has no transport");
     }
 
     // Only the incoming force must have cleared its engagement counters at handover.
@@ -92,12 +111,12 @@ bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & heade
 
             if ((unit.side == session.turn) && (unit.engagements != 0))
             {
-                return false;
+                return reader.reject(LoadFailure::Damaged, "a unit starts its turn in Close Combat");
             }
         }
     }
 
-    return (session.review == 0) || !isContested(session);
+    return (session.review == 0) || !isContested(session) || reader.reject(LoadFailure::Damaged, "the battle isn't over yet");
 }
 
 bool prepareRestoredUnits(const Reader & reader, Session & session, Random & rng)
@@ -148,11 +167,26 @@ bool checkBattleFields(Session & session, const BattleHeader & header)
 
 } // namespace
 
-bool canSaveBattle(const Session & session, int slot)
+std::expected<void, SaveError> canSaveBattle(const Session & session, int slot)
 {
     const bool regional = isRegionalBattle(session);
-    return session.battle && canSaveTurn(session, slot, regional) && (slot >= 0) && canSaveMatch(session, slot, regional) &&
-           canSaveUnits(session, slot, regional);
+
+    if (!session.battle || !canSaveMatch(session, slot, regional))
+    {
+        return std::unexpected(SaveError{.kind = SaveFailure::Unsupported, .detail = "this battle can't be saved"});
+    }
+
+    if (!canSaveTurn(session, slot, regional))
+    {
+        return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "an action is still running"});
+    }
+
+    if (!canSaveUnits(session, slot, regional))
+    {
+        return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "a unit is boarding or in the air"});
+    }
+
+    return {};
 }
 
 void writeBattle(Writer & writer, const Session & session)
@@ -183,28 +217,42 @@ void writeBattle(Writer & writer, const Session & session)
     writeFallen(&writer, *session.battle);
 }
 
-bool restoreBattle(Reader & reader, Game & game)
+bool restoreBattle(SaveReader & reader, Game & game)
 {
     Session & session = game.session;
     const auto header = readBattleHeader(reader, session, game.sharedTurn != 0);
 
-    if (!header || !readBattleEntities(reader, game, *header))
+    if (!header)
+    {
+        return reader.reject(LoadFailure::Damaged, "the round, turn or battlefield doesn't fit");
+    }
+
+    if (!readBattleEntities(reader, game, *header))
     {
         return false;
     }
 
     const auto selection = readSelection(reader, session, header->phase);
 
-    if ((selection == SelectionStatus::Invalid) || !loadSessionResources(&game) || !prepareBattle(&game) ||
-        !readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
+    if (selection == SelectionStatus::Invalid)
+    {
+        return reader.reject(LoadFailure::Damaged, "the selected unit doesn't exist");
+    }
+
+    if (!loadSessionResources(&game) || !prepareBattle(&game))
+    {
+        return reader.reject(LoadFailure::ContentMissing, "cannot load the pictures of the battle");
+    }
+
+    if (!readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
         !save_io::loadPulses(&game, &reader, header->phase) || !readFallen(&session, &reader))
     {
-        return false;
+        return reader.reject(LoadFailure::Damaged, "the aircraft, pulse fields or losses don't fit");
     }
 
     // A null saved pointer is distinct from the first unit of side zero.
     session.battle->noSelection = selection == SelectionStatus::Empty;
-    return checkBattleFields(session, *header);
+    return checkBattleFields(session, *header) || reader.reject(LoadFailure::Damaged, "the force fields don't fit");
 }
 
 } // namespace save_io

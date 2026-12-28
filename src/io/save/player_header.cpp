@@ -5,6 +5,7 @@
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
@@ -44,7 +45,7 @@ bool validFaction(const Session & session, int side)
            (!isLastHuman(session, side) || (faction == session.side));
 }
 
-bool readBudget(Reader & reader, Session & session, int side, bool quick)
+bool readBudget(SaveReader & reader, Session & session, int side, bool quick)
 {
     const int budget = binary::signedDword(&reader);
 
@@ -97,7 +98,7 @@ void writePlayerHeader(Writer & writer, const Session & session, int side, Posit
     append(&writer, session.armies.at(side).commander.data(), game_limits::commanderBytes);
 }
 
-std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side)
+std::optional<PlayerHeader> readPlayerHeader(SaveReader & reader, Session & session, int side)
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const bool ai = !isHuman(session, side);

@@ -8,12 +8,14 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
 #include "io/save/aircraft_pose.hpp"
 #include "io/save/detachment_header.hpp"
 #include "io/save/equipment.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/squad_pose.hpp"
 #include "io/save/unit_header.hpp"
 #include <cstddef>
@@ -66,7 +68,7 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass 
            (((unit->flags & unit_flag::noOrders) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool readPoseExtension(Reader & reader,
+bool readPoseExtension(SaveReader & reader,
                        const Session & session,
                        const Catalog & catalog,
                        Random & rng,
@@ -166,7 +168,7 @@ void writeUnit(Writer & writer, const Unit & unit)
     }
 }
 
-bool readUnit(Reader & reader,
+bool readUnit(SaveReader & reader,
               Session & session,
               const Catalog & catalog,
               Random & rng,
@@ -176,7 +178,7 @@ bool readUnit(Reader & reader,
 {
     if (static_cast<size_t>(session.count) >= session.units.size())
     {
-        return false;
+        return reader.reject(LoadFailure::Damaged, "more than {} units", session.units.size());
     }
 
     Unit * unit = &session.units.at(session.count);
@@ -189,14 +191,14 @@ bool readUnit(Reader & reader,
 
     if (!header)
     {
-        return false;
+        return reader.reject(LoadFailure::Damaged, "the values of unit type {} don't fit", type.key);
     }
 
     const UnitClass unitClass = type.unitClass();
 
     if (!readPoseExtension(reader, session, catalog, rng, unit, unitClass, *header))
     {
-        return false;
+        return reader.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
     }
 
     if (unitClass == UnitClass::Titan)

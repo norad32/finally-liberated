@@ -6,8 +6,10 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -144,7 +146,7 @@ int deploymentPoints(Session & session,
     return points;
 }
 
-bool readRuns(Reader & reader, DetachmentHeader & header, int vacancies)
+bool readRuns(SaveReader & reader, DetachmentHeader & header, int vacancies)
 {
     for (const auto & run : header.runs)
     {
@@ -225,8 +227,11 @@ bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentC
     return !writer.failed;
 }
 
-std::optional<DetachmentHeader>
-readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog, DetachmentContext context, int rosterIndex)
+std::optional<DetachmentHeader> readDetachmentHeader(SaveReader & reader,
+                                                     Session & session,
+                                                     const Catalog & catalog,
+                                                     DetachmentContext context,
+                                                     int rosterIndex)
 {
     const auto [side, index, experience] = context;
     const int facing = word(&reader);
@@ -268,10 +273,18 @@ readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog
         return std::nullopt;
     }
 
-    const DetachmentCard * card = findDetachmentCard(&catalog, word(&reader));
+    const int key = word(&reader);
+    const DetachmentCard * card = findDetachmentCard(&catalog, key);
+
+    if (card == nullptr)
+    {
+        reader.reject(LoadFailure::ContentMissing, "unknown detachment {}", key);
+        return std::nullopt;
+    }
+
     const bool ai = !isHuman(session, side);
 
-    if ((card == nullptr) || (card->count == 0) || (header.count > card->count) || (baseline == 0) ||
+    if ((card->count == 0) || (header.count > card->count) || (baseline == 0) ||
         !assignSlot(session, context, rosterIndex, slot, *card, ai))
     {
         return std::nullopt;

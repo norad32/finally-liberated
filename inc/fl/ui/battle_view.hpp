@@ -49,6 +49,8 @@ struct BattleView
     Settings settings;
     std::array<Button, 2> arrows;
     std::array<char, game_limits::orderBytes> order_error{};
+    bool autosaveFailed{};
+    bool autosaveFailureShown{};
     bool errorKeepsHint{};
     bool skipHover{};
     std::array<char, game_limits::messageBytes> end_question{};

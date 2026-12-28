@@ -692,6 +692,7 @@ bool SaveFile::commit(int slot, File contents)
 
         if (n <= 0)
         {
+            errno = n == 0 ? EIO : errno;
             return false;
         }
 

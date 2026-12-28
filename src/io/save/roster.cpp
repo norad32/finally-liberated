@@ -11,6 +11,7 @@
 #include "fl/session.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -93,7 +94,7 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
     writeRosterCompanies(writer, session, source, present);
 }
 
-bool readHuman(Reader & reader, Session & session, const Catalog & catalog, int side)
+bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, int side)
 {
     const auto header = reader.remaining();
     Regiment army{};
@@ -167,7 +168,7 @@ void writeQuickRosters(Writer & writer, const Session & session)
     }
 }
 
-bool readQuickRosters(Reader & reader, Session & session, const Catalog & catalog)
+bool readQuickRosters(SaveReader & reader, Session & session, const Catalog & catalog)
 {
     bool anyHuman = false;
 

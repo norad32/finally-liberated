@@ -14,28 +14,50 @@
 #include "io/save/writer.hpp"
 #include "io/structures.hpp"
 #include <array>
+#include <cerrno>
 #include <cstddef>
 #include <cstring>
+#include <expected>
+#include <format>
+#include <string>
+#include <system_error>
 #include <utility>
 
 namespace
 {
 
-bool canSaveSession(const Session & session, int slot)
+std::unexpected<SaveError> refuse(SaveFailure kind, std::string detail)
 {
-    if (session.strategicMap)
-    {
-        return (slot != 0) && !session.battle && (session.forceCount != 0) &&
-               (session.difficulty == slot_rules::campaignDifficulty);
-    }
-
-    return save_io::canSaveBattle(session, slot);
+    return std::unexpected(SaveError{.kind = kind, .detail = std::move(detail)});
 }
 
-bool writeSlot(SaveFile & file, Game & game, int slot, const char * title)
+// Call right after the file operation that failed.
+std::unexpected<SaveError> refuseFile()
+{
+    const int reason = errno;
+    const bool full = (reason == ENOSPC);
+    return refuse(full ? SaveFailure::DiskFull : SaveFailure::NotWritable, std::generic_category().message(reason));
+}
+
+std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
+{
+    if (!session.strategicMap)
+    {
+        return save_io::canSaveBattle(session, slot);
+    }
+
+    if ((slot == 0) || session.battle || (session.forceCount == 0) || (session.difficulty != slot_rules::campaignDifficulty))
+    {
+        return refuse(SaveFailure::Unsupported, "this campaign can't be saved");
+    }
+
+    return {};
+}
+
+std::expected<void, SaveError> writeSlot(SaveFile & file, Game & game, int slot, const char * title)
 {
     const Session & session = game.session;
-    // Region slices cannot exceed their source. Allow for the tutorial roster and all tactical records.
+    // An estimate. The writer asks for more if this isn't enough.
     constexpr size_t fixedBudget = 32768;
     constexpr size_t unitBudget = 152;
     save_io::Writer writer{session.regionFile.size + fixedBudget + (structure_io::recordBytes * session.map.structures) +
@@ -48,27 +70,51 @@ bool writeSlot(SaveFile & file, Game & game, int slot, const char * title)
         save_io::writeBattle(writer, session);
     }
 
-    return !writer.failed && save_io::validateSlot(game, writer.contents(), slot) && file.commit(slot, writer.contents());
+    if (writer.failed)
+    {
+        return refuse(SaveFailure::NotLoadable, "a part of the battle can't be written");
+    }
+
+    if (auto loaded = save_io::validateSlot(game, writer.contents(), slot); !loaded)
+    {
+        return refuse(SaveFailure::NotLoadable, std::move(loaded.error().detail));
+    }
+
+    if (!file.commit(slot, writer.contents()))
+    {
+        return refuseFile();
+    }
+
+    return {};
 }
 
 } // namespace
 
-bool loadSlot(Game * game, int slot)
+std::expected<void, LoadError> loadSlot(Game * game, int slot)
 {
     constexpr size_t pathBytes = 24;
     std::array<char, pathBytes> path{};
     text::write(path, "%d.dat", slot);
     Asset file;
-    return (game->saves != nullptr) && readAsset(game->saves, path.data(), &file) &&
-           save_io::restoreSlot(*game, std::move(file));
+
+    if ((game->saves == nullptr) || !readAsset(game->saves, path.data(), &file))
+    {
+        return std::unexpected(LoadError{.kind = LoadFailure::Missing, .detail = std::format("cannot read {}", path.data())});
+    }
+
+    return save_io::restoreSlot(*game, std::move(file));
 }
 
-bool saveSlot(Game * game, int slot, const char * title)
+std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title)
 {
-    if (((*title) == 0) || (strlen(title) >= record_size::titleBytes) || (game->saves == nullptr) || (slot < 0) ||
-        !canSaveSession(game->session, slot))
+    if (((*title) == 0) || (strlen(title) >= record_size::titleBytes) || (game->saves == nullptr) || (slot < 0))
     {
-        return false;
+        return refuse(SaveFailure::NotWritable, "no title or folder");
+    }
+
+    if (auto allowed = canSaveSession(game->session, slot); !allowed)
+    {
+        return allowed;
     }
 
     constexpr int temporaryAttempts = 32768;
@@ -87,9 +133,9 @@ bool saveSlot(Game * game, int slot, const char * title)
 
         if (result != SaveFile::CreateResult::NameInUse)
         {
-            break;
+            return refuseFile();
         }
     }
 
-    return false;
+    return refuse(SaveFailure::NotWritable, "no free name for a temporary file");
 }

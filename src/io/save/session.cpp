@@ -8,6 +8,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "io/save/campaign_forces.hpp"
 #include "io/save/campaign_regions.hpp"
@@ -16,6 +17,7 @@
 #include "io/save/header.hpp"
 #include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstring>
 #include <optional>
@@ -30,7 +32,7 @@ namespace
 
 namespace reg = regiment_record;
 
-bool readSkirmish(Reader & reader, Session & session, const Catalog & catalog, unsigned scenario)
+bool readSkirmish(SaveReader & reader, Session & session, const Catalog & catalog, unsigned scenario)
 {
     constexpr unsigned quickSave = session_flag::quickBattle | session_flag::tacticalSave;
     constexpr unsigned firstSkirmish = 0x1000;
@@ -68,7 +70,7 @@ bool readSkirmish(Reader & reader, Session & session, const Catalog & catalog, u
     return readQuickRosters(reader, session, catalog);
 }
 
-bool readPresetRegiment(Reader & reader, Session & session, const Catalog & catalog, bool opening)
+bool readPresetRegiment(SaveReader & reader, Session & session, const Catalog & catalog, bool opening)
 {
     if (dword(&reader) != 1)
     {
@@ -107,7 +109,7 @@ bool readPresetRegiment(Reader & reader, Session & session, const Catalog & cata
     return readReserves(reader, session, catalog) && (dword(&reader) == 0U) && !reader.failed;
 }
 
-bool readPreset(Reader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+bool readPreset(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
 {
     constexpr unsigned tutorialSave = session_flag::tutorial | session_flag::tacticalSave;
     constexpr int tutorialDifficulty = 50;
@@ -160,7 +162,7 @@ void writeSessionBody(Writer & writer, const Session & session)
 }
 
 std::optional<Destination>
-readSessionBody(Reader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+readSessionBody(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
 {
     session.restored = true;
     // Even Quick Battle initializes reserves, despite having no list payload or difficulty field.
@@ -171,6 +173,7 @@ readSessionBody(Reader & reader, Session & session, Random & rng, const Catalog 
     {
         if (!readSkirmish(reader, session, catalog, scenario))
         {
+            reader.reject(LoadFailure::Damaged, "the settings or armies of the Quick Battle don't fit");
             return std::nullopt;
         }
 
@@ -185,6 +188,7 @@ readSessionBody(Reader & reader, Session & session, Random & rng, const Catalog 
     {
         if (!readPreset(reader, session, rng, catalog, scenario))
         {
+            reader.reject(LoadFailure::Damaged, "the settings or army of the preset battle don't fit");
             return std::nullopt;
         }
 
@@ -196,6 +200,7 @@ readSessionBody(Reader & reader, Session & session, Random & rng, const Catalog 
     if (!readCampaignStage(session, scenario, load) || !readCampaignRegions(reader, session, rng, catalog, load) ||
         !readCampaignForces(reader, session, catalog, load) || (!load.tactical && (reader.left != 0U)))
     {
+        reader.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");
         return std::nullopt;
     }
 

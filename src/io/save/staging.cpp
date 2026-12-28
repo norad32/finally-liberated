@@ -9,7 +9,9 @@
 #include "io/save/battle.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/session.hpp"
+#include <expected>
 #include <memory>
 #include <new>
 #include <utility>
@@ -58,9 +60,9 @@ void discardStage(Game & staged)
     endSession(&staged);
 }
 
-std::unique_ptr<Game> stageSlot(Game & game, File file, bool validating)
+std::expected<std::unique_ptr<Game>, LoadError> stageSlot(Game & game, File file, bool validating)
 {
-    Reader reader{.p = file.bytes, .left = file.size};
+    SaveReader reader{file};
     SlotHeader header;
     const auto status = readSlotHeader(reader, header);
 
@@ -72,16 +74,23 @@ std::unique_ptr<Game> stageSlot(Game & game, File file, bool validating)
         game.session.flags = header.flags;
     }
 
+    if (status == HeaderStatus::UnknownVersion)
+    {
+        reader.reject(LoadFailure::UnknownVersion, "version {} instead of {}", header.version, saveVersion);
+        return std::unexpected(reader.error());
+    }
+
     if (status != HeaderStatus::Complete)
     {
-        return nullptr;
+        reader.reject(LoadFailure::Damaged, "the header doesn't fit");
+        return std::unexpected(reader.error());
     }
 
     std::unique_ptr<Game> staged{new (std::nothrow) Game{}};
 
     if (!staged)
     {
-        return nullptr;
+        return std::unexpected(LoadError{.kind = LoadFailure::NoMemory, .detail = "no memory for the battle"});
     }
 
     initializeStage(*staged, game, file, header, validating);
@@ -94,12 +103,12 @@ std::unique_ptr<Game> stageSlot(Game & game, File file, bool validating)
     }
 
     discardStage(*staged);
-    return nullptr;
+    return std::unexpected(reader.error());
 }
 
 } // namespace
 
-bool validateSlot(Game & game, File contents, int slot)
+std::expected<void, LoadError> validateSlot(Game & game, File contents, int slot)
 {
     // A friendly move can separate a regiment from its last battlefield.
     // Manual handover saves also need selection and pose validation.
@@ -111,28 +120,30 @@ bool validateSlot(Game & game, File contents, int slot)
 
     if ((slot == 0) || (!checkBattle && !session.strategicMap))
     {
-        return true;
+        return {};
     }
 
     auto staged = stageSlot(game, contents, true);
 
     if (!staged)
     {
-        return false;
+        return std::unexpected(std::move(staged.error()));
     }
 
-    discardStage(*staged);
-    return true;
+    discardStage(**staged);
+    return {};
 }
 
-bool restoreSlot(Game & game, Asset file)
+std::expected<void, LoadError> restoreSlot(Game & game, Asset file)
 {
-    auto next = stageSlot(game, file.asFile(), false);
+    auto staged = stageSlot(game, file.asFile(), false);
 
-    if (!next)
+    if (!staged)
     {
-        return false;
+        return std::unexpected(std::move(staged.error()));
     }
+
+    const std::unique_ptr<Game> next = std::move(*staged);
 
     const bool duringBattle = game.session.battle != nullptr;
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
@@ -170,7 +181,7 @@ bool restoreSlot(Game & game, Asset file)
         enterBattle(&game);
     }
 
-    return true;
+    return {};
 }
 
 } // namespace save_io

@@ -6,6 +6,7 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <array>
 #include <cstddef>
@@ -95,7 +96,7 @@ void restoreDamagedChannels(Unit & unit)
     }
 }
 
-bool readTitanEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
+bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
 {
     const UnitType & type = *unit.unitType;
 
@@ -175,7 +176,7 @@ void writeEquipment(Writer & writer, const Unit & unit)
     }
 }
 
-bool readEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
+bool readEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
 {
     constexpr unsigned driveMask = 0xc000U;
     const UnitType & type = *unit.unitType;

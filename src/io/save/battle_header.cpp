@@ -9,6 +9,7 @@
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
@@ -123,7 +124,7 @@ bool validReview(const Session & session, unsigned review)
 
 } // namespace
 
-std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared)
+std::optional<BattleHeader> readBattleHeader(SaveReader & reader, Session & session, bool shared)
 {
     const unsigned viewer = dword(&reader);
     // Quick Battle rosters already name the humans. A campaign defender always moves second.

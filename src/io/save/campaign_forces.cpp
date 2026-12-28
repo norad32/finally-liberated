@@ -13,6 +13,7 @@
 #include "io/save/format.hpp"
 #include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <utility>
 
@@ -176,7 +177,7 @@ ForcePosition expectedForce(const Session & session, const CampaignLoad & load, 
     return {.region = region, .actions = actions};
 }
 
-bool readCampaignForce(Reader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load, int i)
+bool readCampaignForce(SaveReader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load, int i)
 {
     CampaignForce * force = &session.forces.at(i);
     const auto [region, actions] = expectedForce(session, load, i);
@@ -226,7 +227,7 @@ void writeCampaignForces(Writer & writer, const Session & session)
     put32(&writer, session.force_index);
 }
 
-bool readCampaignForces(Reader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load)
+bool readCampaignForces(SaveReader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load)
 {
     const int earlyForces = 1 + static_cast<int>(load.captured && (load.victory != 0U));
     session.forceCount = load.capturedTurn >= 4 ? 3 : earlyForces;

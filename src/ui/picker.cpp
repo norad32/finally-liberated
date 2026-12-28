@@ -4,14 +4,20 @@
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/save.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
+#include "fl/text.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <new>
+#include <print>
+#include <string_view>
+#include <utility>
 
 namespace picker_layout
 {
@@ -399,6 +405,59 @@ void drawPicker(Game * game)
 namespace
 {
 
+const char * explain(LoadFailure failure)
+{
+    switch (failure)
+    {
+        case LoadFailure::Missing:
+            return "This saved game can't be read.";
+
+        case LoadFailure::TooShort:
+            return "This saved game is incomplete.";
+
+        case LoadFailure::UnknownVersion:
+            return "This saved game is from another version of the game.";
+
+        case LoadFailure::Damaged:
+            return "This saved game is damaged.";
+
+        case LoadFailure::ContentMissing:
+            return "This saved game needs units or maps that are missing.";
+
+        case LoadFailure::NoMemory:
+            return "Not enough memory to load this saved game.";
+    }
+
+    std::unreachable();
+}
+
+// Empty for the message of the original.
+std::string_view explain(SaveFailure failure)
+{
+    switch (failure)
+    {
+        case SaveFailure::Busy:
+            return "You can't save right now. Finish the current action first.";
+
+        case SaveFailure::Unsupported:
+            return "This game can't be saved.";
+
+        case SaveFailure::NotWritable:
+            return {};
+
+        case SaveFailure::DiskFull:
+            return "The disk is full.";
+
+        case SaveFailure::NotLoadable:
+            return "This battle can't be saved. Your old saved game is unchanged.";
+
+        case SaveFailure::NoMemory:
+            return "Not enough memory to save the game.";
+    }
+
+    std::unreachable();
+}
+
 void closePicker(Game * game)
 {
     game->screen = game->picker.parent;
@@ -435,6 +494,59 @@ void closePicker(Game * game)
     }
 }
 
+// Fills Picker::problem if it fails.
+bool trySave(Game * g, Picker * picker, int slot)
+{
+    constexpr int cannotWrite = 103;
+    constexpr int titleNeeded = 10002;
+    int original = titleNeeded;
+
+    if (((*picker->title.data()) != 0) && (strcmp(picker->title.data(), picker->placeholder.data()) != 0))
+    {
+        const auto saved = saveSlot(g, slot, picker->title.data());
+
+        if (saved)
+        {
+            return true;
+        }
+
+        std::println(stderr, "Cannot save the game: {}", saved.error().detail);
+        const std::string_view reason = explain(saved.error().kind);
+
+        if (!reason.empty())
+        {
+            text::write(picker->problem, "%.*s", static_cast<int>(reason.size()), reason.data());
+            return false;
+        }
+
+        original = cannotWrite;
+    }
+
+    Asset res;
+    picker->problem.front() = '\0';
+
+    if (readAsset(g->root, "globstr.res", &res))
+    {
+        message(resource(res.asFile(), "Strings"), original, picker->problem.data(), sizeof picker->problem);
+    }
+
+    return false;
+}
+
+bool tryLoad(Game * g, Picker * picker, int slot)
+{
+    const auto loaded = loadSlot(g, slot);
+
+    if (loaded)
+    {
+        return true;
+    }
+
+    std::println(stderr, "Cannot load {}.dat: {}", slot, loaded.error().detail);
+    text::write(picker->problem, "%s", explain(loaded.error().kind));
+    return false;
+}
+
 void submitSlot(Game * g, Picker * picker)
 {
     int slot = picker->rows.at(picker->index).slot;
@@ -446,9 +558,7 @@ void submitSlot(Game * g, Picker * picker)
             slot = picker->highest + 1;
         }
 
-        const bool valid = ((*picker->title.data()) != 0) && (strcmp(picker->title.data(), picker->placeholder.data()) != 0);
-
-        if (valid && saveSlot(g, slot, picker->title.data()))
+        if (trySave(g, picker, slot))
         {
             g->strategicMapTitleFocus = (picker->parent == Screen::StrategicMap) && picker->editing;
             closePicker(g);
@@ -461,32 +571,16 @@ void submitSlot(Game * g, Picker * picker)
             return;
         }
 
-        Asset res;
-
-        if (!readAsset(g->root, "globstr.res", &res))
-        {
-            return;
-        }
-
-        const bool ok =
-            message(resource(res.asFile(), "Strings"), valid ? 103 : 10002, picker->problem.data(), sizeof picker->problem);
-        res = {};
-
-        if (!ok)
+        if (picker->problem.front() == '\0')
         {
             return;
         }
     }
-    else
+    else if (tryLoad(g, picker, slot))
     {
-        if (loadSlot(g, slot))
-        {
-            g->strategicMapTitleFocus = false;
-            freePicker(picker);
-            return;
-        }
-
-        strcpy(picker->problem.data(), "Unable to load saved game.");
+        g->strategicMapTitleFocus = false;
+        freePicker(picker);
+        return;
     }
 
     if (!layoutPrompt(g, picker->problem.data()))

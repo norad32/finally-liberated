@@ -11,6 +11,7 @@
 #include "fl/session.hpp"
 #include "io/save/campaign_stage.hpp"
 #include "io/save/format.hpp"
+#include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -305,7 +306,11 @@ void writeCampaignRegions(Writer & writer, const Session & session)
     }
 }
 
-bool readCampaignRegions(Reader & reader, Session & session, Random & rng, const Catalog & catalog, const CampaignLoad & load)
+bool readCampaignRegions(SaveReader & reader,
+                         Session & session,
+                         Random & rng,
+                         const Catalog & catalog,
+                         const CampaignLoad & load)
 {
     // Reading the regions draws the enemy choices. Commit the outcome only
     // once that stream has been decoded, before restoring mobile forces.

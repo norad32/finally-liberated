@@ -4,11 +4,11 @@
 #include <span>
 
 struct Session;
-struct Reader;
 
 namespace save_io
 {
 
+class SaveReader;
 struct Writer;
 
 struct CompanyHeader
@@ -19,6 +19,6 @@ struct CompanyHeader
 
 void writeCompanyHeader(Writer & writer, const Session & session, int side, int company, std::span<const int> detachments);
 [[nodiscard]] std::optional<CompanyHeader>
-readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact);
+readCompanyHeader(SaveReader & reader, const Session & session, unsigned company, unsigned compact);
 
 } // namespace save_io
