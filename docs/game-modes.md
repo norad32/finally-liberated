@@ -29,16 +29,16 @@ and can only field detachments available in that region.
 
 ### Strategic Map
 
-- Each regiment gets one action per turn. Select it and click a neighbouring region to move or attack.
-- End the turn to collect resource points from every region you control. All regiments share these resource points.
+- Each regiment gets one action per campaign turn. Select it and click a neighbouring region to move or attack.
+- End the campaign turn to collect resource points from every region you control. All regiments share these resource points.
 - Losses carry over. Losing a battle costs you the regiment. Losing your last regiment ends the campaign.
 
 ### Reinforcements
 
 Capturing certain regions unlocks new detachments for purchase. These regions
-also give you a regiment that can act next turn.
+also give you a regiment that can act next campaign turn.
 
-| Region | Income per turn | Examples of new purchases |
+| Region | Income per campaign turn | Examples of new purchases |
 | --- | ---: | --- |
 | Kotslev | 20 | Leman Russ, Basilisk, Warhound |
 | Tollcharin | 10 | Space Marines, Thunderhawk, Land Raider |
@@ -56,8 +56,8 @@ To buy a detachment:
 ### Repairs and transfer list
 
 - **Repair:** To replace all missing units, click the detachment’s repair icon and confirm the cost. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 resource points. Replacing two together costs 35.
-- **Transfer:** Right-click a detachment or company and choose **Transfer** to put it on the transfer list for free. Right-click a compatible empty detachment slot to assign it. Transfers within the same region are immediate. Other regions must wait until next turn.
-- **Remove:** Permanently disband a detachment or company for half its point value. You must leave at least one detachment in the regiment.
+- **Transfer:** Right-click a detachment or company and choose **Transfer** to put it on the transfer list for free. Right-click a compatible empty company or detachment slot to assign it. Transfers within the same region are immediate. Other regions must wait until next campaign turn.
+- **Remove:** Permanently disband a detachment or company for half its cost. You must leave at least one detachment in the regiment.
 
 ## Quick Battle
 

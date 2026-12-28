@@ -3,7 +3,7 @@
 Press `Alt+Enter` on any screen to toggle fullscreen.
 
 - **Menus:** [Main menu](#main-menu) · [Cinematics](#cinematics) · [Codex](#codex)
-- **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Optional weapons](#optional-weapons)
+- **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment Screen](#regiment-screen) · [Company Screen](#company-screen) · [Optional weapons](#optional-weapons)
 - **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Tactical map](#tactical-map) · [Casualty Screen](#casualty-screen)
 
 ## Main menu
@@ -35,7 +35,7 @@ Press `Alt+Enter` on any screen to toggle fullscreen.
 
 When naming an army leader, type the name and use `Backspace` to erase.
 
-## Regiment
+## Regiment Screen
 
 | Key | Action |
 | --- | --- |
@@ -46,7 +46,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `D` | Finish army |
 | `Esc` | Leave Quick Battle setup, or accept the army in a campaign |
 
-## Company roster
+## Company Screen
 
 | Key | Action |
 | --- | --- |
@@ -55,7 +55,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `B` / `N` | Previous / next company |
 | `1` to `4` | Use detachment slot 1 to 4 |
 | `E` | Inspect in Codex |
-| `R` | Return to regiment |
+| `R` | Return to the Regiment Screen |
 | `Enter` | Activate highlighted control |
 | `D` | Finish army |
 
@@ -130,8 +130,8 @@ When naming an army leader, type the name and use `Backspace` to erase.
 
 | Key | Action |
 | --- | --- |
-| `M` | Toggle movement range |
-| `F` | Toggle weapon range |
+| `M` | Toggle Field of Movement |
+| `F` | Toggle Field of Fire |
 | `C` | Centre on unit |
 | `G` | Toggle grid |
 | `P` | Toggle building transparency |

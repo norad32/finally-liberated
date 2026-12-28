@@ -58,7 +58,7 @@ To continue a game from the Windows version:
 Choose options on the Options screen in a campaign or battle. They are
 stored in the `[Options]` section of your options file:
 
-| Key | Default | Setting |
+| Key | Default | Option |
 | --- | ---: | --- |
 | `MusicVol` | 100 | Music volume, 0–127 |
 | `FX_Volume` | 127 | Effects volume, 0–127 |
@@ -81,7 +81,7 @@ stored in the `[Options]` section of your options file:
 ## Known issues
 
 - **Upper-case save names:** if a save slot's file is named `1.DAT`, saving to that save slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
-- **Long lines in the options file:** a line over 255 characters can be misread as a setting. Keep comments short.
+- **Long lines in the options file:** a line over 255 characters can be misread as an option. Keep comments short.
 - **Missing modes:** network play is unavailable.
 
 For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).

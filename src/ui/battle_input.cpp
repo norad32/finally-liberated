@@ -2111,7 +2111,7 @@ bool blockedDuringReview(int id)
            ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions));
 }
 
-bool changeFieldView(Session & session, int id)
+bool changeTacticalMapView(Session & session, int id)
 {
     BattleView & view = *session.battleView;
 
@@ -2174,7 +2174,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
         return;
     }
 
-    if (changeFieldView(*session, id))
+    if (changeTacticalMapView(*session, id))
     {
         showRange(*game);
         return;

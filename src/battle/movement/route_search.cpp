@@ -7,6 +7,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/reader.hpp"
