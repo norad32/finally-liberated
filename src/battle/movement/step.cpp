@@ -333,7 +333,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     {
         unit.flags &= ~unit_flag::moveOrFire;
 
-        for (int bank = 0; bank < 4; bank++)
+        for (int bank = weapon_bank::primary; bank < weapon_bank::banks; bank++)
         {
             if (weapon_bank::value(unit.shotsRemaining, bank) != 0)
             {

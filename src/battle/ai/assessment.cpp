@@ -298,7 +298,7 @@ Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
     Choices c;
     int action = ai_order::fire;
 
-    for (int bank = 0; bank < 4; bank++)
+    for (int bank = weapon_bank::primary; bank < weapon_bank::banks; bank++)
     {
         rateWeapon(battlefield, dice, unit, c, bank);
 

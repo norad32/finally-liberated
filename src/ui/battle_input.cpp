@@ -499,7 +499,7 @@ int panelWeaponRow(Game & game, int y, bool click)
     const std::array<int, 4> first{0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.at(1)};
     int bank = weapon_bank::tertiary;
 
-    while ((bank > 0) && ((first.at(bank) == 0) || (row < first.at(bank))))
+    while ((bank > weapon_bank::primary) && ((first.at(bank) == 0) || (row < first.at(bank))))
     {
         bank--;
     }

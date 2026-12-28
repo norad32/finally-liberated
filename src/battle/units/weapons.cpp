@@ -122,14 +122,14 @@ WeaponBank weaponBank(const Unit & unit, int bank)
 {
     WeaponBank profile = {.end = -1, .bank = bank};
 
-    if ((binary::masked(unit.shotsRemaining, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
+    if ((binary::masked(unit.shotsRemaining, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= weapon_bank::banks))
     {
         return profile;
     }
 
     while (weapon_bank::value(unit.shotsRemaining, bank) == 0)
     {
-        bank = (bank + 1) % 4;
+        bank = (bank + 1) % weapon_bank::banks;
     }
 
     profile.bank = bank;

@@ -117,7 +117,7 @@ inline constexpr unsigned nibble = 15U;
 // Selection falls back to the Tertiary bank even if all weapons are spent.
 [[nodiscard]] constexpr int selection(int shotsRemaining) noexcept
 {
-    for (int bank = 0; bank < tertiary; bank++)
+    for (int bank = primary; bank < tertiary; bank++)
     {
         if (value(shotsRemaining, bank) != 0)
         {
