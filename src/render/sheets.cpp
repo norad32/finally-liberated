@@ -265,9 +265,9 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
 {
     art->crash = std::make_unique<CrashArt>();
 
-    if (!actions(game, set, unitType->type, 0, board::directions, art->shadow, 1) ||
+    if (!actions(game, set, unitType->auxiliarySpriteKey, 0, board::directions, art->shadow, 1) ||
         !actions(game, set, key, sprite_art::fallAction, board::directions, art->crash->flyer) ||
-        !actions(game, set, unitType->type, sprite_art::fallAction, board::directions, art->crash->shadow))
+        !actions(game, set, unitType->auxiliarySpriteKey, sprite_art::fallAction, board::directions, art->crash->shadow))
     {
         return false;
     }
@@ -690,11 +690,12 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool &
             art->unitType = unitType;
             ok = loadUnitArt(game, set.asFile(), art, unitType, armyIndex, unitType->key % sprite_art::keyModulus);
 
-            if (ok && (squadSize(*unitType) > 1) && (unitType->type != 0))
+            if (ok && (squadSize(*unitType) > 1) && (unitType->auxiliarySpriteKey != 0))
             {
                 art->squadMembers.reset(new (std::nothrow) UnitArt{});
-                ok = art->squadMembers &&
-                     loadUnitArt(game, set.asFile(), art->squadMembers.get(), unitType, armyIndex, unitType->type);
+                ok =
+                    art->squadMembers &&
+                    loadUnitArt(game, set.asFile(), art->squadMembers.get(), unitType, armyIndex, unitType->auxiliarySpriteKey);
             }
 
             if (!ok)
@@ -1118,10 +1119,10 @@ bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
         return false;
     }
 
-    if ((squadMembers > 1) && (type.type != 0))
+    if ((squadMembers > 1) && (type.auxiliarySpriteKey != 0))
     {
         sheet.squadMembers.reset(new (std::nothrow) DeploymentPoses{});
-        return sheet.squadMembers && load(type.type, *sheet.squadMembers);
+        return sheet.squadMembers && load(type.auxiliarySpriteKey, *sheet.squadMembers);
     }
 
     return true;
@@ -1176,7 +1177,7 @@ bool loadBattleSheets(Game * game, Session * session)
 
             if (ok && ((unit->flags & unit_flag::flyer) != 0U))
             {
-                ok = actions(game, set.asFile(), unit->unitType->type, 0, board::directions, sheet->shadow, 1);
+                ok = actions(game, set.asFile(), unit->unitType->auxiliarySpriteKey, 0, board::directions, sheet->shadow, 1);
             }
 
             if (!ok)
@@ -1276,8 +1277,13 @@ void art::loadPreview(Game * game, UnitPreview & image, const UnitType * unitTyp
         image.poses.front() = {};
     }
 
-    if ((unitType->type != 0) &&
-        !actions(game, sets, unitType->type, sprite_art::previewAction, 1, image.poses.at(1), game_limits::previewFrames))
+    if ((unitType->auxiliarySpriteKey != 0) && !actions(game,
+                                                        sets,
+                                                        unitType->auxiliarySpriteKey,
+                                                        sprite_art::previewAction,
+                                                        1,
+                                                        image.poses.at(1),
+                                                        game_limits::previewFrames))
     {
         image.poses.at(1) = {};
     }

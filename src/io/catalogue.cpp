@@ -151,7 +151,7 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
     {
         UnitType * unitType = &entry;
         unitType->key = binary::signedWord(&reader);
-        unitType->type = binary::signedWord(&reader);
+        unitType->auxiliarySpriteKey = binary::signedWord(&reader);
         unitType->flags = dword(&reader);
         unitType->transportCapacity = byte(&reader);
         unitType->icon = dword(&reader);

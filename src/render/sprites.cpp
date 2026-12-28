@@ -721,8 +721,8 @@ void art::drawPreview(Game * game, const UnitPreview & image, Rect bounds, int a
     {
         const auto [dx, dy] = i < 0 ? squadLeader : memberOffset(unit, (i + 4) % board::squadMembers);
 
-        const Pose * pose =
-            previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->type != 0))), now - image.started);
+        const Pose * pose = previewFrame(image.poses.at(static_cast<size_t>((i >= 0) && (unitType->auxiliarySpriteKey != 0))),
+                                         now - image.started);
 
         for (int j = 0; j < pose->count; j++)
         {

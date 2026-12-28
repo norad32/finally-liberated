@@ -230,7 +230,7 @@ struct Weapon
 struct UnitType
 {
     int16_t key;
-    int16_t type;
+    int16_t auxiliarySpriteKey;
     int16_t cost;
     int16_t split;
     std::array<int16_t, 2> lastBankStarts;

@@ -166,7 +166,7 @@ void selectPage(Game * game, const char * name)
         // Some entries have their own article but share the unit type's portrait.
         if ((u != nullptr) && !probeAsset(game->root, path.data()))
         {
-            text::write(path, "pedia/unit%d.tga", u->type % codex_layout::keyModulus);
+            text::write(path, "pedia/unit%d.tga", u->auxiliarySpriteKey % codex_layout::keyModulus);
         }
 
         imageLoad(game->root, path.data(), &setup->photo, true);
