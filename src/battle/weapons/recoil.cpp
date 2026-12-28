@@ -18,7 +18,7 @@
 
 void combat::finishLaunch(Unit & unit)
 {
-    constexpr unsigned spentLauncher = unit_flag::done | unit_flag::embarked;
+    constexpr unsigned expendedLauncher = unit_flag::done | unit_flag::embarked;
     constexpr unsigned missileSlot = binary::bit(3);
     constexpr unsigned missileSystem = binary::bit(4);
 
@@ -31,7 +31,7 @@ void combat::finishLaunch(Unit & unit)
 
     if (unit.unitType->unitClass() == UnitClass::Vehicle)
     {
-        unit.flags |= spentLauncher;
+        unit.flags |= expendedLauncher;
     }
     else if (unit.unitType->key == unit_key::warlord)
     {

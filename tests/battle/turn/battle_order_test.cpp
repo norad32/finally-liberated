@@ -142,7 +142,7 @@ TEST_CASE_METHOD(Orders, "Fire_Should_RotateSquadFirst_If_TargetIsBehindIt", "[b
     CHECK(shooter->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndBankOfCommand", "[battle][order]")
+TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndWeaponBankOfOrder", "[battle][order]")
 {
     shooter->position.facing = board::standing(4);
     shooter->flags |= unit_flag::squad;
@@ -279,7 +279,7 @@ TEST_CASE_METHOD(Orders, "EndPhase_Should_PassPhaseToNextArmy", "[battle][order]
     CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(Orders, "FinishDetachment_Should_MarkDetachmentAsSpent", "[battle][order]")
+TEST_CASE_METHOD(Orders, "FinishDetachment_Should_MarkDetachmentDone", "[battle][order]")
 {
     CHECK(order(FinishDetachment{.detachment = 1}));
     CHECK((session->armies.front().detachmentFlags.at(1) & detachment_flag::done) != 0U);

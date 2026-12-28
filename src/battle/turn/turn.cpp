@@ -29,8 +29,8 @@ namespace
 {
 
 constexpr unsigned snapFireMask = 0xf0ffU;
-constexpr unsigned twoFourthShots = 0x2000U;
-constexpr unsigned twoSecondShots = 0x20U;
+constexpr unsigned twoTertiaryShots = 0x2000U;
+constexpr unsigned twoSecondaryShots = 0x20U;
 constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
 constexpr unsigned routOrders = unit_flag::routMovePending | unit_flag::inCloseCombat | unit_flag::done;
@@ -40,12 +40,12 @@ void setSnapFireShots(Unit & unit)
 {
     int snapFireShots = binary::masked(unit.shotsRemaining, snapFireMask);
 
-    if (binary::masked(snapFireShots, twoFourthShots) != 0)
+    if (binary::masked(snapFireShots, twoTertiaryShots) != 0)
     {
         snapFireShots -= weapon_bank::cost(weapon_bank::tertiary);
     }
 
-    if (binary::masked(snapFireShots, twoSecondShots) != 0)
+    if (binary::masked(snapFireShots, twoSecondaryShots) != 0)
     {
         snapFireShots -= weapon_bank::cost(weapon_bank::secondary);
     }

@@ -150,7 +150,7 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_ShowVehicle_If_ItIsNoLauncher", "[io][
     CHECK(mentions(repairs, "unit 1: unit type 1 was hidden"));
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfSpentLauncher", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfExpendedLauncher", "[io][save][repair]")
 {
     type.key = 3122;
     type.flags = std::to_underlying(UnitClass::Vehicle) << 4U;

@@ -61,7 +61,7 @@ unsigned unitExtension(int size, UnitClass unitClass)
 
 // An expendable launcher stays in its detachment without being shown. Its third weapon and its
 // movement are refreshed next phase even though it cannot act.
-void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
+void restoreExpendedLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 {
     if ((unit.flags & unit_flag::embarked) == 0U)
     {
@@ -118,7 +118,7 @@ bool restorePose(LoadLog & log,
         return true;
     }
 
-    restoreSpentLauncher(log, *unit, unitClass);
+    restoreExpendedLauncher(log, *unit, unitClass);
 
     if (unitClass == UnitClass::Flyer)
     {
