@@ -225,7 +225,7 @@ bool restoreUnit(LoadLog & log,
 
     if (!restorePose(log, saved, session, catalogue, rng, unit, unitClass, *header))
     {
-        return log.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
+        return log.reject(LoadFailure::Damaged, "the squad members or equipment of unit type {} don't fit", type.key);
     }
 
     if (unitClass == UnitClass::Titan)

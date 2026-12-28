@@ -227,7 +227,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
         unit.position.facing = board::standing(board::facing(unit.position.facing));
     }
 
-    // The squad had turned its order, but not its figures.
+    // The squad had turned its order, but not its squad members.
     if ((squadSize(*unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
     {
         unit.route.facing = frame;

@@ -49,7 +49,7 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
 {
     if ((size == 2) && (unit.entrenching || unit.entrenched))
     {
-        log.repair("a pair of figures was dug in");
+        log.repair("a pair of squad members was entrenched");
         unit.entrenching = unit.entrenched = false;
     }
 
@@ -91,7 +91,7 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
         live += static_cast<int>(alive);
     }
 
-    log.replace("figures", record.live, live);
+    log.replace("squad members", record.live, live);
 }
 
 } // namespace save_io

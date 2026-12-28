@@ -215,7 +215,7 @@ TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountFigures", "[io][save
     restoreSquadPose(log, record, unit, infantrySize);
     CHECK_FALSE(unit.isAlive(0));
     CHECK(unit.isAlive(1));
-    CHECK(log.repairs() == Repairs{"figures 5 instead of 3"});
+    CHECK(log.repairs() == Repairs{"squad members 5 instead of 3"});
 }
 
 TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_PutSquadOnFoot_If_TransportIsMissing", "[io][save][repair]")
