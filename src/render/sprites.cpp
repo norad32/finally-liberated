@@ -431,36 +431,36 @@ void paintPose(Game * game, const Pose * pose, int x, int y, int pickCode)
     }
 }
 
-void structureRange(Game * game, int left, int top, int first, int end)
+void buildingRange(Game * game, int left, int top, int first, int end)
 {
     const Session * session = &game->session;
 
     for (int i = end - 1; i >= first; i--)
     {
-        const Structure * structure = &session->map.objects.at(i);
-        const Tile * tile = mapTile(session->map, structure->x, structure->y);
+        const Building * building = &session->map.objects.at(i);
+        const Tile * tile = mapTile(session->map, building->x, building->y);
 
         if (tile == nullptr)
         {
             continue;
         }
 
-        const int x = ((structure->x - left - 1) * 32) - structure->originX;
-        const int y = ((structure->y - top) * 32) - (binary::parity(structure->x) * 16) -
-                      binary::masked(tile->flags, board::elevationMask) - structure->originY;
+        const int x = ((building->x - left - 1) * 32) - building->originX;
+        const int y = ((building->y - top) * 32) - (binary::parity(building->x) * 16) -
+                      binary::masked(tile->flags, board::elevationMask) - building->originY;
         /* Clip whole buildings to the map, not their individual parts. A visible building can
            extend into the right margin. */
         const int sx = -binary::floorShift(-x * session->zoom, 3);
         const int sy = -binary::floorShift(-y * session->zoom, 3);
 
         if ((sx >= session->map.viewWidth()) || (sy >= viewport::height) ||
-            (sx + (structure->width * session->zoom / board::fullZoom) <= 0) ||
-            (sy + (structure->height * session->zoom / board::fullZoom) <= 0))
+            (sx + (building->width * session->zoom / board::fullZoom) <= 0) ||
+            (sy + (building->height * session->zoom / board::fullZoom) <= 0))
         {
             continue;
         }
 
-        Reader reader = structure->parts;
+        Reader reader = building->parts;
 
         while (reader.left != 0U)
         {
@@ -473,7 +473,7 @@ void structureRange(Game * game, int left, int top, int first, int end)
             const int py = y + static_cast<int16_t>(word(&reader));
             Sprite sprite{};
 
-            if (binary::masked(structure->flags, sprite_art::occupied) != 0)
+            if (binary::masked(building->flags, sprite_art::occupied) != 0)
             {
                 constexpr int elevated = 0x8000;
                 mode += elevated;
@@ -487,10 +487,10 @@ void structureRange(Game * game, int left, int top, int first, int end)
     }
 }
 
-void structures(Game * game, int left, int top)
+void buildings(Game * game, int left, int top)
 {
     std::fill_n(game->session.view.depth.data(), canvas::width * viewport::height, 0);
-    structureRange(game, left, top, 0, game->session.map.structures);
+    buildingRange(game, left, top, 0, game->session.map.buildings);
 }
 
 } // namespace
@@ -509,7 +509,7 @@ void paintCrater(Game * game, int index)
         // The building painter updates the backing immediately. The display
         // only flushes the scanline spans crossed by the impact animation.
         view.paintingImpact = (battle->blastCount != 0) && (session->zoom == board::fullZoom);
-        structureRange(game, session->left, session->top, index, index + 1);
+        buildingRange(game, session->left, session->top, index, index + 1);
         view.paintingImpact = false;
         game->session.map.stale = true;
     }
@@ -918,8 +918,8 @@ void drawBacking(Game * game)
             /* The map control paints at the origin before centring.
                Subsequent terrain paints leave off-viewport colour intact. */
             std::ranges::fill(session->view.colour.view(), 0);
-            structures(game, 0, 0);
-            structures(game, 0, 0);
+            buildings(game, 0, 0);
+            buildings(game, 0, 0);
         }
 
         for (int y = 0; y < viewport::height; y++)
@@ -929,7 +929,7 @@ void drawBacking(Game * game)
                         session->view.colour.view().subspan(static_cast<size_t>(y) * canvas::width).data());
         }
 
-        structures(game, session->left, session->top);
+        buildings(game, session->left, session->top);
 
         if (battle != nullptr)
         {

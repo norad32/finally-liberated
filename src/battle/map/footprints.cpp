@@ -9,7 +9,7 @@
 #include "fl/io/save/battle_file.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/text.hpp"
-#include "io/structures.hpp"
+#include "io/buildings.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -33,10 +33,10 @@ constexpr unsigned crossingMask = 0xfffU;
 constexpr int craterStage = 6;
 
 /* BDG v3. The part array precedes the staggered footprint. */
-bool footprint(Structure * structure, File archive)
+bool footprint(Building * building, File archive)
 {
     std::array<char, keyBytes> key{};
-    text::write(key, "%.8s.bdg", structure->name.data());
+    text::write(key, "%.8s.bdg", building->name.data());
     Reader reader = archiveMember(archive, key.data());
     const uint8_t * tag = take(&reader, tagBytes);
 
@@ -45,22 +45,22 @@ bool footprint(Structure * structure, File archive)
         return false;
     }
 
-    structure->width = word(&reader);
-    structure->height = word(&reader);
+    building->width = word(&reader);
+    building->height = word(&reader);
     const int parts = word(&reader);
     constexpr size_t partBytes = 12;
     const uint8_t * data = take(&reader, partBytes * parts);
-    structure->parts = Reader{.p = data, .left = partBytes * parts, .failed = false};
+    building->parts = Reader{.p = data, .left = partBytes * parts, .failed = false};
     const int count = word(&reader);
-    structure->originX = static_cast<int16_t>(word(&reader));
-    structure->originY = static_cast<int16_t>(word(&reader));
+    building->originX = static_cast<int16_t>(word(&reader));
+    building->originY = static_cast<int16_t>(word(&reader));
 
     if (reader.failed || (reader.left != 2 * sizeof(uint32_t) * count))
     {
         return false;
     }
 
-    structure->footprint = reader;
+    building->footprint = reader;
     return true;
 }
 
@@ -73,18 +73,18 @@ enum class FootprintMode : int8_t
     Install = 1,
 };
 
-void apply(Map & map, Structure * structure, FootprintMode mode)
+void apply(Map & map, Building * building, FootprintMode mode)
 {
-    Reader reader = structure->footprint;
+    Reader reader = building->footprint;
 
     if (mode == FootprintMode::Mark)
     {
-        structure->flags &= ~crossing;
+        building->flags &= ~crossing;
     }
 
     while (reader.left != 0U)
     {
-        const auto [x, y, height, crossings] = nextFootprintTile(*structure, reader);
+        const auto [x, y, height, crossings] = nextFootprintTile(*building, reader);
 
         if ((mode == FootprintMode::Mark) && (height / 2 == 0))
         {
@@ -111,7 +111,7 @@ void apply(Map & map, Structure * structure, FootprintMode mode)
                 continue;
             }
 
-            structure->flags = crossing;
+            building->flags = crossing;
             break;
         }
 
@@ -122,13 +122,13 @@ void apply(Map & map, Structure * structure, FootprintMode mode)
             const unsigned bits = static_cast<unsigned>(height * std::to_underlying(mode));
             tile->feature = (bits & featureMask) << 4U;
             tile->highFlags |= bits >> 4U;
-            tile->road = binary::masked(structure->flags, 4U) != 0;
+            tile->road = binary::masked(building->flags, 4U) != 0;
         }
 
         constexpr unsigned crossingFlag = 0x8000U;
         tile->crossings = static_cast<uint16_t>(static_cast<unsigned>(crossings) | crossingFlag);
         tile->terrain = (tile->terrain & ~board::terrainMask) |
-                        ((binary::masked(crossings, crossingMask) != 0) ? structure->cost : board::blockedTerrain);
+                        ((binary::masked(crossings, crossingMask) != 0) ? building->cost : board::blockedTerrain);
     }
 }
 
@@ -136,7 +136,7 @@ void apply(Map & map, Structure * structure, FootprintMode mode)
 
 void markObjects(Map & map)
 {
-    for (int i = 0; i < map.structures; i++)
+    for (int i = 0; i < map.buildings; i++)
     {
         apply(map, &map.objects.at(i), FootprintMode::Mark);
     }
@@ -145,26 +145,26 @@ void markObjects(Map & map)
 namespace
 {
 
-Structure * structureAt(Map & map, int x, int y, bool damageable)
+Building * buildingAt(Map & map, int x, int y, bool damageable)
 {
-    for (int i = map.structures - 1; i >= 0; i--)
+    for (int i = map.buildings - 1; i >= 0; i--)
     {
-        Structure * structure = &map.objects.at(i);
+        Building * building = &map.objects.at(i);
 
-        if (damageable && (structure->damage == 0U))
+        if (damageable && (building->damage == 0U))
         {
             continue;
         }
 
-        Reader tiles = structure->footprint;
+        Reader tiles = building->footprint;
 
         while (tiles.left != 0U)
         {
-            const FootprintTile tilePosition = nextFootprintTile(*structure, tiles);
+            const FootprintTile tilePosition = nextFootprintTile(*building, tiles);
 
             if ((tilePosition.x == x) && (tilePosition.y == y))
             {
-                return structure;
+                return building;
             }
         }
     }
@@ -174,24 +174,24 @@ Structure * structureAt(Map & map, int x, int y, bool damageable)
 
 } // namespace
 
-bool isCrater(const Structure & structure)
+bool isCrater(const Building & building)
 {
-    return std::string_view{structure.name.data(), structure.name.size()}.substr(1).starts_with("_HOLE");
+    return std::string_view{building.name.data(), building.name.size()}.substr(1).starts_with("_HOLE");
 }
 
-Structure * findStructure(Map & map, int x, int y)
+Building * findBuilding(Map & map, int x, int y)
 {
-    return structureAt(map, x, y, false);
+    return buildingAt(map, x, y, false);
 }
 
-Structure * findDamageable(Map & map, int x, int y)
+Building * findDamageable(Map & map, int x, int y)
 {
-    return structureAt(map, x, y, true);
+    return buildingAt(map, x, y, true);
 }
 
-bool damageObject(Map & map, Structure * structure)
+bool damageObject(Map & map, Building * building)
 {
-    Structure ruin = *structure;
+    Building ruin = *building;
     const size_t n = strlen(ruin.name.data());
 
     if ((n == 0U) || (ruin.name.at(n - 1) != '0'))
@@ -200,21 +200,21 @@ bool damageObject(Map & map, Structure * structure)
     }
 
     ruin.name.at(n - 1) = '1';
-    ruin.cost = structure->ruinCost;
+    ruin.cost = building->ruinCost;
     ruin.damage = 0;
 
-    if (!footprint(&ruin, map.buildings.asFile()))
+    if (!footprint(&ruin, map.buildingArchive.asFile()))
     {
         return false;
     }
 
-    apply(map, structure, FootprintMode::Remove);
+    apply(map, building, FootprintMode::Remove);
     /* The ruin can be smaller. Reprice every original tile first. */
-    Reader reader = structure->footprint;
+    Reader reader = building->footprint;
 
     while (reader.left != 0U)
     {
-        const FootprintTile tilePosition = nextFootprintTile(*structure, reader);
+        const FootprintTile tilePosition = nextFootprintTile(*building, reader);
         Tile * tile = mapTile(map, tilePosition.x, tilePosition.y);
 
         if (tile != nullptr)
@@ -223,23 +223,23 @@ bool damageObject(Map & map, Structure * structure)
         }
     }
 
-    *structure = ruin;
-    apply(map, structure, FootprintMode::Install);
+    *building = ruin;
+    apply(map, building, FootprintMode::Install);
     return true;
 }
 
 /* A fresh hole is scenery only. The cost and crossing mask change when the second blast
    exhausts its initial resistance. */
-bool updateCrater(Map & map, int x, int y, Structure * structure, char theme)
+bool updateCrater(Map & map, int x, int y, Building * building, char theme)
 {
-    if (structure == nullptr)
+    if (building == nullptr)
     {
-        if ((map.structures >= UINT16_MAX) || (mapTile(map, x, y) == nullptr))
+        if ((map.buildings >= UINT16_MAX) || (mapTile(map, x, y) == nullptr))
         {
             return false;
         }
 
-        Structure newHole = {
+        Building newHole = {
             .name = {"A_HOLE1"},
             .x = static_cast<int16_t>(x),
             .y = static_cast<int16_t>(y),
@@ -250,54 +250,54 @@ bool updateCrater(Map & map, int x, int y, Structure * structure, char theme)
         };
         newHole.name.front() = theme;
 
-        if (!footprint(&newHole, map.buildings.asFile()))
+        if (!footprint(&newHole, map.buildingArchive.asFile()))
         {
             return false;
         }
 
-        storage::Buffer<Structure> list{static_cast<size_t>(map.structures) + 1};
+        storage::Buffer<Building> list{static_cast<size_t>(map.buildings) + 1};
 
         if (!list)
         {
             return false;
         }
 
-        std::copy_n(map.objects.data(), map.structures, list.data());
-        list.at(map.structures++) = newHole;
+        std::copy_n(map.objects.data(), map.buildings, list.data());
+        list.at(map.buildings++) = newHole;
         map.objects = std::move(list);
         return true;
     }
 
-    if (!isCrater(*structure))
+    if (!isCrater(*building))
     {
         return false;
     }
 
-    if (structure->resistance > 1)
+    if (building->resistance > 1)
     {
-        structure->resistance--;
+        building->resistance--;
         return false;
     }
 
-    structure->resistance = 4;
+    building->resistance = 4;
 
-    if ((structure->name.at(craterStage) < '1') || (structure->name.at(craterStage) >= '3'))
+    if ((building->name.at(craterStage) < '1') || (building->name.at(craterStage) >= '3'))
     {
         return false;
     }
 
-    Structure next = *structure;
+    Building next = *building;
     next.name.at(craterStage)++;
-    next.cost = structure->ruinCost;
+    next.cost = building->ruinCost;
 
-    if (!footprint(&next, map.buildings.asFile()))
+    if (!footprint(&next, map.buildingArchive.asFile()))
     {
         return false;
     }
 
-    apply(map, structure, FootprintMode::Remove);
-    *structure = next;
-    apply(map, structure, FootprintMode::Install);
+    apply(map, building, FootprintMode::Remove);
+    *building = next;
+    apply(map, building, FootprintMode::Install);
     return true;
 }
 
@@ -329,37 +329,37 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
                      });
 }
 
-bool restoreStructures(Reader * reader, Map & map)
+bool restoreBuildings(Reader * reader, Map & map)
 {
-    std::vector<save_io::battle_file::StructureRecord> records;
+    std::vector<save_io::battle_file::BuildingRecord> records;
     save_io::RecordReader{*reader}.counted<uint16_t>(records);
-    return !reader->failed && restoreStructures(records, map);
+    return !reader->failed && restoreBuildings(records, map);
 }
 
-bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map)
+bool restoreBuildings(std::span<const save_io::battle_file::BuildingRecord> records, Map & map)
 {
-    for (int i = map.structures - 1; i >= 0; i--)
+    for (int i = map.buildings - 1; i >= 0; i--)
     {
         apply(map, &map.objects.at(i), FootprintMode::Remove);
     }
 
     map.objects = {};
 
-    if (!structure_io::restore(records, map))
+    if (!building_io::restore(records, map))
     {
         return false;
     }
 
-    for (int i = 0; i < map.structures; i++)
+    for (int i = 0; i < map.buildings; i++)
     {
-        Structure * structure = &map.objects.at(i);
+        Building * building = &map.objects.at(i);
 
-        if ((mapTile(map, structure->x, structure->y) == nullptr) || !footprint(structure, map.buildings.asFile()))
+        if ((mapTile(map, building->x, building->y) == nullptr) || !footprint(building, map.buildingArchive.asFile()))
         {
             return false;
         }
 
-        apply(map, structure, FootprintMode::Install);
+        apply(map, building, FootprintMode::Install);
     }
 
     return true;
@@ -367,21 +367,21 @@ bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> re
 
 bool readBuildings(const char * root, Map & map)
 {
-    if (map.structures == 0)
+    if (map.buildings == 0)
     {
         return true;
     }
 
-    if (!readAsset(root, "bdg.muk", &map.buildings))
+    if (!readAsset(root, "bdg.muk", &map.buildingArchive))
     {
         return false;
     }
 
     bool ok = true;
 
-    for (int i = 0; ok && (i < map.structures); i++)
+    for (int i = 0; ok && (i < map.buildings); i++)
     {
-        ok = footprint(&map.objects.at(i), map.buildings.asFile());
+        ok = footprint(&map.objects.at(i), map.buildingArchive.asFile());
 
         if (ok)
         {
@@ -392,13 +392,13 @@ bool readBuildings(const char * root, Map & map)
     return ok;
 }
 
-FootprintTile nextFootprintTile(const Structure & structure, Reader & reader)
+FootprintTile nextFootprintTile(const Building & building, Reader & reader)
 {
     const int dx = static_cast<int16_t>(word(&reader));
     const int dy = static_cast<int16_t>(word(&reader));
     const int height = static_cast<int16_t>(word(&reader));
     const int crossings = word(&reader);
     // Offsets are stored for an odd column. From an even one, odd columns lie one row lower.
-    const int shift = static_cast<int>((binary::parity(structure.x) == 0) && (binary::parity(dx) != 0));
-    return {.x = structure.x + dx, .y = structure.y + dy + shift, .height = height, .crossings = crossings};
+    const int shift = static_cast<int>((binary::parity(building.x) == 0) && (binary::parity(dx) != 0));
+    return {.x = building.x + dx, .y = building.y + dy + shift, .height = height, .crossings = crossings};
 }

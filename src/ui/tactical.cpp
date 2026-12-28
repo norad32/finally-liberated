@@ -158,7 +158,7 @@ constexpr int panel = 3110;
 constexpr int finish = 3120;
 constexpr int codexButton = 3130;
 constexpr int optionsButton = 3180;
-constexpr int structures = 3190;
+constexpr int buildings = 3190;
 constexpr int airStrike = 3200;
 constexpr int speedButton = airStrike;
 constexpr int rangeButton = 3210;
@@ -559,7 +559,7 @@ int panelRow(Game & game, int x, int y, bool click)
     return panelWeaponRow(game, y, click);
 }
 
-/* A damageable structure is an implicit ground target. Shift requests the same order on
+/* A damageable building is an implicit ground target. Shift requests the same order on
    empty terrain. Range uses the first weapon slot. */
 bool tileHint(Game * game, int x, int y, Reader text)
 {
@@ -586,9 +586,9 @@ bool tileHint(Game * game, int x, int y, Reader text)
         return false;
     }
 
-    const bool structure = findDamageable(session->map, x, y) != nullptr;
+    const bool building = findDamageable(session->map, x, y) != nullptr;
 
-    if (!structure && !session->battleView->shifted)
+    if (!building && !session->battleView->shifted)
     {
         return false;
     }
@@ -607,7 +607,7 @@ bool tileHint(Game * game, int x, int y, Reader text)
     {
         session->pointer = tactical_layout::firePointer;
 
-        if (structure)
+        if (building)
         {
             message(text, tactical_layout::fireHint, game->notice.data(), sizeof game->notice);
         }
@@ -1089,7 +1089,7 @@ void enterBattle(Game * game)
         clearLinesOfSight(*session, binary::bit(session->armyCount) - 1);
     }
 
-    session->battleView->terrain_dirty |= checkStructures(*session);
+    session->battleView->terrain_dirty |= checkBuildings(*session);
 
     // Win32 skips passengers and spent launchers in the sprite scan. Both
     // carry the embarked bit and keep their saved sightings on reload.
@@ -2102,10 +2102,10 @@ bool changeFieldView(Session & session, int id)
         view.terrain_dirty = true;
         view.picked = false;
     }
-    else if (id == tactical_id::structures)
+    else if (id == tactical_id::buildings)
     {
-        session.map.markAllStructures = !session.map.markAllStructures;
-        view.terrain_dirty |= checkStructures(session);
+        session.map.markAllBuildings = !session.map.markAllBuildings;
+        view.terrain_dirty |= checkBuildings(session);
     }
     else
     {
@@ -2593,7 +2593,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
             break;
 
         case 'p':
-            command(game, tactical_id::structures);
+            command(game, tactical_id::buildings);
             break;
 
         case 'o':

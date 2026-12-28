@@ -1,6 +1,6 @@
 target_sources(fl_battle PRIVATE
     occupancy.cpp
     rotation.cpp
-    structures.cpp
+    buildings.cpp
     travel_cost.cpp
 )

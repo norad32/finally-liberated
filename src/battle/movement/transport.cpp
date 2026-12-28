@@ -4,6 +4,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/buildings.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -11,7 +12,6 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
@@ -274,7 +274,7 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
 
     unit.movementPoints--;
     transfer(battlefield, unit, transport, tileDirection(position.x, position.y, c.x, c.y, 0));
-    refreshStructures(battlefield, c, c);
+    refreshBuildings(battlefield, c, c);
     return {};
 }
 
@@ -315,7 +315,7 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     }
 
     updateLinesOfSight(battlefield, *unit);
-    refreshStructures(battlefield, unit->position, unit->position);
+    refreshBuildings(battlefield, unit->position, unit->position);
     transfer(battlefield, *unit, transport, rear);
     const int percent =
         (unit->transportMovementBudget != 0) ? percentScale * transport.movementPoints / unit->transportMovementBudget : 0;

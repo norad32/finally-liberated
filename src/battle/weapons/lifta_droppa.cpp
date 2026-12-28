@@ -227,9 +227,9 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
         const Pixel point = combat::tilePoint(battlefield.map, unit.position);
         const TilePosition mistaken{.column = point.x, .row = point.y};
 
-        if (Structure * structure = findDamageable(battlefield.map, mistaken.column, mistaken.row); structure != nullptr)
+        if (Building * building = findDamageable(battlefield.map, mistaken.column, mistaken.row); building != nullptr)
         {
-            combat::collapse(game, structure);
+            combat::collapse(game, building);
         }
 
         combat::thinSquad(game, unit);

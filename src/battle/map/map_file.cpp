@@ -7,7 +7,7 @@
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/text.hpp"
-#include "io/structures.hpp"
+#include "io/buildings.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -184,14 +184,14 @@ bool readMapGrid(Reader & reader, Map & map, const char * root)
 
     for (int i = 0; i < map_limits::mapSlots; i++)
     {
-        const auto field = reader.read(map_limits::structureNameBytes);
+        const auto field = reader.read(map_limits::buildingNameBytes);
 
         if (!field || (memchr(field->data(), 0, field->size()) == nullptr))
         {
             return false;
         }
 
-        const auto label = text::field<map_limits::structureNameBytes>(*field);
+        const auto label = text::field<map_limits::buildingNameBytes>(*field);
         const char * name = label.data();
 
         if (i == 0)
@@ -252,7 +252,7 @@ bool readMapGrid(Reader & reader, Map & map, const char * root)
         }
     }
 
-    if (reader.failed || !structure_io::read(reader, map) || !readBuildings(root, map) || !readAreas(&reader, map))
+    if (reader.failed || !building_io::read(reader, map) || !readBuildings(root, map) || !readAreas(&reader, map))
     {
         return false;
     }

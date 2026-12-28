@@ -8,11 +8,11 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/buildings.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
@@ -41,7 +41,7 @@ void kickBack(Battlefield & battlefield, Unit & gun, int facing)
 
     if ((mapTile(battlefield.map, dest.x, dest.y) != nullptr) && canLand(battlefield, gun, dest.x, dest.y, back))
     {
-        refreshStructures(battlefield, gun.position, dest);
+        refreshBuildings(battlefield, gun.position, dest);
         gun.position = gun.route.goal = dest;
         gun.reserved = gun.stripped = false;
     }

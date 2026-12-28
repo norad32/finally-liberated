@@ -10,7 +10,7 @@ namespace
 using test_support::BattleSave;
 using std::literals::string_view_literals::operator""sv;
 
-// Version 1090, one empty Quick Battle roster and no structures.
+// Version 1090, one empty Quick Battle roster and no buildings.
 constexpr size_t objectiveOffset = 6523;
 
 } // namespace

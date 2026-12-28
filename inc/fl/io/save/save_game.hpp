@@ -170,7 +170,7 @@ struct SavedMovingBarrage
 struct SavedBattle
 {
     battle_file::BattleRecord battle;
-    std::vector<battle_file::StructureRecord> structures;
+    std::vector<battle_file::BuildingRecord> buildings;
     std::vector<battle_file::ObjectiveRecord> objectives;
     std::vector<SavedPlayer> players;
     battle_file::SelectionRecord selection;
@@ -180,7 +180,7 @@ struct SavedBattle
     static void fields(auto & file, auto & saved)
     {
         file(saved.battle);
-        file.template counted<uint16_t>(saved.structures);
+        file.template counted<uint16_t>(saved.buildings);
         file.template counted<uint32_t>(saved.objectives);
         file.template counted<uint32_t>(saved.players);
         file(saved.selection);

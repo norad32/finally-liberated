@@ -15,7 +15,7 @@
 namespace save_io::battle_file
 {
 
-struct StructureRecord;
+struct BuildingRecord;
 
 } // namespace save_io::battle_file
 
@@ -44,9 +44,9 @@ struct Tile
     uint16_t retainedTags; /* bits 20..31 left by a displaced footprint */
 };
 
-struct Structure
+struct Building
 {
-    std::array<char, map_limits::structureNameBytes> name;
+    std::array<char, map_limits::buildingNameBytes> name;
     int originX;
     int originY;
     int width;
@@ -90,17 +90,17 @@ struct Map
     std::array<Tile, map_limits::maxColumns + 2> edge{};
     bool city{};
     bool stale{};
-    bool markAllStructures{};
-    int structures{};
+    bool markAllBuildings{};
+    int buildings{};
     int areas{};
-    storage::Buffer<Structure> objects;
+    storage::Buffer<Building> objects;
     storage::Buffer<Area> decorations;
-    Asset buildings;
+    Asset buildingArchive;
 };
 bool loadMap(const char * root, const char * name, Map & map);
-bool restoreStructures(Reader * reader, Map & map);
-bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map);
-Structure * findDamageable(Map & map, int x, int y);
+bool restoreBuildings(Reader * reader, Map & map);
+bool restoreBuildings(std::span<const save_io::battle_file::BuildingRecord> records, Map & map);
+Building * findDamageable(Map & map, int x, int y);
 void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
 bool canEntrench(const Map & map, int x, int y);
 void freeMap(Map & map);

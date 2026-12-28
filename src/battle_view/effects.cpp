@@ -39,15 +39,15 @@ struct Column
     int high{1};
 };
 
-Column measureColumn(const Structure & structure, int x, int mapHeight)
+Column measureColumn(const Building & building, int x, int mapHeight)
 {
     Column column{.top = mapHeight};
-    Reader tiles = structure.footprint;
+    Reader tiles = building.footprint;
 
     while (tiles.left != 0U)
     {
-        const int col = structure.x + static_cast<int16_t>(word(&tiles));
-        const int y = structure.y + static_cast<int16_t>(word(&tiles));
+        const int col = building.x + static_cast<int16_t>(word(&tiles));
+        const int y = building.y + static_cast<int16_t>(word(&tiles));
         const int height = static_cast<int16_t>(word(&tiles)) / 2;
         word(&tiles);
 
@@ -64,16 +64,16 @@ Column measureColumn(const Structure & structure, int x, int mapHeight)
 
 /* Project one cloud at each roof tile, then fill the front of the column down to ground
    level. Even a gap gets a base cloud. */
-void raiseDust(const Session & session, const Structure & structure)
+void raiseDust(const Session & session, const Building & building)
 {
     std::vector<Cloud> & dust = session.battleView->effects.dust;
     int left = session.map.width;
     int right = -1;
-    Reader tiles = structure.footprint;
+    Reader tiles = building.footprint;
 
     while (tiles.left != 0U)
     {
-        const int x = structure.x + static_cast<int16_t>(word(&tiles));
+        const int x = building.x + static_cast<int16_t>(word(&tiles));
         take(&tiles, footprintBytes);
         left = std::min(x, left);
         right = std::max(x, right);
@@ -84,8 +84,8 @@ void raiseDust(const Session & session, const Structure & structure)
 
     for (int x = left; x <= right; x++)
     {
-        const auto [top, bottom, high] = measureColumn(structure, x, session.map.height);
-        const int shift = static_cast<int>((binary::parity(structure.x) == 0) && (binary::parity(x) != 0));
+        const auto [top, bottom, high] = measureColumn(building, x, session.map.height);
+        const int shift = static_cast<int>((binary::parity(building.x) == 0) && (binary::parity(x) != 0));
         const int roof = bottom >= top ? bottom - top + 1 : 0;
 
         for (int i = 0; i < roof + high; i++)
@@ -108,7 +108,7 @@ void raiseDust(const Session & session, const Structure & structure)
                 .x = point.x,
                 .y = point.y - rise,
                 .height = rise,
-                .action = static_cast<int>(structure.collapseAction),
+                .action = static_cast<int>(building.collapseAction),
             });
         }
     }
@@ -191,13 +191,13 @@ void show(Game & game, const battle_event::VehicleSwallowed & event)
     });
 }
 
-void show(const Game & game, const battle_event::StructureCollapsed & event)
+void show(const Game & game, const battle_event::BuildingCollapsed & event)
 {
     constexpr int collapsePage = 999;
 
-    if ((event.structure->collapseSet == collapsePage) && (event.structure->collapseAction < game_limits::collapseStages))
+    if ((event.building->collapseSet == collapsePage) && (event.building->collapseAction < game_limits::collapseStages))
     {
-        raiseDust(game.session, *event.structure);
+        raiseDust(game.session, *event.building);
     }
 }
 

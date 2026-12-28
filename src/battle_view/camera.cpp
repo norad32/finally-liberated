@@ -33,7 +33,7 @@ void watch(Game & game, const battle_event::ImpactAwaited & event)
 
 void watch(Game & game, const battle_event::CraterChanged & event)
 {
-    paintCrater(&game, event.structureIndex);
+    paintCrater(&game, event.buildingIndex);
 }
 
 void watch(const Game & game, const battle_event::TerrainChanged & /*event*/)

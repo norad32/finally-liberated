@@ -44,9 +44,9 @@ struct BattleRecord
     }
 };
 
-struct StructureRecord
+struct BuildingRecord
 {
-    std::array<char, map_limits::structureNameBytes - 1> name{};
+    std::array<char, map_limits::buildingNameBytes - 1> name{};
     int16_t x{};
     int16_t y{};
     uint32_t cost{};
@@ -57,18 +57,18 @@ struct StructureRecord
     uint32_t collapseAction{};
     uint8_t resistance{};
 
-    static void fields(auto & file, auto & structure)
+    static void fields(auto & file, auto & building)
     {
-        file(structure.name,
-             structure.x,
-             structure.y,
-             structure.cost,
-             structure.ruinCost,
-             structure.damage,
-             structure.flags,
-             structure.collapseSet,
-             structure.collapseAction,
-             structure.resistance);
+        file(building.name,
+             building.x,
+             building.y,
+             building.cost,
+             building.ruinCost,
+             building.damage,
+             building.flags,
+             building.collapseSet,
+             building.collapseAction,
+             building.resistance);
     }
 };
 

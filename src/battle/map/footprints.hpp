@@ -2,7 +2,7 @@
 
 struct Map;
 struct Reader;
-struct Structure;
+struct Building;
 
 struct FootprintTile
 {
@@ -12,12 +12,12 @@ struct FootprintTile
     int crossings;
 };
 
-[[nodiscard]] FootprintTile nextFootprintTile(const Structure & structure, Reader & reader);
+[[nodiscard]] FootprintTile nextFootprintTile(const Building & building, Reader & reader);
 
-[[nodiscard]] bool isCrater(const Structure & structure);
-Structure * findStructure(Map & map, int x, int y);
-bool damageObject(Map & map, Structure * structure);
-bool updateCrater(Map & map, int x, int y, Structure * structure, char theme);
+[[nodiscard]] bool isCrater(const Building & building);
+Building * findBuilding(Map & map, int x, int y);
+bool damageObject(Map & map, Building * building);
+bool updateCrater(Map & map, int x, int y, Building * building, char theme);
 void markObjects(Map & map);
 
 bool readBuildings(const char * root, Map & map);

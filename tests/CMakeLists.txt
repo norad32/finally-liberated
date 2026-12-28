@@ -100,7 +100,7 @@ if(FL_BUILD_GAME)
         io/save/squad_pose_test.cpp
         io/save/staging_test.cpp
         io/save/unit_header_test.cpp
-        io/structures_test.cpp
+        io/buildings_test.cpp
         ui/announcement_test.cpp
         ui/battle_view_test.cpp
         ui/campaign_view_test.cpp

@@ -106,9 +106,9 @@ void addMap(Hash & hash, const Map & map)
         hash.add(tile.terrain, tile.feature & ~rangeMarks, tile.crossings, tile.objective, tile.reserved, tile.sealed);
     }
 
-    for (const Structure & structure : map.objects.view().first(static_cast<size_t>(map.structures)))
+    for (const Building & building : map.objects.view().first(static_cast<size_t>(map.buildings)))
     {
-        hash.add(structure.x, structure.y, structure.cost, structure.damage, structure.resistance);
+        hash.add(building.x, building.y, building.cost, building.damage, building.resistance);
     }
 }
 

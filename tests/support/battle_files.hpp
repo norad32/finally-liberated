@@ -33,7 +33,7 @@ struct BattleFiles : PrivateDirectory
 private:
     void writeMap() const
     {
-        // One flat tile, no structures or decorations. The map includes four
+        // One flat tile, no buildings or decorations. The map includes four
         // padding rows at either end of its 70 playable rows.
         write("til/plain.til", "Tileset (C) 1996 HDI Ver 3.00\x1a" + littleDword(1) + littleDword(0) + std::string(2051, 0));
         std::string map = "Copyright H.D.I., Version ";

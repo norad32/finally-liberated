@@ -28,21 +28,21 @@ constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int areaScale = 10;
 
-void crushOccupants(BattleGame & game, const Structure * structure)
+void crushOccupants(BattleGame & game, const Building * building)
 {
-    game.events(battle_event::StructureCollapsed{.structure = structure});
+    game.events(battle_event::BuildingCollapsed{.building = building});
 
-    if ((structure->cost != board::blockedTerrain) && (structure->cost != board::buildingTerrain))
+    if ((building->cost != board::blockedTerrain) && (building->cost != board::buildingTerrain))
     {
         return;
     }
 
     Battlefield & battlefield = game.battlefield;
-    Reader tiles = structure->footprint;
+    Reader tiles = building->footprint;
 
     while (tiles.left != 0U)
     {
-        const FootprintTile tile = nextFootprintTile(*structure, tiles);
+        const FootprintTile tile = nextFootprintTile(*building, tiles);
 
         for (int i = 0; i < battlefield.count; i++)
         {
@@ -67,11 +67,11 @@ void crushOccupants(BattleGame & game, const Structure * structure)
 
 } // namespace
 
-void combat::collapse(BattleGame & game, Structure * structure)
+void combat::collapse(BattleGame & game, Building * building)
 {
-    crushOccupants(game, structure);
+    crushOccupants(game, building);
 
-    if (damageObject(game.battlefield.map, structure))
+    if (damageObject(game.battlefield.map, building))
     {
         game.events(battle_event::TerrainChanged{});
     }
@@ -80,7 +80,7 @@ void combat::collapse(BattleGame & game, Structure * structure)
 namespace
 {
 
-/* The centre can create or deepen a crater. Neighbouring structures still take half power,
+/* The centre can create or deepen a crater. Neighbouring buildings still take half power,
    in compass order. */
 void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 {
@@ -93,44 +93,44 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
         return;
     }
 
-    Structure * structure = findStructure(map, x, y);
+    Building * building = findBuilding(map, x, y);
 
-    if ((structure == nullptr) || isCrater(*structure))
+    if ((building == nullptr) || isCrater(*building))
     {
-        if (centre && ((structure != nullptr) ||
+        if (centre && ((building != nullptr) ||
                        ((board::terrainKind(tile->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
-            const int index = (structure != nullptr) ? static_cast<int>(structure - map.objects.data()) : map.structures;
+            const int index = (building != nullptr) ? static_cast<int>(building - map.objects.data()) : map.buildings;
 
-            if (updateCrater(map, x, y, structure, map.city ? 'B' : 'A'))
+            if (updateCrater(map, x, y, building, map.city ? 'B' : 'A'))
             {
-                game.events(battle_event::CraterChanged{.structureIndex = index});
+                game.events(battle_event::CraterChanged{.buildingIndex = index});
             }
         }
 
         return;
     }
 
-    if (structure->damage == 0U)
+    if (building->damage == 0U)
     {
-        structure = findDamageable(map, x, y);
+        building = findDamageable(map, x, y);
     }
 
-    if (structure == nullptr)
+    if (building == nullptr)
     {
         return;
     }
 
     int score = Dice{game.rng}.roll("damage_ring:1") % board::dieSides;
-    score += (Dice{game.rng}.roll("damage_ring:2") % board::dieSides) + structure->resistance - (power / powerScale);
+    score += (Dice{game.rng}.roll("damage_ring:2") % board::dieSides) + building->resistance - (power / powerScale);
 
     if (score < 2)
     {
-        combat::collapse(game, structure);
+        combat::collapse(game, building);
     }
-    else if ((score < damageThreshold) && (structure->resistance != 0U))
+    else if ((score < damageThreshold) && (building->resistance != 0U))
     {
-        structure->resistance--;
+        building->resistance--;
     }
 }
 

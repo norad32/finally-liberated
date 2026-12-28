@@ -1,4 +1,4 @@
-#include "fl/battle/structures.hpp"
+#include "fl/battle/buildings.hpp"
 #include "battle/board/occupancy.hpp"
 #include "battle/map/footprints.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -34,16 +34,16 @@ bool obstructed(const Map & map, Position position)
     return false;
 }
 
-bool markStructure(Battlefield & battlefield, Structure * structure, int fromX, int toX, bool all)
+bool markBuilding(Battlefield & battlefield, Building * building, int fromX, int toX, bool all)
 {
     const Map & map = battlefield.map;
-    Reader reader = structure->footprint;
+    Reader reader = building->footprint;
     bool relevant = all;
-    bool occupied = map.markAllStructures;
+    bool occupied = map.markAllBuildings;
 
     while (reader.left != 0U)
     {
-        const FootprintTile tile = nextFootprintTile(*structure, reader);
+        const FootprintTile tile = nextFootprintTile(*building, reader);
         const int x = tile.x;
         int y = tile.y;
         int rows = tile.height / 2;
@@ -78,21 +78,21 @@ bool markStructure(Battlefield & battlefield, Structure * structure, int fromX, 
         return false;
     }
 
-    const bool changed = (binary::masked(structure->flags, occupiedFlag) != 0) != occupied;
-    structure->flags = occupied ? occupiedBit : structure->flags & ~occupiedFlag;
+    const bool changed = (binary::masked(building->flags, occupiedFlag) != 0) != occupied;
+    building->flags = occupied ? occupiedBit : building->flags & ~occupiedFlag;
     return changed;
 }
 
 /* On entry, scan every building. During a move, scan only the endpoint columns but still
    check each building's whole footprint. */
-bool markStructures(Battlefield & battlefield, int fromX, int toX, bool all)
+bool markBuildings(Battlefield & battlefield, int fromX, int toX, bool all)
 {
     Map & map = battlefield.map;
     bool changed = false;
 
-    for (int i = 0; i < map.structures; i++)
+    for (int i = 0; i < map.buildings; i++)
     {
-        changed |= markStructure(battlefield, &map.objects.at(i), fromX, toX, all);
+        changed |= markBuilding(battlefield, &map.objects.at(i), fromX, toX, all);
     }
 
     return changed;
@@ -100,15 +100,15 @@ bool markStructures(Battlefield & battlefield, int fromX, int toX, bool all)
 
 } // namespace
 
-bool checkStructures(Battlefield & battlefield)
+bool checkBuildings(Battlefield & battlefield)
 {
-    return markStructures(battlefield, 0, 0, true);
+    return markBuildings(battlefield, 0, 0, true);
 }
 
-void refreshStructures(Battlefield & battlefield, Position from, Position position)
+void refreshBuildings(Battlefield & battlefield, Position from, Position position)
 {
     if ((obstructed(battlefield.map, from) || obstructed(battlefield.map, position)) &&
-        markStructures(battlefield, from.x, position.x, false))
+        markBuildings(battlefield, from.x, position.x, false))
     {
         battlefield.map.stale = true;
     }

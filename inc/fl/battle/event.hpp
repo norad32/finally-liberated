@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-struct Structure;
+struct Building;
 struct Weapon;
 
 namespace battle_event
@@ -130,10 +130,10 @@ struct VehicleSwallowed
     bool operator==(const VehicleSwallowed &) const = default;
 };
 
-struct StructureCollapsed
+struct BuildingCollapsed
 {
-    const Structure * structure{};
-    bool operator==(const StructureCollapsed &) const = default;
+    const Building * building{};
+    bool operator==(const BuildingCollapsed &) const = default;
 };
 
 struct OccupantsCrushed
@@ -177,7 +177,7 @@ struct LocationActed
 
 struct CraterChanged
 {
-    int structureIndex{};
+    int buildingIndex{};
     bool operator==(const CraterChanged &) const = default;
 };
 
@@ -496,7 +496,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::VehicleWrecked,
                            battle_event::WreckIgnited,
                            battle_event::VehicleSwallowed,
-                           battle_event::StructureCollapsed,
+                           battle_event::BuildingCollapsed,
                            battle_event::OccupantsCrushed,
                            battle_event::SmokeTrailed,
                            battle_event::BlastSpread,

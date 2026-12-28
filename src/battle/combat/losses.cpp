@@ -4,6 +4,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/buildings.hpp"
 #include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
@@ -14,7 +15,6 @@
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
@@ -91,7 +91,7 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
         markWreck(battlefield.map, *target.unitType, target.position, unitFrame(target));
     }
 
-    refreshStructures(battlefield, target.position, target.position);
+    refreshBuildings(battlefield, target.position, target.position);
 }
 
 int loseSquadMember(BattleGame & game, Unit & target, bool armed)

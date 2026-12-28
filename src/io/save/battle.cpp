@@ -15,6 +15,7 @@
 #include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
+#include "io/buildings.hpp"
 #include "io/save/battle_header.hpp"
 #include "io/save/battle_player.hpp"
 #include "io/save/battle_unit.hpp"
@@ -22,7 +23,6 @@
 #include "io/save/losses.hpp"
 #include "io/save/objectives.hpp"
 #include "io/save/selection.hpp"
-#include "io/structures.hpp"
 #include <expected>
 #include <optional>
 #include <span>
@@ -86,7 +86,7 @@ bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, cons
         return log.reject(LoadFailure::ContentMissing, "cannot load the map {}", map);
     }
 
-    if (!restoreStructures(saved.structures, session.map))
+    if (!restoreBuildings(saved.buildings, session.map))
     {
         return log.reject(LoadFailure::Damaged, "the buildings don't fit the map");
     }
@@ -165,7 +165,7 @@ std::optional<SavedBattle> captureBattle(const Session & session)
 
     return SavedBattle{
         .battle = captureBattleHeader(session),
-        .structures = structure_io::capture(session.map),
+        .buildings = building_io::capture(session.map),
         .objectives = captureObjectives(session, *battleRegion(session)),
         .players = std::move(*players),
         .selection = captureSelection(session),

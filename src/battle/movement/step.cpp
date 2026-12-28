@@ -11,6 +11,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/buildings.hpp"
 #include "fl/battle/contact.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
@@ -19,7 +20,6 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
@@ -720,7 +720,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
     }
 
     updateLinesOfSight(battlefield, unit);
-    refreshStructures(battlefield, from, unit.position);
+    refreshBuildings(battlefield, from, unit.position);
 }
 
 namespace

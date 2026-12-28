@@ -2,7 +2,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "io/structures.hpp"
+#include "io/buildings.hpp"
 
 bool canEntrench(const Map & map, int x, int y)
 {

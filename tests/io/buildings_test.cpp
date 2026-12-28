@@ -19,49 +19,49 @@ using std::literals::string_view_literals::operator""sv;
 
 // A synthetic MUK directory with one 60-byte BDG member at offset 77.
 // Its footprint covers just the anchor tile and allows a crossing.
-constexpr auto buildings = "MUK file (C) Holistic Design 1997\x1a\0\0\0\0\0\0"
-                           "\x01\0\x64\0\0\0\0\0\0\0\0\0\0\0\0\0"
-                           "WATCHTWR.bdg\0\x4d\0\0\0\x3c\0\0\0"
-                           "(C) 1996 H.D.I. Version 3.00 Structures\x1a"
-                           "\x01\0\x01\0\0\0\x01\0\0\0\0\0"
-                           "\0\0\0\0\x02\0\x01\0"sv;
+constexpr auto buildingArchive = "MUK file (C) Holistic Design 1997\x1a\0\0\0\0\0\0"
+                                 "\x01\0\x64\0\0\0\0\0\0\0\0\0\0\0\0\0"
+                                 "WATCHTWR.bdg\0\x4d\0\0\0\x3c\0\0\0"
+                                 "(C) 1996 H.D.I. Version 3.00 Structures\x1a"
+                                 "\x01\0\x01\0\0\0\x01\0\0\0\0\0"
+                                 "\0\0\0\0\x02\0\x01\0"sv;
 
-// Both structures occupy (2, -1), but have different costs and damage.
+// Both buildings occupy (2, -1), but have different costs and damage.
 constexpr auto first = "WATCHTWR\x02\0\xff\xff"
                        "\x03\0\0\0\x05\0\0\0\x09\0\0\0\x04"
                        "\x34\x12\0\0\x12\0\0\0\x07"sv;
 constexpr auto second = "WATCHTWR\x02\0\xff\xff"
                         "\x06\0\0\0\x01\0\0\0\0\0\0\0\0"
                         "\x01\0\0\0\x03\0\0\0\x08"sv;
-static_assert(buildings.size() == 137 && first.size() == 34 && second.size() == 34);
+static_assert(buildingArchive.size() == 137 && first.size() == 34 && second.size() == 34);
 
-struct StructureSave : test_support::BattleSave
+struct BuildingSave : test_support::BattleSave
 {
     Map & map = game->session.map;
     std::string records = std::string{"\x02\0", 2}.append(first).append(second);
 
-    StructureSave()
+    BuildingSave()
     {
         map.width = 8;
         map.height = 8;
         map.tiles.allocate(64);
         REQUIRE(map.tiles);
-        map.buildings = Asset{buildings.size()};
-        REQUIRE(map.buildings.bytes != nullptr);
-        std::ranges::copy(buildings, std::span{map.buildings.bytes, map.buildings.size}.begin());
+        map.buildingArchive = Asset{buildingArchive.size()};
+        REQUIRE(map.buildingArchive.bytes != nullptr);
+        std::ranges::copy(buildingArchive, std::span{map.buildingArchive.bytes, map.buildingArchive.size}.begin());
     }
 
     [[nodiscard]] bool restore() const
     {
         const std::vector<uint8_t> bytes(records.begin(), records.end());
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return restoreStructures(&reader, map);
+        return restoreBuildings(&reader, map);
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_ApplyLastCost_If_FootprintsOverlap", "[io][structures]")
+TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_ApplyLastCost_If_FootprintsOverlap", "[io][buildings]")
 {
     REQUIRE(restore());
     const Tile * tile = mapTile(map, 2, -1);
@@ -69,27 +69,27 @@ TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_ApplyLastCost_If_Footp
     CHECK(board::terrainKind(tile->terrain) == 6);
 }
 
-TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_FindDamageableBuildingUnderRuin", "[io][structures]")
+TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_FindDamageableBuildingUnderRuin", "[io][buildings]")
 {
     REQUIRE(restore());
-    const Structure * building = findDamageable(map, 2, -1);
+    const Building * building = findDamageable(map, 2, -1);
     REQUIRE(building != nullptr);
     CHECK(building->damage == 9);
 }
 
-TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_RejectTruncatedLastRecord", "[io][structures]")
+TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_RejectTruncatedLastRecord", "[io][buildings]")
 {
     records.pop_back();
     CHECK_FALSE(restore());
 }
 
-TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_RejectUnknownBuilding", "[io][structures]")
+TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_RejectUnknownBuilding", "[io][buildings]")
 {
     records.at(2) = 'X';
     CHECK_FALSE(restore());
 }
 
-TEST_CASE_METHOD(StructureSave, "SaveSlot_Should_ReverseRestoredStructureRecords", "[io][save][structures]")
+TEST_CASE_METHOD(BuildingSave, "SaveSlot_Should_ReverseRestoredBuildingRecords", "[io][save][buildings]")
 {
     REQUIRE(restore());
     REQUIRE(store());

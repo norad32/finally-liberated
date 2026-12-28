@@ -3,6 +3,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp" // IWYU pragma: export
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/buildings.hpp"        // IWYU pragma: export
 #include "fl/battle/deflector_shield.hpp" // IWYU pragma: export
 #include "fl/battle/effects.hpp"          // IWYU pragma: export
 #include "fl/battle/event.hpp"            // IWYU pragma: export
@@ -11,10 +12,9 @@
 #include "fl/battle/playback.hpp"        // IWYU pragma: export
 #include "fl/battle/projectiles.hpp"     // IWYU pragma: export
 #include "fl/battle/region.hpp"
-#include "fl/battle/state.hpp"      // IWYU pragma: export
-#include "fl/battle/structures.hpp" // IWYU pragma: export
-#include "fl/battle/transport.hpp"  // IWYU pragma: export
-#include "fl/battle/unit.hpp"       // IWYU pragma: export
+#include "fl/battle/state.hpp"     // IWYU pragma: export
+#include "fl/battle/transport.hpp" // IWYU pragma: export
+#include "fl/battle/unit.hpp"      // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
