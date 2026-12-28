@@ -50,6 +50,8 @@ struct Route
 struct Undo
 {
     Position position;
+    int altitude;
+    int flightFloor;
     int movement;
     int uses;
     uint32_t flags;
@@ -205,7 +207,16 @@ struct Unit
     // The state to which Undo returns if the unit moves on from here.
     [[nodiscard]] Undo undoPoint() const
     {
-        return {.position = position, .movement = movement, .uses = uses, .flags = flags, .dugIn = dugIn, .valid = true};
+        return {
+            .position = position,
+            .altitude = altitude,
+            .flightFloor = flightFloor,
+            .movement = movement,
+            .uses = uses,
+            .flags = flags,
+            .dugIn = dugIn,
+            .valid = true,
+        };
     }
 
     // A model that dies on the move keeps its walking mark.

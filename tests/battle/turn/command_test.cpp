@@ -186,6 +186,14 @@ TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitWasSelected", "[b
     CHECK(shooter->position.y == 10);
 }
 
+TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitGotAnOrder", "[battle][command]")
+{
+    add(type, 0, {.x = 14, .y = 10});
+    shooter->undo = {.position = {.x = 10, .y = 12}, .movement = 8, .valid = true};
+    CHECK(order(Face{.unitIndex = 2, .heading = 1}));
+    CHECK(order(battle_command::Undo{}) == rejected(Rejection::NothingToUndo));
+}
+
 TEST_CASE_METHOD(Orders, "Disembark_Should_BeRejected_If_TransportIsEmpty", "[battle][command]")
 {
     CHECK(order(Disembark{}) == rejected(Rejection::NoPassengers));

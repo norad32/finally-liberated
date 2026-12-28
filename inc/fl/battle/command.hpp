@@ -78,10 +78,10 @@ struct Disembark
     int unitIndex{}; // The transport.
 };
 
+// Takes back every move since the unit was selected, also those of units that moved in formation with it.
 struct Undo
 {
     int unitIndex{};
-    bool inFormation{};
 };
 
 struct Select

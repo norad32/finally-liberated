@@ -46,6 +46,11 @@ bool canOrder(const Battlefield & battlefield, int unitIndex)
 
 Unit & select(Battlefield & battlefield, int unitIndex)
 {
+    if (unitIndex != battlefield.selected)
+    {
+        cancelUndo(battlefield);
+    }
+
     battlefield.selected = unitIndex;
     return battlefield.units.at(unitIndex);
 }
@@ -198,7 +203,6 @@ Result carryOut(BattleGame & game, const battle_command::Undo & undo)
         return std::unexpected{Rejection::NothingToUndo};
     }
 
-    game.battlefield.moveInFormation = undo.inFormation;
     undoOrder(game);
     return {};
 }

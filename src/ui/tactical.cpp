@@ -2186,7 +2186,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     }
     else if (id == tactical_id::undo)
     {
-        orderOrExplain(game, battle_command::Undo{.unitIndex = session->selected, .inFormation = session->moveInFormation});
+        orderOrExplain(game, battle_command::Undo{.unitIndex = session->selected});
     }
     else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
     {
