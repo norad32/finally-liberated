@@ -48,7 +48,7 @@ struct MatchView
     storage::Buffer<uint8_t> depth;
     std::list<DeploymentArt> sheets;
     std::array<char, game_limits::messageBytes> leave{};
-    std::array<char, game_limits::warningBytes> zone_warning{};
+    std::array<char, game_limits::warningBytes> deploymentAreaWarning{};
     struct
     {
         Button done;

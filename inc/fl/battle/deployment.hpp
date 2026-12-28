@@ -17,4 +17,4 @@ void addDetachment(BattleGame & game,
 bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng = nullptr, bool playMode = false);
 bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
 bool canPlace(const Battlefield & battlefield, int x, int y);
-[[nodiscard]] bool withinZoneLimits(const Battlefield & battlefield, int armyIndex);
+[[nodiscard]] bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex);

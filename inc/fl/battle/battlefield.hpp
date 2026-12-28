@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/battle/army.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
@@ -52,7 +52,7 @@ struct BattleState
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;
     Map map;
-    DeploymentZones zones{};
+    DeploymentAreas deploymentAreas{};
     int selected{};
     int lineFormation{};
     bool moveInFormation{};

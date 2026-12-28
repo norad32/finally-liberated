@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Quick Battle: Flank Attack and Relief, with their extra deployment zones and points limits. ([#89](https://github.com/norad32/finally-liberated/issues/89))
+- Quick Battle: Flank Attack and Relief, with their extra deployment areas and points limits. ([#89](https://github.com/norad32/finally-liberated/issues/89))
 - Quick Battle: the computer can play in either slot, so it can also attack and move first. ([#90](https://github.com/norad32/finally-liberated/issues/90))
 - Quick Battle: the computer can play with armies of more than 3,000 points. ([#91](https://github.com/norad32/finally-liberated/issues/91))
 - Quick Battle: up to four armies on two sides, each played by a human or the computer. Original saves of these battles load too. ([#93](https://github.com/norad32/finally-liberated/issues/93))
@@ -23,12 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Battle setup says when a human player is missing. ([#92](https://github.com/norad32/finally-liberated/issues/92))
 - Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
 - The game says why a save can't be loaded or written, and tells you once if the autosave fails. The terminal shows the details. ([#153](https://github.com/norad32/finally-liberated/issues/153))
-- Units in the central Relief zone face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
+- Units in the central Relief area face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
 - The computer goes on with its other units if one of them finds no target. In the original, it can end its whole phase. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
 - The minimap shows an enemy flyer as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
 - Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
-- The warning about too many points in a zone disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
-- Automatic deployment never places units outside their zones, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
+- The warning about too many points in a deployment area disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
+- Automatic deployment never places units outside their deployment areas, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
 
 ### Fixed
 

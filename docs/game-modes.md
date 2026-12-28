@@ -74,7 +74,7 @@ If no units are in range, the last owner keeps control.
 | --- | --- |
 | Meeting Engagement | Both armies deploy within 15 tiles of opposite map edges. |
 | Assault | The attacker deploys within 15 tiles of one edge. The defender has 45 tiles on the opposite side. |
-| Flank Attack | The attacker also gets two flank zones beside the defender. Each can hold up to 25% of the army's points. |
+| Flank Attack | The attacker also gets two flank areas beside the defender. Each can hold up to 25% of the army's points. |
 | Relief | The defender places 15–25% of the army's points in the centre of the map and the rest on the edge. |
 
 Play against the computer or take turns on one computer in hotseat mode.
@@ -88,7 +88,7 @@ Players one and two always oppose each other. Open slot three or four to add
 an Imperial or Ork army. It joins the side that already has its army type, so you can
 play two against two or one against three.
 
-- Players buy and deploy their armies in order. Allies share the same deployment zones.
+- Players buy and deploy their armies in order. Allies share the same deployment areas.
 - Every army takes its own phase, in order. A destroyed army is skipped.
 - Each army sees only what its own units see. Allies don't share spotted enemies,
   and their units disappear when none of yours can see them.

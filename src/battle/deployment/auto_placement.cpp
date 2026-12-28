@@ -7,7 +7,7 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
@@ -40,22 +40,22 @@ constexpr int occupancyPenalty = 30;
 constexpr int halfMarker = 1000;
 constexpr int pointsPerMarker = 2000;
 
-class ZoneBudget
+class DeploymentAreaLimit
 {
 public:
-    ZoneBudget(const DeploymentZones & zones, int armyPoints) : zones_{zones}
+    DeploymentAreaLimit(const DeploymentAreas & deploymentAreas, int armyPoints) : deploymentAreas_{deploymentAreas}
     {
-        for (size_t i = 0; i < zones_.count; i++)
+        for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
-            remaining_.at(i) = zones_.entries.at(i).percentLimit * armyPoints / board::percent;
+            remaining_.at(i) = deploymentAreas_.entries.at(i).percentLimit * armyPoints / board::percent;
         }
     }
 
     [[nodiscard]] bool affords(int x, int y, int price) const
     {
-        for (size_t i = 0; i < zones_.count; i++)
+        for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
-            if (zones_.entries.at(i).contains(x, y) && affords(i, price))
+            if (deploymentAreas_.entries.at(i).contains(x, y) && affords(i, price))
             {
                 return true;
             }
@@ -66,9 +66,9 @@ public:
 
     [[nodiscard]] bool spend(int x, int y, int price)
     {
-        for (size_t i = 0; i < zones_.count; i++)
+        for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
-            if (zones_.entries.at(i).contains(x, y))
+            if (deploymentAreas_.entries.at(i).contains(x, y))
             {
                 remaining_.at(i) -= price;
                 return !affords(i, price);
@@ -79,19 +79,20 @@ public:
     }
 
 private:
-    [[nodiscard]] bool affords(size_t zone, int price) const
+    [[nodiscard]] bool affords(size_t areaIndex, int price) const
     {
-        return (zones_.entries.at(zone).percentLimit == DeploymentZone::unlimited) || (price <= remaining_.at(zone));
+        return (deploymentAreas_.entries.at(areaIndex).percentLimit == DeploymentArea::unlimited) ||
+               (price <= remaining_.at(areaIndex));
     }
 
-    DeploymentZones zones_;
-    std::array<int, DeploymentZones::capacity> remaining_{};
+    DeploymentAreas deploymentAreas_;
+    std::array<int, DeploymentAreas::capacity> remaining_{};
 };
 
 struct Placement
 {
     std::span<uint8_t> scores;
-    ZoneBudget budget;
+    DeploymentAreaLimit budget;
     Rect strip;
     Random * rng;
     bool ready;
@@ -114,8 +115,8 @@ int score(const Battlefield & battlefield,
           std::span<uint8_t> linesOfSight)
 {
     const int armyIndex = sample.armyIndex;
-    int value =
-        centreWeight - abs(((binary::masked(battlefield.zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
+    int value = centreWeight -
+                abs(((binary::masked(battlefield.deploymentAreas.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
     const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
     value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapCell(battlefield.map, x, y)) +
@@ -146,7 +147,7 @@ int score(const Battlefield & battlefield,
     return std::clamp(value / 2, 0, UINT8_MAX);
 }
 
-void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
+void clearDeploymentArea(const Map & map, std::span<uint8_t> scores, const Rect & area)
 {
     for (int x = area.x; x < area.x + area.w; x++)
     {
@@ -157,8 +158,8 @@ void clearZone(const Map & map, std::span<uint8_t> scores, const Rect & area)
     }
 }
 
-/* A tile scores zero if it is poor or its zone is full. The original then took the first free
-   tile on the map, even outside the zones. Fall back to the army's own edge first. */
+/* A tile scores zero if it is poor or its deployment area is full. The original then took the first free
+   tile on the map, even outside the deployment areas. Fall back to the army's own edge first. */
 int placementRank(const Battlefield & battlefield, int points, int x, int y)
 {
     if (points > 0)
@@ -166,7 +167,7 @@ int placementRank(const Battlefield & battlefield, int points, int x, int y)
         return points + 1;
     }
 
-    return static_cast<int>(battlefield.zones.entries.front().contains(x, y));
+    return static_cast<int>(battlefield.deploymentAreas.entries.front().contains(x, y));
 }
 
 bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
@@ -184,7 +185,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
             if ((rank > best) && canDeployAt(battlefield, unit, x, y))
             {
                 best = rank;
-                chosen = Position{.x = x, .y = y, .facing = board::standing(battlefield.zones.find(x, y)->facing)};
+                chosen = Position{.x = x, .y = y, .facing = board::standing(battlefield.deploymentAreas.find(x, y)->facing)};
             }
         }
     }
@@ -199,7 +200,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
 
     if (placement.budget.spend(chosen.x, chosen.y, unit.unitType->price))
     {
-        clearZone(battlefield.map, scores, battlefield.zones.find(chosen.x, chosen.y)->area);
+        clearDeploymentArea(battlefield.map, scores, battlefield.deploymentAreas.find(chosen.x, chosen.y)->area);
     }
 
     if (unit.isFlyer())
@@ -355,7 +356,7 @@ void releaseTiles(Battlefield & battlefield, int armyIndex)
 
 bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool playMode)
 {
-    battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
+    battlefield.deploymentAreas = deploymentAreas(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;
     battlefield.lineFormation = 2;
     Map & map = battlefield.map;
@@ -370,13 +371,14 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool pl
     const auto scores = buffer.view().first(size);
     const auto linesOfSight = buffer.view().last(size);
 
-    /* Only manual deployment paints the zones. Painting it during automatic placement would
+    /* Only manual deployment paints the deployment areas. Painting them during automatic placement would
        replace saved building flags on the opposing edge. */
     if (isHuman(battlefield, armyIndex))
     {
         for (int i = 0; i < size; i++)
         {
-            map.cells.at(i).outside = !battlefield.zones.contains(i / map.height, (i % map.height) - map_limits::rowBias);
+            map.cells.at(i).outside =
+                !battlefield.deploymentAreas.contains(i / map.height, (i % map.height) - map_limits::rowBias);
         }
 
         markObjects(map);
@@ -406,10 +408,10 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool pl
     releaseTiles(battlefield, armyIndex);
     const unsigned side = sideMask(battlefield, armyIndex);
     const int position = std::popcount(side & (binary::bit(armyIndex) - 1U));
-    const Rect strip = deploymentStrip(battlefield.zones.entries.front().facing, position, std::popcount(side));
+    const Rect strip = deploymentStrip(battlefield.deploymentAreas.entries.front().facing, position, std::popcount(side));
     Placement placement{
         .scores = scores,
-        .budget = {battlefield.zones, armyPoints},
+        .budget = {battlefield.deploymentAreas, armyPoints},
         .strip = strip,
         .rng = rng,
         .ready = playMode || (armyIndex == 0),

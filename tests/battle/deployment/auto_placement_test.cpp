@@ -10,7 +10,7 @@
 using test_support::Deployment;
 using test_support::Muster;
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsZone_If_HomeEdgeIsBlocked", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsDeploymentArea_If_HomeEdgeIsBlocked", "[battle][deployment]")
 {
     session->scenario = flankAttack;
     blockHomeEdge();
@@ -27,7 +27,7 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_LeaveFlankUnshaded_If_PlayerLea
     CHECK_FALSE(cell(60, 5).outside);
 }
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenZones", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenDeploymentAreas", "[battle][deployment]")
 {
     session->scenario = flankAttack;
     REQUIRE(deployForce(*session, 0));
@@ -58,7 +58,7 @@ TEST_CASE_METHOD(Muster, "DeployForce_Should_RespectFlankLimits", "[battle][depl
     session->scenario = flankAttack;
     enlist(8, 10);
     REQUIRE(deployForce(*session, 0));
-    CHECK(withinZoneLimits(*session, 0));
+    CHECK(withinDeploymentAreaLimits(*session, 0));
 }
 
 TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimit", "[battle][deployment]")

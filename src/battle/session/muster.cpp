@@ -3,7 +3,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
@@ -210,14 +210,14 @@ bool deployArmies(Game * game, const Regiment * enemy)
        grid. */
     if (binary::masked(battleRegion(*session)->mobileKind, regiment_record::mobile) != 0)
     {
-        const DeploymentZones zones = session->zones;
+        const DeploymentAreas savedDeploymentAreas = session->deploymentAreas;
 
         if (!deployForce(*session, 1))
         {
             return false;
         }
 
-        session->zones = zones;
+        session->deploymentAreas = savedDeploymentAreas;
     }
 
     return true;

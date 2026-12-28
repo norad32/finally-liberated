@@ -1,5 +1,5 @@
 target_sources(fl_battle PRIVATE
-    deployment_zones.cpp
+    deployment_areas.cpp
     footprints.cpp
     geometry.cpp
     grid.cpp

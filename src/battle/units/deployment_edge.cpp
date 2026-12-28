@@ -2,7 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include <algorithm>

@@ -440,8 +440,8 @@ void drawDeployment(Game * game)
     drawSprites(game);
     drawList(game);
     const int active = deployment_id::north + board::heading(session->units.at(session->selected).position.facing);
-    // Controls lose their highlight behind the zone warning.
-    const int hover = game->screen == Screen::ZoneLimit ? 0 : session->view.deploymentFocus;
+    // Controls lose their highlight behind the deployment area warning.
+    const int hover = game->screen == Screen::DeploymentAreaLimit ? 0 : session->view.deploymentFocus;
     const Button * front = nullptr;
 
     for (int i = 0; i < deployment_layout::controlCount; i++)
@@ -694,10 +694,10 @@ void toggleTransport(Session & session, const Unit & selected)
     }
 }
 
-bool warnZoneLimit(Game & game)
+bool warnDeploymentAreaLimit(Game & game)
 {
     constexpr int limitMessage = 5002;
-    auto & warning = game.session.view.zone_warning;
+    auto & warning = game.session.view.deploymentAreaWarning;
     Asset strings;
 
     if (!readAsset(game.root, "globstr.res", &strings) ||
@@ -710,7 +710,7 @@ bool warnZoneLimit(Game & game)
     auto & answer = game.answers.front().rect;
     answer.x = (canvas::width - answer.w) / 2;
     game.focus = game.pressed = 0;
-    game.screen = Screen::ZoneLimit;
+    game.screen = Screen::DeploymentAreaLimit;
     return true;
 }
 
@@ -719,11 +719,11 @@ void finishDeployment(Game * game)
     auto & session = game->session;
     session.view.loadingTransport = session.view.placingObjective = false;
 
-    if (!withinZoneLimits(session, session.viewer))
+    if (!withinDeploymentAreaLimits(session, session.viewer))
     {
-        if (!warnZoneLimit(*game))
+        if (!warnDeploymentAreaLimit(*game))
         {
-            strcpy(game->notice.data(), "Too many points in one deployment zone.");
+            strcpy(game->notice.data(), "Too many points in one deployment area.");
         }
 
         return;

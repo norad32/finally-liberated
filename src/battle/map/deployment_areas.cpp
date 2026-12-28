@@ -1,4 +1,4 @@
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/surface.hpp"
@@ -63,8 +63,8 @@ constexpr EdgeAreas flankDefence = {
     },
 };
 
-// Zones on the left and right map edges face away from the battle, as in the original.
-constexpr std::array<std::array<DeploymentZone, 2>, 4> flanks = {
+// Deployment areas on the left and right map edges face away from the battle, as in the original.
+constexpr std::array<std::array<DeploymentArea, 2>, 4> flanks = {
     {
         {
             {
@@ -97,11 +97,11 @@ constexpr Rect reliefCentre = {.x = 25, .y = 25, .w = 20, .h = 20};
 
 } // namespace
 
-const DeploymentZone * DeploymentZones::find(int x, int y) const noexcept
+const DeploymentArea * DeploymentAreas::find(int x, int y) const noexcept
 {
-    const auto zones = active();
-    const auto match = std::ranges::find_if(zones, [x, y](const DeploymentZone & zone) { return zone.contains(x, y); });
-    return match != zones.end() ? &*match : nullptr;
+    const auto areas = active();
+    const auto match = std::ranges::find_if(areas, [x, y](const DeploymentArea & area) { return area.contains(x, y); });
+    return match != areas.end() ? &*match : nullptr;
 }
 
 /* Campaign IDs select the same opposing edges as the edge digit in Quick Battle,
@@ -150,18 +150,18 @@ Rect deploymentStrip(int facing, int position, int allies)
                 : Rect{.x = pitch * position, .y = 0, .w = pitch - 1, .h = tiles};
 }
 
-DeploymentZones deploymentZones(int scenario, int armyIndex)
+DeploymentAreas deploymentAreas(int scenario, int armyIndex)
 {
     const int facing = deploymentFacing(scenario, armyIndex);
     const auto edge = static_cast<size_t>(facing) / 2;
     const int type = scenario < firstQuickCode ? 0 : binary::masked(scenario, scenarioTypeMask);
     const bool defender = armyIndex != 0;
 
-    DeploymentZones zones{
-        .entries = {{{.area = edgeAreas.at(edge), .facing = facing, .percentLimit = DeploymentZone::unlimited}}},
+    DeploymentAreas areas{
+        .entries = {{{.area = edgeAreas.at(edge), .facing = facing, .percentLimit = DeploymentArea::unlimited}}},
         .count = 1,
     };
-    DeploymentZone & home = zones.entries.front();
+    DeploymentArea & home = areas.entries.front();
 
     if ((type == assault) && defender)
     {
@@ -173,17 +173,17 @@ DeploymentZones deploymentZones(int scenario, int armyIndex)
     }
     else if (type == flankAttack)
     {
-        std::ranges::copy(flanks.at(edge), std::next(zones.entries.begin()));
-        zones.count += flanks.at(edge).size();
+        std::ranges::copy(flanks.at(edge), std::next(areas.entries.begin()));
+        areas.count += flanks.at(edge).size();
     }
     else if ((type == relief) && defender)
     {
         /* The original forgets the centre's facing when the attacker starts on the right
            and reuses the previous battle's. Treat all four edges alike. */
         home.percentLimit = reliefEdgeLimit;
-        zones.entries.at(1) = {.area = reliefCentre, .facing = facing, .percentLimit = reliefCentreLimit};
-        zones.count = 2;
+        areas.entries.at(1) = {.area = reliefCentre, .facing = facing, .percentLimit = reliefCentreLimit};
+        areas.count = 2;
     }
 
-    return zones;
+    return areas;
 }

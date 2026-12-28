@@ -3,7 +3,7 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/unit.hpp"
@@ -17,9 +17,9 @@
 #include <cstring>
 #include <span>
 
-bool withinZoneLimits(const Battlefield & battlefield, int armyIndex)
+bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
 {
-    std::array<int, DeploymentZones::capacity> points{};
+    std::array<int, DeploymentAreas::capacity> points{};
     int total = 0;
 
     for (const Unit & unit : battlefield.allUnits())
@@ -36,19 +36,19 @@ bool withinZoneLimits(const Battlefield & battlefield, int armyIndex)
             continue;
         }
 
-        for (size_t i = 0; i < battlefield.zones.count; i++)
+        for (size_t i = 0; i < battlefield.deploymentAreas.count; i++)
         {
-            if (battlefield.zones.entries.at(i).contains(unit.position.x, unit.position.y))
+            if (battlefield.deploymentAreas.entries.at(i).contains(unit.position.x, unit.position.y))
             {
                 points.at(i) += unit.unitType->price;
             }
         }
     }
 
-    for (size_t i = 0; i < battlefield.zones.count; i++)
+    for (size_t i = 0; i < battlefield.deploymentAreas.count; i++)
     {
         // Shares round down, so 25.9% still meets a limit of 25%.
-        if ((total > 0) && (board::percent * points.at(i) / total > battlefield.zones.entries.at(i).percentLimit))
+        if ((total > 0) && (board::percent * points.at(i) / total > battlefield.deploymentAreas.entries.at(i).percentLimit))
         {
             return false;
         }
@@ -64,7 +64,7 @@ bool canPlace(const Battlefield & battlefield, int x, int y)
 
     if ((other != nullptr) && battlefield.moveInFormation && sameDetachment(*other, unit))
     {
-        return battlefield.zones.contains(x, y);
+        return battlefield.deploymentAreas.contains(x, y);
     }
 
     return canDeployAt(battlefield, unit, x, y);
@@ -205,7 +205,7 @@ bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
 {
     Unit & first = battlefield.units.at(battlefield.selected);
 
-    if (!battlefield.zones.contains(x, y))
+    if (!battlefield.deploymentAreas.contains(x, y))
     {
         return false;
     }

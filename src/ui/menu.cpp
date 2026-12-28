@@ -520,7 +520,7 @@ void drawPrompt(Game * game, const char * text)
                 (game->screen == Screen::Disabled) || (game->screen == Screen::SlotError) ||
                         (game->screen == Screen::SoundError) || (game->screen == Screen::Vanquished) ||
                         (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone) ||
-                        (game->screen == Screen::EmptyArmy) || (game->screen == Screen::ZoneLimit)
+                        (game->screen == Screen::EmptyArmy) || (game->screen == Screen::DeploymentAreaLimit)
                     ? 1
                     : 2,
                 true);
@@ -548,9 +548,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, game->session.view.leave.data());
     }
 
-    if (game->screen == Screen::ZoneLimit)
+    if (game->screen == Screen::DeploymentAreaLimit)
     {
-        drawPrompt(game, game->session.view.zone_warning.data());
+        drawPrompt(game, game->session.view.deploymentAreaWarning.data());
     }
 
     if (game->screen == Screen::EndPhase)
@@ -698,9 +698,9 @@ void drawGame(Game * game)
     }
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
-             (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) || (game->screen == Screen::Settings) ||
-             (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase) ||
-             (game->screen == Screen::Vanquished) || (picker && game->session.battle))
+             (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
+             (game->screen == Screen::Settings) || (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) ||
+             (game->screen == Screen::HumanPhase) || (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawSessionScreen(game, surface, picker);
     }
@@ -828,7 +828,7 @@ void activate(Game * game, int command)
                 sizeof game->notice);
         game->screen = Screen::Battle;
     }
-    else if (game->screen == Screen::ZoneLimit)
+    else if (game->screen == Screen::DeploymentAreaLimit)
     {
         game->screen = Screen::Deploy;
     }
@@ -1305,7 +1305,7 @@ void handleInput(Game * game, Input input)
         buttons = game->session.battleView->arrows;
     }
 
-    const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) ||
+    const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
                                 (game->screen == Screen::Vanquished) || (game->screen == Screen::SoundError)
                             ? 1
                             : 2;
