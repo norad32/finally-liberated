@@ -17,8 +17,8 @@ void landAreaShot(BattleGame & game, const Projectile & shot);
 [[nodiscard]] bool launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot);
 void landPulsaRokkit(BattleGame & game, const Projectile & shot);
 
-[[nodiscard]] bool launchDestroyerRocket(BattleGame & game, const Unit & unit, Projectile & shot);
-void landDestroyerRocket(BattleGame & game, const Projectile & shot);
+[[nodiscard]] bool launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projectile & shot);
+void landDestruktorRokkit(BattleGame & game, const Projectile & shot);
 
 void launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot);
 [[nodiscard]] bool landBarrage(BattleGame & game, Projectile & shot);

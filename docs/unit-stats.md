@@ -122,7 +122,7 @@ three and Warlord four. Weapon choices depend on the mount.
 | Power fist | - | 1 | 120 | - | Reaver, Warlord |
 | Quake cannon | 30 | 1 | 110 | 50% | Reaver, Warlord |
 | Titan warp missile | 120 | 1 | - | 50% | Warlord |
-| Turbo-laser destructor | 28 | 2 | 70 | 50% | Reaver, Warhound, Warlord |
+| Turbo Laser Destructor | 28 | 2 | 70 | 50% | Reaver, Warhound, Warlord |
 | Volcano cannon | 40 | 1 | 80 | 50% | Reaver, Warlord |
 | Vortex missile | 120 | 1 | - | 40% | Deathstrike |
 | Vortex missile | 120 | 1 | - | 50% | Warlord |
@@ -189,11 +189,11 @@ The Dragster has no listed weapon. The Gutbuster can fire ball or explosive roun
 | Bolters | 20 | 4 | 40 | 60% | War Boss ×2 |
 | Bubble Chukka | 20 | 1 | - | 40% | Bubble Chukka |
 | Buzz saw arm | 20 | 1 | 75 | 50% | Mekboy Gargant |
-| DeLuxe Kustom Kannon | 20 | 3 | 70 | 50% | Mekboy Gargant |
-| Dest. Rockets | 28 | 3 | 65 | 40% | Rokkit Speedsta |
+| Deluxe Kustom Kannon | 20 | 3 | 70 | 50% | Mekboy Gargant |
+| Destruktor Rokkits | 28 | 3 | 65 | 40% | Rokkit Speedsta |
 | Gork Head | - | - | - | - | Great Gargant, Slasher Gargant |
-| Gutbuster (ball) | 40 | 1 | 125 | 50% | Great Gargant, Slasher Gargant |
-| Gutbuster (explosive) | 40 | 6 | 40 | 50% | Great Gargant, Slasher Gargant |
+| Gutbuster: Ball | 40 | 1 | 125 | 50% | Great Gargant, Slasher Gargant |
+| Gutbuster: Explosion | 40 | 6 | 40 | 50% | Great Gargant, Slasher Gargant |
 | Heavy bolters | 20 | 2 | 50 | 40% | Bad Moons |
 | Kustom Kannon | 28 | 3 | 65 | 40% | Kannon Speedsta |
 | Lifta Droppa | 22 | 1 | - | 40% | Lifta Droppa |

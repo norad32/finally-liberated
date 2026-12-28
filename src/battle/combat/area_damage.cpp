@@ -188,7 +188,7 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
 {
     Battlefield & battlefield = game.battlefield;
     const Position center = projectile.cell;
-    const bool large = projectile.weapon->key == weapon_key::explosiveGutbuster;
+    const bool large = projectile.weapon->key == weapon_key::gutbusterExplosion;
     const int radius = large ? 2 : 1;
     flash(battlefield, center);
 

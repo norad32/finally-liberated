@@ -2,7 +2,7 @@ target_sources(fl_battle PRIVATE
     area_shot.cpp
     barrage_missile.cpp
     bubble_chukka.cpp
-    destroyer_rockets.cpp
+    destruktor_rokkits.cpp
     field_tiles.cpp
     firing.cpp
     flame.cpp

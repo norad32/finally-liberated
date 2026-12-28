@@ -105,8 +105,8 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
         }
 
-        case WeaponEffect::DestroyerRockets:
-            if (!weapon::launchDestroyerRocket(game, attacker, addShot(battlefield, attacker, target, *weapon, cell)))
+        case WeaponEffect::DestruktorRokkits:
+            if (!weapon::launchDestruktorRokkit(game, attacker, addShot(battlefield, attacker, target, *weapon, cell)))
             {
                 battle.shotCount--;
             }

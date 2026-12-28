@@ -49,7 +49,7 @@ void kickBack(Battlefield & battlefield, Unit & gun, int facing)
 
 } // namespace
 
-/* Kustom guns roll once for the volley. Each round aims at the marker again, but only a
+/* Kustom Kannons roll once for the volley. Each round aims at the marker again, but only a
    successful accuracy roll replaces the previous impact result. Each penetration gets its
    own callback. */
 void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const Weapon & weapon)

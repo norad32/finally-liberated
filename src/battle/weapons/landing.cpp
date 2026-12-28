@@ -30,8 +30,8 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landAreaShot(game, shot);
             break;
 
-        case WeaponEffect::DestroyerRockets:
-            weapon::landDestroyerRocket(game, shot);
+        case WeaponEffect::DestruktorRokkits:
+            weapon::landDestruktorRokkit(game, shot);
             break;
 
         case WeaponEffect::WeirdboyTower:

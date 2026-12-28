@@ -817,6 +817,6 @@ void areaSound(Game * game, const Weapon * weapon)
     }
 
     const int key = selectVariant(
-        CosmeticRandom{game->rng}, "area_hit:1", (weapon->key == weapon_key::explosiveGutbuster) ? fixed : blasts);
+        CosmeticRandom{game->rng}, "area_hit:1", (weapon->key == weapon_key::gutbusterExplosion) ? fixed : blasts);
     requestSample(*game, "area_hit:1", key, game->options.effects);
 }

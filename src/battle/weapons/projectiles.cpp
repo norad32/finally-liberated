@@ -245,7 +245,7 @@ bool hasEffect(const Projectile & shot)
 
         case WeaponEffect::AreaShot:
         case WeaponEffect::BubbleChukka:
-        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::DestruktorRokkits:
         case WeaponEffect::KustomKannon:
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:

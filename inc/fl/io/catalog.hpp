@@ -82,7 +82,7 @@ namespace weapon_key
 {
 
 inline constexpr int bubbleChukka = 1011;
-inline constexpr int explosiveGutbuster = 1028;
+inline constexpr int gutbusterExplosion = 1028;
 
 } // namespace weapon_key
 
@@ -141,7 +141,7 @@ enum class WeaponEffect : uint8_t
     BubbleChukka,
     Flame,
     Snapper,
-    DestroyerRockets,
+    DestruktorRokkits,
 };
 
 struct Weapon
@@ -189,7 +189,7 @@ struct Weapon
                 WeaponEffect::Flame,
                 WeaponEffect::VortexMissile,
                 WeaponEffect::Snapper,
-                WeaponEffect::DestroyerRockets,
+                WeaponEffect::DestruktorRokkits,
             };
             return number < effects.size() ? effects.at(number) : WeaponEffect::Shot;
         }
@@ -199,7 +199,7 @@ struct Weapon
 
     [[nodiscard]] constexpr bool isSpecial() const noexcept { return (flags & weapon_flag::specialClass) != 0U; }
 
-    // Also true for Barrage Missiles and Destroyer Rockets.
+    // Also true for Barrage Missiles and Destruktor Rokkits.
     [[nodiscard]] constexpr bool isIndirect() const noexcept { return (flags & weapon_flag::indirectClass) != 0U; }
 
     [[nodiscard]] constexpr bool isMissile() const noexcept

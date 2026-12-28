@@ -9,9 +9,9 @@
 
 using test_support::Impact;
 
-TEST_CASE_METHOD(Impact, "Launch_Should_GiveRocketsRandomBlast", "[battle][weapons]")
+TEST_CASE_METHOD(Impact, "Launch_Should_GiveDestruktorRokkitsRandomBlast", "[battle][weapons]")
 {
-    gun.flags = rockets;
+    gun.flags = destruktorRokkits;
     std::set<int> blasts;
 
     for (uint32_t i = 0; i < 100; i++)
@@ -25,7 +25,7 @@ TEST_CASE_METHOD(Impact, "Launch_Should_GiveRocketsRandomBlast", "[battle][weapo
     CHECK(blasts == std::set{0, 2, 4, 6, 8});
 }
 
-TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitUnitsNearby_If_RocketLands", "[battle][weapons]")
+TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitUnitsNearby_If_DestruktorRokkitLands", "[battle][weapons]")
 {
     // Neighbours are hit half of the time.
     Unit & neighbour = add(foe, 1, {.x = target->position.x, .y = target->position.y + 1});
@@ -35,7 +35,7 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitUnitsNearby_If_RocketLand
     {
         neighbour.flags &= ~unit_flag::destroyed;
         neighbour.detached = false;
-        land(rockets).area = 10;
+        land(destruktorRokkits).area = 10;
         resolve();
         hits += (neighbour.flags & unit_flag::destroyed) != 0U ? 1 : 0;
     }
@@ -43,9 +43,9 @@ TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitUnitsNearby_If_RocketLand
     CHECK(hits > 0);
 }
 
-TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitWithoutBlast_If_RocketWasDeflected", "[battle][weapons]")
+TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitWithoutBlast_If_DestruktorRokkitWasDeflected", "[battle][weapons]")
 {
-    land(rockets).land(combat::ImpactResult::Penetrated);
+    land(destruktorRokkits).land(combat::ImpactResult::Penetrated);
     resolve();
     CHECK(destroyed());
     CHECK(battle->blastCount == 0);

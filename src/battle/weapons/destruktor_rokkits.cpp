@@ -30,7 +30,7 @@ bool isDeflected(BattleGame & game, const Projectile & shot)
 
 } // namespace
 
-bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Projectile & shot)
+bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -73,7 +73,7 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
     return true;
 }
 
-void weapon::landDestroyerRocket(BattleGame & game, const Projectile & shot)
+void weapon::landDestruktorRokkit(BattleGame & game, const Projectile & shot)
 {
     if (shot.area != 0)
     {

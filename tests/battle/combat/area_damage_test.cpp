@@ -100,7 +100,7 @@ namespace
 struct Gutbuster : AreaDamage
 {
     Weapon shell{
-        .key = weapon_key::explosiveGutbuster,
+        .key = weapon_key::gutbusterExplosion,
         .flags = weapon_flag::indirectClass,
         .range = 20,
         .penetration = 50,

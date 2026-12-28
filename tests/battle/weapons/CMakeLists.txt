@@ -3,7 +3,7 @@ if(FL_BUILD_GAME)
         area_shot_test.cpp
         barrage_missile_test.cpp
         bubble_chukka_test.cpp
-        destroyer_rockets_test.cpp
+        destruktor_rokkits_test.cpp
         firing_test.cpp
         flame_test.cpp
         launch_test.cpp

@@ -76,7 +76,7 @@ TEST_CASE("Weapon_Should_NameItsEffect", "[io][catalog]")
                                  Case{1011, 0x00020000U, WeaponEffect::BubbleChukka},
                                  Case{1031, 0x98140003U, WeaponEffect::Flame},
                                  Case{1063, 0x98100005U, WeaponEffect::Snapper},
-                                 Case{1019, 0xa0010006U, WeaponEffect::DestroyerRockets},
+                                 Case{1019, 0xa0010006U, WeaponEffect::DestruktorRokkits},
                                  Case{1, 0x8000000fU, WeaponEffect::Shot},
                                  Case{1, 0x4000000fU, WeaponEffect::Shot});
     CAPTURE(weapon.key);

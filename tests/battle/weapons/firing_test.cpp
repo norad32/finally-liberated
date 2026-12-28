@@ -283,7 +283,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
     CHECK((shooter->disabledSlots & binary::bit(3)) != 0U);
 }
 
-TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomGunDestroysItself", "[battle][firing]")
+TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomKannonDestroysItself", "[battle][firing]")
 {
     // One volley in ten misfires.
     for (uint32_t i = 0; i < 100; i++)

@@ -28,7 +28,7 @@ struct Impact : Skirmish
     static constexpr uint32_t lifta = weapon_flag::effectClass | weapon_flag::liftaDroppa;
     static constexpr uint32_t barrage = weapon_flag::specialClass | 1U;
     static constexpr uint32_t warp = weapon_flag::specialClass | 2U;
-    static constexpr uint32_t rockets = weapon_flag::specialClass | 6U;
+    static constexpr uint32_t destruktorRokkits = weapon_flag::specialClass | 6U;
 
     Projectile & land(uint32_t weaponFlags = 0U)
     {
