@@ -127,7 +127,13 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
 
     // Win32 saves can contain nonzero bytes after the terminator.
     army.commander = record.commander;
-    army.commander.back() = '\0';
+
+    if (!std::ranges::contains(army.commander, '\0'))
+    {
+        log.repair("the commander's name has no end");
+        army.commander.back() = '\0';
+    }
+
     return PlayerHeader{.companies = record.companies, .points = record.points, .quick = quick, .ai = ai};
 }
 
