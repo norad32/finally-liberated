@@ -504,7 +504,7 @@ bool playCinematic(Game * game, const char * name)
 
     if (!ok)
     {
-        std::println(stderr, "Cannot play movie: {} (frame {})", name, cinematic.number);
+        std::println(stderr, "Cannot play cinematic: {} (frame {})", name, cinematic.number);
     }
 
     return ok;
