@@ -55,7 +55,7 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
 
     if (record.memberOffsetsX != record.duplicateMemberOffsetsX)
     {
-        log.repair("the two copies of the figure positions differ");
+        log.repair("the two copies of the squad member positions differ");
     }
 
     for (size_t i = 0; i < unit.memberOffsets.size(); i++)

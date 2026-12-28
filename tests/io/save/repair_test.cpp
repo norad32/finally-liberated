@@ -206,10 +206,10 @@ TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_UseFirstPositions_If_Copi
     record.memberOffsetsX.front() = 7;
     restoreSquadPose(log, record, unit, infantrySize);
     CHECK(unit.memberOffsets.front().front() == 7);
-    CHECK(log.repairs() == Repairs{"the two copies of the figure positions differ"});
+    CHECK(log.repairs() == Repairs{"the two copies of the squad member positions differ"});
 }
 
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountFigures", "[io][save][repair]")
+TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountSquadMembers", "[io][save][repair]")
 {
     record.squadMembers = 0x0ff0;
     restoreSquadPose(log, record, unit, infantrySize);
