@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
 - Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 - Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
+- Quick Battles can be saved after turn 11. ([#97](https://github.com/norad32/finally-liberated/issues/97))
 
 ## [0.1.0] - 2026-12-25
 

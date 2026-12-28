@@ -44,14 +44,14 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepReducedZoom", "[io][save][batt
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_AcceptLastQuickBattleRound", "[io][save][battle]")
 {
-    game->session.round = 11;
+    game->session.round = 4096;
     CHECK(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveAutosave_If_QuickBattleExceedsRoundLimit", "[io][save][battle]")
 {
     write("0.dat", "previous");
-    game->session.round = 12;
+    game->session.round = 4097;
 
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");

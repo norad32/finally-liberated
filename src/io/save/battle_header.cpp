@@ -40,15 +40,20 @@ void writeBattleHeader(Writer & writer, const Session & session)
 // separately on return to side zero.
 int combatRoundLimit(const Session & session, bool regionalAutosave)
 {
-    constexpr int campaignRounds = 4096;
+    constexpr int longestBattle = 4096;
     constexpr int siegeRounds = 16;
     constexpr int openingRounds = 15;
     constexpr int tutorialRounds = 11;
 
+    if ((session.flags & session_flag::quickBattle) != 0)
+    {
+        return longestBattle;
+    }
+
     if ((session.forceCount != 0) && ((session.flags & ~session_flag::tacticalSave) == 0) && (session.stage >= 1) &&
         (session.stage <= slot_rules::defenseStage))
     {
-        return campaignRounds;
+        return longestBattle;
     }
 
     if (regionalAutosave || ((session.forceCount == 1) && (session.stage == 0U) &&
