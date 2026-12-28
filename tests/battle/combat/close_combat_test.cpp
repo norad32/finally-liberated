@@ -24,7 +24,7 @@ struct CloseCombat : test_support::Skirmish
         shooter->flags |= 1U;
         target->flags |= 1U;
         shooter->target = 1;
-        shooter->movement = 4;
+        shooter->movementPoints = 4;
         battle->noSelection = true;
 
         timing->closeCombat.front().fill({.ms = {10}, .count = 1});
@@ -62,7 +62,7 @@ TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_GiveUp_If_TargetIsGone", 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_SpendMovement", "[battle][close-combat]")
 {
     startCloseCombat(*game, *shooter);
-    CHECK(shooter->movement == 0);
+    CHECK(shooter->movementPoints == 0);
 }
 
 TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_DestroyDefender_If_AttackerIsFarStronger", "[battle][close-combat]")
@@ -90,19 +90,19 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StrikeTwice_If_Animatio
     recordEvents();
     startCloseCombat(*game, *shooter);
     shooter->recoilPending = target->recoilPending = false;
-    const battle_event::CloseCombatStrike strike{.unitIndex = 0, .weapon = &blade};
+    const battle_event::CloseCombatHit hit{.unitIndex = 0, .weapon = &blade};
 
     advanceCloseCombat(*game, 5);
-    CHECK(std::ranges::count(events, Event{strike}) == 0);
+    CHECK(std::ranges::count(events, Event{hit}) == 0);
     advanceCloseCombat(*game, 5);
-    CHECK(std::ranges::count(events, Event{strike}) == 1);
+    CHECK(std::ranges::count(events, Event{hit}) == 1);
 
     for (int step = 0; step < 6; step++)
     {
         advanceCloseCombat(*game, 5);
     }
 
-    CHECK(std::ranges::count(events, Event{strike}) == 2);
+    CHECK(std::ranges::count(events, Event{hit}) == 2);
 }
 
 TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StayQuiet_If_AnimationHasNoMark", "[battle][close-combat]")
@@ -110,7 +110,7 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StayQuiet_If_AnimationH
     recordEvents();
     fight();
     CHECK(std::ranges::none_of(
-        events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatStrike>(event); }));
+        events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatHit>(event); }));
 }
 
 TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_CountEngagements", "[battle][close-combat]")

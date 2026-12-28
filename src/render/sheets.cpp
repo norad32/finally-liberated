@@ -55,12 +55,12 @@ constexpr int fallAction = 0x200;
 constexpr int idleBanks = 9;
 constexpr int idleFrames = 8;
 constexpr int stepCount = 64;
-constexpr int digFrames = 9;
-constexpr int dugInLoss = 0x1400;
+constexpr int entrenchedFrames = 9;
+constexpr int entrenchedLoss = 0x1400;
 constexpr int closeCombatAction = 0x100;
-constexpr int dugInCloseCombat = 0x1100;
-constexpr int dugInPrimaryRecoil = 0x1020;
-constexpr int dugInSecondaryRecoil = 0x1040;
+constexpr int entrenchedCloseCombat = 0x1100;
+constexpr int entrenchedPrimaryRecoil = 0x1020;
+constexpr int entrenchedSecondaryRecoil = 0x1040;
 constexpr int lastFacing = 7;
 constexpr int uphillDrive = 0x2008;
 constexpr int downhillDrive = 0x4008;
@@ -251,9 +251,9 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex,
     }
 
     if ((squadSize(*unitType) == board::squadMembers) &&
-        (!actions(game, set, key, sprite_art::dugInPrimaryRecoil, board::directions, art->dugInRecoil.front()) ||
+        (!actions(game, set, key, sprite_art::entrenchedPrimaryRecoil, board::directions, art->entrenchedRecoil.front()) ||
          ((unitType->split != 0) &&
-          !actions(game, set, key, sprite_art::dugInSecondaryRecoil, board::directions, art->dugInRecoil.at(1)))))
+          !actions(game, set, key, sprite_art::entrenchedSecondaryRecoil, board::directions, art->entrenchedRecoil.at(1)))))
     {
         return false;
     }
@@ -463,46 +463,46 @@ bool positionDriveSteps(UnitArt * art, int bank)
 
 bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
 {
-    if (!actions(game, set, key, board::digPose, 1, art->dig, sprite_art::digFrames))
+    if (!actions(game, set, key, board::entrenchedPose, 1, art->entrenchAnimation, sprite_art::entrenchedFrames))
     {
         return false;
     }
 
-    /* Standard bearers combine repeated digging poses into longer steps. */
-    for (int i = 0; (i < sprite_art::idleBanks) && (art->dig.at(i).count != 0); i++)
+    /* Standard bearers combine repeated entrenching poses into longer steps. */
+    for (int i = 0; (i < sprite_art::idleBanks) && (art->entrenchAnimation.at(i).count != 0); i++)
     {
-        if (art->dig.at(i).duration <= 0)
+        if (art->entrenchAnimation.at(i).duration <= 0)
         {
             return false;
         }
 
-        art->dig_frames++;
+        art->entrenched_frames++;
     }
 
-    if (art->dig_frames == 0)
+    if (art->entrenched_frames == 0)
     {
         return false;
     }
 
-    if (!actions(game, set, key, board::dugIn, board::directions, art->dugIn) ||
-        !actions(game, set, key, sprite_art::dugInLoss, board::directions, art->dugInLoss, 1))
+    if (!actions(game, set, key, board::entrenched, board::directions, art->entrenched) ||
+        !actions(game, set, key, sprite_art::entrenchedLoss, board::directions, art->entrenchedLoss, 1))
     {
         return false;
     }
 
     for (int d = 0; d < board::directions; d++)
     {
-        for (int j = 0; (j < sprite_art::idleFrames) && (art->dugIn.at(d).at(j).count != 0); j++)
+        for (int j = 0; (j < sprite_art::idleFrames) && (art->entrenched.at(d).at(j).count != 0); j++)
         {
-            if (art->dugIn.at(d).at(j).duration <= 0)
+            if (art->entrenched.at(d).at(j).duration <= 0)
             {
                 return false;
             }
 
-            art->dugInFrames.at(d)++;
+            art->entrenchedFrames.at(d)++;
         }
 
-        if (art->dugInFrames.at(d) == 0)
+        if (art->entrenchedFrames.at(d) == 0)
         {
             return false;
         }
@@ -526,7 +526,7 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return false;
     }
 
-    if (infantry && !actions(game, set, key, sprite_art::dugInCloseCombat, board::directions, art->closeCombat.at(1)))
+    if (infantry && !actions(game, set, key, sprite_art::entrenchedCloseCombat, board::directions, art->closeCombat.at(1)))
     {
         return false;
     }
@@ -931,12 +931,12 @@ UnitTiming unitTiming(const UnitArt & art)
         .walk = motionOf(art.walk),
         .idleStart = art.start,
         .idleCount = art.frames,
-        .dugIn = directionTimes(art.dugIn),
-        .dig = frameTimes(art.dig),
+        .entrenched = directionTimes(art.entrenched),
+        .entrenchAnimation = frameTimes(art.entrenchAnimation),
         .channels = art.channels,
     };
     std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
-    std::ranges::transform(art.dugInRecoil, times.dugInRecoil.begin(), directionTimes);
+    std::ranges::transform(art.entrenchedRecoil, times.entrenchedRecoil.begin(), directionTimes);
     times.charge = directionTimes(art.charge);
     std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
     std::ranges::transform(art.drive, times.drive.begin(), motionOf);
@@ -1103,8 +1103,8 @@ bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
         return actions(game, set, key, 0, board::directions, poses.idle) &&
                std::ranges::all_of(poses.idle, validDeploymentSequence) &&
                ((squadMembers != board::squadMembers) ||
-                (actions(game, set, key, board::dugIn, board::directions, poses.dugIn) &&
-                 std::ranges::all_of(poses.dugIn, validDeploymentSequence)));
+                (actions(game, set, key, board::entrenched, board::directions, poses.entrenched) &&
+                 std::ranges::all_of(poses.entrenched, validDeploymentSequence)));
     };
 
     if (!load(type.key % sprite_art::keyModulus, sheet.squadLeader))

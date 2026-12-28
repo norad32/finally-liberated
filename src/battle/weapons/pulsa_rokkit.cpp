@@ -253,7 +253,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
 
     if (range < minimumRange)
     {
-        unit.uses = binary::masked((unit.uses + weapon_bank::cost(2)), weapon_bank::all);
+        unit.shotsRemaining = binary::masked((unit.shotsRemaining + weapon_bank::cost(2)), weapon_bank::all);
         return false;
     }
 

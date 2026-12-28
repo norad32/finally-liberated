@@ -145,7 +145,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
     arrangeFormation(std::span{battlefield.units}.subspan(static_cast<size_t>(battlefield.selected), static_cast<size_t>(n)),
                      dir,
-                     battlefield.formationWidth);
+                     battlefield.lineFormation);
 
     for (int i = 0; i < n; i++)
     {

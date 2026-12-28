@@ -54,7 +54,8 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
         return log.reject(LoadFailure::Damaged, "position {}, {}", position.x, position.y);
     }
 
-    const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
+    const int movementLimit =
+        (type.halfMovementRate * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
 
     for (const Position & place : {position, goal})
     {
@@ -69,8 +70,8 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
         return log.reject(LoadFailure::Damaged, "flags {:#x}", unit.flags);
     }
 
-    return (unit.movement <= movementLimit) ||
-           log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movement, movementLimit);
+    return (unit.movementPoints <= movementLimit) ||
+           log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movementPoints, movementLimit);
 }
 
 bool resumesPhase(const Session & session, const Unit & unit, int frame)
@@ -145,8 +146,8 @@ battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame)
     record.x = static_cast<int16_t>(unit.position.x);
     record.y = static_cast<int16_t>(unit.position.y);
     record.flags = unit.flags;
-    record.movement = unit.movement;
-    record.uses = unit.uses;
+    record.movementPoints = unit.movementPoints;
+    record.shotsRemaining = unit.shotsRemaining;
     record.snapFireShots = unit.snapFireShots;
     record.facing = unit.position.facing;
     record.formationX = unit.formationX;
@@ -177,8 +178,8 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
 {
     unit.position = {.x = record.x, .y = record.y, .facing = record.facing};
     unit.flags = record.flags;
-    unit.movement = record.movement;
-    unit.uses = record.uses;
+    unit.movementPoints = record.movementPoints;
+    unit.shotsRemaining = record.shotsRemaining;
     unit.snapFireShots = record.snapFireShots;
     unit.formationX = record.formationX;
     unit.formationY = record.formationY;

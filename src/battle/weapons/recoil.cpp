@@ -18,7 +18,7 @@
 
 void combat::finishLaunch(Unit & unit)
 {
-    constexpr unsigned spentLauncher = unit_flag::noOrders | unit_flag::embarked;
+    constexpr unsigned spentLauncher = unit_flag::done | unit_flag::embarked;
     constexpr unsigned missileSlot = binary::bit(3);
     constexpr unsigned missileChannel = binary::bit(4);
 
@@ -65,8 +65,9 @@ namespace
 const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
 {
     const UnitTiming & timing = *unit.timing;
-    const bool dugIn = unit.dugIn && (bank < timing.dugInRecoil.size()) && (timing.dugInRecoil.at(bank).front().count != 0);
-    return dugIn ? timing.dugInRecoil.at(bank) : timing.recoil.at(bank);
+    const bool entrenched =
+        unit.entrenched && (bank < timing.entrenchedRecoil.size()) && (timing.entrenchedRecoil.at(bank).front().count != 0);
+    return entrenched ? timing.entrenchedRecoil.at(bank) : timing.recoil.at(bank);
 }
 
 void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Directions & directions, int pose)

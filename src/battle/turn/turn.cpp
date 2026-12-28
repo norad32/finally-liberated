@@ -33,12 +33,12 @@ constexpr unsigned twoFourthShots = 0x2000U;
 constexpr unsigned twoSecondShots = 0x20U;
 constexpr int repairThreshold = 10;
 constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
-constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::noOrders;
+constexpr unsigned retreatOrders = unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::done;
 constexpr int effectOffsetMs = 751;
 
-void finishUses(Unit & unit)
+void setSnapFireShots(Unit & unit)
 {
-    int snapFireShots = binary::masked(unit.uses, snapFireMask);
+    int snapFireShots = binary::masked(unit.shotsRemaining, snapFireMask);
 
     if (binary::masked(snapFireShots, twoFourthShots) != 0)
     {
@@ -67,7 +67,7 @@ bool hasOrders(const Battlefield & battlefield, int armyIndex)
                                [&flags, armyIndex](const Unit & unit)
                                {
                                    return (unit.armyIndex == armyIndex) && !unit.detached && unit.isActive() &&
-                                          ((flags.at(unit.detachment) & detachment_flag::spent) == 0U);
+                                          ((flags.at(unit.detachment) & detachment_flag::done) == 0U);
                                });
 }
 
@@ -78,7 +78,7 @@ void finishOrders(Battlefield & battlefield, int detachment)
         if (((detachment < 0) || (detachment == i)) &&
             (battlefield.armies.at(battlefield.currentPlayer).cards.at(i) != nullptr))
         {
-            battlefield.armies.at(battlefield.currentPlayer).detachmentFlags.at(i) |= detachment_flag::spent;
+            battlefield.armies.at(battlefield.currentPlayer).detachmentFlags.at(i) |= detachment_flag::done;
         }
     }
 
@@ -91,7 +91,7 @@ void finishOrders(Battlefield & battlefield, int detachment)
             continue;
         }
 
-        finishUses(f);
+        setSnapFireShots(f);
     }
 
     battlefield.detachmentActivated = 0;
@@ -162,8 +162,8 @@ void prepareTurn(BattleGame & game)
     if ((battlefield.review != 0) && !battle->noSelection)
     {
         const Unit & selected = battlefield.units.at(battlefield.selected);
-        battle->reviewMovement = selected.movement;
-        battle->reviewUses = selected.uses;
+        battle->reviewMovementPoints = selected.movementPoints;
+        battle->reviewShotsRemaining = selected.shotsRemaining;
         battle->reviewLosses = battlefield.armies.at(selected.armyIndex).losses.at(selected.detachment);
     }
 
@@ -194,7 +194,7 @@ void prepareTurn(BattleGame & game)
 
             /* Finish detachments without an actionable unit before withdrawals grant temporary
                movement. */
-            battlefield.armies.at(armyIndex).detachmentFlags.at(j) |= detachment_flag::spent;
+            battlefield.armies.at(armyIndex).detachmentFlags.at(j) |= detachment_flag::done;
 
             if ((battlefield.armies.at(armyIndex).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
             {
@@ -202,7 +202,7 @@ void prepareTurn(BattleGame & game)
                 continue;
             }
 
-            checkSuppression(battlefield, Dice{game.rng}, armyIndex, j);
+            testMorale(battlefield, Dice{game.rng}, armyIndex, j);
         }
     }
 
@@ -226,18 +226,18 @@ void applyLossPenalty(Battlefield & battlefield, Unit & unit)
     {
         for (const unsigned bit : suppressionBanks)
         {
-            if ((static_cast<unsigned>(unit.uses) & (2 * bit)) != 0U)
+            if ((static_cast<unsigned>(unit.shotsRemaining) & (2 * bit)) != 0U)
             {
-                unit.uses -= static_cast<int>(bit);
+                unit.shotsRemaining -= static_cast<int>(bit);
             }
         }
 
-        unit.movement = (percent - reduction) * unit.movement / percent;
+        unit.movementPoints = (percent - reduction) * unit.movementPoints / percent;
     }
 
-    if ((unit.movement != 0) || (unit.uses != 0))
+    if ((unit.movementPoints != 0) || (unit.shotsRemaining != 0))
     {
-        battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) &= ~detachment_flag::spent;
+        battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) &= ~detachment_flag::done;
     }
 }
 
@@ -255,10 +255,10 @@ bool refreshTurn(BattleGame & game)
             continue;
         }
 
-        if (f.digging)
+        if (f.entrenching)
         {
-            f.digging = false;
-            f.dugIn = true;
+            f.entrenching = false;
+            f.entrenched = true;
             positionSquadMembers(game, f);
         }
 
@@ -270,14 +270,14 @@ bool refreshTurn(BattleGame & game)
             {
                 if (battlefield.units.at(j).transportId == f.id)
                 {
-                    battlefield.units.at(j).transportMovementBudget = static_cast<int16_t>(f.movement);
+                    battlefield.units.at(j).transportMovementBudget = static_cast<int16_t>(f.movementPoints);
                 }
             }
         }
 
         if ((f.flags & unit_flag::retreating) != 0U)
         {
-            f.uses = f.movement = f.snapFireShots = 0;
+            f.shotsRemaining = f.movementPoints = f.snapFireShots = 0;
             f.flags |= retreatOrders;
 
             if ((f.flags & unit_flag::embarked) == 0U)

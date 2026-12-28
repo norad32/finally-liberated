@@ -26,7 +26,7 @@
 namespace
 {
 
-bool canFireAtCell(const Weapon & weapon)
+bool canFireAtLocation(const Weapon & weapon)
 {
     return (weapon.effect() == WeaponEffect::AreaShot) || (weapon.effect() == WeaponEffect::PulsaRokkit);
 }
@@ -59,7 +59,7 @@ int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int dista
             continue;
         }
 
-        if (!canFireAtCell(*unitWeapon(unit, i)))
+        if (!canFireAtLocation(*unitWeapon(unit, i)))
         {
             return 0;
         }
@@ -70,7 +70,7 @@ int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int dista
     return count;
 }
 
-bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
+bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -101,7 +101,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
     if (rotateUnit(unit, direction, false))
     {
         battle.activity.rotateToFire(bank);
-        battle.rotationPending = battle.cellOrder = true;
+        battle.rotationPending = battle.locationOrder = true;
         return false;
     }
 
@@ -131,7 +131,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
         const Weapon * weapon = unitWeapon(unit, i);
         first = first == nullptr ? weapon : first;
-        gunnery::spendDetachmentUses(unit, battlefield, *weapon);
+        gunnery::spendDetachmentShots(unit, battlefield, *weapon);
         weapon::launch(game, unit, nullptr, i, -1, &battle.areaFocus);
     }
 
@@ -141,11 +141,11 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
 } // namespace
 
-bool fireCell(BattleGame & game, Position cell)
+bool fireAtLocation(BattleGame & game, Position cell)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
-    battle->cellOrder = false;
+    battle->locationOrder = false;
 
     if (!battle->activity.idle() || battle->noSelection || (battlefield.review != 0) ||
         (battlefield.currentPlayer != battlefield.viewer) || (mapCell(battlefield.map, cell.x, cell.y) == nullptr))
@@ -162,11 +162,11 @@ bool fireCell(BattleGame & game, Position cell)
         return false;
     }
 
-    if (fireAtCell(game, attacker, cell, bank, profile))
+    if (fireAtLocation(game, attacker, cell, bank, profile))
     {
         gunnery::finishFiring(game, attacker, bank, false);
         return true;
     }
 
-    return battle->cellOrder;
+    return battle->locationOrder;
 }

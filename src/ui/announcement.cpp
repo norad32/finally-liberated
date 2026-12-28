@@ -1,8 +1,8 @@
 #include "battle_view/view.hpp"
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -51,7 +51,7 @@ void startPhase(Game * game, Session * session)
         (game->playMode != 0) && (session->viewer == session->currentPlayer) && !battle.noSelection && (battle.markerTime >= 0);
     const int previous = session->selected;
 
-    if (!submit(*game, battle_command::StartPhase{}) || !isHuman(*session, session->currentPlayer))
+    if (!submit(*game, battle_order::StartPhase{}) || !isHuman(*session, session->currentPlayer))
     {
         return;
     }
@@ -84,7 +84,7 @@ void startPhase(Game * game, Session * session)
 
     battle_sound::selectForBattle(*game, session->units.at(session->selected));
     battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
-    std::ignore = submit(*game, battle_command::ShowRange{});
+    std::ignore = submit(*game, battle_order::ShowRange{});
 }
 
 // Once is enough, unless an autosave worked in between.

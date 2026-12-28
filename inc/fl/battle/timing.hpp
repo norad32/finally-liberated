@@ -64,9 +64,9 @@ struct UnitTiming
     using Directions = std::array<FrameTimes<actionFrames>, record_size::directions>;
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
-    std::array<Directions, 2> dugInRecoil{};
+    std::array<Directions, 2> entrenchedRecoil{};
     Directions charge{};
-    std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units. Weapons sound at the marks.
+    std::array<Directions, 2> closeCombat{}; // The second one is for entrenched units. Weapons sound at the marks.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
     std::array<Motion, 3> drive{};                                                    // Level, uphill and downhill
@@ -75,8 +75,8 @@ struct UnitTiming
     std::array<MotionStep, idleBanks * actionFrames> idle{};
     std::array<int, idleBanks> idleStart{};
     std::array<int, idleBanks> idleCount{};
-    Directions dugIn{};
-    FrameTimes<idleBanks> dig{};
+    Directions entrenched{};
+    FrameTimes<idleBanks> entrenchAnimation{};
     int channels{};
     std::unique_ptr<UnitTiming> squadMembers; // Null if they move like their squad leader.
 };

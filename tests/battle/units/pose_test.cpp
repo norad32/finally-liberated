@@ -2,9 +2,9 @@
 #include "fl/battle/unit.hpp"
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("UnitFrame_Should_StayDugIn_If_SquadFires", "[battle][pose]")
+TEST_CASE("UnitFrame_Should_StayEntrenched_If_SquadFires", "[battle][pose]")
 {
-    const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad, .dugIn = true};
+    const Unit unit{.position = {.facing = 18}, .recoil = 0x20, .flags = unit_flag::squad, .entrenched = true};
     CHECK(unitFrame(unit) == 0x1022);
 }
 

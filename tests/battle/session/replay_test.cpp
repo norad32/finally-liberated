@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/timing.hpp"
@@ -46,12 +46,12 @@ struct Match : test_support::Skirmish
         foe.second.front() = 80;
         foe.weapon.front() = &gun;
         type.limit = foe.limit = 20;
-        type.speed = foe.speed = 4;
-        shooter->movement = 4;
+        type.halfMovementRate = foe.halfMovementRate = 4;
+        shooter->movementPoints = 4;
         shooter->position.facing = board::standing(0);
         Unit & second = add(type, 0, {.x = 6, .y = 6, .facing = board::standing(2)});
-        second.uses = 1;
-        second.movement = 4;
+        second.shotsRemaining = 1;
+        second.movementPoints = 4;
         add(foe, 1, {.x = 14, .y = 18});
 
         // Shielded units survive many hits.
@@ -89,9 +89,9 @@ struct Match : test_support::Skirmish
     }
 
     // Some of the orders are rejected.
-    void order(const Command & command)
+    void order(const BattleOrder & issuedOrder)
     {
-        if (!submit(*game, command))
+        if (!submit(*game, issuedOrder))
         {
             rejected++;
         }
@@ -106,7 +106,7 @@ struct Match : test_support::Skirmish
 
             if (game->screen != Screen::Battle)
             {
-                order(battle_command::StartPhase{});
+                order(battle_order::StartPhase{});
             }
             else if (session->currentPlayer == 0)
             {
@@ -123,19 +123,19 @@ struct Match : test_support::Skirmish
         switch (number % 5)
         {
             case 0:
-                order(battle_command::Move{.unitIndex = unitIndex, .goal = {.x = at.x, .y = at.y + 1}});
+                order(battle_order::Move{.unitIndex = unitIndex, .goal = {.x = at.x, .y = at.y + 1}});
                 break;
             case 1:
-                order(battle_command::CycleTarget{.unitIndex = unitIndex});
+                order(battle_order::CycleTarget{.unitIndex = unitIndex});
                 break;
             case 2:
-                order(battle_command::Fire{.unitIndex = unitIndex});
+                order(battle_order::Fire{.unitIndex = unitIndex});
                 break;
             case 3:
-                order(battle_command::SelectNext{});
+                order(battle_order::CycleUnit{});
                 break;
             default:
-                order(battle_command::EndPhase{});
+                order(battle_order::EndPhase{});
                 break;
         }
     }
@@ -145,9 +145,9 @@ struct Match : test_support::Skirmish
 
 TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
 {
-    CommandLog log;
+    OrderLog log;
     Match original;
-    original.game->commandLog = &log;
+    original.game->orderLog = &log;
     original.play();
     REQUIRE(log.size() > 10);
     CHECK(original.session->turn > 1);
@@ -159,9 +159,9 @@ TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
 
 TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
 {
-    CommandLog log;
+    OrderLog log;
     Match original;
-    original.game->commandLog = &log;
+    original.game->orderLog = &log;
 
     for (int i = 0; i < 40; i++)
     {
@@ -174,8 +174,8 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
         else if (original.session->currentPlayer == 0)
         {
             showRange(*original.game);
-            original.order(battle_command::SelectBank{.bank = i % 2});
-            original.order(battle_command::SetFormation{.together = i % 3 == 0});
+            original.order(battle_order::SelectBank{.bank = i % 2});
+            original.order(battle_order::SetFormation{.together = i % 3 == 0});
             original.game->rng.state++; // As if a voice had been chosen.
             original.giveOrder(i);
         }
@@ -188,34 +188,34 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
 
 TEST_CASE("PlayBack_Should_ReportFirstDifference_If_DiceDiffer", "[battle][replay]")
 {
-    CommandLog log;
+    OrderLog log;
     Match original;
-    original.game->commandLog = &log;
+    original.game->orderLog = &log;
     original.play();
 
     Match copy{8};
     CHECK(playBack(*copy.game, log) == 0);
 }
 
-TEST_CASE("CommandLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
+TEST_CASE("OrderLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
 {
-    CommandLog log;
+    OrderLog log;
     Match match;
-    match.game->commandLog = &log;
-    REQUIRE(submit(*match.game, battle_command::EndPhase{}));
+    match.game->orderLog = &log;
+    REQUIRE(submit(*match.game, battle_order::EndPhase{}));
     REQUIRE(match.session->currentPlayer == 1);
     match.run(20);
-    REQUIRE(submit(*match.game, battle_command::StartPhase{}));
+    REQUIRE(submit(*match.game, battle_order::StartPhase{}));
     match.run(200);
     CHECK(match.game->rng.counter > 7);
     CHECK(log.size() == 2);
 }
 
-TEST_CASE("CommandLog_Should_LeaveOutRejectedOrders", "[battle][replay]")
+TEST_CASE("OrderLog_Should_LeaveOutRejectedOrders", "[battle][replay]")
 {
-    CommandLog log;
+    OrderLog log;
     Match match;
-    match.game->commandLog = &log;
-    CHECK_FALSE(submit(*match.game, battle_command::Hold{.unitIndex = 1}));
+    match.game->orderLog = &log;
+    CHECK_FALSE(submit(*match.game, battle_order::MarkUnitDone{.unitIndex = 1}));
     CHECK(log.empty());
 }

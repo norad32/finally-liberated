@@ -32,7 +32,7 @@ bool endStrike(BattleGame & game)
 
     if (!unit.detached)
     {
-        battle.bank = weapon_bank::selection(unit.uses);
+        battle.bank = weapon_bank::selection(unit.shotsRemaining);
         aimSelected(game);
     }
 
@@ -65,7 +65,7 @@ void selectUnit(BattleGame & game, int index)
     battlefield.selected = index;
     battle.noSelection = false;
     battle.markerTime = marker_state::markerDue;
-    battle.bank = weapon_bank::selection(battlefield.units.at(index).uses);
+    battle.bank = weapon_bank::selection(battlefield.units.at(index).shotsRemaining);
     aimSelected(game);
     game.events(battle_event::UnitSelected{.unitIndex = index});
 }
@@ -125,15 +125,15 @@ int eligibleUnit(const Battlefield & battlefield, int previous, bool detachmentM
         const Unit & unit = battlefield.units.at(i);
 
         if (detachmentMode &&
-            (((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
+            (((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::done) != 0U) ||
              ((battlefield.detachmentActivated == 1) && (previous >= 0) &&
               (unit.detachment != battlefield.units.at(previous).detachment))))
         {
             continue;
         }
 
-        if ((unit.armyIndex == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::noOrders)) == 0U) &&
-            ((unit.movement != 0) || (unit.uses != 0)))
+        if ((unit.armyIndex == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::done)) == 0U) &&
+            ((unit.movementPoints != 0) || (unit.shotsRemaining != 0)))
         {
             return i;
         }

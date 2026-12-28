@@ -13,7 +13,7 @@
 namespace
 {
 
-struct Duel
+struct CloseCombat
 {
     static constexpr UnitType left{.flags = 0x8000U, .closeAssaultFactor = 7};
     static constexpr UnitType right{.flags = 0x8000U, .closeAssaultFactor = 4};
@@ -42,13 +42,13 @@ TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "
     CHECK(estimate.front().score - estimate.back().score == 4);
 }
 
-TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_ApplyArmourAndPriorEngagementRolls", "[battle][combat]")
+TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_ApplyArmourAndPriorEngagementRolls", "[battle][combat]")
 {
     resolveCloseCombat(attacker, defender, Dice{rng}, result);
     CHECK(std::array{result.front().score, result.back().score} == std::array{20, 11});
 }
 
-TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeArmourAndEngagements", "[battle][combat]")
+TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeArmourAndEngagements", "[battle][combat]")
 {
     static std::vector<std::string_view> draws;
     draws.clear();

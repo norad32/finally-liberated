@@ -6,9 +6,9 @@ namespace slot_rules
 inline constexpr int routeRuns = 8;
 inline constexpr int mountSlots = 6;
 inline constexpr int pageSlots = 10;
-inline constexpr int formationWidth = 16;
+inline constexpr int lineFormation = 16;
 inline constexpr int lastHeading = 7;
-inline constexpr unsigned dugInPose = 0x1000U;
+inline constexpr unsigned entrenchedPose = 0x1000U;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;
 

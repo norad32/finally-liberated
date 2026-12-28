@@ -1,7 +1,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
@@ -519,7 +519,7 @@ void drawPrompt(Game * game, const char * text)
                 buttons,
                 (game->screen == Screen::Disabled) || (game->screen == Screen::SlotError) ||
                         (game->screen == Screen::SoundError) || (game->screen == Screen::Vanquished) ||
-                        (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapSpent) ||
+                        (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone) ||
                         (game->screen == Screen::EmptyArmy) || (game->screen == Screen::ZoneLimit)
                     ? 1
                     : 2,
@@ -557,7 +557,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
     {
         const Battle * battle = game->session.battle.get();
         const BattleView & view = *game->session.battleView;
-        drawPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data());
+        drawPrompt(game, (battle->noSelection ? view.detachmentDoneQuestion : view.end_question).data());
     }
 
     if (game->screen == Screen::ShutdownField)
@@ -664,7 +664,7 @@ void drawGame(Game * game)
         (game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SlotError);
 
     if (((game->screen >= Screen::StrategicMap) && (game->screen <= Screen::StrategicMapAttack)) ||
-        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapSpent) || campaignOptions ||
+        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapDone) || campaignOptions ||
         (picker && (game->picker.parent == Screen::StrategicMap)))
     {
         drawStrategicMap(game);
@@ -834,7 +834,7 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::EndPhase)
     {
-        if ((command != menu_id::yes) || !submit(*game, battle_command::EndPhase{}))
+        if ((command != menu_id::yes) || !submit(*game, battle_order::EndPhase{}))
         {
             game->screen = Screen::Battle;
         }
@@ -863,7 +863,7 @@ namespace
 bool dispatchScreen(Game * game, Input input)
 {
     if (((game->screen >= Screen::StrategicMap) && (game->screen <= Screen::StrategicMapAttack)) ||
-        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapSpent))
+        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapDone))
     {
         handleStrategicMapInput(game, input);
         return true;

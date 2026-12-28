@@ -1,9 +1,9 @@
 #include "fl/battle/transport.hpp"
 #include "battle/board/travel_cost.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -84,7 +84,7 @@ bool restorePassengers(Battlefield & battlefield)
 
         if ((&unit == &transport) || (transport.armyIndex != unit.armyIndex) ||
             ((transport.unitType->flags & unit_type_flag::transport) == 0U) || transport.transportId ||
-            (unit.transportMovementBudget < 0) || (unit.transportMovementBudget > 2 * transport.unitType->speed))
+            (unit.transportMovementBudget < 0) || (unit.transportMovementBudget > 2 * transport.unitType->halfMovementRate))
         {
             return false;
         }
@@ -96,7 +96,7 @@ bool restorePassengers(Battlefield & battlefield)
             return false;
         }
 
-        unit.flags |= unit_flag::noOrders;
+        unit.flags |= unit_flag::done;
     }
 
     return true;
@@ -110,11 +110,11 @@ namespace
    event. */
 void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transport, int direction)
 {
-    const bool boarding = unit.transportId.has_value();
+    const bool embarking = unit.transportId.has_value();
     int x = unit.position.x * board::tilePixels;
     int y = groundY(battlefield.map, unit.position);
 
-    if (boarding)
+    if (embarking)
     {
         if (unit.arrived)
         {
@@ -130,23 +130,23 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     }
 
     int tx = transport.position.x * board::tilePixels;
-    int ty = groundY(battlefield.map, transport.position) - (boarding ? 0 : transport.altitude);
+    int ty = groundY(battlefield.map, transport.position) - (embarking ? 0 : transport.altitude);
     tx = x + ((tx - x) / approachDivisor * approachSteps);
     ty = y + ((ty - y) / approachDivisor * approachSteps);
     unit.transferAction = board::standing(direction);
-    unit.transferDx = boarding ? tx - x : x - tx;
-    unit.transferDy = boarding ? ty - y : y - ty;
+    unit.transferDx = embarking ? tx - x : x - tx;
+    unit.transferDy = embarking ? ty - y : y - ty;
     const int distance = abs(unit.transferDx) > abs(unit.transferDy) ? abs(unit.transferDx) : abs(unit.transferDy);
-    unit.arrived = unit.embarkedPose = unit.dugIn = false;
+    unit.arrived = unit.embarkedPose = unit.entrenched = false;
 
     for (int i = 0; i < board::squadMembers; i++)
     {
         const Pixel offset = memberOffset(unit, i);
         unit.squadMembers.at(i) = SquadMember{
-            .x = (boarding ? x : tx) + offset.x,
-            .y = (boarding ? y : ty) + offset.y,
-            .endX = (boarding ? tx : x) + offset.x,
-            .endY = (boarding ? ty : y) + offset.y,
+            .x = (embarking ? x : tx) + offset.x,
+            .y = (embarking ? y : ty) + offset.y,
+            .endX = (embarking ? tx : x) + offset.x,
+            .endY = (embarking ? ty : y) + offset.y,
             .action = unit.transferAction,
             .delay = 1,
             .wait = distance / transferStep,
@@ -244,7 +244,7 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
         return std::unexpected{Rejection::TransportFull};
     }
 
-    if (unit.movement < 1)
+    if (unit.movementPoints < 1)
     {
         return std::unexpected{Rejection::TooTired};
     }
@@ -264,15 +264,15 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
 
     unit.transportId = transport.id;
     unit.passengerOrder = passengerOrder;
-    unit.transportMovementBudget = static_cast<int16_t>(transport.movement);
-    unit.flags |= unit_flag::noOrders | unit_flag::embarked;
+    unit.transportMovementBudget = static_cast<int16_t>(transport.movementPoints);
+    unit.flags |= unit_flag::done | unit_flag::embarked;
 
     if (!battlefield.battle)
     {
         return {};
     }
 
-    unit.movement--;
+    unit.movementPoints--;
     transfer(battlefield, unit, transport, tileDirection(position.x, position.y, c.x, c.y, 0));
     refreshStructures(battlefield, c, c);
     return {};
@@ -304,13 +304,13 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     unit->route.goal = unit->position;
     unit->transportId.reset();
     unit->passengerOrder = 0;
-    unit->flags = (unit->flags & ~(unit_flag::noOrders | unit_flag::embarked | unit_flag::lineOfSightMask)) |
-                  binary::bit(unit->armyIndex);
+    unit->flags =
+        (unit->flags & ~(unit_flag::done | unit_flag::embarked | unit_flag::lineOfSightMask)) | binary::bit(unit->armyIndex);
     unit->reserved = unit->stripped = false;
 
     if (!battlefield.battle)
     {
-        unit->flags |= unit_flag::noOrders;
+        unit->flags |= unit_flag::done;
         return true;
     }
 
@@ -318,12 +318,12 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     refreshStructures(battlefield, unit->position, unit->position);
     transfer(battlefield, *unit, transport, rear);
     const int percent =
-        (unit->transportMovementBudget != 0) ? percentScale * transport.movement / unit->transportMovementBudget : 0;
-    unit->movement = unit->movement * percent / percentScale;
+        (unit->transportMovementBudget != 0) ? percentScale * transport.movementPoints / unit->transportMovementBudget : 0;
+    unit->movementPoints = unit->movementPoints * percent / percentScale;
 
-    if (binary::masked(unit->uses, useMask) > 1)
+    if (binary::masked(unit->shotsRemaining, useMask) > 1)
     {
-        unit->uses = 1;
+        unit->shotsRemaining = 1;
     }
 
     return true;

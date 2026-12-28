@@ -98,7 +98,7 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRetreatingUnitWithoutMovement", "
             battle.battle.activity = std::to_underlying(BattleActivity::Withdrawing);
             unitOf(battle, 0).unit.flags |= unit_flag::retreating | unit_flag::withdrawing;
         });
-    CHECK(game->session.units.front().movement == 0);
+    CHECK(game->session.units.front().movementPoints == 0);
     CHECK(repairs == Repairs{"movement of a retreating unit 10 instead of 0"});
 }
 
@@ -159,12 +159,12 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfSpentLauncher", "
         {
             auto & unit = unitOf(battle, 0).unit;
             unit.flags |= unit_flag::embarked;
-            unit.uses = 0x101;
+            unit.shotsRemaining = 0x101;
             unit.snapFireShots = 1;
         });
     const Unit & launcher = game->session.units.front();
     CHECK((launcher.flags & unit_flag::embarked) != 0U);
-    CHECK(launcher.uses == 0x100);
+    CHECK(launcher.shotsRemaining == 0x100);
     CHECK(launcher.snapFireShots == 0);
     CHECK(repairs.size() == 2);
 }

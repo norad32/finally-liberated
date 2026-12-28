@@ -60,7 +60,7 @@ struct Skirmish : BattleFeedback
         type.weapon.front() = &gun;
         type.price = 100;
         shooter->position = {.x = 10, .y = 10};
-        shooter->uses = 1;
+        shooter->shotsRemaining = 1;
         add(foe, 1, {.x = 10, .y = 14});
 
         for (Unit & unit : std::span{session->units}.first(2))

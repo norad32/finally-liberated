@@ -8,7 +8,7 @@
 
 struct BattleGame;
 
-namespace battle_command
+namespace battle_order
 {
 
 struct Move
@@ -26,7 +26,7 @@ struct Fire
     int target{chooseTarget};
 };
 
-struct FireAtTile
+struct FireAtLocation
 {
     int unitIndex{};
     int bank{};
@@ -51,17 +51,17 @@ struct Face
     int heading{};
 };
 
-struct DigIn
+struct Entrench
 {
     int unitIndex{};
 };
 
-struct LeaveCover
+struct Unentrench
 {
     int unitIndex{};
 };
 
-struct Hold
+struct MarkUnitDone
 {
     int unitIndex{};
 };
@@ -90,7 +90,7 @@ struct Select
 };
 
 // Moves made so far can no longer be undone.
-struct SelectNext
+struct CycleUnit
 {
     static constexpr bool allowedInReview = true;
 };
@@ -172,33 +172,33 @@ struct EndPhase
     static constexpr bool allowedInReview = true;
 };
 
-} // namespace battle_command
+} // namespace battle_order
 
-using Command = std::variant<battle_command::Move,
-                             battle_command::Fire,
-                             battle_command::FireAtTile,
-                             battle_command::Charge,
-                             battle_command::ChangeAltitude,
-                             battle_command::Face,
-                             battle_command::DigIn,
-                             battle_command::LeaveCover,
-                             battle_command::Hold,
-                             battle_command::Embark,
-                             battle_command::Disembark,
-                             battle_command::Undo,
-                             battle_command::Select,
-                             battle_command::SelectNext,
-                             battle_command::CycleTarget,
-                             battle_command::SwitchMount,
-                             battle_command::CallAircraft,
-                             battle_command::RecallAircraft,
-                             battle_command::FinishDetachment,
-                             battle_command::StartPhase,
-                             battle_command::SetSpeed,
-                             battle_command::ShowRange,
-                             battle_command::SelectBank,
-                             battle_command::SetFormation,
-                             battle_command::EndPhase>;
+using BattleOrder = std::variant<battle_order::Move,
+                                 battle_order::Fire,
+                                 battle_order::FireAtLocation,
+                                 battle_order::Charge,
+                                 battle_order::ChangeAltitude,
+                                 battle_order::Face,
+                                 battle_order::Entrench,
+                                 battle_order::Unentrench,
+                                 battle_order::MarkUnitDone,
+                                 battle_order::Embark,
+                                 battle_order::Disembark,
+                                 battle_order::Undo,
+                                 battle_order::Select,
+                                 battle_order::CycleUnit,
+                                 battle_order::CycleTarget,
+                                 battle_order::SwitchMount,
+                                 battle_order::CallAircraft,
+                                 battle_order::RecallAircraft,
+                                 battle_order::FinishDetachment,
+                                 battle_order::StartPhase,
+                                 battle_order::SetSpeed,
+                                 battle_order::ShowRange,
+                                 battle_order::SelectBank,
+                                 battle_order::SetFormation,
+                                 battle_order::EndPhase>;
 
 enum class Rejection : uint8_t
 {
@@ -219,16 +219,16 @@ enum class Rejection : uint8_t
 };
 
 // An order of a player that changed the battle, with the animation step it was given in and the state it led to.
-struct RecordedCommand
+struct RecordedOrder
 {
     uint32_t step{};
     uint32_t random{}; // The state of the generator before the order. Voices draw from it too.
-    Command command;
+    BattleOrder order;
     uint64_t hash{};
 };
 
-using CommandLog = std::vector<RecordedCommand>;
+using OrderLog = std::vector<RecordedOrder>;
 
 // Carries out an order for the army whose phase it is. As in the original, some orders work a
 // little differently for the computer. For example, its vehicles fire without turning first.
-std::expected<void, Rejection> submit(BattleGame & game, const Command & command);
+std::expected<void, Rejection> submit(BattleGame & game, const BattleOrder & issuedOrder);

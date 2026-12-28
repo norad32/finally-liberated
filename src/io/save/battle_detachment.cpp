@@ -82,7 +82,7 @@ bool restoreDetachment(LoadLog & log,
 
     if (header->count == 0)
     {
-        session.armies.at(slot.armyIndex).detachmentFlags.at(slot.index) |= detachment_flag::spent;
+        session.armies.at(slot.armyIndex).detachmentFlags.at(slot.index) |= detachment_flag::done;
     }
 
     return true;

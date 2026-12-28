@@ -154,7 +154,7 @@ bool isGroundTooHigh(const Battlefield & battlefield, const Unit & unit)
     return (cell == nullptr) || (binary::masked(cell->feature, board::heightMask) > board::elevationStep);
 }
 
-bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movement)
+bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movementPoints)
 {
     const Battle & battle = *battlefield.battle;
 
@@ -168,7 +168,7 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
     const Position tile = board::adjacent(attacker.position, heading);
     const Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
     return (cell != nullptr) && (binary::masked(cell->feature, board::heightMask) <= attacker.altitude) &&
-           (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movement);
+           (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movementPoints);
 }
 
 void startOverrun(BattleGame & game, Unit & attacker)
@@ -199,12 +199,12 @@ bool routes::isOverrunning(const Battlefield & battlefield, const Unit & unit)
 
 void routes::fight(BattleGame & game, Unit & attacker)
 {
-    const int movement = attacker.movement;
+    const int movementPoints = attacker.movementPoints;
     startCloseCombat(game, attacker);
 
     const Battlefield & battlefield = game.battlefield;
 
-    if (battlefield.battle->activity.is(BattleActivity::CloseCombat) && canOverrun(battlefield, attacker, movement))
+    if (battlefield.battle->activity.is(BattleActivity::CloseCombat) && canOverrun(battlefield, attacker, movementPoints))
     {
         startOverrun(game, attacker);
     }
@@ -282,7 +282,7 @@ bool pursueContact(BattleGame & game, Unit & unit)
 
     if (route.charging && (route.count == 0))
     {
-        if ((unit.movement == 0) || !pursue(game.battlefield, unit))
+        if ((unit.movementPoints == 0) || !pursue(game.battlefield, unit))
         {
             routes::stop(game, unit);
             return false;
@@ -304,7 +304,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     const Position position = unit.position;
     const int cost = stepCost(game.battlefield, unit, position.x, position.y, d, true);
 
-    if ((cost > unit.movement) || (cost >= route_flag::blocked))
+    if ((cost > unit.movementPoints) || (cost >= route_flag::blocked))
     {
         routes::stop(game, unit);
 
@@ -325,8 +325,8 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
         return false;
     }
 
-    const int speed = binary::signExtend(unit.unitType->speed);
-    const int budget = unit.movement + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
+    const int speed = binary::signExtend(unit.unitType->halfMovementRate);
+    const int budget = unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
 
     if (!unit.isAircraft() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
                                ((budget >= speed) && (budget - cost < speed))))
@@ -335,29 +335,29 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 
         for (int bank = 0; bank < 4; bank++)
         {
-            if (weapon_bank::value(unit.uses, bank) != 0)
+            if (weapon_bank::value(unit.shotsRemaining, bank) != 0)
             {
-                unit.uses -= weapon_bank::cost(bank);
+                unit.shotsRemaining -= weapon_bank::cost(bank);
             }
         }
 
         /* A step after an immediate rotation can consume the last use, leaving the active bank
            selected. */
-        if (unit.uses != 0)
+        if (unit.shotsRemaining != 0)
         {
             int & bank = game.battlefield.battle->bank;
             bank = weaponProfile(unit, bank).bank;
         }
     }
 
-    unit.movement -= cost;
+    unit.movementPoints -= cost;
     unit.flags |= unit_flag::inTransit;
     route.active = true;
     route.next = board::adjacent(position, d);
     route.next.facing = board::withHeading(route.charging ? board::charging : board::advancing, d);
     route.elapsed = 0;
 
-    /* Unanimated movement keeps a squad dug in through both halves of the step. Animated movement
+    /* Unanimated movement keeps a squad entrenched through both halves of the step. Animated movement
        starts a walking pose. */
     if (animate)
     {
@@ -563,7 +563,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
     {
         unit.route.resume = false;
 
-        if (unit.movement == 0)
+        if (unit.movementPoints == 0)
         {
             routes::stop(game, unit);
             return false;
@@ -577,7 +577,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
         return false;
     }
 
-    if (unit.route.inPlace && (unit.dugIn || !unit.isSquad()))
+    if (unit.route.inPlace && (unit.entrenched || !unit.isSquad()))
     {
         return rotateUnit(unit, board::heading(unit.position.facing), false);
     }
@@ -604,7 +604,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
 
     const int facing = unit.position.facing;
 
-    if ((unit.movement != 0) && routes::beginStep(game, unit))
+    if ((unit.movementPoints != 0) && routes::beginStep(game, unit))
     {
         return true;
     }
@@ -740,7 +740,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
     const bool interrupted = snapFire(game, unit);
     /* After Snap Fire only the squad leader changes action. Squad member sprites keep their snapped poses
        until the next order. */
-    unit.dugIn = false;
+    unit.entrenched = false;
 
     if (interrupted)
     {

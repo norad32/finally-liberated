@@ -24,30 +24,30 @@
 namespace
 {
 
-void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, bool dugIn, int elapsed)
+void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, bool entrenched, int elapsed)
 {
     const UnitTiming & timing = squadMemberTiming(unit.timing, i);
     int length = timing.idleCount.at(dir);
 
-    if (unit.digging)
+    if (unit.entrenching)
     {
-        length = timing.dig.count;
+        length = timing.entrenchAnimation.count;
     }
-    else if (dugIn)
+    else if (entrenched)
     {
-        length = timing.dugIn.at(dir).count;
+        length = timing.entrenched.at(dir).count;
     }
 
-    const auto duration = [&timing, dir, dugIn, digging = unit.digging](int index)
+    const auto duration = [&timing, dir, entrenched, entrenching = unit.entrenching](int index)
     {
-        if (digging)
+        if (entrenching)
         {
-            return timing.dig.ms.at(index);
+            return timing.entrenchAnimation.ms.at(index);
         }
 
-        if (dugIn)
+        if (entrenched)
         {
-            return timing.dugIn.at(dir).ms.at(index);
+            return timing.entrenched.at(dir).ms.at(index);
         }
 
         return timing.idle.at(timing.idleStart.at(dir) + index).ms;
@@ -55,7 +55,7 @@ void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, boo
     int frame = unitView.poseFrame.at(i);
     int delay = unitView.poseDelay.at(i);
 
-    if ((dugIn || unit.digging) && (frame >= length))
+    if ((entrenched || unit.entrenching) && (frame >= length))
     {
         frame = 0;
     }
@@ -78,7 +78,7 @@ void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, boo
 
     if (delay == 0)
     {
-        if (!unit.digging && unitView.nextPose.at(i) && (length > 1))
+        if (!unit.entrenching && unitView.nextPose.at(i) && (length > 1))
         {
             frame = 1;
         }
@@ -139,8 +139,8 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
             continue;
         }
 
-        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unit.squadMembersDugIn);
-        tickSquadMember(unit, unitView, i, dir, dugIn, elapsed);
+        const bool entrenched = infantry && (i == 4 ? unit.entrenched : unit.squadMembersEntrenched);
+        tickSquadMember(unit, unitView, i, dir, entrenched, elapsed);
     }
 }
 
@@ -413,7 +413,7 @@ void tickDeployment(Session & session, int elapsed)
         for (int j = 0; j < squadMembers; j++)
         {
             const int squadMember = (j + 4) % board::squadMembers;
-            const auto & sequence = unit.sheet->sequence(squadMember, direction, unit.dugIn);
+            const auto & sequence = unit.sheet->sequence(squadMember, direction, unit.entrenched);
             auto & frame = unitView.poseFrame.at(squadMember);
             auto & delay = unitView.poseDelay.at(squadMember);
 

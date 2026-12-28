@@ -1,5 +1,5 @@
 #include "fl/battle/playback.hpp"
-#include "fl/battle/command.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/game.hpp"
 #include <cstddef>
@@ -8,13 +8,13 @@
 #include <span>
 #include <tuple>
 
-std::optional<size_t> playBack(Game & game, std::span<const RecordedCommand> log)
+std::optional<size_t> playBack(Game & game, std::span<const RecordedOrder> log)
 {
     const auto & battle = game.session.battle;
 
     size_t i = 0;
 
-    for (const RecordedCommand & entry : log)
+    for (const RecordedOrder & entry : log)
     {
         while (battle && (battle->step < entry.step))
         {
@@ -28,7 +28,7 @@ std::optional<size_t> playBack(Game & game, std::span<const RecordedCommand> log
         }
 
         game.rng.state = entry.random;
-        std::ignore = submit(game, entry.command);
+        std::ignore = submit(game, entry.order);
 
         if (stateHash(game.session, game.rng) != entry.hash)
         {

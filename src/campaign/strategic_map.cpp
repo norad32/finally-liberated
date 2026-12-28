@@ -64,7 +64,7 @@ constexpr int leaveMessage = 10007;
 constexpr int friendlyMessage = 1013;
 constexpr int dialogHeaderBytes = 10;
 constexpr int dialogEntries = 15;
-constexpr int spentStatus = 126;
+constexpr int doneStatus = 126;
 constexpr int readyStatus = 127;
 constexpr int campaignTurnMessage = 128;
 constexpr int forceLimit = 16;
@@ -753,7 +753,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
     if (!ok || (take(&dialog, strategic_map_rules::dialogHeaderBytes) == nullptr) ||
         (word(&dialog) != strategic_map_rules::dialogEntries) ||
         !message(
-            text, strategic_map_rules::spentStatus, strategicMap->status.front().data(), sizeof strategicMap->status.front()) ||
+            text, strategic_map_rules::doneStatus, strategicMap->status.front().data(), sizeof strategicMap->status.front()) ||
         !message(
             text, strategic_map_rules::readyStatus, strategicMap->status.at(1).data(), sizeof strategicMap->status.at(1)) ||
         !message(text,
@@ -1347,7 +1347,7 @@ namespace
 
 bool handleAttackPrompt(Game * game, Input input, const Session * session)
 {
-    if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapSpent))
+    if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone))
     {
         const Rect rect = game->answers.front().rect;
         const bool inside =
@@ -1364,17 +1364,17 @@ bool handleAttackPrompt(Game * game, Input input, const Session * session)
             game->pressed = game->answers.front().command;
         }
 
-        const bool accept = ((input.type == EventType::Key) &&
-                             ((input.key == key_code::enter) ||
-                              ((game->screen == Screen::StrategicMapSpent) && (input.key == key_code::escape)))) ||
-                            ((input.type == EventType::Up) && inside && (game->pressed != 0));
+        const bool accept =
+            ((input.type == EventType::Key) && ((input.key == key_code::enter) || ((game->screen == Screen::StrategicMapDone) &&
+                                                                                   (input.key == key_code::escape)))) ||
+            ((input.type == EventType::Up) && inside && (game->pressed != 0));
 
         if ((input.type == EventType::Up) || accept)
         {
             game->pressed = 0;
         }
 
-        if (accept && (game->screen == Screen::StrategicMapSpent))
+        if (accept && (game->screen == Screen::StrategicMapDone))
         {
             game->screen = Screen::StrategicMap;
         }
@@ -1561,7 +1561,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
             }
 
             game->focus = game->pressed = 0;
-            game->screen = Screen::StrategicMapSpent;
+            game->screen = Screen::StrategicMapDone;
         }
         else if ((session->regions.at(region).enemy.companies != 0U) || (!session->regions.at(region).mobile.empty()))
         {

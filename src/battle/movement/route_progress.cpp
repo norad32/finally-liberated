@@ -270,12 +270,12 @@ namespace
 
 void snapDestination(BattleGame & game, Unit & unit)
 {
-    const bool dugIn = unit.squadMembersDugIn;
+    const bool entrenched = unit.squadMembersEntrenched;
     const auto places = unit.memberOffsets;
     positionSquadMembers(unit, CosmeticRandom{game.rng});
     game.events(battle_event::SquadSnapped{
         .unitIndex = game.battlefield.unitIndex(unit),
-        .squadMembersWereDugIn = dugIn,
+        .squadMembersWereEntrenched = entrenched,
         .previousPlaces = places,
     });
 }
@@ -284,7 +284,7 @@ bool isWaitingAtMidpoint(const Unit & unit)
 {
     // A spent squad can finish its order while the squad leader is idle,
     // before the midpoint callback moves the sprites and logical cell.
-    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) &&
+    return unit.isSquad() && (unit.movementPoints == 0) && (unit.secondHalf == 0) &&
            (unit.squadMembers.at(board::squadLeader).wait != 0);
 }
 
@@ -372,7 +372,7 @@ void finishRoutePoll(BattleGame & game)
 
         if (!sameTile(unit.position, unit.route.goal))
         {
-            if (unit.movement == 0)
+            if (unit.movementPoints == 0)
             {
                 routes::stop(game, unit);
             }

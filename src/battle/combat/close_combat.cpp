@@ -56,8 +56,9 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
 void startPose(Unit & unit)
 {
     constexpr int closeCombatPose = 0x100;
-    const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
-    unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
+    const auto & times =
+        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::heading(unit.position.facing));
+    unit.recoil = closeCombatPose + (unit.entrenched ? board::entrenched : 0);
     unit.recoilTime = 2 * (times.total() + (times.count * unit.squadMemberDelays.at(board::squadLeader)));
     unit.recoilPending = true;
 }
@@ -76,7 +77,8 @@ const Weapon * closeCombatWeapon(const Unit & unit)
 
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
-    const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
+    const auto & times =
+        unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::heading(unit.position.facing));
     const int delay = unit.squadMemberDelays.at(board::squadLeader);
     const int cycle = times.total() + (times.count * delay);
     const int before = (2 * cycle) - remaining;
@@ -91,7 +93,7 @@ void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, in
 
             if (reached && ((times.marks & binary::bit(frame)) != 0U))
             {
-                game.events(battle_event::CloseCombatStrike{
+                game.events(battle_event::CloseCombatHit{
                     .unitIndex = game.battlefield.unitIndex(unit),
                     .weapon = closeCombatWeapon(unit),
                 });
@@ -148,7 +150,7 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
 
     if (battle->duel.at(1).score != -defeatScore)
     {
-        attacker.movement = attacker.uses = 0;
+        attacker.movementPoints = attacker.shotsRemaining = 0;
     }
 
     battle->combatant.front() = battlefield.unitIndex(attacker);

@@ -35,25 +35,25 @@ struct Patrol
         auto & scout = session->units.front();
         scout.unitType = &infantry;
         scout.position = {.x = 2, .y = 0};
-        scout.movement = 4;
+        scout.movementPoints = 4;
     }
 
     [[nodiscard]] Cell & crossing() const { return session->map.cells.at((4 * session->map.height) + map_limits::rowBias); }
 };
 
 // A vehicle needs free ground beside its path. The other unit stands diagonally ahead.
-struct Assault : Patrol
+struct CloseCombat : Patrol
 {
     static constexpr uint32_t vehicle = 0x50U;
     UnitType tank{.flags = vehicle};
 
-    Assault()
+    CloseCombat()
     {
         session->count = 2;
         auto & attacker = session->units.front();
         attacker.unitType = &tank;
         attacker.position = {.x = 2, .y = 3};
-        attacker.movement = 16;
+        attacker.movementPoints = 16;
         attacker.route.goal = attacker.position;
         auto & defender = session->units.at(1);
         defender.unitType = &tank;

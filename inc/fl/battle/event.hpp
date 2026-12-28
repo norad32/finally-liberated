@@ -36,11 +36,11 @@ struct ShotFired
     bool operator==(const ShotFired &) const = default;
 };
 
-struct CloseCombatStrike
+struct CloseCombatHit
 {
     int unitIndex{};
     const Weapon * weapon{};
-    bool operator==(const CloseCombatStrike &) const = default;
+    bool operator==(const CloseCombatHit &) const = default;
 };
 
 struct TowerDischarged
@@ -166,10 +166,10 @@ struct UnitActed
     bool operator==(const UnitActed &) const = default;
 };
 
-struct CellActed
+struct LocationActed
 {
     Position cell;
-    bool operator==(const CellActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
+    bool operator==(const LocationActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
 };
 
 struct CraterChanged
@@ -286,16 +286,16 @@ struct ScoresSettled
     bool operator==(const ScoresSettled &) const = default;
 };
 
-struct DigInStarted
+struct EntrenchStarted
 {
     int unitIndex{};
-    bool operator==(const DigInStarted &) const = default;
+    bool operator==(const EntrenchStarted &) const = default;
 };
 
-struct CoverLeft
+struct Unentrenched
 {
     int unitIndex{};
-    bool operator==(const CoverLeft &) const = default;
+    bool operator==(const Unentrenched &) const = default;
 };
 
 struct TargetFound
@@ -405,7 +405,7 @@ struct SquadMembersPlaced
 struct SquadSnapped
 {
     int unitIndex{};
-    bool squadMembersWereDugIn{};
+    bool squadMembersWereEntrenched{};
     std::array<std::array<int8_t, 2>, board::squadMembers> previousPlaces{};
     bool operator==(const SquadSnapped &) const = default;
 };
@@ -478,7 +478,7 @@ struct AircraftRecalled
 using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MotionStopped,
                            battle_event::ShotFired,
-                           battle_event::CloseCombatStrike,
+                           battle_event::CloseCombatHit,
                            battle_event::TowerDischarged,
                            battle_event::ShieldHit,
                            battle_event::ArmourHit,
@@ -498,7 +498,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::SmokeTrailed,
                            battle_event::BlastSpread,
                            battle_event::UnitActed,
-                           battle_event::CellActed,
+                           battle_event::LocationActed,
                            battle_event::CraterChanged,
                            battle_event::TerrainChanged,
                            battle_event::ChargeOrdered,
@@ -518,8 +518,8 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::OrdersChanged,
                            battle_event::ObjectiveTaken,
                            battle_event::ScoresSettled,
-                           battle_event::DigInStarted,
-                           battle_event::CoverLeft,
+                           battle_event::EntrenchStarted,
+                           battle_event::Unentrenched,
                            battle_event::TargetFound,
                            battle_event::SelectionLeft,
                            battle_event::UnitSelected,

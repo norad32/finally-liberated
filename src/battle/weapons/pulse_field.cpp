@@ -195,7 +195,7 @@ void pollPulses(BattleGame & game)
             continue;
         }
 
-        game.events(battle_event::CellActed{.cell = pulse.centre});
+        game.events(battle_event::LocationActed{.cell = pulse.centre});
         battle->effectBusy = true;
         pulse.stage = MovingBarrageStage::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
@@ -218,6 +218,6 @@ void pollPulses(BattleGame & game)
     else if (!battle->noSelection)
     {
         const Position pos = battlefield.units.at(battlefield.selected).position;
-        game.events(battle_event::CellActed{.cell = pos});
+        game.events(battle_event::LocationActed{.cell = pos});
     }
 }

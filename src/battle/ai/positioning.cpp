@@ -171,7 +171,7 @@ std::optional<Position> chooseTile(BattleGame & game, Unit & unit)
             const Position position = {.x = x, .y = y, .facing = 0};
             const int cost = battlefield.search.routeCosts.at(cellIndex(battlefield.map, position.x, position.y));
 
-            if ((cost <= 1) || (cost > unit.movement + 1))
+            if ((cost <= 1) || (cost > unit.movementPoints + 1))
             {
                 continue;
             }

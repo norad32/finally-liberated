@@ -78,7 +78,8 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
         return 0;
     }
 
-    const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.dugIn ? 20 : 0);
+    const int penalty =
+        ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.entrenched ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
     int chance = (board::percent - penalty) * attacker.unitType->second.at(slot) / board::percent;
     chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.armyIndex, attacker.detachment) - 1))) *

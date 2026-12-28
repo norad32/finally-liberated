@@ -102,7 +102,7 @@ bool restoreStructures(Reader * reader, Map & map);
 bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map);
 Structure * findDamageable(Map & map, int x, int y);
 void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
-bool canDigIn(const Map & map, int x, int y);
+bool canEntrench(const Map & map, int x, int y);
 void freeMap(Map & map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
 [[nodiscard]] inline int cellIndex(const Map & map, int x, int y)

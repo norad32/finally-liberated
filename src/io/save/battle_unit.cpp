@@ -77,12 +77,12 @@ void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
         return;
     }
 
-    const bool finished = (unit.flags & unit_flag::noOrders) != 0U;
-    const int uses = finished ? 0 : binary::masked(unit.uses, thirdShot);
-    const int movement = finished ? 0 : unit.movement;
+    const bool finished = (unit.flags & unit_flag::done) != 0U;
+    const int shotsRemaining = finished ? 0 : binary::masked(unit.shotsRemaining, thirdShot);
+    const int movementPoints = finished ? 0 : unit.movementPoints;
     log.replace("snap fire of a launcher", std::exchange(unit.snapFireShots, 0), 0);
-    log.replace("shots of a launcher", std::exchange(unit.uses, uses), uses);
-    log.replace("movement of a launcher", std::exchange(unit.movement, movement), movement);
+    log.replace("shots of a launcher", std::exchange(unit.shotsRemaining, shotsRemaining), shotsRemaining);
+    log.replace("movement of a launcher", std::exchange(unit.movementPoints, movementPoints), movementPoints);
 }
 
 bool restorePose(LoadLog & log,
@@ -106,8 +106,8 @@ bool restorePose(LoadLog & log,
     if (size > 1)
     {
         makeSquad(*unit, CosmeticRandom{rng});
-        unit->digging = header.frame == board::digPose;
-        unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
+        unit->entrenching = header.frame == board::entrenchedPose;
+        unit->entrenched = binary::masked(header.frame, slot_rules::entrenchedPose) != 0;
 
         if (!saved.squad)
         {

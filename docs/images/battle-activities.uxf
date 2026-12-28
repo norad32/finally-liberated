@@ -597,7 +597,7 @@ fg=#6e7781</panel_attributes>
       <w>120</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>fire at tile
+    <panel_attributes>fire at location
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>

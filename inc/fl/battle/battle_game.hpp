@@ -1,7 +1,7 @@
 #pragma once
 
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/core/options.hpp"
 #include "fl/io/catalogue.hpp"
@@ -17,6 +17,6 @@ struct BattleGame
     EventSink events;
     Options options{};
     CatalogueStorage catalogue;
-    CommandLog * commandLog{};
+    OrderLog * orderLog{};
     void (*searchStep)(BattleGame & game){};
 };

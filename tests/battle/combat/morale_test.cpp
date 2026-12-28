@@ -21,42 +21,42 @@ struct Morale : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_StartRetreat_If_LossesExceedEveryRoll", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_StartRetreat_If_LossesExceedEveryRoll", "[battle][morale]")
 {
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->rng}, 1, 0);
     CHECK(retreats());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_EndRetreat_If_LossesAreLight", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_EndRetreat_If_LossesAreLight", "[battle][morale]")
 {
     *losses = 21;
     target->flags = retreating;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->rng}, 1, 0);
     CHECK_FALSE(retreats());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_RecoverPartOfTheLosses", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_RecoverPartOfTheLosses", "[battle][morale]")
 {
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->rng}, 1, 0);
     CHECK(*losses == 180);
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_HoldTheLine_If_MoraleSupportIsNear", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_HoldTheLine_If_MoraleSupportIsNear", "[battle][morale]")
 {
     const UnitType moraleSupport{.flags = 0x20000000U};
     add(moraleSupport, 1, {.x = 10, .y = 16}).detachment = 1;
     *losses = 75;
     target->flags = retreating;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->rng}, 1, 0);
     CHECK_FALSE(retreats());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_ClearLosses_If_DetachmentFlies", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_ClearLosses_If_DetachmentFlies", "[battle][morale]")
 {
     foe.flags = 0x4000U;
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->rng}, 1, 0);
     CHECK(*losses == 0);
 }

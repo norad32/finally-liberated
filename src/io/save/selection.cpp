@@ -29,9 +29,9 @@ void restoreWithdrawal(LoadLog & log, Session & session)
             continue;
         }
 
-        log.replace("movement of a retreating unit", std::exchange(unit.movement, 0), 0);
+        log.replace("movement of a retreating unit", std::exchange(unit.movementPoints, 0), 0);
         log.replace("snap fire of a retreating unit", std::exchange(unit.snapFireShots, 0), 0);
-        log.replace("shots of a retreating unit", std::exchange(unit.uses, 0), 0);
+        log.replace("shots of a retreating unit", std::exchange(unit.shotsRemaining, 0), 0);
     }
 }
 

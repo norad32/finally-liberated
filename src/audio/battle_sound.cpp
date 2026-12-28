@@ -30,7 +30,7 @@ void play(Game & game, const battle_event::ShotFired & event)
     weaponSound(&game, event.weapon, false);
 }
 
-void play(Game & game, const battle_event::CloseCombatStrike & event)
+void play(Game & game, const battle_event::CloseCombatHit & event)
 {
     closeCombatSound(&game, event.weapon);
 }

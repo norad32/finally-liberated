@@ -214,7 +214,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     if (!isHuman(battlefield, unit.armyIndex) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)
     {
         const int ground = board::terrainKind(mapCell(battlefield.map, chosen.x, chosen.y)->terrain);
-        unit.dugIn = (ground != 2) && (ground != board::buildingTerrain);
+        unit.entrenched = (ground != 2) && (ground != board::buildingTerrain);
     }
 
     if (placement.rng != nullptr)
@@ -230,7 +230,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
         unit.flags &= ~initialOrders;
     }
 
-    unit.flags |= unit_flag::noOrders;
+    unit.flags |= unit_flag::done;
 
     for (int d = 0; d < board::directions; d++)
     {
@@ -347,7 +347,7 @@ void releaseTiles(Battlefield & battlefield, int armyIndex)
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        unit.unplaced = (unit.armyIndex == armyIndex) && ((unit.flags & unit_flag::noOrders) == 0U);
+        unit.unplaced = (unit.armyIndex == armyIndex) && ((unit.flags & unit_flag::done) == 0U);
     }
 }
 
@@ -357,7 +357,7 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool pl
 {
     battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;
-    battlefield.formationWidth = 2;
+    battlefield.lineFormation = 2;
     Map & map = battlefield.map;
     const int size = map.width * map.height;
     storage::Buffer<uint8_t> buffer{2 * static_cast<size_t>(size)};
@@ -430,7 +430,7 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool pl
 
         for (const Unit & unit : battlefield.allUnits())
         {
-            if ((unit.armyIndex != armyIndex) || (unit.detachment != detachment) || ((unit.flags & unit_flag::noOrders) != 0U))
+            if ((unit.armyIndex != armyIndex) || (unit.detachment != detachment) || ((unit.flags & unit_flag::done) != 0U))
             {
                 continue;
             }

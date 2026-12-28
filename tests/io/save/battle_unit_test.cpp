@@ -18,7 +18,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmbarkationInProgress", "[
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsBoarding", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsEmbarking", "[io][save][tactical]")
 {
     write("0.dat", "previous");
     second.transferAction = 1;

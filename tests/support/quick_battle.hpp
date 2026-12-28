@@ -26,7 +26,7 @@ struct QuickBattle : test_support::BattleFiles
     static constexpr size_t battleOffset = 10815;
     static constexpr size_t zoomOffset = battleOffset + 40;
 
-    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .speed = 10};
+    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .halfMovementRate = 10};
     UnitType aircraft{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
     std::array<DetachmentCard, 2> cards{
         DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
@@ -74,7 +74,7 @@ struct QuickBattle : test_support::BattleFiles
             unit.id = UnitId{static_cast<uint32_t>(17 + armyIndex)};
             unit.position = {.x = 35, .y = armyIndex == 0 ? 60 : 10, .facing = 16};
             unit.route.goal = unit.position;
-            unit.movement = 10;
+            unit.movementPoints = 10;
         }
     }
 

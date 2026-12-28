@@ -146,7 +146,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
             gunnery::spendWeapon(attacker, bank, isSnapFire);
         }
 
-        gunnery::spendDetachmentUses(attacker, battlefield, *weapon);
+        gunnery::spendDetachmentShots(attacker, battlefield, *weapon);
 
         // As in the original, a Bubble Chukka wastes its phase on infantry.
         if ((weapon->effect() == WeaponEffect::BubbleChukka) && target.unitType->isInfantry())
@@ -194,14 +194,14 @@ bool fireSelected(BattleGame & game, const char * site)
         return false;
     }
 
-    if ((attacker.uses != 0) || (attacker.target < 0) || battlefield.units.at(attacker.target).isDestroyed())
+    if ((attacker.shotsRemaining != 0) || (attacker.target < 0) || battlefield.units.at(attacker.target).isDestroyed())
     {
         chooseTarget(battlefield, attacker, false);
     }
 
     game.events(battle_event::ActionTraced{.site = site, .unitIndex = battlefield.unitIndex(attacker)});
 
-    if ((attacker.target < 0) || (attacker.uses == 0))
+    if ((attacker.target < 0) || (attacker.shotsRemaining == 0))
     {
         game.events(battle_event::TargetMissing{});
         return false;
@@ -223,7 +223,7 @@ bool fireSelected(BattleGame & game, const char * site)
         battle->activity.rotateToFire(battle->bank);
         game.events(battle_event::AttackPending{});
         battle->rotationPending = true;
-        battle->cellOrder = false;
+        battle->locationOrder = false;
         return true;
     }
 

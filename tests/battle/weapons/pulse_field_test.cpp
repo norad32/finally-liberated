@@ -64,10 +64,10 @@ struct Fields : test_support::Skirmish
 
 TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
 {
-    shooter->uses = 0;
+    shooter->shotsRemaining = 0;
     Projectile shot{.weapon = &gun, .cell = target->position};
     CHECK_FALSE(weapon::launchPulsaRokkit(*game, *shooter, shot));
-    CHECK(shooter->uses == weapon_bank::cost(2));
+    CHECK(shooter->shotsRemaining == weapon_bank::cost(2));
 }
 
 TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][weapons]")

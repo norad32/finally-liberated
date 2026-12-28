@@ -53,10 +53,10 @@ struct Undo
     Position position;
     int altitude;
     int flightFloor;
-    int movement;
-    int uses;
+    int movementPoints;
+    int shotsRemaining;
     uint32_t flags;
-    bool dugIn;
+    bool entrenched;
     bool valid;
 };
 
@@ -98,7 +98,7 @@ inline constexpr uint32_t inBubble = 0x8000U; // Its next shots hit the unit its
 inline constexpr uint32_t moveOrFire = 0x10000U;
 inline constexpr uint32_t fireAndMove = 0x20000U;
 inline constexpr uint32_t inCloseCombat = 0x40000U;
-inline constexpr uint32_t noOrders = 0x80000U;
+inline constexpr uint32_t done = 0x80000U;
 inline constexpr uint32_t embarked = 0x100000U;
 inline constexpr uint32_t destroyed = 0x200000U;
 inline constexpr uint32_t inactive = embarked | destroyed;
@@ -114,7 +114,7 @@ namespace detachment_flag
 {
 
 inline constexpr uint32_t empty = 0x40U;
-inline constexpr uint32_t spent = 0x80U;
+inline constexpr uint32_t done = 0x80U;
 inline constexpr uint32_t parked = 0x200000U;
 
 } // namespace detachment_flag
@@ -154,8 +154,8 @@ struct Unit
     Position position{};
     int armyIndex{};
     int detachment{};
-    int movement{};
-    int uses{};
+    int movementPoints{};
+    int shotsRemaining{};
     int snapFireShots{}; // Packed per-bank counters for the manual’s Opportunity Fire.
     int engagements{};
     int target{};
@@ -188,9 +188,9 @@ struct Unit
     bool reserved{};
     bool stripped{};
     bool unplaced{}; // Has a provisional position but does not occupy it.
-    bool digging{};
-    bool dugIn{};
-    bool squadMembersDugIn{};
+    bool entrenching{};
+    bool entrenched{};
+    bool squadMembersEntrenched{};
     bool recoilPending{};
     bool recoilBegan{};
     /* Parked strike craft share bit 0x200000 with casualties, but
@@ -211,10 +211,10 @@ struct Unit
             .position = position,
             .altitude = altitude,
             .flightFloor = flightFloor,
-            .movement = movement,
-            .uses = uses,
+            .movementPoints = movementPoints,
+            .shotsRemaining = shotsRemaining,
             .flags = flags,
-            .dugIn = dugIn,
+            .entrenched = entrenched,
             .valid = true,
         };
     }

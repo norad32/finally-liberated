@@ -33,8 +33,8 @@ struct BattleActivities : test_support::Skirmish
         add(foe, 1, {.x = 20, .y = 20});
         add(type, 0, {.x = 2, .y = 20});
         type.flags = unit_type_flag::vehicle;
-        type.speed = 4;
-        shooter->movement = 8;
+        type.halfMovementRate = 4;
+        shooter->movementPoints = 8;
         shooter->position.facing = board::standing(south);
         timing->idle.fill({.ms = 100});
         timing->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
@@ -49,8 +49,8 @@ struct BattleActivities : test_support::Skirmish
 
     void readyReserve()
     {
-        session->units.at(reserve).movement = 8;
-        session->units.at(reserve).uses = 1;
+        session->units.at(reserve).movementPoints = 8;
+        session->units.at(reserve).shotsRemaining = 1;
     }
 
     Projectile & launch(int victim, combat::ImpactResult result, int delay)
@@ -135,7 +135,7 @@ TEST_CASE_METHOD(BattleActivities,
                  "[battle][battle-activity]")
 {
     readyReserve();
-    add(type, 0, {.x = 4, .y = 20}).movement = 8;
+    add(type, 0, {.x = 4, .y = 20}).movementPoints = 8;
     launch(0, penetrated, 10);
     REQUIRE(runUntil(BattleActivity::UnitDone));
     REQUIRE(runUntil(BattleActivity::Idle));
@@ -178,7 +178,7 @@ TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_LeaveMoving_If_SnapFir
     foe.weapon.front() = &gun;
     readyReserve();
     target->position = {.x = 10, .y = 17, .facing = board::standing(0)};
-    target->uses = target->snapFireShots = 1;
+    target->shotsRemaining = target->snapFireShots = 1;
     type.armour.front() = {10, 10, 10, 10, 10};
     shooter->flags |= unit_flag::acted;
     REQUIRE(issueOrder(*game, 10, 13));

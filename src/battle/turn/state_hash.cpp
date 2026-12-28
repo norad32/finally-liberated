@@ -71,14 +71,14 @@ void addUnit(Hash & hash, const Unit & unit)
 {
     hash.add(unit.id, unit.unitType->key, unit.armyIndex, unit.detachment, unit.flags, unit.altitude, unit.flightFloor);
     addPosition(hash, unit.position);
-    hash.add(unit.movement, unit.uses, unit.snapFireShots, unit.engagements, unit.target);
+    hash.add(unit.movementPoints, unit.shotsRemaining, unit.snapFireShots, unit.engagements, unit.target);
     hash.add(unit.disabledSlots, unit.markedSlots, unit.damagedChannels, unit.capacity, unit.shieldsDown, unit.damage);
     hash.add(keyOf(unit.replacement),
              unit.quantity,
              unit.squadMemberDelays,
              unit.memberOffsets,
-             unit.dugIn,
-             unit.digging,
+             unit.entrenched,
+             unit.entrenching,
              unit.detached,
              unit.unplaced);
 

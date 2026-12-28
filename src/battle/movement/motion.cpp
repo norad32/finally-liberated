@@ -128,7 +128,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
 {
     Unit & unit = battlefield.units.at(battlefield.selected);
 
-    if (unit.isSquad() && !unit.arrived && !unit.dugIn)
+    if (unit.isSquad() && !unit.arrived && !unit.entrenched)
     {
         captureSquadPositions(battlefield, unit);
     }
@@ -145,7 +145,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
 void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
 {
     const Battlefield & battlefield = game.battlefield;
-    unit.dugIn = false;
+    unit.entrenched = false;
     const Position position = unit.position;
     const Position q = unit.route.next;
     const int d = board::heading(q.facing);
@@ -232,7 +232,7 @@ void rotateSquadToFire(BattleGame & game, int priorHeading)
     Battle & battle = *battlefield.battle;
     Unit & unit = battlefield.units.at(battlefield.selected);
 
-    if (!unit.isSquad() || unit.dugIn)
+    if (!unit.isSquad() || unit.entrenched)
     {
         return;
     }

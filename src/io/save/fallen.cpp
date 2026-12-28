@@ -95,7 +95,7 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
         }
 
         const bool infantry = (type->flags & unit_type_flag::classMask) == unit_type_flag::infantry;
-        const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::dugInPose;
+        const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::entrenchedPose;
         Fallen & item = battle.fallen.at(count);
         item.cell = {.x = record.column, .y = record.row};
         item.x = record.x;

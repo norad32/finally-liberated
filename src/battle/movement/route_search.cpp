@@ -201,7 +201,7 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
         scores.at(idx) = total;
 
         if (reach && (battlefield.currentPlayer == battlefield.viewer) && (battlefield.battle->range == 1) &&
-            (total <= unit.movement + 1))
+            (total <= unit.movementPoints + 1))
         {
             map.cells.at(idx).feature |= 1U;
         }
@@ -271,7 +271,7 @@ int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool 
             continue;
         }
 
-        if (reach && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit.movement))
+        if (reach && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit.movementPoints))
         {
             break;
         }

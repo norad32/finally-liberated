@@ -11,7 +11,7 @@ body:
     attributes:
       label: Problem
       description: What happens, and when?
-      placeholder: A squad that has dug in ignores my move orders.
+      placeholder: An entrenched squad ignores my move orders.
     validations:
       required: true
   - type: textarea

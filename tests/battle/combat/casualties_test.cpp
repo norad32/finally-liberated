@@ -28,7 +28,7 @@ struct Casualties : test_support::Skirmish
     Unit & board(int order)
     {
         Unit & squad = add(troops, 0, shooter->position);
-        squad.flags = unit_flag::squad | unit_flag::noOrders | unit_flag::embarked;
+        squad.flags = unit_flag::squad | unit_flag::done | unit_flag::embarked;
         squad.squadMemberDelays = {1, 1, 1, 1, 1};
         squad.transportId = shooter->id;
         squad.passengerOrder = order;

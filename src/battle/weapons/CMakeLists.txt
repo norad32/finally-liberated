@@ -18,7 +18,7 @@ target_sources(fl_battle PRIVATE
     recoil.cpp
     shot.cpp
     snap_fire.cpp
-    tile_fire.cpp
+    fire_at_location.cpp
     volley.cpp
     vortex_missile.cpp
     warp_missile.cpp

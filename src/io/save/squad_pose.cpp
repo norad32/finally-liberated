@@ -47,10 +47,10 @@ battle_file::SquadRecord captureSquadPose(const Unit & unit)
 
 void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Unit & unit, int size)
 {
-    if ((size == 2) && (unit.digging || unit.dugIn))
+    if ((size == 2) && (unit.entrenching || unit.entrenched))
     {
         log.repair("a pair of figures was dug in");
-        unit.digging = unit.dugIn = false;
+        unit.entrenching = unit.entrenched = false;
     }
 
     if (record.memberOffsetsX != record.duplicateMemberOffsetsX)

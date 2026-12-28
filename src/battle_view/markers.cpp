@@ -2,8 +2,8 @@
 #include "battle_view/view.hpp"
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
@@ -135,18 +135,18 @@ void restartPoses(Game & game, const Unit & unit, int previousLength)
     unitView.posePending = true;
 }
 
-void mark(Game & game, const battle_event::DigInStarted & event)
+void mark(Game & game, const battle_event::EntrenchStarted & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     restartPoses(game, unit, unit.timing->idleCount.at(board::heading(unit.position.facing)));
 }
 
-void mark(Game & game, const battle_event::CoverLeft & event)
+void mark(Game & game, const battle_event::Unentrenched & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     const int heading = board::heading(unit.position.facing);
     UnitView & unitView = game.session.viewOf(unit);
-    restartPoses(game, unit, unit.timing->dugIn.at(heading).count);
+    restartPoses(game, unit, unit.timing->entrenched.at(heading).count);
 
     // As in the original, the squad leader can run past its idle animation into that of the next heading.
     int & frame = unitView.poseFrame.at(board::squadLeader);
@@ -328,7 +328,7 @@ void mark(Game & game, const battle_event::TurnStarted & event)
 
 void showRange(Game & game)
 {
-    std::ignore = submit(game, battle_command::ShowRange{.mode = game.session.battle->range});
+    std::ignore = submit(game, battle_order::ShowRange{.mode = game.session.battle->range});
 }
 
 void battle_markers::listen(Game & game)

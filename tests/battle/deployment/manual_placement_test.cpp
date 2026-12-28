@@ -84,7 +84,7 @@ struct Column : Deployment
         session->zones = deploymentZones(relief, 1);
         session->count = 2;
         session->moveInFormation = true;
-        session->formationWidth = 2;
+        session->lineFormation = 2;
 
         for (Unit & unit : std::span{session->units}.first(2))
         {

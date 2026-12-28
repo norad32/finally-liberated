@@ -45,9 +45,9 @@ struct UnitSave : test_support::BattleSave
 
 } // namespace
 
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepWeaponUsesSeparateFromSnapFireShots", "[io][save][unit]")
+TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepShotsRemainingSeparateFromSnapFireShots", "[io][save][unit]")
 {
-    unit.uses = 0x2112;
+    unit.shotsRemaining = 0x2112;
     unit.snapFireShots = 0x1001;
     CHECK(savedUnit().substr(10, 4) == "\x12\x21\x01\x10"sv);
 }

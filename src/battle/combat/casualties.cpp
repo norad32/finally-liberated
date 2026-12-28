@@ -198,11 +198,12 @@ void showCasualty(BattleGame & game, Unit & target, int squadMember)
     }
 
     const int frame = unitFrame(target);
-    constexpr unsigned dugInBit = 0x1000U;
+    constexpr unsigned entrenchedBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool dugIn = squadMember == board::squadLeader ? binary::masked(frame, dugInBit) != 0 : target.squadMembersDugIn;
+    const bool entrenched =
+        squadMember == board::squadLeader ? binary::masked(frame, entrenchedBit) != 0 : target.squadMembersEntrenched;
     const auto direction = static_cast<unsigned>(board::heading(frame + rotation - 1));
-    item.frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
+    item.frame = static_cast<int>(fallingPose | (entrenched ? entrenchedBit : 0U) | direction);
 
     if (target.isAircraft())
     {
@@ -250,7 +251,7 @@ Unit * passenger(Battlefield & battlefield, const Unit & transport, int passenge
 
 void removePassengers(BattleGame & game, Unit & target)
 {
-    // Process passengers in boarding order before the transport's
+    // Process passengers in embarking order before the transport's
     // falling pose. An embarked casualty has no visible debris.
     struct Manifest
     {

@@ -48,14 +48,14 @@ bool enemy(const Battlefield & battlefield, const Unit & unit, const Unit & othe
 
 bool canFight(const Unit & unit)
 {
-    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.dugIn ? 1 : 0).front().count != 0);
+    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.entrenched ? 1 : 0).front().count != 0);
 }
 
 void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
 {
     const Unit & target = battlefield.units.at(i);
 
-    if ((staggeredDistance(attacker.position, target.position) > attacker.unitType->speed) || !canFight(attacker) ||
+    if ((staggeredDistance(attacker.position, target.position) > attacker.unitType->halfMovementRate) || !canFight(attacker) ||
         !canFight(target))
     {
         return;
@@ -70,7 +70,7 @@ void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
 
     const int cost = routeCost(battlefield, attacker, target.position.x, target.position.y, true);
 
-    if ((cost != 0) && (cost <= attacker.movement + 1))
+    if ((cost != 0) && (cost <= attacker.movementPoints + 1))
     {
         c->close = value;
         c->contact = i;
@@ -179,7 +179,7 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
 
 void rateWeapon(Battlefield & battlefield, Dice dice, Unit & unit, Choices & c, int bank)
 {
-    if (weapon_bank::value(unit.uses, bank) != 0)
+    if (weapon_bank::value(unit.shotsRemaining, bank) != 0)
     {
         c.scanned = -1;
         const WeaponProfile profile = weaponProfile(unit, bank);
@@ -219,7 +219,7 @@ Assessment chooseAction(Battlefield & battlefield, Unit & unit, Choices & c, int
 
     if (c.move == noScore)
     {
-        if (unit.movement == 0)
+        if (unit.movementPoints == 0)
         {
             result.holds = true;
             return result;
@@ -275,7 +275,8 @@ Assessment chooseAction(Battlefield & battlefield, Unit & unit, Choices & c, int
 
 Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
 {
-    if (((unit.flags & (unit_flag::noOrders | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
+    if (((unit.flags & (unit_flag::done | unit_flag::embarked)) != 0U) ||
+        ((unit.movementPoints == 0) && (unit.shotsRemaining == 0)))
     {
         return {};
     }

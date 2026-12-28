@@ -1,8 +1,8 @@
 #include "fl/ui/battle_view.hpp"
 #include "battle_view/view.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
@@ -171,7 +171,7 @@ void confirmEndPhase(Game * game)
     const Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
 
-    if (layoutPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data()))
+    if (layoutPrompt(game, (battle->noSelection ? view.detachmentDoneQuestion : view.end_question).data()))
     {
         /* Prompt style 3 registers Right first, but places it on the right. */
         for (int i = 0; i < 2; i++)
@@ -196,7 +196,7 @@ void requestEndPhase(Game * game)
         return;
     }
 
-    if ((session.detachmentActivated != 1) || !submit(*game, battle_command::EndPhase{}))
+    if ((session.detachmentActivated != 1) || !submit(*game, battle_order::EndPhase{}))
     {
         confirmEndPhase(game);
     }

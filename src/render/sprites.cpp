@@ -1043,8 +1043,8 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
             }
             else
             {
-                constexpr unsigned dugInBit = 0x1000U;
-                poses = binary::masked(item->frame, dugInBit) != 0 ? &art.dugInLoss : &art.destroyed;
+                constexpr unsigned entrenchedBit = 0x1000U;
+                poses = binary::masked(item->frame, entrenchedBit) != 0 ? &art.entrenchedLoss : &art.destroyed;
             }
 
             break;
@@ -1351,12 +1351,12 @@ void selectAutomaticPose(const Battle * battle,
 {
     if (battle == nullptr)
     {
-        const auto & sequence = unit->sheet->sequence(k, dir, unit->dugIn);
+        const auto & sequence = unit->sheet->sequence(k, dir, unit->entrenched);
         pose = &sequence.at(unitView.poseFrame.at(k));
     }
     else if (automatic)
     {
-        pose = unit->digging ? &art->dig.at(unitView.poseFrame.at(k)) : &art->still.at(dir);
+        pose = unit->entrenching ? &art->entrenchAnimation.at(unitView.poseFrame.at(k)) : &art->still.at(dir);
     }
     else
     {
@@ -1397,15 +1397,15 @@ void selectSquadMemberPose(const Unit * unit,
                            const UnitArt * art,
                            const Pose *& pose)
 {
-    if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unitView.displayedRecoil == 0) &&
-        (k == 4 ? unit->dugIn : unit->squadMembersDugIn))
+    if ((art != nullptr) && (n > 1) && !unit->entrenching && !unit->route.active && (unitView.displayedRecoil == 0) &&
+        (k == 4 ? unit->entrenched : unit->squadMembersEntrenched))
     {
-        pose = &art->dugIn.at(dir).at(unitView.poseFrame.at(k) % art->dugInFrames.at(dir));
+        pose = &art->entrenched.at(dir).at(unitView.poseFrame.at(k) % art->entrenchedFrames.at(dir));
     }
 
     if ((art != nullptr) && (binary::masked(unitView.displayedRecoil, sprite_art::closeCombatBit) != 0))
     {
-        const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->dugIn)).at(dir);
+        const auto & poses = art->closeCombat.at(static_cast<size_t>(unit->entrenched)).at(dir);
         int cycle = 0;
 
         for (int h = 0; (h < sprite_art::driveFrames) && (poses.at(h).count != 0); h++)
@@ -1622,7 +1622,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, SquadMemberV
 
     selectAutomaticPose(battle, unit, unitView, dir, k, art, pose, automatic);
 
-    if ((battle != nullptr) && automatic && ((n > 1) || ((unit->flags & unit_flag::titan) != 0U)) && !unit->digging &&
+    if ((battle != nullptr) && automatic && ((n > 1) || ((unit->flags & unit_flag::titan) != 0U)) && !unit->entrenching &&
         !unit->arrived && !unit->route.active)
     {
         pose = &art->idle.at(art->start.at(dir) + unitView.poseFrame.at(k));
@@ -1644,9 +1644,9 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, SquadMemberV
     {
         selectRecoilPose(unit, unitView, dir, art, pose);
     }
-    else if (!automatic && unit->digging)
+    else if (!automatic && unit->entrenching)
     {
-        pose = &art->dig.at(unitView.poseFrame.at(k));
+        pose = &art->entrenchAnimation.at(unitView.poseFrame.at(k));
     }
     else if ((battle != nullptr) && (!automatic || (isHotseat(*session) && (n == 1))) &&
              ((unitView.poseDelay.at(k) > 0) || ((n > 1) && unit->recoilPending)) && !unit->arrived &&
@@ -1655,7 +1655,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, SquadMemberV
         pose = &art->idle.at(art->start.at(dir) + unitView.poseFrame.at(k));
     }
 
-    /* A hidden step can leave the other squad members dug in after the squad leader switches back to the
+    /* A hidden step can leave the other squad members entrenched after the squad leader switches back to the
        ordinary idle. */
     selectSquadMemberPose(unit, unitView, dir, n, k, art, pose);
 }
@@ -1761,7 +1761,7 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
         if ((battle != nullptr) && (unitView.fallen.at(k) != 0))
         {
             const Fallen * item = &battle->fallen.at(unitView.fallen.at(k) - 1);
-            const auto & loss = binary::masked(item->frame, board::dugIn) != 0 ? art->dugInLoss : art->destroyed;
+            const auto & loss = binary::masked(item->frame, board::entrenched) != 0 ? art->entrenchedLoss : art->destroyed;
             paintPose(game,
                       &loss.at(board::heading(item->frame)),
                       item->x - (board::tilePixels * session->left),

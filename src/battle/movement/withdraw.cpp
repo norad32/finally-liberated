@@ -111,7 +111,7 @@ void withdrawUnits(BattleGame & game)
 
         /* A timed first-half wait can outlive the last movement point. Test the displayed action
            and keep its midpoint callback active across the player dialog. */
-        if (unit.route.active && ((unit.movement != 0) || (unit.squadMembers.at(board::squadLeader).wait == 0)))
+        if (unit.route.active && ((unit.movementPoints != 0) || (unit.squadMembers.at(board::squadLeader).wait == 0)))
         {
             return;
         }
@@ -142,7 +142,7 @@ void withdrawUnits(BattleGame & game)
 
         battle->noSelection = true;
         game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
-        unit.movement = 0;
+        unit.movementPoints = 0;
 
         if (atExit(battlefield.map, unit.position))
         {
@@ -160,7 +160,7 @@ void withdrawUnits(BattleGame & game)
         }
 
         unit.flags &= ~unit_flag::withdrawing;
-        unit.movement = 2 * unit.unitType->speed;
+        unit.movementPoints = 2 * unit.unitType->halfMovementRate;
         battlefield.selected = i;
         battle->noSelection = false;
         const Position goal = exitGoal(battlefield, Dice{game.rng}, unit);

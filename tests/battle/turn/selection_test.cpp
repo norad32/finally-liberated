@@ -16,7 +16,7 @@ struct Selection : test_support::Skirmish
 
     Selection()
     {
-        second->uses = 1;
+        second->shotsRemaining = 1;
         recordEvents();
     }
 
@@ -36,7 +36,7 @@ TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReportNextUnit", "[battle][selecti
 
 TEST_CASE_METHOD(Selection, "CycleUnit_Should_KeepSelection_If_NoOtherUnitCanAct", "[battle][selection]")
 {
-    second->uses = 0;
+    second->shotsRemaining = 0;
     cycleUnit(*game, 0);
     CHECK(session->selected == 0);
     CHECK(events.empty());

@@ -162,7 +162,7 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
             return false;
         }
 
-        unitType->speed = binary::signedByte(&reader);
+        unitType->halfMovementRate = binary::signedByte(&reader);
         unitType->movement = binary::signedByte(&reader);
         unitType->closeAssaultFactor = binary::signedByte(&reader);
 

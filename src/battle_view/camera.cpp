@@ -21,7 +21,7 @@ void watch(Game & game, const battle_event::UnitActed & event)
                         event.atTarget ? battle_view::Framing::IncludeTarget : battle_view::Framing::UnitOnly);
 }
 
-void watch(Game & game, const battle_event::CellActed & event)
+void watch(Game & game, const battle_event::LocationActed & event)
 {
     battle_view::centre(&game.session, event.cell);
 }

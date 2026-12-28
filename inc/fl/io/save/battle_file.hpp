@@ -180,8 +180,8 @@ struct UnitRecord
     int16_t x{};
     int16_t y{};
     uint32_t flags{};
-    uint16_t movement{};
-    uint16_t uses{};
+    uint16_t movementPoints{};
+    uint16_t shotsRemaining{};
     uint16_t snapFireShots{};
     uint16_t facing{};
     int16_t formationX{};
@@ -200,8 +200,8 @@ struct UnitRecord
         file(unit.x,
              unit.y,
              unit.flags,
-             unit.movement,
-             unit.uses,
+             unit.movementPoints,
+             unit.shotsRemaining,
              unit.snapFireShots,
              unit.facing,
              unit.formationX,

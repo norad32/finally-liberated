@@ -121,12 +121,12 @@ WeaponProfile weaponProfile(const Unit & unit, int bank)
 {
     WeaponProfile profile = {.end = -1, .bank = bank};
 
-    if ((binary::masked(unit.uses, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
+    if ((binary::masked(unit.shotsRemaining, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
     {
         return profile;
     }
 
-    while (weapon_bank::value(unit.uses, bank) == 0)
+    while (weapon_bank::value(unit.shotsRemaining, bank) == 0)
     {
         bank = (bank + 1) % 4;
     }

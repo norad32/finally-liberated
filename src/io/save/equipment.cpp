@@ -57,11 +57,12 @@ bool validBanks(const Unit & unit)
     // Each bank has its own nibble. Bank three never reacts.
     for (int i = 0; std::cmp_less(i, banks.size()); i++)
     {
-        const int uses = weapon_bank::value(unit.uses, i);
+        const int shotsRemaining = weapon_bank::value(unit.shotsRemaining, i);
         const int shots = weapon_bank::value(unit.snapFireShots, i);
         const bool empty = (i != 0) && (banks.at(i) == 0);
 
-        if ((empty && ((uses != 0) || (shots != 0))) || (uses > (i == thirdBank ? 1 : 2)) || (shots > (i == thirdBank ? 0 : 1)))
+        if ((empty && ((shotsRemaining != 0) || (shots != 0))) || (shotsRemaining > (i == thirdBank ? 1 : 2)) ||
+            (shots > (i == thirdBank ? 0 : 1)))
         {
             return false;
         }
@@ -210,7 +211,7 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
 
     if (!validBanks(unit))
     {
-        return log.reject(LoadFailure::Damaged, "shots {:#x}, snap fire {:#x}", unit.uses, unit.snapFireShots);
+        return log.reject(LoadFailure::Damaged, "shots {:#x}, snap fire {:#x}", unit.shotsRemaining, unit.snapFireShots);
     }
 
     return saved.titan && restoreTitan(log, *saved.titan, unit, catalogue);

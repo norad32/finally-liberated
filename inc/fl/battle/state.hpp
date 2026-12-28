@@ -34,8 +34,8 @@ inline constexpr int markerDurationMs = 450;
 struct Battle
 {
     BattleTiming timing;
-    int reviewMovement{};
-    int reviewUses{};
+    int reviewMovementPoints{};
+    int reviewShotsRemaining{};
     int reviewLosses{};
     int speed{};
     uint32_t step{};
@@ -45,7 +45,7 @@ struct Battle
     int localDirection{};
     bool rotationPending{};
     bool localUndo{};
-    bool cellOrder{};
+    bool locationOrder{};
     bool deflectorShields{};
     Position areaFocus{};
     bool finishingStep{};
@@ -81,8 +81,8 @@ struct Battle
     std::vector<Fire> fires;
     bool impactForgotten{};
     int lastUnitIndex{};
-    int lastMovement{};
-    int lastUses{};
+    int lastMovementPoints{};
+    int lastShotsRemaining{};
     bool routePreview{};
     Unit * sortie{};
     int priorSelection{-1};

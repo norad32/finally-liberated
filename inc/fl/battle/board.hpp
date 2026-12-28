@@ -14,7 +14,7 @@ inline constexpr int advancing = 0x30;
 inline constexpr int charging = 0x50;
 inline constexpr int defending = 0x60;
 inline constexpr int wreck = 0x400;
-inline constexpr int dugIn = 0x1000;
+inline constexpr int entrenched = 0x1000;
 inline constexpr int diagonalCrossing = 8;
 [[nodiscard]] constexpr int withHeading(int pose, int direction) noexcept
 {
@@ -31,7 +31,7 @@ inline constexpr int fortress = 35;
 inline constexpr int dieSides = 6;
 inline constexpr int percent = 100;
 inline constexpr int cruiseAltitude = 256;
-inline constexpr int digPose = 0x804;
+inline constexpr int entrenchedPose = 0x804;
 inline constexpr int stepDelayMs = 150;
 inline constexpr unsigned terrainMask = 7U;
 inline constexpr int elevationStep = 16;

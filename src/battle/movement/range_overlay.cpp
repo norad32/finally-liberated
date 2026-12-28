@@ -86,7 +86,7 @@ bool withinMovement(Battlefield & battlefield, int x, int y)
         routes::search(battlefield, unit, unit.position.x, unit.position.y, true, Occupancy::Live);
     }
 
-    return battlefield.search.routeCosts.at(cellIndex(battlefield.map, x, y)) <= unit.movement + 1;
+    return battlefield.search.routeCosts.at(cellIndex(battlefield.map, x, y)) <= unit.movementPoints + 1;
 }
 
 bool updateRange(Battlefield & battlefield)

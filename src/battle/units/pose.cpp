@@ -50,19 +50,19 @@ int unitFrame(const Unit & unit)
 
     if (unit.recoil != 0)
     {
-        const bool addDugIn =
-            unit.dugIn && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::dugIn)) == 0);
-        return board::withHeading(unit.recoil + (addDugIn ? board::dugIn : 0), board::heading(unit.position.facing));
+        const bool addEntrenched =
+            unit.entrenched && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::entrenched)) == 0);
+        return board::withHeading(unit.recoil + (addEntrenched ? board::entrenched : 0), board::heading(unit.position.facing));
     }
 
-    if (unit.digging)
+    if (unit.entrenching)
     {
-        return board::digPose;
+        return board::entrenchedPose;
     }
 
-    if (unit.dugIn)
+    if (unit.entrenched)
     {
-        return board::withHeading(board::dugIn, board::heading(unit.position.facing));
+        return board::withHeading(board::entrenched, board::heading(unit.position.facing));
     }
 
     if (walking)

@@ -52,7 +52,7 @@ bool canAffordStep(const Battlefield & battlefield, const Unit & unit)
 
     const int direction = unit.route.runs.front().direction;
     const int cost = stepCost(battlefield, unit, unit.position.x, unit.position.y, direction, true);
-    return (cost <= unit.movement) || (cost >= route_flag::blocked);
+    return (cost <= unit.movementPoints) || (cost >= route_flag::blocked);
 }
 
 void leaveHalfTurned(Unit & unit, int heading)
@@ -183,38 +183,38 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
 
 } // namespace
 
-DigInResult digIn(const BattleGame & game, Unit & unit)
+EntrenchResult entrench(const BattleGame & game, Unit & unit)
 {
-    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.dugIn)
+    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.entrenched)
     {
-        return DigInResult::Refused;
+        return EntrenchResult::Refused;
     }
 
-    if (!canDigIn(game.battlefield.map, unit.position.x, unit.position.y))
+    if (!canEntrench(game.battlefield.map, unit.position.x, unit.position.y))
     {
-        return DigInResult::WrongGround;
+        return EntrenchResult::WrongGround;
     }
 
-    if (unit.movement < unit.unitType->speed)
+    if (unit.movementPoints < unit.unitType->halfMovementRate)
     {
-        return DigInResult::TooTired;
+        return EntrenchResult::TooTired;
     }
 
-    unit.digging = true;
-    unit.movement = unit.uses = 0;
-    game.events(battle_event::DigInStarted{.unitIndex = game.battlefield.unitIndex(unit)});
-    return DigInResult::Started;
+    unit.entrenching = true;
+    unit.movementPoints = unit.shotsRemaining = 0;
+    game.events(battle_event::EntrenchStarted{.unitIndex = game.battlefield.unitIndex(unit)});
+    return EntrenchResult::Started;
 }
 
-bool leaveCover(const BattleGame & game, Unit & unit)
+bool unentrench(const BattleGame & game, Unit & unit)
 {
-    if (!unit.dugIn)
+    if (!unit.entrenched)
     {
         return false;
     }
 
-    unit.dugIn = unit.squadMembersDugIn = false;
-    game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
+    unit.entrenched = unit.squadMembersEntrenched = false;
+    game.events(battle_event::Unentrenched{.unitIndex = game.battlefield.unitIndex(unit)});
     return true;
 }
 
@@ -225,7 +225,7 @@ bool issueOrder(BattleGame & game, int x, int y)
     const int dx = x - lead.position.x;
     const int dy = y - lead.position.y;
 
-    if (!battlefield.battle->activity.idle() || (lead.movement == 0) || lead.dugIn ||
+    if (!battlefield.battle->activity.idle() || (lead.movementPoints == 0) || lead.entrenched ||
         (mapCell(battlefield.map, x, y) == nullptr))
     {
         return false;
@@ -372,10 +372,10 @@ void undoOrder(BattleGame & game)
             unit.flightDelta = unit.flightDelay = 0;
         }
 
-        unit.movement = unit.undo.movement;
-        unit.uses = unit.undo.uses;
+        unit.movementPoints = unit.undo.movementPoints;
+        unit.shotsRemaining = unit.undo.shotsRemaining;
         unit.flags = unit.undo.flags;
-        unit.dugIn = unit.undo.dugIn;
+        unit.entrenched = unit.undo.entrenched;
         unit.undo.valid = false;
         routes::stop(game, unit);
         unit.route.finishing = false;

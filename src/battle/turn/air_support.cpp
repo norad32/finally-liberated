@@ -53,8 +53,8 @@ Unit * launchAircraft(BattleGame & game)
     {
         if ((unit.armyIndex != battlefield.currentPlayer) || unit.detached ||
             ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) || !unit.isDestroyed() ||
-            ((unit.flags & unit_flag::noOrders) != 0U) || (unit.uses == 0) ||
-            ((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
+            ((unit.flags & unit_flag::done) != 0U) || (unit.shotsRemaining == 0) ||
+            ((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::done) != 0U))
         {
             continue;
         }
@@ -114,7 +114,7 @@ void recall(BattleGame & game)
 
     if (!unit->detached)
     {
-        unit->flags |= unit_flag::noOrders | unit_flag::destroyed;
+        unit->flags |= unit_flag::done | unit_flag::destroyed;
         unit->recallFrame = board::standing(hostile(battlefield, unit->armyIndex, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;

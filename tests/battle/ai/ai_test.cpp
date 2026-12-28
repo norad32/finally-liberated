@@ -39,8 +39,8 @@ struct AiTurn : test_support::Skirmish
         foe.first.front() = 1;
         foe.second.front() = 80;
         foe.weapon.front() = &gun;
-        foe.speed = 4;
-        target->uses = 1;
+        foe.halfMovementRate = 4;
+        target->shotsRemaining = 1;
     }
 
     // The second detachment is cheaper than the first.
@@ -48,14 +48,14 @@ struct AiTurn : test_support::Skirmish
     {
         Unit & unit = add(foe, 1, {.x = 12, .y = 14});
         unit.detachment = 1;
-        unit.uses = 1;
+        unit.shotsRemaining = 1;
         session->armies.at(1).cards.at(1) = &cheap;
         return unit;
     }
 
-    [[nodiscard]] bool spent(int detachment) const
+    [[nodiscard]] bool done(int detachment) const
     {
-        return (session->armies.at(1).detachmentFlags.at(detachment) & detachment_flag::spent) != 0U;
+        return (session->armies.at(1).detachmentFlags.at(detachment) & detachment_flag::done) != 0U;
     }
 };
 
@@ -66,7 +66,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
     aiOrder(*game);
     CHECK(battle->shotCount == 1);
     CHECK(target->target == 0);
-    CHECK(target->uses == 0);
+    CHECK(target->shotsRemaining == 0);
 }
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
@@ -86,15 +86,15 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_Activa
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][ai]")
 {
-    target->uses = 0;
+    target->shotsRemaining = 0;
     aiOrder(*game);
-    CHECK(spent(0));
+    CHECK(done(0));
     CHECK(session->currentPlayer == 1);
 }
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_EndPhase_If_EveryDetachmentIsFinished", "[battle][ai]")
 {
-    session->armies.at(1).detachmentFlags.front() = detachment_flag::spent;
+    session->armies.at(1).detachmentFlags.front() = detachment_flag::done;
     aiOrder(*game);
     CHECK(session->currentPlayer == 0);
 }
@@ -104,7 +104,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle]
     session->zoom = 2; // The whole map is in view, so the camera stays where it is.
     gun.range = 3;
     target->position = {.x = 10, .y = 18};
-    target->movement = 4;
+    target->movementPoints = 4;
     aiOrder(*game);
     const Position goal = target->route.goal;
     CHECK(battle->shotCount == 0);
@@ -133,12 +133,12 @@ TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_ChangeNothing", "[battle][ai]")
     CHECK(stateHash(*session, game->rng) == before);
 }
 
-TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_HoldUnit_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
+TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_MarkUnitDone_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
 {
-    target->uses = 0;
-    target->movement = 0;
+    target->shotsRemaining = 0;
+    target->movementPoints = 0;
     CHECK(assessUnit(*session, Dice{game->rng}, *target).total == 0);
-    target->uses = 1;
+    target->shotsRemaining = 1;
     session->units.front().flags |= unit_flag::destroyed;
     CHECK(assessUnit(*session, Dice{game->rng}, *target).holds);
 }

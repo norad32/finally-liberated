@@ -54,7 +54,7 @@ struct BattleState
     Map map;
     DeploymentZones zones{};
     int selected{};
-    int formationWidth{};
+    int lineFormation{};
     bool moveInFormation{};
 
     // The compact tactical order uses signed indices with -1 for no unit.

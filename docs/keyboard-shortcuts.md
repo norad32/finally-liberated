@@ -87,9 +87,9 @@ When naming an army leader, type the name and use `Backspace` to erase.
 
 | Key | Action |
 | --- | --- |
-| `D` | Cycle formation width |
+| `D` | Cycle line formation |
 | `B` | Embark or disembark |
-| `E` | Dig in or out |
+| `E` | Entrench or unentrench |
 | `O` | Place a Quick Battle objective |
 | `C` | Centre on unit |
 | `G` | Toggle grid |
@@ -106,11 +106,11 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | Key | Action |
 | --- | --- |
 | `N` | Next unit |
-| `Space` | Hold position and skip unit |
+| `Space` | Mark the current unit done |
 | `I` | Toggle formation movement |
 | `U` | Undo movement |
 | `B` | Embark or disembark |
-| `E` | Dig in or out |
+| `E` | Entrench or unentrench |
 | `,` / `.` | Lower / raise altitude |
 | Right-click empty terrain | Rotate the selected unit |
 

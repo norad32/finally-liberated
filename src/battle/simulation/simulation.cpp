@@ -10,9 +10,9 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
@@ -51,9 +51,9 @@ BattleActivityResult dispatchActivity(BattleGame & game)
         const int heading = board::heading(unitFrame(game.battlefield.units.at(game.battlefield.selected)));
         battle->activity.rest();
 
-        if (battle->cellOrder)
+        if (battle->locationOrder)
         {
-            fireCell(game, battle->areaFocus);
+            fireAtLocation(game, battle->areaFocus);
         }
         else
         {
@@ -321,7 +321,7 @@ bool advanceBattle(BattleGame & game)
 
         if (battle && battle->awaitingStart)
         {
-            std::ignore = submit(game, battle_command::StartPhase{});
+            std::ignore = submit(game, battle_order::StartPhase{});
         }
     }
 

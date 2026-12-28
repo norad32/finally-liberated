@@ -22,7 +22,7 @@ namespace save_io
 namespace
 {
 
-constexpr unsigned detachmentState = detachment_flag::parked | detachment_flag::spent;
+constexpr unsigned detachmentState = detachment_flag::parked | detachment_flag::done;
 
 bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
 {
@@ -184,7 +184,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
     record.facing = board::heading(army.anchors.at(index).facing);
     record.units = header.count;
     record.rows = 1;
-    record.columns = slot_rules::formationWidth;
+    record.columns = slot_rules::lineFormation;
     record.flags = header.flags;
     record.armyIndex = armyIndex;
     record.slot = slot;
@@ -217,7 +217,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     const int key = record.card;
 
     if (!log.inRange("facing", record.facing, 0, slot_rules::lastHeading) || !log.expect("rows", record.rows, 1) ||
-        !log.expect("columns", record.columns, slot_rules::formationWidth) ||
+        !log.expect("columns", record.columns, slot_rules::lineFormation) ||
         !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("slot", slot, 1, 4) ||
         !log.expect("unused value", record.unused, 0))
     {

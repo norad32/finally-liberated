@@ -335,7 +335,7 @@ void drawStrategicMapControls(Game * game,
     }
 
     if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapOrders) ||
-        (game->screen == Screen::StrategicMapSpent))
+        (game->screen == Screen::StrategicMapDone))
     {
         drawPrompt(game, session->view.caption.data());
     }

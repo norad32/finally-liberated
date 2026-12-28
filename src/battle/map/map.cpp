@@ -4,7 +4,7 @@
 #include "fl/buffer.hpp"
 #include "io/structures.hpp"
 
-bool canDigIn(const Map & map, int x, int y)
+bool canEntrench(const Map & map, int x, int y)
 {
     const Cell * cell = mapCell(map, x, y);
     return !map.city && (cell != nullptr) && (board::terrainKind(cell->terrain) != 2) &&

@@ -14,7 +14,7 @@
 namespace
 {
 
-constexpr unsigned spent = 0x80U;
+constexpr unsigned done = 0x80U;
 
 // The human's army faces two Ork armies of the AI. Each has one unit.
 struct ThreeArmies : test_support::Skirmish
@@ -84,7 +84,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeOnlyIncomingArmy_If_EnemyH
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_ActivationsAlternate", "[battle][phase]")
 {
     game->playMode = 1;
-    session->armies.at(1).detachmentFlags.front() = spent;
+    session->armies.at(1).detachmentFlags.front() = done;
     passPhase(*game);
     CHECK(session->currentPlayer == 2);
     CHECK(session->turn == 1);
@@ -96,7 +96,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_DetachmentTur
     contest(*shooter);
     target->position = {.x = 10, .y = 20};
     third->position = {.x = 20, .y = 20};
-    session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = spent;
+    session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = done;
     passPhase(*game);
     CHECK(session->turn == 2);
     CHECK(points(1) == 75);
@@ -115,19 +115,19 @@ TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAllies
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RefreshIncomingArmy", "[battle][phase]")
 {
-    foe.speed = 4;
-    target->digging = true;
+    foe.halfMovementRate = 4;
+    target->entrenching = true;
     passPhase(*game);
-    CHECK(target->movement == 8);
-    CHECK(third->movement == 0);
-    CHECK(target->dugIn);
+    CHECK(target->movementPoints == 8);
+    CHECK(third->movementPoints == 0);
+    CHECK(target->entrenched);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_FinishDetachmentsOfOutgoingArmy", "[battle][phase]")
 {
     shooter->undo.valid = true;
     passPhase(*game);
-    CHECK((session->armies.front().detachmentFlags.front() & spent) != 0U);
+    CHECK((session->armies.front().detachmentFlags.front() & done) != 0U);
     CHECK_FALSE(shooter->undo.valid);
 }
 
@@ -166,7 +166,7 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_AiMoves", "[b
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_StartReview_If_OneSideIsLeft", "[battle][phase]")
 {
-    // With alternating activations, every phase may end the battle.
+    // In Detachment mode, every phase may end the battle.
     game->playMode = 1;
     target->flags |= unit_flag::destroyed;
     third->flags |= unit_flag::destroyed;

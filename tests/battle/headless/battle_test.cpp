@@ -47,8 +47,8 @@ class Arena
         unit.armyIndex = armyIndex;
         unit.position = position;
         unit.target = -1;
-        unit.uses = 1;
-        unit.movement = speed;
+        unit.shotsRemaining = 1;
+        unit.movementPoints = speed;
     }
 
 public:
@@ -61,7 +61,7 @@ public:
         tank_.weapon.front() = &gun_;
         tank_.price = 100;
         tank_.limit = 20;
-        tank_.speed = speed;
+        tank_.halfMovementRate = speed;
         timing_->idle.fill({.ms = 100});
         timing_->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
 

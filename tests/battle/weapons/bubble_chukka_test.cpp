@@ -23,7 +23,7 @@ struct Bubble : test_support::Impact
     bool fire()
     {
         battle->shotCount = 0;
-        shooter->uses = 1;
+        shooter->shotsRemaining = 1;
         return fireBank(*game, *shooter, *target, 0, false);
     }
 
@@ -56,7 +56,7 @@ TEST_CASE_METHOD(Bubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfantry",
     makeSquad();
     CHECK_FALSE(fire());
     CHECK(battle->shotCount == 0);
-    CHECK(shooter->uses == 0);
+    CHECK(shooter->shotsRemaining == 0);
 }
 
 TEST_CASE_METHOD(Bubble, "FireBank_Should_HitShooter_If_ItIsInBubble", "[battle][weapons]")
@@ -78,11 +78,11 @@ TEST_CASE_METHOD(Bubble, "FireBank_Should_HitTargetAgain_If_BubbleIsGone", "[bat
     CHECK(battle->shots.front().target == 1);
 }
 
-TEST_CASE_METHOD(Bubble, "FireCell_Should_HitOwnTile_If_ShooterIsInBubble", "[battle][weapons]")
+TEST_CASE_METHOD(Bubble, "FireAtLocation_Should_HitOwnTile_If_ShooterIsInBubble", "[battle][weapons]")
 {
     gun.flags = weapon_flag::indirectClass;
     shooter->flags |= unit_flag::inBubble;
-    REQUIRE(fireCell(*game, target->position));
+    REQUIRE(fireAtLocation(*game, target->position));
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->shots.front().cell.x == shooter->position.x);
     CHECK(battle->shots.front().cell.y == shooter->position.y);

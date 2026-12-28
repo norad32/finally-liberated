@@ -45,28 +45,28 @@ struct FiringSquad
 
     FiringSquad() { art->recoil.front().front().front().count = 1; }
 
-    void addDugInPose() const { art->dugInRecoil.front().front().front().count = 1; }
+    void addEntrenchedPose() const { art->entrenchedRecoil.front().front().front().count = 1; }
 
     [[nodiscard]] const Pose * firing() const { return &recoilPoses(unit, *art, 0).front().front(); }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseDugInArt_If_SquadIsDugIn", "[render][sprites]")
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseEntrenchedArt_If_SquadIsEntrenched", "[render][sprites]")
 {
-    addDugInPose();
-    unit.dugIn = true;
-    CHECK(firing() == &art->dugInRecoil.front().front().front());
+    addEntrenchedPose();
+    unit.entrenched = true;
+    CHECK(firing() == &art->entrenchedRecoil.front().front().front());
 }
 
 TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_SquadStandsInTheOpen", "[render][sprites]")
 {
-    addDugInPose();
+    addEntrenchedPose();
     CHECK(firing() == &art->recoil.front().front().front());
 }
 
-TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_NoDugInPoseExists", "[render][sprites]")
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_NoEntrenchedPoseExists", "[render][sprites]")
 {
-    unit.dugIn = true;
+    unit.entrenched = true;
     CHECK(firing() == &art->recoil.front().front().front());
 }

@@ -14,7 +14,7 @@
 
 void positionSquadMembers(Unit & unit, CosmeticRandom random)
 {
-    unit.squadMembersDugIn = unit.dugIn;
+    unit.squadMembersEntrenched = unit.entrenched;
 
     if (!unit.isSquad())
     {

@@ -16,13 +16,13 @@ TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", 
     CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
-TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveDugInPosition", "[battle][motion]")
+TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveEntrenchedPosition", "[battle][motion]")
 {
     shooter->flags |= unit_flag::squad;
-    shooter->dugIn = true;
+    shooter->entrenched = true;
     shooter->squadMemberDelays.at(4) = 1;
     shooter->route.next = {.x = 10, .y = 9};
     startWalk(*game, *shooter, false, 0);
-    CHECK_FALSE(shooter->dugIn);
+    CHECK_FALSE(shooter->entrenched);
     CHECK(shooter->squadMembers.at(4).walking);
 }

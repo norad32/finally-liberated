@@ -116,7 +116,7 @@ bool isParkedAircraft(const Session & session, const Unit & unit)
 
 void parkAircraft(const Session & session, Unit & unit)
 {
-    unit.flags |= unit_flag::noOrders | unit_flag::destroyed;
+    unit.flags |= unit_flag::done | unit_flag::destroyed;
     unit.position.x = 0;
     unit.position.y = parkedRow;
     unit.route = Route{.goal = unit.position};

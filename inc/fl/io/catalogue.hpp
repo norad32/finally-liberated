@@ -111,11 +111,11 @@ inline constexpr unsigned nibble = 15U;
 }
 
 // Selection falls back to the fourth bank even if all weapons are spent.
-[[nodiscard]] constexpr int selection(int uses) noexcept
+[[nodiscard]] constexpr int selection(int shotsRemaining) noexcept
 {
     for (int bank = 0; bank < 3; bank++)
     {
-        if (value(uses, bank) != 0)
+        if (value(shotsRemaining, bank) != 0)
         {
             return bank;
         }
@@ -227,7 +227,7 @@ struct UnitType
     uint32_t icon;
     std::array<uint32_t, record_size::damageEntries> damage;
     std::array<char, record_size::unitNameBytes> name;
-    int8_t speed;
+    int8_t halfMovementRate;
     int8_t movement;
     int8_t closeAssaultFactor;
     std::array<int8_t, record_size::weaponSlots> first;

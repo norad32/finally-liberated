@@ -64,7 +64,7 @@ struct Barrage : test_support::Skirmish
 
     void fire()
     {
-        shooter->uses = 1;
+        shooter->shotsRemaining = 1;
         battle->bank = 0;
         fireSelected(*game, "test");
     }

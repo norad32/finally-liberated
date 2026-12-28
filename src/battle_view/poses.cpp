@@ -48,7 +48,7 @@ void pose(Game & game, const battle_event::SquadSnapped & event)
 
     for (size_t i = 0; unit.isSquad() && (i < next.size()); i++)
     {
-        const bool changed = (i != board::squadLeader) && (event.squadMembersWereDugIn != unit.dugIn);
+        const bool changed = (i != board::squadLeader) && (event.squadMembersWereEntrenched != unit.entrenched);
 
         if (!unit.isAlive(i) || (unitView.poseDelay.at(i) <= 0) || changed)
         {
@@ -56,7 +56,7 @@ void pose(Game & game, const battle_event::SquadSnapped & event)
         }
 
         const UnitTiming & timing = squadMemberTiming(unit.timing, static_cast<int>(i));
-        const int length = unit.dugIn ? timing.dugIn.at(heading).count : timing.idleCount.at(heading);
+        const int length = unit.entrenched ? timing.entrenched.at(heading).count : timing.idleCount.at(heading);
 
         if (length != 0)
         {

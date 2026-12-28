@@ -63,7 +63,7 @@ void testMorale(const Battlefield & battlefield, Dice dice, Unit & unit, int per
 
 } // namespace
 
-void checkSuppression(Battlefield & battlefield, Dice dice, int armyIndex, int detachment)
+void testMorale(Battlefield & battlefield, Dice dice, int armyIndex, int detachment)
 {
     int16_t * loss = &battlefield.armies.at(armyIndex).losses.at(detachment);
     const int baseline = battlefield.armies.at(armyIndex).baseline.at(detachment);

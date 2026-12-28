@@ -23,9 +23,9 @@ struct Firing : test_support::Skirmish
     {
         session->pointer = 0;
         shooter->target = 1;
-        shooter->movement = 6;
+        shooter->movementPoints = 6;
         shooter->position.facing = board::standing(4);
-        type.speed = 4;
+        type.halfMovementRate = 4;
         foe.armour.front() = {10, 10, 10, 10, 10};
     }
 
@@ -64,27 +64,27 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportMissingTarget_If_NoEnemyIsIn
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")
 {
     fire();
-    CHECK(shooter->uses == 0);
+    CHECK(shooter->shotsRemaining == 0);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_KeepMovement_If_UnitMayMoveAndFire", "[battle][firing]")
 {
     fire();
-    CHECK(shooter->movement == 6);
+    CHECK(shooter->movementPoints == 6);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_EndMovement_If_UnitMovesOrFires", "[battle][firing]")
 {
     shooter->flags |= 0x10000U;
     fire();
-    CHECK(shooter->movement == 0);
+    CHECK(shooter->movementPoints == 0);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_CostMovement_If_UnitFiresAndMoves", "[battle][firing]")
 {
     shooter->flags |= 0x20000U;
     fire();
-    CHECK(shooter->movement == 2);
+    CHECK(shooter->movementPoints == 2);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_DoNothing_If_NoEnemyIsInRange", "[battle][firing]")
@@ -105,29 +105,29 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendWholeDetachment_If_WeaponNeed
 {
     gun.flags = 0x40U;
     Unit & mate = add(type, 0, {.x = 6, .y = 10});
-    mate.uses = 1;
+    mate.shotsRemaining = 1;
     fire();
-    CHECK(mate.uses == 0);
+    CHECK(mate.shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_LaunchBarrageAtTile", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_LaunchBarrageAtTile", "[battle][firing]")
 {
     gun.flags = 0x20000000U;
-    fireCell(*game, {.x = 10, .y = 14});
+    fireAtLocation(*game, {.x = 10, .y = 14});
     CHECK(battle->shotCount == 1);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_WaitForItsImpact_If_EarlierImpactWasForgotten", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_WaitForItsImpact_If_EarlierImpactWasForgotten", "[battle][firing]")
 {
     gun.flags = 0x20000000U;
     battle->impactForgotten = true;
-    REQUIRE(fireCell(*game, {.x = 10, .y = 14}));
+    REQUIRE(fireAtLocation(*game, {.x = 10, .y = 14}));
     CHECK_FALSE(battle->impactForgotten);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
 {
-    fireCell(*game, {.x = 10, .y = 14});
+    fireAtLocation(*game, {.x = 10, .y = 14});
     CHECK(battle->shotCount == 0);
 }
 
@@ -262,7 +262,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
     type.mount.front() = 3;
     shooter->mounted.at(3) = &gun;
     shooter->flags |= unit_flag::titan;
-    shooter->uses = weapon_bank::cost(thirdBank);
+    shooter->shotsRemaining = weapon_bank::cost(thirdBank);
     battle->bank = thirdBank;
     shooter->art = target->art = nullptr;
     timing->recoil.at(thirdBank).fill({.ms = {10}, .count = 1});

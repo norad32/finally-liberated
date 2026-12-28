@@ -55,11 +55,11 @@ struct BattleView
     bool errorKeepsHint{};
     bool skipHover{};
     std::array<char, game_limits::messageBytes> end_question{};
-    std::array<char, game_limits::messageBytes> spent_question{};
+    std::array<char, game_limits::messageBytes> detachmentDoneQuestion{};
     std::array<char, game_limits::messageBytes> field_question{};
     std::array<char, game_limits::playerFormatBytes> player_format{};
     bool shifted{};
-    bool boarding{};
+    bool embarking{};
     bool board_clicked{};
     bool picked{};
     int pick_x{};

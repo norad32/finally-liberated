@@ -58,7 +58,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
 
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_KeepSelection_If_NoBattleIsRunning", "[io][save][staging]")
 {
-    game->session.units.front().movement = 0;
+    game->session.units.front().movementPoints = 0;
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     CHECK_FALSE(game->session.battle->noSelection);
@@ -66,7 +66,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_KeepSelection_If_NoBattleIsRunnin
 
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ForgetSelection_If_BattleIsRunning", "[io][save][staging]")
 {
-    game->session.units.front().movement = 0;
+    game->session.units.front().movementPoints = 0;
     REQUIRE(saveSlot(game.get(), 2, "Battle"));
     REQUIRE(loadSlot(game.get(), 2));
     CHECK(game->session.battle->noSelection);
@@ -141,7 +141,7 @@ struct FourArmies : QuickBattle
             unit.armyIndex = armyIndex;
             unit.id = UnitId{static_cast<uint32_t>(17 + armyIndex)};
             unit.position.x = unit.route.goal.x = 50;
-            unit.movement = 0;
+            unit.movementPoints = 0;
         }
 
         for (Unit & unit : std::span{session.units}.first(4))
@@ -332,7 +332,7 @@ TEST_CASE_METHOD(Interrupted,
                  "[io][save][staging][roundtrip]")
 {
     unit.position.facing = board::withHeading(board::advancing, 3);
-    unit.movement = 0;
+    unit.movementPoints = 0;
     checkStanding(reload());
 }
 
@@ -373,7 +373,7 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInIt
     session.selected = 2;
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
-    CHECK((game->session.armies.front().detachmentFlags.front() & detachment_flag::spent) != 0U);
+    CHECK((game->session.armies.front().detachmentFlags.front() & detachment_flag::done) != 0U);
 }
 
 TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_SelectOwnUnit_If_EnemyUnitWasSelected", "[io][save][staging][roundtrip]")
@@ -451,7 +451,7 @@ TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsDamaged", "[io][save]
 
 TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NameBothValues_If_UnitCannotBeLoaded", "[io][save][staging]")
 {
-    game->session.units.front().movement = 40;
+    game->session.units.front().movementPoints = 40;
     const auto saved = saveSlot(game.get(), 2, "Battle");
     REQUIRE_FALSE(saved);
     CHECK(saved.error().detail == "army 1, detachment 1, unit 1: movement 40 instead of at most 20");
@@ -481,7 +481,7 @@ TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NamePlaceOfUnitThatCannotBeLoaded
     CHECK(saved.error().detail.starts_with("army 2, detachment 1, unit 1: unit number 17 is used twice"));
 }
 
-TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatBattleIsBusy_If_SquadIsBoarding", "[io][save][staging]")
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatBattleIsBusy_If_SquadIsEmbarking", "[io][save][staging]")
 {
     game->session.units.front().transferAction = 1;
     CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::Busy);

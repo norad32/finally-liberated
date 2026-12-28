@@ -11,7 +11,7 @@
 namespace
 {
 
-constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::noOrders;
+constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::done;
 
 } // namespace
 
@@ -20,7 +20,7 @@ constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_f
 void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit.unitType;
-    unit.uses = 0;
+    unit.shotsRemaining = 0;
 
     if (turn == 1)
     {
@@ -50,7 +50,8 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
         const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
         const bool singleShot = (i == 2) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
-        unit.uses = static_cast<int>(static_cast<unsigned>(unit.uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
+        unit.shotsRemaining =
+            static_cast<int>(static_cast<unsigned>(unit.shotsRemaining) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
 
         if (!singleShot && (turn == 1))
         {
@@ -58,20 +59,20 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
         }
     }
 
-    unit.movement = unitType->speed * 2;
+    unit.movementPoints = unitType->halfMovementRate * 2;
 
     if (dice && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
     {
-        unit.movement += (dice->roll("update_pose:1") % board::dieSides) + 1;
+        unit.movementPoints += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }
 
     if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
     {
-        unit.movement = 0;
+        unit.movementPoints = 0;
     }
     else if ((unit.disabledSlots & drive_flag::damaged) != 0U)
     {
-        unit.movement /= 2;
+        unit.movementPoints /= 2;
     }
 
     unit.flags = (unit.flags & ~resetOrders) | initialOrders;

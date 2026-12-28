@@ -87,7 +87,7 @@ enum class Screen : uint8_t
     StrategicMapOrders,
     RemoveCard,
     TransferCard,
-    StrategicMapSpent,
+    StrategicMapDone,
     ZoneLimit,
     Closed,
 };

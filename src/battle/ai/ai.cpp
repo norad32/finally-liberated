@@ -5,8 +5,8 @@
 #include "battle/movement/route_search.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -23,7 +23,7 @@
 namespace
 {
 
-constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::spent;
+constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::done;
 
 int rateUnit(BattleGame & game, Unit & unit)
 {
@@ -34,7 +34,7 @@ int rateUnit(BattleGame & game, Unit & unit)
 
     if (result.holds)
     {
-        unit.flags |= unit_flag::noOrders;
+        unit.flags |= unit_flag::done;
     }
 
     if (result.weaponsRated)
@@ -46,24 +46,24 @@ int rateUnit(BattleGame & game, Unit & unit)
     return result.total;
 }
 
-void give(BattleGame & game, const Command & command)
+void give(BattleGame & game, const BattleOrder & order)
 {
-    std::ignore = submit(game, command);
+    std::ignore = submit(game, order);
 }
 
-void hold(BattleGame & game, const Unit & unit)
+void markUnitDone(BattleGame & game, const Unit & unit)
 {
-    give(game, battle_command::Hold{.unitIndex = game.battlefield.unitIndex(unit)});
+    give(game, battle_order::MarkUnitDone{.unitIndex = game.battlefield.unitIndex(unit)});
 }
 
 void recall(BattleGame & game)
 {
-    give(game, battle_command::RecallAircraft{});
+    give(game, battle_order::RecallAircraft{});
 }
 
 bool move(BattleGame & game, const Unit & unit, Position goal)
 {
-    return submit(game, battle_command::Move{.unitIndex = game.battlefield.unitIndex(unit), .goal = goal}).has_value();
+    return submit(game, battle_order::Move{.unitIndex = game.battlefield.unitIndex(unit), .goal = goal}).has_value();
 }
 
 void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment, Unit *& best, int & total)
@@ -100,15 +100,15 @@ void reposition(BattleGame & game, Unit & unit)
     {
         std::ignore = move(game, unit, *tile);
     }
-    else if (!submit(game, battle_command::DigIn{.unitIndex = game.battlefield.unitIndex(unit)}))
+    else if (!submit(game, battle_order::Entrench{.unitIndex = game.battlefield.unitIndex(unit)}))
     {
-        hold(game, unit);
+        markUnitDone(game, unit);
     }
 }
 
 void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle, Unit & best)
 {
-    if ((battle.sortie != nullptr) && (battle.sortie->uses == 0))
+    if ((battle.sortie != nullptr) && (battle.sortie->shotsRemaining == 0))
     {
         recall(game);
         return;
@@ -116,17 +116,17 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
     best.route.count = 0;
 
-    if ((battle.lastUnitIndex == battlefield.selected) && (best.uses == battle.lastUses) &&
-        (best.movement == battle.lastMovement))
+    if ((battle.lastUnitIndex == battlefield.selected) && (best.shotsRemaining == battle.lastShotsRemaining) &&
+        (best.movementPoints == battle.lastMovementPoints))
     {
-        hold(game, best);
+        markUnitDone(game, best);
         recall(game);
         return;
     }
 
     battle.lastUnitIndex = battlefield.selected;
-    battle.lastUses = best.uses;
-    battle.lastMovement = best.movement;
+    battle.lastShotsRemaining = best.shotsRemaining;
+    battle.lastMovementPoints = best.movementPoints;
 
     if (&best == battle.sortie)
     {
@@ -162,11 +162,11 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
     }
     else if ((action == ai_order::closeCombat) && (best.target >= 0))
     {
-        give(game, battle_command::Charge{.unitIndex = battlefield.unitIndex(best), .target = best.target});
+        give(game, battle_order::Charge{.unitIndex = battlefield.unitIndex(best), .target = best.target});
     }
     else if ((action >= ai_order::fire) && (action < ai_order::fire + 4) && (best.target >= 0))
     {
-        const battle_command::Fire fire = {
+        const battle_order::Fire fire = {
             .unitIndex = battlefield.unitIndex(best),
             .bank = action - ai_order::fire,
             .target = best.target,
@@ -174,12 +174,12 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
         if (!submit(game, fire))
         {
-            hold(game, best);
+            markUnitDone(game, best);
         }
     }
     else
     {
-        hold(game, best);
+        markUnitDone(game, best);
     }
 }
 
@@ -221,7 +221,7 @@ void aiOrder(BattleGame & game)
        points during its own phase. */
     if ((battlefield.review != 0) || !isContested(battlefield))
     {
-        give(game, battle_command::EndPhase{});
+        give(game, battle_order::EndPhase{});
         return;
     }
 
@@ -244,7 +244,7 @@ void aiOrder(BattleGame & game)
     if (detachment < 0)
     {
         recall(game);
-        give(game, battle_command::EndPhase{});
+        give(game, battle_order::EndPhase{});
         return;
     }
 
@@ -255,7 +255,7 @@ void aiOrder(BattleGame & game)
 
     if ((total <= 0) && !committed)
     {
-        give(game, battle_command::FinishDetachment{.detachment = detachment});
+        give(game, battle_order::FinishDetachment{.detachment = detachment});
         return;
     }
 
@@ -263,14 +263,14 @@ void aiOrder(BattleGame & game)
     {
         if (battle->sortie == nullptr)
         {
-            give(game, battle_command::CallAircraft{});
+            give(game, battle_order::CallAircraft{});
         }
 
         best = battle->sortie;
 
         if (best == nullptr)
         {
-            give(game, battle_command::EndPhase{});
+            give(game, battle_order::EndPhase{});
             return;
         }
     }

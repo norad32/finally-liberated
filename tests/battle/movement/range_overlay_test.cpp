@@ -13,13 +13,13 @@ TEST_CASE_METHOD(Patrol, "WithinMovement_Should_AllowDestination_If_LastStepSpen
 
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_RejectDirectRoute_If_OnePointShort", "[battle][range_overlay]")
 {
-    session->units.front().movement = 3;
+    session->units.front().movementPoints = 3;
     CHECK_FALSE(withinMovement(*session, 6, 0));
 }
 
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_UseRoadCost_If_RoadCrossesImpassableTerrain", "[battle][range_overlay]")
 {
-    session->units.front().movement = 3;
+    session->units.front().movementPoints = 3;
     crossing() = Cell{.terrain = 4, .road = true};
     CHECK(withinMovement(*session, 6, 0));
 }
@@ -41,7 +41,7 @@ TEST_CASE_METHOD(Patrol,
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_FindDetour_If_DirectCrossingIsSealed", "[battle][range_overlay]")
 {
     crossing().sealed = true;
-    session->units.front().movement = 6;
+    session->units.front().movementPoints = 6;
     CHECK(withinMovement(*session, 6, 0));
 }
 

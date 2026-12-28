@@ -91,7 +91,7 @@ constexpr int zoomIn = 1030;
 constexpr int zoomOut = 1040;
 constexpr int north = 2000;
 constexpr int transport = 3030;
-constexpr int digIn = 3040;
+constexpr int entrench = 3040;
 constexpr int centre = 3080;
 constexpr int codexButton = 3130;
 constexpr int detachment = 3100;
@@ -452,7 +452,7 @@ void drawDeployment(Game * game)
 
         if (id == deployment_id::widthButton)
         {
-            frame += 3 * (session->formationWidth - 1);
+            frame += 3 * (session->lineFormation - 1);
         }
 
         if ((id == active) || ((id == deployment_id::detachment) && session->moveInFormation))
@@ -620,7 +620,7 @@ void resetDeploymentMarker(Game * g, Session * session)
     }
 }
 
-void toggleDigIn(Game & game)
+void toggleEntrench(Game & game)
 {
     auto & session = game.session;
     const auto & selected = session.units.at(session.selected);
@@ -636,7 +636,7 @@ void toggleDigIn(Game & game)
                (squadSize(*unit.unitType) == board::squadMembers);
     };
     const auto units = std::span{session.units}.first(session.count);
-    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.dugIn; });
+    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.entrenched; });
 
     for (auto & unit : units)
     {
@@ -645,7 +645,7 @@ void toggleDigIn(Game & game)
             continue;
         }
 
-        if (!clear && !canDigIn(session.map, unit.position.x, unit.position.y))
+        if (!clear && !canEntrench(session.map, unit.position.x, unit.position.y))
         {
             constexpr int hardGround = 0x2750;
             message(resource(session.view.messages.asFile(), "MouseMess"), hardGround, game.notice.data(), sizeof game.notice);
@@ -653,7 +653,7 @@ void toggleDigIn(Game & game)
             continue;
         }
 
-        unit.dugIn = !clear;
+        unit.entrenched = !clear;
         positionSquadMembers(game, unit);
     }
 }
@@ -681,12 +681,12 @@ bool needsObjective(const Session & session)
 
 void toggleTransport(Session & session, const Unit & selected)
 {
-    constexpr int boardingPointer = 7;
+    constexpr int embarkingPointer = 7;
 
     if ((squadSize(*selected.unitType) == board::squadMembers) && !selected.transportId)
     {
         session.view.loadingTransport = !session.view.loadingTransport;
-        session.pointer = session.view.loadingTransport ? boardingPointer : 0;
+        session.pointer = session.view.loadingTransport ? embarkingPointer : 0;
     }
     else if ((selected.unitType->flags & unit_type_flag::transport) != 0U)
     {
@@ -764,9 +764,9 @@ void command(Game * g, int id)
 
         move(g, pos.x, pos.y, session->direction);
     }
-    else if (id == deployment_id::digIn)
+    else if (id == deployment_id::entrench)
     {
-        toggleDigIn(*g);
+        toggleEntrench(*g);
     }
     else if (id == deployment_id::transport)
     {
@@ -788,7 +788,7 @@ void command(Game * g, int id)
     }
     else if (id == deployment_id::widthButton)
     {
-        session->formationWidth = (session->formationWidth % 3) + 1;
+        session->lineFormation = (session->lineFormation % 3) + 1;
 
         if (session->moveInFormation)
         {
@@ -904,7 +904,7 @@ void controlHint(Game * game, int id)
 
     if (id == deployment_id::widthButton)
     {
-        id += session->formationWidth - 1;
+        id += session->lineFormation - 1;
     }
 
     if (id == deployment_id::objective)
@@ -1128,7 +1128,7 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'e':
-                command(game, deployment_id::digIn);
+                command(game, deployment_id::entrench);
                 break;
 
             case 'h':

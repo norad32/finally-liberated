@@ -554,7 +554,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
     }
 
     paintText(&game->surface, game->font.asFile(), unitType->name.data(), x + 3, y + 3, codex_id::white);
-    text::write(text, "Move: %d", 2 * unitType->speed);
+    text::write(text, "Move: %d", 2 * unitType->halfMovementRate);
     caption(game, x + 3, y + codex_layout::firstLine, text.data(), codex_id::accent);
     armourCaption(unitType, text);
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::firstLine, text.data(), codex_id::accent);
