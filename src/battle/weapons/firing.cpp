@@ -101,7 +101,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         return false;
     }
 
-    /* A trailing blast can release contact while a later salvo is still
+    /* A trailing blast can release contact while a later volley is still
        in flight. Keep its impacts live, but restart the launch delays
        and camera tracking for the reacting gunner. */
     if (battle->activity.idle() || isSnapFire)

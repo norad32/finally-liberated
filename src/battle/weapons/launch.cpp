@@ -31,7 +31,7 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
 
 } // namespace
 
-/* A ground salvo has no unit target. Each weapon slot inherits the preceding
+/* A ground volley has no unit target. Each weapon slot inherits the preceding
    weapon slot's scattered tile, but the bank tests range against the original. */
 void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int weaponSlotIndex, int previous, Position * tile)
 {
