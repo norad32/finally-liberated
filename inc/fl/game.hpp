@@ -408,7 +408,7 @@ void scrollAtEdge(Game & game);
 
 bool closeCompanyScreenCodex(Game * game);
 void drawCodex(Game * game);
-void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy, int x, int y);
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int baseHitChance, int x, int y);
 void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
 void drawSaveSlotPanel(Game * game);

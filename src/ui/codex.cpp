@@ -496,7 +496,7 @@ void armourCaption(const UnitType * unitType, std::array<char, game_limits::labe
 
 } // namespace
 
-void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy, int x, int y)
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int baseHitChance, int x, int y)
 {
     if (quantity == 0)
     {
@@ -516,7 +516,7 @@ void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy,
             (weapon != nullptr) && (weapon->range != 255) ? weapon->range : 0,
             (weapon != nullptr) ? weapon->rateOfFire : 0,
             (weapon != nullptr) && (weapon->penetration > 0) ? weapon->penetration : 0,
-            accuracy,
+            baseHitChance,
         },
     };
     const std::array<int, 4> offsets = {{122, 140, 170, 195}};
