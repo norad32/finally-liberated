@@ -15,7 +15,7 @@ namespace
 constexpr int shotSpacingMs = 100;
 
 Projectile &
-addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const Weapon & weapon, const Position * cell)
+addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const Weapon & weapon, const Position * tile)
 {
     Battle & battle = *battlefield.battle;
     Projectile & shot = battle.shots.at(battle.shotCount++);
@@ -23,7 +23,7 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
         .weapon = &weapon,
         .source = battlefield.unitIndex(unit),
         .target = (target != nullptr) ? battlefield.unitIndex(*target) : -1,
-        .cell = (cell != nullptr) ? *cell : target->position,
+        .tile = (tile != nullptr) ? *tile : target->position,
         .flight = {.delay = (battle.shotCount - battle.volleyStart) * shotSpacingMs},
     };
     return shot;
@@ -32,8 +32,8 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
 } // namespace
 
 /* A ground salvo has no unit target. Each weapon slot inherits the preceding
-   weapon slot's scattered cell, but the bank tests range against the original. */
-void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * cell)
+   weapon slot's scattered tile, but the bank tests range against the original. */
+void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * tile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -54,28 +54,28 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
             return;
 
         case WeaponEffect::BubbleChukka:
-            weapon::fireChukka(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::fireChukka(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::Flame:
-            weapon::fireFlame(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::fireFlame(game, attacker, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::BarrageMissile:
-            weapon::launchBarrageMissile(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::launchBarrageMissile(game, attacker, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::WarpMissile:
-            weapon::launchWarp(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::launchWarp(game, attacker, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::VortexMissile:
-            weapon::launchVortex(game, attacker, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::launchVortex(game, attacker, addShot(battlefield, attacker, target, *weapon, tile));
             return;
 
         case WeaponEffect::PulsaRokkit:
         {
-            Projectile & shot = addShot(battlefield, attacker, target, *weapon, cell);
+            Projectile & shot = addShot(battlefield, attacker, target, *weapon, tile);
 
             if (!weapon::launchPulsaRokkit(game, attacker, shot))
             {
@@ -83,9 +83,9 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
                 return;
             }
 
-            if (cell != nullptr)
+            if (tile != nullptr)
             {
-                *cell = shot.cell;
+                *tile = shot.tile;
             }
 
             return;
@@ -93,20 +93,20 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
 
         case WeaponEffect::Barrage:
         {
-            Projectile & shot = addShot(battlefield, attacker, target, *weapon, cell);
+            Projectile & shot = addShot(battlefield, attacker, target, *weapon, tile);
             weapon::fireBarrage(game, attacker, target, slot, shot);
 
-            if (cell != nullptr)
+            if (tile != nullptr)
             {
                 battle.activity.followToTile();
-                *cell = shot.cell;
+                *tile = shot.tile;
             }
 
             return;
         }
 
         case WeaponEffect::DestruktorRokkits:
-            if (!weapon::launchDestruktorRokkit(game, attacker, addShot(battlefield, attacker, target, *weapon, cell)))
+            if (!weapon::launchDestruktorRokkit(game, attacker, addShot(battlefield, attacker, target, *weapon, tile)))
             {
                 battle.shotCount--;
             }
@@ -116,7 +116,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
         // These should have effects of their own. Until then, they fire ordinary shots.
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:
-            weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, cell));
+            weapon::fireShot(game, attacker, *target, slot, addShot(battlefield, attacker, target, *weapon, tile));
             return;
     }
 }

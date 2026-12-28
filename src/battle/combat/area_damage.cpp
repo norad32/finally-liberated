@@ -38,11 +38,11 @@ void crushOccupants(BattleGame & game, const Structure * structure)
     }
 
     Battlefield & battlefield = game.battlefield;
-    Reader cells = structure->footprint;
+    Reader tiles = structure->footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const FootprintTile tile = nextFootprintTile(*structure, cells);
+        const FootprintTile tile = nextFootprintTile(*structure, tiles);
 
         for (int i = 0; i < battlefield.count; i++)
         {
@@ -86,9 +86,9 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 {
     Battlefield & battlefield = game.battlefield;
     Map & map = battlefield.map;
-    const Cell * cell = mapCell(map, x, y);
+    const Tile * tile = mapTile(map, x, y);
 
-    if (cell == nullptr)
+    if (tile == nullptr)
     {
         return;
     }
@@ -98,7 +98,7 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
     if ((structure == nullptr) || isCrater(*structure))
     {
         if (centre && ((structure != nullptr) ||
-                       ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
+                       ((board::terrainKind(tile->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
             const int index = (structure != nullptr) ? static_cast<int>(structure - map.objects.data()) : map.structures;
 
@@ -175,9 +175,9 @@ void combat::damageGround(BattleGame & game, Position centre, int power, int rad
 {
     damageRing(game, centre.x, centre.y, power, true);
 
-    for (int i = 0; i < (radius == 2 ? combat::outerCells : board::directions); i++)
+    for (int i = 0; i < (radius == 2 ? combat::outerTiles : board::directions); i++)
     {
-        const Position tile = ringCell(centre, binary::parity(centre.x), i);
+        const Position tile = ringTile(centre, binary::parity(centre.x), i);
         const bool inner = (radius == 2) && (i < 8);
         damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
     }
@@ -186,7 +186,7 @@ void combat::damageGround(BattleGame & game, Position centre, int power, int rad
 void combat::areaHit(BattleGame & game, const Projectile & projectile)
 {
     Battlefield & battlefield = game.battlefield;
-    const Position centre = projectile.cell;
+    const Position centre = projectile.tile;
     const bool large = projectile.weapon->key == weapon_key::gutbusterExplosion;
     const int radius = large ? 2 : 1;
     flash(battlefield, centre);
@@ -195,7 +195,7 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
     {
         const Position tile = board::adjacent(centre, d);
 
-        if (mapCell(battlefield.map, tile.x, tile.y) != nullptr)
+        if (mapTile(battlefield.map, tile.x, tile.y) != nullptr)
         {
             flash(battlefield, tile);
         }

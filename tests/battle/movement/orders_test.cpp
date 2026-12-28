@@ -608,7 +608,7 @@ TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndCharge_If_GroundIsTooHighToLand
 {
     fly(4);
     target->position = {.x = 10, .y = 11};
-    mapCell(session->map, 10, 10)->feature = 2U * board::elevationStep;
+    mapTile(session->map, 10, 10)->feature = 2U * board::elevationStep;
     run();
     CHECK(shooter->altitude == 4 * board::elevationStep);
     CHECK_FALSE(shooter->route.charging);

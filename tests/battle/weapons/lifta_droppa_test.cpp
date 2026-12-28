@@ -47,7 +47,7 @@ TEST_CASE_METHOD(test_support::Impact,
     target->position = {.x = 9, .y = 14};
     Projectile & lift = land(lifta);
     lift.data = LiftBeam{.last = true};
-    lift.cell = {.x = 10, .y = 14};
+    lift.tile = {.x = 10, .y = 14};
 
     for (int i = 0; (i < 10) && !destroyed(); i++)
     {

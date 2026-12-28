@@ -91,7 +91,7 @@ bool hit(int x, int y, int key)
 namespace
 {
 
-bool pickRaisedCell(int px, int py, int left, int top, const Map * map, int * x, int * y, int raised)
+bool pickRaisedTile(int px, int py, int left, int top, const Map * map, int * x, int * y, int raised)
 {
     for (int row = -1; row < terrain_art::pickRows; row++)
     {
@@ -100,17 +100,17 @@ bool pickRaisedCell(int px, int py, int left, int top, const Map * map, int * x,
             const int column = left + (px / 32) + side;
             const int dy = (py % 32) + (binary::parity(column) * 16);
             const int line = top + (py / 32) + row + (dy / 32);
-            const Cell * cell = mapCell(*map, column, line);
+            const Tile * tile = mapTile(*map, column, line);
 
-            if ((cell == nullptr) || ((raised != 0) && !cell->road))
+            if ((tile == nullptr) || ((raised != 0) && !tile->road))
             {
                 continue;
             }
 
             const int key =
-                (raised == 0) && (map->sets.at(binary::masked(cell->flags, board::setMask)).kind != 0) ? cell->flags >> 7U : 0;
-            const int offset = (dy % 32) - (row * 32) + binary::masked(cell->flags, board::elevationMask) +
-                               ((raised != 0) ? cell->feature : 0);
+                (raised == 0) && (map->sets.at(binary::masked(tile->flags, board::setMask)).kind != 0) ? tile->flags >> 7U : 0;
+            const int offset = (dy % 32) - (row * 32) + binary::masked(tile->flags, board::elevationMask) +
+                               ((raised != 0) ? tile->feature : 0);
 
             if (hit((px % board::tilePixels) + ((side != 0) ? 0 : board::tilePixels), offset, key))
             {
@@ -126,7 +126,7 @@ bool pickRaisedCell(int px, int py, int left, int top, const Map * map, int * x,
 
 } // namespace
 
-bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int * x, int * y)
+bool pickTile(const Map * map, int left, int top, int zoom, int px, int py, int * x, int * y)
 {
     if ((px < 0) || (px >= map->viewWidth()) || (static_cast<unsigned>(py) >= viewport::height))
     {
@@ -138,7 +138,7 @@ bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int 
 
     for (int raised = 1; raised >= 0; raised--)
     {
-        if (pickRaisedCell(px, py, left, top, map, x, y, raised))
+        if (pickRaisedTile(px, py, left, top, map, x, y, raised))
         {
             return true;
         }
@@ -174,7 +174,7 @@ struct TileRow
     bool edges;
 };
 
-void drawTileRow(Surface * surface, const TileSet * set, const Cell * cell, TileRow row, int viewWidth)
+void drawTileRow(Surface * surface, const TileSet * set, const Tile * tile, TileRow row, int viewWidth)
 {
     auto [px, py, phase, width, step, pos, flipX, dark, edges] = row;
 
@@ -206,7 +206,7 @@ void drawTileRow(Surface * surface, const TileSet * set, const Cell * cell, Tile
             v = binary::masked((v >> 1U), palette::halfMask);
         }
 
-        surface->pixels.at(py).at(px) = cell->outside || (binary::parity(cell->feature) != 0)
+        surface->pixels.at(py).at(px) = tile->outside || (binary::parity(tile->feature) != 0)
                                             ? shade(v, terrain_art::fogStrength, terrain_art::displayGreenBits)
                                             : v;
     }
@@ -222,9 +222,9 @@ struct TileSource
     int pos;
 };
 
-TileSource tileSource(const TileSet * set, const Cell * cell)
+TileSource tileSource(const TileSet * set, const Tile * tile)
 {
-    const int code = cell->flags >> 7U;
+    const int code = tile->flags >> 7U;
     const bool packed = (set->kind != 0) && (code < board::firstFlatTile);
     const bool flipY = !packed && (binary::masked(code, 128U) != 0);
     const bool flipX = !packed && (binary::masked(code, 256U) != 0);
@@ -245,9 +245,9 @@ bool darkTileEdge(const TileSource & source, int band, int line, unsigned grid)
     return (band == 0) && (line == 0) && (binary::masked(source.shape->dark, grid) != 0);
 }
 
-void drawTile(Surface * surface, const TileSet * set, const Cell * cell, int x, int y, int zoom, unsigned grid, int viewWidth)
+void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, int y, int zoom, unsigned grid, int viewWidth)
 {
-    const auto source = tileSource(set, cell);
+    const auto source = tileSource(set, tile);
     const Shape * shape = source.shape;
     int pos = source.pos;
     int dx = shape->x;
@@ -292,7 +292,7 @@ void drawTile(Surface * surface, const TileSet * set, const Cell * cell, int x, 
 
                 drawTileRow(surface,
                             set,
-                            cell,
+                            tile,
                             TileRow{
                                 .px = px,
                                 .py = py,
@@ -326,7 +326,7 @@ void drawOverviewColumn(const Map * map, Surface * surface, int x)
 {
     for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
     {
-        const Cell * c = mapCell(*map, x, y);
+        const Tile * c = mapTile(*map, x, y);
         const int flags = c->flags;
         uint16_t v = map->sets.at(binary::masked(flags, board::setMask))
                          .colours.at(binary::masked(binary::floorShift(flags, terrain_art::tileShift), terrain_art::tileIndex));
@@ -368,14 +368,14 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
         for (int y = top; y < map->height - map_limits::rowBias; y++, py += size)
         {
-            const Cell * cell = mapCell(*map, x, y);
+            const Tile * tile = mapTile(*map, x, y);
 
-            if (cell == nullptr)
+            if (tile == nullptr)
             {
                 continue;
             }
 
-            const int flags = cell->flags;
+            const int flags = tile->flags;
             const int raised = py - (binary::masked(flags, 0x70U) * zoom / 8);
 
             if (raised >= viewport::height + (size / 2) - 1)
@@ -390,7 +390,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
             drawTile(surface,
                      &map->sets.at(binary::masked(flags, board::setMask)),
-                     cell,
+                     tile,
                      px,
                      raised,
                      zoom,
@@ -399,8 +399,8 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
             /* Draw the field sign into the backing plane before buildings and filters. Its offset is
                independent of zoom. */
-            if ((font.size >= 4) && ((board::terrainKind(cell->terrain) == board::fieldTerrain) ||
-                                     (binary::masked(cell->feature, terrain_art::fieldBit) != 0)))
+            if ((font.size >= 4) && ((board::terrainKind(tile->terrain) == board::fieldTerrain) ||
+                                     (binary::masked(tile->feature, terrain_art::fieldBit) != 0)))
             {
                 clippedText(surface,
                             font,

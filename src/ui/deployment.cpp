@@ -821,9 +821,9 @@ void point(Game * game, int x, int y, bool click)
 {
     Session * session = &game->session;
     const Unit * unit = &session->units.at(session->selected);
-    const Cell * cell = mapCell(session->map, x, y);
+    const Tile * tile = mapTile(session->map, x, y);
 
-    if (cell == nullptr)
+    if (tile == nullptr)
     {
         return;
     }
@@ -841,7 +841,7 @@ void point(Game * game, int x, int y, bool click)
     {
         session->pointer = deployment_layout::blockedPointer;
         message(resource(session->view.messages.asFile(), "MouseMess"),
-                cell->outside ? deployment_layout::outsideMessage : deployment_layout::blockedMessage,
+                tile->outside ? deployment_layout::outsideMessage : deployment_layout::blockedMessage,
                 game->notice.data(),
                 sizeof game->notice);
         return;
@@ -851,7 +851,7 @@ void point(Game * game, int x, int y, bool click)
     std::array<char, deployment_layout::terrainBytes> label{};
 
     if (message(resource(session->view.messages.asFile(), "MouseMess"),
-                deployment_layout::firstTerrain + board::terrainKind(cell->terrain),
+                deployment_layout::firstTerrain + board::terrainKind(tile->terrain),
                 label.data(),
                 sizeof label))
     {
@@ -1078,11 +1078,11 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
     int row{};
     auto & region = session.skirmish;
 
-    if (pickCell(&session.map, session.left, session.top, session.zoom, input.x, input.y, &column, &row))
+    if (pickTile(&session.map, session.left, session.top, session.zoom, input.x, input.y, &column, &row))
     {
-        const auto * cell = mapCell(session.map, column, row);
+        const auto * tile = mapTile(session.map, column, row);
 
-        if ((cell != nullptr) && !cell->outside && (region.objectiveCount < region.objectives.size()))
+        if ((tile != nullptr) && !tile->outside && (region.objectiveCount < region.objectives.size()))
         {
             const auto index = region.objectiveCount++;
             region.objectives.at(index).front() = column;
@@ -1203,7 +1203,7 @@ void deploymentInput(Game * game, Input input)
         {
             inspectDeploymentUnit(game, input, s, picked);
         }
-        else if (pickCell(&s->map, s->left, s->top, s->zoom, x, y, &column, &row))
+        else if (pickTile(&s->map, s->left, s->top, s->zoom, x, y, &column, &row))
         {
             point(game, column, row, input.type == EventType::Down);
         }

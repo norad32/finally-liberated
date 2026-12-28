@@ -316,8 +316,8 @@ TEST_CASE("FireSelected_Should_FollowTarget_If_DeflectingDragsterIsRightBesideIt
         firing.fire();
         REQUIRE(firing.battle->shotCount == 1);
 
-        if (firing.battle->shots.front().redirected && (firing.battle->shots.front().cell.y == 14) &&
-            (firing.battle->shots.front().cell.x == 10))
+        if (firing.battle->shots.front().redirected && (firing.battle->shots.front().tile.y == 14) &&
+            (firing.battle->shots.front().tile.x == 10))
         {
             CHECK(firing.battle->shots.front().target == 1);
             return;

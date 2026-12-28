@@ -31,7 +31,7 @@ struct Threat : test_support::Skirmish
     }
 
     void see(const Unit & unit) { at(unit.position) = board::inLineOfSight; }
-    uint8_t & at(Position position) { return field.at(cellIndex(session->map, position.x, position.y)); }
+    uint8_t & at(Position position) { return field.at(tileIndex(session->map, position.x, position.y)); }
     [[nodiscard]] int visible() const { return threatInLineOfSight(*session, 1, field.data()); }
     [[nodiscard]] int pressure() const { return threatPressure(*session, 1, field.data()); }
 

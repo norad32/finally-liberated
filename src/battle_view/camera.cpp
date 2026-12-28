@@ -23,7 +23,7 @@ void watch(Game & game, const battle_event::UnitActed & event)
 
 void watch(Game & game, const battle_event::LocationActed & event)
 {
-    battle_view::centre(&game.session, event.cell);
+    battle_view::centre(&game.session, event.location);
 }
 
 void watch(Game & game, const battle_event::ImpactAwaited & event)

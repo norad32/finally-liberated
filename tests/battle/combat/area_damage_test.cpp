@@ -26,7 +26,7 @@ struct AreaDamage : test_support::Skirmish
     AreaDamage()
     {
         target->flags |= 1U;
-        std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
     }
 
     void land(Push push)
@@ -106,10 +106,10 @@ struct Gutbuster : AreaDamage
         .penetration = 50,
     };
 
-    void explode(Position cell)
+    void explode(Position tile)
     {
         battle->shots.front() =
-            Projectile{.weapon = &shell, .target = -1, .cell = cell, .flight = {.remaining = 1, .sheet = -1}};
+            Projectile{.weapon = &shell, .target = -1, .tile = tile, .flight = {.remaining = 1, .sheet = -1}};
         battle->shots.front().area = 10;
         battle->shotCount = 1;
         advanceProjectiles(*game, 1);

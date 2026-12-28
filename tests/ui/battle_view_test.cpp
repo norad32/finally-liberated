@@ -46,8 +46,8 @@ struct Battlefield
         REQUIRE(session.view.depth);
         session.map.width = 64;
         session.map.height = 64;
-        session.map.cells.allocate(4096);
-        REQUIRE(session.map.cells);
+        session.map.tiles.allocate(4096);
+        REQUIRE(session.map.tiles);
         session.map.sets.front().colours.allocate(1);
         REQUIRE(session.map.sets.front().colours);
         session.count = 2;

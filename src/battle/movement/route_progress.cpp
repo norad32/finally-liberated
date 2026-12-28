@@ -283,7 +283,7 @@ void snapDestination(BattleGame & game, Unit & unit)
 bool isWaitingAtMidpoint(const Unit & unit)
 {
     // A spent squad can finish its order while the squad leader is idle,
-    // before the midpoint callback moves the sprites and logical cell.
+    // before the midpoint callback moves the sprites and logical tile.
     return unit.isSquad() && (unit.movementPoints == 0) && (unit.secondHalf == 0) &&
            (unit.squadMembers.at(board::squadLeader).wait != 0);
 }

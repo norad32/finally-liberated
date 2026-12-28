@@ -48,7 +48,7 @@ int weaponSlotEnd(const Unit & unit, const WeaponBank & profile)
     return end;
 }
 
-int countCellWeapons(const Unit & unit, const WeaponBank & profile, int distance)
+int countTileWeapons(const Unit & unit, const WeaponBank & profile, int distance)
 {
     int count = 0;
 
@@ -70,13 +70,13 @@ int countCellWeapons(const Unit & unit, const WeaponBank & profile, int distance
     return count;
 }
 
-bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponBank & profile)
+bool fireAtLocation(BattleGame & game, Unit & unit, Position tile, int bank, const WeaponBank & profile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
     const Position from = unit.position;
-    int distance = staggeredDistance(from, cell);
-    const int count = countCellWeapons(unit, profile, distance);
+    int distance = staggeredDistance(from, tile);
+    const int count = countTileWeapons(unit, profile, distance);
 
     if (count == 0)
     {
@@ -92,11 +92,11 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, con
 
     game.events(battle_event::UnitActed{.unitIndex = battlefield.unitIndex(unit), .atTarget = true});
     cancelUndo(battlefield);
-    battle.areaFocus = cell;
+    battle.areaFocus = tile;
     game.events(battle_event::AttackPending{});
     game.events(battle_event::AttackStarted{.unitIndex = battlefield.unitIndex(unit)});
 
-    const int direction = tileDirection(from.x, from.y, cell.x, cell.y, board::heading(unitFrame(unit)));
+    const int direction = tileDirection(from.x, from.y, tile.x, tile.y, board::heading(unitFrame(unit)));
 
     if (rotateUnit(unit, direction, false))
     {
@@ -111,7 +111,7 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, con
         battle.areaFocus = from;
         distance = 0;
 
-        if (countCellWeapons(unit, profile, distance) == 0)
+        if (countTileWeapons(unit, profile, distance) == 0)
         {
             return false;
         }
@@ -141,14 +141,14 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, con
 
 } // namespace
 
-bool fireAtLocation(BattleGame & game, Position cell)
+bool fireAtLocation(BattleGame & game, Position tile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     battle->locationOrder = false;
 
     if (!battle->activity.idle() || battle->noSelection || (battlefield.review != 0) ||
-        (battlefield.currentPlayer != battlefield.viewer) || (mapCell(battlefield.map, cell.x, cell.y) == nullptr))
+        (battlefield.currentPlayer != battlefield.viewer) || (mapTile(battlefield.map, tile.x, tile.y) == nullptr))
     {
         return false;
     }
@@ -162,7 +162,7 @@ bool fireAtLocation(BattleGame & game, Position cell)
         return false;
     }
 
-    if (fireAtLocation(game, attacker, cell, bank, profile))
+    if (fireAtLocation(game, attacker, tile, bank, profile))
     {
         gunnery::finishFiring(game, attacker, bank, false);
         return true;

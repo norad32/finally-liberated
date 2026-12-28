@@ -101,7 +101,7 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
 
     for (Unit & unit : units)
     {
-        const int cells = largeVehicle(unit) ? 2 : 1;
+        const int tiles = largeVehicle(unit) ? 2 : 1;
 
         if (&unit == &units.front())
         {
@@ -110,15 +110,15 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
         else if (++column == width)
         {
             column = 0;
-            rowX += cells * rx;
-            rowY += cells * ry;
+            rowX += tiles * rx;
+            rowY += tiles * ry;
             x = rowX;
             y = rowY;
         }
         else
         {
-            x += cells * dx;
-            y += cells * dy;
+            x += tiles * dx;
+            y += tiles * dy;
         }
 
         unit.formationX = static_cast<int16_t>(x);
@@ -199,7 +199,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
 } // namespace
 
-/* Vacate the entire detachment before testing offsets. An unavailable cell falls back to
+/* Vacate the entire detachment before testing offsets. An unavailable tile falls back to
    the unit's old position, then the others' positions. */
 bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
 {

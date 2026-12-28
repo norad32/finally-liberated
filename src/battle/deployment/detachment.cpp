@@ -35,7 +35,7 @@ void positionUnit(const Regiment::Strip * strip,
     unit.position = (strip != nullptr) ? strip->at(j) : Position{.x = 0, .y = -2, .facing = 1};
 
     /* A short regional strip still creates the trailing units.
-       The unused grid cell retains the detachment's constructor heading. */
+       The unused grid tile retains the detachment's constructor heading. */
     if ((strip != nullptr) && (unit.position.y == -2))
     {
         unit.position.facing = anchor.facing;
@@ -98,8 +98,8 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
             unit.position.y = -2;
             unit.formationX = static_cast<int16_t>(-anchor.x);
             unit.formationY = static_cast<int16_t>(-2 - anchor.y);
-            const Cell * cell = mapCell(battlefield.map, 0, -2);
-            unit.flightFloor = (cell != nullptr) ? binary::masked(cell->feature, board::heightMask) : 0;
+            const Tile * tile = mapTile(battlefield.map, 0, -2);
+            unit.flightFloor = (tile != nullptr) ? binary::masked(tile->feature, board::heightMask) : 0;
             unit.altitude = unit.flightFloor + flightClearance;
 
             unit.altitude = std::max(unit.altitude, board::cruiseAltitude);

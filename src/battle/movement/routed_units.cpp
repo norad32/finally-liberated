@@ -45,7 +45,7 @@ Position exitGoal(Battlefield & battlefield, Dice dice, Unit & unit)
         goal.y = unit.position.y;
     }
 
-    goal = boundaryCell(battlefield, goal);
+    goal = boundaryTile(battlefield, goal);
 
     for (int n = 0; n < attempts; n++)
     {
@@ -81,7 +81,7 @@ bool atExit(const Map & map, Position position)
     {
         const Position tile = board::adjacent(position, d);
 
-        if (isExitTile(mapCell(map, tile.x, tile.y)))
+        if (isExitTile(mapTile(map, tile.x, tile.y)))
         {
             return true;
         }

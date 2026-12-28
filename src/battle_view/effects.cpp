@@ -42,14 +42,14 @@ struct Column
 Column measureColumn(const Structure & structure, int x, int mapHeight)
 {
     Column column{.top = mapHeight};
-    Reader cells = structure.footprint;
+    Reader tiles = structure.footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const int col = structure.x + static_cast<int16_t>(word(&cells));
-        const int y = structure.y + static_cast<int16_t>(word(&cells));
-        const int height = static_cast<int16_t>(word(&cells)) / 2;
-        word(&cells);
+        const int col = structure.x + static_cast<int16_t>(word(&tiles));
+        const int y = structure.y + static_cast<int16_t>(word(&tiles));
+        const int height = static_cast<int16_t>(word(&tiles)) / 2;
+        word(&tiles);
 
         if (col == x)
         {
@@ -62,19 +62,19 @@ Column measureColumn(const Structure & structure, int x, int mapHeight)
     return column;
 }
 
-/* Project one cloud at each roof cell, then fill the front of the column down to ground
+/* Project one cloud at each roof tile, then fill the front of the column down to ground
    level. Even a gap gets a base cloud. */
 void raiseDust(const Session & session, const Structure & structure)
 {
     std::vector<Cloud> & dust = session.battleView->effects.dust;
     int left = session.map.width;
     int right = -1;
-    Reader cells = structure.footprint;
+    Reader tiles = structure.footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const int x = structure.x + static_cast<int16_t>(word(&cells));
-        take(&cells, footprintBytes);
+        const int x = structure.x + static_cast<int16_t>(word(&tiles));
+        take(&tiles, footprintBytes);
         left = std::min(x, left);
         right = std::max(x, right);
     }
@@ -93,7 +93,7 @@ void raiseDust(const Session & session, const Structure & structure)
             const int y = bottom + shift - (i < roof ? i : 0);
             const int rise = board::tilePixels * (i < roof ? high : high - 1 - (i - roof));
 
-            if (mapCell(session.map, x, y) == nullptr)
+            if (mapTile(session.map, x, y) == nullptr)
             {
                 continue;
             }

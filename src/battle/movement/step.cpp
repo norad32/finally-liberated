@@ -71,16 +71,16 @@ void routes::stop(const BattleGame & game, Unit & unit)
    pass over a half-level lip. */
 int routes::stepSlope(const Map & map, Position from, Position position, bool second)
 {
-    const Cell * fromCell = mapCell(map, from.x, from.y);
-    const Cell * toCell = mapCell(map, position.x, position.y);
-    const Cell * here = second ? toCell : fromCell;
+    const Tile * fromTile = mapTile(map, from.x, from.y);
+    const Tile * toTile = mapTile(map, position.x, position.y);
+    const Tile * here = second ? toTile : fromTile;
     const int shape = here->flags >> 7U;
-    const int opposite = (second ? fromCell : toCell)->flags >> 7U;
+    const int opposite = (second ? fromTile : toTile)->flags >> 7U;
 
     if ((binary::masked(here->feature, 4U) == 0) && (shape > 0) && (shape < board::firstFlatTile) &&
         (map.sets.at(binary::masked(here->flags, board::setMask)).kind != 0))
     {
-        int rise = binary::masked(toCell->flags, board::elevationMask) - binary::masked(fromCell->flags, board::elevationMask);
+        int rise = binary::masked(toTile->flags, board::elevationMask) - binary::masked(fromTile->flags, board::elevationMask);
 
         if ((rise == 0) && ((opposite == 0) || (opposite >= board::firstFlatTile)))
         {
@@ -127,9 +127,9 @@ bool pursue(Battlefield & battlefield, Unit & unit)
     const Position goal = battlefield.units.at(unit.target).position;
     unit.route.runs = {};
 
-    for (int i = -1; i < occupancy_rules::outerCells; i++)
+    for (int i = -1; i < occupancy_rules::outerTiles; i++)
     {
-        const Position position = i < 0 ? goal : ringCell(goal, binary::parity(unit.position.x), i);
+        const Position position = i < 0 ? goal : ringTile(goal, binary::parity(unit.position.x), i);
 
         if (routeCost(battlefield, unit, position.x, position.y, true) == 0)
         {
@@ -150,8 +150,8 @@ bool pursue(Battlefield & battlefield, Unit & unit)
 
 bool isGroundTooHigh(const Battlefield & battlefield, const Unit & unit)
 {
-    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
-    return (cell == nullptr) || (binary::masked(cell->feature, board::heightMask) > board::elevationStep);
+    const Tile * tile = mapTile(battlefield.map, unit.position.x, unit.position.y);
+    return (tile == nullptr) || (binary::masked(tile->feature, board::heightMask) > board::elevationStep);
 }
 
 bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movementPoints)
@@ -165,9 +165,9 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
     }
 
     const int heading = board::heading(attacker.position.facing);
-    const Position tile = board::adjacent(attacker.position, heading);
-    const Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
-    return (cell != nullptr) && (binary::masked(cell->feature, board::heightMask) <= attacker.altitude) &&
+    const Position tilePosition = board::adjacent(attacker.position, heading);
+    const Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y);
+    return (tile != nullptr) && (binary::masked(tile->feature, board::heightMask) <= attacker.altitude) &&
            (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movementPoints);
 }
 
@@ -368,7 +368,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 }
 
 /* Snapping to the new heading resets a charge to idle. Arrival checks Snap Fire normally,
-   and the next AI order can initiate contact from this cell. */
+   and the next AI order can initiate contact from this tile. */
 void snapHeading(Unit & unit, int direction)
 {
     unit.position.facing = board::standing(direction);
@@ -415,7 +415,7 @@ const Unit * unitInTheWay(const Battlefield & battlefield, const Unit & unit, in
 int obstacleAhead(const Battlefield & battlefield, const Unit & unit, int d)
 {
     const Position next = board::adjacent(unit.position, d);
-    const Cell * to = mapCell(battlefield.map, next.x, next.y);
+    const Tile * to = mapTile(battlefield.map, next.x, next.y);
     return (to != nullptr) ? binary::masked(to->feature, board::heightMask) : 0;
 }
 
@@ -664,7 +664,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
         Position next = board::adjacent(from, d);
         next.facing = board::withHeading(board::advancing, d);
 
-        if (mapCell(battlefield.map, next.x, next.y) == nullptr)
+        if (mapTile(battlefield.map, next.x, next.y) == nullptr)
         {
             next = from;
         }
@@ -674,10 +674,10 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
             next = route.next;
         }
 
-        /* Clear only the origin. The requested cell is already reserved for the second half. */
+        /* Clear only the origin. The requested tile is already reserved for the second half. */
         if (!sameTile(next, route.next))
         {
-            battlefield.map.cells.at(cellIndex(battlefield.map, route.next.x, route.next.y)).reserved = true;
+            battlefield.map.tiles.at(tileIndex(battlefield.map, route.next.x, route.next.y)).reserved = true;
             reserved = false;
         }
 
@@ -686,17 +686,18 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
 
     routes::clearFootprint(battlefield, unit);
 
-    /* Clearing the origin can leave secondary cells reserved. Recompute the overlap flag from
+    /* Clearing the origin can leave secondary tiles reserved. Recompute the overlap flag from
        the remaining reservations. */
     if (unit.unitType->isWide())
     {
         unit.flags &= ~unit_flag::footprintPending;
         forEachExtraTile(*unit.unitType,
                          route.next,
-                         [&](Position tile)
+                         [&](Position tilePosition)
                          {
-                             if ((tile.x > 0) && (tile.x < battlefield.map.width) && !sameTile(tile, from) &&
-                                 (routes::spoke(unit, from, tile.x, tile.y) < 0))
+                             if ((tilePosition.x > 0) && (tilePosition.x < battlefield.map.width) &&
+                                 !sameTile(tilePosition, from) &&
+                                 (routes::spoke(unit, from, tilePosition.x, tilePosition.y) < 0))
                              {
                                  unit.flags |= unit_flag::footprintPending;
                              }
@@ -705,7 +706,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
 
     unit.position = route.next;
     unit.unmarkedRotation = false;
-    battlefield.map.cells.at(cellIndex(battlefield.map, unit.position.x, unit.position.y)).retainedTags = 0;
+    battlefield.map.tiles.at(tileIndex(battlefield.map, unit.position.x, unit.position.y)).retainedTags = 0;
     unit.flags = (unit.flags & ~unit_flag::inTransit) | unit_flag::acted;
     unit.reserved = reserved;
     unit.stripped = false;

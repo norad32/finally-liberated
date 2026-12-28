@@ -24,7 +24,7 @@ constexpr int rocketDelayMs = 10;
 bool isDeflected(BattleGame & game, const Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
-    return battlefield.battle->deflectorShields && combat::coveredByDeflectorShield(battlefield.map, shot.cell) &&
+    return battlefield.battle->deflectorShields && combat::coveredByDeflectorShield(battlefield.map, shot.tile) &&
            ((Dice{game.rng}.roll("launch_special:4") % 3) != 0);
 }
 
@@ -42,8 +42,8 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
     }
 
     const Pixel muzzle = weapon::muzzle(battlefield.map, unit, 0, board::heading(unit.position.facing));
-    const Pixel aim = combat::tilePoint(battlefield.map, shot.cell);
-    const int angle = tileDirection(unit.position.x, unit.position.y, shot.cell.x, shot.cell.y, 0);
+    const Pixel aim = combat::tilePoint(battlefield.map, shot.tile);
+    const int angle = tileDirection(unit.position.x, unit.position.y, shot.tile.x, shot.tile.y, 0);
     const int span = combat::longestSide(muzzle, aim);
     shot.area = strength * areaPerStrength;
     Flight & flight = shot.flight;
@@ -55,7 +55,7 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
 
     const BattleActivityState before = battle.activity;
     weapon::fly(battle, shot, angle, aim.x, aim.y, span);
-    battle.areaFocus = shot.cell;
+    battle.areaFocus = shot.tile;
     battle.activity.followToTile();
 
     if (span <= combat::shortSpan)

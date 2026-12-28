@@ -42,29 +42,29 @@ bool canCrossEdge(unsigned mask, int d)
 
 bool canPassFlank(const Map & map, Position from, int d, int bend)
 {
-    const Position tile = board::adjacent(from, d);
-    const Cell * cell = mapCell(map, tile.x, tile.y);
+    const Position tilePosition = board::adjacent(from, d);
+    const Tile * tile = mapTile(map, tilePosition.x, tilePosition.y);
 
-    if ((cell == nullptr) || (cell->crossings == 0U))
+    if ((tile == nullptr) || (tile->crossings == 0U))
     {
         return true;
     }
 
     const int back = board::opposite(d);
-    return ((cell->crossings & binary::bit(back)) != 0) && ((cell->crossings & binary::bit(board::heading(back + bend))) != 0);
+    return ((tile->crossings & binary::bit(back)) != 0) && ((tile->crossings & binary::bit(board::heading(back + bend))) != 0);
 }
 
-bool canClearFlank(const Cell & cell, bool wide, UnitClass unitClass)
+bool canClearFlank(const Tile & tile, bool wide, UnitClass unitClass)
 {
-    if (wide && cell.sealed)
+    if (wide && tile.sealed)
     {
         return false;
     }
 
-    const int ground = board::terrainKind(cell.terrain);
+    const int ground = board::terrainKind(tile.terrain);
 
     if ((ground == board::blockedTerrain) &&
-        (binary::masked(cell.feature, board::heightMask) == static_cast<int>(board::heightMask)))
+        (binary::masked(tile.feature, board::heightMask) == static_cast<int>(board::heightMask)))
     {
         return true;
     }
@@ -102,10 +102,10 @@ int footprintCost(const Battlefield & battlefield,
         }
 
         const int dir = wide ? i : routes::headings.at(i);
-        const Position tile = board::adjacent(step.to, dir);
-        const int cx = tile.x;
-        const int cy = tile.y;
-        const Cell * c = mapCell(battlefield.map, cx, cy);
+        const Position tilePosition = board::adjacent(step.to, dir);
+        const int cx = tilePosition.x;
+        const int cy = tilePosition.y;
+        const Tile * c = mapTile(battlefield.map, cx, cy);
 
         if (c == nullptr)
         {
@@ -157,31 +157,31 @@ routes::Step routes::toward(Position from, int direction, Occupancy mode, bool o
 int routes::price(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker)
 {
     const int d = step.direction;
-    const Cell * from = mapCell(battlefield.map, step.from.x, step.from.y);
-    const Cell * cell = mapCell(battlefield.map, step.to.x, step.to.y);
+    const Tile * from = mapTile(battlefield.map, step.from.x, step.from.y);
+    const Tile * tile = mapTile(battlefield.map, step.to.x, step.to.y);
     const size_t category = std::to_underlying(unit.unitType->unitClass());
 
-    if ((from == nullptr) || (cell == nullptr) || (category >= sizeof costs / sizeof costs.front()))
+    if ((from == nullptr) || (tile == nullptr) || (category >= sizeof costs / sizeof costs.front()))
     {
         return route_flag::impassable;
     }
 
-    int cost = costs.at(category).at(board::terrainKind(cell->terrain));
+    int cost = costs.at(category).at(board::terrainKind(tile->terrain));
 
     if (unit.isFlyer())
     {
-        return binary::masked(cell->feature, board::heightMask) == static_cast<int>(board::heightMask) ? route_flag::impassable
+        return binary::masked(tile->feature, board::heightMask) == static_cast<int>(board::heightMask) ? route_flag::impassable
                                                                                                        : cost;
     }
 
-    if (cell->sealed)
+    if (tile->sealed)
     {
         return route_flag::impassable;
     }
 
     if (cost == route_flag::impassable)
     {
-        if (!cell->road)
+        if (!tile->road)
         {
             return route_flag::impassable;
         }
@@ -191,7 +191,7 @@ int routes::price(const Battlefield & battlefield, const Unit & unit, const Step
 
     if (d >= 0)
     {
-        if (!canCrossEdge(from->crossings, d) || !canCrossEdge(cell->crossings, board::opposite(d)))
+        if (!canCrossEdge(from->crossings, d) || !canCrossEdge(tile->crossings, board::opposite(d)))
         {
             return route_flag::impassable;
         }

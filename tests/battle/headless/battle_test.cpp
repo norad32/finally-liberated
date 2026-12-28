@@ -66,12 +66,12 @@ public:
         timing_->drive.front().fill({.steps = {{{.ms = 10, .dy = 1}}}, .count = 1});
 
         Battlefield & battlefield = *battlefield_;
-        constexpr size_t cells = size_t{size} * size;
+        constexpr size_t tiles = size_t{size} * size;
         battlefield.map.width = battlefield.map.height = size;
-        battlefield.map.cells.allocate(cells);
-        std::ranges::fill(battlefield.map.cells.view(), Cell{.terrain = 1});
-        battlefield.search.routeCosts.allocate(cells);
-        battlefield.search.influence.allocate(cells);
+        battlefield.map.tiles.allocate(tiles);
+        std::ranges::fill(battlefield.map.tiles.view(), Tile{.terrain = 1});
+        battlefield.search.routeCosts.allocate(tiles);
+        battlefield.search.influence.allocate(tiles);
         battlefield.flags = session_flag::quickBattle;
         battlefield.viewer = nobody;
         battlefield.turn = 1;

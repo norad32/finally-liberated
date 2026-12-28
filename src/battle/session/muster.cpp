@@ -66,9 +66,9 @@ int deploymentCards(const Game * game,
             return 0;
         }
 
-        const auto & cells = enemy->strips.at(strip);
+        const auto & tiles = enemy->strips.at(strip);
 
-        if ((cells.front().x < 0) || (cells.front().y < 0) ||
+        if ((tiles.front().x < 0) || (tiles.front().y < 0) ||
             (spent + card->price >= session->difficulty * points / board::percent))
         {
             continue;
@@ -100,21 +100,21 @@ bool regionalForce(Game * game, int armyIndex, const Regiment * enemy, int budge
     {
         const int i = indices.at(strip);
         const DetachmentCard * card = findDetachmentCard(&game->catalogue, enemy->keys.at(i));
-        const auto & cells = enemy->strips.at(strip);
+        const auto & tiles = enemy->strips.at(strip);
 
         if (session->forceCount != 0)
         {
             for (int j = 0; j < card->count; j++)
             {
-                if ((cells.at(j).x == 0) && (cells.at(j).y == -2) && (cells.at(j).facing == 0))
+                if ((tiles.at(j).x == 0) && (tiles.at(j).y == -2) && (tiles.at(j).facing == 0))
                 {
                     continue;
                 }
 
-                if ((static_cast<unsigned>(cells.at(j).x) >= static_cast<unsigned>(session->map.width)) ||
-                    (static_cast<unsigned>(cells.at(j).y) >= static_cast<unsigned>(session->map.height)) ||
-                    (static_cast<unsigned>(cells.at(j).facing) >= board::directions) ||
-                    (mapCell(session->map, cells.at(j).x, cells.at(j).y) == nullptr))
+                if ((static_cast<unsigned>(tiles.at(j).x) >= static_cast<unsigned>(session->map.width)) ||
+                    (static_cast<unsigned>(tiles.at(j).y) >= static_cast<unsigned>(session->map.height)) ||
+                    (static_cast<unsigned>(tiles.at(j).facing) >= board::directions) ||
+                    (mapTile(session->map, tiles.at(j).x, tiles.at(j).y) == nullptr))
                 {
                     return false;
                 }
@@ -124,7 +124,7 @@ bool regionalForce(Game * game, int armyIndex, const Regiment * enemy, int budge
         Army & army = session->armies.at(armyIndex);
         army.company.at(i) = enemy->company.at(i);
         army.slots.at(i) = enemy->slots.at(i);
-        addDetachment(*game, armyIndex, *card, i, &cells);
+        addDetachment(*game, armyIndex, *card, i, &tiles);
         spent += card->price;
     }
 

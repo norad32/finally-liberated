@@ -18,7 +18,7 @@ namespace
 {
 
 // One version-1090 Vortex record, including the field count. The two
-// 25-cell snapshots have one nonzero terrain and height sample each.
+// 25-tile snapshots have one nonzero terrain and height sample each.
 constexpr auto vortexRecord = []
 {
     std::array<uint8_t, 226> bytes{};
@@ -51,8 +51,8 @@ struct MovingBarrageLoad
         session.battle->timing.vortex.front().count = 1;
         session.map.width = 8;
         session.map.height = 8;
-        session.map.cells.allocate(64);
-        REQUIRE(session.map.cells);
+        session.map.tiles.allocate(64);
+        REQUIRE(session.map.tiles);
     }
 
     [[nodiscard]] bool load(std::span<const uint8_t> bytes) const

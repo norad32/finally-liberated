@@ -17,7 +17,7 @@ struct Weapon;
 namespace game_limits
 {
 
-inline constexpr size_t movingBarrageCells = 25;
+inline constexpr size_t movingBarrageTiles = 25;
 
 } // namespace game_limits
 
@@ -37,8 +37,8 @@ enum class ImpactResult : uint8_t
 
 struct MovingBarrageSnapshot
 {
-    std::array<uint8_t, game_limits::movingBarrageCells> terrain{};
-    std::array<uint8_t, game_limits::movingBarrageCells> height{};
+    std::array<uint8_t, game_limits::movingBarrageTiles> terrain{};
+    std::array<uint8_t, game_limits::movingBarrageTiles> height{};
 };
 
 struct Flight
@@ -124,7 +124,7 @@ struct Projectile
     combat::ImpactResult result{};
     int hits{};
     int area{};
-    Position cell{};
+    Position tile{};
     Flight flight{};
     bool redirected{};
     ShotData data;
@@ -184,7 +184,7 @@ struct Loss
     int frame;
     int x;
     int y;
-    Position cell;
+    Position tile;
     bool inSquad;
     bool closeCombatBurst;
     int fallingMs;

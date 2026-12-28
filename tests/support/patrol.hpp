@@ -25,8 +25,8 @@ struct Patrol
         auto & map = session->map;
         map.width = 9;
         map.height = 8;
-        map.cells.allocate(72);
-        REQUIRE(map.cells);
+        map.tiles.allocate(72);
+        REQUIRE(map.tiles);
         session->battle = std::make_unique<Battle>();
         session->search.routeCosts.allocate(72);
         REQUIRE(session->search.routeCosts);
@@ -38,7 +38,7 @@ struct Patrol
         scout.movementPoints = 4;
     }
 
-    [[nodiscard]] Cell & crossing() const { return session->map.cells.at((4 * session->map.height) + map_limits::rowBias); }
+    [[nodiscard]] Tile & crossing() const { return session->map.tiles.at((4 * session->map.height) + map_limits::rowBias); }
 };
 
 // A vehicle needs free ground beside its path. The other unit stands diagonally ahead.

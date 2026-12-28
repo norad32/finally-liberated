@@ -248,7 +248,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     Battle & battle = *battlefield.battle;
     const Map & map = battlefield.map;
     const Position from = unit.position;
-    Position end = shot.cell;
+    Position end = shot.tile;
     const int range = staggeredDistance(from, end);
 
     if (range < minimumRange)
@@ -266,7 +266,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
         end.y = map.height - weapon::bottomMargin, offMap = true;
     }
 
-    shot.cell = end;
+    shot.tile = end;
     Flight & flight = shot.flight;
     flight.angle = tileDirection(from.x, from.y, end.x, end.y, direction);
     flight.x = from.x * board::tilePixels;
@@ -296,7 +296,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     weapon::fly(battle, shot, flight.angle, to.x, to.y, span);
     battle.activity.followToTile(battle.timing.missiles.at(flight.sheet).flight.at(flight.angle).ms.front() *
                                  ((span / Flight::movingBarrageStep) + 1) / 2);
-    battle.areaFocus = shot.cell;
+    battle.areaFocus = shot.tile;
     return true;
 }
 
@@ -314,7 +314,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
     MovingBarrage & pulse = battle->movingBarrages.at(battle->movingBarrageCount++);
     pulse = MovingBarrage{
         .weapon = shot.weapon,
-        .centre = shot.cell,
+        .centre = shot.tile,
         .owner = game.battlefield.currentPlayer,
         .state = Dice{game.rng}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
@@ -329,7 +329,7 @@ void markMovingBarrageNeighbours(Map & map, Position centre)
 {
     for (int d = 0; d < board::directions; d += 2)
     {
-        weapon::markMovingBarrage(map, ringCell(centre, binary::parity(centre.x), d));
+        weapon::markMovingBarrage(map, ringTile(centre, binary::parity(centre.x), d));
     }
 }
 

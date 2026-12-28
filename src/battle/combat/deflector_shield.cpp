@@ -23,7 +23,7 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 
     for (int i = 0; i < map.width * map.height; i++)
     {
-        map.cells.at(i).feature &= ~fieldBit;
+        map.tiles.at(i).feature &= ~fieldBit;
     }
 
     for (const Unit & unit : battlefield.allUnits())
@@ -41,9 +41,9 @@ void rebuildDeflectorShields(Battlefield & battlefield)
             {
                 const Position position = j == 8 ? centre : board::adjacent(centre, j);
 
-                if (Cell * cell = mapCell(map, position.x, position.y))
+                if (Tile * tile = mapTile(map, position.x, position.y))
                 {
-                    cell->feature |= fieldBit;
+                    tile->feature |= fieldBit;
                 }
             }
         }
@@ -52,8 +52,8 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 
 bool combat::coveredByDeflectorShield(const Map & map, Position position)
 {
-    const Cell * cell = mapCell(map, position.x, position.y);
-    return (cell != nullptr) && (binary::masked(cell->feature, fieldBit) != 0);
+    const Tile * tile = mapTile(map, position.x, position.y);
+    return (tile != nullptr) && (binary::masked(tile->feature, fieldBit) != 0);
 }
 
 int combat::deflectorShieldSource(const Battlefield & battlefield, Position position, int fallback)

@@ -226,7 +226,7 @@ bool issueOrder(BattleGame & game, int x, int y)
     const int dy = y - lead.position.y;
 
     if (!battlefield.battle->activity.idle() || (lead.movementPoints == 0) || lead.entrenched ||
-        (mapCell(battlefield.map, x, y) == nullptr))
+        (mapTile(battlefield.map, x, y) == nullptr))
     {
         return false;
     }

@@ -84,6 +84,6 @@ TEST_CASE_METHOD(Bubble, "FireAtLocation_Should_HitOwnTile_If_ShooterIsInBubble"
     shooter->flags |= unit_flag::inBubble;
     REQUIRE(fireAtLocation(*game, target->position));
     REQUIRE(battle->shotCount == 1);
-    CHECK(battle->shots.front().cell.x == shooter->position.x);
-    CHECK(battle->shots.front().cell.y == shooter->position.y);
+    CHECK(battle->shots.front().tile.x == shooter->position.x);
+    CHECK(battle->shots.front().tile.y == shooter->position.y);
 }

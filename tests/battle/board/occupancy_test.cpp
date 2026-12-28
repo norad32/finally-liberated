@@ -12,13 +12,13 @@ TEST_CASE_METHOD(CloseCombat, "RouteBlocker_Should_IgnoreUnitWithoutTile", "[bat
     CHECK(routeBlocker(*session, session->units.front(), 4, 2) == nullptr);
 }
 
-TEST_CASE("RingCell_Should_ListAllTilesWithinTwoSteps", "[battle][occupancy]")
+TEST_CASE("RingTile_Should_ListAllTilesWithinTwoSteps", "[battle][occupancy]")
 {
     const Position centre{.x = GENERATE(6, 7), .y = 6};
 
     for (int i = 0; i < 24; i++)
     {
-        const auto tile = ringCell(centre, centre.x % 2, i);
+        const auto tile = ringTile(centre, centre.x % 2, i);
         CHECK(staggeredDistance(centre.x, centre.y, tile.x, tile.y) == (i < 8 ? 1 : 2));
     }
 }

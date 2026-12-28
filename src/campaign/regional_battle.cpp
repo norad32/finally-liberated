@@ -86,7 +86,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
     for (unsigned i = 0; ok && (i < target->objectiveCount); i++)
     {
-        ok = mapCell(session->map,
+        ok = mapTile(session->map,
                      static_cast<int32_t>(target->objectives.at(i).front()),
                      static_cast<int32_t>(target->objectives.at(i).at(1))) != nullptr;
     }

@@ -39,7 +39,7 @@ void kickBack(Battlefield & battlefield, Unit & gun, int facing)
     const int back = board::opposite(facing);
     const Position dest = board::adjacent(gun.position, back);
 
-    if ((mapCell(battlefield.map, dest.x, dest.y) != nullptr) && canLand(battlefield, gun, dest.x, dest.y, back))
+    if ((mapTile(battlefield.map, dest.x, dest.y) != nullptr) && canLand(battlefield, gun, dest.x, dest.y, back))
     {
         refreshStructures(battlefield, gun.position, dest);
         gun.position = gun.route.goal = dest;
@@ -90,7 +90,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
             .weapon = &weapon,
             .source = battlefield.unitIndex(attacker),
             .target = battlefield.unitIndex(target),
-            .cell = target.position,
+            .tile = target.position,
             .flight =
                 {
                     .x = muzzle.x,
@@ -103,7 +103,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
         weapon::fly(*battlefield.battle, shot, facing, aim.x, aim.y, combat::longestSide(muzzle, aim));
     }
 
-    // The shots start above the old cell even after a freestanding gun kicks back.
+    // The shots start above the old tile even after a freestanding gun kicks back.
     if (!attacker.isTitan())
     {
         kickBack(battlefield, attacker, facing);

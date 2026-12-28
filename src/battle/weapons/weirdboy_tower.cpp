@@ -97,7 +97,7 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
         .weapon = &weapon,
         .source = battlefield.unitIndex(tower),
         .target = -1,
-        .cell = tower.position,
+        .tile = tower.position,
         .flight =
             {
                 .remaining = overloadMs + tower.timing->charge.at(heading).total(),
@@ -143,7 +143,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
 
     Weapon charged = weapon;
     charged.penetration = static_cast<int8_t>(power->strength);
-    const int chance = power->chance - coverValue(*mapCell(battlefield.map, target.position.x, target.position.y));
+    const int chance = power->chance - coverValue(*mapTile(battlefield.map, target.position.x, target.position.y));
     const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::heading(tower.position.facing));
     const int angle = tileDirection(tower.position.x, tower.position.y, target.position.x, target.position.y, 0);
     // As in the original, no shot of a volley penetrates once a shield or armour has held.
@@ -178,7 +178,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
             .weapon = &weapon,
             .source = battlefield.unitIndex(tower),
             .target = battlefield.unitIndex(target),
-            .cell = target.position,
+            .tile = target.position,
             .flight =
                 {
                     .x = muzzle.x,

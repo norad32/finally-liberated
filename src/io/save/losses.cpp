@@ -30,8 +30,8 @@ std::vector<battle_file::LossRecord> captureLosses(const Battle & battle)
     {
         const Loss & item = battle.losses.at(battle.lossOrder.at(i));
         battle_file::LossRecord & record = records.emplace_back();
-        record.column = item.cell.x;
-        record.row = static_cast<int16_t>(item.cell.y);
+        record.column = item.tile.x;
+        record.row = static_cast<int16_t>(item.tile.y);
         record.x = item.x;
         record.y = static_cast<int16_t>(item.y);
         record.unitType = item.key;
@@ -72,7 +72,7 @@ bool isWreckOnMap(const Map & map, const battle_file::LossRecord & record)
 {
     constexpr unsigned wreckVariation = 0x1007U;
 
-    return (mapCell(map, record.column, record.row) != nullptr) &&
+    return (mapTile(map, record.column, record.row) != nullptr) &&
            (binary::masked(record.frame, ~wreckVariation) == board::wreck) && (record.x < map.width * board::tilePixels) &&
            (record.y >= -map_limits::rowBias * board::tilePixels) && (record.y < map.height * board::tilePixels);
 }
@@ -97,13 +97,13 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
         const bool infantry = (type->flags & unit_type_flag::classMask) == unit_type_flag::infantry;
         const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::entrenchedPose;
         Loss & item = battle.losses.at(count);
-        item.cell = {.x = record.column, .y = record.row};
+        item.tile = {.x = record.column, .y = record.row};
         item.x = record.x;
         item.y = record.y;
         item.key = record.unitType;
         item.frame = binary::masked(record.frame, poses);
         battle.lossOrder.at(count) = count;
-        markWreck(session.map, *type, item.cell, item.frame);
+        markWreck(session.map, *type, item.tile, item.frame);
         count++;
     }
 

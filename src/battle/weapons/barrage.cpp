@@ -18,7 +18,7 @@ namespace
 {
 
 /* Consume the direction even for a zero-length scatter. */
-void scatterAim(const Map & map, Dice dice, Position & cell)
+void scatterAim(const Map & map, Dice dice, Position & tile)
 {
     if ((dice.roll("scatter_aim:1") % 3) == 0)
     {
@@ -31,10 +31,10 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
 
     while ((steps--) != 0)
     {
-        cell = board::adjacent(cell, direction);
+        tile = board::adjacent(tile, direction);
     }
 
-    cell = combat::clampToMap(map, cell);
+    tile = combat::clampToMap(map, tile);
 }
 
 Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
@@ -46,17 +46,17 @@ Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, 
                         attacker.position.x,
                         attacker.position.y,
                         sightHeight(attacker),
-                        shot.cell.x,
-                        shot.cell.y,
+                        shot.tile.x,
+                        shot.tile.y,
                         (target != nullptr) ? sightHeight(*target) : 0))
     {
-        scatterAim(game.battlefield.map, Dice{game.rng}, shot.cell);
+        scatterAim(game.battlefield.map, Dice{game.rng}, shot.tile);
     }
 
     shot.redirected = battlefield.battle->deflectorShields && !attacker.isTitan() &&
-                      combat::coveredByDeflectorShield(battlefield.map, shot.cell) &&
+                      combat::coveredByDeflectorShield(battlefield.map, shot.tile) &&
                       ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
-    return combat::tilePoint(battlefield.map, shot.cell);
+    return combat::tilePoint(battlefield.map, shot.tile);
 }
 
 } // namespace

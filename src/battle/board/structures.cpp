@@ -18,14 +18,14 @@ bool obstructed(const Map & map, Position position)
 {
     for (int h = 1; h <= heightLimit; h += 2, position.y++)
     {
-        const Cell * cell = mapCell(map, position.x, position.y);
+        const Tile * tile = mapTile(map, position.x, position.y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             break;
         }
 
-        if (!cell->road && ((cell->feature >> 4U) >= h))
+        if (!tile->road && ((tile->feature >> 4U) >= h))
         {
             return true;
         }
@@ -55,7 +55,7 @@ bool markStructure(Battlefield & battlefield, Structure * structure, int fromX, 
 
         for (; !occupied && (rows > 0) && (y >= 0); rows--, y--)
         {
-            if (mapCell(map, x, y) == nullptr)
+            if (mapTile(map, x, y) == nullptr)
             {
                 continue;
             }

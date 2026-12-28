@@ -26,7 +26,7 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
     const bool vortex = shot.weapon->effect() == WeaponEffect::VortexMissile;
     const auto from = unit.position;
 
-    const auto end = shot.cell;
+    const auto end = shot.tile;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
     const int slot = (vortex || unit.isTitan()) ? 2 : 0;
     const Pixel muzzle = weapon::muzzle(battlefield.map, unit, slot, angle);

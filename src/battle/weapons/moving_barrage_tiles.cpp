@@ -18,59 +18,59 @@ constexpr unsigned fieldHeight = 0x20U;
 
 bool weapon::inMovingBarrage(const Map & map, Position position)
 {
-    const Cell * cell = mapCell(map, position.x, position.y);
-    return (cell != nullptr) && (board::terrainKind(cell->terrain) == board::fieldTerrain);
+    const Tile * tile = mapTile(map, position.x, position.y);
+    return (tile != nullptr) && (board::terrainKind(tile->terrain) == board::fieldTerrain);
 }
 
-/* Overlapping fields keep the earlier snapshot for any cell already marked. Store just the
+/* Overlapping fields keep the earlier snapshot for any tile already marked. Store just the
    two affected terrain components. */
 void weapon::snapshot(Map & map, Position position, MovingBarrageSnapshot & saved, bool save)
 {
-    for (int i = 0; std::cmp_less(i, game_limits::movingBarrageCells); i++)
+    for (int i = 0; std::cmp_less(i, game_limits::movingBarrageTiles); i++)
     {
         const int x = position.x + (i % 5) - (i / 5);
         const int y = position.y - 2 + (((i / 5) + (i % 5) + static_cast<int>(binary::parity(position.x) == 0)) / 2);
-        Cell * cell = mapCell(map, x, y);
+        Tile * tile = mapTile(map, x, y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
-        if (save && (board::terrainKind(cell->terrain) != board::fieldTerrain))
+        if (save && (board::terrainKind(tile->terrain) != board::fieldTerrain))
         {
-            saved.terrain.at(i) = board::terrainKind(cell->terrain);
-            saved.height.at(i) = cell->feature >> 4U;
+            saved.terrain.at(i) = board::terrainKind(tile->terrain);
+            saved.height.at(i) = tile->feature >> 4U;
         }
 
         if (!save && (saved.terrain.at(i) != board::fieldTerrain))
         {
-            cell->terrain = (cell->terrain & ~board::terrainMask) | saved.terrain.at(i);
-            cell->feature = (cell->feature & featureMask) | (static_cast<unsigned>(saved.height.at(i)) << 4U);
+            tile->terrain = (tile->terrain & ~board::terrainMask) | saved.terrain.at(i);
+            tile->feature = (tile->feature & featureMask) | (static_cast<unsigned>(saved.height.at(i)) << 4U);
         }
     }
 }
 
 void weapon::markMovingBarrage(Map & map, Position position)
 {
-    Cell * cell = mapCell(map, position.x, position.y);
+    Tile * tile = mapTile(map, position.x, position.y);
 
-    if (cell != nullptr)
+    if (tile != nullptr)
     {
-        cell->terrain |= board::terrainMask;
+        tile->terrain |= board::terrainMask;
     }
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = board::adjacent(position, d);
-        cell = mapCell(map, tile.x, tile.y);
+        const Position tilePosition = board::adjacent(position, d);
+        tile = mapTile(map, tilePosition.x, tilePosition.y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
-        cell->terrain |= board::terrainMask;
-        cell->feature = (cell->feature & featureMask) | fieldHeight;
+        tile->terrain |= board::terrainMask;
+        tile->feature = (tile->feature & featureMask) | fieldHeight;
     }
 }

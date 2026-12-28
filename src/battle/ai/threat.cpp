@@ -89,7 +89,7 @@ void targetSight(const Map & map, const Unit & unit, Position target, uint8_t * 
 
 void accumulateUnitSight(const Map & map, const Unit & units, int count, uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(map.width) * map.height};
+    const std::span tiles{threats, static_cast<size_t>(map.width) * map.height};
 
     for (const auto & unit : std::span{&units, static_cast<size_t>(count)})
     {
@@ -102,10 +102,10 @@ void accumulateUnitSight(const Map & map, const Unit & units, int count, uint8_t
 
         denseSight(map, unit, unit.position, true, threats);
 
-        for (auto & cell : cells)
+        for (auto & tile : tiles)
         {
             constexpr unsigned weightMask = 127U;
-            cell &= weightMask;
+            tile &= weightMask;
         }
     }
 }
@@ -172,7 +172,7 @@ void enemySight(const Battlefield & battlefield, int viewer, uint8_t * threats)
 
 int threatPressure(const Battlefield & battlefield, int viewer, const uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
+    const std::span tiles{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
     int sum = 0;
     int count = 0;
     const int company = firstCompany(battlefield, viewer);
@@ -189,12 +189,12 @@ int threatPressure(const Battlefield & battlefield, int viewer, const uint8_t * 
 
         const Position position = unit.position;
 
-        if (mapCell(battlefield.map, position.x, position.y) == nullptr)
+        if (mapTile(battlefield.map, position.x, position.y) == nullptr)
         {
             continue;
         }
 
-        sum += storage::at(cells, cellIndex(battlefield.map, position.x, position.y));
+        sum += storage::at(tiles, tileIndex(battlefield.map, position.x, position.y));
         count++;
     }
 

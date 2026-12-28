@@ -93,12 +93,12 @@ void advance(Ray * r)
     r->y = next.y;
 }
 
-int groundHeight(const Cell & cell)
+int groundHeight(const Tile & tile)
 {
-    return binary::masked(cell.flags >> 4U, maxElevation);
+    return binary::masked(tile.flags >> 4U, maxElevation);
 }
 
-/* Interpolate height at the near edge of the cell. Visibility counts a tied crossing once;
+/* Interpolate height at the near edge of the tile. Visibility counts a tied crossing once;
    fields count both axes. */
 int heightAt(int from, int to, int step, int span)
 {
@@ -124,21 +124,21 @@ bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz
         std::swap(z, tz);
     }
 
-    const Cell * from = mapCell(map, x, y);
-    const Cell * cell = mapCell(map, tx, ty);
+    const Tile * from = mapTile(map, x, y);
+    const Tile * tile = mapTile(map, tx, ty);
 
-    if ((from == nullptr) || (cell == nullptr))
+    if ((from == nullptr) || (tile == nullptr))
     {
         return false;
     }
 
-    if (from == cell)
+    if (from == tile)
     {
         return true;
     }
 
     z += groundHeight(*from);
-    tz += groundHeight(*cell);
+    tz += groundHeight(*tile);
     Ray r = startRay(x, y, tx, ty);
     int span = 0;
 
@@ -162,7 +162,7 @@ bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz
             return true;
         }
 
-        const Cell * c = mapCell(map, r.x, r.y);
+        const Tile * c = mapTile(map, r.x, r.y);
         const int height = (span != 0) ? heightAt(z, tz, step, span) : z;
 
         if ((c == nullptr) || (groundHeight(*c) + (c->feature >> 4U) > height))
@@ -179,19 +179,19 @@ bool hasLineOfSight(const Map & map, const Unit & from, const Unit & to)
     return hasLineOfSight(map, a.x, a.y, sightHeight(from), b.x, b.y, sightHeight(to));
 }
 
-std::optional<Tile> traceField(const Map & map, Position start, Position end, bool field)
+std::optional<TilePosition> traceField(const Map & map, Position start, Position end, bool field)
 {
-    const Cell * from = mapCell(map, start.x, start.y);
-    const Cell * cell = mapCell(map, end.x, end.y);
+    const Tile * from = mapTile(map, start.x, start.y);
+    const Tile * tile = mapTile(map, end.x, end.y);
 
-    if ((from == nullptr) || (cell == nullptr))
+    if ((from == nullptr) || (tile == nullptr))
     {
         return std::nullopt;
     }
 
     Ray r = startRay(start.x, start.y, end.x, end.y);
 
-    if (from == cell)
+    if (from == tile)
     {
         if (binary::masked(from->feature, fieldBit) == 0)
         {
@@ -205,8 +205,8 @@ std::optional<Tile> traceField(const Map & map, Position start, Position end, bo
         for (int step = 1;; step++)
         {
             advance(&r);
-            const Cell * c = mapCell(map, r.x, r.y);
-            const int height = heightAt(groundHeight(*from), groundHeight(*cell), step, span);
+            const Tile * c = mapTile(map, r.x, r.y);
+            const int height = heightAt(groundHeight(*from), groundHeight(*tile), step, span);
 
             if ((c == nullptr) || (groundHeight(*c) + (c->feature >> 4U) > height))
             {
@@ -218,14 +218,14 @@ std::optional<Tile> traceField(const Map & map, Position start, Position end, bo
                 break;
             }
 
-            if (c == cell)
+            if (c == tile)
             {
                 return std::nullopt;
             }
         }
     }
 
-    return Tile{.column = r.x, .row = r.y};
+    return TilePosition{.column = r.x, .row = r.y};
 }
 
 namespace
@@ -238,7 +238,7 @@ std::span<uint8_t> sightPlane(const Map & map, uint8_t * linesOfSight)
 
 void markLineOfSight(const Map & map, uint8_t * linesOfSight, const Ray & ray, int weight)
 {
-    const int index = cellIndex(map, ray.x, ray.y);
+    const int index = tileIndex(map, ray.x, ray.y);
     auto & value = sightPlane(map, linesOfSight).subspan(index).front();
 
     if (binary::masked(value, board::inLineOfSight) == 0)
@@ -291,7 +291,7 @@ struct Shadow
 
 bool sightRay(const Map & map, int x, int y, int tx, int ty, int weight, int skip, uint8_t * linesOfSight)
 {
-    const Cell * start = mapCell(map, x, y);
+    const Tile * start = mapTile(map, x, y);
 
     if (start == nullptr)
     {
@@ -322,9 +322,9 @@ bool sightRay(const Map & map, int x, int y, int tx, int ty, int weight, int ski
         }
 
         advance(&r);
-        const Cell * cell = mapCell(map, r.x, r.y);
+        const Tile * tile = mapTile(map, r.x, r.y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             return false;
         }
@@ -334,16 +334,16 @@ bool sightRay(const Map & map, int x, int y, int tx, int ty, int weight, int ski
             return true;
         }
 
-        ground = groundHeight(*cell);
-        shadow.project(ground + (cell->feature >> 4U), origin, distance);
+        ground = groundHeight(*tile);
+        shadow.project(ground + (tile->feature >> 4U), origin, distance);
     }
 }
 
 int tileSight(const Map & map, int x, int y, int radius, int minimum, uint8_t * linesOfSight)
 {
-    for (auto & cell : sightPlane(map, linesOfSight))
+    for (auto & tile : sightPlane(map, linesOfSight))
     {
-        cell &= board::inLineOfSight - 1U;
+        tile &= board::inLineOfSight - 1U;
     }
 
     if ((radius < 0) || (radius > maxWeight) || (minimum < 0) || (minimum > maxWeight))

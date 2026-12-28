@@ -27,11 +27,11 @@ constexpr int unitWeight = 25;
 
 } // namespace
 
-/* Count visible occupied cells, including a large vehicle's secondary cells. The bonus
-   saturates after the second cell. */
+/* Count visible occupied tiles, including a large vehicle's secondary tiles. The bonus
+   saturates after the second tile. */
 int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
+    const std::span tiles{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
     int count = 0;
 
     for (const Unit & other : battlefield.allUnits())
@@ -43,7 +43,7 @@ int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const ui
             continue;
         }
 
-        if (binary::masked(storage::at(cells, cellIndex(battlefield.map, position.x, position.y)), board::inLineOfSight) != 0)
+        if (binary::masked(storage::at(tiles, tileIndex(battlefield.map, position.x, position.y)), board::inLineOfSight) != 0)
         {
             count++;
         }
@@ -53,8 +53,8 @@ int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const ui
             position,
             [&](Position tile)
             {
-                if ((mapCell(battlefield.map, tile.x, tile.y) != nullptr) &&
-                    (binary::masked(storage::at(cells, cellIndex(battlefield.map, tile.x, tile.y)), board::inLineOfSight) != 0))
+                if ((mapTile(battlefield.map, tile.x, tile.y) != nullptr) &&
+                    (binary::masked(storage::at(tiles, tileIndex(battlefield.map, tile.x, tile.y)), board::inLineOfSight) != 0))
                 {
                     count++;
                 }
@@ -107,9 +107,9 @@ int spacingScore(const Battlefield & battlefield, const Unit & unit, Position po
     return score;
 }
 
-int terrainScore(const Cell & cell)
+int terrainScore(const Tile & tile)
 {
-    const int terrain = board::terrainKind(cell.terrain);
+    const int terrain = board::terrainKind(tile.terrain);
     const bool useful = (terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain);
     return useful ? tile_score::terrainBonus : 0;
 }

@@ -136,7 +136,7 @@ TEST_CASE("NextAim_Should_BeDeflectingTile_If_ShotWasDeflected", "[battle][damag
     const combat::Impact deflected{
         .result = combat::ImpactResult::Deflected,
         .point = {.x = 100, .y = 200},
-        .deflection = Tile{.column = 3, .row = 4},
+        .deflection = TilePosition{.column = 3, .row = 4},
     };
     CHECK(deflected.nextAim().x == 3);
     CHECK(deflected.nextAim().y == 4);

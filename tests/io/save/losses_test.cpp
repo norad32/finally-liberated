@@ -10,8 +10,8 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteLossesInRecordedOrder", "[io]
     auto & battle = *game->session.battle;
     battle.lossCount = 2;
     battle.recordedCount = 2;
-    battle.losses.front() = {.key = 101, .frame = 0x405, .x = 64, .y = 32, .cell = {.x = 2, .y = 1}};
-    battle.losses.at(1) = {.key = 102, .frame = 0x401, .x = 128, .y = 96, .cell = {.x = 4, .y = 3}};
+    battle.losses.front() = {.key = 101, .frame = 0x405, .x = 64, .y = 32, .tile = {.x = 2, .y = 1}};
+    battle.losses.at(1) = {.key = 102, .frame = 0x401, .x = 128, .y = 96, .tile = {.x = 4, .y = 3}};
     battle.lossOrder.front() = 1;
     battle.lossOrder.at(1) = 0;
 
@@ -28,7 +28,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates",
     auto & battle = *game->session.battle;
     battle.lossCount = 1;
     battle.recordedCount = 1;
-    battle.losses.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .cell = {.x = 2, .y = -1}};
+    battle.losses.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .tile = {.x = 2, .y = -1}};
 
     REQUIRE(store());
     constexpr std::string_view record{"\x02\0\xff\xff\x40\0\xe0\xff\x64\0\0\0\x04\x04", 14};

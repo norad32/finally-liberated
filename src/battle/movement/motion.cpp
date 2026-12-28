@@ -169,12 +169,12 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
             captureSquadPositions(battlefield, unit);
         }
 
-        const Cell * fromCell = mapCell(battlefield.map, position.x, position.y);
-        const Cell * toCell = mapCell(battlefield.map, q.x, q.y);
+        const Tile * fromTile = mapTile(battlefield.map, position.x, position.y);
+        const Tile * toTile = mapTile(battlefield.map, q.x, q.y);
         constexpr int crossingShift = 8;
         centred =
-            (binary::parity(d) != 0) && (((fromCell->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
-                                         ((toCell->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
+            (binary::parity(d) != 0) && (((fromTile->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
+                                         ((toTile->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
         x += (q.x - position.x) * board::halfTile;
         y += ((q.y - position.y) * board::halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * board::quarterTile);
 
@@ -420,7 +420,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         squadLeader.wait = 0;
 
         /* A timed pose still blocks chaining at completion. The slow route poll must search again
-           from this cell. */
+           from this tile. */
         if ((unit.secondHalf != 0) && (unit.route.count != 0))
         {
             unit.route.resume = true;

@@ -30,8 +30,8 @@ void placeFlyer(const Battlefield & battlefield, Unit & unit)
         return;
     }
 
-    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
-    const int floor = binary::masked(cell->feature, board::heightMask);
+    const Tile * tile = mapTile(battlefield.map, unit.position.x, unit.position.y);
+    const int floor = binary::masked(tile->feature, board::heightMask);
 
     if (floor > unit.altitude)
     {

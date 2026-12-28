@@ -168,8 +168,11 @@ struct UnitActed
 
 struct LocationActed
 {
-    Position cell;
-    bool operator==(const LocationActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
+    Position location;
+    bool operator==(const LocationActed & other) const
+    {
+        return (location.x == other.location.x) && (location.y == other.location.y);
+    }
 };
 
 struct CraterChanged

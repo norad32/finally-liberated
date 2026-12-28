@@ -37,9 +37,9 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = board::adjacent(position, d);
+        const Position tilePosition = board::adjacent(position, d);
 
-        if (((mask & binary::bit(d)) != 0U) && (tile.x == x) && (tile.y == y))
+        if (((mask & binary::bit(d)) != 0U) && (tilePosition.x == x) && (tilePosition.y == y))
         {
             return d;
         }
@@ -49,8 +49,8 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
 }
 
 /* The second ring is tested only by large attackers. Both searches resolve a secondary
-   cell back to the defender's anchor. */
-Position ringCell(Position centre, int parity, int i)
+   tile back to the defender's anchor. */
+Position ringTile(Position centre, int parity, int i)
 {
     static constexpr std::array<int, 16> x = {{0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1}};
     static constexpr std::array<int, 16> y = {{-2, -1, -1, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1}};
@@ -78,7 +78,7 @@ bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
 
     const bool wide = attacker.unitType->isWide();
 
-    for (int i = 0; i < (wide ? occupancy_rules::outerCells : board::directions); i++)
+    for (int i = 0; i < (wide ? occupancy_rules::outerTiles : board::directions); i++)
     {
         if (wide && (i < board::directions) &&
             ((attacker.unitType->facing.at(board::heading(unitFrame(attacker))) & binary::bit(i)) != 0))
@@ -86,7 +86,7 @@ bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
             continue;
         }
 
-        const Position position = ringCell(attacker.position, binary::parity(attacker.position.x), i);
+        const Position position = ringTile(attacker.position, binary::parity(attacker.position.x), i);
 
         if (sameTile(position, target.position) || (routes::spoke(target, target.position, position.x, position.y) >= 0))
         {
@@ -163,11 +163,12 @@ void retainFootprint(Battlefield & battlefield, Unit & unit, int direction)
 
     forEachExtraTile(*unit.unitType,
                      position,
-                     [&](Position tile)
+                     [&](Position tilePosition)
                      {
-                         if (Cell * cell = mapCell(battlefield.map, tile.x, tile.y))
+                         if (Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y))
                          {
-                             cell->retainedTags = occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) >> spokeShift;
+                             tile->retainedTags =
+                                 occupancyAt(unit, tilePosition.x, tilePosition.y, false, battlefield.viewer) >> spokeShift;
                          }
                      });
 
@@ -181,11 +182,11 @@ Occupant routes::occupant(const Battlefield & battlefield, const Unit & movingUn
         return {};
     }
 
-    const Cell * cell = mapCell(battlefield.map, x, y);
+    const Tile * tile = mapTile(battlefield.map, x, y);
 
-    if ((cell != nullptr) && (binary::masked(cell->retainedTags, spokeFlag) != 0))
+    if ((tile != nullptr) && (binary::masked(tile->retainedTags, spokeFlag) != 0))
     {
-        const int back = board::opposite(board::heading(cell->retainedTags));
+        const int back = board::opposite(board::heading(tile->retainedTags));
         const Position anchor = board::adjacent({.x = x, .y = y}, back);
         x = anchor.x;
         y = anchor.y;
@@ -234,8 +235,8 @@ const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUn
 void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
 {
     const Position from = unit.position;
-    Cell & origin = battlefield.map.cells.at(cellIndex(battlefield.map, from.x, from.y));
-    // A flyer can cross a wreck. Leaving the cell clears the entire
+    Tile & origin = battlefield.map.tiles.at(tileIndex(battlefield.map, from.x, from.y));
+    // A flyer can cross a wreck. Leaving the tile clears the entire
     // occupancy byte, including the impassable bit, but not the wreck sprite.
     origin.sealed = false;
     origin.reserved = false;
@@ -250,20 +251,20 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = board::adjacent(from, d);
-        Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
+        const Position tilePosition = board::adjacent(from, d);
+        Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
         if ((mask & binary::bit(d)) != 0U)
         {
-            cell->retainedTags = 0;
+            tile->retainedTags = 0;
         }
         else if (((unit.flags & unit_flag::footprintPending) != 0U) &&
-                 (binary::masked(cell->retainedTags, spokeMask) == board::withHeading(board::directions, d)))
+                 (binary::masked(tile->retainedTags, spokeMask) == board::withHeading(board::directions, d)))
         {
             origin.retainedTags = occupancyAt(unit, from.x, from.y, false, battlefield.viewer) >> spokeShift;
         }

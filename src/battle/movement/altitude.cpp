@@ -13,17 +13,17 @@
 bool adjustFlight(BattleGame & game, Unit & unit, int change)
 {
     Battlefield & battlefield = game.battlefield;
-    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
+    const Tile * tile = mapTile(battlefield.map, unit.position.x, unit.position.y);
     const int goal = unit.altitude + change;
 
-    if (!unit.isFlyer() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
-        (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
+    if (!unit.isFlyer() || (tile == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
+        (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(tile->feature, board::heightMask))))
     {
         return false;
     }
 
     unit.flightStart = unit.altitude;
-    unit.flightFloor = binary::masked(cell->feature, board::heightMask);
+    unit.flightFloor = binary::masked(tile->feature, board::heightMask);
 
     unit.flightDelta = change;
     unit.flightDelay = 0;

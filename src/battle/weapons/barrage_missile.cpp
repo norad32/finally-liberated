@@ -51,7 +51,7 @@ bool weapon::landBarrageMissile(BattleGame & game, Projectile & shot)
 
     hops--;
     const int direction = Dice{game.rng}.roll("missile_flight:1") % board::directions;
-    auto end = shot.cell;
+    auto end = shot.tile;
 
     for (int i = 0; i < 3; i++)
     {
@@ -68,7 +68,7 @@ bool weapon::landBarrageMissile(BattleGame & game, Projectile & shot)
     const Pixel to = combat::tilePoint(map, end);
     flight.dx = to.x - flight.x;
     flight.dy = to.y - flight.y;
-    shot.cell = end;
+    shot.tile = end;
     flight.steps = flight.wholeSteps() + 1;
     flight.remaining = 1;
     flight.frame = 0;

@@ -71,15 +71,15 @@ int combat::averageArmour(const Unit & attacker, const Unit & target)
 int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit & target, int slot)
 {
     const Weapon * weapon = unitWeapon(attacker, slot);
-    const Cell * cell = mapCell(battlefield.map, target.position.x, target.position.y);
+    const Tile * tile = mapTile(battlefield.map, target.position.x, target.position.y);
 
-    if ((weapon == nullptr) || (cell == nullptr))
+    if ((weapon == nullptr) || (tile == nullptr))
     {
         return 0;
     }
 
     const int penalty =
-        ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.entrenched ? 20 : 0);
+        ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*tile) + (target.entrenched ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
     int chance = (board::percent - penalty) * attacker.unitType->baseHitChance.at(slot) / board::percent;
     chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.armyIndex, attacker.detachment) - 1))) *

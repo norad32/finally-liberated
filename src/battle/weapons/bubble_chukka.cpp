@@ -18,5 +18,5 @@ void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target,
         }
     }
 
-    weapon::project(game.battlefield, attacker, slot, shot, weapon::aimAtUnit(game.battlefield, target, shot.cell));
+    weapon::project(game.battlefield, attacker, slot, shot, weapon::aimAtUnit(game.battlefield, target, shot.tile));
 }

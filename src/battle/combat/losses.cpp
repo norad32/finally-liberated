@@ -175,7 +175,7 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
     Loss & item = battle->losses.at(battle->lossCount);
     item.inSquad = squad;
     item.key = target.unitType->key;
-    item.cell = target.position;
+    item.tile = target.position;
     const Pixel point = bodyPosition(battlefield, target, squadMember);
     item.x = point.x;
     item.y = point.y;
@@ -363,7 +363,7 @@ void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
 void routLoss(BattleGame & game, Unit & unit)
 {
     /* No weapon: the other squad members are removed in random order, but there
-       are no falling-pose draws, blocked cells or battle-list entries. */
+       are no falling-pose draws, blocked tiles or battle-list entries. */
     game.events(battle_event::ActionTraced{.site = "withdraw_actors:1", .unitIndex = game.battlefield.unitIndex(unit)});
 
     combat::removeAllSquadMembers(game, unit, false);

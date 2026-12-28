@@ -25,7 +25,7 @@ int plotRange(Map & map, const Unit & unit, int * bank)
 
     for (int i = 0; i < map.width * map.height; i++)
     {
-        map.cells.at(i).feature &= ~3U;
+        map.tiles.at(i).feature &= ~3U;
     }
 
     for (int dx = 0; first <= last; dx++)
@@ -41,9 +41,9 @@ int plotRange(Map & map, const Unit & unit, int * bank)
             {
                 const int tx = x + (sign * dx);
 
-                Cell * cell = mapCell(map, tx, ty);
+                Tile * tile = mapTile(map, tx, ty);
 
-                if (cell == nullptr)
+                if (tile == nullptr)
                 {
                     continue;
                 }
@@ -52,7 +52,7 @@ int plotRange(Map & map, const Unit & unit, int * bank)
 
                 if (hasLineOfSight(map, x, y, sightHeight(unit), tx, ty, 0))
                 {
-                    cell->feature |= 1U;
+                    tile->feature |= 1U;
                 }
             }
         }
@@ -74,7 +74,7 @@ bool withinMovement(Battlefield & battlefield, int x, int y)
 {
     Unit & unit = battlefield.units.at(battlefield.selected);
 
-    if (mapCell(battlefield.map, x, y) == nullptr)
+    if (mapTile(battlefield.map, x, y) == nullptr)
     {
         return false;
     }
@@ -86,7 +86,7 @@ bool withinMovement(Battlefield & battlefield, int x, int y)
         routes::search(battlefield, unit, unit.position.x, unit.position.y, true, Occupancy::Live);
     }
 
-    return battlefield.search.routeCosts.at(cellIndex(battlefield.map, x, y)) <= unit.movementPoints + 1;
+    return battlefield.search.routeCosts.at(tileIndex(battlefield.map, x, y)) <= unit.movementPoints + 1;
 }
 
 bool updateRange(Battlefield & battlefield)
@@ -103,17 +103,17 @@ bool updateRange(Battlefield & battlefield)
     else
     {
         // The movement search projects detachment mates even with the
-        // overlay off. Restoring a displaced mate re-marks its current cell.
+        // overlay off. Restoring a displaced mate re-marks its current tile.
         remarkDetachment(battlefield, unit);
 
         for (int i = 0; i < map.width * map.height; i++)
         {
-            if (binary::masked(map.cells.at(i).feature, 3U) != 0)
+            if (binary::masked(map.tiles.at(i).feature, 3U) != 0)
             {
                 dirty = true;
             }
 
-            map.cells.at(i).feature &= ~3U;
+            map.tiles.at(i).feature &= ~3U;
         }
 
         if (battle->range == 1)

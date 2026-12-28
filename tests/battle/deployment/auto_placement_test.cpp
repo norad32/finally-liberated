@@ -24,14 +24,14 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_LeaveFlankUnshaded_If_PlayerLea
 {
     session->scenario = flankAttack;
     REQUIRE(deployForce(*session, 0));
-    CHECK_FALSE(cell(60, 5).outside);
+    CHECK_FALSE(tile(60, 5).outside);
 }
 
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenDeploymentAreas", "[battle][deployment]")
 {
     session->scenario = flankAttack;
     REQUIRE(deployForce(*session, 0));
-    CHECK(cell(60, 35).outside);
+    CHECK(tile(60, 35).outside);
 }
 
 TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[battle][deployment]")
@@ -44,7 +44,7 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[ba
     session->units.front().armyIndex = 2;
 
     // Cover makes every tile worth defending.
-    for (Cell & tile : session->map.cells.view())
+    for (Tile & tile : session->map.tiles.view())
     {
         tile.terrain = 1;
     }

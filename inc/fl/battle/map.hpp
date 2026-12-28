@@ -28,7 +28,7 @@ struct TileSet
     storage::Buffer<uint8_t> terrain;
 };
 
-struct Cell
+struct Tile
 {
     uint16_t flags;
     uint8_t terrain;
@@ -84,10 +84,10 @@ struct Map
     int width{};
     int height{};
     std::array<TileSet, map_limits::mapSlots> sets;
-    storage::Buffer<Cell> cells;
+    storage::Buffer<Tile> tiles;
     /* Both out-of-bounds column pairs alias one unshifted column. Off-map building footprints
        can write to it. */
-    std::array<Cell, map_limits::maxColumns + 2> edge{};
+    std::array<Tile, map_limits::maxColumns + 2> edge{};
     bool city{};
     bool stale{};
     bool markAllStructures{};
@@ -105,13 +105,13 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
 bool canEntrench(const Map & map, int x, int y);
 void freeMap(Map & map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
-[[nodiscard]] inline int cellIndex(const Map & map, int x, int y)
+[[nodiscard]] inline int tileIndex(const Map & map, int x, int y)
 {
     return (x * map.height) + y + map_limits::rowBias;
 }
 
-[[nodiscard]] const Cell * mapCell(const Map & map, int x, int y);
-[[nodiscard]] Cell * mapCell(Map & map, int x, int y);
+[[nodiscard]] const Tile * mapTile(const Map & map, int x, int y);
+[[nodiscard]] Tile * mapTile(Map & map, int x, int y);
 
 template <typename Action>
 void forEachExtraTile(const UnitType & type, Position position, Action action)

@@ -119,14 +119,14 @@ bool readAreas(Reader * reader, Map & map)
         /* Decorations follow building footprints. UINT32_MAX preserves the previous movement cost. */
         if (area->terrain != UINT32_MAX)
         {
-            Cell * cell = mapCell(map, area->x, area->y);
+            Tile * tile = mapTile(map, area->x, area->y);
 
-            if ((area->terrain > lastTerrain) || (cell == nullptr))
+            if ((area->terrain > lastTerrain) || (tile == nullptr))
             {
                 return false;
             }
 
-            cell->terrain = (cell->terrain & ~board::terrainMask) | area->terrain;
+            tile->terrain = (tile->terrain & ~board::terrainMask) | area->terrain;
         }
     }
 
@@ -137,24 +137,24 @@ void markEdges(Map & map)
 {
     for (int x = 0; x < map.width; x++)
     {
-        const auto column = map.cells.view().subspan(static_cast<size_t>(x) * map.height, map.height);
+        const auto column = map.tiles.view().subspan(static_cast<size_t>(x) * map.height, map.height);
 
         for (int edge = 0; edge < 2; edge++)
         {
             for (int i = 0; i < map.height; i++)
             {
                 const int j = (edge != 0) ? map.height - 1 - i : i;
-                Cell & cell = storage::at(column, j);
+                Tile & tile = storage::at(column, j);
                 const int py = ((j - map_limits::rowBias) * 32) - (binary::parity(x) * 16) -
-                               binary::masked(cell.flags, board::elevationMask);
+                               binary::masked(tile.flags, board::elevationMask);
 
                 if ((edge != 0) ? py <= (map.height - bottomMargin) * board::tilePixels : py >= 0)
                 {
                     break;
                 }
 
-                cell.terrain = (cell.terrain & ~board::terrainMask) | edgeTerrain;
-                cell.feature = board::heightMask;
+                tile.terrain = (tile.terrain & ~board::terrainMask) | edgeTerrain;
+                tile.feature = board::heightMask;
             }
         }
 
@@ -162,9 +162,9 @@ void markEdges(Map & map)
         {
             for (int j = 0; j < map.height; j++)
             {
-                auto & cell = storage::at(column, j);
-                cell.terrain = (cell.terrain & ~board::terrainMask) | edgeTerrain;
-                cell.feature = board::heightMask;
+                auto & tile = storage::at(column, j);
+                tile.terrain = (tile.terrain & ~board::terrainMask) | edgeTerrain;
+                tile.feature = board::heightMask;
             }
         }
     }
@@ -222,9 +222,9 @@ bool readMapGrid(Reader & reader, Map & map, const char * root)
         }
     }
 
-    map.cells.allocate(static_cast<size_t>(map.width) * map.height);
+    map.tiles.allocate(static_cast<size_t>(map.width) * map.height);
 
-    if (!map.cells)
+    if (!map.tiles)
     {
         return false;
     }
@@ -238,17 +238,17 @@ bool readMapGrid(Reader & reader, Map & map, const char * root)
     {
         for (int y = -map_limits::rowBias; y < map.height - map_limits::rowBias; y++)
         {
-            Cell & cell = map.cells.at(cellIndex(map, x, y));
-            cell.flags = word(&reader);
-            const int slot = binary::masked(cell.flags, board::setMask);
-            const int code = binary::masked((cell.flags >> 7U), 127U);
+            Tile & tile = map.tiles.at(tileIndex(map, x, y));
+            tile.flags = word(&reader);
+            const int slot = binary::masked(tile.flags, board::setMask);
+            const int code = binary::masked((tile.flags >> 7U), 127U);
 
             if ((slot >= map_limits::mapSlots) || (code >= map.sets.at(slot).count))
             {
                 return false;
             }
 
-            cell.terrain = map.sets.at(slot).terrain.at(code);
+            tile.terrain = map.sets.at(slot).terrain.at(code);
         }
     }
 

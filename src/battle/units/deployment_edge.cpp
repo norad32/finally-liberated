@@ -31,13 +31,13 @@ constexpr int lastRow = 73;
 
 } // namespace
 
-bool isExitTile(const Cell * cell)
+bool isExitTile(const Tile * tile)
 {
-    return (cell != nullptr) && ((cell->feature >> 4U) == exitHeight) &&
-           (board::terrainKind(cell->terrain) == board::blockedTerrain);
+    return (tile != nullptr) && ((tile->feature >> 4U) == exitHeight) &&
+           (board::terrainKind(tile->terrain) == board::blockedTerrain);
 }
 
-Position boundaryCell(const Battlefield & battlefield, Position goal)
+Position boundaryTile(const Battlefield & battlefield, Position goal)
 {
     goal.x = std::max(goal.x, 1);
 
@@ -45,16 +45,16 @@ Position boundaryCell(const Battlefield & battlefield, Position goal)
 
     if (goal.y <= 1)
     {
-        while ((goal.y < northLimit) && isExitTile(mapCell(battlefield.map, goal.x, goal.y)))
+        while ((goal.y < northLimit) && isExitTile(mapTile(battlefield.map, goal.x, goal.y)))
         {
             goal.y++;
         }
     }
     else if (goal.y >= boundary)
     {
-        while (const Cell * cell = mapCell(battlefield.map, goal.x, goal.y))
+        while (const Tile * tile = mapTile(battlefield.map, goal.x, goal.y))
         {
-            if (isExitTile(cell) || ((goal.y >= lastRow) && (board::terrainKind(cell->terrain) == board::blockedTerrain)))
+            if (isExitTile(tile) || ((goal.y >= lastRow) && (board::terrainKind(tile->terrain) == board::blockedTerrain)))
             {
                 break;
             }

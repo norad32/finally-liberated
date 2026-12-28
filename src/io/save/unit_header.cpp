@@ -59,7 +59,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 
     for (const Position & place : {position, goal})
     {
-        if (mapCell(session.map, place.x, place.y) == nullptr)
+        if (mapTile(session.map, place.x, place.y) == nullptr)
         {
             return log.reject(LoadFailure::Damaged, "position {}, {}", place.x, place.y);
         }
@@ -131,7 +131,7 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
     {
         end = board::adjacent(end, run.direction);
 
-        if (mapCell(session.map, end.x, end.y) == nullptr)
+        if (mapTile(session.map, end.x, end.y) == nullptr)
         {
             return false;
         }

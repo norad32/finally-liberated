@@ -27,7 +27,7 @@ struct BattleActivities : test_support::Skirmish
     BattleActivities()
     {
         // Paved ground keeps blasts from leaving craters.
-        std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
         session->search.routeCosts.allocate(size_t{size} * size);
         REQUIRE(session->search.routeCosts);
         add(foe, 1, {.x = 20, .y = 20});
@@ -57,7 +57,7 @@ struct BattleActivities : test_support::Skirmish
     {
         Projectile & shot = battle->shots.at(battle->shotCount++);
         shot = Projectile{.weapon = &gun, .target = victim, .flight = {.remaining = delay, .sheet = -1}};
-        shot.cell = session->units.at(victim).position;
+        shot.tile = session->units.at(victim).position;
         shot.land(result);
         return shot;
     }

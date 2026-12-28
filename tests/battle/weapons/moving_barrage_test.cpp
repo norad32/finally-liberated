@@ -32,9 +32,9 @@ struct MovingBarrages : test_support::Skirmish
 
         battle->timing.movingBarrage.fill({.ms = {frameMs}, .count = 1});
 
-        for (Cell & cell : session->map.cells.view())
+        for (Tile & tile : session->map.tiles.view())
         {
-            cell.terrain = road;
+            tile.terrain = road;
         }
     }
 
@@ -57,7 +57,7 @@ struct MovingBarrages : test_support::Skirmish
 
     [[nodiscard]] int terrain(Position position) const
     {
-        return board::terrainKind(mapCell(session->map, position.x, position.y)->terrain);
+        return board::terrainKind(mapTile(session->map, position.x, position.y)->terrain);
     }
 };
 
@@ -66,7 +66,7 @@ struct MovingBarrages : test_support::Skirmish
 TEST_CASE_METHOD(MovingBarrages, "LaunchPulsaRokkit_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
 {
     shooter->shotsRemaining = 0;
-    Projectile shot{.weapon = &gun, .cell = target->position};
+    Projectile shot{.weapon = &gun, .tile = target->position};
     CHECK_FALSE(weapon::launchPulsaRokkit(*game, *shooter, shot));
     CHECK(shooter->shotsRemaining == weapon_bank::cost(2));
 }
@@ -74,15 +74,15 @@ TEST_CASE_METHOD(MovingBarrages, "LaunchPulsaRokkit_Should_ReturnShot_If_TargetI
 TEST_CASE_METHOD(MovingBarrages, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][weapons]")
 {
     shooter->position = {.x = 1, .y = 1};
-    Projectile shot{.weapon = &gun, .cell = {.x = 22, .y = 14}};
+    Projectile shot{.weapon = &gun, .tile = {.x = 22, .y = 14}};
     battle->timing.missiles.front().key = gun.primary = 1;
     REQUIRE(weapon::launchPulsaRokkit(*game, *shooter, shot));
-    CHECK(mapCell(session->map, shot.cell.x, shot.cell.y) != nullptr);
+    CHECK(mapTile(session->map, shot.tile.x, shot.tile.y) != nullptr);
 }
 
 TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceMovingBarrageWhereShotLands", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = centre, .data = PulsaShot{}};
+    const Projectile shot{.weapon = &gun, .tile = centre, .data = PulsaShot{}};
     weapon::landPulsaRokkit(*game, shot);
     REQUIRE(battle->movingBarrageCount == 1);
     CHECK(battle->movingBarrages.front().centre.x == centre.x);
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceMovingBarrageWhere
 
 TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = centre, .data = PulsaShot{.offMap = true}};
+    const Projectile shot{.weapon = &gun, .tile = centre, .data = PulsaShot{.offMap = true}};
     weapon::landPulsaRokkit(*game, shot);
     CHECK(battle->movingBarrageCount == 0);
 }
@@ -195,7 +195,7 @@ TEST_CASE_METHOD(MovingBarrages, "PollMovingBarrages_Should_MoveRoutedUnits_If_A
 TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_PlaceMovingBarrage_If_PulsaRokkitLands", "[battle][weapons]")
 {
     gun.flags = weapon_flag::specialClass;
-    battle->shots.front() = {.weapon = &gun, .cell = centre, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
+    battle->shots.front() = {.weapon = &gun, .tile = centre, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
     battle->shotCount = 1;
     advanceProjectiles(*game, 1);
     CHECK(battle->shotCount == 0);

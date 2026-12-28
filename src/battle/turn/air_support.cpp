@@ -60,7 +60,7 @@ Unit * launchFlyer(BattleGame & game)
         }
 
         const Position edge = armyEdge(battlefield, unit.armyIndex);
-        Position position = boundaryCell(battlefield, edge);
+        Position position = boundaryTile(battlefield, edge);
         int attempts = 0;
 
         for (int trial = 0; trial < positionTrials * edgeTrials; trial++)

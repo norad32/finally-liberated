@@ -27,5 +27,5 @@ TEST_CASE_METHOD(Skirmish, "Launch_Should_ReturnScatteredTile_If_AreaWeaponFires
     REQUIRE(battle->shotCount == 1);
     const Projectile & shot = battle->shots.front();
     CHECK(shot.area > 0);
-    CHECK(((shot.cell.x == tile.x) && (shot.cell.y == tile.y)));
+    CHECK(((shot.tile.x == tile.x) && (shot.tile.y == tile.y)));
 }

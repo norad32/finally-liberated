@@ -433,18 +433,18 @@ bool fieldHover(const Game * game)
            ((unit->flags & unit_flag::shielded) != 0U) && (unit->unitType->shield_mode == 4);
 }
 
-/* Key the last overview cell by both view and pointer pixels. Following a shot can pan the
+/* Key the last overview tile by both view and pointer pixels. Following a shot can pan the
    map beneath a stationary pointer. */
 namespace
 {
 
-bool battleCell(const Session * session, int x, int y, int * col, int * row)
+bool battleTile(const Session * session, int x, int y, int * col, int * row)
 {
     BattleView & view = *session->battleView;
 
     if (!view.picked || (view.pick_x != x) || (view.pick_y != y))
     {
-        view.picked = pickCell(&session->map, session->left, session->top, session->zoom, x, y, &view.pick_col, &view.pick_row);
+        view.picked = pickTile(&session->map, session->left, session->top, session->zoom, x, y, &view.pick_col, &view.pick_row);
 
         if (!view.picked)
         {
@@ -561,7 +561,7 @@ int panelRow(Game & game, int x, int y, bool click)
 
 /* A damageable structure is an implicit ground target. Shift requests the same order on
    empty terrain. Range uses the first weapon slot. */
-bool cellHint(Game * game, int x, int y, Reader text)
+bool tileHint(Game * game, int x, int y, Reader text)
 {
     Session * session = &game->session;
     const Battle * battle = session->battle.get();
@@ -703,9 +703,9 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
     return false;
 }
 
-bool hintCell(Game * game, Session * session, const Unit * unit, int col, int row, const Reader & text)
+bool hintTile(Game * game, Session * session, const Unit * unit, int col, int row, const Reader & text)
 {
-    if (cellHint(game, col, row, text))
+    if (tileHint(game, col, row, text))
     {
         return true;
     }
@@ -716,12 +716,12 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
         return true;
     }
 
-    const Cell * cell = mapCell(session->map, col, row);
+    const Tile * tile = mapTile(session->map, col, row);
     std::array<char, tactical_layout::labelBytes> label{};
 
     if (unit->movementPoints == 0)
     {
-        if (message(text, tactical_layout::firstTerrain + board::terrainKind(cell->terrain), label.data(), sizeof label))
+        if (message(text, tactical_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
         {
             text::write(game->notice, "(%d, %d) - Terrain type: %s", col, row, label.data());
         }
@@ -732,7 +732,7 @@ bool hintCell(Game * game, Session * session, const Unit * unit, int col, int ro
     const int movePointer = session->moveInFormation ? 2 : 1;
     session->pointer = !withinMovement(*session, col, row) ? tactical_layout::terrainCost : movePointer;
 
-    if (message(text, tactical_layout::firstTerrain + board::terrainKind(cell->terrain), label.data(), sizeof label))
+    if (message(text, tactical_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
     {
         text::write(game->notice, "Move %s to %d, %d (%s terrain)", unit->unitType->name.data(), col, row, label.data());
     }
@@ -800,9 +800,9 @@ void hint(Game * game)
         session->battleView->await_hover = session->battleView->skipHover = true;
         return;
     }
-    else if ((x < session->map.viewWidth()) && (y < viewport::height) && battleCell(session, x, y, &col, &row))
+    else if ((x < session->map.viewWidth()) && (y < viewport::height) && battleTile(session, x, y, &col, &row))
     {
-        if (hintCell(game, session, unit, col, row, text))
+        if (hintTile(game, session, unit, col, row, text))
         {
             return;
         }
@@ -863,7 +863,7 @@ bool prepareBattle(Game * game)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((mapCell(session->map, unit->position.x, unit->position.y) == nullptr) ||
+        if ((mapTile(session->map, unit->position.x, unit->position.y) == nullptr) ||
             (!session->restored && isHuman(*session, unit->armyIndex) &&
              ((unit->flags & (unit_flag::done | unit_flag::destroyed)) == 0U)))
         {
@@ -944,7 +944,7 @@ void prepareBattlePoses(Game * game, Session * session)
         {
             unit->route.goal = unit->position;
 
-            /* Stamp the deployment footprint again to mark overlapping secondary cells for repair. */
+            /* Stamp the deployment footprint again to mark overlapping secondary tiles for repair. */
             if (((unit->unitType->flags & unit_type_flag::wide) != 0U) &&
                 (unit->unitType->facing.at(board::heading(unit->position.facing)) != 0U))
             {
@@ -1105,7 +1105,7 @@ void enterBattle(Game * game)
 
     for (int i = 0; i < session->map.width * session->map.height; i++)
     {
-        session->map.cells.at(i).outside = false;
+        session->map.tiles.at(i).outside = false;
     }
 
     const Region * region = battleRegion(*session);
@@ -1120,9 +1120,9 @@ void enterBattle(Game * game)
         const int x = static_cast<int32_t>(region->objectives.at(i).front());
         const int y = static_cast<int32_t>(region->objectives.at(i).at(1));
 
-        if (Cell * cell = mapCell(session->map, x, y))
+        if (Tile * tile = mapTile(session->map, x, y))
         {
-            cell->objective = true;
+            tile->objective = true;
         }
     }
 
@@ -2485,9 +2485,9 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     }
 }
 
-void targetBattleCell(Game * game, Session * session, int x, int y, int & col, int & row)
+void targetBattleTile(Game * game, Session * session, int x, int y, int & col, int & row)
 {
-    if ((session->pointer == tactical_layout::firePointer) && battleCell(session, x, y, &col, &row))
+    if ((session->pointer == tactical_layout::firePointer) && battleTile(session, x, y, &col, &row))
     {
         const Position tile = {.x = col, .y = row, .facing = 0};
         std::ignore = submit(
@@ -2797,9 +2797,9 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
             }
             else if ((session->pointer == tactical_layout::firePointer) || (session->pointer == tactical_layout::shiftPointer))
             {
-                targetBattleCell(game, session, x, y, col, row);
+                targetBattleTile(game, session, x, y, col, row);
             }
-            else if (!battleCell(session, x, y, &col, &row) || !orderMove(*game, {.x = col, .y = row}))
+            else if (!battleTile(session, x, y, &col, &row) || !orderMove(*game, {.x = col, .y = row}))
             {
                 session->pointer = tactical_layout::blockedPointer;
             }

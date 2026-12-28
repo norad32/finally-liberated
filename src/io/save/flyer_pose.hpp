@@ -13,7 +13,7 @@ class LoadLog;
 [[nodiscard]] bool canSaveFlyer(const Session & session, const Unit & unit, int slot);
 [[nodiscard]] battle_file::FlyerRecord captureFlyerPose(const Unit & unit);
 
-// Parked flyers use an off-map cell. Validate the location before reading the altitude.
+// Parked flyers use an off-map tile. Validate the location before reading the altitude.
 [[nodiscard]] bool isParkedFlyer(const Session & session, const Unit & unit);
 void parkFlyer(const Session & session, Unit & unit);
 [[nodiscard]] bool restoreFlyerPose(LoadLog & log,

@@ -114,7 +114,7 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     if ((event.unitIndex == session.selected) && unit.arrived && (session.battle->markerTime >= marker_state::markerDurationMs))
     {
         /* The follow marker is attached relative to the squad leader's
-           rounded pixel anchor, not relative to the cell. */
+           rounded pixel anchor, not relative to the tile. */
         const Pixel offset = memberOffset(unit, 4);
         const SquadMember & squadLeader = unit.squadMembers.at(4);
         const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;

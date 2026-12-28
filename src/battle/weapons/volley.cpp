@@ -88,6 +88,6 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 
     if (shot.redirected)
     {
-        shot.target = combat::deflectorShieldSource(battlefield, shot.cell, attacker.target);
+        shot.target = combat::deflectorShieldSource(battlefield, shot.tile, attacker.target);
     }
 }

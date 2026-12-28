@@ -302,8 +302,8 @@ struct MovingBarrageRecord
 {
     uint32_t page{};
     int32_t owner{};
-    std::array<uint32_t, game_limits::movingBarrageCells> terrain{};
-    std::array<uint32_t, game_limits::movingBarrageCells> height{};
+    std::array<uint32_t, game_limits::movingBarrageTiles> terrain{};
+    std::array<uint32_t, game_limits::movingBarrageTiles> height{};
     uint32_t marked{};
     uint16_t x{};
     int16_t y{};

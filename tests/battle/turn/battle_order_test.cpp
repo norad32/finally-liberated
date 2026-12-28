@@ -38,9 +38,9 @@ struct Orders : test_support::Skirmish
 {
     Orders()
     {
-        constexpr size_t cells = size_t{size} * size;
-        session->search.routeCosts.allocate(cells);
-        session->search.influence.allocate(cells);
+        constexpr size_t tiles = size_t{size} * size;
+        session->search.routeCosts.allocate(tiles);
+        session->search.influence.allocate(tiles);
         shooter->movementPoints = 8;
         type.halfMovementRate = 8;
         session->armies.front().points = session->armies.at(1).points = 100;

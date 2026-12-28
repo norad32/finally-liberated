@@ -49,8 +49,8 @@ struct Skirmish : BattleFeedback
         battle_announcements::listen(*game);
         session->map.width = size;
         session->map.height = size;
-        session->map.cells.allocate(size_t{size} * size);
-        REQUIRE(session->map.cells);
+        session->map.tiles.allocate(size_t{size} * size);
+        REQUIRE(session->map.tiles);
         session->zoom = board::fullZoom;
         session->armies.front().armyType = army_type::imperial;
         session->armies.at(1).armyType = army_type::ork;

@@ -95,7 +95,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
     }
 }
 
-void burnTile(BattleGame & game, Projectile & shot, Position tile)
+void burnTile(BattleGame & game, Projectile & shot, Position tilePosition)
 {
     Battlefield & battlefield = game.battlefield;
 
@@ -103,7 +103,7 @@ void burnTile(BattleGame & game, Projectile & shot, Position tile)
     {
         Unit & unit = battlefield.units.at(i);
 
-        if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) == 0U) || (unit.altitude > 0))
+        if ((occupancyAt(unit, tilePosition.x, tilePosition.y, false, battlefield.viewer) == 0U) || (unit.altitude > 0))
         {
             continue;
         }
@@ -134,16 +134,16 @@ void burnWidely(BattleGame & game, Projectile & shot)
     constexpr std::array turns{3, 5};
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
-    const Position tile = shot.cell;
-    const Pixel centre = combat::tilePoint(map, tile);
+    const Position tilePosition = shot.tile;
+    const Pixel centre = combat::tilePoint(map, tilePosition);
     Pixel last = centre;
-    burnTile(game, shot, tile);
+    burnTile(game, shot, tilePosition);
 
     for (const int rotation : turns)
     {
-        const Position adjacentTile = board::adjacent(tile, board::heading(shot.flight.angle + rotation));
+        const Position adjacentTile = board::adjacent(tilePosition, board::heading(shot.flight.angle + rotation));
 
-        if (mapCell(map, adjacentTile.x, adjacentTile.y) == nullptr)
+        if (mapTile(map, adjacentTile.x, adjacentTile.y) == nullptr)
         {
             continue;
         }
@@ -185,16 +185,16 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     Battle & battle = *battlefield.battle;
     const int direction = board::heading(attacker.position.facing);
     const Pixel muzzle = weapon::muzzle(map, attacker, 0, direction);
-    const Pixel aim = combat::tilePoint(map, shot.cell);
+    const Pixel aim = combat::tilePoint(map, shot.tile);
     const Position first = board::adjacent(attacker.position, direction);
-    const bool onMap = mapCell(map, first.x, first.y) != nullptr;
-    shot.cell = onMap ? first : attacker.position;
+    const bool onMap = mapTile(map, first.x, first.y) != nullptr;
+    shot.tile = onMap ? first : attacker.position;
     shot.data = FlameShot{};
     shot.flight.angle = direction;
     shot.flight.sheet = battle.timing.flameSheet;
     const int height = weapon::weaponSlotHeight(attacker, 0);
     startSegment(shot.flight, muzzle, onMap ? combat::tilePoint(map, first) : aim, height, startMs);
-    battle.areaFocus = shot.cell;
+    battle.areaFocus = shot.tile;
 
     if (const int span = combat::longestSide(muzzle, aim); span > combat::shortSpan)
     {
@@ -210,9 +210,9 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     constexpr int endMs = 1000;
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
-    const Pixel centre = combat::tilePoint(map, shot.cell);
-    const Position next = board::adjacent(shot.cell, shot.flight.angle);
-    const bool onMap = mapCell(map, next.x, next.y) != nullptr;
+    const Pixel centre = combat::tilePoint(map, shot.tile);
+    const Position next = board::adjacent(shot.tile, shot.flight.angle);
+    const bool onMap = mapTile(map, next.x, next.y) != nullptr;
     const int range = shot.weapon->range;
     int & step = std::get<FlameShot>(shot.data).step;
 
@@ -233,7 +233,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
 
     if (narrow)
     {
-        burnTile(game, shot, shot.cell);
+        burnTile(game, shot, shot.tile);
     }
     else
     {
@@ -242,7 +242,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
 
     startSegment(
         shot.flight, centre, onMap ? combat::tilePoint(map, next) : beyondMap(centre, shot.flight.angle), fireHeight, nextMs);
-    shot.cell = onMap ? next : shot.cell;
+    shot.tile = onMap ? next : shot.tile;
     step++;
     return true;
 }

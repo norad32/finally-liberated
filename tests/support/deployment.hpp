@@ -33,8 +33,8 @@ struct Deployment
         auto & map = session->map;
         map.width = tiles;
         map.height = tiles + (2 * map_limits::rowBias);
-        map.cells.allocate(static_cast<size_t>(map.width) * static_cast<size_t>(map.height));
-        REQUIRE(map.cells);
+        map.tiles.allocate(static_cast<size_t>(map.width) * static_cast<size_t>(map.height));
+        REQUIRE(map.tiles);
         session->count = 1;
         session->armies.front().cards.front() = &card;
         auto & unit = session->units.front();
@@ -42,9 +42,9 @@ struct Deployment
         unit.position = {.x = 0, .y = -2};
     }
 
-    [[nodiscard]] Cell & cell(int x, int y) const
+    [[nodiscard]] Tile & tile(int x, int y) const
     {
-        return session->map.cells.at((x * session->map.height) + y + map_limits::rowBias);
+        return session->map.tiles.at((x * session->map.height) + y + map_limits::rowBias);
     }
 
     // Leave the flank areas as the only place to stand.
@@ -54,7 +54,7 @@ struct Deployment
         {
             for (int y = 0; y < tiles; y++)
             {
-                cell(x, y).terrain = 4;
+                tile(x, y).terrain = 4;
             }
         }
     }

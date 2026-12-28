@@ -119,7 +119,7 @@ int score(const Battlefield & battlefield,
                 abs(((binary::masked(battlefield.deploymentAreas.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
     const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
-    value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapCell(battlefield.map, x, y)) +
+    value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapTile(battlefield.map, x, y)) +
             spacingScore(battlefield, sample, position, 0) +
             objectiveScore(battlefield, armyIndex, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
 
@@ -153,7 +153,7 @@ void clearDeploymentArea(const Map & map, std::span<uint8_t> scores, const Rect 
     {
         for (int y = area.y; y < area.y + area.h; y++)
         {
-            storage::at(scores, cellIndex(map, x, y)) = 0;
+            storage::at(scores, tileIndex(map, x, y)) = 0;
         }
     }
 }
@@ -180,7 +180,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     {
         for (int y = 0; y < battlefield.map.height - (2 * map_limits::rowBias); y++)
         {
-            const int rank = placementRank(battlefield, storage::at(scores, cellIndex(battlefield.map, x, y)), x, y);
+            const int rank = placementRank(battlefield, storage::at(scores, tileIndex(battlefield.map, x, y)), x, y);
 
             if ((rank > best) && canDeployAt(battlefield, unit, x, y))
             {
@@ -207,14 +207,14 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     {
         /* Placement overwrites the altitude but retains the flight floor calculated at
            construction. */
-        unit.flightFloor = binary::masked(mapCell(battlefield.map, 0, 0)->feature, board::heightMask);
+        unit.flightFloor = binary::masked(mapTile(battlefield.map, 0, 0)->feature, board::heightMask);
         unit.altitude = groundAltitude;
         placeFlyer(battlefield, unit);
     }
 
     if (!isHuman(battlefield, unit.armyIndex) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)
     {
-        const int ground = board::terrainKind(mapCell(battlefield.map, chosen.x, chosen.y)->terrain);
+        const int ground = board::terrainKind(mapTile(battlefield.map, chosen.x, chosen.y)->terrain);
         unit.entrenched = (ground != 2) && (ground != board::buildingTerrain);
     }
 
@@ -237,16 +237,16 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     {
         const Position tile = board::adjacent(chosen, d);
 
-        if ((tile.x <= 0) || (mapCell(battlefield.map, tile.x, tile.y) == nullptr))
+        if ((tile.x <= 0) || (mapTile(battlefield.map, tile.x, tile.y) == nullptr))
         {
             continue;
         }
 
-        uint8_t * v = &storage::at(scores, cellIndex(battlefield.map, tile.x, tile.y));
+        uint8_t * v = &storage::at(scores, tileIndex(battlefield.map, tile.x, tile.y));
         *v = *v > occupancyPenalty ? *v - occupancyPenalty : 0;
     }
 
-    storage::at(scores, cellIndex(battlefield.map, chosen.x, chosen.y)) = 0;
+    storage::at(scores, tileIndex(battlefield.map, chosen.x, chosen.y)) = 0;
     return true;
 }
 
@@ -293,7 +293,7 @@ void scorePositions(const Battlefield & battlefield,
         {
             if (placement.allows(x, y, unit.unitType->price) && canDeployAt(battlefield, unit, x, y))
             {
-                storage::at(placement.scores, cellIndex(map, x, y)) =
+                storage::at(placement.scores, tileIndex(map, x, y)) =
                     score(battlefield, unit, x, y, radius, minimum, linesOfSight);
             }
         }
@@ -377,7 +377,7 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool pl
     {
         for (int i = 0; i < size; i++)
         {
-            map.cells.at(i).outside =
+            map.tiles.at(i).outside =
                 !battlefield.deploymentAreas.contains(i / map.height, (i % map.height) - map_limits::rowBias);
         }
 

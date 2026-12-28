@@ -20,7 +20,7 @@ struct Impact : Skirmish
     Impact()
     {
         // Paved ground keeps blasts from leaving craters.
-        std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
         target->flags |= 1U;
     }
 
@@ -34,7 +34,7 @@ struct Impact : Skirmish
     {
         gun.flags = weaponFlags;
         Projectile & shot = battle->shots.at(battle->shotCount++);
-        shot = Projectile{.weapon = &gun, .target = 1, .cell = target->position, .flight = {.remaining = 1, .sheet = -1}};
+        shot = Projectile{.weapon = &gun, .target = 1, .tile = target->position, .flight = {.remaining = 1, .sheet = -1}};
         return shot;
     }
 

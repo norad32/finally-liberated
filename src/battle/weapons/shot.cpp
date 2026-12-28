@@ -46,7 +46,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     const Weapon * weapon = shot.weapon;
     /* The initial aim follows the squad leader sprite. Only a penetrating
        hit replaces that point with the centre of the target tile. */
-    Pixel aim = weapon::aimAtUnit(battlefield, target, shot.cell);
+    Pixel aim = weapon::aimAtUnit(battlefield, target, shot.tile);
 
     const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
     // As in the original, a unit in a bubble fires as many shots as its real target allows.
@@ -65,7 +65,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     }
 
     const int chance = hitChance(battlefield, attacker, target, slot);
-    std::optional<Tile> deflection;
+    std::optional<TilePosition> deflection;
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
@@ -83,8 +83,8 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     if (deflection && (shot.result == combat::ImpactResult::Deflected))
     {
         shot.redirected = true;
-        shot.cell = Position{.x = deflection->column, .y = deflection->row};
-        return combat::tilePoint(battlefield.map, shot.cell);
+        shot.tile = Position{.x = deflection->column, .y = deflection->row};
+        return combat::tilePoint(battlefield.map, shot.tile);
     }
 
     return shot.hits > 0 ? combat::tilePoint(battlefield.map, target.position) : aim;

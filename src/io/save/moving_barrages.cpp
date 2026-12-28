@@ -164,7 +164,7 @@ bool save_io::restoreMovingBarrages(Game & game, std::span<const SavedMovingBarr
 
         movingBarrage.weapon = findWeapon(&game.catalogue, weapon);
 
-        if ((mapCell(session.map, movingBarrage.centre.x, movingBarrage.centre.y) == nullptr) ||
+        if ((mapTile(session.map, movingBarrage.centre.x, movingBarrage.centre.y) == nullptr) ||
             (movingBarrage.weapon == nullptr) || !restoreMovingBarrage(session.map, movingBarrage))
         {
             return false;

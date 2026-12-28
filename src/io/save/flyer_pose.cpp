@@ -33,7 +33,7 @@ bool matchesType(const Unit & unit)
     return isStrikeCraft(unit) == ((unit.flags & unit_flag::strikeCraft) != 0U);
 }
 
-// The off-map cell can put an unused flyer above cruise altitude.
+// The off-map tile can put an unused flyer above cruise altitude.
 int parkedAltitude(const Unit & unit)
 {
     constexpr int flightClearance = 32;
@@ -120,7 +120,7 @@ void parkFlyer(const Session & session, Unit & unit)
     unit.position.x = 0;
     unit.position.y = parkedRow;
     unit.route = Route{.goal = unit.position};
-    unit.flightFloor = binary::masked(mapCell(session.map, 0, parkedRow)->feature, board::heightMask);
+    unit.flightFloor = binary::masked(mapTile(session.map, 0, parkedRow)->feature, board::heightMask);
     unit.altitude = parkedAltitude(unit);
 }
 
@@ -132,8 +132,8 @@ bool restoreFlyerPose(LoadLog & log,
                       bool parked)
 {
     const uint32_t altitude = record.altitude;
-    const Cell & cell = *mapCell(session.map, unit.position.x, unit.position.y);
-    unit.flightFloor = binary::masked(cell.feature, board::heightMask);
+    const Tile & tile = *mapTile(session.map, unit.position.x, unit.position.y);
+    unit.flightFloor = binary::masked(tile.feature, board::heightMask);
 
     const bool valid = parked ? restoreParkedPose(session, unit, frame, altitude) : validFlightLevel(session, unit, altitude);
 

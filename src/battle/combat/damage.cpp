@@ -192,7 +192,7 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         }
 
         const bool indirect = weapon.isIndirect();
-        std::optional<Tile> field;
+        std::optional<TilePosition> field;
 
         if (!indirect)
         {
@@ -200,7 +200,7 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         }
         else if (combat::coveredByDeflectorShield(map, end))
         {
-            field = Tile{.column = end.x, .row = end.y};
+            field = TilePosition{.column = end.x, .row = end.y};
         }
 
         if (field && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))

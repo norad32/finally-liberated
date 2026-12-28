@@ -1,11 +1,11 @@
 #pragma once
 
 struct Battlefield;
-struct Cell;
+struct Tile;
 struct Position;
 
 Position armyEdge(const Battlefield & battlefield, int armyIndex);
 
-Position boundaryCell(const Battlefield & battlefield, Position goal);
+Position boundaryTile(const Battlefield & battlefield, Position goal);
 
-[[nodiscard]] bool isExitTile(const Cell * cell);
+[[nodiscard]] bool isExitTile(const Tile * tile);

@@ -35,7 +35,7 @@ void weapon::markVortex(Map & map, Position centre)
 void weapon::scatterVortex(BattleGame & game, Projectile & shot)
 {
     auto & map = game.battlefield.map;
-    auto & end = shot.cell;
+    auto & end = shot.tile;
 
     if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || weapon::inMovingBarrage(map, end))
     {
@@ -82,7 +82,7 @@ void weapon::landVortex(BattleGame & game, const Projectile & shot)
     battle.activity.pause(weapon::startDelayMs);
     battle.movingBarrages.at(battle.movingBarrageCount++) = MovingBarrage{
         .weapon = shot.weapon,
-        .centre = shot.cell,
+        .centre = shot.tile,
         .owner = game.battlefield.currentPlayer,
         .state = 3,
         .snapshot = vortex.ground,
@@ -165,7 +165,7 @@ void driftVortex(BattleGame & game, MovingBarrage & vortex)
     {
         const Position next = board::adjacent(vortex.centre, direction);
 
-        if (mapCell(map, next.x, next.y) == nullptr)
+        if (mapTile(map, next.x, next.y) == nullptr)
         {
             break;
         }

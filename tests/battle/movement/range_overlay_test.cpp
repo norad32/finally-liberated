@@ -20,7 +20,7 @@ TEST_CASE_METHOD(Patrol, "WithinMovement_Should_RejectDirectRoute_If_OnePointSho
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_UseRoadCost_If_RoadCrossesImpassableTerrain", "[battle][range_overlay]")
 {
     session->units.front().movementPoints = 3;
-    crossing() = Cell{.terrain = 4, .road = true};
+    crossing() = Tile{.terrain = 4, .road = true};
     CHECK(withinMovement(*session, 6, 0));
 }
 

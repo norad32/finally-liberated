@@ -27,7 +27,7 @@ constexpr int impactTries = 7;
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a
    separate scatter die. */
-const Unit * strikeBystander(BattleGame & game, Projectile & shot, Tile tile)
+const Unit * strikeBystander(BattleGame & game, Projectile & shot, TilePosition tile)
 {
     Battlefield & battlefield = game.battlefield;
 
@@ -57,7 +57,7 @@ struct Leg
 
 Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction, int range)
 {
-    Leg leg{.from = shot.cell, .to = board::adjacent(shot.cell, direction)};
+    Leg leg{.from = shot.tile, .to = board::adjacent(shot.tile, direction)};
 
     if ((range >= 0) && (shot.area != 0))
     {
@@ -95,7 +95,7 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
 
     if (shot.area != 0)
     {
-        shot.cell = leg.to;
+        shot.tile = leg.to;
         shot.redirected =
             combat::coveredByDeflectorShield(map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
         return true;
@@ -141,7 +141,7 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
     Projectile & shot = projectile;
-    const Position origin = shot.cell;
+    const Position origin = shot.tile;
     const Position muzzle = battlefield.units.at(shot.source).position;
     const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle, origin);

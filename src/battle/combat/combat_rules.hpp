@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <optional>
 
-struct Cell;
+struct Tile;
 struct CloseCombatScore;
 struct Unit;
 
@@ -18,7 +18,7 @@ inline constexpr unsigned specialTrait = 8U;
 
 inline constexpr int strikeRange = 5;
 inline constexpr int shortSpan = 40;
-inline constexpr int outerCells = 24;
+inline constexpr int outerTiles = 24;
 inline constexpr int burstLimit = 10;
 inline constexpr int lossThreshold = 25;
 
@@ -46,4 +46,4 @@ void resolveCloseCombat(const Unit & left,
 [[nodiscard]] int closeCombatValue(const Unit & left, const Unit & right);
 [[nodiscard]] int16_t chargeLoss(int16_t losses, const Unit & unit, int mode);
 [[nodiscard]] int lossPenalty(int percent);
-[[nodiscard]] int coverValue(const Cell & cell);
+[[nodiscard]] int coverValue(const Tile & tile);

@@ -47,6 +47,6 @@ TEST_CASE_METHOD(Objective, "ObjectiveScore_Should_CountOwnObjectiveOnlyNearby_I
 
 TEST_CASE("TerrainScore_Should_PreferBuildings", "[battle][ai]")
 {
-    CHECK(terrainScore(Cell{.terrain = board::buildingTerrain}) == tile_score::terrainBonus);
-    CHECK(terrainScore(Cell{}) == 0);
+    CHECK(terrainScore(Tile{.terrain = board::buildingTerrain}) == tile_score::terrainBonus);
+    CHECK(terrainScore(Tile{}) == 0);
 }

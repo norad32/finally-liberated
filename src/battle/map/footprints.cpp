@@ -91,22 +91,22 @@ void apply(Map & map, Structure * structure, FootprintMode mode)
             break;
         }
 
-        Cell * cell = mapCell(map, x, y);
+        Tile * tile = mapTile(map, x, y);
 
-        if ((cell == nullptr) && (mode != FootprintMode::Mark) && ((x < 0) || (x >= map.width)) && (x >= -2) &&
+        if ((tile == nullptr) && (mode != FootprintMode::Mark) && ((x < 0) || (x >= map.width)) && (x >= -2) &&
             (x <= map.width + 1) && (y >= 0) && (y < map.height + 2))
         {
-            cell = &map.edge.at(y);
+            tile = &map.edge.at(y);
         }
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
         if (mode == FootprintMode::Mark)
         {
-            if (cell->outside)
+            if (tile->outside)
             {
                 continue;
             }
@@ -117,17 +117,17 @@ void apply(Map & map, Structure * structure, FootprintMode mode)
 
         /* The sentinel rejects tile changes, but its extra word still receives the crossing mask
            and movement cost. */
-        if (cell->flags != board::firstFlatTile)
+        if (tile->flags != board::firstFlatTile)
         {
             const unsigned bits = static_cast<unsigned>(height * std::to_underlying(mode));
-            cell->feature = (bits & featureMask) << 4U;
-            cell->highFlags |= bits >> 4U;
-            cell->road = binary::masked(structure->flags, 4U) != 0;
+            tile->feature = (bits & featureMask) << 4U;
+            tile->highFlags |= bits >> 4U;
+            tile->road = binary::masked(structure->flags, 4U) != 0;
         }
 
         constexpr unsigned crossingFlag = 0x8000U;
-        cell->crossings = static_cast<uint16_t>(static_cast<unsigned>(crossings) | crossingFlag);
-        cell->terrain = (cell->terrain & ~board::terrainMask) |
+        tile->crossings = static_cast<uint16_t>(static_cast<unsigned>(crossings) | crossingFlag);
+        tile->terrain = (tile->terrain & ~board::terrainMask) |
                         ((binary::masked(crossings, crossingMask) != 0) ? structure->cost : board::blockedTerrain);
     }
 }
@@ -156,13 +156,13 @@ Structure * structureAt(Map & map, int x, int y, bool damageable)
             continue;
         }
 
-        Reader cells = structure->footprint;
+        Reader tiles = structure->footprint;
 
-        while (cells.left != 0U)
+        while (tiles.left != 0U)
         {
-            const FootprintTile tile = nextFootprintTile(*structure, cells);
+            const FootprintTile tilePosition = nextFootprintTile(*structure, tiles);
 
-            if ((tile.x == x) && (tile.y == y))
+            if ((tilePosition.x == x) && (tilePosition.y == y))
             {
                 return structure;
             }
@@ -209,17 +209,17 @@ bool damageObject(Map & map, Structure * structure)
     }
 
     apply(map, structure, FootprintMode::Remove);
-    /* The ruin can be smaller. Reprice every original cell first. */
+    /* The ruin can be smaller. Reprice every original tile first. */
     Reader reader = structure->footprint;
 
     while (reader.left != 0U)
     {
-        const FootprintTile tile = nextFootprintTile(*structure, reader);
-        Cell * cell = mapCell(map, tile.x, tile.y);
+        const FootprintTile tilePosition = nextFootprintTile(*structure, reader);
+        Tile * tile = mapTile(map, tilePosition.x, tilePosition.y);
 
-        if (cell != nullptr)
+        if (tile != nullptr)
         {
-            cell->terrain = (cell->terrain & ~board::terrainMask) | ruin.cost;
+            tile->terrain = (tile->terrain & ~board::terrainMask) | ruin.cost;
         }
     }
 
@@ -234,7 +234,7 @@ bool updateCrater(Map & map, int x, int y, Structure * structure, char theme)
 {
     if (structure == nullptr)
     {
-        if ((map.structures >= UINT16_MAX) || (mapCell(map, x, y) == nullptr))
+        if ((map.structures >= UINT16_MAX) || (mapTile(map, x, y) == nullptr))
         {
             return false;
         }
@@ -307,7 +307,7 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
 {
     const UnitClass unitClass = unitType.unitClass();
 
-    Cell * anchor = mapCell(map, position.x, position.y);
+    Tile * anchor = mapTile(map, position.x, position.y);
 
     if ((unitClass < UnitClass::Walker) || (unitClass == UnitClass::Bike) || (anchor == nullptr))
     {
@@ -318,13 +318,13 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
     position.facing = direction;
     forEachExtraTile(unitType,
                      position,
-                     [&map](Position tile)
+                     [&map](Position tilePosition)
                      {
-                         Cell * cell = mapCell(map, tile.x, tile.y);
+                         Tile * tile = mapTile(map, tilePosition.x, tilePosition.y);
 
-                         if ((tile.x > 0) && (cell != nullptr))
+                         if ((tilePosition.x > 0) && (tile != nullptr))
                          {
-                             cell->sealed = true;
+                             tile->sealed = true;
                          }
                      });
 }
@@ -354,7 +354,7 @@ bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> re
     {
         Structure * structure = &map.objects.at(i);
 
-        if ((mapCell(map, structure->x, structure->y) == nullptr) || !footprint(structure, map.buildings.asFile()))
+        if ((mapTile(map, structure->x, structure->y) == nullptr) || !footprint(structure, map.buildings.asFile()))
         {
             return false;
         }

@@ -1039,7 +1039,7 @@ bool handleRightButton(Game & game, Input input)
 
     const Unit & unit = session.units.at(session.selected);
 
-    if (mapCell(session.map, unit.position.x, unit.position.y) == nullptr)
+    if (mapTile(session.map, unit.position.x, unit.position.y) == nullptr)
     {
         return true;
     }

@@ -171,11 +171,11 @@ int closeCombatValue(const Unit & left, const Unit & right)
     return (right.unitType->price * gain.at(weight)) - (left.unitType->price * gain.at(weightLimit - weight));
 }
 
-int coverValue(const Cell & cell)
+int coverValue(const Tile & tile)
 {
     /* Four index bits reach the adjacent descending-level table. */
     static constexpr std::array<int, 16> cover = {{0, 10, 0, 10, 0, 0, 20, 0, 102, 85, 68, 51, 34, 17, 9, 6}};
-    return cover.at(binary::masked(cell.flags, board::setMask));
+    return cover.at(binary::masked(tile.flags, board::setMask));
 }
 
 bool weaponReaches(const Weapon & weapon, int distance)

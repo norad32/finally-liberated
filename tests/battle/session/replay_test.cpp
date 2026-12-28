@@ -29,10 +29,10 @@ struct Match : test_support::Skirmish
 
     explicit Match(uint32_t seed = 7)
     {
-        constexpr size_t cells = size_t{size} * size;
-        std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
-        session->search.routeCosts.allocate(cells);
-        session->search.influence.allocate(cells);
+        constexpr size_t tiles = size_t{size} * size;
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
+        session->search.routeCosts.allocate(tiles);
+        session->search.influence.allocate(tiles);
         session->flags = session_flag::quickBattle;
         session->armies.front().human = true;
         session->armies.at(1).human = false;

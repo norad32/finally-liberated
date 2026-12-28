@@ -3,7 +3,7 @@
 #include <cstdint>
 
 struct Battlefield;
-struct Cell;
+struct Tile;
 struct Position;
 struct Unit;
 
@@ -20,7 +20,7 @@ int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const ui
 
 [[nodiscard]] int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored);
 
-[[nodiscard]] int terrainScore(const Cell & cell);
+[[nodiscard]] int terrainScore(const Tile & tile);
 
 enum class OwnObjectives : uint8_t
 {

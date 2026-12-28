@@ -56,7 +56,7 @@ constexpr unsigned hidden = 0x200U;
 constexpr int markerFrameMs = 150;
 constexpr int lastDriveFrame = 7;
 constexpr unsigned closeCombatBit = 0x100U;
-constexpr int mapCells = 70;
+constexpr int mapTiles = 70;
 constexpr int markerLift = 10;
 constexpr int overlayDepth = 6;
 
@@ -438,16 +438,16 @@ void structureRange(Game * game, int left, int top, int first, int end)
     for (int i = end - 1; i >= first; i--)
     {
         const Structure * structure = &session->map.objects.at(i);
-        const Cell * cell = mapCell(session->map, structure->x, structure->y);
+        const Tile * tile = mapTile(session->map, structure->x, structure->y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
         const int x = ((structure->x - left - 1) * 32) - structure->originX;
         const int y = ((structure->y - top) * 32) - (binary::parity(structure->x) * 16) -
-                      binary::masked(cell->flags, board::elevationMask) - structure->originY;
+                      binary::masked(tile->flags, board::elevationMask) - structure->originY;
         /* Clip whole buildings to the map, not their individual parts. A visible building can
            extend into the right margin. */
         const int sx = -binary::floorShift(-x * session->zoom, 3);
@@ -553,19 +553,19 @@ namespace
 void marker(Game * game, Position position, const Unit * unit, int frame, int altitude)
 {
     Session * session = &game->session;
-    const Cell * cell = mapCell(session->map, position.x, position.y);
+    const Tile * tile = mapTile(session->map, position.x, position.y);
 
-    if (cell == nullptr)
+    if (tile == nullptr)
     {
         return;
     }
 
-    const int tile = cell->flags >> 7U;
+    const int tileNumber = tile->flags >> 7U;
     int x = (position.x - session->left) * board::tilePixels;
     int y = ((position.y - session->top) * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::elevationStep : 0) -
-            binary::masked(cell->flags, board::elevationMask);
+            binary::masked(tile->flags, board::elevationMask);
 
-    if ((tile != 0) && (tile < board::firstFlatTile))
+    if ((tileNumber != 0) && (tileNumber < board::firstFlatTile))
     {
         y -= sprite_art::tileLift;
     }
@@ -1110,7 +1110,7 @@ void drawLosses(Game * game)
     }
 }
 
-/* The overview draws a complete four-pixel cell for each segment of the outline,
+/* The overview draws a complete four-pixel tile for each segment of the outline,
    suppressing even a partially covered dot. */
 void overviewDot(Game * game, int x, int y, int colour)
 {
@@ -1236,15 +1236,15 @@ void drawObjectives(Game * game, Session * session, const Battle * battle)
 
         if ((battle != nullptr) && session->painted)
         {
-            const Cell * c = mapCell(session->map, x, y);
+            const Tile * c = mapTile(session->map, x, y);
 
             if (c != nullptr)
             {
                 int py = ((y - session->top) * board::tilePixels) + ((binary::parity(x) == 0) ? board::elevationStep : 0) -
                          binary::masked(c->flags, board::elevationMask);
-                const int tile = c->flags >> 7U;
+                const int tileNumber = c->flags >> 7U;
 
-                if ((tile != 0) && (tile < board::firstFlatTile))
+                if ((tileNumber != 0) && (tileNumber < board::firstFlatTile))
                 {
                     py -= sprite_art::tileLift;
                 }
@@ -1265,7 +1265,7 @@ void drawOverviewColumn(Game * game, const Session * session, int x)
 {
     for (int y = 0; y < session->map.height - map_limits::rowBias; y++)
     {
-        const unsigned tags = mapCell(session->map, x, y)->retainedTags;
+        const unsigned tags = mapTile(session->map, x, y)->retainedTags;
 
         if (((tags & sprite_art::armyMask) != 0U) && ((tags & sprite_art::hidden) == 0U))
         {
@@ -1297,7 +1297,7 @@ Fall locateFall(const Battle * battle, int i, Position & position)
     {
         if (shot.isLifting() && (shot.target == i))
         {
-            position = shot.cell;
+            position = shot.tile;
             const auto & beam = std::get<LiftBeam>(shot.data);
             return {.flight = &shot.flight, .drop = beam.drop ? &*beam.drop : nullptr, .lift = &beam};
         }
@@ -1496,10 +1496,10 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
                              position,
                              [game, colour](Position tile)
                              {
-                                 /* The four-pixel cell at column 70 still contributes
+                                 /* The four-pixel tile at column 70 still contributes
                                     its left occupancy pixel at the clipped edge. */
-                                 if ((static_cast<unsigned>(tile.x) <= sprite_art::mapCells) &&
-                                     (static_cast<unsigned>(tile.y) < sprite_art::mapCells))
+                                 if ((static_cast<unsigned>(tile.x) <= sprite_art::mapTiles) &&
+                                     (static_cast<unsigned>(tile.y) < sprite_art::mapTiles))
                                  {
                                      overviewDot(game, tile.x, tile.y, colour);
                                  }
@@ -1513,7 +1513,7 @@ void drawAreaEffects(Game * game, Session * session, const Battle * battle)
     for (int i = session->map.areas - 1; (battle != nullptr) && session->painted && (i >= 0); i--)
     {
         const Area * area = &session->map.decorations.at(i);
-        const Cell * c = mapCell(session->map, area->x, area->y);
+        const Tile * c = mapTile(session->map, area->x, area->y);
 
         if (c == nullptr)
         {
@@ -1530,9 +1530,9 @@ void drawAreaEffects(Game * game, Session * session, const Battle * battle)
         const int x = ((area->x - session->left) * 32) + area->dx - 32;
         int y = ((area->y - session->top) * board::tilePixels) + area->dy - (binary::parity(area->x) * board::elevationStep) -
                 binary::masked(c->flags, board::elevationMask);
-        const int tile = c->flags >> 7U;
+        const int tileNumber = c->flags >> 7U;
 
-        if ((tile != 0) && (tile < board::firstFlatTile))
+        if ((tileNumber != 0) && (tileNumber < board::firstFlatTile))
         {
             y -= sprite_art::tileLift;
         }
@@ -1837,9 +1837,9 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
     Position position = unit->position;
     const Fall fall = locateFall(battle, i, position);
 
-    const Cell * cell = mapCell(session->map, position.x, position.y);
+    const Tile * tile = mapTile(session->map, position.x, position.y);
 
-    if (cell == nullptr)
+    if (tile == nullptr)
     {
         return;
     }

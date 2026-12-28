@@ -101,9 +101,9 @@ void addMap(Hash & hash, const Map & map)
 {
     constexpr unsigned rangeMarks = 3U;
 
-    for (const Cell & cell : map.cells.view())
+    for (const Tile & tile : map.tiles.view())
     {
-        hash.add(cell.terrain, cell.feature & ~rangeMarks, cell.crossings, cell.objective, cell.reserved, cell.sealed);
+        hash.add(tile.terrain, tile.feature & ~rangeMarks, tile.crossings, tile.objective, tile.reserved, tile.sealed);
     }
 
     for (const Structure & structure : map.objects.view().first(static_cast<size_t>(map.structures)))
@@ -133,7 +133,7 @@ void addShots(Hash & hash, const Battle & battle)
     for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shotCount)))
     {
         hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, payloadOf(shot));
-        addPosition(hash, shot.cell);
+        addPosition(hash, shot.tile);
     }
 
     for (const MovingBarrage & movingBarrage :

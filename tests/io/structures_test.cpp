@@ -18,7 +18,7 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 
 // A synthetic MUK directory with one 60-byte BDG member at offset 77.
-// Its footprint covers just the anchor cell and allows a crossing.
+// Its footprint covers just the anchor tile and allows a crossing.
 constexpr auto buildings = "MUK file (C) Holistic Design 1997\x1a\0\0\0\0\0\0"
                            "\x01\0\x64\0\0\0\0\0\0\0\0\0\0\0\0\0"
                            "WATCHTWR.bdg\0\x4d\0\0\0\x3c\0\0\0"
@@ -44,8 +44,8 @@ struct StructureSave : test_support::BattleSave
     {
         map.width = 8;
         map.height = 8;
-        map.cells.allocate(64);
-        REQUIRE(map.cells);
+        map.tiles.allocate(64);
+        REQUIRE(map.tiles);
         map.buildings = Asset{buildings.size()};
         REQUIRE(map.buildings.bytes != nullptr);
         std::ranges::copy(buildings, std::span{map.buildings.bytes, map.buildings.size}.begin());
@@ -64,9 +64,9 @@ struct StructureSave : test_support::BattleSave
 TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_ApplyLastCost_If_FootprintsOverlap", "[io][structures]")
 {
     REQUIRE(restore());
-    const Cell * cell = mapCell(map, 2, -1);
-    REQUIRE(cell != nullptr);
-    CHECK(board::terrainKind(cell->terrain) == 6);
+    const Tile * tile = mapTile(map, 2, -1);
+    REQUIRE(tile != nullptr);
+    CHECK(board::terrainKind(tile->terrain) == 6);
 }
 
 TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_FindDamageableBuildingUnderRuin", "[io][structures]")
