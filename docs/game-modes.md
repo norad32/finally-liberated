@@ -50,7 +50,7 @@ also give you a regiment that can act next campaign turn.
 To buy a detachment:
 
 1. Select a regiment and click a company at the bottom of the Strategic Map.
-2. Choose a detachment from the purchase list. The company commander must accept its type and have a compatible empty detachment slot. Each company holds up to four detachments.
+2. Choose a detachment card from the purchase list. At least one of the company's four detachment slots must be empty and accept both the nationality and unit class on the card.
 3. Click the purchase button to spend the listed resource points, then choose **Done** to return to the map.
 
 ### Repairs and transfer list
