@@ -93,8 +93,8 @@ play two against two or one against three.
 - Each army sees only what its own units see. Allies don't share spotted enemies,
   and their units disappear when none of yours can see them.
 - An objective belongs to a side. It reduces each opposing army's morale score by 25 per turn.
-- The battle ends when all armies of one side have a morale score of zero. Every human player
-  then sees their own report.
+- The battle ends when all armies of one side have a morale score of zero. Each human player
+  then sees their own losses on the [Casualty Screen](keyboard-shortcuts.md#casualty-screen).
 
 ## Play Mode
 
@@ -104,3 +104,6 @@ Campaign and Quick Battle offer two play modes.
 | --- | --- |
 | Whole Regiment | Move and fire with your entire army before the other side acts. |
 | Detachment | Alternate after each detachment. Finish its orders before passing play. |
+
+On the player handover screen, the turn announcement shows the incoming army leader's
+name and the turn number. Press `Enter` to start the phase.
