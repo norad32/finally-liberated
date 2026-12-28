@@ -1341,17 +1341,17 @@ void deployCompanies(Game * game,
     session->moveInFormation = session->painted = session->show_hint = false;
     game->notice.front() = 0;
     std::array<char, quick_battle_ui::lineBytes> text{};
-    const bool ok =
-        armed && (item == quickBattleSetup->optionalWeapons.count) && (detachmentCount != 0) &&
-        deployArmy(*session, armyIndex, &game->random, game->playMode != 0) &&
-        message(resource(quickBattleSetup->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
-        (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quickBattleSetup->resources.asFile()) &&
-        ((armyIndex != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true)) &&
-        imageLoad(game->root,
-                  session->armyType == army_type::ork ? "tga/o_setup.tga" : "tga/setup.tga",
-                  &session->view.setup,
-                  true) &&
-        loadSprites(game);
+    const bool ok = armed && (item == quickBattleSetup->optionalWeapons.count) && (detachmentCount != 0) &&
+                    deployArmy(*session, armyIndex, &game->random, game->playMode != 0) &&
+                    message(resource(quickBattleSetup->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
+                    (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quickBattleSetup->resources.asFile()) &&
+                    ((armyIndex != firstHuman(*session)) ||
+                     imageLoad(game->root, "tga/batt_1.tga", &session->view.briefingBackground, true)) &&
+                    imageLoad(game->root,
+                              session->armyType == army_type::ork ? "tga/o_setup.tga" : "tga/setup.tga",
+                              &session->view.setup,
+                              true) &&
+                    loadSprites(game);
     game->quickBattleSetup.reset();
     freeSetup(d);
     game->pressed = game->focus = 0;

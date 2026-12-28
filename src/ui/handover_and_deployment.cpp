@@ -12,14 +12,14 @@
 #include <array>
 #include <tuple>
 
-namespace announcement_rules
+namespace handover_and_deployment
 {
 
 constexpr int targetCursor = 9;
 constexpr int mapTickMs = 250;
 constexpr int deployTickMs = 10;
 
-} // namespace announcement_rules
+} // namespace handover_and_deployment
 
 namespace
 {
@@ -45,7 +45,7 @@ void startPhase(Game * game, Session * session)
 {
     const Battle & battle = *session->battle;
     BattleView & view = *session->battleView;
-    /* The outgoing player still owns the announcement
+    /* The outgoing player still owns the turn announcement
        and autosave. Only acknowledgement changes viewer. */
     const bool keepMarker =
         (game->playMode != 0) && (session->viewer == session->currentPlayer) && !battle.noSelection && (battle.markerTime >= 0);
@@ -58,8 +58,8 @@ void startPhase(Game * game, Session * session)
 
     if (keepMarker && !battle.noSelection)
     {
-        // Win32 clears the active unit but keeps the marker started
-        // after autosaving. It attaches at its offset from the new unit.
+        // The marker survives the change of active unit
+        // after autosaving, at the same offset from the new unit.
         const auto from = session->units.at(previous).position;
         const auto to = session->units.at(session->selected).position;
         view.marker_dx = (from.x - to.x) * board::tilePixels;
@@ -71,7 +71,7 @@ void startPhase(Game * game, Session * session)
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
     }
 
-    session->cursor = announcement_rules::targetCursor;
+    session->cursor = handover_and_deployment::targetCursor;
     view.hide_hint = true;
     view.await_hover = true;
     battle_view::resetHoverOutsidePanel(game);
@@ -101,7 +101,8 @@ void reportAutosave(Game * game)
 
 void handleButton(Game * game, Input input, Session * session)
 {
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AlternatePlayerHandover) ||
+        (game->screen == Screen::PlayerHandover))
     {
         const bool onButton = (game->x >= 300) && (game->x < 340) && (game->y >= 240) && (game->y < 280);
 
@@ -127,14 +128,14 @@ void handleButton(Game * game, Input input, Session * session)
 
             session->strategicMap.reset();
             game->screen = Screen::Deploy;
-            game->timers.schedule(session->corner_map_timer, &session->map, announcement_rules::mapTickMs, game->now);
+            game->timers.schedule(session->corner_map_timer, &session->map, handover_and_deployment::mapTickMs, game->now);
 
             for (int i = 0; i < session->count; i++)
             {
                 positionSquadMembers(*game, session->units.at(i));
             }
 
-            game->timers.schedule(session->deploy_timer, session, announcement_rules::deployTickMs, game->now);
+            game->timers.schedule(session->deploy_timer, session, handover_and_deployment::deployTickMs, game->now);
             const Position selected = session->units.at(session->selected).position;
             battle_sound::selectForDeployment(*game, session->units.at(session->selected));
             battle_view::enterDeployment(game, selected);
@@ -149,7 +150,7 @@ void handleButton(Game * game, Input input, Session * session)
 
 } // namespace
 
-void announcementInput(Game * game, Input input)
+void handoverAndDeploymentInput(Game * game, Input input)
 {
     Session * session = &game->session;
 

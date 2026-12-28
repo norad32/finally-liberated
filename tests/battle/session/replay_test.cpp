@@ -77,7 +77,7 @@ struct ReplayBattle : test_support::TwoUnits
         battle->speed = 2;
         game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
-        strcpy(session->battleView->player_format.data(), "%s: %d");
+        strcpy(session->battleView->turnAnnouncementFormat.data(), "%s: %d");
     }
 
     void run(uint32_t steps)
@@ -169,7 +169,7 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
 
         if (original.game->screen != Screen::Battle)
         {
-            announcementInput(original.game.get(), {.type = EventType::Key, .key = key_code::enter});
+            handoverAndDeploymentInput(original.game.get(), {.type = EventType::Key, .key = key_code::enter});
         }
         else if (original.session->currentPlayer == 0)
         {

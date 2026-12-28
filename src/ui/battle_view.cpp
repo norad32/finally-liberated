@@ -124,9 +124,10 @@ void drawSession(Game * game)
     Surface * out = &game->surface;
     Session * session = &game->session;
 
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AlternatePlayerHandover) ||
+        (game->screen == Screen::PlayerHandover))
     {
-        blit(out, &session->view.announcement, 0, 0, 0, false);
+        blit(out, &session->view.briefingBackground, 0, 0, 0, false);
         const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->view.caption.data()) / 2);
         /* Shaded edge pixels overlap, so the clockwise order is visible. */
         static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
@@ -214,7 +215,7 @@ bool loadArtwork(Game * game)
 {
     Session * session = &game->session;
 
-    if (!imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true) ||
+    if (!imageLoad(game->root, "tga/batt_1.tga", &session->view.briefingBackground, true) ||
         !imageLoad(game->root, "tga/setup.tga", &session->view.setup, true))
     {
         return false;
@@ -339,12 +340,12 @@ void clearSelectionMarker(Game * game)
     clearMarker(game);
 }
 
-void announcePlayer(Game * game)
+void showPlayerHandover(Game * game)
 {
     Session * session = &game->session;
 
     /* NewPlayer's validated format has a single name and turn number. */
-    const char * format = session->battleView->player_format.data();
+    const char * format = session->battleView->turnAnnouncementFormat.data();
     const char * turn = strstr(format, "%d");
     const auto armyLeader = session->armies.at(session->currentPlayer).armyLeader;
     const int written = snprintf(session->view.caption.data(),
@@ -352,7 +353,7 @@ void announcePlayer(Game * game)
                                  "%s%.*s%d",
                                  armyLeader.data(),
                                  static_cast<int>(turn - format - 2),
-                                 &session->battleView->player_format.at(2),
+                                 &session->battleView->turnAnnouncementFormat.at(2),
                                  session->turn);
 
     if (written < 0)
@@ -361,10 +362,11 @@ void announcePlayer(Game * game)
     }
 
     game->pressed = 0;
+    // In hot-seat play every player after the first uses the alternate handover.
     game->screen =
         ((isHotseat(*session) ? session->currentPlayer : static_cast<int>(session->currentPlayer != session->viewer)) != 0)
-            ? Screen::AiPhase
-            : Screen::HumanPhase;
+            ? Screen::AlternatePlayerHandover
+            : Screen::PlayerHandover;
 }
 
 namespace

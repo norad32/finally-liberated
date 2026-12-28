@@ -586,7 +586,7 @@ void marker(Game * game, Position position, const Unit * unit, int frame, int al
 
     // The last entry CEL and the following pose look alike, but only the
     // attached pose has the one-pixel shift. Restored selections and
-    // markers behind a handover card both play the full entry sequence.
+    // markers behind a turn announcement both play the full entry sequence.
     constexpr int entryDurationMs = 450;
     const bool entering = (battle != nullptr) && (unit == &session->units.at(session->selected)) && (battle->markerTime >= 0) &&
                           (battle->markerTime < entryDurationMs);

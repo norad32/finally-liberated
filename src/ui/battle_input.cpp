@@ -45,7 +45,7 @@ constexpr int titleMessage = 10016;
 constexpr int selectionMessage = 0x274f;
 constexpr int sharedSelectionMessage = 0x271f;
 constexpr int kustomForceFieldMessage = 10051;
-constexpr int ordersMessage = 10030;
+constexpr int turnAnnouncementMessage = 10030;
 constexpr int maximumPercent = 85;
 constexpr int headerBytes = 20;
 constexpr int dialogBytes = 10;
@@ -186,13 +186,16 @@ bool phaseMessages(const Game * game, BattleView & view)
                  battle_input_layout::kustomForceFieldMessage,
                  view.kustomForceFieldPrompt.data(),
                  sizeof view.kustomForceFieldPrompt) ||
-        !message(table, battle_input_layout::ordersMessage, view.player_format.data(), sizeof view.player_format) ||
-        (strncmp(view.player_format.data(), "%s", 2) != 0))
+        !message(table,
+                 battle_input_layout::turnAnnouncementMessage,
+                 view.turnAnnouncementFormat.data(),
+                 sizeof view.turnAnnouncementFormat) ||
+        (strncmp(view.turnAnnouncementFormat.data(), "%s", 2) != 0))
     {
         return false;
     }
 
-    const char * turn = strchr(&view.player_format.at(2), '%');
+    const char * turn = strchr(&view.turnAnnouncementFormat.at(2), '%');
 
     if ((turn == nullptr) || (strcmp(turn, "%d") != 0))
     {

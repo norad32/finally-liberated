@@ -28,7 +28,7 @@ inline constexpr size_t wreckFrames = 6;
 inline constexpr size_t coverageLookahead = 10;
 inline constexpr size_t orderBytes = 256;
 inline constexpr size_t panelButtons = 26;
-inline constexpr size_t playerFormatBytes = 80;
+inline constexpr size_t turnAnnouncementFormatBytes = 80;
 inline constexpr size_t speedLevels = 5;
 inline constexpr size_t fieldWidth = canvas::width;
 inline constexpr size_t fieldHeight = viewport::height;
@@ -57,7 +57,7 @@ struct BattleView
     std::array<char, game_limits::messageBytes> end_question{};
     std::array<char, game_limits::messageBytes> detachmentDoneQuestion{};
     std::array<char, game_limits::messageBytes> kustomForceFieldPrompt{};
-    std::array<char, game_limits::playerFormatBytes> player_format{};
+    std::array<char, game_limits::turnAnnouncementFormatBytes> turnAnnouncementFormat{};
     bool shifted{};
     bool embarking{};
     bool board_clicked{};

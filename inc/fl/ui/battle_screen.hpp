@@ -29,7 +29,7 @@ struct BattleScreen
     bool cursorOnMap{};
     bool loadingTransport{};
     bool placingObjective{};
-    Bitmap announcement;
+    Bitmap briefingBackground;
     Bitmap setup;
     std::array<Bitmap, 2> wallpapers; // Imperial and Ork
     std::array<char, game_limits::messageBytes> caption{};

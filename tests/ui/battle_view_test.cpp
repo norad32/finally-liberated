@@ -63,15 +63,15 @@ struct Battlefield
 
 TEST_CASE_METHOD(Briefing, "DrawSession_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
     drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x5678);
 }
 
 TEST_CASE_METHOD(Briefing, "DrawSession_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
-    announcementInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
     drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x1234);
 }

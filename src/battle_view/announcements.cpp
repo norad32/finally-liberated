@@ -18,7 +18,7 @@ void announce(const Game & /*game*/, const Unseen & /*event*/)
 
 void announce(Game & game, const battle_event::PhaseAnnounced & /*event*/)
 {
-    battle_view::announcePlayer(&game);
+    battle_view::showPlayerHandover(&game);
 }
 
 void announce(Game & game, const battle_event::BattleDecided & event)

@@ -702,8 +702,9 @@ void drawGame(Game * game)
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownKustomForceField) ||
              (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
-             (game->screen == Screen::Options) || (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) ||
-             (game->screen == Screen::HumanPhase) || (game->screen == Screen::Vanquished) || (picker && game->session.battle))
+             (game->screen == Screen::Options) || (game->screen == Screen::EndPhase) ||
+             (game->screen == Screen::AlternatePlayerHandover) || (game->screen == Screen::PlayerHandover) ||
+             (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawSessionScreen(game, surface, picker);
     }
@@ -894,10 +895,10 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiPhase) ||
-        (game->screen == Screen::HumanPhase))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) ||
+        (game->screen == Screen::AlternatePlayerHandover) || (game->screen == Screen::PlayerHandover))
     {
-        announcementInput(game, input);
+        handoverAndDeploymentInput(game, input);
         return true;
     }
 

@@ -62,8 +62,8 @@ enum class Screen : uint8_t
     SaveSlot,
     SlotError,
     EndPhase,
-    AiPhase,
-    HumanPhase,
+    AlternatePlayerHandover,
+    PlayerHandover,
     Vanquished,
     CasualtyScreen,
     Campaign,
@@ -332,7 +332,7 @@ chooseName(Random * random, Reader pool, storage::Buffer<uint8_t> & used, uint32
 bool loadSessionResources(Game * g);
 void endSession(Game * game);
 void drawSession(Game * game);
-void announcementInput(Game * game, Input input);
+void handoverAndDeploymentInput(Game * game, Input input);
 bool musterAi(Game * game, int armyIndex);
 bool presetCards(Session * session, const Catalogue * catalogue);
 int deploymentCards(const Game * game,

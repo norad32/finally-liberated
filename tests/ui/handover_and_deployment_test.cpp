@@ -14,11 +14,11 @@
 namespace
 {
 
-struct Announcement : test_support::BattleFeedback
+struct PlayerHandover : test_support::BattleFeedback
 {
-    Announcement()
+    PlayerHandover()
     {
-        game->screen = Screen::HumanPhase;
+        game->screen = Screen::PlayerHandover;
         game->session.battle->awaitingStart = true;
         game->session.units.front().target = -1;
         game->session.units.front().movementPoints = 1;
@@ -27,9 +27,9 @@ struct Announcement : test_support::BattleFeedback
 
 } // namespace
 
-TEST_CASE_METHOD(Announcement, "AnnouncementInput_Should_PlayConfirmationBeforeSelectedVoice", "[battle][feedback]")
+TEST_CASE_METHOD(PlayerHandover, "HandoverAndDeploymentInput_Should_PlayConfirmationBeforeSelectedVoice", "[battle][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
     const std::vector<test_support::Sample> expected{
         {.site = "progress_sound:1", .key = 1, .volume = 57, .pan = 64},
         {.site = "progress_sound:1", .key = 2, .volume = 57, .pan = 64},
@@ -38,28 +38,28 @@ TEST_CASE_METHOD(Announcement, "AnnouncementInput_Should_PlayConfirmationBeforeS
     CHECK(samples == expected);
 }
 
-TEST_CASE_METHOD(Announcement, "AnnouncementInput_Should_KeepVoiceAudible_If_EffectsAreMuted", "[battle][feedback]")
+TEST_CASE_METHOD(PlayerHandover, "HandoverAndDeploymentInput_Should_KeepVoiceAudible_If_EffectsAreMuted", "[battle][feedback]")
 {
     game->options.effects = 0;
-    announcementInput(game.get(), {.type = EventType::Down, .x = 300, .y = 240});
-    announcementInput(game.get(), {.type = EventType::Up, .x = 300, .y = 240});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 300, .y = 240});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Up, .x = 300, .y = 240});
     const std::vector<test_support::Sample> expected{
         {.site = "selection_voice:1", .key = 4020, .volume = 39, .pan = 64},
     };
     CHECK(samples == expected);
 }
 
-TEST_CASE_METHOD(Announcement, "AnnouncementInput_Should_StaySilent_If_ReleasedOutsideButton", "[battle][feedback]")
+TEST_CASE_METHOD(PlayerHandover, "HandoverAndDeploymentInput_Should_StaySilent_If_ReleasedOutsideButton", "[battle][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Down, .x = 300, .y = 240});
-    announcementInput(game.get(), {.type = EventType::Up, .x = 340, .y = 240});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 300, .y = 240});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Up, .x = 340, .y = 240});
     CHECK(samples.empty());
 }
 
 namespace
 {
 
-struct FailedAutosave : Announcement
+struct FailedAutosave : PlayerHandover
 {
     test_support::Typeface typeface;
 
@@ -76,21 +76,21 @@ struct FailedAutosave : Announcement
     void startPhase()
     {
         game->events(battle_event::AutosaveDue{});
-        game->screen = Screen::HumanPhase;
-        announcementInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
+        game->screen = Screen::PlayerHandover;
+        handoverAndDeploymentInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosave", "[battle][autosave]")
+TEST_CASE_METHOD(FailedAutosave, "HandoverAndDeploymentInput_Should_ReportFailedAutosave", "[battle][autosave]")
 {
     startPhase();
     CHECK(game->screen == Screen::Disabled);
     CHECK(std::string_view{game->session.battleView->order_error.data()}.contains("autosave"));
 }
 
-TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosaveOnlyOnce", "[battle][autosave]")
+TEST_CASE_METHOD(FailedAutosave, "HandoverAndDeploymentInput_Should_ReportFailedAutosaveOnlyOnce", "[battle][autosave]")
 {
     startPhase();
     startPhase();

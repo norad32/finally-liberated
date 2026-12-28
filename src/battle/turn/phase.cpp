@@ -101,7 +101,7 @@ void startNextPhase(BattleGame & game, Battlefield & battlefield, Battle & battl
             return;
         }
 
-        // An army without units still pays for objectives and starts a turn, but can't play it.
+        // An army without units still pays for objectives and starts a phase, but can't play it.
         if (detachmentMode || (battlefield.review != 0) || hasUnits(battlefield, battlefield.currentPlayer))
         {
             break;
@@ -139,7 +139,7 @@ void endPlayerPhase(BattleGame & game)
     passPhase(game);
 
     // End Phase cycles after the autosave, even if a new turn opens
-    // with a handover card for the same viewer.
+    // with a turn announcement for the same viewer.
     const auto & battlefield = game.battlefield;
 
     if ((game.playMode != 0) && battlefield.battle && !battlefield.battle->awaitingAnswer && (battlefield.review != 2) &&
