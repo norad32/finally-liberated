@@ -54,7 +54,10 @@ int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y,
         const int value = scores.at(cellIndex(battlefield.map, next.x, next.y));
 
         if ((value != 0) && (value < here) &&
-            (value + routes::price(battlefield, unit, x, y, d, project ? Occupancy::Vacate : Occupancy::Live, false) == here))
+            (value + routes::price(battlefield,
+                                   unit,
+                                   routes::toward({.x = x, .y = y}, d, project ? Occupancy::Vacate : Occupancy::Live, false)) ==
+             here))
         {
             return index;
         }
@@ -180,8 +183,9 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
             continue;
         }
 
-        const int step = reach ? routes::price(battlefield, unit, x, y, d, mode, true)
-                               : routes::price(battlefield, unit, nx, ny, board::opposite(d), mode, false);
+        const int step =
+            reach ? routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, d, mode))
+                  : routes::price(battlefield, unit, routes::toward({.x = nx, .y = ny}, board::opposite(d), mode, false));
         int total = node.cost + step;
 
         if (rejectCost(battlefield, mode, scores, idx, total))
