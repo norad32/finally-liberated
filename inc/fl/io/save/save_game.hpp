@@ -15,7 +15,6 @@
 #include <string>
 #include <vector>
 
-// Everything a save contains, as plain values. It knows neither the running game nor its data files.
 namespace save_io
 {
 
@@ -195,8 +194,8 @@ struct SaveGame
     header_file::SlotRecord slot;
     header_file::CampaignRecord progress;
     uint32_t sharedTurn{};
-    std::array<std::optional<SavedRegiment>, game_limits::armySlots> players; // Only in Quick Battles.
-    std::optional<SavedCampaign> campaign;                                    // In all other games.
+    std::array<std::optional<SavedRegiment>, game_limits::armySlots> players;
+    std::optional<SavedCampaign> campaign;
     std::optional<SavedBattle> battle;
 
     static void fields(auto & file, auto & saved)
@@ -219,7 +218,6 @@ struct SaveGame
 
 [[nodiscard]] std::expected<SaveGame, LoadError> decodeSave(std::span<const uint8_t> bytes);
 [[nodiscard]] std::vector<uint8_t> encodeSave(const SaveGame & game);
-// What can be said without the data files of the game.
 [[nodiscard]] std::expected<void, LoadError> checkSave(const SaveGame & game);
 
 } // namespace save_io

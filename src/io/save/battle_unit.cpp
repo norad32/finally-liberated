@@ -242,8 +242,6 @@ bool canSaveUnits(const Session & session, int slot)
     for (int i = 0; i < session.count; i++)
     {
         const Unit * unit = &session.units.at(i);
-        /* Do not replace a valid slot with a truncated specialist record while the unit extension
-           cannot be read. */
         const UnitClass unitClass = unit->unitType->unitClass();
 
         if (unit->detached)
@@ -256,7 +254,6 @@ bool canSaveUnits(const Session & session, int slot)
             return false;
         }
 
-        // Only boarding can't be interrupted. After loading, every other unit stands still.
         if (unit->transferAction != 0)
         {
             return false;

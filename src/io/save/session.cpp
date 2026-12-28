@@ -96,7 +96,6 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
         return false;
     }
 
-    // Resaves reuse the imported bytes, including padding after names.
     session.armies.front().source = bytes;
     auto & roster = session.armies.front().roster;
     roster.mask = regiment.companyMask;
@@ -226,7 +225,6 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
 
     session.scenario = static_cast<int>(scenario);
 
-    // A battle has its own record of the region.
     if ((session.flags & session_flag::tacticalSave) != 0)
     {
         return Destination::Battle;

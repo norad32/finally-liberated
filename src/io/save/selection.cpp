@@ -18,7 +18,6 @@ namespace save_io
 namespace
 {
 
-// A unit on its retreat has nothing left to do this turn.
 void restoreWithdrawal(LoadLog & log, Session & session)
 {
     constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
@@ -41,7 +40,6 @@ bool isStrikeAircraft(const Unit & unit)
     return ((unit.flags & unit_flag::aircraft) != 0U) && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U);
 }
 
-// The unit that is selected again after the strike. An unknown one is replaced by the first unit of the player.
 int unitBeforeStrike(const Session & session, unsigned reference)
 {
     int first = -1;
@@ -79,7 +77,6 @@ bool validSelectionSide(const Session & session, Phase phase, int side)
         return true;
     }
 
-    // At a handover the outgoing army is still selected.
     return (side == session.viewer) || (handover && (side != session.turn));
 }
 

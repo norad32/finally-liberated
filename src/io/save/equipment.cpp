@@ -22,7 +22,6 @@ namespace save_io
 namespace
 {
 
-// Titan records include every slot, even for units with fewer weapons.
 static_assert(record_size::weaponSlots == slot_rules::mountSlots);
 static_assert(game_limits::spritePages == slot_rules::pageSlots);
 
@@ -46,7 +45,6 @@ bool validCapacity(int capacity, const UnitType & type)
         return capacity == base;
     }
 
-    // A negative base adds a die roll. The saved roll can differ from the new one.
     return (capacity > -base) && (capacity <= board::dieSides - base);
 }
 
@@ -127,7 +125,6 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
         }
     }
 
-    // The saved pages override mount defaults. Art loading validates the SET page IDs.
     if (std::ranges::any_of(record.pages, [](uint32_t page) { return page > INT16_MAX; }))
     {
         return false;

@@ -153,7 +153,6 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
         session.view.report.labels = army.labels;
     }
 
-    // Only the name prefix of each leader is restored into the editable roster.
     for (size_t i = 0; i < roster.leader.size(); i++)
     {
         std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
@@ -186,7 +185,6 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
     return regiments;
 }
 
-// The computer's armies appear only in the battle.
 bool captureQuickRosters(const Session & session, QuickRosters & players)
 {
     for (int side = 0; side < session.armyCount; side++)

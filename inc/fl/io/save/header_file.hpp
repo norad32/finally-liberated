@@ -5,7 +5,6 @@
 #include <array>
 #include <cstdint>
 
-// The start of every save in the original format.
 namespace save_io::header_file
 {
 

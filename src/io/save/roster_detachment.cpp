@@ -44,7 +44,6 @@ bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & c
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        // The purchased roster is full strength. Casualties belong to the tactical list.
         const DetachmentCard * card = findDetachmentCard(&catalog, army.keys.at(i));
 
         if ((card == nullptr) || (card->count == 0))

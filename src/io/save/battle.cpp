@@ -60,7 +60,6 @@ bool canSaveMatch(const Session & session, int slot)
     return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) && hostile(session, 0, 1);
 }
 
-// The regiment on its way fights before the one that is always there.
 bool restoreOpponent(Session & session, const Catalog & catalog)
 {
     Region & region = session.regions.at(session.enemyRegion);
@@ -215,7 +214,6 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
     }
 
     restoreLosses(log, session, saved.losses);
-    // A null saved pointer is distinct from the first unit of side zero.
     session.battle->noSelection = selection == SelectionStatus::Empty;
     log.replace("force fields", saved.battle.forceFields, static_cast<int>(session.battle->forceFields));
     restoreHandover(session, header->phase);

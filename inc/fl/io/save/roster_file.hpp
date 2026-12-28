@@ -6,14 +6,11 @@
 #include <array>
 #include <cstdint>
 
-// The records of a regiment in saves and in the original campaign data. After each regiment come its companies,
-// each with its detachments.
 namespace save_io::roster_file
 {
 
 using Title = std::array<char, record_size::titleBytes>;
 
-// Where a unit stood when the regiment last fought.
 struct PlaceRecord
 {
     int32_t x{};
@@ -54,7 +51,6 @@ struct RegimentRecord
     }
 };
 
-// Followed by a garrison that joins the player, the rewards, the enemy regiments, the scenes and the objectives.
 struct RegionRecord
 {
     Title label{};
@@ -72,7 +68,6 @@ struct RegionRecord
     }
 };
 
-// Follows the two labels of the company. Each label starts with its length.
 struct CompanyRecord
 {
     std::array<uint8_t, regiment_record::cursor> leader{};

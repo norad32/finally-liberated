@@ -31,7 +31,6 @@ public:
         (field(all), ...);
     }
 
-    // Records after a number that says how many there are.
     template <std::unsigned_integral Count, typename T>
     void counted(const std::vector<T> & records)
     {
@@ -39,7 +38,6 @@ public:
         repeated(records, records.size());
     }
 
-    // Another field already tells how many there are.
     template <typename T>
     void repeated(const std::vector<T> & records, size_t /*count*/)
     {
@@ -65,7 +63,6 @@ public:
         }
     }
 
-    // One byte with the length comes first.
     void text(const std::string & text)
     {
         field(static_cast<uint8_t>(text.size()));
@@ -109,13 +106,11 @@ struct MissingRecords
     size_t left;
 };
 
-// After a short read, all remaining fields are zero and Reader::failed is set.
 class RecordReader
 {
 public:
     explicit RecordReader(Reader & reader) : reader_{&reader} {}
 
-    // Set if a number announced more records than the rest of the file can hold.
     [[nodiscard]] const std::optional<MissingRecords> & missing() const { return missing_; }
 
     template <typename... Fields>

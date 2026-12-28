@@ -95,7 +95,6 @@ bool restoreLooseDetachments(std::span<const roster_file::DetachmentRecord> save
 
     loose.count = static_cast<unsigned>(saved.size());
 
-    // Loose detachments have no parent company's serial sequence.
     for (size_t i = 0; i < saved.size(); i++)
     {
         const auto & record = saved.subspan(i).front();

@@ -61,7 +61,6 @@ bool splitMobile(Region & region, const Catalog & catalog)
     return true;
 }
 
-// Only what the Strategic Map and the battles need to stay within their bounds.
 bool isUsable(const Region & region, int index)
 {
     const auto isOutside = [](int value, int limit) { return (value < 0) || (value >= limit); };
@@ -89,7 +88,6 @@ roster_file::RegionRecord recordOf(const Region & region)
     return record;
 }
 
-// The regiments of a region stand one after the other.
 bool captureRegiments(std::span<const uint8_t> bytes, std::vector<SavedRegiment> & regiments)
 {
     Reader reader = readerOf(bytes);

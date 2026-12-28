@@ -80,7 +80,6 @@ bool restoreDetachment(LoadLog & log,
         }
     }
 
-    // A detachment without units has nothing left to do.
     if (header->count == 0)
     {
         session.armies.at(slot.side).detachmentFlags.at(slot.index) |= detachment_flag::spent;

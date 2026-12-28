@@ -16,7 +16,6 @@ inline constexpr int saveVersion = 1090;
 // The original marks saves with a battle a second time, but not in every kind of game.
 [[nodiscard]] bool isValidHint(int flags, unsigned battleHint);
 
-// The final 260 bytes of a session contain the NUL-terminated map path.
 using MapPath = std::array<char, game_limits::campaignPathBytes + 1>;
 [[nodiscard]] MapPath savedPath(std::span<const uint8_t> progress);
 

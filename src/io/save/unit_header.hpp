@@ -12,7 +12,6 @@ namespace save_io
 
 class LoadLog;
 
-// Pose information needed after the fixed header, while reading the unit extension.
 struct UnitHeader
 {
     int frame;

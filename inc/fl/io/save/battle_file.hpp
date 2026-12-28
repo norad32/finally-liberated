@@ -44,7 +44,6 @@ struct BattleRecord
     }
 };
 
-// The original maps use the same record.
 struct StructureRecord
 {
     std::array<char, map_limits::structureNameBytes - 1> name{};
@@ -132,7 +131,6 @@ struct CompanyRecord
     }
 };
 
-// The units of each type follow in one run.
 struct DetachmentRecord
 {
     uint16_t facing{};
@@ -250,7 +248,6 @@ struct SquadRecord
     }
 };
 
-// Follows an aircraft.
 struct AircraftRecord
 {
     uint32_t altitude{};
@@ -258,7 +255,6 @@ struct AircraftRecord
     static void fields(auto & file, auto & aircraft) { file(aircraft.altitude); }
 };
 
-// Follows a unit with shields or damage slots.
 struct EquipmentRecord
 {
     uint8_t capacity{};
@@ -279,7 +275,6 @@ struct EquipmentRecord
     }
 };
 
-// Follows the equipment of a Titan or Gargant.
 struct TitanRecord
 {
     std::array<int32_t, record_size::weaponSlots> quantity{};
@@ -320,7 +315,6 @@ struct PulseRecord
     }
 };
 
-// Follows a Pulsa Rokkit field, not a vortex.
 struct PulseMotionRecord
 {
     int32_t radius{};

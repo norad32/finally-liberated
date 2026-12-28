@@ -22,7 +22,6 @@ struct DetachmentContext
     int experience;
 };
 
-// The unit records immediately following the header form one run per type.
 struct UnitRun
 {
     const UnitType * type{};

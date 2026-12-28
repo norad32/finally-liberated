@@ -11,7 +11,6 @@
 namespace save_io
 {
 
-// Remembers why and where a save was rejected or repaired. The first reason to reject it counts.
 class LoadLog
 {
 public:
@@ -27,18 +26,15 @@ public:
         return false;
     }
 
-    // Reject any other value and name both.
     bool expect(const char * name, int64_t saved, int64_t expected);
     bool inRange(const char * name, int64_t saved, int64_t first, int64_t last);
 
-    // Notes something that loading changed. The save can still be loaded.
     template <typename... Args>
     void repair(std::format_string<Args...> text, Args &&... args)
     {
         repairs_.push_back(placed(std::format(text, std::forward<Args>(args)...)));
     }
 
-    // Notes a value of the save if loading uses another one.
     void replace(const char * name, int64_t saved, int64_t used);
 
     [[nodiscard]] LoadError error() const;
@@ -55,7 +51,6 @@ private:
     Repairs repairs_;
 };
 
-// Names the part of the save that is being restored, for example "army 1".
 class Place
 {
 public:

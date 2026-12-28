@@ -46,7 +46,6 @@ bool validTurn(LoadLog & log, const Session & session, const battle_file::Battle
         return log.reject(LoadFailure::Damaged, "weapon mask {:#x}", record.bankMask);
     }
 
-    // Only the viewer can be in the middle of a turn.
     return log.inRange("round", session.round, 1, longestBattle + 1) &&
            log.inRange("turn", session.turn, 0, std::ssize(session.armies) - 1) &&
            ((record.phase != std::to_underlying(Phase::Idle)) || log.expect("turn", session.turn, session.viewer));

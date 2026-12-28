@@ -24,7 +24,6 @@ namespace
 
 constexpr unsigned detachmentState = detachment_flag::parked | detachment_flag::spent;
 
-// The card determines the order, including types with no survivors.
 bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
 {
     for (int i = 0; i < card.count; i++)
@@ -137,7 +136,6 @@ int deploymentPoints(Session & session,
         }
         else
         {
-            // collectUnitTypes has already assigned every card entry to a run.
             std::ranges::find(header.runs, type, &UnitRun::type)->capacity--;
         }
     }
@@ -278,7 +276,6 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     }
 
     session.armies.at(side).baseline.at(index) = static_cast<int16_t>(baseline);
-    // Only the facing is serialized. Unit positions are restored separately.
     session.armies.at(side).anchors.at(index).facing = record.facing;
 
     if (!restoreRuns(log, record, header, session.armies.at(side).vacancies.at(index)))

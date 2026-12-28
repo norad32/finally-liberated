@@ -15,7 +15,6 @@ class LoadLog;
 
 // Parked aircraft use an off-map cell. Validate the location before reading the altitude.
 [[nodiscard]] bool isParkedAircraft(const Session & session, const Unit & unit);
-// Takes an aircraft off the map until it is called.
 void parkAircraft(const Session & session, Unit & unit);
 [[nodiscard]] bool restoreAircraftPose(LoadLog & log,
                                        const battle_file::AircraftRecord & record,

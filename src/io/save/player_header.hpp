@@ -11,7 +11,6 @@ namespace save_io
 
 class LoadLog;
 
-// The score can only be checked and published after loading the companies.
 struct PlayerHeader
 {
     unsigned companies;

@@ -58,7 +58,6 @@ bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session &
 
     if ((session.flags & session_flag::defense) != 0)
     {
-        // The attacker is side zero. The defending regiment keeps its sparse slots on side one.
         const CampaignForce & force = session.forces.at(index);
         Army & defender = session.armies.at(1);
         defender.roster = force.roster;

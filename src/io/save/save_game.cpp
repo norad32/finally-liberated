@@ -61,7 +61,6 @@ bool checkBattle(LoadLog & log, const SavedBattle & battle)
         }
     }
 
-    // References are one higher than the number of the unit.
     for (const uint32_t reference : {battle.selection.selected, battle.selection.priorSelection})
     {
         if ((reference != 0U) && !ids.contains(reference - 1))

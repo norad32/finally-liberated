@@ -28,7 +28,6 @@ bool isStrikeCraft(const Unit & unit)
     return (unit.unitType->flags & unit_type_flag::strikeCraft) != 0U;
 }
 
-// Whether the unit was set up as the kind of aircraft its type describes.
 bool matchesType(const Unit & unit)
 {
     return isStrikeCraft(unit) == ((unit.flags & unit_flag::strikeCraft) != 0U);
@@ -69,7 +68,6 @@ bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altit
         return false;
     }
 
-    // Other aircraft can land and stay on the map between turns.
     if (!isStrikeCraft(unit))
     {
         return true;

@@ -46,7 +46,6 @@ battle_file::SquadRecord captureSquadPose(const Unit & unit)
 
 void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Unit & unit, int size)
 {
-    // Pairs have no figures that dig in.
     if ((size == 2) && (unit.digging || unit.dugIn))
     {
         log.repair("a pair of figures was dug in");

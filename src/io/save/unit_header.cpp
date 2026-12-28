@@ -72,7 +72,6 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
            log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movement, movementLimit);
 }
 
-// The vehicle was turning towards its last tile.
 bool resumesTurn(const Session & session, const Unit & unit, int frame)
 {
     return hasRetainedLeg(session, unit) && (board::withHeading(unit.position.facing, 0) == board::advancing) &&
@@ -80,7 +79,6 @@ bool resumesTurn(const Session & session, const Unit & unit, int frame)
            std::cmp_equal(unit.route.runs.front().direction, board::heading(unit.position.facing));
 }
 
-// Whether the original also keeps this facing after a move.
 bool keepsFacing(const Session & session, const Unit & unit, int frame, bool turning)
 {
     const int mode = board::withHeading(unit.position.facing, 0);
@@ -156,7 +154,6 @@ battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame)
     record.goalY = static_cast<int16_t>(unit.route.goal.y);
     record.runCount = unit.route.count;
 
-    // All eight pairs are persisted, including unused bytes after arrival.
     for (size_t i = 0; i < record.runs.size(); i++)
     {
         const Run run = unit.route.runs.at(i);
@@ -217,7 +214,6 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
     const bool turning = resumesTurn(session, unit, frame);
     const UnitHeader header{.frame = frame, .parked = parked};
 
-    // The unit stands still after loading. Anything left of an unfinished move is dropped.
     if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))
     {
         unit.route.count = 0;

@@ -27,7 +27,6 @@ bool isLastHuman(const Session & session, int side)
     return isHuman(session, side) && std::ranges::none_of(std::span{session.armies}.subspan(side + 1), &Army::human);
 }
 
-// Slots one and two always oppose each other. Later armies can join either faction.
 bool validFaction(const Session & session, int side)
 {
     const int faction = session.armies.at(side).faction;
@@ -115,7 +114,6 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
         return std::nullopt;
     }
 
-    // The region decides where an army stands.
     if (const Position edge = armyEdge(session, side); (record.edgeX != edge.x) || (record.edgeY != edge.y))
     {
         log.repair("edge {}, {} instead of {}, {}", record.edgeX, record.edgeY, edge.x, edge.y);

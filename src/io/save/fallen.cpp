@@ -94,7 +94,6 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
             continue;
         }
 
-        // Only infantry has figures that died dug in.
         const bool infantry = (type->flags & unit_type_flag::classMask) == unit_type_flag::infantry;
         const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::dugInPose;
         Fallen & item = battle.fallen.at(count);
