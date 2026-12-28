@@ -15,7 +15,7 @@ void confirmCampaignTurn(Game * game);
 void openCompany(Game * game, int index);
 void openOptions(Game * game);
 void openCodex(Game * game);
-void openSlots(Game * game, bool saving);
+void openSaveSlots(Game * game, bool saving);
 void playScene(Game * game, const char * path);
 
 } // namespace campaign_view

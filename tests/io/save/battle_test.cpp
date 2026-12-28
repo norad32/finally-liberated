@@ -96,7 +96,7 @@ TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_AllowExtraReviewTurnInOpening
     CHECK(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_PreservePreviousSlot_If_MovingBarrageIsExpanding", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_PreservePreviousSaveSlot_If_MovingBarrageIsExpanding", "[io][save][battle]")
 {
     write("0.dat", "previous");
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};

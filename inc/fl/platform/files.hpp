@@ -48,7 +48,7 @@ public:
     [[nodiscard]] bool commit(int saveSlotNumber, std::span<const uint8_t> contents);
 };
 
-bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
+bool listSaveSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
 
 struct MapRow
 {

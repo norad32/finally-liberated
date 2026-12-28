@@ -501,9 +501,9 @@ bool titleBefore(const SaveRow & left, const SaveRow & right)
 
 } // namespace
 
-/* Numeric filenames, never player-entered text, identify the slots. The
+/* Numeric filenames, never player-entered text, identify the save slots. The
    caller may already have inserted the new-game sentinel at row zero. */
-bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest)
+bool listSaveSlots(const char * root, std::vector<SaveRow> & rows, int * highest)
 try
 {
     if (root == nullptr)
@@ -532,10 +532,10 @@ try
         const char * name = std::data(e->d_name);
         const size_t n = strspn(name, "0123456789");
 
-        constexpr size_t maxSlotDigits = 9;
+        constexpr size_t maxSaveSlotDigits = 9;
         const auto extension = std::string_view{name}.substr(n);
 
-        if ((n == 0U) || (n > maxSlotDigits) || ((n > 1) && (*name == '0')) || (extension.size() != sizeof(".dat") - 1) ||
+        if ((n == 0U) || (n > maxSaveSlotDigits) || ((n > 1) && (*name == '0')) || (extension.size() != sizeof(".dat") - 1) ||
             (strncasecmp(extension.data(), ".dat", extension.size()) != 0))
         {
             continue;
@@ -718,7 +718,7 @@ bool SaveFile::commit(int saveSlotNumber, std::span<const uint8_t> contents)
 
     *name_.data() = '\0';
 
-    // A slot that exists twice can't be loaded.
+    // A save slot that exists twice can't be loaded.
     for (const std::string & other : existing)
     {
         if (other != target)

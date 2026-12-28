@@ -13,6 +13,6 @@ namespace save_io
 struct SaveGame;
 
 [[nodiscard]] std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved);
-[[nodiscard]] std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes);
+[[nodiscard]] std::expected<Repairs, LoadError> restoreSaveSlot(Game & game, std::span<const uint8_t> bytes);
 
 } // namespace save_io

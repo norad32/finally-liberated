@@ -1638,7 +1638,7 @@ void dispatchStrategicMapCommand(Game * game, StrategicMap * strategicMap, int i
 
     if ((id == strategic_map_rules::save) || (id == strategic_map_rules::load))
     {
-        campaign_view::openSlots(game, id == strategic_map_rules::save);
+        campaign_view::openSaveSlots(game, id == strategic_map_rules::save);
     }
 
     if (id == strategic_map_rules::quit)

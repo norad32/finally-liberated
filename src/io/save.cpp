@@ -54,7 +54,7 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int saveS
     return {};
 }
 
-std::expected<void, SaveError> storeSlot(SaveFile & file, const Game & game, int saveSlotNumber, const char * title)
+std::expected<void, SaveError> storeSaveSlot(SaveFile & file, const Game & game, int saveSlotNumber, const char * title)
 {
     const auto saved = captureSave(game, saveSlotNumber, title);
 
@@ -123,7 +123,7 @@ std::expected<Repairs, LoadError> loadSlot(Game * game, int saveSlotNumber)
         return std::unexpected(LoadError{.kind = LoadFailure::Missing, .detail = std::format("cannot read {}", path.data())});
     }
 
-    return save_io::restoreSlot(*game, file.asFile().contents());
+    return save_io::restoreSaveSlot(*game, file.asFile().contents());
 }
 
 std::expected<void, SaveError> saveSlot(Game * game, int saveSlotNumber, const char * title)
@@ -149,7 +149,7 @@ std::expected<void, SaveError> saveSlot(Game * game, int saveSlotNumber, const c
 
         if (result == SaveFile::CreateResult::Created)
         {
-            return storeSlot(file, *game, saveSlotNumber, title);
+            return storeSaveSlot(file, *game, saveSlotNumber, title);
         }
 
         if (result != SaveFile::CreateResult::NameInUse)

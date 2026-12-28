@@ -434,7 +434,7 @@ void drawPanel(Game * game, Rect rect)
     framePanel(game, rect, &wallpaper(game->session));
 }
 
-void drawSlotPanel(Game * game)
+void drawSaveSlotPanel(Game * game)
 {
     Picker * picker = &game->picker;
     const Image * wall =
@@ -460,7 +460,7 @@ void panel(Game * game, const char * question)
                              ? &game->panel
                              : &wallpaper(game->session);
 
-    if (game->screen == Screen::SlotError)
+    if (game->screen == Screen::SaveSlotError)
     {
         wall = game->picker.parent == Screen::Battle ? &game->panel : &game->picker.wallpaper;
     }
@@ -520,7 +520,7 @@ void drawPrompt(Game * game, const char * text)
 
     drawButtons(game,
                 buttons,
-                (game->screen == Screen::Disabled) || (game->screen == Screen::SlotError) ||
+                (game->screen == Screen::Disabled) || (game->screen == Screen::SaveSlotError) ||
                         (game->screen == Screen::SoundError) || (game->screen == Screen::Vanquished) ||
                         (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone) ||
                         (game->screen == Screen::EmptyArmy) || (game->screen == Screen::DeploymentAreaLimit)
@@ -664,7 +664,7 @@ void drawGame(Game * game)
     Surface * surface = &game->surface;
     const bool campaignOptions = (game->screen == Screen::Campaign) && (game->setup.parent == Screen::StrategicMap);
     const bool picker =
-        (game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SlotError);
+        (game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SaveSlotError);
 
     if (((game->screen >= Screen::StrategicMap) && (game->screen <= Screen::StrategicMapAttack)) ||
         (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapDone) || campaignOptions ||
@@ -873,7 +873,7 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if ((game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SlotError))
+    if ((game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SaveSlotError))
     {
         pickerInput(game, input);
         return true;

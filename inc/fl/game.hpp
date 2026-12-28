@@ -60,7 +60,7 @@ enum class Screen : uint8_t
     Options,
     LoadSlot,
     SaveSlot,
-    SlotError,
+    SaveSlotError,
     EndPhase,
     AlternatePlayerHandover,
     PlayerHandover,
@@ -411,7 +411,7 @@ void drawCodex(Game * game);
 void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy, int x, int y);
 void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
-void drawSlotPanel(Game * game);
+void drawSaveSlotPanel(Game * game);
 void openOptions(Game * game);
 void drawOptions(Game * game);
 void optionsInput(Game * game, Input input);

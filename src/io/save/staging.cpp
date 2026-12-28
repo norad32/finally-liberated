@@ -65,7 +65,7 @@ void discardStage(Game & staged)
 }
 
 // The original shows the values of a save that is too short in the menu.
-void exposeSlot(Game & game, std::span<const uint8_t> bytes)
+void exposeSaveSlot(Game & game, std::span<const uint8_t> bytes)
 {
     Reader reader = readerOf(bytes);
     const auto saveSlotRecord = decode<header_file::SlotRecord>(reader);
@@ -123,13 +123,13 @@ std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved
     return {};
 }
 
-std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes)
+std::expected<Repairs, LoadError> restoreSaveSlot(Game & game, std::span<const uint8_t> bytes)
 {
     const auto saved = decodeSave(bytes);
 
     if (!saved)
     {
-        exposeSlot(game, bytes);
+        exposeSaveSlot(game, bytes);
         return std::unexpected(saved.error());
     }
 

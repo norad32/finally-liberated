@@ -501,7 +501,7 @@ void openCodex(Game * game)
     codex::openFromMap(*game, nullptr);
 }
 
-void openSlots(Game * game, bool saving)
+void openSaveSlots(Game * game, bool saving)
 {
     game->session.strategicMap->briefing = true;
     openPicker(game, saving);
