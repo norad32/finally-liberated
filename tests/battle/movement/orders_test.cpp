@@ -804,3 +804,36 @@ TEST_CASE_METHOD(DigIn, "DigIn_Should_BlameGroundFirst_If_SquadHasMovedToo", "[b
     session->map.city = true;
     CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
 }
+
+namespace
+{
+
+// A squad has used up its movement on the way to the north. Its leader is walking north-east.
+struct LastStep : Orders
+{
+    static constexpr Position planned{.x = 10, .y = 9};
+    Position turned = board::adjacent(shooter->position, 1);
+
+    LastStep()
+    {
+        shooter->flags |= unit_flag::squad;
+        shooter->movement = 0;
+        shooter->members.at(board::leader).action = board::withHeading(board::advancing, 1);
+        shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_FollowLeader_If_MoveHasEnded", "[battle][orders]")
+{
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, turned));
+}
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_KeepPlannedTile_If_AnotherUnitStandsInTheWay", "[battle][orders]")
+{
+    add(type, 0, turned);
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, planned));
+}

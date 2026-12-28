@@ -676,6 +676,12 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
             next = from;
         }
 
+        // The planned tile was free when the step began.
+        if (!sameTile(next, route.next) && (routeBlocker(battlefield, unit, next.x, next.y) != nullptr))
+        {
+            next = route.next;
+        }
+
         /* Clear only the origin. The requested cell is already reserved for the second half. */
         if (!sameTile(next, route.next))
         {
