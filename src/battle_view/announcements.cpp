@@ -26,7 +26,6 @@ void announce(Game & game, const battle_event::BattleDecided & event)
     game.session.battle->awaitingAnswer = game.screen == Screen::Vanquished;
 }
 
-// A new viewer starts without the marks of earlier moves.
 void announce(Game & game, const battle_event::TurnStarted & /*event*/)
 {
     Session & session = game.session;

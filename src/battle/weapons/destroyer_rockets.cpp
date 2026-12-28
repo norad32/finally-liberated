@@ -65,7 +65,6 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
 
     if (isDeflected(game, shot))
     {
-        // The field takes the blast away. The rocket goes on like an ordinary shot.
         shot.area = 0;
         shot.land(combat::ImpactResult::Deflected);
         shot.redirected = true;

@@ -31,7 +31,6 @@ bool withinZoneLimits(const Battlefield & battlefield, int side)
 
         total += unit.unitType->price;
 
-        // Strike craft wait off the map.
         if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
         {
             continue;
@@ -86,8 +85,6 @@ bool largeVehicle(const Unit & unit)
     return (unitClass >= UnitClass::Walker) && (unitClass <= UnitClass::Titan) && unit.unitType->isWide();
 }
 
-/* Lay out rows behind the first unit. A large vehicle takes two cells,
-   both beside its neighbour and behind the row in front of it. */
 void arrangeFormation(std::span<Unit> units, int dir, int width)
 {
     int dx{};

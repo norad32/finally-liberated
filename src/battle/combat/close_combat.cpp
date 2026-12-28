@@ -74,7 +74,6 @@ const Weapon * closeCombatWeapon(const Unit & unit)
     return unitWeapon(unit, type.mount.at(1) != 0 ? type.mount.at(1) : type.split);
 }
 
-// The animation runs twice. Reports each mark that is reached within the elapsed time.
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
@@ -105,8 +104,6 @@ void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, in
 
 } // namespace
 
-/* Wait for both headings, then install two cycles of the leader's attack SET. Squad
-   members have independent one-cycle poses. */
 void startCloseCombat(BattleGame & game, Unit & attacker)
 {
     Battlefield & battlefield = game.battlefield;
@@ -168,7 +165,6 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
 namespace
 {
 
-/* Record a single casualty observation for the entire losing squad. */
 bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits)
 {
     if ((traits & 2U) != 0U)

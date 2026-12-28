@@ -54,7 +54,6 @@ int deploymentCards(const Game * game,
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
-        // An Imperial AI has no match for some Ork detachments.
         if (enemy->keys.at(i) < 0)
         {
             continue;

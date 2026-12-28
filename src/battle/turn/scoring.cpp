@@ -75,7 +75,6 @@ void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores)
 namespace
 {
 
-// During a turn of the AI, the battle goes on until a human's turn starts.
 bool isBattleOver(const BattleGame & game)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -83,7 +82,6 @@ bool isBattleOver(const BattleGame & game)
     return ((game.sharedTurn != 0) || !human || isHuman(battlefield, battlefield.turn)) && !isContested(battlefield);
 }
 
-// An army pays for the objectives that its enemies hold.
 void chargeObjectives(Army & army, const std::array<int, 2> & scores)
 {
     army.points = std::max(0, army.points - scores.at(army.faction == faction_id::imperial ? 1 : 0));
@@ -91,11 +89,9 @@ void chargeObjectives(Army & army, const std::array<int, 2> & scores)
 
 } // namespace
 
-// False while the victory prompt is open. Closing it finishes the round.
 bool scoreTurn(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
-    // The result dialog covers the old panel until the next refresh.
     game.events(battle_event::ScoresSettled{});
     std::array<int, 2> scores = {};
     const auto owners = battlefield.objectiveOwner;

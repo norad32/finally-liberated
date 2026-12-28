@@ -197,7 +197,6 @@ Result carryOut(BattleGame & game, const battle_command::Embark & order)
 
     if (result)
     {
-        // Neither can go back without the other.
         cancelUndo(game.battlefield);
     }
 
@@ -410,7 +409,6 @@ Result carryOut(BattleGame & game, const battle_command::SetSpeed & order)
     return {};
 }
 
-// The computer's orders, where they differ from the player's.
 Result carryOutForAi(BattleGame & game, const battle_command::Move & move)
 {
     return require(aiMove(game, select(game.battlefield, move.unitIndex), move.goal.x, move.goal.y), Rejection::Refused);

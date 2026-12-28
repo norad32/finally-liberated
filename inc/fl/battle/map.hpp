@@ -81,8 +81,8 @@ struct Map
        can write to it. */
     std::array<Cell, map_limits::maxColumns + 2> edge{};
     bool city{};
-    bool stale{};             // Structures have changed since the map was drawn.
-    bool markAllStructures{}; // Shows every structure as occupied.
+    bool stale{};
+    bool markAllStructures{};
     int structures{};
     int areas{};
     storage::Buffer<Structure> objects;
@@ -101,11 +101,9 @@ void freeMap(Map & map);
     return (x * map.height) + y + map_limits::rowBias;
 }
 
-// Null outside the map.
 [[nodiscard]] const Cell * mapCell(const Map & map, int x, int y);
 [[nodiscard]] Cell * mapCell(Map & map, int x, int y);
 
-// Calls action(tile) for each tile a large vehicle covers besides its own.
 template <typename Action>
 void forEachExtraTile(const UnitType & type, Position position, Action action)
 {

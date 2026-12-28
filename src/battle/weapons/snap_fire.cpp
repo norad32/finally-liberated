@@ -104,8 +104,6 @@ bool snapFire(BattleGame & game, Unit & target)
         return false;
     }
 
-    /* A reaction interrupts movement before the usual route-completion
-       callback. The player can no longer roll the move back. */
     if (battlefield.turn == battlefield.viewer)
     {
         cancelUndo(battlefield);

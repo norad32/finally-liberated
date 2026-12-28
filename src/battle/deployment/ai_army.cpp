@@ -151,7 +151,6 @@ void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
         // Later rolls depend on this order: larger Titans arm their second mount first.
         const int mount = (count > 2) && (i < 2) ? 1 - i : i;
 
-        // Both sides of a Warhound carry the same weapon.
         if ((i == 0) || (type.key != unit_key::warhound))
         {
             key = rollWeapon(catalog, *mountOptions(type.key, mount), rng, site);

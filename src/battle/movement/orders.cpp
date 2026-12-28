@@ -89,7 +89,6 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     const int heading = board::heading(unit.position.facing);
     const bool affordable = canAffordStep(battlefield, unit);
 
-    /* Keep the destination even if movement must wait for the gunner's recoil to finish. */
     if (unit.recoil == 0)
     {
         routes::followAi(game, unit);
@@ -172,7 +171,6 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
         return;
     }
 
-    // Undo takes back every order since the unit was selected.
     const Undo prior = unit.undo.valid ? unit.undo : unit.undoPoint();
 
     if (routes::beginStep(game, unit))
@@ -299,7 +297,6 @@ bool issueOrder(BattleGame & game, int x, int y)
 namespace
 {
 
-// Both would go back to the same tile, for example because one of them found an enemy there.
 bool goesFirst(const Unit & unit, const Unit & other, const Unit & lead)
 {
     const bool there = sameTile(unit.position, unit.undo.position);
@@ -312,7 +309,6 @@ bool goesFirst(const Unit & unit, const Unit & other, const Unit & lead)
     return (&unit == &lead) || ((&other != &lead) && (&unit < &other));
 }
 
-// Aircraft share their tile with units on the ground.
 bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & lead)
 {
     const auto blocks = [&](const Unit & other)
@@ -333,7 +329,6 @@ bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & 
     return !unit.isAircraft() && std::ranges::any_of(battlefield.allUnits(), blocks);
 }
 
-// A unit stays where it is if its old tile is taken. That can keep others from going back as well.
 void keepBlockedUnits(Battlefield & battlefield, const Unit & lead)
 {
     const auto units = battlefield.allUnits();
@@ -357,7 +352,6 @@ void undoOrder(BattleGame & game)
     const Unit & lead = battlefield.units.at(battlefield.selected);
     keepBlockedUnits(battlefield, lead);
 
-    // The others can only have moved in formation with this one.
     for (int i = 0; i < battlefield.count; i++)
     {
         Unit & unit = battlefield.units.at(i);

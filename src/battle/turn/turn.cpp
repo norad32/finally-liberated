@@ -16,7 +16,6 @@
 namespace
 {
 
-// Alternating activations: the next army with a detachment left moves. False ends the round.
 bool passActivation(BattleGame & game, Battlefield & battlefield, Battle & battle)
 {
     int next = nextArmy(battlefield, battlefield.turn);
@@ -28,7 +27,6 @@ bool passActivation(BattleGame & game, Battlefield & battlefield, Battle & battl
 
     if (next != battlefield.turn)
     {
-        // Keep the outgoing scores on the field until the handover card.
         game.events(battle_event::ScoresSettled{});
         battlefield.turn = next;
         battle.phase.handOver();
@@ -90,7 +88,6 @@ void startNextTurn(BattleGame & game, Battlefield & battlefield, Battle & battle
     {
         battlefield.turn = shared ? 0 : nextArmy(battlefield, battlefield.turn);
 
-        // Once the result is known, the battle closes on the first army's turn.
         if ((battlefield.review != 0) && (battlefield.turn == 0))
         {
             closeReview(game);

@@ -25,19 +25,17 @@ struct Step
 {
     Position from{};
     Position to{};
-    int direction{-1}; // Negative if the unit stays where it is.
+    int direction{-1};
     Occupancy mode{Occupancy::Live};
-    bool originMarked{true}; // The unit still occupies its own tile.
+    bool originMarked{true};
 };
 
 [[nodiscard]] Step toward(Position from, int direction, Occupancy mode, bool originMarked = true);
-// If another unit is in the way, blocker is set to it.
 [[nodiscard]] int price(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker = nullptr);
 
 } // namespace routes
 
 int placementCost(const Battlefield & battlefield, const Unit & unit, int x, int y, bool check);
-// If another unit is in the way, blocker is set to it.
 int stepCost(const Battlefield & battlefield,
              const Unit & unit,
              int x,

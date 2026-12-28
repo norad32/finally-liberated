@@ -6,7 +6,6 @@ struct BattleGame;
 struct Projectile;
 struct Unit;
 
-// Shared by Barrage, Warp and Vortex Missiles.
 namespace weapon
 {
 

@@ -250,7 +250,6 @@ void markLineOfSight(const Map & map, uint8_t * linesOfSight, const Ray & ray, i
     }
 }
 
-// The slope changes only at a newly exposed obstruction.
 struct Shadow
 {
     int height{};
@@ -402,7 +401,6 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
         other.flags |= own;
         movingUnit.flags |= binary::bit(other.side);
 
-        // A move that finds an enemy can only be undone up to here.
         if (found && movingUnit.undo.valid)
         {
             movingUnit.undo = movingUnit.undoPoint();

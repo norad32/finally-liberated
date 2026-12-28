@@ -177,7 +177,6 @@ void releaseContact(BattleGame & game)
     }
 }
 
-// Continues the battle after a pause, for example between a shot and its impact.
 void expireDelay(BattleGame & game)
 {
     Battle * battle = game.battlefield.battle.get();
@@ -238,7 +237,6 @@ void advanceUnits(BattleGame & game, int ms)
             }
         }
 
-        // The first step only installs the recoil frame.
         unit.recoilBegan = unit.recoilPending;
         combat::tickRecoil(unit, unit.recoilBegan ? 0 : ms);
     }

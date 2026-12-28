@@ -159,7 +159,6 @@ struct BlastSpread
     bool operator==(const BlastSpread &) const = default;
 };
 
-// Something worth watching happens at this unit.
 struct UnitActed
 {
     int unitIndex{};
@@ -196,7 +195,6 @@ struct MovePlanned
     bool operator==(const MovePlanned &) const = default;
 };
 
-// The unit has started the first step of a new order.
 struct FirstStepTaken
 {
     int unitIndex{};
@@ -300,8 +298,6 @@ struct CoverLeft
     bool operator==(const CoverLeft &) const = default;
 };
 
-// The site names the rule that let the unit act or lost it.
-// The unit had no target and found one by itself.
 struct TargetFound
 {
     int unitIndex{};
@@ -313,28 +309,24 @@ struct SelectionLeft
     bool operator==(const SelectionLeft &) const = default;
 };
 
-// The rules chose the next unit.
 struct UnitSelected
 {
     int unitIndex{};
     bool operator==(const UnitSelected &) const = default;
 };
 
-// The aircraft has left. This unit is selected again.
 struct StrikeEnded
 {
     int unitIndex{};
     bool operator==(const StrikeEnded &) const = default;
 };
 
-// Units that are still walking finish their step.
 struct MoveInterrupted
 {
     bool walking{};
     bool operator==(const MoveInterrupted &) const = default;
 };
 
-// The view waits at a tile until a shot lands there.
 struct ImpactAwaited
 {
     Position tile{};
@@ -351,7 +343,6 @@ struct AiDecides
     bool operator==(const AiDecides &) const = default;
 };
 
-// Blocked if the viewer can no longer give orders.
 struct RoundStarted
 {
     bool blocked{};
@@ -368,7 +359,6 @@ struct TurnStarted
     bool operator==(const TurnStarted &) const = default;
 };
 
-// The battle goes on after a prompt.
 struct TurnPassed
 {
     bool operator==(const TurnPassed &) const = default;
@@ -381,7 +371,7 @@ struct AutosaveDue
 
 struct BattleDecided
 {
-    std::optional<int> winner; // Empty after a draw.
+    std::optional<int> winner;
     bool operator==(const BattleDecided &) const = default;
 };
 
@@ -406,14 +396,12 @@ struct RouteTraced
     bool operator==(const RouteTraced &) const = default;
 };
 
-// The models of a unit take new places on its tile.
 struct ModelsPlaced
 {
     int unitIndex{};
     bool operator==(const ModelsPlaced &) const = default;
 };
 
-// A squad arrives where nobody can see it.
 struct SquadSnapped
 {
     int unitIndex{};
@@ -434,7 +422,6 @@ struct TileEntered
     bool operator==(const TileEntered &) const = default;
 };
 
-// The leader stops halfway, on this frame of the walk.
 struct LeaderStopped
 {
     int unitIndex{};
@@ -442,14 +429,12 @@ struct LeaderStopped
     bool operator==(const LeaderStopped &) const = default;
 };
 
-// The leader still waits for the others.
 struct LeaderWaited
 {
     int unitIndex{};
     bool operator==(const LeaderWaited &) const = default;
 };
 
-// Each model adds its own delay to every frame.
 struct RecoilStarted
 {
     int unitIndex{};

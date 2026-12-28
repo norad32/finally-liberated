@@ -12,7 +12,6 @@ bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz
 
 void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit);
 
-// The height in elevation levels that counts for lines of sight.
 int sightHeight(const Unit & unit);
 void clearLinesOfSight(Battlefield & battlefield, unsigned sides);
 storage::Buffer<uint8_t> createSight(int width, int height);

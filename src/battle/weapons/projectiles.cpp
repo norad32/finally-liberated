@@ -22,7 +22,6 @@ namespace
 
 constexpr int impactDelayMs = 200;
 
-// A Weirdboy Tower recoils whenever a shot leaves it, whether it hits or not.
 void stepShot(BattleGame & game, Projectile & shot, int elapsed)
 {
     const bool waiting = shot.flight.frame == 0;
@@ -71,7 +70,6 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     {
         Blast blast = battle.blasts.at(i);
 
-        /* A new sprite advances on the next tick. */
         if (blast.remaining == 0)
         {
             blast.remaining = times.front();
@@ -101,7 +99,6 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     battle.blastCount = active;
 }
 
-// The first beam attaches to the victim. The last one holds it until it lands.
 void startGlow(Battle & battle, int first, int target)
 {
     for (int i = first; i < battle.shotCount; i++)
@@ -139,7 +136,6 @@ void advanceGlow(LiftBeam & beam, const FrameTimes<2> & times, int elapsed)
     }
 }
 
-// Returns false once the victim has landed.
 bool advanceLiftBeam(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
     auto * beam = std::get_if<LiftBeam>(&shot.data);
@@ -225,7 +221,6 @@ void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
     battle.volleyStart = previous;
 }
 
-// The others have missed and are only seen flying on.
 bool hasEffect(const Projectile & shot)
 {
     if ((shot.result != combat::ImpactResult::None) || (shot.area != 0))
@@ -240,7 +235,7 @@ bool hasEffect(const Projectile & shot)
         case WeaponEffect::VortexMissile:
         case WeaponEffect::PulsaRokkit:
         case WeaponEffect::Flame:
-            return true; // Decided on the way or on landing.
+            return true;
 
         case WeaponEffect::LiftaDroppa:
             return shot.isLifting();
@@ -262,8 +257,6 @@ bool hasEffect(const Projectile & shot)
 
 } // namespace
 
-/* A miss can still be visible beyond the target when contact ends.
-   Keep its sprite independent of the next gunner's attack. */
 void releaseMisses(Battle & battle)
 {
     int active = 0;

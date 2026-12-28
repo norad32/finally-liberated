@@ -14,7 +14,6 @@ namespace
 
 [[nodiscard]] bool isEarlier(RouteNode left, RouteNode right)
 {
-    // Equal estimates prefer the path that has already travelled farther.
     return (left.priority < right.priority) || ((left.priority == right.priority) && (left.cost > right.cost));
 }
 
@@ -54,7 +53,6 @@ int compassDirection(int horizontal, int vertical, bool west, bool north)
 
 int staggeredDistance(int x, int y, int targetX, int targetY)
 {
-    // Odd columns sit half a row above their even neighbors.
     const int vertical = (2 * (targetY - y)) + parity(x) - parity(targetX);
     return (abs(targetX - x) + abs(vertical)) / 2;
 }

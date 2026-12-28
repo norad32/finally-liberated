@@ -31,7 +31,6 @@ void combat::finishLaunch(Unit & unit)
 
     if (unit.unitType->unitClass() == UnitClass::Vehicle)
     {
-        // It stays linked for later saves but no longer occupies a tile.
         unit.flags |= spentLauncher;
     }
     else if (unit.unitType->key == unit_key::warlord)

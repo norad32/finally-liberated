@@ -37,7 +37,6 @@ struct Occupant
 namespace routes
 {
 
-// The direction in which a large unit at this position reaches the tile, or -1.
 [[nodiscard]] int spoke(const Unit & unit, Position position, int x, int y);
 [[nodiscard]] Occupant occupant(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode);
 [[nodiscard]] const Unit * resident(const Battlefield & battlefield, const Unit & movingUnit, int x, int y, Occupancy mode);

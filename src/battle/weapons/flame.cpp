@@ -31,7 +31,6 @@ namespace
 
 constexpr int narrowSteps = 2;
 
-// Moves the tip of the flame to the next tile.
 void startSegment(Flight & flight, Pixel from, Pixel to, int height, int delay)
 {
     flight.x = from.x;
@@ -59,7 +58,6 @@ void addFireBetween(Battle & battle, Dice dice, Pixel from, Pixel to)
     }
 }
 
-// Each model of an infantry squad can burn. Anything else is hit once.
 void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapon & weapon)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -115,7 +113,6 @@ void burnTile(BattleGame & game, Projectile & shot, Position tile)
             return;
         }
 
-        // A large unit covers several tiles, but burns only once.
         if (unit.unitType->isWide())
         {
             auto & burned = std::get<FlameShot>(shot.data).burned;
@@ -132,7 +129,6 @@ void burnTile(BattleGame & game, Projectile & shot, Position tile)
     }
 }
 
-// The flame also covers the two tiles diagonally behind its tip.
 void burnWidely(BattleGame & game, Projectile & shot)
 {
     constexpr std::array turns{3, 5};
@@ -171,7 +167,6 @@ void burnWidely(BattleGame & game, Projectile & shot)
     }
 }
 
-// Where the flame leaves the map.
 Pixel beyondMap(Pixel center, int direction)
 {
     return {
@@ -221,7 +216,6 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     const int range = shot.weapon->range;
     int & step = std::get<FlameShot>(shot.data).step;
 
-    // The last segment leads off the map.
     if (!onMap)
     {
         step = std::max(step, range - 1);
@@ -256,7 +250,6 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
 namespace
 {
 
-// Returns false once the fire is out.
 bool advanceFire(BattleGame & game, Fire & fire, int elapsed)
 {
     const BattleTiming & timing = game.battlefield.battle->timing;

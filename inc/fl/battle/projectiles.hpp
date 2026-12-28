@@ -13,6 +13,5 @@ struct FlightPoint
 };
 
 [[nodiscard]] FlightPoint projectilePosition(const Flight & flight, int frame);
-// Shots that missed fly on, but the battle no longer waits for them.
 void releaseMisses(Battle & battle);
 void advanceProjectiles(BattleGame & game, int elapsed);

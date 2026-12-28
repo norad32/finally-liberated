@@ -39,7 +39,6 @@ void focus(Game * game, Position position);
 void clearSelectionMarker(Game * game);
 void announcePlayer(Game * game);
 
-// A null winner means a draw.
 void announceResult(Game * game, const Army * winner);
 void review(Game * game);
 

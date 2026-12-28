@@ -62,7 +62,6 @@ void startFlight(const Map & map, Dice dice, Spark & spark)
     spark.delay = startMs;
 }
 
-// Returns false once the spark has reached the tower.
 bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -109,7 +108,6 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
     battle.phase.awaitImpact();
 }
 
-// Kills every squad nearby, on both sides, and then the tower itself.
 void explode(BattleGame & game, Unit & tower)
 {
     const int radius = 1 + (Dice{game.rng}.roll("overload_event:1") % 3);

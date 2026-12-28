@@ -241,7 +241,6 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     if (!squad && !unit.isAircraft() && (battle.fallenCount > before))
     {
-        // The fall moves in fixed steps and ends just short of the tile's centre.
         Fallen & wreck = battle.fallen.at(before);
         const Pixel end = projectilePosition(projectile.flight, projectile.flight.steps).point;
         wreck.x = end.x;

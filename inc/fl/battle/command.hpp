@@ -56,7 +56,6 @@ struct DigIn
     int unitIndex{};
 };
 
-// Costs no movement.
 struct LeaveCover
 {
     int unitIndex{};
@@ -103,7 +102,6 @@ struct CycleTarget
     int bank{};
 };
 
-// Switches between the two weapons of the third bank.
 struct SwitchMount
 {
     static constexpr bool allowedInReview = true;
@@ -121,13 +119,11 @@ struct RecallAircraft
     static constexpr bool allowedWhileBusy = true;
 };
 
-// The detachment gets no more orders this turn.
 struct FinishDetachment
 {
     int detachment{};
 };
 
-// Continues after the card that announces the next army.
 struct StartTurn
 {
     static constexpr bool allowedInReview = true;
@@ -163,7 +159,6 @@ struct SelectBank
     int bank{};
 };
 
-// Whether the rest of the detachment follows the unit.
 struct SetFormation
 {
     static constexpr bool allowedInReview = true;
@@ -207,7 +202,7 @@ using Command = std::variant<battle_command::Move,
 
 enum class Rejection : uint8_t
 {
-    Busy, // Another order is still under way.
+    Busy,
     BattleOver,
     WrongUnit,
     Refused,

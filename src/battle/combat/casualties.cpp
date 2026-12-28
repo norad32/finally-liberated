@@ -138,7 +138,6 @@ void combat::beginCrash(BattleGame & game, Unit & unit, Fallen & item)
     item.shadowDepth = shadowDepth;
     item.crashFrame = 0;
     item.fallingMs = 0;
-    // air_pose commits the landing immediately. The sprite carries its own height.
     unit.altitude = 0;
 }
 

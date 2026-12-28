@@ -68,7 +68,6 @@ void weapon::fireAreaShot(BattleGame & game, const Unit & unit, const Unit * tar
 
 void weapon::landAreaShot(BattleGame & game, const Projectile & shot)
 {
-    // A deflected shell without another target flies off the map.
     if (shot.area != 0)
     {
         combat::areaHit(game, shot);

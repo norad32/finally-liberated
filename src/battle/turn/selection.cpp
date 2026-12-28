@@ -115,8 +115,6 @@ void cycleUnit(BattleGame & game, int previous)
     selectUnit(game, next);
 }
 
-/* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
-   selection the search starts at the head. */
 int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
 {
     int i = previous;

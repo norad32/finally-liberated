@@ -34,7 +34,7 @@ struct Choices
     int target{-1};
     int close{};
     int contact{};
-    int scanned{-1}; // The last enemy looked at.
+    int scanned{-1};
     int range{UINT8_MAX};
     int score{};
     int total{};

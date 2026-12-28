@@ -154,7 +154,6 @@ bool isGroundTooHigh(const Battlefield & battlefield, const Unit & unit)
     return (cell == nullptr) || (binary::masked(cell->feature, board::heightMask) > board::elevationStep);
 }
 
-// Units on the ground can't enter an occupied tile.
 bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movement)
 {
     const Battle & battle = *battlefield.battle;
@@ -172,7 +171,6 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
            (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movement);
 }
 
-// The unit moves instead of playing its attack.
 void startOverrun(BattleGame & game, Unit & attacker)
 {
     Battlefield & battlefield = game.battlefield;
@@ -257,7 +255,6 @@ bool routes::reachedContact(BattleGame & game, Unit & unit)
 
         if (adjustFlight(game, unit, fightingHeight - unit.altitude))
         {
-            // The fight starts once the unit is down.
             unit.route = Route{.goal = unit.position, .charging = true};
             return true;
         }
@@ -293,7 +290,6 @@ bool pursueContact(BattleGame & game, Unit & unit)
     }
     else if ((route.count == 0) && !sameTile(position, route.goal))
     {
-        /* Clear all eight entries, including stale bytes left after a full eight-run segment. */
         memset(route.runs.data(), 0, sizeof route.runs);
         unit.stripped = true;
         findRoute(game.battlefield, unit, route.goal.x, route.goal.y, false, false);
@@ -399,7 +395,6 @@ void waitForWay(const BattleGame & game, Unit & unit, int d)
 
     if (route.active)
     {
-        // A squad that is already moving looks for a new path instead of trying the same tile again.
         route.count = unit.isSquad() ? 0 : route.count;
         game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     }
@@ -410,7 +405,6 @@ void waitForWay(const BattleGame & game, Unit & unit, int d)
     route.resume = true;
 }
 
-// Empty if no other unit is on the next tile. A charge doesn't avoid other units.
 const Unit * unitInTheWay(const Battlefield & battlefield, const Unit & unit, int d)
 {
     const Unit * blocker{};
@@ -427,9 +421,9 @@ int obstacleAhead(const Battlefield & battlefield, const Unit & unit, int d)
 
 enum class StepStart : uint8_t
 {
-    Started, // Or turning, climbing or waiting first.
+    Started,
     Stopped,
-    Blocked, // By a unit that stays there.
+    Blocked,
 };
 
 StepStart climb(BattleGame & game, Unit & unit, int obstacle)
@@ -547,7 +541,6 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
 
     StepStart result = tryStep(game, unit);
 
-    // Look for a way around once. If another unit blocks that too, the move ends.
     if (result == StepStart::Blocked)
     {
         unit.route.count = 0;
@@ -616,7 +609,6 @@ bool continueRotation(BattleGame & game, Unit & unit)
         return true;
     }
 
-    /* A spent vehicle stops without an arrival callback. */
     routes::stop(game, unit);
     unit.position.facing = facing;
     return false;
@@ -677,7 +669,6 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
             next = from;
         }
 
-        // The planned tile was free when the step began.
         if (!sameTile(next, route.next) && (routeBlocker(battlefield, unit, next.x, next.y) != nullptr))
         {
             next = route.next;
@@ -734,7 +725,6 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
 namespace
 {
 
-// Puts the unit on its new tile at once. Returns whether it has another step to go.
 bool arriveUnseen(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
@@ -754,7 +744,6 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
 
     if (interrupted)
     {
-        /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
         if (&unit == &battlefield.units.at(battlefield.selected))
         {
             game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
@@ -764,7 +753,6 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
         return false;
     }
 
-    // A charge that ends without contact needs a new order.
     if (unit.route.count == 0)
     {
         unit.route.charging = false;

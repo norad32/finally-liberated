@@ -29,7 +29,6 @@ inline constexpr uint32_t defense = 0x40U;
 
 } // namespace session_flag
 
-// The state of a battle that ends with it.
 struct BattleState
 {
     int difficulty{};
@@ -66,7 +65,6 @@ struct BattleState
         return static_cast<int>(&unit - units.data());
     }
 
-    // The units in use, in tactical order.
     [[nodiscard]] std::span<Unit> allUnits() noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
     [[nodiscard]] std::span<const Unit> allUnits() const noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
 
@@ -83,7 +81,6 @@ struct RegionTable
     std::array<char, record_size::titleBytes> regiment{};
 };
 
-// All the state the rules use.
 struct Battlefield : RegionTable, BattleState // NOLINT(misc-multiple-inheritance) reset separately
 {
 };

@@ -40,7 +40,6 @@ constexpr int occupancyPenalty = 30;
 constexpr int halfMarker = 1000;
 constexpr int pointsPerMarker = 2000;
 
-// Automatic placement keeps each limited zone within its share of the army.
 class ZoneBudget
 {
 public:
@@ -65,7 +64,6 @@ public:
         return false;
     }
 
-    // Returns true if the zone can no longer take another unit of this type.
     [[nodiscard]] bool spend(int x, int y, int price)
     {
         for (size_t i = 0; i < zones_.count; i++)
@@ -227,7 +225,6 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     const bool rollsMovement = placement.ready && (placement.rng != nullptr);
     refreshAllowance(unit, 0, rollsMovement ? std::optional{Dice{*placement.rng}} : std::nullopt);
 
-    // The other armies get their orders when the battle starts.
     if (!placement.ready)
     {
         unit.flags &= ~initialOrders;
@@ -252,7 +249,6 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     return true;
 }
 
-// The cheapest detachment still waiting, or -1.
 int chooseDetachment(const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                      const std::array<bool, map_limits::detachmentSlots> & pending)
 {

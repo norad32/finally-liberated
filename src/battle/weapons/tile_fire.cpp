@@ -48,7 +48,6 @@ int mountEnd(const Unit & unit, const WeaponProfile & profile)
     return end;
 }
 
-// Returns zero if any weapon in range needs a unit as its target.
 int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int distance)
 {
     int count = 0;
@@ -71,7 +70,6 @@ int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int dista
     return count;
 }
 
-// Returns true once the unit has fired. It may have to turn first.
 bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
 {
     Battlefield & battlefield = game.battlefield;
@@ -143,8 +141,6 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
 } // namespace
 
-/* A cell order turns before spending the first eligible mount. The camera follows the
-   gunner and later the scattered impact point. */
 bool fireCell(BattleGame & game, Position cell)
 {
     Battlefield & battlefield = game.battlefield;

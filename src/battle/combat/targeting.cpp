@@ -111,7 +111,6 @@ int liftValue(const UnitType & unitType)
     return unitType.price * ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? thirdShare : halfShare);
 }
 
-// The percentage of armour rolls that a weapon beats.
 int penetrationShare(int penetration, int armour)
 {
     // The estimate assumes a wider range than the armour rolls really have.

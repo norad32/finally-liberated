@@ -39,7 +39,6 @@ inline constexpr int missileRise = 24;
 
 } // namespace combat
 
-// Pass std::nullopt for the AI's estimate.
 void resolveCloseCombat(const Unit & left,
                         const Unit & right,
                         std::optional<Dice> dice,

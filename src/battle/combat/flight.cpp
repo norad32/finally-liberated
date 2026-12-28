@@ -140,8 +140,6 @@ void weapon::stepProjectile(const Battle & battle, const EventSink & events, Pro
     const bool trailDisabled = projectile.weapon->isMissile() || (projectile.weapon->effect() == WeaponEffect::LiftaDroppa);
     const int trail = trailDisabled ? -1 : missileSheet(battle.timing, projectile.weapon->secondary);
 
-    /* A new sprite appears at the preceding position and advances on the following animation
-       tick. */
     while ((projectile.flight.remaining <= 0) && (projectile.flight.frame < projectile.flight.steps - 1))
     {
         const int j = projectile.flight.frame++;

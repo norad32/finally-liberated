@@ -5,7 +5,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
 
-// The bubble traps the next shots that its target fires, so that they hit the target itself.
 void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot)
 {
     constexpr int bubbles = 2;

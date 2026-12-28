@@ -41,7 +41,6 @@ void flightTick(Unit & unit, int elapsed)
     }
 }
 
-// Boarding and leaving a transport has its own motion.
 bool isSquadWalking(const Unit & unit)
 {
     return unit.isSquad() && (unit.transferAction == 0) && unit.isWalking();
@@ -115,7 +114,6 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
     }
 }
 
-// Turning a squad repositions its members without entering a cell or triggering Snap Fire.
 void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
 {
     const auto & leader = unit.members.at(board::leader);
@@ -175,7 +173,6 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         if ((!route.charging || !unit.isSquad()) && snapFire(game, unit))
         {
             routes::stop(game, unit);
-            // The other models still go to their places.
             route.finishing = game.battlefield.battle->finishingStep = unit.areFollowersWalking();
         }
         else if ((route.count == 0) && !sameTile(unit.position, route.goal))
@@ -293,7 +290,7 @@ bool isWaitingAtMidpoint(const Unit & unit)
 enum class PollResult : uint8_t
 {
     Finished,
-    Busy, // Moving, turning, climbing or waiting.
+    Busy,
     StepStarted,
 };
 
@@ -340,7 +337,6 @@ PollResult pollRoute(BattleGame & game, Unit & unit)
     return PollResult::Finished;
 }
 
-// Only one unit starts a step in each poll. The others get their turn in the next one.
 bool resumeRoutes(BattleGame & game)
 {
     bool busy = false;

@@ -18,13 +18,10 @@ inline constexpr int positionWeight = 50;
 
 int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t * threats);
 
-// Up to three friendly units nearby raise the score. Direct neighbours lower it.
-// Units with an ignored flag don't count.
 [[nodiscard]] int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored);
 
 [[nodiscard]] int terrainScore(const Cell & cell);
 
-// Objectives nearby raise the score. Those the army already holds count less.
 enum class OwnObjectives : uint8_t
 {
     CountLess,

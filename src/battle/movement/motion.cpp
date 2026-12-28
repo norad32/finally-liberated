@@ -238,7 +238,6 @@ void turnSquadToFire(BattleGame & game, int priorHeading)
 
     if (!battle.phase.is(Phase::RotatingToFire))
     {
-        // The leader fires from where it is. The others still go to their places.
         if (unit.route.inPlace && unit.route.active)
         {
             Member & leader = unit.members.at(board::leader);
@@ -262,8 +261,6 @@ void turnSquadToFire(BattleGame & game, int priorHeading)
         unit.position.facing = facing;
     }
 
-    /* The models go straight to their places for the final facing. Only the leader's pose shows the
-       first step of the turn. */
     const int heading = unit.route.heading;
     unit.route = Route{
         .heading = heading,

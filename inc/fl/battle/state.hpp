@@ -26,7 +26,7 @@ namespace marker_state
 {
 
 inline constexpr int markerAbsent = -2;
-inline constexpr int markerDue = -1; // Appears with the next step.
+inline constexpr int markerDue = -1;
 inline constexpr int markerDurationMs = 450;
 
 } // namespace marker_state
@@ -38,7 +38,7 @@ struct Battle
     int reviewUses{};
     int reviewLosses{};
     int speed{};
-    uint32_t step{}; // Animation steps since the battle began.
+    uint32_t step{};
     int range{};
     int bank{};
     int markerTime{};
@@ -69,8 +69,8 @@ struct Battle
     int trailCount{};
     bool reacting{};
     bool noSelection{};
-    std::optional<int> outgoing; // The army that moved last, unless the battle was just loaded.
-    bool skippedOpponents{};     // The turn came straight back to the same army.
+    std::optional<int> outgoing;
+    bool skippedOpponents{};
     std::array<Fallen, game_limits::maxFallen> fallen{};
     std::array<uint16_t, game_limits::maxFallen> lossOrder{};
     int fallenCount{};
@@ -79,7 +79,7 @@ struct Battle
     int blastCount{};
     std::vector<Spark> sparks;
     std::vector<Fire> fires;
-    bool impactForgotten{}; // The battle no longer waits for the shots in the air.
+    bool impactForgotten{};
     int lastUnitIndex{};
     int lastMovement{};
     int lastUses{};
@@ -91,7 +91,7 @@ struct Battle
     // The last target the AI rated for a later weapon, as a one-based unit ID. Only saves use it.
     uint32_t laterTarget{};
     bool thinking{};
-    bool awaitingStart{};  // A card announces the next army.
-    bool awaitingAnswer{}; // A prompt shows the result.
+    bool awaitingStart{};
+    bool awaitingAnswer{};
     const Unit * approached{};
 };

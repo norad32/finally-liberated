@@ -39,7 +39,6 @@ void pose(Game & game, const battle_event::ModelsPlaced & event)
     restart(game.session.unitViews.at(event.unitIndex));
 }
 
-// A model whose place stays the same goes on with its next frame.
 void pose(Game & game, const battle_event::SquadSnapped & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
@@ -84,7 +83,6 @@ void pose(Game & game, const battle_event::ArrivedUnseen & event)
     unitView.posePending = true;
 }
 
-// The crew of a vehicle starts its idle animation again on every tile.
 void pose(Game & game, const battle_event::TileEntered & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
@@ -132,7 +130,6 @@ void pose(Game & game, const battle_event::ModelFell & event)
     game.session.unitViews.at(event.unitIndex).fallen.at(event.member) = event.fallenIndex + 1;
 }
 
-// Shows the damage with the next idle frame, after the time left on the current one.
 void pose(Game & game, const battle_event::ChannelDamaged & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);

@@ -24,7 +24,6 @@
 namespace
 {
 
-// The redrawn map shows with the next tick.
 void redrawMap(const Session & session, bool rangeChanged)
 {
     BattleView & view = *session.battleView;
@@ -42,7 +41,6 @@ void mark(const Game & /*game*/, const Unseen & /*event*/)
 {
 }
 
-// The compass follows whenever a unit of the selected detachment starts a step.
 void mark(const Game & game, const battle_event::MotionStarted & event)
 {
     const Session & session = game.session;
@@ -67,7 +65,6 @@ void mark(const Game & game, const battle_event::ChargeOrdered & event)
     game.session.battleView->charge_origin = from;
 }
 
-// The view may pan and show the old poses before the new order resets them.
 void mark(const Game & game, const battle_event::MovePlanned & event)
 {
     BattleView & view = *game.session.battleView;
@@ -128,7 +125,6 @@ void mark(Game & game, const battle_event::MoveUndone & event)
     unitView.posePending = true;
 }
 
-// The leader keeps its next frame of the previous animation while the others start over.
 void restartPoses(Game & game, const Unit & unit, int previousLength)
 {
     UnitView & unitView = game.session.viewOf(unit);
@@ -295,7 +291,6 @@ void mark(const Game & game, const battle_event::MoveInterrupted & event)
     view.await_hover |= event.walking;
 }
 
-// The panel keeps showing the unit during the other turns.
 void mark(Game & game, const battle_event::TurnEnding & /*event*/)
 {
     Battle & battle = *game.session.battle;

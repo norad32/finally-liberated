@@ -63,7 +63,6 @@ void tickMember(const Unit & unit, UnitView & unitView, int i, int dir, bool dug
        with zero elapsed time, independently of the leader. */
     if (delay < 0)
     {
-        // The recoil callback reinstalls idle as a new action, starting at step zero.
         frame = 0;
         unitView.nextPose.at(i) = false;
         unitView.poseDelay.at(i) += elapsed;
@@ -166,8 +165,6 @@ void tickMarkers(Game * game, int delta)
         }
     }
 
-    /* Exit SETs advance on scaled animation ticks too. The
-       first tick installs their first frame at age zero. */
     for (int i = 0; i < game->session.departures_count; i++)
     {
         int * age = &game->session.departures.at(i).age;
@@ -300,7 +297,6 @@ void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
     }
 }
 
-// Shows each unit after its rules have moved on.
 void tickUnits(Game * game, int delta)
 {
     for (int i = 0; i < game->session.count; i++)
