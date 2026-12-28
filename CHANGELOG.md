@@ -82,9 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 - Quick Battles can be saved after turn 11. ([#97](https://github.com/norad32/finally-liberated/issues/97))
 - Saving over a file with an upper-case name such as `1.DAT` replaces it. ([#95](https://github.com/norad32/finally-liberated/issues/95))
-- A save that is being written survives a power cut. The old one is only replaced once the new one is on the disk.
 - Battles that the game saved but could not load again now load, including those saved with 0.1.0. ([#151](https://github.com/norad32/finally-liberated/issues/151))
 - Battles can be saved at almost any moment between two orders. ([#151](https://github.com/norad32/finally-liberated/issues/151))
+- Battles with Land Speeders and Thunderhawks can be saved. ([#150](https://github.com/norad32/finally-liberated/issues/150))
 
 ## [0.1.0] - 2026-12-25
 

@@ -86,10 +86,14 @@ TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_RejectAircraft_If_StrikeFlagIsMi
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
-TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_RejectQuickBattleAircraft_If_NotStrikeCraft", "[io][save][aircraft]")
+TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_KeepAltitudeOfLandSpeeder", "[io][save][aircraft]")
 {
     type.flags = unit_type_flag::aircraft;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    aircraft.flags = unit_flag::aircraft;
+    aircraft.position = {.x = 68, .y = 48, .facing = 22};
+    aircraft.route.goal = aircraft.position;
+    aircraft.altitude = 32;
+    CHECK(savedAircraft().ends_with("\x20\0\0\0"sv));
 }
 
 TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_PreserveAutosave_If_AirborneUnitIsNotCurrentSortie", "[io][save][aircraft]")
