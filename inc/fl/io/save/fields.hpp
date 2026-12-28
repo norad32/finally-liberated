@@ -1,15 +1,16 @@
 #pragma once
 
+#include "fl/battle/phase.hpp"
 #include "fl/io/asset.hpp"
 
 struct Battle;
 struct Game;
 struct Reader;
 
-namespace combat_effects
+namespace save_io
 {
 
-[[nodiscard]] Asset saveFields(const Battle & battle);
-[[nodiscard]] bool loadFields(Game * game, Reader * reader, unsigned pending);
+[[nodiscard]] Asset savePulses(const Battle & battle);
+[[nodiscard]] bool loadPulses(Game * game, Reader * reader, Phase phase);
 
-} // namespace combat_effects
+} // namespace save_io

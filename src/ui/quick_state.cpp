@@ -1,4 +1,4 @@
-#include "fl/battle.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/game.hpp"
 #include "fl/session.hpp"
 #include "ui/quick.hpp"
@@ -15,12 +15,12 @@ void closeQuick(Game * game)
     game->quick.reset();
     Session * session = &game->session;
 
-    if ((session->region_file.bytes != nullptr) && !session->strategicMap)
+    if ((session->regionFile.bytes != nullptr) && !session->strategicMap)
     {
-        session->wallpaper = {};
+        session->view.wallpapers = {};
         const int w = session->map.width;
         const int h = session->map.height;
-        freeMap(&session->map);
+        freeMap(session->map);
         session->map.width = w;
         session->map.height = h;
     }

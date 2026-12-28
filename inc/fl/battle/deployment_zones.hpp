@@ -9,7 +9,7 @@ struct DeploymentZone
 {
     Rect area;
     int facing;
-    int percentLimit; // Largest share of the army's points allowed inside.
+    int percentLimit;
 
     static constexpr int unlimited = 100;
 
@@ -28,11 +28,12 @@ struct DeploymentZones
 
     [[nodiscard]] std::span<const DeploymentZone> active() const noexcept { return std::span{entries}.first(count); }
 
-    // The first matching zone decides the facing of a unit placed there.
     [[nodiscard]] const DeploymentZone * find(int x, int y) const noexcept;
 
     [[nodiscard]] bool contains(int x, int y) const noexcept { return find(x, y) != nullptr; }
 };
+
+[[nodiscard]] Rect deploymentStrip(int facing, int position, int allies);
 
 // Side zero attacks. The army's own map edge always comes first.
 [[nodiscard]] DeploymentZones deploymentZones(int scenario, int side);

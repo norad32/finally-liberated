@@ -24,6 +24,8 @@ class Timer
 public:
     [[nodiscard]] void * owner() const noexcept { return owner_; }
     [[nodiscard]] uint32_t start() const noexcept { return start_; }
+    [[nodiscard]] int32_t period() const noexcept { return period_; }
+    [[nodiscard]] bool isScheduled() const noexcept { return queue_ != nullptr; }
     Timer() = default;
     Timer(const Timer &) = delete;
     Timer & operator=(const Timer &) = delete;
@@ -31,6 +33,7 @@ public:
     Timer & operator=(Timer && other) noexcept;
     ~Timer() { cancel(); }
     void cancel() noexcept;
+    void postpone(uint32_t ms) noexcept { start_ += ms; }
 };
 
 class TimerQueue
@@ -62,4 +65,25 @@ int runtimeDraw(Random * rng);
 int drawAt(Random * rng, const char * site);
 int battleDraw(Random * rng);
 int battleDrawAt(Random * rng, const char * site);
+
+// Each roll starts from Random::counter.
+class Dice
+{
+    Random * rng_;
+
+public:
+    explicit Dice(Random & rng) noexcept : rng_{&rng} {}
+    int roll(const char * site) const { return battleDrawAt(rng_, site); }
+};
+
+// Each battle roll restarts this stream, so both share one Random.
+class CosmeticRandom
+{
+    Random * rng_;
+
+public:
+    explicit CosmeticRandom(Random & rng) noexcept : rng_{&rng} {}
+    int draw(const char * site) const { return drawAt(rng_, site); }
+};
+
 void shuffleTracks(Random * rng, int * playlist);

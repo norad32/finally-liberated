@@ -1,7 +1,10 @@
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/core/options.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/music.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
@@ -165,7 +168,7 @@ void freeSettings(Settings * settings)
 
 void openSettings(Game * game)
 {
-    Settings * settings = &game->session.battle->settings;
+    Settings * settings = &game->session.battleView->settings;
     Asset file;
 
     if (!readAsset(game->root, "spmarine.res", &file))
@@ -246,7 +249,7 @@ int thumb(const OptionControl * c, int level)
 
 void drawSettings(Game * game)
 {
-    const Settings * settings = &game->session.battle->settings;
+    const Settings * settings = &game->session.battleView->settings;
     Surface * surface = &game->surface;
     drawPanel(game, settings->bounds);
 
@@ -260,7 +263,7 @@ void drawSettings(Game * game)
 
         if (c->type == option_kind::sliderControl)
         {
-            const Image * bar = &game->session.scroll;
+            const Image * bar = &game->session.view.scroll;
             bevel(surface, rect, 1, focus);
             fill(surface, rect, c->paper);
             blit(surface, bar, static_cast<int>(focus), rect.x, rect.y, false);
@@ -318,7 +321,7 @@ void adjust(Game * game, const OptionControl * c, int y, bool drag)
 
     if (drag || ((pos >= at) && (pos < at + scroll_bar::side)))
     {
-        game->session.battle->settings.dragging = c->id;
+        game->session.battleView->settings.dragging = c->id;
         *level = maxVolume - (c->count * (pos - (scroll_bar::fixedHeight / 2)) / (c->rect.h - scroll_bar::fixedHeight));
     }
     else if (pos < scroll_bar::side)
@@ -357,7 +360,7 @@ void activate(Game * game, int id)
             return;
         }
 
-        freeSettings(&game->session.battle->settings);
+        freeSettings(&game->session.battleView->settings);
         game->screen = Screen::Battle;
         /* Let the normal map hover timer refresh the pointer and hint.
            Closing a modal dialog is not an immediate tile inspection. */
@@ -383,7 +386,7 @@ void activate(Game * game, int id)
 
         if (id == settings_id::grid)
         {
-            game->session.battle->repaint = true;
+            game->session.battleView->repaint = true;
         }
     }
 }
@@ -408,7 +411,7 @@ void handleShortcut(Game * game, Input input)
     }
     else if (input.key == key_code::enter)
     {
-        activate(game, game->session.battle->settings.focus);
+        activate(game, game->session.battleView->settings.focus);
     }
 }
 
@@ -416,7 +419,7 @@ void handleShortcut(Game * game, Input input)
 
 void settingsInput(Game * game, Input input)
 {
-    Settings * settings = &game->session.battle->settings;
+    Settings * settings = &game->session.battleView->settings;
 
     if ((input.type == EventType::Quit) || (input.type == EventType::Key))
     {

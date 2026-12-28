@@ -1,6 +1,7 @@
 #include "fl/surface.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>

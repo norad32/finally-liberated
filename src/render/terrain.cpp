@@ -1,5 +1,8 @@
-#include "fl/battle.hpp"
-#include "fl/data.hpp"
+#include "fl/render/terrain.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/surface.hpp"
 #include <algorithm>
 #include <array>
@@ -17,7 +20,6 @@ constexpr int displayGreenBits = 6;
 constexpr int tileShift = 7;
 constexpr int overviewStrength = 41;
 constexpr int sourceGreenBits = 5;
-constexpr int fieldTerrain = 7;
 constexpr unsigned fieldBit = 8U;
 
 } // namespace terrain_art
@@ -98,7 +100,7 @@ bool pickRaisedCell(int px, int py, int left, int top, const Map * map, int * x,
             const int column = left + (px / 32) + side;
             const int dy = (py % 32) + (binary::parity(column) * 16);
             const int line = top + (py / 32) + row + (dy / 32);
-            const Cell * cell = mapCell(map, column, line);
+            const Cell * cell = mapCell(*map, column, line);
 
             if ((cell == nullptr) || ((raised != 0) && !cell->road))
             {
@@ -324,7 +326,7 @@ void drawOverviewColumn(const Map * map, Surface * surface, int x)
 {
     for (int y = 0; y < map->height - (2 * map_limits::rowBias); y++)
     {
-        const Cell * c = mapCell(map, x, y);
+        const Cell * c = mapCell(*map, x, y);
         const int flags = c->flags;
         uint16_t v = map->sets.at(binary::masked(flags, board::setMask))
                          .colors.at(binary::masked(binary::floorShift(flags, terrain_art::tileShift), terrain_art::tileIndex));
@@ -366,7 +368,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
         for (int y = top; y < map->height - map_limits::rowBias; y++, py += size)
         {
-            const Cell * cell = mapCell(map, x, y);
+            const Cell * cell = mapCell(*map, x, y);
 
             if (cell == nullptr)
             {
@@ -397,7 +399,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
             /* Draw the field sign into the backing plane before buildings and filters. Its offset is
                independent of zoom. */
-            if ((font.size >= 4) && ((board::terrainKind(cell->terrain) == terrain_art::fieldTerrain) ||
+            if ((font.size >= 4) && ((board::terrainKind(cell->terrain) == board::fieldTerrain) ||
                                      (binary::masked(cell->feature, terrain_art::fieldBit) != 0)))
             {
                 clippedText(surface,

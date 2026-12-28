@@ -1,7 +1,15 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
@@ -84,16 +92,16 @@ void reviewDetachment(Game * game,
                       const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
                       int detachment)
 {
-    PlayerRoster * army = &session->roster.at(session->owner);
+    PlayerRoster * army = &session->armies.at(session->viewer).roster;
     int alive = 0;
-    const int count = (session->force_count != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
+    const int count = (session->forceCount != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
     unsigned live = 0;
 
     for (int i = 0; i < session->count; i++)
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((unit->side != session->owner) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
+        if ((unit->side != session->viewer) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
@@ -103,7 +111,7 @@ void reviewDetachment(Game * game,
         /* Fill the first unclaimed occurrence of the unit type even on a mixed detachment card. */
         for (int j = 0; j < cards.at(detachment)->count; j++)
         {
-            const unsigned bit = regiment_field::unitBit(j);
+            const unsigned bit = regiment_record::unitBit(j);
 
             if (((live & bit) != 0U) || (cards.at(detachment)->unitTypes.at(j)->key != unit->unitType->key))
             {
@@ -115,15 +123,16 @@ void reviewDetachment(Game * game,
         }
     }
 
-    if (session->force_count != 0)
+    if (session->forceCount != 0)
     {
         army->strength.at(detachment) = alive;
         army->live.at(detachment) = live;
     }
 
-    session->report.lost.at(detachment) = count - alive;
-    int rank = ((session->flags & match_flag::quickBattle) != 0) ? cards.at(detachment)->experience
-                                                                 : detachmentExperience(session, session->owner, detachment);
+    session->view.report.lost.at(detachment) = count - alive;
+    int rank = ((session->flags & session_flag::quickBattle) != 0)
+                   ? cards.at(detachment)->experience
+                   : detachmentExperience(*session, session->viewer, detachment);
 
     if ((alive <= count / 2) && (rank != 0))
     {
@@ -139,13 +148,13 @@ void reviewDetachment(Game * game,
         rank++;
     }
 
-    session->report.rank.at(detachment) = rank;
+    session->view.report.rank.at(detachment) = rank;
 }
 
 void reviewRoster(Game * game)
 {
     Session * session = &game->session;
-    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+    const auto & cards = session->armies.at(session->viewer).cards;
 
     for (int detachment = 0; (detachment < board::detachmentSlots) && (cards.at(detachment) != nullptr); detachment++)
     {
@@ -155,15 +164,17 @@ void reviewRoster(Game * game)
 
 bool won(const Session * session)
 {
-    return ((session->owner != 0) ? session->enemy_points : session->points) > 0;
+    return session->armies.at(session->viewer).points > 0;
 }
 
 void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
 {
     if (ok && (session->awarded_army.p != nullptr))
     {
-        ok = message(
-            text, result_layout::titleMessage, session->report.reward_title.data(), sizeof session->report.reward_title);
+        ok = message(text,
+                     result_layout::titleMessage,
+                     session->view.report.reward_title.data(),
+                     sizeof session->view.report.reward_title);
         Asset strings;
 
         if (!readAsset(game->root, "globstr.res", &strings))
@@ -184,7 +195,7 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
                     continue;
                 }
 
-                const auto & leader = session->report.reward.leaders.at(i);
+                const auto & leader = session->view.report.reward.leaders.at(i);
                 const int level = leader.at(record_size::titleBytes);
                 std::array<char, result_layout::rankBytes> rank{};
                 ok = message(
@@ -196,7 +207,7 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
 
                 if (ok)
                 {
-                    text::write(session->report.reward_leader.at(i),
+                    text::write(session->view.report.reward_leader.at(i),
                                 "%s %.24s",
                                 rank.data(),
                                 text::field<record_size::titleBytes>(leader).data());
@@ -223,11 +234,12 @@ bool resultAssets(Game * game)
     std::array<char, game_limits::labelBytes> label{};
     take(&dialog, result_layout::dialogPrefix);
     const auto controlCount = dword(&dialog);
-    bool ok = (controlCount == result_layout::controlCount) && (dword(&dialog) == result_layout::listControl) &&
-              (take(&dialog, result_layout::dialogTail) != nullptr) && readButton(&session->report.done, game->root, &dialog) &&
-              (session->report.done.command == result_layout::accept) &&
-              message(text, result_layout::headingMessage, session->report.title.data(), sizeof session->report.title) &&
-              message(text, result_layout::labelMessage, label.data(), sizeof label);
+    bool ok =
+        (controlCount == result_layout::controlCount) && (dword(&dialog) == result_layout::listControl) &&
+        (take(&dialog, result_layout::dialogTail) != nullptr) && readButton(&session->view.report.done, game->root, &dialog) &&
+        (session->view.report.done.command == result_layout::accept) &&
+        message(text, result_layout::headingMessage, session->view.report.title.data(), sizeof session->view.report.title) &&
+        message(text, result_layout::labelMessage, label.data(), sizeof label);
 
     loadRewardLabels(game, session, text, ok);
 
@@ -239,9 +251,9 @@ bool resultAssets(Game * game)
         return false;
     }
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
-        text::write(session->report.players.at(i),
+        text::write(session->view.report.players.at(i),
                     "%.*s%d%s",
                     static_cast<int>(number - label.data()),
                     label.data(),
@@ -249,19 +261,17 @@ bool resultAssets(Game * game)
                     &label.at(static_cast<size_t>(number - label.data()) + 2));
     }
 
-    const int faction = session->faction.at(won(session) ? session->owner : static_cast<int>(session->owner == 0));
+    // The two factions always oppose each other.
+    const bool imperial = (session->armies.at(session->viewer).faction == faction_id::imperial) == won(session);
 
-    if (!imageLoad(game->root,
-                   faction == faction_id::imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga",
-                   &session->report.background,
-                   true))
+    if (!imageLoad(game->root, imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga", &session->view.report.background, true))
     {
         return false;
     }
 
-    if (!won(session) && (!imageLoad(game->root, "bin/defeat.img", &session->report.banner, false) ||
-                          (session->report.banner.width != result_layout::bannerWidth) ||
-                          (session->report.banner.height != result_layout::bannerHeight)))
+    if (!won(session) && (!imageLoad(game->root, "bin/defeat.img", &session->view.report.banner, false) ||
+                          (session->view.report.banner.width != result_layout::bannerWidth) ||
+                          (session->view.report.banner.height != result_layout::bannerHeight)))
     {
         return false;
     }
@@ -271,32 +281,33 @@ bool resultAssets(Game * game)
 
 void prepareReport(Session * session)
 {
-    if (((session->flags & match_flag::quickBattle) != 0) ||
-        ((((session->flags & match_flag::opening) != 0) || (session->force_count != 0)) && won(session)))
+    if (((session->flags & session_flag::quickBattle) != 0) ||
+        ((((session->flags & session_flag::opening) != 0) || (session->forceCount != 0)) && won(session)))
     {
-        if (((session->flags & match_flag::opening) != 0) && !session->restored)
+        if (((session->flags & session_flag::opening) != 0) && !session->restored)
         {
-            session->roster.front().mask = 1;
-            memcpy(session->report.labels.front().data(), session->company.data(), sizeof session->company);
-            memcpy(session->roster.front().leader.front().data(), session->company_leader.data(), record_size::titleBytes);
+            session->armies.front().roster.mask = 1;
+            memcpy(session->view.report.labels.front().data(), session->company.data(), sizeof session->company);
+            memcpy(
+                session->armies.front().roster.leader.front().data(), session->company_leader.data(), record_size::titleBytes);
 
             for (int i = 0; i < 4; i++)
             {
-                session->roster.front().serial.at(i) = i + 1;
+                session->armies.front().roster.serial.at(i) = i + 1;
             }
         }
 
         for (int i = 0; i < 4; i++)
         {
-            if ((session->roster.at(session->owner).mask & binary::bit(i)) != 0U)
+            if ((session->armies.at(session->viewer).roster.mask & binary::bit(i)) != 0U)
             {
-                session->report.rows.at(session->report.count++) = i;
+                session->view.report.rows.at(session->view.report.count++) = i;
             }
         }
 
-        while (session->report.count < 2)
+        while (session->view.report.count < 2)
         {
-            session->report.rows.at(session->report.count++) = -1;
+            session->view.report.rows.at(session->view.report.count++) = -1;
         }
     }
 }
@@ -304,11 +315,11 @@ void prepareReport(Session * session)
 void showReport(Game * game, int viewer)
 {
     Session * session = &game->session;
-    session->owner = viewer;
-    session->report.selected = session->report.first = session->report.count = 0;
+    session->viewer = viewer;
+    session->view.report.selected = session->view.report.first = session->view.report.count = 0;
     session->victory = won(session);
 
-    if ((session->force_count != 0) && session->victory)
+    if ((session->forceCount != 0) && session->victory)
     {
         session->no_leader = true;
 
@@ -323,9 +334,9 @@ void showReport(Game * game, int viewer)
         }
     }
 
-    if (((session->force_count != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
+    if (((session->forceCount != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
     {
-        endTraining(game);
+        endSession(game);
         game->hover = -1;
         strcpy(game->notice.data(), "Cannot load battle report.");
         return;
@@ -335,8 +346,8 @@ void showReport(Game * game, int viewer)
 
     prepareReport(session);
 
-    session->report.track = (won(session) ? 3 : result_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
-    startTrack(game, session->report.track);
+    session->view.report.track = (won(session) ? 3 : result_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
+    startTrack(game, session->view.report.track);
     game->pressed = game->focus = 0;
     game->screen = Screen::Result;
 }
@@ -347,7 +358,7 @@ void reviewResult(Game * game)
 {
     endBattle(game);
     game->session.turn = 0;
-    showReport(game, game->session.hotseat ? 0 : game->session.owner);
+    showReport(game, firstHuman(game->session));
 }
 
 namespace
@@ -409,7 +420,7 @@ void companyRow(Game * game, int company, int y, bool selected)
     /* Halve the unconverted 555 white using the display's 565 masks before converting the text
        colour. */
     const int ink = selected ? palette::light : palette::half(palette::white);
-    const PlayerRoster * army = &session->roster.at(session->owner);
+    const PlayerRoster * army = &session->armies.at(session->viewer).roster;
     const auto name = text::field<record_size::titleBytes>(army->leader.at(company));
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
@@ -418,34 +429,34 @@ void companyRow(Game * game, int company, int y, bool selected)
           y + result_layout::lineGap,
           text.data(),
           ink);
-    const int number = (session->restored && !session->hotseat) || (session->force_count != 0)
-                           ? static_cast<int>(strtol(session->report.labels.at(company).front().data(), nullptr, 10))
+    const int number = (session->restored && !isHotseat(*session)) || (session->forceCount != 0)
+                           ? static_cast<int>(strtol(session->view.report.labels.at(company).front().data(), nullptr, 10))
                            : company + 1;
-    text::write(text, "Company %d    %s", number, session->report.labels.at(company).at(1).data());
+    text::write(text, "Company %d    %s", number, session->view.report.labels.at(company).at(1).data());
     label(game,
           result_layout::rowCenter - (textWidth(game->font.asFile(), text.data()) / 2),
           y + result_layout::detailOffset,
           text.data(),
           ink);
     y += result_layout::headerHeight;
-    const auto & cards = ((session->owner != 0) ? session->opponent : session->local);
+    const auto & cards = session->armies.at(session->viewer).cards;
 
     for (int i = 0; (i < board::detachmentSlots) && (cards.at(i) != nullptr); i++)
     {
-        if (std::cmp_not_equal(session->detachmentCompany.at(session->owner).at(i), company))
+        if (std::cmp_not_equal(session->armies.at(session->viewer).company.at(i), company))
         {
             continue;
         }
 
         text::write(text, "Detachment %d", static_cast<int8_t>(army->serial.at(i)));
-        outline(out, session->small_font.asFile(), result_layout::unitX, y, text.data(), ink);
+        outline(out, session->view.small_font.asFile(), result_layout::unitX, y, text.data(), ink);
         outline(out,
-                session->small_font.asFile(),
+                session->view.small_font.asFile(),
                 result_layout::unitX,
                 y + result_layout::secondLine,
                 army->names.at(i).data(),
                 ink);
-        const int lost = session->report.lost.at(i);
+        const int lost = session->view.report.lost.at(i);
 
         if (lost != 0)
         {
@@ -457,7 +468,7 @@ void companyRow(Game * game, int company, int y, bool selected)
         }
 
         outline(out,
-                session->small_font.asFile(),
+                session->view.small_font.asFile(),
                 result_layout::detailX,
                 y + result_layout::detailOffset,
                 text.data(),
@@ -482,21 +493,22 @@ void companyList(Game * game)
 
     for (int row = 0; row < 2; row++)
     {
-        const int index = session->report.first + row;
+        const int index = session->view.report.first + row;
         companyRow(game,
-                   session->report.rows.at(index),
+                   session->view.report.rows.at(index),
                    result_layout::listInset + (row * result_layout::rowHeight),
-                   index == session->report.selected);
+                   index == session->view.report.selected);
     }
 
     bevel(out, result_layout::bar, 1, true);
     fill(out, result_layout::bar, palette::paper);
-    scroll_bar::draw(*game, session->scroll, result_layout::bar, session->report.selected, session->report.count, true);
+    scroll_bar::draw(
+        *game, session->view.scroll, result_layout::bar, session->view.report.selected, session->view.report.count, true);
 }
 
 void selectReportRow(Game & game, int index)
 {
-    auto & report = game.session.report;
+    auto & report = game.session.view.report;
 
     if ((index >= 0) && (index < report.count))
     {
@@ -508,7 +520,7 @@ void selectReportRow(Game & game, int index)
 void selectCompany(Game & game, Input input)
 {
     const auto * session = &game.session;
-    int index = session->report.selected;
+    int index = session->view.report.selected;
 
     if (input.type == EventType::Key)
     {
@@ -529,7 +541,7 @@ void selectCompany(Game & game, Input input)
 
         if (input.key == key_code::keyEnd)
         {
-            index = session->report.count - 1;
+            index = session->view.report.count - 1;
         }
     }
     else if ((input.type == EventType::Down) && (input.x >= result_layout::listInset) &&
@@ -538,13 +550,13 @@ void selectCompany(Game & game, Input input)
     {
         if (input.x < result_layout::listRight)
         {
-            index = session->report.first + ((input.y - result_layout::listInset) / result_layout::rowHeight);
+            index = session->view.report.first + ((input.y - result_layout::listInset) / result_layout::rowHeight);
         }
         else
         {
             game.x = input.x;
             game.y = input.y;
-            scroll_bar::press(game, result_layout::bar, index, session->report.count, 2, selectReportRow);
+            scroll_bar::press(game, result_layout::bar, index, session->view.report.count, 2, selectReportRow);
             return;
         }
     }
@@ -560,8 +572,8 @@ namespace
 void drawReportDetails(Game * game, Session * session)
 {
     const int line = art::fontHeight(game->font);
-    label(game, result_layout::summaryX, result_layout::summaryY, session->report.reward_title.data(), palette::red);
-    const Regiment * reward = &session->report.reward;
+    label(game, result_layout::summaryX, result_layout::summaryY, session->view.report.reward_title.data(), palette::red);
+    const Regiment * reward = &session->view.report.reward;
     int y = result_layout::firstCompanyY + line;
 
     for (int company = 0; company < 4; company++)
@@ -573,7 +585,7 @@ void drawReportDetails(Game * game, Session * session)
             continue;
         }
 
-        label(game, result_layout::summaryX, y, session->report.reward_leader.at(company).data(), palette::red);
+        label(game, result_layout::summaryX, y, session->view.report.reward_leader.at(company).data(), palette::red);
         y += line + result_layout::lineGap;
 
         for (int i = 0; i < reward->detachmentCount; i++)
@@ -601,22 +613,22 @@ void drawResult(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
-    blit(out, &session->report.background, 0, 0, 0, false);
+    blit(out, &session->view.report.background, 0, 0, 0, false);
 
-    if (session->report.count != 0)
+    if (session->view.report.count != 0)
     {
         companyList(game);
     }
 
-    label(game, result_layout::scoreX, result_layout::titleTop, session->report.title.data(), palette::bevelCorner);
+    label(game, result_layout::scoreX, result_layout::titleTop, session->view.report.title.data(), palette::bevelCorner);
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < session->armyCount; i++)
     {
         std::array<char, result_layout::scoreBytes> score{};
         const int y = 60 + (i * 15);
-        const int ink = (i != 0) ? 0x7c00 : 31;
-        label(game, result_layout::scoreX, y, session->report.players.at(i).data(), ink);
-        text::write(score, "%d", (i != 0) ? session->enemy_points : session->points);
+        const int ink = palette::armies.at(i);
+        label(game, result_layout::scoreX, y, session->view.report.players.at(i).data(), ink);
+        text::write(score, "%d", session->armies.at(i).points);
         label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
     }
 
@@ -627,7 +639,7 @@ void drawResult(Game * game)
             for (int x = result_layout::bannerLeft; x < canvas::width; x++)
             {
                 constexpr int bannerLeft = 310;
-                const auto & banner = session->report.banner;
+                const auto & banner = session->view.report.banner;
                 const unsigned v = storage::at(banner.view(), (y * banner.width) + x - bannerLeft);
                 const uint16_t src = ((v & 0xffc0U) >> 1U) | (v & 31U) | ((v & 32U) << 10U);
                 uint16_t * dst = &out->pixels.at(result_layout::bannerY + y).at(x);
@@ -639,7 +651,7 @@ void drawResult(Game * game)
     {
         drawReportDetails(game, session);
     }
-    else if (session->report.count == 0)
+    else if (session->view.report.count == 0)
     {
         std::array<char, result_layout::captionBytes> text{};
         text::write(text, "Company %s    %s", session->company.front().data(), session->company.at(1).data());
@@ -649,18 +661,19 @@ void drawResult(Game * game)
               text.data(),
               palette::light);
 
-        for (int i = 0; (i < 4) && (session->local.at(i) != nullptr); i++)
+        for (int i = 0; (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            text::write(text, "Detachment %d: %s", i + 1, session->roster.front().names.at(i).data());
+            text::write(text, "Detachment %d: %s", i + 1, session->armies.front().roster.names.at(i).data());
             paintText(out,
-                      session->small_font.asFile(),
+                      session->view.small_font.asFile(),
                       text.data(),
                       result_layout::unitX,
                       result_layout::unitTop + (i * result_layout::unitPitch),
                       palette::light);
-            text::write(text, "Lost %d units - %s.", session->report.lost.at(i), session->local.at(i)->name.data());
+            text::write(
+                text, "Lost %d units - %s.", session->view.report.lost.at(i), session->armies.front().cards.at(i)->name.data());
             paintText(out,
-                      session->small_font.asFile(),
+                      session->view.small_font.asFile(),
                       text.data(),
                       result_layout::detailX,
                       result_layout::detailTop + (i * result_layout::unitPitch),
@@ -668,10 +681,10 @@ void drawResult(Game * game)
         }
     }
 
-    Button * done = &session->report.done;
+    Button * done = &session->view.report.done;
     blit(out,
          &done->art,
-         (game->pressed != 0) ? 2 : static_cast<int>(session->report.count == 0),
+         (game->pressed != 0) ? 2 : static_cast<int>(session->view.report.count == 0),
          done->rect.x,
          done->rect.y,
          false);
@@ -704,7 +717,7 @@ void handleReportPointer(Game * game, Input input, const Rect & rect, bool & dis
 
 bool finishReport(Game * game, Input input, Session * session)
 {
-    if ((input.type != EventType::Quit) && (session->force_count != 0) && won(session))
+    if ((input.type != EventType::Quit) && (session->forceCount != 0) && won(session))
     {
         finishForce(session);
         requestedScenes(game, true);
@@ -721,25 +734,25 @@ bool finishReport(Game * game, Input input, Session * session)
         }
 
         /* Defeating only the mobile guard leaves the fortress in enemy hands. */
-        if ((session->enemy_region == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
+        if ((session->enemyRegion == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
         {
             playMovie(game, session->no_leader ? "video/Scene17.smk" : "video/Scene16.smk");
         }
-        else if ((((session->flags & match_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
+        else if ((((session->flags & session_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
         {
             return true;
         }
     }
 
-    if ((input.type != EventType::Quit) && (session->force_count != 0) && !won(session))
+    if ((input.type != EventType::Quit) && (session->forceCount != 0) && !won(session))
     {
         /* Reserve order and other units' actions survive the return to the map. */
-        session->force_count--;
-        const auto remaining = std::span{session->forces}.first(session->force_count + 1).subspan(session->force_index);
+        session->forceCount--;
+        const auto remaining = std::span{session->forces}.first(session->forceCount + 1).subspan(session->force_index);
         std::ranges::move(remaining.subspan(1), remaining.begin());
         remaining.back() = {};
 
-        if (session->force_count != 0)
+        if (session->forceCount != 0)
         {
             selectForce(session, 0);
 
@@ -761,12 +774,12 @@ bool finishReport(Game * game, Input input, Session * session)
 
 void resultInput(Game * game, Input input)
 {
-    if (game->session.report.count != 0)
+    if (game->session.view.report.count != 0)
     {
         selectCompany(*game, input);
     }
 
-    const Rect rect = game->session.report.done.rect;
+    const Rect rect = game->session.view.report.done.rect;
     bool dismiss = (input.type == EventType::Quit) ||
                    ((input.type == EventType::Key) &&
                     ((input.key == 'd') || (input.key == key_code::escape) || (input.key == key_code::enter)));
@@ -782,7 +795,7 @@ void resultInput(Game * game, Input input)
 
         Session * session = &game->session;
 
-        if ((input.type != EventType::Quit) && ((session->flags & match_flag::opening) != 0) && won(session))
+        if ((input.type != EventType::Quit) && ((session->flags & session_flag::opening) != 0) && won(session))
         {
             if ((session->scenes_seen & 1U) == 0U)
             {
@@ -800,23 +813,26 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        if (session->hotseat && (session->owner == 0) && (input.type != EventType::Quit))
+        const int viewer = nextHuman(*session, session->viewer);
+
+        if ((viewer < session->armyCount) && (input.type != EventType::Quit))
         {
-            session->report.done.art = {};
-            session->report.background = {};
-            session->report.banner = {};
-            session->report = {};
-            showReport(game, 1);
+            session->view.report.done.art = {};
+            session->view.report.background = {};
+            session->view.report.banner = {};
+            session->view.report = {};
+            showReport(game, viewer);
             return;
         }
 
-        const bool quick = (game->session.flags & match_flag::quickBattle) != 0;
-        endTraining(game);
+        const bool quick = (game->session.flags & session_flag::quickBattle) != 0;
+        const int armies = session->armyCount;
+        endSession(game);
 
-        /* After Quick Battle, the first vacant slot follows the human and computer players. */
+        // The original leaves the first vacant slot selected.
         if (quick)
         {
-            game->session.owner = 2;
+            game->session.viewer = armies;
         }
 
         game->hover = -1;

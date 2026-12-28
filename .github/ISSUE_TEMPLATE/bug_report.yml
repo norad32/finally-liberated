@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in Finally Liberated doesn't work as it should
+type: Bug
+labels: [unconfirmed]
+body:
+  - type: markdown
+    attributes:
+      value: Please report one bug per issue, and [search the existing ones](https://github.com/norad32/finally-liberated/issues?q=is%3Aissue) first, including closed ones.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What happens, and when?
+      placeholder: A squad that has dug in ignores my move orders.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: The shortest way to see it. If you can't repeat it, describe what you did before it happened.
+      placeholder: |
+        1. Load the attached save.
+        2. Select the Space Marines.
+        3. Order them to move.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should happen instead?
+      placeholder: The squad leaves its position and moves.
+    validations:
+      required: true
+  - type: dropdown
+    id: original
+    attributes:
+      label: Does the original Windows game do the same?
+      options:
+        - I haven't checked
+        - "Yes"
+        - "No"
+        - It doesn't apply, for example for installation problems
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `finally-liberated --version`
+    validations:
+      required: true
+  - type: input
+    id: distribution
+    attributes:
+      label: Linux distribution
+      placeholder: Arch Linux
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Evidence
+      description: Screenshots help, and a save from just before the problem helps most. Put the save in a ZIP file and drag it in here. Paste any messages from the terminal. Please don't attach files from the original game.

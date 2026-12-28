@@ -37,10 +37,10 @@ struct Reader
     }
 };
 
-const uint8_t * take(Reader * r, size_t count);
-uint8_t byte(Reader * r);
-uint16_t word(Reader * r);
-uint32_t dword(Reader * r);
+const uint8_t * take(Reader * reader, size_t count);
+uint8_t byte(Reader * reader);
+uint16_t word(Reader * reader);
+uint32_t dword(Reader * reader);
 
 namespace binary
 {

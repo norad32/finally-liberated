@@ -1,0 +1,191 @@
+#include "campaign/view.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/buffer.hpp"
+#include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
+#include "fl/text.hpp"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <span>
+
+namespace
+{
+
+constexpr int initialDifficulty = 50;
+constexpr int openingBudget = 1200;
+constexpr int tutorialRegion = 39;
+constexpr int lastCoordinate = 127;
+
+} // namespace
+
+bool presetCards(Session * session, const Catalog * catalog)
+{
+    static constexpr std::array<int, 4> preset = {{0x2b8e, 0x2b8c, 0x2b82, 0x2b80}};
+    int detachment = 0;
+
+    for (int i = 0; i < 4; i++)
+    {
+        if ((i == 1) && ((session->flags & session_flag::opening) == 0))
+        {
+            continue;
+        }
+
+        const DetachmentCard * card = findDetachmentCard(catalog, preset.at(i));
+
+        if ((card == nullptr) || (card->count == 0) || (card->price <= 0))
+        {
+            return false;
+        }
+
+        session->armies.front().cards.at(detachment) = card;
+        session->armies.front().slots.at(detachment++) = i + 1;
+    }
+
+    return true;
+}
+
+namespace
+{
+
+bool presetRoster(Game * game)
+{
+    Session * session = &game->session;
+
+    if (!presetCards(session, &game->catalog))
+    {
+        return false;
+    }
+
+    Asset file;
+
+    if (!readAsset(game->root, "dat/cmpldr.dat", &file))
+    {
+        return false;
+    }
+
+    Reader leaders = {.p = file.bytes, .left = file.size, .failed = false};
+    const unsigned rows = dword(&leaders);
+    constexpr size_t presetRow = 27;
+    const bool valid = (rows > presetRow) && (rows * record_size::companyLeaderBytes == leaders.left);
+
+    if (valid)
+    {
+        memcpy(session->company_leader.data(),
+               std::span{leaders.p, leaders.left}.subspan(presetRow * record_size::companyLeaderBytes).data(),
+               sizeof session->company_leader);
+    }
+
+    file = {};
+
+    if (!valid)
+    {
+        return false;
+    }
+
+    if (!readAsset(game->root, "dat/dtchldr.dat", &file))
+    {
+        return false;
+    }
+
+    Reader reader = {.p = file.bytes, .left = file.size, .failed = false};
+    const size_t count = dword(&reader);
+
+    if ((count == 0U) || (count * record_size::detachmentLeaderBytes != reader.left))
+    {
+        return false;
+    }
+
+    storage::Buffer<uint8_t> used(count);
+    const bool ok = static_cast<bool>(used);
+
+    for (int i = 0; ok && (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
+    {
+        const DetachmentCard * card = session->armies.front().cards.at(i);
+        const auto name = chooseName(&game->rng, reader, used, card->type_mask);
+        text::write(session->armies.front().roster.names.at(i), "%s", name.data());
+    }
+
+    file = {};
+    return ok;
+}
+
+bool beginPreset(Game * game, bool opening)
+{
+    Session * session = &game->session;
+
+    if (!opening)
+    {
+        session->difficulty = initialDifficulty;
+    }
+
+    session->viewer = 0;
+    session->armies = imperialVersusOrk();
+    session->armyCount = 2;
+    session->budget = opening ? 0 : openingBudget;
+    session->side = faction_id::imperial;
+    session->flags = (opening ? session_flag::opening : session_flag::tutorial) | session_flag::deployment;
+    session->enemyRegion = opening ? 0 : tutorialRegion;
+    session->zoom = board::fullZoom;
+
+    if (!loadSessionRegions(game))
+    {
+        return false;
+    }
+
+    if (opening)
+    {
+        session->reserves = ReserveList{.initialized = true};
+        session->reserve_detachments = DetachmentList{.initialized = true};
+    }
+
+    const Region * region = battleRegion(*session);
+    session->scenario = region->scenario;
+
+    for (unsigned i = 0; i < region->objectiveCount; i++)
+    {
+        if ((region->objectives.at(i).front() > lastCoordinate) || (region->objectives.at(i).at(1) > lastCoordinate))
+        {
+            return false;
+        }
+    }
+
+    if (!loadMap(game->root, region->map.data(), session->map) || !presetRoster(game) || !deployArmies(game, &region->enemy))
+    {
+        return false;
+    }
+
+    if (!loadSessionResources(game))
+    {
+        return false;
+    }
+
+    for (int i = 0; i < session->count; i++)
+    {
+        session->units.at(i).id = UnitId{game->nextUnitId++};
+    }
+
+    game->screen = Screen::Briefing;
+    return true;
+}
+
+} // namespace
+
+bool beginTutorial(Game * game)
+{
+    return beginPreset(game, false);
+}
+
+bool beginCampaign(Game * game)
+{
+    campaign_view::playScene(game, "video/Scene1.smk");
+    return beginPreset(game, true);
+}

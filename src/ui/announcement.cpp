@@ -1,0 +1,161 @@
+#include "battle_view/view.hpp"
+#include "fl/audio/battle_sound.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/command.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/squad_layout.hpp"
+#include "fl/game.hpp"
+#include "fl/runtime.hpp"
+#include "fl/ui/battle_view.hpp"
+#include <array>
+#include <tuple>
+
+namespace announcement_rules
+{
+
+constexpr int targetPointer = 9;
+constexpr int mapTickMs = 250;
+constexpr int deployTickMs = 10;
+
+} // namespace announcement_rules
+
+namespace
+{
+
+bool handleExit(Game * game, Input input)
+{
+    if ((input.type == EventType::Quit) || ((input.type == EventType::Key) && (input.key == key_code::escape)))
+    {
+        endSession(game);
+
+        if (input.type == EventType::Quit)
+        {
+            game->screen = Screen::Confirm;
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+void startTurn(Game * game, Session * session)
+{
+    const Battle & battle = *session->battle;
+    BattleView & view = *session->battleView;
+    /* The outgoing player still owns the announcement
+       and autosave. Only acknowledgement changes viewer. */
+    const bool keepMarker =
+        (game->sharedTurn != 0) && (session->viewer == session->turn) && !battle.noSelection && (battle.markerTime >= 0);
+    const int previous = session->selected;
+
+    if (!submit(*game, battle_command::StartTurn{}) || !isHuman(*session, session->turn))
+    {
+        return;
+    }
+
+    if (keepMarker && !battle.noSelection)
+    {
+        // Win32 clears the active unit but keeps the marker started
+        // after autosaving. It attaches at its offset from the new unit.
+        const auto from = session->units.at(previous).position;
+        const auto to = session->units.at(session->selected).position;
+        view.marker_dx = (from.x - to.x) * board::tilePixels;
+        view.marker_dy = groundY(session->map, from) - groundY(session->map, to);
+    }
+    else
+    {
+        session->battle->markerTime = -1;
+        view.marker_dx = view.marker_dy = view.marker_dz = 0;
+    }
+
+    session->pointer = announcement_rules::targetPointer;
+    view.hide_hint = true;
+    view.await_hover = true;
+    battle_view::resetHoverOutsidePanel(game);
+
+    if (battle.noSelection)
+    {
+        requestEndTurn(game);
+        return;
+    }
+
+    battle_sound::selectForBattle(*game, session->units.at(session->selected));
+    battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
+    std::ignore = submit(*game, battle_command::ShowRange{});
+}
+
+void handleButton(Game * game, Input input, Session * session)
+{
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    {
+        const bool onButton = (game->x >= 300) && (game->x < 340) && (game->y >= 240) && (game->y < 280);
+
+        if (input.type == EventType::Down)
+        {
+            game->pressed = static_cast<int>(onButton);
+        }
+
+        if (((input.type == EventType::Key) && (input.key == key_code::enter)) ||
+            ((input.type == EventType::Up) && (game->pressed != 0) && onButton))
+        {
+            battle_sound::confirm(*game);
+
+            if (session->battle)
+            {
+                game->hover_tick = game->now;
+                game->pressed = 0;
+                session->battleView->repaint = true;
+                startTurn(game, session);
+                return;
+            }
+
+            session->strategicMap.reset();
+            game->screen = Screen::Deploy;
+            game->timers.schedule(session->overview_timer, &session->map, announcement_rules::mapTickMs, game->now);
+
+            for (int i = 0; i < session->count; i++)
+            {
+                scatterSquadMembers(*game, session->units.at(i));
+            }
+
+            game->timers.schedule(session->deploy_timer, session, announcement_rules::deployTickMs, game->now);
+            const Position selected = session->units.at(session->selected).position;
+            battle_sound::selectForDeployment(*game, session->units.at(session->selected));
+            battle_view::enterDeployment(game, selected);
+        }
+
+        if (input.type == EventType::Up)
+        {
+            game->pressed = 0;
+        }
+    }
+}
+
+} // namespace
+
+void announcementInput(Game * game, Input input)
+{
+    Session * session = &game->session;
+
+    if (game->screen == Screen::Deploy)
+    {
+        battle_view::handleDeployment(game, input);
+        return;
+    }
+
+    if (handleExit(game, input))
+    {
+        return;
+    }
+
+    if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
+    {
+        game->x = input.x;
+        game->y = input.y;
+    }
+
+    handleButton(game, input, session);
+}

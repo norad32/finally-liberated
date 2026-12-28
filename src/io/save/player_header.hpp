@@ -2,7 +2,7 @@
 
 #include <optional>
 
-struct MatchState;
+struct Session;
 struct Position;
 struct Reader;
 struct Session;
@@ -18,10 +18,10 @@ struct PlayerHeader
     unsigned companies;
     int points;
     bool quick;
-    bool computer;
+    bool ai;
 };
 
-void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge);
-[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge);
+void writePlayerHeader(Writer & writer, const Session & session, int side, Position edge);
+[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side);
 
 } // namespace save_io

@@ -60,7 +60,7 @@ struct ForceRecord
 TEST_CASE_METHOD(ForceRecord, "ReadForce_Should_KeepVacantCompanyCursor", "[campaign][forces]")
 {
     REQUIRE(decode());
-    CHECK(force.roster.current_company == 1);
+    CHECK(force.roster.currentCompany == 1);
 }
 
 TEST_CASE_METHOD(ForceRecord, "ReadForce_Should_AssignLabelsToPresentCompany_If_CursorIsVacant", "[campaign][forces]")

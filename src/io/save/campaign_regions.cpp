@@ -1,9 +1,13 @@
 #include "io/save/campaign_regions.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
+#include "fl/campaign/regions.hpp"
 #include "fl/campaign/strategic_map.hpp"
+#include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/session.hpp"
 #include "io/save/campaign_stage.hpp"
 #include "io/save/format.hpp"
@@ -20,7 +24,7 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_field;
+namespace reg = regiment_record;
 
 constexpr int firstRegional = 0x2100;
 constexpr int stackedRegion = 0x82;
@@ -44,7 +48,7 @@ bool splitMobile(Session & session, const Catalog & catalog, int index, int kind
     Regiment resident = {};
     Regiment mobile = {};
 
-    if ((region->retained_count != stackedRegion) || !readRegiment(&raw, &resident, &catalog) || (raw.left < reg::bytes) ||
+    if ((region->retainedCount != stackedRegion) || !readRegiment(&raw, &resident, &catalog) || (raw.left < reg::bytes) ||
         std::cmp_not_equal(storage::at(region->retained.remaining(), reg::region), index) ||
         (storage::at(region->retained.remaining(), reg::actions) != 1) ||
         std::cmp_not_equal(storage::at(raw.remaining(), reg::region), index) ||
@@ -58,7 +62,7 @@ bool splitMobile(Session & session, const Catalog & catalog, int index, int kind
 
     region->retained.left -= raw.left;
     region->mobile = raw;
-    region->mobile_kind = kind;
+    region->mobileKind = kind;
 
     if (!readRegiment(&raw, &mobile, &catalog) || (raw.left != 0U) || (mobile.detachmentCount == 0))
     {
@@ -117,14 +121,14 @@ bool checkRegionNames(const Session & session)
 
         if (((i < slot_rules::regionLimit) && ((static_cast<unsigned>(item->x) >= strategicMapWidth) ||
                                                (static_cast<unsigned>(item->y) >= strategicMapHeight))) ||
-            (item->stacked != (binary::masked(item->retained_count, reg::stacked) != 0)) ||
-            (item->enemies != binary::masked(item->retained_count, reg::countMask)) ||
+            (item->stacked != (binary::masked(item->retainedCount, reg::stacked) != 0)) ||
+            (item->enemies != binary::masked(item->retainedCount, reg::countMask)) ||
             (strpbrk(item->map.data(), "/\\:") != nullptr) || (strstr(item->map.data(), "..") != nullptr))
         {
             return false;
         }
 
-        for (unsigned j = 0; j < item->objective_count; j++)
+        for (unsigned j = 0; j < item->objectiveCount; j++)
         {
             if ((item->objectives.at(j).front() >= mapExtent) || (item->objectives.at(j).at(1) >= mapExtent))
             {
@@ -148,7 +152,7 @@ bool checkRegionNames(const Session & session)
 bool restoreGarrisons(Session & session, const Catalog & catalog, const CampaignLoad & load)
 {
     if ((session.regions.at(slot_rules::regionLimit).enemies != 0U) ||
-        (session.regions.at(reserveRegion).retained_count != static_cast<int>(load.counter)) ||
+        (session.regions.at(reserveRegion).retainedCount != static_cast<int>(load.counter)) ||
         (load.counter && (session.regions.at(reserveRegion).enemy.detachmentCount == 0)))
     {
         return false;
@@ -164,7 +168,7 @@ bool restoreGarrisons(Session & session, const Catalog & catalog, const Campaign
     /* After defending Zhukov the second reserve leaves the fortress
        and makes one hop toward the regiment per income turn. */
     const int garrison = load.defended || load.reserve || load.fightingGuard ? board::fortress : -1;
-    int stacked = load.counter ? session.enemy_region : garrison;
+    int stacked = load.counter ? session.enemyRegion : garrison;
 
     if (load.defended && !load.counter)
     {
@@ -183,7 +187,7 @@ bool restoreGarrisons(Session & session, const Catalog & catalog, const Campaign
     {
         const Region * region = &session.regions.at(i);
 
-        if (region->retained_count != (i == stacked ? stackedRegion : 1))
+        if (region->retainedCount != (i == stacked ? stackedRegion : 1))
         {
             return false;
         }
@@ -216,7 +220,7 @@ bool restoreEnemyForce(const Catalog & catalog, const CampaignLoad & load, Regio
 
 bool transferredGarrison(const Session & session, const Region & region)
 {
-    for (int i = 0; (region.garrison.p != nullptr) && (i < session.force_count); i++)
+    for (int i = 0; (region.garrison.p != nullptr) && (i < session.forceCount); i++)
     {
         if (session.forces.at(i).source.p == region.garrison.p)
         {
@@ -253,9 +257,9 @@ void writeRegionPrefix(Writer & writer, const Session & session, const Region & 
 
 void writeResident(Writer & writer, const Region & region)
 {
-    put8(&writer, region.retained_count);
+    put8(&writer, region.retainedCount);
 
-    if (!region.resident_defeated)
+    if (!region.residentDefeated)
     {
         section(&writer, region.retained);
         return;
@@ -292,7 +296,7 @@ void writeCampaignRegions(Writer & writer, const Session & session)
 
             append(&writer, region.mobile.p, reg::region);
             put8(&writer, i);
-            put8(&writer, region.mobile_kind);
+            put8(&writer, region.mobileKind);
             append(&writer, region.retained.remaining().subspan(reg::grid).data(), reg::gridBytes);
             append(&writer, region.mobile.remaining().subspan(reg::bytes).data(), region.mobile.left - reg::bytes);
         }
@@ -310,7 +314,7 @@ bool readCampaignRegions(Reader & reader, Session & session, Random & rng, const
         return false;
     }
 
-    session.region_count = map_limits::regionCount;
+    session.regionCount = map_limits::regionCount;
     session.scenario = static_cast<int>(load.scenario);
     session.victory = load.victory != 0U;
     session.no_leader = load.noLeader != 0U;
@@ -318,24 +322,24 @@ bool readCampaignRegions(Reader & reader, Session & session, Random & rng, const
 
     if (load.counter)
     {
-        session.enemy_region = session.targets.front();
+        session.enemyRegion = session.targets.front();
     }
     else if (load.siege)
     {
-        session.enemy_region = board::fortress;
+        session.enemyRegion = board::fortress;
     }
     else if (load.regional)
     {
-        session.enemy_region = offensive.at(load.fieldTurn).region;
+        session.enemyRegion = offensive.at(load.fieldTurn).region;
     }
     else
     {
-        session.enemy_region = static_cast<int>(load.tactical || load.captured);
+        session.enemyRegion = static_cast<int>(load.tactical || load.captured);
     }
 
-    Region * last = &session.regions.at(session.enemy_region);
+    Region * last = &session.regions.at(session.enemyRegion);
 
-    if (load.counter && !splitMobile(session, catalog, session.enemy_region, mobileAttack))
+    if (load.counter && !splitMobile(session, catalog, session.enemyRegion, mobileAttack))
     {
         return false;
     }

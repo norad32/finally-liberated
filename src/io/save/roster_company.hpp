@@ -14,9 +14,9 @@ struct RosterSource
     const CampaignForce * force{};
     int side{};
 
-    [[nodiscard]] RosterKind kind(const MatchState & match) const;
+    [[nodiscard]] RosterKind kind(const Session & session) const;
 };
 
-void writeRosterCompanies(Writer & writer, const MatchState & match, RosterSource source, unsigned present);
+void writeRosterCompanies(Writer & writer, const Session & session, RosterSource source, unsigned present);
 
 } // namespace save_io

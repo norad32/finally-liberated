@@ -21,9 +21,9 @@ struct SquadSave : test_support::BattleSave
     SquadSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 1;
         session.count = 1;
         squad.unitType = &infantry;
         squad.side = 1;
@@ -52,20 +52,20 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_RepeatHorizontalSquadScatterInPlace
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteSignedSquadCoordinatesByAxis", "[io][save][squad]")
 {
-    squad.squad_x.back() = -3;
-    squad.squad_y.front() = 258;
+    squad.squadX.back() = -3;
+    squad.squadY.front() = 258;
     CHECK(savedPose().substr(18, 4) == "\xfd\xff\x02\x01"sv);
 }
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountLeader_If_AllOtherMembersAreLost", "[io][save][squad]")
 {
-    squad.rolls.back() = 3;
+    squad.memberDelays.back() = 3;
     CHECK(savedPose().substr(30, 2) == "\x01\0"sv);
 }
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_KeepGapsInSurvivingSquadMembers", "[io][save][squad]")
 {
-    squad.rolls = {2, 0, 0, 3, 1};
+    squad.memberDelays = {2, 0, 0, 3, 1};
     CHECK(savedPose().ends_with("\x0f\xf0"sv));
 }
 

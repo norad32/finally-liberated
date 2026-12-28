@@ -6,28 +6,92 @@
 #include <cstddef>
 #include <cstdint>
 
+enum class UnitClass : uint8_t
+{
+    Infantry = 1,
+    LightVehicle = 2, // No unit of the game is one.
+    Cavalry = 3,
+    Walker = 4, // Knight or Stomper.
+    Vehicle = 5,
+    SuperHeavy = 6,
+    Titan = 7, // Or Gargant.
+    Bike = 8,
+    Aircraft = 9,
+};
+
 namespace unit_type_flag
 {
 
-inline constexpr uint32_t kindMask = 0xf0U;
+inline constexpr uint32_t classMask = 0xf0U;
 inline constexpr uint32_t infantry = 0x10U;
+inline constexpr uint32_t cavalry = 0x30U;
+inline constexpr uint32_t vehicle = 0x50U;
 inline constexpr uint32_t aircraft = 0x90U;
+inline constexpr uint32_t criticalTable = 0x100U;
 inline constexpr uint32_t configurable = 0x200U;
 inline constexpr uint32_t wide = 0x800U;
+inline constexpr uint32_t variableSpeed = 0x1000U;
 inline constexpr uint32_t transport = 0x2000U;
 inline constexpr uint32_t strikeCraft = 0x4000U;
-[[nodiscard]] constexpr int kind(uint32_t flags) noexcept
-{
-    return static_cast<int>((flags & kindMask) >> 4U);
-}
+inline constexpr uint32_t armoured = 0x8000U;
+inline constexpr uint32_t closeCombatTrait = 0x10000U;
+inline constexpr uint32_t moraleTrait = 0x20000U;
+inline constexpr uint32_t strikesWithSecondWeapon = 0x40000U; // In Close Combat.
+inline constexpr uint32_t noWreck = 0x80000U;
+inline constexpr uint32_t moraleSupport = 0x20000000U;
+inline constexpr uint32_t lowCost = 0x40000000U;
 
 } // namespace unit_type_flag
+
+namespace weapon_flag
+{
+
+inline constexpr uint32_t antiAir = 0x10U;
+inline constexpr uint32_t minimumRange = 0x20U;
+inline constexpr uint32_t groupFire = 0x40U;
+inline constexpr uint32_t indirect = 0x80U;
+inline constexpr uint32_t closeCombat = 0x100U;
+inline constexpr uint32_t reloads = 0x4000000U; // Fires every second round.
+inline constexpr uint32_t ignoresCover = 0x8000000U;
+
+inline constexpr uint32_t indirectClass = 0x20000000U;
+inline constexpr uint32_t effectClass = 0x40000000U;
+inline constexpr uint32_t specialClass = 0x80000000U;
+
+// Selects a weapon within its class.
+inline constexpr uint32_t numberMask = 0xfU;
+inline constexpr uint32_t liftaDroppa = 11U;
+inline constexpr uint32_t weirdboyTower = 12U;
+inline constexpr uint32_t kustomKannon = 13U;
+
+} // namespace weapon_flag
+
+// Units and weapons with rules of their own.
+namespace unit_key
+{
+
+inline constexpr int deathstrike = 1106;
+inline constexpr int warhound = 1500;
+inline constexpr int warlord = 1504;
+inline constexpr int dragster = 3120;
+inline constexpr int weirdboyTower = 3128;
+
+} // namespace unit_key
+
+namespace weapon_key
+{
+
+inline constexpr int bubbleChukka = 1011;
+inline constexpr int explosiveGutbuster = 1028;
+
+} // namespace weapon_key
 
 // Four packed nibbles store independent use and Snap Fire counters.
 namespace weapon_bank
 {
 
 inline constexpr unsigned all = 0xffffU;
+inline constexpr int banks = 4;
 inline constexpr unsigned nibble = 15U;
 [[nodiscard]] constexpr unsigned shift(int bank) noexcept
 {
@@ -62,6 +126,24 @@ inline constexpr unsigned nibble = 15U;
 
 } // namespace weapon_bank
 
+// What a shot does. Every other weapon fires an ordinary shot.
+enum class WeaponEffect : uint8_t
+{
+    Shot,
+    AreaShot,
+    PulsaRokkit,
+    BarrageMissile,
+    WarpMissile,
+    VortexMissile,
+    LiftaDroppa,
+    KustomKannon,
+    WeirdboyTower,
+    BubbleChukka,
+    Flame,
+    Snapper,
+    DestroyerRockets,
+};
+
 struct Weapon
 {
     int16_t key;
@@ -73,6 +155,63 @@ struct Weapon
     int8_t penetration;
     int8_t multiplier;
     std::array<char, record_size::weaponNameBytes> name;
+
+    [[nodiscard]] constexpr WeaponEffect effect() const noexcept
+    {
+        if (key == weapon_key::bubbleChukka)
+        {
+            return WeaponEffect::BubbleChukka;
+        }
+
+        const uint32_t number = flags & weapon_flag::numberMask;
+
+        if ((flags & weapon_flag::effectClass) != 0U)
+        {
+            switch (number)
+            {
+                case weapon_flag::liftaDroppa:
+                    return WeaponEffect::LiftaDroppa;
+                case weapon_flag::weirdboyTower:
+                    return WeaponEffect::WeirdboyTower;
+                case weapon_flag::kustomKannon:
+                    return WeaponEffect::KustomKannon;
+                default:
+                    return WeaponEffect::Shot;
+            }
+        }
+
+        if (isSpecial())
+        {
+            constexpr std::array effects = {
+                WeaponEffect::PulsaRokkit,
+                WeaponEffect::BarrageMissile,
+                WeaponEffect::WarpMissile,
+                WeaponEffect::Flame,
+                WeaponEffect::VortexMissile,
+                WeaponEffect::Snapper,
+                WeaponEffect::DestroyerRockets,
+            };
+            return number < effects.size() ? effects.at(number) : WeaponEffect::Shot;
+        }
+
+        return isIndirect() ? WeaponEffect::AreaShot : WeaponEffect::Shot;
+    }
+
+    [[nodiscard]] constexpr bool isSpecial() const noexcept { return (flags & weapon_flag::specialClass) != 0U; }
+
+    // Also true for Barrage Missiles and Destroyer Rockets.
+    [[nodiscard]] constexpr bool isIndirect() const noexcept { return (flags & weapon_flag::indirectClass) != 0U; }
+
+    [[nodiscard]] constexpr bool isMissile() const noexcept
+    {
+        return (effect() == WeaponEffect::BarrageMissile) || (effect() == WeaponEffect::WarpMissile) ||
+               (effect() == WeaponEffect::VortexMissile);
+    }
+
+    [[nodiscard]] constexpr bool needsLineOfSight() const noexcept
+    {
+        return (effect() != WeaponEffect::AreaShot) && ((flags & weapon_flag::indirect) == 0U);
+    }
 };
 
 // UNIT.DAT defines shared statistics. A Unit owns the state of one deployment.
@@ -105,6 +244,27 @@ struct UnitType
     uint8_t combined_mask;
     std::array<uint8_t, 2> range;
     std::array<const Weapon *, record_size::weaponSlots> weapon;
+
+    [[nodiscard]] constexpr UnitClass unitClass() const
+    {
+        return static_cast<UnitClass>((flags & unit_type_flag::classMask) >> 4U);
+    }
+
+    // Several models on one tile.
+    [[nodiscard]] constexpr bool isSquad() const
+    {
+        return (unitClass() == UnitClass::Infantry) || (unitClass() == UnitClass::Cavalry) || (unitClass() == UnitClass::Bike);
+    }
+
+    // The first weapon slot of a bank, or zero if there is no such bank.
+    [[nodiscard]] constexpr int firstSlot(int bank) const
+    {
+        const std::array<int, 4> slots{0, split, mount.front(), mount.at(1)};
+        return slots.at(bank);
+    }
+
+    [[nodiscard]] constexpr bool isInfantry() const { return unitClass() == UnitClass::Infantry; }
+    [[nodiscard]] constexpr bool isWide() const { return (flags & unit_type_flag::wide) != 0U; } // Covers more than one tile.
 };
 
 // One SUPPORT.DAT entry. A card can mix unit types, including squads and their transports.

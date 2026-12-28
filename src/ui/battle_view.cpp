@@ -1,9 +1,17 @@
-#include "battle/view.hpp"
-#include "fl/battle.hpp"
+#include "fl/ui/battle_view.hpp"
+#include "battle_view/view.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/command.hpp"
+#include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/surface.hpp"
 #include <array>
@@ -11,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace battle_layout
 {
@@ -23,6 +32,11 @@ constexpr int captionShadow = 0x421;
 constexpr int buttonX = 300;
 constexpr int buttonY = 240;
 constexpr int captionPercent = 85;
+constexpr int victoryMessage = 10059;
+constexpr int drawMessage = 10060;
+constexpr int factionName = 1013;
+constexpr size_t captionBytes = 160;
+constexpr size_t winnerBytes = 32;
 
 } // namespace battle_layout
 
@@ -32,7 +46,7 @@ namespace
 bool inView(const Session * session, const Unit * unit)
 {
     int x = unit->position.x * board::tilePixels;
-    int y = screenY(&session->map, unit->position) - unit->altitude;
+    int y = screenY(session->map, unit->position) - unit->altitude;
 
     if (((unit->flags & unit_flag::squad) != 0U) && (unit->route.active || unit->arrived))
     {
@@ -41,11 +55,9 @@ bool inView(const Session * session, const Unit * unit)
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {
-        int dx{};
-        int dy{};
-        memberOffset(unit, 4, &dx, &dy);
-        x += dx;
-        y += dy;
+        const Pixel offset = memberOffset(*unit, 4);
+        x += offset.x;
+        y += offset.y;
     }
 
     return (static_cast<unsigned>(x - (board::tilePixels * session->left)) <
@@ -67,7 +79,7 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
 {
     Session * session = &game->session;
 
-    if ((unit->flags & binary::bit(session->owner)) == 0U)
+    if ((unit->flags & binary::bit(session->viewer)) == 0U)
     {
         return;
     }
@@ -104,18 +116,18 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
     }
 
     battle_view::focus(game, position);
-    session->battle->repaint = true;
+    session->battleView->repaint = true;
 }
 
-void drawTraining(Game * game)
+void drawSession(Game * game)
 {
     Surface * out = &game->surface;
     Session * session = &game->session;
 
-    if ((game->screen == Screen::Training) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
     {
-        blit(out, &session->announcement, 0, 0, 0, false);
-        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->caption.data()) / 2);
+        blit(out, &session->view.announcement, 0, 0, 0, false);
+        const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->view.caption.data()) / 2);
         /* Shaded edge pixels overlap, so the clockwise order is visible. */
         static constexpr std::array<int, 4> dx = {{0, 1, 0, -1}};
         static constexpr std::array<int, 4> dy = {{-1, 0, 1, 0}};
@@ -124,13 +136,13 @@ void drawTraining(Game * game)
         {
             paintText(out,
                       game->font.asFile(),
-                      session->caption.data(),
+                      session->view.caption.data(),
                       x + dx.at(i),
                       battle_layout::captionY + dy.at(i),
                       battle_layout::captionShadow);
         }
 
-        paintText(out, game->font.asFile(), session->caption.data(), x, battle_layout::captionY, palette::light);
+        paintText(out, game->font.asFile(), session->view.caption.data(), x, battle_layout::captionY, palette::light);
         blit(out,
              &game->answers.front().art,
              (game->pressed != 0) ? 2 : 1,
@@ -150,6 +162,46 @@ void drawTraining(Game * game)
     }
 }
 
+namespace
+{
+
+void confirmEndTurn(Game * game)
+{
+    Session * session = &game->session;
+    const Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
+
+    if (layoutPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data()))
+    {
+        /* Prompt style 3 registers Right first, but places it on the right. */
+        for (int i = 0; i < 2; i++)
+        {
+            session->battleView->arrows.at(i).command = game->answers.at(i).command;
+            session->battleView->arrows.at(i).rect = game->answers.at(1 - i).rect;
+        }
+
+        game->focus = game->pressed = 0;
+        game->screen = Screen::EndTurn;
+    }
+}
+
+} // namespace
+
+void requestEndTurn(Game * game)
+{
+    const Session & session = game->session;
+
+    if ((session.turn != session.viewer) || !session.battle->phase.idle())
+    {
+        return;
+    }
+
+    if ((session.actionMode != 1) || !submit(*game, battle_command::EndTurn{}))
+    {
+        confirmEndTurn(game);
+    }
+}
+
 namespace battle_view
 {
 
@@ -158,29 +210,26 @@ bool loadControls(Game * game, File resources)
     return loadDeployment(game, resources);
 }
 
-bool loadArtwork(Game * g)
+bool loadArtwork(Game * game)
 {
-    Session * session = &g->session;
+    Session * session = &game->session;
 
-    if (!imageLoad(g->root, "tga/batt_1.tga", &session->announcement, true) ||
-        !imageLoad(g->root, "tga/setup.tga", &session->setup, true) ||
-        !imageLoad(g->root, session->side == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga", &session->wallpaper, true))
+    if (!imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true) ||
+        !imageLoad(game->root, "tga/setup.tga", &session->view.setup, true))
     {
         return false;
     }
 
-    /* A resumed hotseat game bypasses the editor that would normally
-       retain the first player's dialog background for handovers. */
-    if (session->hotseat && session->restored &&
-        !imageLoad(g->root,
-                   session->faction.front() == faction_id::ork ? "tga/or1.tga" : "tga/im1.tga",
-                   &session->first_wallpaper,
-                   true))
+    // Every human sees dialogs in the style of their own faction.
+    for (const Army & army : session->armies)
     {
-        return false;
+        if (army.human && !loadWallpaper(*game, army.faction == faction_id::ork))
+        {
+            return false;
+        }
     }
 
-    return loadSprites(g);
+    return loadSprites(game);
 }
 
 bool start(Game * game)
@@ -202,21 +251,27 @@ void enterDeployment(Game * game, Position selected)
 {
     center(&game->session, selected);
     game->pressed = 0;
-    game->session.deploymentFocus = deploymentListFocus;
-    deploymentInput(game, Input{.type = EventType::Move, .x = game->x, .y = game->y});
+    game->session.view.deploymentFocus = deploymentListFocus;
+    deploymentInput(game,
+                    Input{
+                        .type = EventType::Move,
+                        .x = game->x,
+                        .y = game->y,
+                    });
 }
 
 void resetHoverOutsidePanel(Game * game)
 {
     if (!panelHover(game))
     {
-        game->session.battle->key_hover = 0;
+        game->session.battleView->key_hover = 0;
     }
 }
 
 void idleHover(Game * game)
 {
     Battle * battle = game->session.battle.get();
+    BattleView & view = *game->session.battleView;
 
     /* An idle hover can pick a disembarking squad during
        its walk, before the next host presentation. */
@@ -224,24 +279,35 @@ void idleHover(Game * game)
     {
         const Unit * f = &game->session.units.at(i);
 
-        if ((((f->transfer_action != 0) && !f->transportId) || f->route.independent) && battle->repaint)
+        if ((((f->transferAction != 0) && !f->transportId) || f->route.independent) && view.repaint)
         {
             drawSprites(game);
             break;
         }
     }
 
-    battleInput(
-        game,
-        Input{.type = EventType::Move, .key = battle->shifted ? pointer_button::pointerShift : 0, .x = game->x, .y = game->y});
-
-    /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
-    if (battle->route_preview && (battle->pending == 0))
+    // After loading, wait until the units are drawn. Only then can the pointer find them.
+    if (std::exchange(view.skipHover, false))
     {
-        battle->route_preview = battle->refresh_hint = false;
+        view.await_hover = true;
+        return;
     }
 
-    battle->combat_hover = false;
+    battleInput(game,
+                Input{
+                    .type = EventType::Move,
+                    .key = game->session.battleView->shifted ? pointer_button::pointerShift : 0,
+                    .x = game->x,
+                    .y = game->y,
+                });
+
+    /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
+    if (battle->routePreview && battle->phase.idle())
+    {
+        battle->routePreview = view.refresh_hint = false;
+    }
+
+    view.combat_hover = false;
 }
 
 void repeatScroll(Game & game)
@@ -273,61 +339,40 @@ void clearSelectionMarker(Game * game)
     clearMarker(game);
 }
 
-void cycleSelection(Game * game, int previous)
-{
-    cycleUnit(game, previous);
-}
-
 void announcePlayer(Game * game)
 {
     Session * session = &game->session;
 
     /* NewPlayer's validated format has a single name and round number. */
-    const char * format = session->battle->player_format.data();
+    const char * format = session->battleView->player_format.data();
     const char * round = strstr(format, "%d");
-    const auto commander = session->commander.at(session->turn);
-    const int written = snprintf(session->caption.data(),
-                                 session->caption.size(),
+    const auto commander = session->armies.at(session->turn).commander;
+    const int written = snprintf(session->view.caption.data(),
+                                 session->view.caption.size(),
                                  "%s%.*s%d",
                                  commander.data(),
                                  static_cast<int>(round - format - 2),
-                                 &session->battle->player_format.at(2),
+                                 &session->battleView->player_format.at(2),
                                  session->round);
 
     if (written < 0)
     {
-        session->caption.front() = '\0';
+        session->view.caption.front() = '\0';
     }
 
     game->pressed = 0;
-    game->screen = ((session->hotseat ? session->turn : static_cast<int>(session->turn != session->owner)) != 0)
+    game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->viewer)) != 0)
                        ? Screen::AiTurn
                        : Screen::HumanTurn;
 }
 
-void confirmEndTurn(Game * game)
+namespace
+{
+
+bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes> & text, const char * name)
 {
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
-
-    if (layoutPrompt(game, (battle->no_selection ? battle->spent_question : battle->end_question).data()))
-    {
-        /* Prompt style 3 registers Right first, but places it on the right. */
-        for (int i = 0; i < 2; i++)
-        {
-            session->battle->arrows.at(i).command = game->answers.at(i).command;
-            session->battle->arrows.at(i).rect = game->answers.at(1 - i).rect;
-        }
-
-        game->focus = game->pressed = 0;
-        game->screen = Screen::EndTurn;
-    }
-}
-
-bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
-{
-    Session * session = &game->session;
-    auto & out = session->caption;
+    auto & out = session->view.caption;
     size_t used = 0;
     size_t line = 0;
     size_t space = 0;
@@ -341,18 +386,18 @@ bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
 
         if ((text.at(i) == '%') && (text.at(i + 1) == 's'))
         {
-            if (used + strlen(name.data()) >= sizeof session->caption)
+            if (used + strlen(name) >= sizeof session->view.caption)
             {
                 return false;
             }
 
-            memcpy(&out.at(used), name.data(), strlen(name.data()));
-            used += strlen(name.data());
+            memcpy(&out.at(used), name, strlen(name));
+            used += strlen(name);
             i++;
         }
         else
         {
-            if (used + 1 >= sizeof session->caption)
+            if (used + 1 >= sizeof session->view.caption)
             {
                 return false;
             }
@@ -375,7 +420,7 @@ bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
         if ((space > line) &&
             (textWidth(game->font.asFile(), &out.at(line)) > canvas::width * battle_layout::captionPercent / board::percent))
         {
-            if (used + 1 >= sizeof session->caption)
+            if (used + 1 >= sizeof session->view.caption)
             {
                 return false;
             }
@@ -396,6 +441,38 @@ bool showVictory(Game * game, const VictoryText & text, const WinnerName & name)
     game->focus = game->pressed = 0;
     game->screen = Screen::Vanquished;
     return true;
+}
+
+} // namespace
+
+void announceResult(Game * game, const Army * winner)
+{
+    std::array<char, battle_layout::captionBytes> text{};
+    std::array<char, battle_layout::winnerBytes> name{};
+
+    if (!message(resource(game->session.view.messages.asFile(), "MouseMess"),
+                 winner == nullptr ? battle_layout::drawMessage : battle_layout::victoryMessage,
+                 text.data(),
+                 sizeof text))
+    {
+        return;
+    }
+
+    if (winner != nullptr)
+    {
+        Asset strings;
+
+        if (!readAsset(game->root, "globstr.res", &strings) ||
+            !message(resource(strings.asFile(), "Strings"),
+                     battle_layout::factionName + winner->faction - faction_id::imperial,
+                     name.data(),
+                     sizeof name))
+        {
+            return;
+        }
+    }
+
+    static_cast<void>(showVictory(game, text, name.data()));
 }
 
 void review(Game * game)

@@ -1,9 +1,17 @@
 #pragma once
 
-#include "fl/battle/effects.hpp"
+#include "fl/battle/geometry.hpp"
 
-struct Game;
+struct Battle;
+struct BattleGame;
+struct Flight;
 
-void projectilePosition(const Projectile * projectile, int frame, int * x, int * y, int * z);
-bool advanceDrop(const Unit * unit, Projectile * projectile, int elapsed);
-void advanceProjectiles(Game * game, int elapsed);
+struct FlightPoint
+{
+    Pixel point;
+    int height{};
+};
+
+[[nodiscard]] FlightPoint projectilePosition(const Flight & flight, int frame);
+void releaseMisses(Battle & battle);
+void advanceProjectiles(BattleGame & game, int elapsed);

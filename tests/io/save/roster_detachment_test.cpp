@@ -1,5 +1,5 @@
+#include "fl/battle/battlefield.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/session.hpp"
 #include "support/roster_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -27,7 +27,7 @@ struct RosterDetachmentSave : test_support::RosterSave
     [[nodiscard]] std::string savedCard() const
     {
         // Two empty company labels, or a single digit and an empty label.
-        const auto offset = session.flags == match_flag::quickBattle ? 4199 : 4198;
+        const auto offset = session.flags == session_flag::quickBattle ? 4199 : 4198;
         return savedRoster().substr(offset, 35);
     }
 };
@@ -65,21 +65,21 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_PreserveDetachmentStatus
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_QuickBattle", "[io][save][roster]")
 {
-    session.flags = match_flag::quickBattle;
-    session.force_count = 0;
-    session.roster.front().mask = 1;
-    session.local.front() = &card;
-    session.localDetachmentSlot.front() = 1;
-    session.detachmentFlags.front().front() = 0x40U;
+    session.flags = session_flag::quickBattle;
+    session.forceCount = 0;
+    session.armies.front().roster.mask = 1;
+    session.armies.front().cards.front() = &card;
+    session.armies.front().slots.front() = 1;
+    session.armies.front().detachmentFlags.front() = 0x40U;
     CHECK(savedCard().front() == 2);
 }
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseOneBasedRosterPositionForPresetSerial", "[io][save][roster]")
 {
     useOpeningBattle();
-    session.force_count = 0;
-    session.companies.front() = 0;
-    session.local.at(2) = &card;
-    session.localDetachmentSlot.at(2) = 1;
+    session.forceCount = 0;
+    session.armies.front().companies = 0;
+    session.armies.front().cards.at(2) = &card;
+    session.armies.front().slots.at(2) = 1;
     CHECK(savedCard().at(1) == 3);
 }

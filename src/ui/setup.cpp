@@ -1,7 +1,11 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/text_rows.hpp"
@@ -264,8 +268,8 @@ void closeSetup(Game * game)
         auto & session = game->session;
         if (game->setup.borrowedCache)
         {
-            session.pages = std::move(game->setup.parentPages);
-            session.sheets = std::move(game->setup.parentSheets);
+            session.view.pages = std::move(game->setup.parentPages);
+            session.view.sheets = std::move(game->setup.parentSheets);
         }
 
         freeSetup(&game->setup);
@@ -274,9 +278,9 @@ void closeSetup(Game * game)
 
         if (parent == Screen::Battle)
         {
-            session.battle->repaint = true;
-            session.battle->picked = false;
-            updateRange(&session);
+            session.battleView->repaint = true;
+            session.battleView->picked = false;
+            showRange(*game);
         }
 
         return;
@@ -290,7 +294,7 @@ void closeSetup(Game * game)
 
     if (deployed)
     {
-        endTraining(game);
+        endSession(game);
     }
 
     game->pressed = game->focus = 0;
@@ -362,7 +366,7 @@ bool prepareSkirmish(Game * game, Setup * d)
     game->session.difficulty = board::percent;
     game->session.side = faction_id::imperial;
     game->session.flags = 2;
-    game->shared_turn = 0;
+    game->sharedTurn = 0;
     d->scenario = setup_layout::openingScenario;
     d->focus = setup_id::network;
     std::array<char, setup_layout::formatBytes> format{};
@@ -394,8 +398,8 @@ void codex::openFromMap(Game & game, const UnitType * unit)
     game.setup.parent = game.screen;
     game.setup.borrowedCache = true;
     game.setup.codexUnit = unit;
-    game.setup.parentPages = std::move(game.session.pages);
-    game.setup.parentSheets = std::move(game.session.sheets);
+    game.setup.parentPages = std::move(game.session.view.pages);
+    game.setup.parentSheets = std::move(game.session.view.sheets);
     game.pressed = 0;
     openSetup(&game, Screen::Codex);
 }
@@ -410,7 +414,7 @@ void configureCampaign(Game * game, Setup * setup)
     if (setup->parent == Screen::Menu)
     {
         game->session.difficulty = setup_layout::campaignDifficulty;
-        game->shared_turn = 0;
+        game->sharedTurn = 0;
     }
 
     const int level = game->session.difficulty;
@@ -588,7 +592,7 @@ void drawCampaign(Game * game)
                 frame += 3 * setup->difficulty;
             }
 
-            if ((c->id == setup_id::mode) && (game->shared_turn != 0))
+            if ((c->id == setup_id::mode) && (game->sharedTurn != 0))
             {
                 frame += 3;
             }
@@ -648,7 +652,7 @@ void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool fo
         frame += 3 * (setup->side.at(row) == 2 ? 2 : setup->computer.at(row));
     }
 
-    if (((id == setup_id::shared) && (game->shared_turn != 0)) ||
+    if (((id == setup_id::shared) && (game->sharedTurn != 0)) ||
         ((id >= setup_id::radioControl) && (id < setup_id::radioControl + setup_layout::choices) &&
          scenarioChoice(setup, id - setup_id::radioControl)))
     {
@@ -843,22 +847,25 @@ void acceptCampaign(Game * game)
 
     if ((game->screen != Screen::StrategicMap) && !beginCampaign(game))
     {
-        endTraining(game);
+        endSession(game);
         game->hover = -1;
         strcpy(game->notice.data(), "Cannot load campaign data.");
     }
 }
 
-const char * playerProblem(const Setup & setup)
+bool hasHuman(const Setup & setup)
 {
     constexpr int empty = 2;
 
-    if ((setup.side.at(2) != empty) || (setup.side.at(3) != empty))
+    for (size_t i = 0; i < setup.side.size(); i++)
     {
-        return "Three and four armies are not supported yet.";
+        if ((setup.side.at(i) != empty) && (setup.computer.at(i) == 0))
+        {
+            return true;
+        }
     }
 
-    return (setup.computer.front() != 0) && (setup.computer.at(1) != 0) ? "Choose at least one human player." : nullptr;
+    return false;
 }
 
 void chooseMatchOption(Game * game, Setup * setup, int id)
@@ -886,9 +893,9 @@ void chooseMatchOption(Game * game, Setup * setup, int id)
     }
     else if ((id == setup_id::accept) && (game->screen == Screen::Quick))
     {
-        if (const char * problem = playerProblem(*setup); problem != nullptr)
+        if (!hasHuman(*setup))
         {
-            strcpy(setup->hint.data(), problem);
+            strcpy(setup->hint.data(), "Choose at least one human player.");
         }
         else if (!openMaps(game))
         {
@@ -930,11 +937,11 @@ void choose(Game * game, const OptionControl * c)
     }
     else if ((id == setup_id::mode) || (id == setup_id::shared))
     {
-        game->shared_turn = binary::toggleLowBit(game->shared_turn);
+        game->sharedTurn = binary::toggleLowBit(game->sharedTurn);
 
         if (id == setup_id::shared)
         {
-            message(setup->strings, id + game->shared_turn, setup->hint.data(), sizeof setup->hint);
+            message(setup->strings, id + game->sharedTurn, setup->hint.data(), sizeof setup->hint);
         }
     }
     else if (id == setup_id::difficulty)
@@ -998,7 +1005,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
 
         if (id == setup_id::shared)
         {
-            id += game->shared_turn;
+            id += game->sharedTurn;
         }
 
         message(setup->strings, id, setup->hint.data(), sizeof setup->hint);

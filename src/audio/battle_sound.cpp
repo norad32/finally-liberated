@@ -1,10 +1,79 @@
-#include "battle/sound.hpp"
+#include "fl/audio/battle_sound.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/runtime.hpp"
 #include <cstdint>
+#include <variant>
 
 namespace battle_sound
 {
+
+namespace
+{
+
+template <typename Silent>
+void play(Game & /*game*/, const Silent & /*event*/)
+{
+}
+
+void play(Game & game, const battle_event::MotionStarted & event)
+{
+    motionSound(&game, &game.session.units.at(event.unitIndex));
+}
+
+void play(Game & game, const battle_event::MotionStopped & event)
+{
+    stopMotionSound(&game, &game.session.units.at(event.unitIndex));
+}
+
+void play(Game & game, const battle_event::ShotFired & event)
+{
+    weaponSound(&game, event.weapon, false);
+}
+
+void play(Game & game, const battle_event::CloseCombatStrike & event)
+{
+    closeCombatSound(&game, event.weapon);
+}
+
+void play(Game & game, const battle_event::TowerDischarged & /*event*/)
+{
+    towerSound(game);
+}
+
+void play(Game & game, const battle_event::ShieldHit & /*event*/)
+{
+    impactSound(&game, true);
+}
+
+void play(Game & game, const battle_event::ArmourHit & /*event*/)
+{
+    impactSound(&game, false);
+}
+
+void play(Game & game, const battle_event::BlastLanded & event)
+{
+    areaSound(&game, event.weapon);
+}
+
+void play(Game & game, const battle_event::MemberLost & event)
+{
+    lossSound(&game, &game.session.units.at(event.unitIndex));
+}
+
+void play(Game & game, const battle_event::UnitCrashed & /*event*/)
+{
+    crashSound(game);
+}
+
+// The original picks a sample here but never plays it.
+void play(Game & game, const battle_event::OccupantsCrushed & /*event*/)
+{
+    const CosmeticRandom random{game.rng};
+    random.draw("collapse:1");
+    random.draw("dispatch_sample:1");
+}
+
+} // namespace
 
 void confirm(Game & game)
 {
@@ -21,49 +90,15 @@ void selectForBattle(Game & game, const Unit & unit)
     selectionSound(&game, &unit, true);
 }
 
-void startMotion(Game & game, Unit & unit)
-{
-    motionSound(&game, &unit);
-}
-
-void raiseMotion(Game & game, Unit & unit)
+void raiseMotion(Game & game, const Unit & unit)
 {
     raiseMotionSound(&game, &unit);
 }
 
-void stopMotion(Game & game, Unit & unit)
+void listen(Game & game)
 {
-    stopMotionSound(&game, &unit);
-}
-
-void fire(Game & game, const Weapon * weapon)
-{
-    weaponSound(&game, weapon, false);
-}
-
-void hitShield(Game & game)
-{
-    impactSound(&game, true);
-}
-
-void hitArmour(Game & game)
-{
-    impactSound(&game, false);
-}
-
-void blast(Game & game, const Weapon * weapon)
-{
-    areaSound(&game, weapon);
-}
-
-void casualty(Game & game, const Unit & unit)
-{
-    lossSound(&game, &unit);
-}
-
-void crash(Game & game)
-{
-    combat_effects::crashSound(game);
+    game.events.add([&game](const Event & event)
+                    { std::visit([&game](const auto & occurred) { play(game, occurred); }, event); });
 }
 
 void advancePlaylist(Game & game, int32_t elapsed)

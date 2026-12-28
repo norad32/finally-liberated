@@ -1,6 +1,18 @@
-#include "fl/battle.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/deployment.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
+#include "fl/render/terrain.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/button.hpp"
@@ -11,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <span>
+#include <tuple>
 
 namespace deployment_layout
 {
@@ -78,7 +91,7 @@ constexpr int zoomIn = 1030;
 constexpr int zoomOut = 1040;
 constexpr int north = 2000;
 constexpr int transport = 3030;
-constexpr int cover = 3040;
+constexpr int digIn = 3040;
 constexpr int center = 3080;
 constexpr int codexButton = 3130;
 constexpr int detachment = 3100;
@@ -101,24 +114,23 @@ bool loadDeployment(Game * game, File resources)
     }
 
     take(&reader, deployment_layout::dialogTail);
-    /* Player two reuses shared assets during sequential deployment,
-       but a staged restart has no player-one deployment to borrow from. */
-    const bool reuse = (session->owner != 0) && session->hotseat && !session->restored;
+    // Later humans reuse the first one's shared assets, but a restored battle has none yet.
+    const bool reuse = (session->viewer != firstHuman(*session)) && !session->restored;
 
     if (reuse)
     {
         for (int i = 0; i < deployment_layout::controlCount; i++)
         {
-            session->controls.at(i).art = {};
-            session->controls.at(i) = Button{};
+            session->view.controls.at(i).art = {};
+            session->view.controls.at(i) = Button{};
         }
 
-        session->setup = {};
+        session->view.setup = {};
     }
 
     for (int i = 0; i < deployment_layout::controlCount; i++)
     {
-        if (!readButton(&session->controls.at(i), game->root, &reader))
+        if (!readButton(&session->view.controls.at(i), game->root, &reader))
         {
             return false;
         }
@@ -129,14 +141,14 @@ bool loadDeployment(Game * game, File resources)
         return true;
     }
 
-    return readAsset(game->root, "char77.fnt", &session->small_font) &&
-           readAsset(game->root, "tactical.res", &session->messages) &&
-           message(resource(session->messages.asFile(), "MouseMess"),
+    return readAsset(game->root, "char77.fnt", &session->view.small_font) &&
+           readAsset(game->root, "tactical.res", &session->view.messages) &&
+           message(resource(session->view.messages.asFile(), "MouseMess"),
                    deployment_layout::helpMessage,
-                   session->leave.data(),
-                   sizeof session->leave) &&
-           imageLoad(game->root, "bin/scroll.img", &session->scroll, false) &&
-           imageLoad(game->root, "bin/mousex.img", &session->pointers, false);
+                   session->view.leave.data(),
+                   sizeof session->view.leave) &&
+           imageLoad(game->root, "bin/scroll.img", &session->view.scroll, false) &&
+           imageLoad(game->root, "bin/mousex.img", &session->view.pointers, false);
 }
 
 /* The same list control alternates between units of the active detachment
@@ -150,14 +162,14 @@ int rowUnit(const Session * session, int row)
 
     for (int i = 0; i < session->count; i++)
     {
-        if ((session->units.at(i).side != session->owner) || ((session->units.at(i).flags & unit_flag::destroyed) != 0U))
+        if ((session->units.at(i).side != session->viewer) || ((session->units.at(i).flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
 
         if (session->moveInFormation)
         {
-            if ((i != 0) && (session->units.at(i - 1).side == session->owner) &&
+            if ((i != 0) && (session->units.at(i - 1).side == session->viewer) &&
                 (session->units.at(i - 1).detachment == session->units.at(i).detachment))
             {
                 continue;
@@ -244,7 +256,7 @@ void drawUnitLabel(Game * game, const UnitType * unitType, int y, int ink)
         std::array<char, sizeof unitType->name> line{};
         memcpy(line.data(), &name.at(p), end - p);
         line.at(end - p) = 0;
-        centerText(&game->surface, game->session.small_font.asFile(), deployment_layout::unitCenter, y, line.data(), ink);
+        centerText(&game->surface, game->session.view.small_font.asFile(), deployment_layout::unitCenter, y, line.data(), ink);
         p = end + strspn(&name.at(end), " ");
         y += deployment_layout::lineSpacing;
     }
@@ -254,7 +266,7 @@ void drawList(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
-    const bool hover = session->deploymentFocus == deploymentListFocus;
+    const bool hover = session->view.deploymentFocus == deploymentListFocus;
     const int light = hover ? 0x5248 : 0x3da6;
     const int dark = hover ? 0x3da6 : 0x5248;
     fill(out,
@@ -277,7 +289,7 @@ void drawList(Game * game)
     for (int i = 0; i < 3; i++)
     {
         const int y = 190 + (i * 33);
-        const int id = rowUnit(session, session->first_row + i);
+        const int id = rowUnit(session, session->view.first_row + i);
 
         if (id < 0)
         {
@@ -305,18 +317,15 @@ void drawList(Game * game)
         if (session->moveInFormation)
         {
             std::array<char, deployment_layout::labelBytes> label{};
-            text::write(label,
-                        "Detachment %d",
-                        (unit->side != 0) ? session->enemyDetachmentSlot.at(unit->detachment)
-                                          : session->localDetachmentSlot.at(unit->detachment));
+            text::write(label, "Detachment %d", session->armies.at(unit->side).slots.at(unit->detachment));
             centerText(out,
-                       session->small_font.asFile(),
+                       session->view.small_font.asFile(),
                        deployment_layout::labelX,
                        y + deployment_layout::firstLine,
                        label.data(),
                        ink);
             centerText(out,
-                       session->small_font.asFile(),
+                       session->view.small_font.asFile(),
                        deployment_layout::labelX,
                        y + deployment_layout::secondLine,
                        unit->unitType->name.data(),
@@ -355,7 +364,7 @@ void drawList(Game * game)
     fill(
         out, Rect{.x = deployment_layout::leftEdge, .y = deployment_layout::trackBottom, .w = 1, .h = 1}, palette::bevelCorner);
     const auto list = deploymentList(session);
-    scroll_bar::draw(*game, session->scroll, deployment_layout::bar, list.row, list.count, hover);
+    scroll_bar::draw(*game, session->view.scroll, deployment_layout::bar, list.row, list.count, hover);
 }
 
 } // namespace
@@ -426,24 +435,24 @@ void drawDeployment(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
-    blit(out, &session->setup, 0, 0, 0, false);
+    blit(out, &session->view.setup, 0, 0, 0, false);
     drawTerrain(out, &session->map, session->left, session->top, session->zoom, game->options.grid != 0, game->font.asFile());
     drawSprites(game);
     drawList(game);
     const int active = deployment_id::north + board::heading(session->units.at(session->selected).position.facing);
     // Controls lose their highlight behind the zone warning.
-    const int hover = game->screen == Screen::ZoneLimit ? 0 : session->deploymentFocus;
+    const int hover = game->screen == Screen::ZoneLimit ? 0 : session->view.deploymentFocus;
     const Button * front = nullptr;
 
     for (int i = 0; i < deployment_layout::controlCount; i++)
     {
-        Button * button = &session->controls.at(i);
+        Button * button = &session->view.controls.at(i);
         const int id = button->command;
         int frame = game->pressed == id ? 2 : static_cast<int>(hover == id);
 
         if (id == deployment_id::widthButton)
         {
-            frame += 3 * (session->formation_width - 1);
+            frame += 3 * (session->formationWidth - 1);
         }
 
         if ((id == active) || ((id == deployment_id::detachment) && session->moveInFormation))
@@ -451,14 +460,14 @@ void drawDeployment(Game * game)
             frame += 3;
         }
 
-        if ((id == deployment_id::objective) && ((session->flags & match_flag::quickBattle) == 0))
+        if ((id == deployment_id::objective) && ((session->flags & session_flag::quickBattle) == 0))
         {
             frame = 3;
         }
 
         blit(out, &button->art, frame, button->rect.x, button->rect.y, true);
 
-        if (((id == session->compass_front) && (id == active)) ||
+        if (((id == session->view.compass_front) && (id == active)) ||
             ((id == hover) && (id != active) && (id >= deployment_id::north) &&
              (id < deployment_id::north + board::directions)))
         {
@@ -528,45 +537,40 @@ void zoomView(Session * session, bool closer)
 namespace
 {
 
+std::span<Unit> placedTogether(Session & session)
+{
+    const auto units = std::span{session.units}.first(static_cast<size_t>(session.count)).subspan(session.selected);
+    const Unit & first = units.front();
+    const auto end = std::ranges::find_if(units, [&first](const Unit & unit) { return !sameDetachment(unit, first); });
+    return session.moveInFormation ? std::span{units.begin(), end} : units.first(1);
+}
+
 void move(Game * game, int x, int y, int dir)
 {
     Session * session = &game->session;
-    const int old = board::heading(session->units.at(session->selected).position.facing);
+    const auto units = placedTogether(*session);
+    std::array<int, record_size::unitsPerCard> headings{};
+    std::ranges::transform(units, headings.begin(), [](const Unit & unit) { return board::heading(unit.position.facing); });
 
-    if (!placeSelected(session, x, y, dir))
+    if (!placeSelected(*session, x, y, dir))
     {
         strcpy(game->notice.data(), "Cannot deploy here.");
         session->pointer = deployment_layout::blockedPointer;
         return;
     }
 
-    const Unit * first = &session->units.at(session->selected);
-
-    if (session->moveInFormation && (old != dir))
+    // In formation, a squad that turns scatters twice.
+    for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
-        for (int i = session->selected; (i < session->count) && (session->units.at(i).side == first->side) &&
-                                        (session->units.at(i).detachment == first->detachment);
-             i++)
+        if (headings.at(i) != dir)
         {
-            scatterSquadMembers(&session->units.at(i), &game->rng);
+            scatterSquadMembers(*game, units.subspan(i).front());
         }
     }
 
-    for (int i = session->selected; i < session->count; i++)
+    for (Unit & unit : units)
     {
-        Unit * unit = &session->units.at(i);
-
-        if ((unit->side != first->side) || (unit->detachment != first->detachment))
-        {
-            break;
-        }
-
-        scatterSquadMembers(unit, &game->rng);
-
-        if (!session->moveInFormation)
-        {
-            break;
-        }
+        scatterSquadMembers(*game, unit);
     }
 }
 
@@ -599,7 +603,7 @@ namespace
 
 void resetDeploymentMarker(Game * g, Session * session)
 {
-    session->compass_front = 0;
+    session->view.compass_front = 0;
 
     if (!session->moveInFormation)
     {
@@ -607,33 +611,32 @@ void resetDeploymentMarker(Game * g, Session * session)
     }
 
     session->moveInFormation = !session->moveInFormation;
-    session->first_row = 0;
+    session->view.first_row = 0;
 
-    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->owner) &&
+    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->viewer) &&
            (session->units.at(session->selected - 1).detachment == session->units.at(session->selected).detachment))
     {
         session->selected--;
     }
 }
 
-void toggleCover(Game & game)
+void toggleDigIn(Game & game)
 {
     auto & session = game.session;
     const auto & selected = session.units.at(session.selected);
 
-    if (squadSize(selected.unitType) != board::squadMembers)
+    if (squadSize(*selected.unitType) != board::squadMembers)
     {
         return;
     }
 
     const auto group = [&](const Unit & unit)
     {
-        return ((&unit == &selected) ||
-                (session.moveInFormation && (unit.side == selected.side) && (unit.detachment == selected.detachment))) &&
-               (squadSize(unit.unitType) == board::squadMembers);
+        return ((&unit == &selected) || (session.moveInFormation && sameDetachment(unit, selected))) &&
+               (squadSize(*unit.unitType) == board::squadMembers);
     };
     const auto units = std::span{session.units}.first(session.count);
-    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.covered; });
+    const bool clear = std::ranges::any_of(units, [&](const Unit & unit) { return group(unit) && unit.dugIn; });
 
     for (auto & unit : units)
     {
@@ -642,52 +645,59 @@ void toggleCover(Game & game)
             continue;
         }
 
-        if (!clear && !coverAllowed(&session.map, unit.position.x, unit.position.y))
+        if (!clear && !canDigIn(session.map, unit.position.x, unit.position.y))
         {
             constexpr int hardGround = 0x2750;
-            message(resource(session.messages.asFile(), "MouseMess"), hardGround, game.notice.data(), sizeof game.notice);
+            message(resource(session.view.messages.asFile(), "MouseMess"), hardGround, game.notice.data(), sizeof game.notice);
             session.show_hint = true;
             continue;
         }
 
-        unit.covered = !clear;
-        scatterSquadMembers(&unit, &game.rng);
+        unit.dugIn = !clear;
+        scatterSquadMembers(game, unit);
     }
 }
 
 bool needsObjective(const Session & session)
 {
-    if ((session.flags & match_flag::quickBattle) == 0)
+    if ((session.flags & session_flag::quickBattle) == 0)
     {
         return false;
     }
 
-    const int points = session.owner == 0 ? session.points : session.enemy_points;
-    constexpr int pointsPerMarker = 2000;
-    const int required = std::max(1, (points + (pointsPerMarker / 2)) / pointsPerMarker);
-    const auto owners = std::span{session.objective_owner}.first(session.skirmish.objective_count);
-    return std::ranges::count(owners, session.faction.at(session.owner) - faction_id::imperial) < required;
+    // Allies who deployed earlier have placed their own share.
+    int required = 0;
+
+    for (int side = 0; side <= session.viewer; side++)
+    {
+        constexpr int pointsPerMarker = 2000;
+        const int share = (session.armies.at(side).points + (pointsPerMarker / 2)) / pointsPerMarker;
+        required += hostile(session, side, session.viewer) ? 0 : std::max(1, share);
+    }
+
+    const auto owners = std::span{session.objectiveOwner}.first(session.skirmish.objectiveCount);
+    return std::ranges::count(owners, session.armies.at(session.viewer).faction - faction_id::imperial) < required;
 }
 
 void toggleTransport(Session & session, const Unit & selected)
 {
     constexpr int boardingPointer = 7;
 
-    if ((squadSize(selected.unitType) == board::squadMembers) && !selected.transportId)
+    if ((squadSize(*selected.unitType) == board::squadMembers) && !selected.transportId)
     {
-        session.loadingTransport = !session.loadingTransport;
-        session.pointer = session.loadingTransport ? boardingPointer : 0;
+        session.view.loadingTransport = !session.view.loadingTransport;
+        session.pointer = session.view.loadingTransport ? boardingPointer : 0;
     }
     else if ((selected.unitType->flags & unit_type_flag::transport) != 0U)
     {
-        disembark(&session, &selected);
+        disembark(session, selected);
     }
 }
 
 bool warnZoneLimit(Game & game)
 {
     constexpr int limitMessage = 5002;
-    auto & warning = game.session.zone_warning;
+    auto & warning = game.session.view.zone_warning;
     Asset strings;
 
     if (!readAsset(game.root, "globstr.res", &strings) ||
@@ -707,9 +717,9 @@ bool warnZoneLimit(Game & game)
 void finishDeployment(Game * game)
 {
     auto & session = game->session;
-    session.loadingTransport = session.placingObjective = false;
+    session.view.loadingTransport = session.view.placingObjective = false;
 
-    if (!withinZoneLimits(session, session.owner))
+    if (!withinZoneLimits(session, session.viewer))
     {
         if (!warnZoneLimit(*game))
         {
@@ -719,21 +729,19 @@ void finishDeployment(Game * game)
         return;
     }
 
-    if ((session.flags & match_flag::quickBattle) == 0)
+    if ((session.flags & session_flag::quickBattle) == 0)
     {
         if (!startBattle(game))
         {
             strcpy(game->notice.data(), "Cannot start battle. Check deployment and game data.");
         }
     }
-    else if (session.hotseat && (session.owner == 0))
+    else if (!prepareArmies(*game, session.viewer + 1))
     {
-        nextArmy(game);
-    }
-    else if (!startSkirmish(game))
-    {
-        endTraining(game);
-        strcpy(game->notice.data(), "Cannot prepare the opposing army or its battle resources.");
+        closeSetup(game);
+        endSession(game);
+        game->hover = -1;
+        strcpy(game->notice.data(), "Cannot prepare the next army or its battle resources.");
     }
 }
 
@@ -746,32 +754,32 @@ void command(Game * g, int id)
 
     if ((id >= deployment_id::north) && (id < deployment_id::north + board::directions))
     {
-        session->compass_front = 0;
+        session->view.compass_front = 0;
         session->direction = id - deployment_id::north;
 
         if (!session->moveInFormation)
         {
-            scatterSquadMembers(&session->units.at(session->selected), &g->rng);
+            scatterSquadMembers(*g, session->units.at(session->selected));
         }
 
         move(g, pos.x, pos.y, session->direction);
     }
-    else if (id == deployment_id::cover)
+    else if (id == deployment_id::digIn)
     {
-        toggleCover(*g);
+        toggleDigIn(*g);
     }
     else if (id == deployment_id::transport)
     {
-        session->placingObjective = false;
+        session->view.placingObjective = false;
         toggleTransport(*session, selected);
     }
     else if (id == deployment_id::objective)
     {
-        session->placingObjective = needsObjective(*session);
+        session->view.placingObjective = needsObjective(*session);
 
-        if (session->placingObjective)
+        if (session->view.placingObjective)
         {
-            session->loadingTransport = false;
+            session->view.loadingTransport = false;
         }
     }
     else if (id == deployment_id::detachment)
@@ -780,7 +788,7 @@ void command(Game * g, int id)
     }
     else if (id == deployment_id::widthButton)
     {
-        session->formation_width = (session->formation_width % 3) + 1;
+        session->formationWidth = (session->formationWidth % 3) + 1;
 
         if (session->moveInFormation)
         {
@@ -813,7 +821,7 @@ void point(Game * game, int x, int y, bool click)
 {
     Session * session = &game->session;
     const Unit * unit = &session->units.at(session->selected);
-    const Cell * cell = mapCell(&session->map, x, y);
+    const Cell * cell = mapCell(session->map, x, y);
 
     if (cell == nullptr)
     {
@@ -829,10 +837,10 @@ void point(Game * game, int x, int y, bool click)
     game->last_row = y;
     session->show_hint = true;
 
-    if (!canPlace(session, x, y))
+    if (!canPlace(*session, x, y))
     {
         session->pointer = deployment_layout::blockedPointer;
-        message(resource(session->messages.asFile(), "MouseMess"),
+        message(resource(session->view.messages.asFile(), "MouseMess"),
                 cell->outside ? deployment_layout::outsideMessage : deployment_layout::blockedMessage,
                 game->notice.data(),
                 sizeof game->notice);
@@ -842,7 +850,7 @@ void point(Game * game, int x, int y, bool click)
     session->pointer = session->moveInFormation ? 2 : 1;
     std::array<char, deployment_layout::terrainBytes> label{};
 
-    if (message(resource(session->messages.asFile(), "MouseMess"),
+    if (message(resource(session->view.messages.asFile(), "MouseMess"),
                 deployment_layout::firstTerrain + board::terrainKind(cell->terrain),
                 label.data(),
                 sizeof label))
@@ -861,7 +869,7 @@ void selectUnit(Session * session, int index)
     session->selected = index;
     int row = 0;
 
-    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->owner) &&
+    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->viewer) &&
            (session->units.at(session->selected - 1).detachment == session->units.at(index).detachment))
     {
         session->selected--;
@@ -870,17 +878,17 @@ void selectUnit(Session * session, int index)
 
     if (session->moveInFormation)
     {
-        session->first_row = 0;
+        session->view.first_row = 0;
     }
     else
     {
         session->selected = index;
 
-        session->first_row = std::min(row, session->first_row);
+        session->view.first_row = std::min(row, session->view.first_row);
 
-        if (row >= session->first_row + 3)
+        if (row >= session->view.first_row + 3)
         {
-            session->first_row = row - 2;
+            session->view.first_row = row - 2;
         }
     }
 }
@@ -896,7 +904,7 @@ void controlHint(Game * game, int id)
 
     if (id == deployment_id::widthButton)
     {
-        id += session->formation_width - 1;
+        id += session->formationWidth - 1;
     }
 
     if (id == deployment_id::objective)
@@ -904,7 +912,7 @@ void controlHint(Game * game, int id)
         id = deployment_layout::extraHint;
     }
 
-    if (!message(resource(session->messages.asFile(), "MouseMess"), id, game->notice.data(), sizeof game->notice))
+    if (!message(resource(session->view.messages.asFile(), "MouseMess"), id, game->notice.data(), sizeof game->notice))
     {
         game->notice.front() = 0;
         return;
@@ -987,7 +995,7 @@ void inspectDeploymentUnit(Game * game, Input input, Session * s, const SpritePi
     text::write(game->notice,
                 "Select %s, Company A, Detachment %d",
                 unit->unitType->name.data(),
-                (unit->side != 0) ? s->enemyDetachmentSlot.at(unit->detachment) : s->localDetachmentSlot.at(unit->detachment));
+                s->armies.at(unit->side).slots.at(unit->detachment));
 
     if ((input.type == EventType::Down) && (index != s->selected))
     {
@@ -1003,10 +1011,10 @@ void selectDeploymentIndex(Game & game, int row)
 
     if ((index >= 0) && (index != session.selected))
     {
-        const int first = session.first_row;
+        const int first = session.view.first_row;
         clearMarker(&game);
         selectUnit(&session, index);
-        session.first_row = std::clamp(first, row - 2, row);
+        session.view.first_row = std::clamp(first, row - 2, row);
         followUnit(&game, &session.units.at(session.selected), false);
     }
 }
@@ -1020,7 +1028,7 @@ void selectDeploymentRow(Game * game, const Session * s, int x, int y)
     }
     else
     {
-        selectDeploymentIndex(*game, ((y - deployment_layout::listY) / deployment_layout::rowHeight) + s->first_row);
+        selectDeploymentIndex(*game, ((y - deployment_layout::listY) / deployment_layout::rowHeight) + s->view.first_row);
     }
 }
 
@@ -1034,7 +1042,7 @@ void updateFocus(Session & session, int x, int y, int button)
 
     if (list || map || (button != 0))
     {
-        session.deploymentFocus = list ? deploymentListFocus : button;
+        session.view.deploymentFocus = list ? deploymentListFocus : button;
     }
 }
 
@@ -1045,23 +1053,23 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
         return false;
     }
 
-    if (session.loadingTransport)
+    if (session.view.loadingTransport)
     {
         if (input.type == EventType::Down)
         {
-            session.loadingTransport = false;
+            session.view.loadingTransport = false;
             session.pointer = 0;
 
             if (picked != nullptr)
             {
-                embark(&session, &session.units.at(session.selected), &session.units.at(picked->owner - 1));
+                std::ignore = embark(session, session.units.at(session.selected), session.units.at(picked->owner - 1));
             }
         }
 
         return true;
     }
 
-    if (!session.placingObjective || (input.type != EventType::Down))
+    if (!session.view.placingObjective || (input.type != EventType::Down))
     {
         return false;
     }
@@ -1072,15 +1080,15 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
 
     if (pickCell(&session.map, session.left, session.top, session.zoom, input.x, input.y, &column, &row))
     {
-        const auto * cell = mapCell(&session.map, column, row);
+        const auto * cell = mapCell(session.map, column, row);
 
-        if ((cell != nullptr) && !cell->outside && (region.objective_count < region.objectives.size()))
+        if ((cell != nullptr) && !cell->outside && (region.objectiveCount < region.objectives.size()))
         {
-            const auto index = region.objective_count++;
+            const auto index = region.objectiveCount++;
             region.objectives.at(index).front() = column;
             region.objectives.at(index).at(1) = row;
-            session.objective_owner.at(index) = session.faction.at(session.owner) - faction_id::imperial;
-            session.placingObjective = false;
+            session.objectiveOwner.at(index) = session.armies.at(session.viewer).faction - faction_id::imperial;
+            session.view.placingObjective = false;
         }
     }
 
@@ -1089,7 +1097,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
 
 } // namespace
 
-void map_input::turnDeployment(Game & game, int direction)
+void map_input::rotateDeployment(Game & game, int direction)
 {
     command(&game, deployment_id::north + direction);
 }
@@ -1103,7 +1111,7 @@ void deploymentInput(Game * game, Input input)
     {
         game->pressed = game->focus = 0;
 
-        if (layoutPrompt(game, s->leave.data()))
+        if (layoutPrompt(game, s->view.leave.data()))
         {
             game->screen = Screen::Leave;
         }
@@ -1120,7 +1128,7 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'e':
-                command(game, deployment_id::cover);
+                command(game, deployment_id::digIn);
                 break;
 
             case 'h':
@@ -1140,7 +1148,7 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'd':
-                s->compass_front = buttonAt(s->controls.data(), deployment_layout::controlCount, game->x, game->y);
+                s->view.compass_front = buttonAt(s->view.controls.data(), deployment_layout::controlCount, game->x, game->y);
                 command(game, deployment_id::widthButton);
                 break;
 
@@ -1163,14 +1171,14 @@ void deploymentInput(Game * game, Input input)
     }
     else
     {
-        const int prior = buttonAt(s->controls.data(), 18, game->x, game->y);
+        const int prior = buttonAt(s->view.controls.data(), 18, game->x, game->y);
         const int x = game->x = input.x;
         const int y = game->y = input.y;
-        const int id = buttonAt(s->controls.data(), 18, x, y);
+        const int id = buttonAt(s->view.controls.data(), 18, x, y);
 
         if ((id != prior) && (prior >= deployment_id::north) && (prior < deployment_id::north + board::directions))
         {
-            s->compass_front = prior;
+            s->view.compass_front = prior;
         }
 
         updateFocus(*s, x, y, id);

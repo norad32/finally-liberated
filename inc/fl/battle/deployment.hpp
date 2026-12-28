@@ -1,0 +1,16 @@
+#pragma once
+
+#include "fl/battle/region.hpp"
+#include "fl/runtime.hpp"
+
+struct BattleGame;
+struct Battlefield;
+struct DetachmentCard;
+
+void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int detachment, const Regiment::Strip * strip);
+// With a random stream, squads scatter as they are placed. Armies that are ready to act also
+// roll their movement.
+bool deployForce(Battlefield & battlefield, int side, Random * rng = nullptr, bool sharedTurn = false);
+bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
+bool canPlace(const Battlefield & battlefield, int x, int y);
+[[nodiscard]] bool withinZoneLimits(const Battlefield & battlefield, int side);

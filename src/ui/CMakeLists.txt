@@ -3,8 +3,10 @@ target_link_libraries(fl_ui PRIVATE fl_render fl_battle fl_io)
 
 if(FL_BUILD_GAME)
     target_sources(fl_game PRIVATE
+        announcement.cpp
         battle_view.cpp
         campaign_view.cpp
+        map_input.cpp
         menu.cpp
         deployment.cpp
         tactical.cpp

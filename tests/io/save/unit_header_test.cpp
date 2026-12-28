@@ -21,9 +21,9 @@ struct UnitSave : test_support::BattleSave
     UnitSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
         unit.side = 1;
@@ -54,8 +54,8 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepWeaponUsesSeparateFromSnapFireSh
 
 TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepSignedFormationOffsets", "[io][save][unit]")
 {
-    unit.formation_x = -30;
-    unit.formation_y = -3;
+    unit.formationX = -30;
+    unit.formationY = -3;
     CHECK(savedUnit().substr(16, 4) == "\xe2\xff\xfd\xff"sv);
 }
 

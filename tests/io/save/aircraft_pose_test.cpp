@@ -21,9 +21,9 @@ struct AircraftSave : test_support::BattleSave
     AircraftSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 1;
         session.count = 1;
         aircraft.unitType = &type;
         aircraft.side = 1;
@@ -40,7 +40,7 @@ struct AircraftSave : test_support::BattleSave
         aircraft.route.goal = aircraft.position;
         aircraft.altitude = 256;
         game->session.battle->sortie = &aircraft;
-        game->session.battle->no_selection = false;
+        game->session.battle->noSelection = false;
         game->session.battle->strikeUsed = true;
     }
 
@@ -70,7 +70,7 @@ TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_WriteCruiseAltitude_If_SortieIsA
 TEST_CASE_METHOD(AircraftSave, "SaveSlot_Should_SaveReturnPoseIndependentlyOfFacing", "[io][save][aircraft]")
 {
     aircraft.altitude = 256;
-    aircraft.recall_frame = 18;
+    aircraft.recallFrame = 18;
     CHECK(savedAircraft().substr(48, 2) == "\x12\0"sv);
 }
 

@@ -1,0 +1,21 @@
+#pragma once
+
+struct BattleGame;
+struct Battlefield;
+
+void aimSelected(BattleGame & game);
+
+[[nodiscard]] int eligibleUnit(const Battlefield & battlefield, int previous, bool shared);
+
+void cycleUnit(BattleGame & game, int previous);
+
+/* After a loss, goes on with the detachment. The search starts behind its first unit, which is only
+   chosen if no other unit can act. */
+void replaceSelected(BattleGame & game);
+
+namespace air_support
+{
+
+bool endStrike(BattleGame & game);
+
+} // namespace air_support

@@ -1,5 +1,5 @@
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "support/tactical_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -13,7 +13,7 @@ using test_support::TacticalSave;
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmbarkationInProgress", "[io][save][tactical]")
 {
-    first.transfer_action = 1;
+    first.transferAction = 1;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
@@ -35,22 +35,22 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_IgnoreMotionOfDetachedUnit", "[i
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectDetachedSelection", "[io][save][tactical]")
 {
     first.detached = true;
-    session.battle->no_selection = false;
+    session.battle->noSelection = false;
     session.selected = 0;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectVehicleRecoilInQuickBattle", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_AcceptVehicleRecoil_If_QuickBattleIsAutosaved", "[io][save][tactical]")
 {
     first.recoil = 0x20;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalCombatantIsAutosaved", "[io][save][tactical]")
 {
     session.flags = 0;
-    session.force_count = 1;
-    session.companies.front() = 1;
+    session.forceCount = 1;
+    session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;
     session.battle->combatant.at(1) = 1;

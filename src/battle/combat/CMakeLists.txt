@@ -1,0 +1,14 @@
+target_sources(fl_battle PRIVATE
+    area_damage.cpp
+    casualties.cpp
+    close_combat.cpp
+    combat_rules.cpp
+    damage.cpp
+    flight.cpp
+    force_field.cpp
+    impact.cpp
+    morale.cpp
+    separation.cpp
+    targeting.cpp
+    tower_power.cpp
+)

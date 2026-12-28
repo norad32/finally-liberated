@@ -1,6 +1,7 @@
 #pragma once
 
-#include "fl/io/asset.hpp" // IWYU pragma: export
+#include "fl/core/options.hpp" // IWYU pragma: export
+#include "fl/io/asset.hpp"     // IWYU pragma: export
 #include "fl/io/record_size.hpp"
 #include "fl/platform/music.hpp" // IWYU pragma: export
 #include <array>
@@ -11,17 +12,6 @@
 
 bool readAsset(const char * root, const char * name, Asset * file);
 bool probeAsset(const char * root, const char * name);
-
-struct Options
-{
-    int music;
-    int effects;
-    int voices;
-    int grid;
-    int movies;
-    int watch_ai;
-    int autosave;
-};
 
 bool readOptions(const char * path, Options * options);
 bool writeOptions(const char * path, const Options * options);

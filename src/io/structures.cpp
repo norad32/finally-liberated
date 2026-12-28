@@ -1,6 +1,6 @@
 #include "io/structures.hpp"
-#include "fl/battle.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
 #include "io/save/writer.hpp"
 #include <cstddef>
@@ -36,11 +36,11 @@ bool read(Reader & reader, Map & map)
         structure.x = binary::signedWord(&reader);
         structure.y = binary::signedWord(&reader);
         structure.cost = dword(&reader);
-        structure.ruin_cost = dword(&reader);
+        structure.ruinCost = dword(&reader);
         structure.damage = dword(&reader);
         structure.flags = byte(&reader);
-        structure.collapse_set = dword(&reader);
-        structure.collapse_action = dword(&reader);
+        structure.collapseSet = dword(&reader);
+        structure.collapseAction = dword(&reader);
         structure.resistance = byte(&reader);
     }
 
@@ -59,11 +59,11 @@ void write(save_io::Writer & writer, const Map & map)
         put16(&writer, structure.x);
         put16(&writer, structure.y);
         put32(&writer, structure.cost);
-        put32(&writer, structure.ruin_cost);
+        put32(&writer, structure.ruinCost);
         put32(&writer, structure.damage);
         put8(&writer, structure.flags);
-        put32(&writer, structure.collapse_set);
-        put32(&writer, structure.collapse_action);
+        put32(&writer, structure.collapseSet);
+        put32(&writer, structure.collapseAction);
         put8(&writer, structure.resistance);
     }
 }

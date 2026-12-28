@@ -1,8 +1,9 @@
 #pragma once
 
+#include "fl/battle/phase.hpp"
 #include <optional>
 
-struct MatchState;
+struct Session;
 struct Reader;
 struct Session;
 
@@ -15,13 +16,13 @@ struct Writer;
 // while loading the map and units, before the Battle has been prepared.
 struct BattleHeader
 {
-    unsigned pending;
+    Phase phase;
     unsigned fields;
     bool quick;
 };
 
-void writeBattleHeader(Writer & writer, const MatchState & match);
+void writeBattleHeader(Writer & writer, const Session & session);
 [[nodiscard]] std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared);
-[[nodiscard]] int combatRoundLimit(const MatchState & match, bool regionalAutosave);
+[[nodiscard]] int combatRoundLimit(const Session & session, bool regionalAutosave);
 
 } // namespace save_io

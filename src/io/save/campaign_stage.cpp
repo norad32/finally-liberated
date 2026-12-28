@@ -1,5 +1,7 @@
 #include "io/save/campaign_stage.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
@@ -85,10 +87,10 @@ bool checkDefenseStage(const Session & session, bool defended, bool siege)
 
 bool identifyCampaign(const Session & session, unsigned scenario, const char * map, CampaignLoad & load)
 {
-    load.counter = (session.flags & match_flag::defense) != 0;
+    load.counter = (session.flags & session_flag::defense) != 0;
     load.defended = ((session.flags == 0) || (session.flags == slot_rules::reinforcedDefenseSave)) &&
                     (scenario == slot_rules::defenseScenario) && (strcmp(map, "INTRO1.MPP") == 0);
-    load.march = ((session.flags & ~match_flag::tacticalSave) == 0) && (session.stage == 0U) && (session.budget == 0) &&
+    load.march = ((session.flags & ~session_flag::tacticalSave) == 0) && (session.stage == 0U) && (session.budget == 0) &&
                  (session.scenes_seen == 3) && (session.scenes_requested == 0U) && (session.substep == UINT8_MAX);
     load.captured = !load.march && !load.defended && ((session.flags & slot_rules::reinforcedFlag) == 0);
     load.reserve = ((session.flags == 0) || (session.flags == slot_rules::defenseSave)) &&
@@ -99,7 +101,7 @@ bool identifyCampaign(const Session & session, unsigned scenario, const char * m
         return false;
     }
 
-    load.siege = !load.march && ((session.flags & ~match_flag::tacticalSave) == 0) && (scenario == slot_rules::defaultMap) &&
+    load.siege = !load.march && ((session.flags & ~session_flag::tacticalSave) == 0) && (scenario == slot_rules::defaultMap) &&
                  (strcmp(map, "ORKHULK1.MPP") == 0);
 
     return true;
@@ -109,7 +111,7 @@ bool identifyOffensive(const Session & session, unsigned scenario, const char * 
 {
     // The stage identifies prior conquests; the tactical header identifies
     // the target. Stavok and Saratov, for example, both use FARM01.MPP.
-    load.attacking = (session.flags == match_flag::tacticalSave) && !load.march && !load.siege;
+    load.attacking = (session.flags == session_flag::tacticalSave) && !load.march && !load.siege;
 
     if (load.attacking && ((session.stage < 1) || (session.stage > slot_rules::lastOffensiveStage)))
     {
@@ -203,7 +205,7 @@ bool readOutcome(Reader & tail, CampaignLoad & load)
 bool readCampaignStage(Session & session, unsigned scenario, CampaignLoad & load)
 {
     load.scenario = scenario;
-    load.tactical = (session.flags & match_flag::tacticalSave) != 0;
+    load.tactical = (session.flags & session_flag::tacticalSave) != 0;
     Reader tail = session.saved_session;
     session.scenes_seen = dword(&tail);
 
@@ -235,38 +237,38 @@ bool isRegionalBattle(const Session & session)
         return false;
     }
 
-    const auto flags = session.flags & ~match_flag::tacticalSave;
+    const auto flags = session.flags & ~session_flag::tacticalSave;
 
     if (flags == slot_rules::reinforced)
     {
-        return (session.enemy_region == 1) && (session.stage <= 1) && (session.companies.front() > 0) &&
-               (strcmp(battleRegion(&session)->map.data(), "STARPORT.MPP") == 0);
+        return (session.enemyRegion == 1) && (session.stage <= 1) && (session.armies.front().companies > 0) &&
+               (strcmp(battleRegion(session)->map.data(), "STARPORT.MPP") == 0);
     }
 
     if (flags != 0U)
     {
-        const bool home = (flags == reinforcedDefense) && (session.enemy_region == 0);
-        const bool frontier = (flags == match_flag::defense) && (session.enemy_region == slot_rules::frontier) &&
-                              (session.force_count == 3) && (session.force_index == 1);
-        return (session.stage == slot_rules::targetStage) && (session.owner == 1) && (home || frontier) &&
-               (session.scenario == slot_rules::defenseScenario) && (battleRegion(&session)->mobile.p != nullptr);
+        const bool home = (flags == reinforcedDefense) && (session.enemyRegion == 0);
+        const bool frontier = (flags == session_flag::defense) && (session.enemyRegion == slot_rules::frontier) &&
+                              (session.forceCount == 3) && (session.force_index == 1);
+        return (session.stage == slot_rules::targetStage) && (session.viewer == 1) && (home || frontier) &&
+               (session.scenario == slot_rules::defenseScenario) && (battleRegion(session)->mobile.p != nullptr);
     }
 
     if (session.stage == 0U)
     {
-        return (session.force_count == 1) && (session.scenes_seen == 3) && (session.companies.front() > 0);
+        return (session.forceCount == 1) && (session.scenes_seen == 3) && (session.armies.front().companies > 0);
     }
 
     if (session.stage <= slot_rules::lastOffensiveStage)
     {
         const int count = session.stage >= slot_rules::firstReinforcement ? 3 : 2;
-        return (session.force_count == count) && (session.forces.at(session.force_index).actions == 0) &&
-               (battleRegion(&session)->retained_count == 1);
+        return (session.forceCount == count) && (session.forces.at(session.force_index).actions == 0) &&
+               (battleRegion(session)->retainedCount == 1);
     }
 
     // The mobile guard is fought first, the fortress garrison one stage later.
     const bool guard = session.regions.at(board::fortress).mobile.p != nullptr;
-    return (session.force_count == 3) && (session.force_index == 1) && (session.enemy_region == board::fortress) &&
+    return (session.forceCount == 3) && (session.force_index == 1) && (session.enemyRegion == board::fortress) &&
            std::cmp_equal(session.stage, guard ? slot_rules::targetStage : slot_rules::defenseStage);
 }
 

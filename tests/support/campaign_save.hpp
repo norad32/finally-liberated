@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
@@ -21,8 +21,8 @@ struct CampaignSave : BattleSave
         session.side = faction_id::imperial;
         session.difficulty = 75;
         session.scenes_seen = 3;
-        session.force_count = 1;
-        session.companies.front() = 1;
+        session.forceCount = 1;
+        session.armies.front().companies = 1;
         session.victory = true;
     }
 

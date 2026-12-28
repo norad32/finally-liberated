@@ -1,7 +1,12 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/regiment_record.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "ui/quick.hpp"
@@ -140,7 +145,7 @@ bool loadRoster(Game * game)
     auto * quick = game->quick.get();
     Roster * roster = &quick->roster;
     const char * root = game->root;
-    const bool ork = game->session.side == 1701;
+    const bool ork = game->session.side == faction_id::ork;
     Rect area{};
     roster->strings = resource(quick->resources.asFile(), "DetchStr");
     roster->cards.allocate(game->catalog.detachmentCardCount);
@@ -409,10 +414,10 @@ int shortage(const Game * game, int slot)
 
     if (session->strategicMap)
     {
-        for (int i = 0; (i < board::detachmentSlots) && (session->local.at(i) != nullptr); i++)
+        for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->detachmentCompany.front().at(i), game->quick->slot) &&
-                (session->localDetachmentSlot.at(i) == slot + 1) && (session->roster.front().understrength.at(i) != 0U))
+            if (std::cmp_equal(session->armies.front().company.at(i), game->quick->slot) &&
+                (session->armies.front().slots.at(i) == slot + 1) && (session->armies.front().roster.understrength.at(i) != 0U))
             {
                 return i;
             }
@@ -438,9 +443,9 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
     if (image.unitType != unitType)
     {
         // Keep the first hotseat player's deployment pages alive while browsing the second army.
-        roster.previewPages.swap(game->session.pages);
+        roster.previewPages.swap(game->session.view.pages);
         art::loadPreview(game, image, unitType);
-        roster.previewPages.swap(game->session.pages);
+        roster.previewPages.swap(game->session.view.pages);
         image.started = tick;
     }
 
@@ -545,7 +550,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
 
     if (detachment >= 0)
     {
-        text::write(text, "%u of %d", game->session.roster.front().strength.at(detachment), card->count);
+        text::write(text, "%u of %d", game->session.armies.front().roster.strength.at(detachment), card->count);
         center(game, font, text.data(), x + roster_layout::shortCountX, y + roster_layout::iconTop, roster_id::white);
     }
     else
@@ -689,7 +694,7 @@ void drawRoster(Game * game)
     Roster * roster = &quick->roster;
     const Company * company = &quick->companies.at(quick->slot);
     Surface * surface = &game->surface;
-    const bool ork = game->session.side == 1701;
+    const bool ork = game->session.side == faction_id::ork;
     blit(surface, &roster->background, 0, 0, 0, false);
     blit(surface, &roster->banner, 0, roster_layout::cardLeft, roster_layout::bannerY, true);
     std::array<char, roster_layout::captionBytes> text{};
@@ -814,13 +819,13 @@ void quoteRepair(Game * game, int slot)
         return;
     }
 
-    const DetachmentCard * card = game->session.local.at(detachment);
-    const unsigned live = game->session.roster.front().live.at(detachment);
+    const DetachmentCard * card = game->session.armies.front().cards.at(detachment);
+    const unsigned live = game->session.armies.front().roster.live.at(detachment);
     int total = 0;
 
     for (int j = 0; j < card->count; j++)
     {
-        if ((live & regiment_field::unitBit(j)) == 0U)
+        if ((live & regiment_record::unitBit(j)) == 0U)
         {
             total += card->unitTypes.at(j)->price;
         }
@@ -880,15 +885,15 @@ void confirmRepair(Game * game, bool accept)
     if (accept)
     {
         const int i = roster->repairDetachment;
-        PlayerRoster * army = game->session.roster.data();
-        army->strength.at(i) = game->session.local.at(i)->count;
+        PlayerRoster * army = &game->session.armies.front().roster;
+        army->strength.at(i) = game->session.armies.front().cards.at(i)->count;
         army->understrength.at(i) = 0U;
-        army->live.at(i) = regiment_field::liveUnits(army->strength.at(i));
+        army->live.at(i) = regiment_record::liveUnits(army->strength.at(i));
         game->setup.points.front() -= roster->repair_price;
         army->budget = game->setup.points.front();
         roster->preview_cleared = true;
 
-        hint(game, roster_id::detachment + game->session.localDetachmentSlot.at(i) - 1);
+        hint(game, roster_id::detachment + game->session.armies.front().slots.at(i) - 1);
     }
 
     game->screen = Screen::Roster;
@@ -918,8 +923,8 @@ void openCard(Game * game, const DetachmentCard * card)
     game->setup.update.cancel();
     *roster->parent = std::move(game->setup);
     game->setup = Setup{};
-    roster->pages = std::move(game->session.pages);
-    roster->sheets = std::move(game->session.sheets);
+    roster->pages = std::move(game->session.view.pages);
+    roster->sheets = std::move(game->session.view.sheets);
     roster->codex_unit = (card == nullptr) || (card->key / roster_layout::classStride % roster_layout::decimalBase == 2)
                              ? nullptr
                              : card->unitTypes.front();
@@ -951,8 +956,8 @@ bool closeRosterCodex(Game * game)
     Roster * roster = &game->quick->roster;
     freePages(&game->session);
     freeSetup(&game->setup);
-    game->session.pages = std::move(roster->pages);
-    game->session.sheets = std::move(roster->sheets);
+    game->session.view.pages = std::move(roster->pages);
+    game->session.view.sheets = std::move(roster->sheets);
     game->setup = std::move(*roster->parent);
     roster->parent.reset();
     roster->repaint_list = true;

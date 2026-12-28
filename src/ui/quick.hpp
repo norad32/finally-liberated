@@ -1,12 +1,17 @@
 #pragma once
 
+#include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <list>
+#include <memory>
+#include <vector>
 
 namespace quick_ui
 {
@@ -136,7 +141,6 @@ struct QuickGame
     int first;
     int focus;
     int player;
-    int region;
     int slot;
     Bitmap preview;
     Bitmap background;
@@ -149,7 +153,6 @@ struct QuickGame
     Asset pool;
     Reader strings;
     Reader names;
-    storage::Buffer<uint8_t> used;
     storage::Buffer<Leader> leaders;
     std::array<Leader, 4> imported;
     int total;
@@ -160,16 +163,16 @@ struct QuickGame
     std::array<char, game_limits::messageBytes> prompt;
 };
 
-void center(Game * g, File font, const char * text, int x, int y, int ink);
-void icon(Game * g, Image sheet, uint32_t index, int x, int y);
-void freeRoster(Roster * r);
-void openRoster(Game * g);
-void selectRosterCompany(Game * g, int slot);
-void companyTitle(const Game * g, int slot, char * text, size_t size);
-void drawRoster(Game * g);
-void rosterInput(Game * g, Input in);
-void refreshRoster(Game * g);
-void openTransfer(Game * g, int slot);
+void center(Game * game, File font, const char * text, int x, int y, int ink);
+void icon(Game * game, Image sheet, uint32_t index, int x, int y);
+void freeRoster(Roster * roster);
+void openRoster(Game * game);
+void selectRosterCompany(Game * game, int slot);
+void companyTitle(const Game * game, int slot, char * text, size_t size);
+void drawRoster(Game * game);
+void rosterInput(Game * game, Input input);
+void refreshRoster(Game * game);
+void openTransfer(Game * game, int slot);
 namespace reserve
 {
 
@@ -178,14 +181,14 @@ int companyPoints(const Company & company);
 void importLeader(QuickGame & quick, const PlayerRoster & army, int slot);
 
 } // namespace reserve
-void drawTransfer(Game * g);
-void transferInput(Game * g, Input in);
-int insertCard(Game * g, const Company * c, int slot);
-void confirmRepair(Game * g, bool accept);
-int buyCard(Game * g, const DetachmentCard * card);
-void acceptArmy(Game * g);
-void finishArmy(Game * g);
-bool openArmory(Game * g);
-void drawArmory(Game * g);
-void armoryInput(Game * g, Input in);
-void freeArmory(Armory * a);
+void drawTransfer(Game * game);
+void transferInput(Game * game, Input input);
+int insertCard(Game * game, const Company * c, int slot);
+void confirmRepair(Game * game, bool accept);
+int buyCard(Game * game, const DetachmentCard * card);
+void acceptArmy(Game * game);
+void finishArmy(Game * game);
+bool openArmory(Game * game);
+void drawArmory(Game * game);
+void armoryInput(Game * game, Input input);
+void freeArmory(Armory * armory);

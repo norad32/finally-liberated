@@ -1,0 +1,860 @@
+#include "battle/movement/altitude.hpp"
+#include "battle/movement/orders.hpp"
+#include "battle/movement/route_progress.hpp"
+#include "battle/movement/step.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
+#include "support/patrol.hpp"
+#include "support/skirmish.hpp"
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <new>
+
+namespace
+{
+
+// The selected vehicle faces north with open ground ahead.
+struct Orders : test_support::Skirmish
+{
+    Orders()
+    {
+        session->search.routeCosts.allocate(size_t{size} * size);
+        REQUIRE(session->search.routeCosts);
+        type.flags = unit_type_flag::vehicle;
+        type.speed = 4;
+        shooter->movement = 8;
+    }
+
+    bool advance() { return issueOrder(*game, 10, 7); }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_StartMoving", "[battle][orders]")
+{
+    REQUIRE(advance());
+    CHECK(shooter->route.active);
+    CHECK(shooter->movement == 6);
+    CHECK(battle->phase.is(Phase::Moving));
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_AnotherActionIsRunning", "[battle][orders]")
+{
+    battle->phase.pause(100);
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_MovementIsSpent", "[battle][orders]")
+{
+    shooter->movement = 0;
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_DriveIsDestroyed", "[battle][orders]")
+{
+    shooter->disabledSlots = drive_flag::destroyed;
+    CHECK_FALSE(advance());
+    CHECK(shooter->movement == 8);
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay", "[battle][orders]")
+{
+    REQUIRE(advance());
+    routes::midpoint(*session, *shooter);
+    shooter->disabledSlots = drive_flag::destroyed;
+    CHECK_FALSE(routes::beginStep(*game, *shooter));
+    CHECK(shooter->route.count == 0);
+    CHECK(shooter->movement == 6);
+}
+
+TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasTurned", "[battle][orders]")
+{
+    for (int heading = 0; heading < board::directions; heading++)
+    {
+        auto & drive = timing->drive.front().at(heading);
+        drive.count = 1;
+        drive.steps.front() = {.ms = 10, .dx = heading == 2 ? 2 : 0, .dy = heading == 0 ? -2 : 0};
+    }
+
+    REQUIRE(advance());
+    shooter->position.facing = board::standing(2);
+    int ticks = 0;
+
+    while (!routes::driveTick(*shooter, 10) && (ticks < 100))
+    {
+        ticks++;
+    }
+
+    CHECK(ticks < 100);
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsDugIn", "[battle][orders]")
+{
+    shooter->dugIn = true;
+    CHECK_FALSE(advance());
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_DestinationIsOffTheMap", "[battle][orders]")
+{
+    CHECK_FALSE(issueOrder(*game, size, 7));
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_MoveOnlySelectedUnit", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    mate.movement = 8;
+    REQUIRE(advance());
+    CHECK_FALSE(mate.route.active);
+}
+
+TEST_CASE_METHOD(Orders, "IssueOrder_Should_MoveWholeDetachment_If_MovingInFormation", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    Unit & stranger = add(type, 0, {.x = 14, .y = 10});
+    mate.movement = stranger.movement = 8;
+    stranger.detachment = 1;
+    session->moveInFormation = true;
+    REQUIRE(advance());
+    CHECK(mate.route.active);
+    CHECK(mate.route.goal.x == 12);
+    CHECK(mate.route.goal.y == 7);
+    CHECK_FALSE(stranger.route.active);
+}
+
+namespace
+{
+
+bool isWaiting(const Unit & unit)
+{
+    return (unit.flags & unit_flag::waiting) != 0U;
+}
+
+// A second vehicle stands on the next tile.
+struct Queue : Orders
+{
+    Unit * ahead = &add(type, 0, {.x = 10, .y = 9});
+
+    Queue()
+    {
+        ahead->movement = 8;
+        ahead->route.goal = ahead->position;
+        shooter->route.goal = {.x = 10, .y = 7};
+        shooter->route.count = 1;
+        shooter->route.runs.front() = {.length = 3, .direction = 0};
+    }
+
+    void drive(int y) const
+    {
+        ahead->route.goal = {.x = 10, .y = y};
+        ahead->route.resume = true;
+        session->moveInFormation = true;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_Wait_If_UnitAheadIsUnderWay", "[battle][orders]")
+{
+    drive(6);
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK(isWaiting(*shooter));
+    CHECK_FALSE(shooter->route.active);
+    CHECK(shooter->route.count == 1);
+    CHECK(shooter->movement == 8);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_MoveOn_If_WayIsClearAgain", "[battle][orders]")
+{
+    drive(6);
+    REQUIRE(routes::beginStep(*game, *shooter));
+    ahead->position = {.x = 10, .y = 8};
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.active);
+    CHECK(shooter->route.next.y == 9);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_GoAround_If_NothingMovesUnitAheadOn", "[battle][orders]")
+{
+    drive(6);
+    session->moveInFormation = false;
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.runs.front().direction != 0);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_GoAround_If_UnitAheadStandsStill", "[battle][orders]")
+{
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+    CHECK(shooter->route.count != 0);
+    CHECK(shooter->route.runs.front().direction != 0);
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_NotWait_If_UnitAheadHasNoOrder", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    ahead->route.goal = {};
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+}
+
+TEST_CASE_METHOD(Queue, "BeginStep_Should_NotWait_If_UnitAheadIsWaitingToo", "[battle][orders]")
+{
+    drive(6);
+    ahead->flags |= unit_flag::waiting;
+    CHECK(routes::beginStep(*game, *shooter));
+    CHECK_FALSE(isWaiting(*shooter));
+}
+
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishTurning_If_AnotherOneWaits", "[battle][orders]")
+{
+    drive(6);
+    session->moveInFormation = true;
+    battle->phase.move();
+    ahead->route.rotating = true;
+    ahead->route.heading = 2;
+    REQUIRE(routes::beginStep(*game, *shooter));
+    REQUIRE(isWaiting(*shooter));
+
+    for (int poll = 0; (poll < 10) && !ahead->route.active; poll++)
+    {
+        pollRoutes(*game);
+    }
+
+    CHECK(ahead->route.active);
+}
+
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetEveryUnitTurn_If_DetachmentMovesInFormation", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    shooter->route = {};
+    ahead->position.x = 12;
+    REQUIRE(issueOrder(*game, 14, 10));
+    REQUIRE(shooter->route.rotating);
+    REQUIRE(ahead->route.rotating);
+
+    for (int poll = 0; poll < 10; poll++)
+    {
+        pollRoutes(*game);
+    }
+
+    CHECK((ahead->flags & unit_flag::inTransit) != 0U);
+    CHECK((shooter->flags & unit_flag::inTransit) != 0U);
+}
+
+TEST_CASE_METHOD(Queue, "IssueOrder_Should_LetRearUnitWait_If_DetachmentMovesInFormation", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    shooter->route = {};
+    REQUIRE(issueOrder(*game, 10, 7));
+    CHECK(isWaiting(*shooter));
+    CHECK(shooter->undo.valid);
+    CHECK(ahead->route.active);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestorePositionAndMovement", "[battle][orders]")
+{
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 7};
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->movement == 8);
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_WorkOnlyOnce", "[battle][orders]")
+{
+    REQUIRE(advance());
+    undoOrder(*game);
+    shooter->movement = 3;
+    undoOrder(*game);
+    CHECK(shooter->movement == 3);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_ChangeAltitude", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 2 * board::elevationStep;
+    CHECK(adjustFlight(*game, *shooter, board::elevationStep));
+    CHECK(shooter->altitude == 3 * board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithAircraft", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 2 * board::elevationStep;
+    REQUIRE(adjustFlight(*game, *shooter, board::elevationStep));
+    CHECK(session->battleView->marker_dz == board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_TakeBackEveryOrder_If_UnitMovedTwice", "[battle][orders]")
+{
+    REQUIRE(advance());
+    routes::stop(*game, *shooter);
+    battle->phase.rest();
+    shooter->position = {.x = 10, .y = 7};
+    REQUIRE(issueOrder(*game, 10, 5));
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->movement == 8);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnToTileWhereEnemyAppeared", "[battle][orders]")
+{
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 9};
+    updateLinesOfSight(*session, *shooter);
+    shooter->position = {.x = 10, .y = 7};
+    shooter->movement = 2;
+    updateLinesOfSight(*session, *shooter);
+    undoOrder(*game);
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movement == 6);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnToStart_If_EnemyWasInSightBefore", "[battle][orders]")
+{
+    updateLinesOfSight(*session, *shooter);
+    REQUIRE(advance());
+    shooter->position = {.x = 10, .y = 9};
+    updateLinesOfSight(*session, *shooter);
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnSquadToCover_If_ItMovedInFormation", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 12, .y = 10});
+    mate.flags |= unit_flag::squad;
+    mate.dugIn = true;
+    mate.movement = 8;
+    session->moveInFormation = true;
+    REQUIRE(advance());
+    CHECK_FALSE(mate.dugIn);
+    undoOrder(*game);
+    CHECK(mate.dugIn);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_TakeBackWholeFormation_If_FormationWasSwitchedOff", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 14, .y = 14});
+    mate.movement = 8;
+    session->moveInFormation = true;
+    REQUIRE(issueOrder(*game, 10, 6));
+    REQUIRE(mate.undo.valid);
+    shooter->position.y = 6;
+    mate.position.y = 10;
+    session->moveInFormation = false;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(mate.position.y == 14);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_LeaveUnitInPlace_If_ItsOldTileIsTaken", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 14, .y = 14});
+    const Unit & blocker = add(type, 0, {.x = 10, .y = 10});
+    shooter->undo = shooter->undoPoint();
+    mate.undo = mate.undoPoint();
+    shooter->position.y = 6;
+    mate.position.y = 8;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 6);
+    CHECK(mate.position.y == 14);
+    CHECK(blocker.position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_SendOnlyOneBack_If_MateFoundEnemyOnOldTileOfLeader", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 10, .y = 10});
+    shooter->undo = shooter->undoPoint();
+    mate.undo = mate.undoPoint();
+    shooter->position.y = 6;
+    mate.position.y = GENERATE(8, 10);
+    undoOrder(*game);
+    CHECK_FALSE(sameTile(shooter->position, mate.position));
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_BringAircraftBack_If_UnitStandsBelow", "[battle][orders]")
+{
+    add(type, 0, {.x = 10, .y = 10});
+    shooter->flags |= unit_flag::aircraft;
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestoreAltitude", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 3 * board::elevationStep;
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    shooter->altitude = board::elevationStep;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->altitude == 3 * board::elevationStep);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
+{
+    REQUIRE(advance());
+    session->battleView->refresh_hint = false;
+    undoOrder(*game);
+    CHECK(session->battleView->refresh_hint);
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_AircraftWouldTouchGround", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = board::elevationStep;
+    CHECK_FALSE(adjustFlight(*game, *shooter, -board::elevationStep));
+}
+
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
+{
+    CHECK_FALSE(adjustFlight(*game, *shooter, board::elevationStep));
+}
+
+TEST_CASE_METHOD(test_support::Assault, "ChargeTarget_Should_KeepLastPath", "[battle][orders]")
+{
+    const std::unique_ptr<Game> game{new (std::nothrow) Game{}};
+    REQUIRE(game);
+    game->session.battle = std::make_unique<Battle>();
+    game->session.turn = 1;
+    auto & attacker = game->session.units.front();
+    attacker = session->units.front();
+    game->session.units.at(1) = session->units.at(1);
+    attacker.route.runs.front() = Run{.length = 2, .direction = 1};
+    chargeTarget(*game, attacker, game->session.units.at(1));
+    CHECK(attacker.route.runs.front().length == 2);
+}
+
+namespace
+{
+
+// The human leads army two and watches army one, which the AI plays.
+struct WatchedMove : Orders
+{
+    WatchedMove()
+    {
+        session->search.influence.allocate(size_t{size} * size);
+        REQUIRE(session->search.influence);
+        session->zoom = 2;
+        game->options.watch_ai = 1;
+        session->turn = 0;
+        session->viewer = 1;
+        shooter->flags |= 1U;
+        // Nobody is left to spot the unit on the way.
+        target->flags |= unit_flag::destroyed;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(WatchedMove, "AiMove_Should_ArriveAtOnce_If_PlayerCannotSeeTheUnit", "[battle][orders]")
+{
+    aiMove(*game, *shooter, 10, 7);
+    CHECK(shooter->position.y == 7);
+}
+
+TEST_CASE_METHOD(WatchedMove, "AiMove_Should_MoveStepByStep_If_PlayerSeesTheUnit", "[battle][orders]")
+{
+    shooter->flags |= 2U;
+    aiMove(*game, *shooter, 10, 7);
+    CHECK(shooter->position.y > 7);
+}
+
+namespace
+{
+
+// The unit charges south while the battle runs.
+struct Charge : Orders
+{
+    static constexpr int south = 4;
+
+    Charge()
+    {
+        add(foe, 1, {.x = 20, .y = 20});
+        shooter->art = target->art = nullptr;
+        shooter->position.facing = board::standing(south);
+        shooter->target = 1;
+        type.closeAssaultFactor = 20;
+        timing->idle.fill({.ms = 100});
+        timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+        timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
+        timing->altitude.back().at(south) = {.ms = 10, .dy = 1};
+        session->zoom = 2; // The whole map fits, so the view never pans.
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        game->screen = Screen::Battle;
+        battle->speed = 1;
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->animation, battle, 10, 0);
+    }
+
+    void run()
+    {
+        chargeTarget(*game, *shooter, *target);
+
+        for (uint32_t now = 10; now <= 5000; now += 10)
+        {
+            pollGame(game.get(), now);
+        }
+    }
+
+    [[nodiscard]] bool isLost() const { return (target->flags & unit_flag::destroyed) != 0U; }
+
+    void fly(int levels)
+    {
+        shooter->flags |= unit_flag::aircraft;
+        shooter->altitude = levels * board::elevationStep;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoaded", "[battle][orders]")
+{
+    run();
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LandForCloseCombat_If_UnitIsFlying", "[battle][orders]")
+{
+    fly(3);
+    run();
+    CHECK(shooter->altitude == board::elevationStep);
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LandBesideTarget_If_UnitIsAlreadyThere", "[battle][orders]")
+{
+    fly(3);
+    target->position = {.x = 10, .y = 11};
+    run();
+    CHECK(shooter->altitude == board::elevationStep);
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_FlyOntoTile_If_FlyingUnitBeatsSquad", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    run();
+    CHECK(isLost());
+    CHECK(sameTile(shooter->position, target->position));
+    CHECK(battle->phase.idle());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LoseFlyingUnit_If_SquadIsStronger", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    type.closeAssaultFactor = 0;
+    foe.closeAssaultFactor = 20;
+    run();
+    CHECK((shooter->flags & unit_flag::destroyed) != 0U);
+    CHECK_FALSE(isLost());
+    CHECK_FALSE(battle->phase.is(Phase::CloseCombat));
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_ArriveAtOnce_If_NobodyIsLeftToSeeTheUnit", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    session->units.at(2).flags |= unit_flag::destroyed;
+    shooter->flags |= 2U;
+    session->viewer = 1;
+    game->options.watch_ai = 1;
+    chargeTarget(*game, *shooter, *target);
+
+    for (uint32_t now = 10; (now <= 5000) && !isLost(); now += 10)
+    {
+        pollGame(game.get(), now);
+    }
+
+    REQUIRE(isLost());
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_StayBesideSquad_If_UnitIsOnTheGround", "[battle][orders]")
+{
+    target->flags |= unit_flag::squad;
+    run();
+    CHECK(isLost());
+    CHECK_FALSE(sameTile(shooter->position, target->position));
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndCharge_If_GroundIsTooHighToLand", "[battle][orders]")
+{
+    fly(4);
+    target->position = {.x = 10, .y = 11};
+    mapCell(session->map, 10, 10)->feature = 2U * board::elevationStep;
+    run();
+    CHECK(shooter->altitude == 4 * board::elevationStep);
+    CHECK_FALSE(shooter->route.charging);
+    CHECK_FALSE(isLost());
+}
+
+namespace
+{
+
+// A squad with a target too far away to reach this turn.
+struct SquadMove : Orders
+{
+    uint32_t now{};
+
+    SquadMove()
+    {
+        constexpr int south = 4;
+        add(foe, 1, {.x = 20, .y = 20});
+        type.flags = unit_type_flag::infantry;
+        shooter->flags |= unit_flag::squad;
+        shooter->position = {.x = 10, .y = 4, .facing = board::standing(south)};
+        target->position.y = 20;
+        timing->idle.fill({.ms = 100});
+
+        constexpr std::array<int, board::directions> dx = {0, 2, 4, 2, 0, -2, -4, -2};
+        constexpr std::array<int, board::directions> dy = {-2, -1, 0, 1, 2, 1, 0, -1};
+
+        for (size_t d = 0; d < dx.size(); d++)
+        {
+            timing->walk.at(d) = {.steps = {{{.ms = 40, .dx = dx.at(d), .dy = dy.at(d)}}}, .count = 1};
+        }
+
+        shooter->memberDelays = {0, 5, 10, 25, 0}; // The leader waits for the others.
+        session->zoom = 2;                         // The whole map fits, so the view never pans.
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        game->screen = Screen::Battle;
+        battle->speed = 1;
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->animation, battle, 10, 0);
+    }
+
+    [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->members, &Member::walking); }
+
+    // The phase ends while the leader still waits for the others halfway through the last step.
+    void spendLastPoint()
+    {
+        REQUIRE(issueOrder(*game, 10, 8));
+
+        while ((!battle->phase.idle() || !isWalking()) && (now < 20000))
+        {
+            now += 10;
+            pollGame(game.get(), now);
+        }
+
+        REQUIRE(shooter->movement == 0);
+        REQUIRE(shooter->route.finishing);
+        REQUIRE(isWalking());
+    }
+
+    // Returns false if the squad never stops.
+    bool finish()
+    {
+        for (const uint32_t end = now + 20000; now < end;)
+        {
+            now += 10;
+            pollGame(game.get(), now);
+        }
+
+        return battle->phase.idle() && !shooter->route.active;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_PayOncePerStep_If_SquadCharges", "[battle][orders]")
+{
+    shooter->movement = 9;
+    chargeTarget(*game, *shooter, *target);
+    CHECK(finish());
+    CHECK(shooter->movement == 1);
+    CHECK(shooter->position.y == 8);
+}
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_EndCharge_If_LastPointIsSpent", "[battle][orders]")
+{
+    chargeTarget(*game, *shooter, *target);
+    CHECK(finish());
+    CHECK(shooter->movement == 0);
+    CHECK_FALSE(shooter->route.charging);
+}
+
+TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_EndCharge_If_TargetIsForgotten", "[battle][orders]")
+{
+    chargeTarget(*game, *shooter, *target);
+
+    while (!isWalking() && (now < 1000))
+    {
+        now += 10;
+        pollGame(game.get(), now);
+    }
+
+    REQUIRE(isWalking());
+    shooter->target = -1;
+    CHECK(finish());
+    CHECK_FALSE(shooter->route.charging);
+    CHECK_FALSE(isWalking());
+    CHECK(shooter->position.y == 5);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_WalkingModelDies", "[battle][orders]")
+{
+    REQUIRE(issueOrder(*game, 10, 7));
+    REQUIRE(shooter->members.at(1).walking);
+    shooter->memberDelays.at(1) = 0;
+    CHECK(finish());
+    CHECK(shooter->position.y == 7);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_MateGotNewOrderDuringItsLastStep", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 13, .y = 4, .facing = shooter->position.facing});
+    mate.flags |= unit_flag::squad;
+    mate.memberDelays = shooter->memberDelays;
+    mate.movement = 9;
+    spendLastPoint();
+    chargeTarget(*game, *shooter, *target);
+    CHECK(finish());
+    session->selected = session->unitIndex(mate);
+    session->moveInFormation = true;
+    REQUIRE(issueOrder(*game, 13, 6));
+    CHECK(finish());
+    CHECK(mate.position.y == 6);
+    CHECK_FALSE(isWalking());
+}
+
+TEST_CASE_METHOD(SquadMove, "UndoOrder_Should_StopModels_If_LastStepIsStillRunning", "[battle][orders]")
+{
+    spendLastPoint();
+    REQUIRE(shooter->undo.valid);
+    undoOrder(*game);
+    CHECK(shooter->position.y == 4);
+    CHECK_FALSE(isWalking());
+    CHECK_FALSE(shooter->route.finishing);
+}
+
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_PayOncePerStep_If_LastMoveWasInterrupted", "[battle][orders]")
+{
+    shooter->route.resume = true;
+    REQUIRE(issueOrder(*game, 10, 7));
+    CHECK(finish());
+    CHECK(shooter->movement == 2);
+    CHECK(shooter->position.y == 7);
+}
+
+namespace
+{
+
+struct DigIn : Orders
+{
+    DigIn()
+    {
+        type.flags = unit_type_flag::infantry;
+        type.count = 1;
+        shooter->flags |= unit_flag::squad;
+        timing->idleCount.fill(1);
+        std::ranges::for_each(timing->dugIn, [](auto & steps) { steps.count = 1; });
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_SpendMovementAndShots", "[battle][orders]")
+{
+    REQUIRE(digIn(*game, *shooter) == DigInResult::Started);
+    CHECK((shooter->digging && (shooter->movement == 0) && (shooter->uses == 0)));
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadHasMoved", "[battle][orders]")
+{
+    shooter->movement = type.speed - 1;
+    CHECK(digIn(*game, *shooter) == DigInResult::TooTired);
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_SquadIsDugInAlready", "[battle][orders]")
+{
+    shooter->dugIn = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::Refused);
+}
+
+TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][orders]")
+{
+    shooter->dugIn = true;
+    const int movement = shooter->movement;
+    const auto dice = game->rng.state;
+    shooter->followersDugIn = true;
+    CHECK(leaveCover(*game, *shooter));
+    CHECK_FALSE(shooter->dugIn);
+    CHECK_FALSE(shooter->followersDugIn);
+    CHECK(shooter->movement == movement);
+    CHECK(game->rng.state == dice);
+    CHECK_FALSE(leaveCover(*game, *shooter));
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BeRefused_If_BattleIsInCity", "[battle][orders]")
+{
+    session->map.city = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
+}
+
+TEST_CASE_METHOD(DigIn, "DigIn_Should_BlameGroundFirst_If_SquadHasMovedToo", "[battle][orders]")
+{
+    shooter->movement = 0;
+    session->map.city = true;
+    CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
+}
+
+namespace
+{
+
+// A squad has used up its movement on the way to the north. Its leader is walking north-east.
+struct LastStep : Orders
+{
+    static constexpr Position planned{.x = 10, .y = 9};
+    Position turned = board::adjacent(shooter->position, 1);
+
+    LastStep()
+    {
+        shooter->flags |= unit_flag::squad;
+        shooter->movement = 0;
+        shooter->members.at(board::leader).action = board::withHeading(board::advancing, 1);
+        shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_FollowLeader_If_MoveHasEnded", "[battle][orders]")
+{
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, turned));
+}
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_KeepPlannedTile_If_AnotherUnitStandsInTheWay", "[battle][orders]")
+{
+    add(type, 0, turned);
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, planned));
+}

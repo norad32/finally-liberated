@@ -1,4 +1,4 @@
-#include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "support/campaign_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -77,8 +77,8 @@ TEST_CASE_METHOD(MarchSave, "LoadSlot_Should_RejectMarchBeforeEnemyDraw_If_Victo
 TEST_CASE_METHOD(MarchSave, "LoadSlot_Should_AllowLeaderLoss_If_AttackingAfterFirstReinforcement", "[io][save][campaign]")
 {
     session.stage = 6;
-    session.force_count = 3;
-    session.regions.front().retained_count = 1;
+    session.forceCount = 3;
+    session.regions.front().retainedCount = 1;
     session.no_leader = true;
     CHECK(reachesEnemyDraw(autosave()));
 }
@@ -86,8 +86,8 @@ TEST_CASE_METHOD(MarchSave, "LoadSlot_Should_AllowLeaderLoss_If_AttackingAfterFi
 TEST_CASE_METHOD(MarchSave, "LoadSlot_Should_RejectMissingLeader_If_AttackingBeforeFirstReinforcement", "[io][save][campaign]")
 {
     session.stage = 4;
-    session.force_count = 2;
-    session.regions.front().retained_count = 1;
+    session.forceCount = 2;
+    session.regions.front().retainedCount = 1;
     session.no_leader = true;
     CHECK_FALSE(reachesEnemyDraw(autosave()));
 }

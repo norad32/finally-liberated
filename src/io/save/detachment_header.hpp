@@ -6,7 +6,7 @@
 
 struct Catalog;
 struct DetachmentCard;
-struct MatchState;
+struct Session;
 struct Reader;
 struct Session;
 struct UnitType;
@@ -41,7 +41,7 @@ struct DetachmentHeader
 };
 
 [[nodiscard]] bool
-writeDetachmentHeader(Writer & writer, const MatchState & match, DetachmentContext context, const DetachmentCard & card);
+writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card);
 [[nodiscard]] std::optional<DetachmentHeader>
 readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog, DetachmentContext context, int rosterIndex);
 

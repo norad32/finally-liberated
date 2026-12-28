@@ -1,6 +1,9 @@
 #include "fl/io/catalog.hpp"
 #include <array>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 
 TEST_CASE("FindWeapon_Should_ReturnFirstRecord_If_KeysAreDuplicated", "[io][catalog]")
 {
@@ -50,4 +53,32 @@ TEST_CASE("FindDetachmentCard_Should_IgnoreCardsBeyondCatalogCount", "[io][catal
     std::array<DetachmentCard, 2> cards{{{.key = 17}, {.key = 90}}};
     const Catalog catalog{.detachmentCards = cards.data(), .detachmentCardCount = 1};
     CHECK(findDetachmentCard(&catalog, 90) == nullptr);
+}
+
+TEST_CASE("Weapon_Should_NameItsEffect", "[io][catalog]")
+{
+    struct Case
+    {
+        int16_t key;
+        uint32_t flags;
+        WeaponEffect effect;
+    };
+
+    const auto weapon = GENERATE(Case{1001, 0x00000000U, WeaponEffect::Shot},
+                                 Case{1021, 0x20000000U, WeaponEffect::AreaShot},
+                                 Case{1052, 0x800400e0U, WeaponEffect::PulsaRokkit},
+                                 Case{1003, 0xa0080001U, WeaponEffect::BarrageMissile},
+                                 Case{1071, 0x80080002U, WeaponEffect::WarpMissile},
+                                 Case{1069, 0x80080004U, WeaponEffect::VortexMissile},
+                                 Case{1064, 0x4004000bU, WeaponEffect::LiftaDroppa},
+                                 Case{1018, 0x4006000dU, WeaponEffect::KustomKannon},
+                                 Case{1073, 0x4000000cU, WeaponEffect::WeirdboyTower},
+                                 Case{1011, 0x00020000U, WeaponEffect::BubbleChukka},
+                                 Case{1031, 0x98140003U, WeaponEffect::Flame},
+                                 Case{1063, 0x98100005U, WeaponEffect::Snapper},
+                                 Case{1019, 0xa0010006U, WeaponEffect::DestroyerRockets},
+                                 Case{1, 0x8000000fU, WeaponEffect::Shot},
+                                 Case{1, 0x4000000fU, WeaponEffect::Shot});
+    CAPTURE(weapon.key);
+    CHECK((Weapon{.key = weapon.key, .flags = weapon.flags}.effect() == weapon.effect));
 }

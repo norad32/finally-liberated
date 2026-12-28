@@ -1,6 +1,6 @@
 #include "render/actions.hpp"
+#include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
@@ -168,7 +168,7 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
         const int damaged = byte(&first);
         const int z = static_cast<int16_t>(word(&first));
 
-        /* Negative durations signal callbacks, not CELs. */
+        // A negative duration is a mark, not a frame.
         if (static_cast<int16_t>(duration) < 0)
         {
             if (variant.page != 0)
@@ -176,6 +176,7 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
                 return false;
             }
 
+            (pose->count == 0 ? pose->markBefore : pose->markAfter) = true;
             continue;
         }
 
@@ -282,7 +283,7 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
 
     if ((unit->unitType->flags & unit_type_flag::configurable) != 0U)
     {
-        if (!validMounts(unit))
+        if (!validMounts(*unit))
         {
             return false;
         }
@@ -397,7 +398,7 @@ bool readActions(Game * game, File archive, int key, unsigned base, unsigned len
     /* A Dragster has weapon slots but no recoil poses. Like the
        optional Close Combat banks, an incomplete directional set is invalid. */
     const bool absent = (found == 0U) && ((base == 0x100) || (base == 0x1100) || (base == 0x2008) || (base == 0x4008) ||
-                                          ((key == 3120) && ((base == 0x20) || (base == 0x40))));
+                                          ((key == unit_key::dragster) && ((base == 0x20) || (base == 0x40))));
     return (absent || (found == binary::bit(length) - 1)) && (total == 0) && (reader.left == 0U);
 }
 
@@ -424,7 +425,7 @@ bool actions(Game * game, File archive, int key, unsigned base, unsigned length,
 bool unitLayer(Game * game, const Unit * unit, Sprite * layer)
 {
     ChannelStep step = layer->ordinary;
-    const bool damaged = (layer->damaged.page != 0) && ((unit->damaged_channels & (1U << step.channel)) != 0U);
+    const bool damaged = (layer->damaged.page != 0) && ((unit->damagedChannels & (1U << step.channel)) != 0U);
 
     if (damaged)
     {

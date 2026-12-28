@@ -1,10 +1,9 @@
 #include "io/save/battle_detachment.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"
 #include "io/save/detachment_header.hpp"
-#include "io/save/format.hpp"
 #include "io/save/writer.hpp"
 #include <optional>
 
@@ -16,12 +15,12 @@ namespace
 
 DetachmentContext detachmentContext(const Session & session, int side, int index)
 {
-    return {.side = side, .index = index, .experience = detachmentExperience(&session, side, index)};
+    return {.side = side, .index = index, .experience = detachmentExperience(session, side, index)};
 }
 
 bool checkOrders(const Session & session, bool shared, int side, const DetachmentHeader & header, bool actionable)
 {
-    const bool spent = (header.flags & slot_rules::spent) != 0U;
+    const bool spent = (header.flags & detachment_flag::spent) != 0U;
 
     if (header.count == 0)
     {
@@ -35,7 +34,7 @@ bool checkOrders(const Session & session, bool shared, int side, const Detachmen
         return true;
     }
 
-    if ((side != session.turn) && ((session.round > 1) || (session.turn != 0)))
+    if ((side != session.turn) && ((session.round > 1) || (side < session.turn)))
     {
         return spent;
     }
@@ -103,7 +102,7 @@ std::optional<int> readBattleDetachment(Reader & reader,
 
     // Quick Battle deploys every purchase. A first-turn manual save can
     // already have casualties, including ones without wrecks.
-    return (session.flags & match_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
+    return (session.flags & session_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
 }
 
 } // namespace save_io

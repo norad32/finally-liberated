@@ -1,6 +1,8 @@
-#include "fl/game.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/campaign/forces.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "support/roster_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -34,7 +36,7 @@ struct VeteranForce : RosterSave
         force.cards.front() = &card;
         force.slots.front() = 3;
         force.roster.serial.front() = 5;
-        force.roster.next_serial.front() = 9;
+        force.roster.nextSerial.front() = 9;
         force.roster.experience.front() = 2;
         force.roster.strength.front() = 2;
         force.roster.live.front() = 0xa00000U;
@@ -76,18 +78,18 @@ TEST_CASE_METHOD(VeteranForce, "SaveSlot_Should_ReproduceCampaignSaveAfterReimpo
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepCompanyGapsInRegimentMask", "[io][save][roster]")
 {
-    session.roster.front().mask = 9;
-    session.companies.front() = 2;
+    session.armies.front().roster.mask = 9;
+    session.armies.front().companies = 2;
     CHECK(savedRoster().substr(28, 4) == "\0\0\x09\0"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_LeaveStrategicGridEmpty_If_UnitsHaveDeployed", "[io][save][roster]")
 {
-    session.anchors.front().front() = {.x = 11, .y = 24, .facing = 2};
+    session.armies.front().anchors.front() = {.x = 11, .y = 24, .facing = 2};
     CHECK(savedRoster().substr(34, 16) == "\0\0\0\0\xfe\xff\xff\xff\0\0\0\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitComputerRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitAiRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
 {
     CHECK(savedRoster().substr(4130, 12) == "\0\0\0\0\0\0\0\0\0\0\0\0"sv);
 }
@@ -95,8 +97,9 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitComputerRoster_If_QuickBattleI
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecond", "[io][save][roster]")
 {
     const std::array<uint8_t, 2> second{13, 14};
-    session.owner = 1;
-    session.second_army = {.p = second.data(), .left = second.size()};
+    session.viewer = 1;
+    setOnlyHuman(session, 1);
+    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 
@@ -104,9 +107,9 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_Playing
 {
     const std::array<uint8_t, 3> first{11, 0, 17};
     const std::array<uint8_t, 2> second{13, 14};
-    session.hotseat = true;
-    session.saved_army = {.p = first.data(), .left = first.size()};
-    session.second_army = {.p = second.data(), .left = second.size()};
+    session.armies.at(1).human = true;
+    session.armies.front().source = {.p = first.data(), .left = first.size()};
+    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
     CHECK(savedRoster().starts_with("\x0b\0\x11\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 

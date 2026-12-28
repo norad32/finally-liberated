@@ -11,13 +11,13 @@
 namespace save_io
 {
 
-void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int company, std::span<const int> detachments)
+void writeCompanyHeader(Writer & writer, const Session & session, int side, int company, std::span<const int> detachments)
 {
     constexpr size_t leadingPadding = 8;
     constexpr size_t trailingPadding = 14;
 
     // On a regional strip only the final detachment sets the company heading.
-    const int heading = detachments.empty() ? 0 : match.anchors.at(side).at(detachments.back()).facing;
+    const int heading = detachments.empty() ? 0 : session.armies.at(side).anchors.at(detachments.back()).facing;
     put32(&writer, static_cast<uint32_t>(detachments.size()));
     put32(&writer, company);
     append(&writer, nullptr, leadingPadding);
@@ -25,13 +25,13 @@ void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int
     append(&writer, nullptr, trailingPadding);
 }
 
-std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const MatchState & match, unsigned company, unsigned compact)
+std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact)
 {
-    constexpr unsigned customRoster = match_flag::quickBattle | slot_rules::reinforcedFlag;
+    constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
     const unsigned count = dword(&reader);
     const unsigned index = dword(&reader);
-    const unsigned firstCompanyCount = (match.flags & match_flag::opening) != 0 ? 4 : 3;
-    const bool preset = (match.force_count == 0) && ((match.flags & customRoster) == 0);
+    const unsigned firstCompanyCount = (session.flags & session_flag::opening) != 0 ? 4 : 3;
+    const bool preset = (session.forceCount == 0) && ((session.flags & customRoster) == 0);
 
     // A fresh battle retains gaps in the roster. A resave numbers the same
     // companies consecutively without changing the stored roster.

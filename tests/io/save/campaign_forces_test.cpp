@@ -1,4 +1,4 @@
-#include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "support/campaign_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <string_view>
@@ -13,12 +13,12 @@ struct OffensiveSave : test_support::CampaignSave
     OffensiveSave()
     {
         session.stage = 4;
-        session.force_count = 2;
+        session.forceCount = 2;
         session.force_index = 1;
         session.forces.front().name.front() = 'A';
         session.forces.front().actions = 1;
         session.forces.at(1).name.front() = 'B';
-        session.regions.front().retained_count = 1;
+        session.regions.front().retainedCount = 1;
     }
 };
 
@@ -48,14 +48,14 @@ TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RejectAttack_If_SelectedRegimen
 
 TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RejectThirdForceBeforeReinforcement", "[io][save][campaign]")
 {
-    session.force_count = 3;
+    session.forceCount = 3;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_IncludeThirdForce_If_ReinforcementArrived", "[io][save][campaign]")
 {
     session.stage = 5;
-    session.force_count = 3;
+    session.forceCount = 3;
     CHECK(autosave().substr(2379, 4) == "\x03\0\0\0"sv);
 }
 
@@ -70,15 +70,15 @@ TEST_CASE_METHOD(OffensiveSave,
                  "[io][save][campaign]")
 {
     session.stage = 9;
-    session.enemy_region = 35;
-    session.force_count = 3;
+    session.enemyRegion = 35;
+    session.forceCount = 3;
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
 TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_AllowFortressAttack_If_GuardIsGoneAtStageTen", "[io][save][campaign]")
 {
     session.stage = 10;
-    session.enemy_region = 35;
-    session.force_count = 3;
+    session.enemyRegion = 35;
+    session.forceCount = 3;
     CHECK(saveSlot(game.get(), 0, "Battle"));
 }

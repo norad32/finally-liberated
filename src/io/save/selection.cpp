@@ -1,4 +1,6 @@
 #include "io/save/selection.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -14,21 +16,21 @@ namespace save_io
 namespace
 {
 
-bool validWithdrawal(const MatchState & match)
+bool validWithdrawal(const Session & session)
 {
-    constexpr unsigned withdrawMask = 0x90U;
+    constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
     bool ready = false;
 
-    for (int i = 0; i < match.count; i++)
+    for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = match.units.at(i);
+        const Unit & unit = session.units.at(i);
 
         if ((unit.flags & withdrawMask) != withdrawMask)
         {
             continue;
         }
 
-        if ((unit.side != match.turn) || (unit.movement != 0) || (unit.snapFireShots != 0) || (unit.uses != 0))
+        if ((unit.side != session.turn) || (unit.movement != 0) || (unit.snapFireShots != 0) || (unit.uses != 0))
         {
             return false;
         }
@@ -39,40 +41,41 @@ bool validWithdrawal(const MatchState & match)
     return ready;
 }
 
-bool validSelectionSide(const MatchState & match, unsigned pending, int side)
+bool validSelectionSide(const Session & session, Phase phase, int side)
 {
-    // The computer's outgoing selection can survive into the last zero-point
+    // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped turns.
-    const bool handover = pending == field_action::handover;
-    const bool terminal = (match.review != 0) || ((match.force_count != 0) && (match.turn != match.owner) &&
-                                                  (((match.turn != 0) ? match.enemy_points : match.points) == 0));
+    const bool handover = phase == Phase::Handover;
+    const bool terminal = (session.review != 0) || ((session.forceCount != 0) && (session.turn != session.viewer) &&
+                                                    (session.armies.at(session.turn).points == 0));
 
     if (handover && terminal)
     {
         return true;
     }
 
-    return side == (!match.hotseat && handover ? static_cast<int>(match.turn == 0) : match.owner);
+    // At a handover the outgoing army is still selected.
+    return (side == session.viewer) || (handover && (side != session.turn));
 }
 
 } // namespace
 
-void writeSelection(Writer & writer, const MatchState & match)
+void writeSelection(Writer & writer, const Session & session)
 {
     // The file uses one-based unit IDs, not positions in the compacted unit array.
-    const Battle & battle = *match.battle;
-    put32(&writer, battle.no_selection ? 0 : std::to_underlying(match.units.at(match.selected).id) + 1);
+    const Battle & battle = *session.battle;
+    put32(&writer, battle.noSelection ? 0 : std::to_underlying(session.units.at(session.selected).id) + 1);
     put32(&writer, battle.laterTarget);
     put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
     const int prior = battle.priorSelection;
-    put32(&writer, prior < 0 ? 0 : std::to_underlying(match.units.at(prior).id) + 1);
+    put32(&writer, prior < 0 ? 0 : std::to_underlying(session.units.at(prior).id) + 1);
 }
 
-SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pending)
+SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
 {
     const unsigned selected = dword(&reader);
 
-    if ((pending == field_action::withdraw) && (!validWithdrawal(match) || (selected != 0U)))
+    if ((phase == Phase::Withdrawing) && (!validWithdrawal(session) || (selected != 0U)))
     {
         return SelectionStatus::Invalid;
     }
@@ -82,28 +85,28 @@ SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pend
         return SelectionStatus::Empty;
     }
 
-    for (int i = 0; i < match.count; i++)
+    for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = match.units.at(i);
+        const Unit & unit = session.units.at(i);
 
         if (unit.id != UnitId{selected - 1})
         {
             continue;
         }
 
-        if (unit.transportId || !validSelectionSide(match, pending, unit.side))
+        if (unit.transportId || !validSelectionSide(session, phase, unit.side))
         {
             return SelectionStatus::Invalid;
         }
 
-        match.selected = i;
+        session.selected = i;
         return SelectionStatus::Selected;
     }
 
     return SelectionStatus::Invalid;
 }
 
-bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
+bool readStrike(Reader & reader, Session & session, SelectionStatus selection)
 {
     const unsigned laterTarget = dword(&reader);
     const unsigned used = dword(&reader);
@@ -114,24 +117,24 @@ bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
         return false;
     }
 
-    auto & battle = *match.battle;
+    auto & battle = *session.battle;
     battle.laterTarget = laterTarget;
     battle.strikeUsed = used != 0U;
 
-    if ((match.flags & match_flag::quickBattle) == 0)
+    if ((session.flags & session_flag::quickBattle) == 0)
     {
         return !battle.strikeUsed;
     }
 
     bool hasAircraft = false;
 
-    for (int i = 0; i < match.count; i++)
+    for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = match.units.at(i);
+        const Unit & unit = session.units.at(i);
 
         if (((unit.flags & unit_flag::aircraft) == 0U) || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U))
         {
-            if ((prior != 0U) && (unit.id == UnitId{prior - 1}) && (unit.side == match.owner) && !unit.transportId)
+            if ((prior != 0U) && (unit.id == UnitId{prior - 1}) && (unit.side == session.viewer) && !unit.transportId)
             {
                 battle.priorSelection = i;
             }
@@ -139,19 +142,20 @@ bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection)
             continue;
         }
 
-        hasAircraft |= unit.side == match.owner;
+        hasAircraft |= unit.side == session.viewer;
 
         if ((unit.flags & unit_flag::destroyed) != 0U)
         {
             continue;
         }
 
-        if ((selection != SelectionStatus::Selected) || (i != match.selected) || (unit.side != match.owner) || (prior == 0U))
+        if ((selection != SelectionStatus::Selected) || (i != session.selected) || (unit.side != session.viewer) ||
+            (prior == 0U))
         {
             return false;
         }
 
-        battle.sortie = &match.units.at(i);
+        battle.sortie = &session.units.at(i);
     }
 
     return (!battle.strikeUsed || hasAircraft) && ((prior != 0U) == (battle.priorSelection >= 0)) &&

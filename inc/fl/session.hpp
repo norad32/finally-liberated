@@ -1,27 +1,25 @@
 #pragma once
 
-#include "fl/battle.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/battlefield.hpp" // IWYU pragma: export
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/state.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/forces.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/render/sprites.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
-#include "fl/surface.hpp"
-#include "fl/ui/button.hpp"
-#include "fl/ui/controls.hpp"
+#include "fl/ui/battle_view.hpp"
+#include "fl/ui/match_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <list>
 #include <memory>
 #include <vector>
 
@@ -31,14 +29,11 @@ namespace game_limits
 {
 
 inline constexpr size_t campaignPathBytes = 260;
-inline constexpr size_t commanderBytes = 16;
 inline constexpr size_t departureSlots = 16;
-inline constexpr size_t deploymentControls = 18;
-inline constexpr size_t detachmentBytes = regiment_field::detachmentBytes;
+inline constexpr size_t detachmentBytes = regiment_record::detachmentBytes;
 inline constexpr size_t forceSlots = 16;
 inline constexpr size_t reserveEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
-inline constexpr size_t warningBytes = 256;
 
 } // namespace game_limits
 
@@ -58,45 +53,11 @@ struct DetachmentList
     std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::reserveEntries> records;
 };
 
-// Flags stored in the version-1090 session header.
-namespace match_flag
+struct CampaignState
 {
-
-inline constexpr uint32_t opening = 1U;
-inline constexpr uint32_t quickBattle = 2U;
-inline constexpr uint32_t tacticalSave = 4U;
-inline constexpr uint32_t deployment = 8U;
-inline constexpr uint32_t tutorial = 0x80U;
-inline constexpr uint32_t defense = 0x40U;
-
-} // namespace match_flag
-
-struct MatchState
-{
-    int edgeTicks{};
-    bool pointerOnMap{};
-    bool loadingTransport{};
-    bool placingObjective{};
-    int difficulty{};
     int budget{};
     int side{};
-    uint32_t flags{};
-    int points{};
-    int enemy_points{};
-    int count{};
-    int round{};
-    int action_mode{};
     int saved_bank{};
-    int turn{};
-    int owner{};
-    std::array<int, map_limits::objectiveSlots> objective_owner{};
-    std::array<int, 4> faction{};
-    std::array<int, 4> companies{};
-    std::array<std::array<uint32_t, map_limits::detachmentSlots>, 2> detachmentFlags{};
-    std::array<std::array<uint8_t, map_limits::detachmentSlots>, 2> vacancies{};
-    std::array<std::array<int16_t, map_limits::detachmentSlots>, 2> baseline{};
-    std::array<std::array<int16_t, map_limits::detachmentSlots>, 2> losses{};
-    std::unique_ptr<Battle> battle;
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
     uint32_t scenes_requested{};
@@ -106,91 +67,36 @@ struct MatchState
     uint8_t substep{};
     bool victory{};
     bool no_leader{};
-    // The roster uses one-based slots within each company, unlike the compact detachment index.
-    std::array<int, map_limits::detachmentSlots> localDetachmentSlot{};
-    std::array<const DetachmentCard *, map_limits::detachmentSlots> local{};
-    std::array<const DetachmentCard *, map_limits::detachmentSlots> opponent{};
-    std::array<std::array<Position, map_limits::detachmentSlots>, 2> anchors{};
-    std::array<std::array<char, game_limits::commanderBytes>, 2> commander{};
     std::array<std::array<char, record_size::titleBytes>, 2> company{};
     std::array<uint8_t, map_limits::leaderBytes> company_leader{};
     Reader saved_session{};
-    Reader saved_army{};
-    Reader second_army{};
     Reader awarded_army{};
     ReserveList reserves{};
     DetachmentList reserve_detachments{};
     std::array<char, game_limits::campaignPathBytes> campaign_path{};
     std::array<CampaignForce, game_limits::forceSlots> forces{};
-    int force_count{};
     int force_index{};
-    bool restored{};
-    bool resumed_loop{};
-    int review{};
     int last_pending{};
-    struct
-    {
-        Button done;
-        Bitmap background;
-        Bitmap banner;
-        std::array<char, game_limits::labelBytes> title{};
-        std::array<std::array<char, game_limits::labelBytes>, 2> players{};
-        std::array<char, game_limits::labelBytes> reward_title{};
-        std::array<std::array<char, game_limits::labelBytes>, 4> reward_leader{};
-        Regiment reward{};
-        std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels{};
-        std::array<int, 4> rows{};
-        int count{};
-        std::array<int, map_limits::detachmentSlots> lost{};
-        std::array<int, map_limits::detachmentSlots> rank{};
-        int track{};
-        int selected{};
-        int first{};
-    } report;
-    std::array<PlayerRoster, 2> roster{};
-    int scenario{};
-    int enemy_region{};
-    int enemy_budget{};
-    std::array<std::array<uint8_t, map_limits::detachmentSlots>, 4> detachmentCompany{};
-    std::array<uint8_t, map_limits::detachmentSlots> enemyDetachmentSlot{};
     std::array<char, record_size::mapPathBytes> quick_map{};
-    bool hotseat{};
-    Region skirmish{};
-    int placement_progress{};
+    storage::Buffer<uint8_t> usedNames; // Detachment leaders can't serve in two armies.
+};
+
+// What the screen shows of a battle.
+struct ScreenState
+{
+    std::array<UnitView, game_limits::maxUnits> unitViews;
+    std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
     Timer overview_timer;
     Timer deploy_timer;
     bool painted{};
     bool show_hint{};
-    std::array<Unit, game_limits::maxUnits> units;
-    Map map;
-    Bitmap announcement;
-    Bitmap setup;
-    Bitmap wallpaper;
-    Bitmap first_wallpaper;
-    std::array<char, game_limits::messageBytes> caption{};
+    bool resumed_loop{};
     int left{};
     int top{};
     int zoom{};
-    DeploymentZones zones{};
-    int selected{};
     int direction{};
-    int formation_width{};
-    bool moveInFormation{};
-    int deploymentFocus{}; // Button command, focus on the unit list, or zero for the map.
-    int first_row{};
-    int compass_front{};
-    std::array<Button, game_limits::deploymentControls> controls;
-    Asset small_font;
-    Asset messages;
-    Bitmap scroll;
-    Bitmap pointers;
     int pointer{};
-    std::list<Page> pages;
-    storage::Buffer<SpritePixel> overlay;
-    std::array<bool, game_limits::fieldHeight> active_rows{};
-    storage::Buffer<uint16_t> color;
-    storage::Buffer<uint8_t> depth;
-    std::list<DeploymentArt> sheets;
+
     struct Departure
     {
         Position at;
@@ -199,38 +105,35 @@ struct MatchState
     };
     std::array<Departure, game_limits::departureSlots> departures{};
     int departures_count{};
-    std::array<char, game_limits::messageBytes> leave{};
-    std::array<char, game_limits::warningBytes> zone_warning{};
 };
 
-struct Session : MatchState
+struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
 {
-    /* Discarding a local Quick Battle leaves these tables owned by the menu until the next
-       session or shutdown. */
-    Asset region_file;
-    int region_count{};
-    std::array<Region, map_limits::regionCount> regions{};
-    std::array<char, record_size::titleBytes> regiment{};
+    MatchView view;
 
-    // The compact tactical order uses signed indices with -1 for no unit.
-    // Callers pass a member of this session's fixed unit array.
-    [[nodiscard]] int unitIndex(const Unit * unit) const noexcept
-    {
-        static_assert(game_limits::maxUnits <= INT32_MAX);
-        return static_cast<int>(unit - units.data());
-    }
+    [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
+    [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }
 
+    // Starts over in place: a session is too large for a stack temporary. A part can lie in the
+    // padding of the one before it, so all of them are destroyed before the first is constructed.
     void reset(bool retainRegions) noexcept
     {
-        // Construct in place: a match is too large for a stack temporary.
-        auto * match = static_cast<MatchState *>(this);
-        std::destroy_at(match);
-        std::construct_at(match);
+        BattleState & battleState = *this;
+        CampaignState & campaign = *this;
+        ScreenState & screen = *this;
+        std::destroy_at(&view);
+        std::destroy_at(&screen);
+        std::destroy_at(&campaign);
+        std::destroy_at(&battleState);
+        std::construct_at(&battleState);
+        std::construct_at(&campaign);
+        std::construct_at(&screen);
+        std::construct_at(&view);
 
         if (!retainRegions)
         {
-            region_file = {};
-            region_count = 0;
+            regionFile = {};
+            regionCount = 0;
 
             for (Region & region : regions)
             {
@@ -241,13 +144,3 @@ struct Session : MatchState
         }
     }
 };
-
-[[nodiscard]] inline bool isHuman(const MatchState & match, int side) noexcept
-{
-    return match.hotseat || (side == match.owner);
-}
-
-inline const Region * battleRegion(const Session * session)
-{
-    return ((session->flags & match_flag::quickBattle) != 0) ? &session->skirmish : &session->regions.at(session->enemy_region);
-}

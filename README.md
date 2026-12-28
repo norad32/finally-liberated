@@ -3,7 +3,8 @@
 <img src="docs/images/logo.png" alt="Finally Liberated" width="720">
 <br><br>
 
-A C++23 source port of *Final Liberation: Warhammer Epic 40,000* (1997)<br>.
+An open-source C++23 reimplementation of *Final Liberation: Warhammer Epic 40,000* (1997) for Linux.<br>
+Requires the original game files.
 
 [![Linux CI](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/ci.yml?style=flat-square&logo=githubactions&logoColor=white&label=Linux%20CI&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/ci.yml)
 [![Workflow checks](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/workflows.yml?style=flat-square&logo=githubactions&logoColor=white&label=Workflow%20checks&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/workflows.yml)
@@ -80,7 +81,7 @@ sanitizer presets, and VS Code tasks.
 | [Game modes](docs/game-modes.md) | [Testing](docs/testing.md) |
 | [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Architecture](docs/architecture.md) |
 | [Unit stats](docs/unit-stats.md) | [Releasing](docs/releasing.md) |
-| [Changelog](CHANGELOG.md) | |
+| [Changelog](CHANGELOG.md) | [Bugs](docs/bugs.md) |
 
 ## Contributing
 

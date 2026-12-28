@@ -89,7 +89,7 @@ When naming a commander, type the name and use `Backspace` to erase.
 | --- | --- |
 | `D` | Cycle formation width |
 | `B` | Embark or disembark |
-| `E` | Toggle cover |
+| `E` | Dig in or out |
 | `O` | Place a Quick Battle objective |
 | `C` | Centre on unit |
 | `G` | Toggle grid |
@@ -110,7 +110,7 @@ When naming a commander, type the name and use `Backspace` to erase.
 | `I` | Toggle formation movement |
 | `U` | Undo movement |
 | `B` | Embark or disembark |
-| `E` | Take cover |
+| `E` | Dig in or out |
 | `,` / `.` | Lower / raise altitude |
 | Right-click empty terrain | Turn the selected unit |
 

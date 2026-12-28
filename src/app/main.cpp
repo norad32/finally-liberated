@@ -26,6 +26,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -223,8 +224,8 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
 
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             scroll_bar::cancel(game);
-            game.session.pointerOnMap = false;
-            game.session.edgeTicks = 0;
+            game.session.view.pointerOnMap = false;
+            game.session.view.edgeTicks = 0;
             break;
 
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -520,14 +521,17 @@ int Display::run(const char * dataRoot, const char * options)
         return startupOrDisplayFailure;
     }
 
+    uint32_t previous = game_.now;
+
     while (!quit_ && (game_.screen != Screen::Closed))
     {
         const uint32_t now = gameTicks();
+        const uint32_t elapsed_ms = now - std::exchange(previous, now);
         const bool editing = ((game_.screen == Screen::SaveSlot) || (game_.screen == Screen::LoadSlot)) && game_.picker.editing;
 
         if (editing)
         {
-            advanceCaret(&game_.picker, now - game_.now);
+            advanceCaret(&game_.picker, elapsed_ms);
         }
 
         pollGame(&game_, now);

@@ -1,4 +1,4 @@
-#include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "support/campaign_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -28,10 +28,10 @@ struct StackedSave : CampaignSave
         mobile.at(4131) = 'B';
         mobile.at(4132) = 'C';
         auto & region = session.regions.at(5);
-        region.retained_count = 0x82;
+        region.retainedCount = 0x82;
         region.retained = {.p = resident.data(), .left = resident.size()};
         region.mobile = {.p = mobile.data(), .left = mobile.size()};
-        region.mobile_kind = 0x30;
+        region.mobileKind = 0x30;
     }
 
     // Five empty regions and one stacked count precede the resident.
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_ClearDefeatedResidentCompanyCount
     resident.at(26) = 2;
     resident.at(30) = 9;
     resident.at(29) = 7;
-    session.regions.at(5).resident_defeated = true;
+    session.regions.at(5).residentDefeated = true;
     CHECK(autosave().substr(regions + 6 + 26, 5) == "\0\0\0\x07\0"sv);
 }
 

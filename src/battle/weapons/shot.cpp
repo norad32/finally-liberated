@@ -1,0 +1,156 @@
+#include "battle/combat/casualties.hpp"
+#include "battle/combat/combat_rules.hpp"
+#include "battle/combat/damage.hpp"
+#include "battle/combat/targeting.hpp"
+#include "battle/weapons/volley.hpp"
+#include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/geometry.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/battle/squad_layout.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/runtime.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+
+namespace
+{
+
+constexpr int penetrationFactor = 15;
+constexpr int penetrationScale = 10;
+
+void accumulateHits(Projectile & shot, combat::ImpactResult result)
+{
+    if (shot.hits == 0)
+    {
+        shot.land(result);
+    }
+    else if (result == combat::ImpactResult::Penetrated)
+    {
+        shot.hits++;
+    }
+}
+
+Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot)
+{
+    const Battlefield & battlefield = game.battlefield;
+    const Weapon * weapon = shot.weapon;
+    /* The initial aim follows the leader sprite. Only a penetrating
+       hit replaces that point with the center of the target tile. */
+    Pixel aim = weapon::aimAtUnit(battlefield, target, shot.cell);
+
+    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
+    // As in the original, a unit in a bubble fires as many shots as its real target allows.
+    const Unit & chosen = inBubble ? battlefield.units.at(attacker.target) : target;
+    const bool multi = chosen.unitType->isSquad();
+    int shots = weapon::shotCount(attacker, slot);
+
+    if (multi)
+    {
+        shots *= weapon->multiplier;
+
+        if (attacker.unitType->isInfantry())
+        {
+            shots = std::min(shots, combat::survivors(attacker));
+        }
+    }
+
+    const int chance = hitChance(battlefield, attacker, target, slot);
+    std::optional<Tile> deflection;
+
+    while ((shots-- > 0) && (multi || (shot.hits == 0)))
+    {
+        const int roll = Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
+
+        if ((roll <= chance) || (inBubble && (shot.hits == 0)))
+        {
+            const combat::Impact impact = combat::impact(game, &attacker, target, *weapon, aim);
+            accumulateHits(shot, impact.result);
+            aim = impact.nextAim();
+            deflection = impact.deflection;
+        }
+    }
+
+    if (deflection && (shot.result == combat::ImpactResult::Deflected))
+    {
+        shot.redirected = true;
+        shot.cell = Position{.x = deflection->column, .y = deflection->row};
+        return combat::tilePoint(battlefield.map, shot.cell);
+    }
+
+    return shot.hits > 0 ? combat::tilePoint(battlefield.map, target.position) : aim;
+}
+
+void resolveImpact(BattleGame & game, const Projectile & shot, Unit & target)
+{
+    Battlefield & battlefield = game.battlefield;
+
+    if (shot.result == combat::ImpactResult::Intercepted)
+    {
+        game.events(battle_event::ShieldHit{.unitIndex = battlefield.unitIndex(target)});
+        combat::shieldHit(game, target, *shot.weapon, true);
+    }
+    else if (shot.result == combat::ImpactResult::Stopped)
+    {
+        game.events(battle_event::ArmourHit{.unitIndex = battlefield.unitIndex(target)});
+
+        if (penetrationFactor * shot.weapon->penetration / penetrationScale >
+            combat::averageArmour(battlefield.units.at(shot.source), target))
+        {
+            int16_t & loss = battlefield.armies.at(target.side).losses.at(target.detachment);
+            loss = chargeLoss(loss, target, 3);
+        }
+    }
+    else if (combat::absorbDamage(game, target, 1))
+    {
+        game.events(battle_event::ArmourHit{.unitIndex = battlefield.unitIndex(target)});
+    }
+    else
+    {
+        combat::impactLoss(game, target, "resolve_projectile:1");
+        const int members = target.unitType->isInfantry() ? shot.hits : 1;
+
+        for (int i = 1; i < members; i++)
+        {
+            combat::casualty(game, target, "resolve_projectile:2");
+        }
+    }
+}
+
+} // namespace
+
+void weapon::fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot)
+{
+    weapon::project(game.battlefield, unit, slot, shot, resolveDirectShots(game, unit, target, slot, shot));
+}
+
+void weapon::landShot(BattleGame & game, const Projectile & shot)
+{
+    if (shot.result == combat::ImpactResult::None)
+    {
+        return;
+    }
+
+    auto & battlefield = game.battlefield;
+    auto & target = battlefield.units.at(shot.target);
+    auto & battle = *battlefield.battle;
+
+    if (!battle.phase.is(Phase::UnitDone))
+    {
+        battle.phase.pause(combat::pauseMs);
+    }
+
+    if (!target.isDestroyed())
+    {
+        resolveImpact(game, shot, target);
+    }
+}

@@ -1,5 +1,5 @@
 #include "io/save/header.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/session.hpp"
@@ -26,13 +26,13 @@ constexpr size_t targetBytes = 3 + sizeof(uint16_t);
 
 void writeSessionHeader(Writer * writer, const Session * session, bool quick)
 {
-    const Region * region = session->strategicMap ? &session->regions.at(session->enemy_region) : battleRegion(session);
+    const Region * region = session->strategicMap ? &session->regions.at(session->enemyRegion) : battleRegion(*session);
     put32(writer, quick ? session->scenario : region->scenario);
     put32(writer, session->budget);
     put32(writer, session->side);
-    put32(writer, session->battle ? session->flags | match_flag::tacticalSave : session->flags);
+    put32(writer, session->battle ? session->flags | session_flag::tacticalSave : session->flags);
 
-    if (session->force_count != 0)
+    if (session->forceCount != 0)
     {
         put32(writer, session->scenes_seen);
         put32(writer, session->scenes_requested);
@@ -83,7 +83,7 @@ void writeSessionHeader(Writer * writer, const Session * session, bool quick)
     else
     {
         append(writer, nullptr, targetOffset);
-        const int unset = ((session->flags & match_flag::opening) != 0) ? 255 : 0;
+        const int unset = ((session->flags & session_flag::opening) != 0) ? 255 : 0;
 
         for (int i = 0; i < 3; i++)
         {
@@ -135,7 +135,7 @@ void writeSlotHeader(Writer & writer, const Session & session, const char * titl
 
     put32(&writer, saveVersion);
     put32(&writer, static_cast<uint32_t>(session.battle != nullptr));
-    writeSessionHeader(&writer, &session, (session.flags & match_flag::quickBattle) != 0);
+    writeSessionHeader(&writer, &session, (session.flags & session_flag::quickBattle) != 0);
     put32(&writer, sharedTurn);
 }
 

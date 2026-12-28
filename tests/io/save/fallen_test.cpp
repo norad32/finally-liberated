@@ -8,12 +8,12 @@ using test_support::BattleSave;
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFallenInLossOrder", "[io][save][fallen]")
 {
     auto & battle = *game->session.battle;
-    battle.fallen_count = 2;
-    battle.recorded_count = 2;
+    battle.fallenCount = 2;
+    battle.recordedCount = 2;
     battle.fallen.front() = {.key = 101, .frame = 0x405, .x = 64, .y = 32, .cell = {.x = 2, .y = 1}};
     battle.fallen.at(1) = {.key = 102, .frame = 0x401, .x = 128, .y = 96, .cell = {.x = 4, .y = 3}};
-    battle.loss_order.front() = 1;
-    battle.loss_order.at(1) = 0;
+    battle.lossOrder.front() = 1;
+    battle.lossOrder.at(1) = 0;
 
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
     constexpr std::string_view tail{"\x02\0\0\0"
@@ -26,8 +26,8 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFallenInLossOrder", "[io][sav
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates", "[io][save][fallen]")
 {
     auto & battle = *game->session.battle;
-    battle.fallen_count = 1;
-    battle.recorded_count = 1;
+    battle.fallenCount = 1;
+    battle.recordedCount = 1;
     battle.fallen.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .cell = {.x = 2, .y = -1}};
 
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
@@ -38,7 +38,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates",
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreservePreviousAutosave_If_LossIsUnrecorded", "[io][save][fallen]")
 {
     write("0.dat", "previous");
-    game->session.battle->fallen_count = 1;
+    game->session.battle->fallenCount = 1;
 
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");

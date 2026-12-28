@@ -1,10 +1,12 @@
 #include "campaign/map_layout.hpp"
 #include "campaign/view.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/media/movie.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
@@ -136,8 +138,13 @@ void drawArticle(Game * game, const StrategicMap * strategicMap, int & x, int & 
 
         if (x < strategic_map_rules::articleRight)
         {
-            x += briefLetter(
-                &game->surface, game->session.small_font.asFile(), ch, x, y, highlight ? palette::light : palette::white, 0);
+            x += briefLetter(&game->surface,
+                             game->session.view.small_font.asFile(),
+                             ch,
+                             x,
+                             y,
+                             highlight ? palette::light : palette::white,
+                             0);
         }
     }
 
@@ -229,7 +236,7 @@ void drawStrategicMapControls(Game * game,
     {
         const Button * button = &a->controls.at(i);
         const bool disabled = ((button->command == 100) && !a->back_enabled) ||
-                              ((button->command == 101) && (selected + 1 >= session->force_count));
+                              ((button->command == 101) && (selected + 1 >= session->forceCount));
         const bool focused = (game->screen == Screen::StrategicMap) && (a->focus == button->command);
         const int state = game->pressed == button->command ? 2 : static_cast<int>(focused);
         const int frame = disabled ? 3 : state;
@@ -271,19 +278,19 @@ void drawStrategicMapControls(Game * game,
          palette::paper);
     const int ink = (a->actions != 0) ? 0x738e : 0x39c7;
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               force->name.data(),
               strategic_map_rules::companyLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               a->status.at(static_cast<size_t>(a->actions == 0)).data(),
               strategic_map_rules::actionLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               home->label.data(),
               strategic_map_rules::regionLeft,
               strategic_map_rules::statusBaseline,
@@ -331,7 +338,7 @@ void drawStrategicMapControls(Game * game,
     if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapOrders) ||
         (game->screen == Screen::StrategicMapSpent))
     {
-        drawPrompt(game, session->caption.data());
+        drawPrompt(game, session->view.caption.data());
     }
 }
 
@@ -362,7 +369,7 @@ void drawStrategicMap(Game * game)
     const Region * home = &session->regions.at(force->roster.region);
     std::array<int, map_limits::regionCount> offsets = {};
 
-    for (int j = 0; j < session->force_count; j++)
+    for (int j = 0; j < session->forceCount; j++)
     {
         const int i = a->marker_order.at(j);
         const int region = session->forces.at(i).roster.region;
@@ -432,7 +439,7 @@ bool loadControls(const char * root, StrategicMap * strategicMap, Reader & dialo
 
 bool prepareNotice(Game * game)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return false;
     }
@@ -443,7 +450,7 @@ bool prepareNotice(Game * game)
 
 void offerOrders(Game * game, StrategicMap * strategicMap, int region)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return;
     }

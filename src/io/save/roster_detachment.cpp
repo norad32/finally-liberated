@@ -1,8 +1,10 @@
 #include "io/save/roster_detachment.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"
 #include <utility>
@@ -24,7 +26,7 @@ void writeRosterDetachment(Writer & writer,
     put8(&writer, campaign ? roster.strength.at(index) : card.count);
 
     // Only the three-byte survivor mask is big-endian. The card key is little-endian.
-    const unsigned live = campaign ? roster.live.at(index) : regiment_field::liveUnits(card.count);
+    const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
     put8(&writer, live >> binary::wordBits);
     put8(&writer, live >> binary::byteBits);
     put8(&writer, live);
@@ -34,10 +36,10 @@ void writeRosterDetachment(Writer & writer,
     put8(&writer, roster.tail.at(index));
 }
 
-bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side)
 {
-    auto & cards = side != 0 ? match.opponent : match.local;
-    auto & roster = match.roster.at(side);
+    Army & target = session.armies.at(side);
+    auto & roster = session.armies.at(side).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
@@ -49,18 +51,9 @@ bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const 
             return false;
         }
 
-        cards.at(i) = card;
-
-        if (side != 0)
-        {
-            match.enemyDetachmentSlot.at(i) = army.slots.at(i);
-        }
-        else
-        {
-            match.localDetachmentSlot.at(i) = army.slots.at(i);
-        }
-
-        match.detachmentCompany.at(side).at(i) = army.company.at(i);
+        target.cards.at(i) = card;
+        target.slots.at(i) = army.slots.at(i);
+        target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
         roster.names.at(i) = army.names.at(i);
     }

@@ -1,5 +1,4 @@
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/sprite_files.hpp"
@@ -46,28 +45,28 @@ struct FiringSquad
 
     FiringSquad() { art->recoil.front().front().front().count = 1; }
 
-    void addCoveredPose() const { art->coveredRecoil.front().front().front().count = 1; }
+    void addDugInPose() const { art->dugInRecoil.front().front().front().count = 1; }
 
     [[nodiscard]] const Pose * firing() const { return &recoilPoses(unit, *art, 0).front().front(); }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseCoveredArt_If_SquadFiresFromCover", "[render][sprites]")
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseDugInArt_If_SquadIsDugIn", "[render][sprites]")
 {
-    addCoveredPose();
-    unit.covered = true;
-    CHECK(firing() == &art->coveredRecoil.front().front().front());
+    addDugInPose();
+    unit.dugIn = true;
+    CHECK(firing() == &art->dugInRecoil.front().front().front());
 }
 
 TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_SquadStandsInTheOpen", "[render][sprites]")
 {
-    addCoveredPose();
+    addDugInPose();
     CHECK(firing() == &art->recoil.front().front().front());
 }
 
-TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_NoCoveredPoseExists", "[render][sprites]")
+TEST_CASE_METHOD(FiringSquad, "RecoilPoses_Should_UseOrdinaryArt_If_NoDugInPoseExists", "[render][sprites]")
 {
-    unit.covered = true;
+    unit.dugIn = true;
     CHECK(firing() == &art->recoil.front().front().front());
 }

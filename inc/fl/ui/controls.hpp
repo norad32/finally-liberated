@@ -35,5 +35,5 @@ struct Settings
     int dragging{};
 };
 
-bool readControls(OptionControl * controls, Rect * rect, const char * root, Reader r, int count);
+bool readControls(OptionControl * controls, Rect * rect, const char * root, Reader reader, int count);
 void freeControls(OptionControl * controls, int count);

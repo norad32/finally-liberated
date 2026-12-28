@@ -32,12 +32,12 @@ void writeSquadPose(Writer & writer, const Unit & unit)
         }
     }
 
-    for (const auto x : unit.squad_x)
+    for (const auto x : unit.squadX)
     {
         put16(&writer, x);
     }
 
-    for (const auto y : unit.squad_y)
+    for (const auto y : unit.squadY)
     {
         put16(&writer, y);
     }
@@ -47,7 +47,7 @@ void writeSquadPose(Writer & writer, const Unit & unit)
 
     for (size_t i = 0; i < memberMasks.size(); i++)
     {
-        if (unit.rolls.at(i) != 0U)
+        if (unit.isAlive(i))
         {
             live++;
             mask |= memberMasks.at(i);
@@ -55,9 +55,9 @@ void writeSquadPose(Writer & writer, const Unit & unit)
     }
 
     put16(&writer, live);
-    put16(&writer, unit.second_half);
-    put16(&writer, unit.squad_pose);
-    put16(&writer, unit.squad_flags);
+    put16(&writer, unit.secondHalf);
+    put16(&writer, unit.squadPose);
+    put16(&writer, unit.squadFlags);
     put32(&writer, unit.transportId ? std::to_underlying(*unit.transportId) + 1 : 0);
     put16(&writer, unit.transportMovementBudget);
     put16(&writer, mask);
@@ -65,7 +65,7 @@ void writeSquadPose(Writer & writer, const Unit & unit)
 
 bool readSquadPose(Reader & reader, Unit & unit, int size)
 {
-    if ((size == 2) && (unit.digging || unit.covered))
+    if ((size == 2) && (unit.digging || unit.dugIn))
     {
         return false;
     }
@@ -83,20 +83,20 @@ bool readSquadPose(Reader & reader, Unit & unit, int size)
         unit.scatter.at(i).front() = std::bit_cast<int8_t>(storage::at(*duplicate, i));
     }
 
-    for (auto & coordinate : unit.squad_x)
+    for (auto & coordinate : unit.squadX)
     {
         coordinate = binary::signedWord(&reader);
     }
 
-    for (auto & coordinate : unit.squad_y)
+    for (auto & coordinate : unit.squadY)
     {
         coordinate = binary::signedWord(&reader);
     }
 
     int live = word(&reader);
-    unit.second_half = binary::signedWord(&reader);
-    unit.squad_pose = binary::signedWord(&reader);
-    unit.squad_flags = binary::signedWord(&reader);
+    unit.secondHalf = binary::signedWord(&reader);
+    unit.squadPose = binary::signedWord(&reader);
+    unit.squadFlags = binary::signedWord(&reader);
 
     if (const auto link = dword(&reader))
     {
@@ -120,7 +120,7 @@ bool readSquadPose(Reader & reader, Unit & unit, int size)
 
         if (bits == 0U)
         {
-            unit.rolls.at(i) = 0;
+            unit.memberDelays.at(i) = 0;
         }
         else if ((bits == member) && std::cmp_less(i, size - 1))
         {

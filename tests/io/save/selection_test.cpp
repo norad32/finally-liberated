@@ -43,7 +43,7 @@ TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_WriteNullSelection_If_NoUnitIsS
 
 TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_WriteOne_If_UnitZeroIsSelected", "[io][save][selection]")
 {
-    game->session.battle->no_selection = false;
+    game->session.battle->noSelection = false;
     CHECK(savedSelection().starts_with("\x01\0\0\0"sv));
 }
 
@@ -57,7 +57,7 @@ TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_LinkAircraftToPriorUnitById_If_
     flight.unitType = &aircraft;
     flight.flags = unit_flag::aircraft | 0x400000U;
     session.selected = 1;
-    session.battle->no_selection = false;
+    session.battle->noSelection = false;
     session.battle->strikeUsed = true;
     session.battle->sortie = &flight;
     session.battle->priorSelection = 0;
@@ -75,7 +75,7 @@ TEST_CASE_METHOD(SelectionSave,
                  "SaveSlot_Should_KeepStrikeUseWithoutPriorSelection_If_AircraftWasRecalled",
                  "[io][save][selection]")
 {
-    game->session.battle->no_selection = false;
+    game->session.battle->noSelection = false;
     game->session.battle->strikeUsed = true;
     CHECK(savedSelection().ends_with("\x01\0\0\0\0\0\0\0"sv));
 }

@@ -1,3 +1,4 @@
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -24,9 +25,9 @@ struct EquipmentSave : test_support::BattleSave
     EquipmentSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).slots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
         unit.side = 1;
@@ -48,30 +49,31 @@ struct EquipmentSave : test_support::BattleSave
 
 struct ImpactSave : EquipmentSave
 {
-    std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
+    UnitTiming timing;
 
     ImpactSave()
     {
         type.flags = 0x60U;
         type.limit = 5;
         unit.flags = unit_flag::shielded;
-        unit.art = art.get();
+        unit.timing = &timing;
         unit.damage = 2;
         game->screen = Screen::Battle;
         auto & battle = *game->session.battle;
         battle.speed = 1;
         battle.reacting = true;
-        battle.hull_smoke.front().duration = 100;
-        battle.shieldArt.front().front().duration = 100;
+        game->session.battleView->hull_smoke.front().duration = 100;
+        game->session.battleView->shieldArt.front().front().duration = 100;
         game->timers.schedule(battle.animation, &battle, 10, 0);
     }
 
-    void resolveShot(int hits) const
+    void resolveShot(combat::ImpactResult result) const
     {
         auto & battle = *game->session.battle;
-        battle.shot_count = 1;
-        battle.shots.front() = {.weapon = &gun, .remaining = 10, .hits = hits, .sheet = -1};
-        advanceProjectiles(game.get(), 10);
+        battle.shotCount = 1;
+        battle.shots.front() = {.weapon = &gun, .flight = {.remaining = 10, .sheet = -1}};
+        battle.shots.front().land(result);
+        advanceProjectiles(*game, 10);
     }
 };
 
@@ -79,17 +81,16 @@ struct ImpactSave : EquipmentSave
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetratingHit", "[battle][combat][save]")
 {
-    resolveShot(1);
+    resolveShot(combat::ImpactResult::Penetrated);
     REQUIRE(pollOnce(game.get(), 750));
     CHECK(savedEquipment().at(2) == 3);
 }
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
 {
-    constexpr int intercepted = -2;
     unit.capacity = 4;
-    unit.shields_down = 1;
-    resolveShot(intercepted);
+    unit.shieldsDown = 1;
+    resolveShot(combat::ImpactResult::Intercepted);
     REQUIRE(pollOnce(game.get(), 750));
     CHECK(savedEquipment().substr(1, 2) == "\x02\x02"sv);
 }
@@ -97,7 +98,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", "[battle][combat][save]")
 {
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
-    resolveShot(1);
+    resolveShot(combat::ImpactResult::Penetrated);
     REQUIRE(pollOnce(game.get(), 749));
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
@@ -107,21 +108,21 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielde
     type.flags = 0x60U;
     unit.flags = unit_flag::shielded;
     unit.capacity = 4;
-    unit.shields_down = 3;
+    unit.shieldsDown = 3;
     unit.damage = 2;
     CHECK(savedEquipment() == "\x04\x03\x02\0\0\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte", "[io][save][equipment]")
 {
-    unit.equipment_reserved = 41;
+    unit.equipmentReserved = 41;
     CHECK(savedEquipment().at(3) == '\x29');
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSeparate", "[io][save][equipment]")
 {
-    unit.disabled_slots = 0x4001;
-    unit.marked_slots = 0x8002;
+    unit.disabledSlots = 0x4001;
+    unit.markedSlots = 0x8002;
     CHECK(savedEquipment().substr(4, 4) == "\x01\x40\x02\x80"sv);
 }
 

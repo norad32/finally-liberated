@@ -1,12 +1,11 @@
 #pragma once
 
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include <array>
 #include <cstddef>
@@ -17,6 +16,7 @@ struct Battle;
 struct Blast;
 struct Game;
 struct Session;
+struct UnitView;
 
 namespace game_limits
 {
@@ -67,6 +67,8 @@ struct Pose
     std::array<Sprite, game_limits::poseLayers> layers;
     int count;
     int duration;
+    bool markBefore; // A mark in the animation, for example for a sound.
+    bool markAfter;
 };
 
 struct UnitPreview
@@ -91,7 +93,7 @@ struct DeploymentPoses
 {
     using Sequence = std::array<Pose, game_limits::idleFrames>;
     std::array<Sequence, record_size::directions> idle{};
-    std::array<Sequence, record_size::directions> cover{};
+    std::array<Sequence, record_size::directions> dugIn{};
 };
 
 /* A single formation can mix infantry and their transports. Cache sheets
@@ -104,10 +106,10 @@ struct DeploymentArt
     std::array<Pose, 3> marker{};
     std::array<Pose, record_size::directions> shadow{};
 
-    [[nodiscard]] const DeploymentPoses::Sequence & sequence(int member, int direction, bool covered) const
+    [[nodiscard]] const DeploymentPoses::Sequence & sequence(int member, int direction, bool dugIn) const
     {
         const auto & poses = (member != 4) && children ? *children : leader;
-        return (covered ? poses.cover : poses.idle).at(direction);
+        return (dugIn ? poses.dugIn : poses.idle).at(direction);
     }
 };
 
@@ -131,30 +133,24 @@ struct UnitArt
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> recoil{};
     using Steps = std::array<Pose, game_limits::walkFrames>;
     using Directions = std::array<Steps, record_size::directions>;
-    std::array<Directions, 2> coveredRecoil{};
+    std::array<Directions, 2> dugInRecoil{};
+    Directions charge{};
     std::array<Steps, record_size::directions> walk{};
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> drive{};
     std::array<Pose, game_limits::idleBanks> dig{};
     std::array<Pose, game_limits::idleBanks * game_limits::idleFrames> idle{};
-    std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions> cover{};
-    std::array<Pose, record_size::directions> covered_loss{};
+    std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions> dugIn{};
+    std::array<Pose, record_size::directions> dugInLoss{};
     std::array<std::array<Pose, record_size::directions>, 2> flight{};
     std::array<Pose, record_size::directions> shadow{};
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 2> closeCombat{};
-    std::array<int, record_size::directions> cover_frames{};
+    std::array<int, record_size::directions> dugInFrames{};
     int dig_frames{};
     std::array<int, game_limits::idleBanks> start{};
     std::array<int, game_limits::idleBanks> frames{};
     int channels{};
     std::unique_ptr<UnitArt> children;
 };
-
-namespace marker_state
-{
-
-inline constexpr int markerAbsent = -2;
-
-} // namespace marker_state
 
 inline const UnitArt * memberArt(const UnitArt * art, int member)
 {
@@ -184,17 +180,12 @@ inline const UnitArt::Directions & recoilPoses(const Unit & unit, const UnitArt 
 {
     const auto index = static_cast<size_t>(bank);
 
-    if (unit.covered && (index < art.coveredRecoil.size()) && (art.coveredRecoil.at(index).front().front().count != 0))
+    if (unit.dugIn && (index < art.dugInRecoil.size()) && (art.dugInRecoil.at(index).front().front().count != 0))
     {
-        return art.coveredRecoil.at(index);
+        return art.dugInRecoil.at(index);
     }
 
     return art.recoil.at(index);
-}
-
-inline bool hasCloseCombatArt(const Unit * unit)
-{
-    return (unit->art != nullptr) && (unit->art->closeCombat.at(unit->covered ? 1 : 0).front().front().count != 0);
 }
 
 struct CoveredTerrain
@@ -223,13 +214,11 @@ void freePages(Session * session);
 bool loadSprites(Game * game);
 bool loadWalk(Game * game);
 
-void scatterSquadMembers(Unit * unit, Random * rng);
-void memberOffset(const Unit * unit, int k, int * x, int * y);
 const SpritePixel * pickUnit(const Session * session, int x, int y);
 void refreshBacking(Game * game);
 void drawBattleTerrain(Game * game);
 void paintCrater(Game * game, int index);
-void exposeImpact(Battle & battle, const Blast & blast);
+void exposeImpact(Session & session, const Blast & blast);
 void drawSprites(Game * game);
 
 namespace art

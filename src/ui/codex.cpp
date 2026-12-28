@@ -1,6 +1,9 @@
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "ui/quick.hpp"
@@ -95,7 +98,7 @@ namespace
 
 int category(const UnitType * unitType)
 {
-    switch (unitType->flags & unit_type_flag::kindMask)
+    switch (unitType->flags & unit_type_flag::classMask)
     {
         case codex_layout::infantry:
         case codex_layout::mounted:
@@ -287,7 +290,7 @@ void codexSelect(Game * game, int id)
 
     if (id == codex_id::credits)
     {
-        if (game->session.owner == game->session.turn)
+        if (game->session.viewer == game->session.turn)
         {
             playMovie(game, "video/Scene18.smk");
             startTrack(game, game->session.battle ? game->playlist.at(game->track_index) : 1);

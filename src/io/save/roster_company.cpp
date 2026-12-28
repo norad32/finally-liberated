@@ -1,7 +1,8 @@
 #include "io/save/roster_company.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/regiment_record.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_detachment.hpp"
 #include "io/save/writer.hpp"
@@ -15,20 +16,20 @@
 namespace save_io
 {
 
-RosterKind RosterSource::kind(const MatchState & match) const
+RosterKind RosterSource::kind(const Session & session) const
 {
     if (force != nullptr)
     {
         return RosterKind::Campaign;
     }
 
-    return (match.flags & match_flag::quickBattle) != 0 ? RosterKind::QuickBattle : RosterKind::Preset;
+    return (session.flags & session_flag::quickBattle) != 0 ? RosterKind::QuickBattle : RosterKind::Preset;
 }
 
 namespace
 {
 
-namespace reg = regiment_field;
+namespace reg = regiment_record;
 
 struct CompanySlots
 {
@@ -37,16 +38,16 @@ struct CompanySlots
     unsigned mask{};
 };
 
-const auto & rosterCards(const MatchState & match, RosterSource source)
+const auto & rosterCards(const Session & session, RosterSource source)
 {
-    const auto & sideCards = source.side != 0 ? match.opponent : match.local;
+    const auto & sideCards = session.armies.at(source.side).cards;
     return source.force != nullptr ? source.force->cards : sideCards;
 }
 
-CompanySlots collectSlots(const MatchState & match, RosterSource source, int company)
+CompanySlots collectSlots(const Session & session, RosterSource source, int company)
 {
-    const auto & cards = rosterCards(match, source);
-    const auto & companies = source.force != nullptr ? source.force->company : match.detachmentCompany.at(source.side);
+    const auto & cards = rosterCards(session, source);
+    const auto & companies = source.force != nullptr ? source.force->company : session.armies.at(source.side).company;
     CompanySlots slots;
 
     // The mask uses one-based roster slots, but records follow the compact card order.
@@ -57,7 +58,7 @@ CompanySlots collectSlots(const MatchState & match, RosterSource source, int com
             continue;
         }
 
-        const int active = source.side != 0 ? match.enemyDetachmentSlot.at(i) : match.localDetachmentSlot.at(i);
+        const int active = session.armies.at(source.side).slots.at(i);
         const int slot = source.force != nullptr ? source.force->slots.at(i) : active;
         slots.mask |= binary::bit(slot - 1);
         slots.indices.at(slots.count++) = i;
@@ -66,9 +67,9 @@ CompanySlots collectSlots(const MatchState & match, RosterSource source, int com
     return slots;
 }
 
-void writeLabels(Writer & writer, const MatchState & match, RosterSource source, int company)
+void writeLabels(Writer & writer, const Session & session, RosterSource source, int company)
 {
-    if (source.kind(match) == RosterKind::QuickBattle)
+    if (source.kind(session) == RosterKind::QuickBattle)
     {
         put8(&writer, 1);
         put8(&writer, '1' + company);
@@ -76,7 +77,7 @@ void writeLabels(Writer & writer, const MatchState & match, RosterSource source,
         return;
     }
 
-    const auto & labels = source.force != nullptr ? source.force->labels.at(company) : match.company;
+    const auto & labels = source.force != nullptr ? source.force->labels.at(company) : session.company;
 
     for (const auto & label : labels)
     {
@@ -86,17 +87,17 @@ void writeLabels(Writer & writer, const MatchState & match, RosterSource source,
     }
 }
 
-void writeCompany(Writer & writer, const MatchState & match, RosterSource source, int company, const CompanySlots & slots)
+void writeCompany(Writer & writer, const Session & session, RosterSource source, int company, const CompanySlots & slots)
 {
     const auto & roster = source.roster.get();
-    const auto nextSerial = roster.next_serial.at(company);
+    const auto nextSerial = roster.nextSerial.at(company);
 
     if ((source.force != nullptr) && !source.force->originals.at(company).bytes.empty())
     {
         // Imported labels and padding follow the company, not its previous slot.
         const auto & original = source.force->originals.at(company);
         auto header = original.bytes;
-        header.at(original.header + reg::cursor) = roster.current_slot.at(company);
+        header.at(original.header + reg::cursor) = roster.currentSlot.at(company);
         header.at(original.header + reg::count) = static_cast<uint8_t>(slots.count);
         header.at(original.header + reg::companyMask) = static_cast<uint8_t>(slots.mask);
         header.at(original.header + reg::serial) = nextSerial;
@@ -104,12 +105,12 @@ void writeCompany(Writer & writer, const MatchState & match, RosterSource source
         return;
     }
 
-    writeLabels(writer, match, source, company);
-    const auto kind = source.kind(match);
+    writeLabels(writer, session, source, company);
+    const auto kind = source.kind(session);
     const bool preset = kind == RosterKind::Preset;
-    const auto & leader = preset ? match.company_leader : roster.leader.at(company);
+    const auto & leader = preset ? session.company_leader : roster.leader.at(company);
     append(&writer, leader.data(), reg::cursor);
-    put8(&writer, preset ? 3 : roster.current_slot.at(company));
+    put8(&writer, preset ? 3 : roster.currentSlot.at(company));
     put8(&writer, slots.count);
     put32(&writer, slots.mask << binary::wordBits);
     append(&writer, std::span{leader}.subspan(reg::cursor).data(), reg::leaderTailBytes);
@@ -120,10 +121,10 @@ void writeCompany(Writer & writer, const MatchState & match, RosterSource source
 
 } // namespace
 
-void writeRosterCompanies(Writer & writer, const MatchState & match, RosterSource source, unsigned present)
+void writeRosterCompanies(Writer & writer, const Session & session, RosterSource source, unsigned present)
 {
-    const auto & cards = rosterCards(match, source);
-    const auto kind = source.kind(match);
+    const auto & cards = rosterCards(session, source);
+    const auto kind = source.kind(session);
 
     for (int company = 0; company < 4; company++)
     {
@@ -132,8 +133,8 @@ void writeRosterCompanies(Writer & writer, const MatchState & match, RosterSourc
             continue;
         }
 
-        const auto slots = collectSlots(match, source, company);
-        writeCompany(writer, match, source, company, slots);
+        const auto slots = collectSlots(session, source, company);
+        writeCompany(writer, session, source, company, slots);
 
         for (const int index : std::span{slots.indices}.first(slots.count))
         {

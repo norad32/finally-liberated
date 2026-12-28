@@ -1,7 +1,12 @@
-#include "fl/battle.hpp"
-#include "fl/data.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/io/record_size.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -131,18 +136,18 @@ void selectInitialSlot(const Game * game, bool saving, Picker * picker)
 {
     picker->count = static_cast<int>(picker->rows.size());
     picker->editing = (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
-                                  ((game->session.force_count != 0) && !game->session.restored) || (picker->count == 1) ||
+                                  ((game->session.forceCount != 0) && !game->session.restored) || (picker->count == 1) ||
                                   ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
                       (!saving && (picker->count != 0) &&
-                       (((game->session.flags & match_flag::quickBattle) != 0) ||
+                       (((game->session.flags & session_flag::quickBattle) != 0) ||
                         ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
     choose(picker, 0, true);
 
     if (picker->editing && ((picker->parent == Screen::Menu) ||
                             ((picker->parent == Screen::StrategicMap) && (game->nextUnitId != 0U) &&
-                             (game->session.owner == 0) && ((game->session.flags & picker_layout::reinforced) == 0)) ||
+                             (game->session.viewer == 0) && ((game->session.flags & picker_layout::reinforced) == 0)) ||
                             ((picker->parent == Screen::Battle) && game->extra_clock_env &&
-                             ((game->session.flags & match_flag::quickBattle) != 0) && (picker->count == 1))))
+                             ((game->session.flags & session_flag::quickBattle) != 0) && (picker->count == 1))))
     {
         picker->caret = true;
     }
@@ -217,10 +222,10 @@ void openPicker(Game * game, bool saving)
 
         for (size_t i = 0; i < viewport::paddedArea; i++)
         {
-            picker->owners.at(i) = game->session.overlay.at(i).owner;
+            picker->owners.at(i) = game->session.view.overlay.at(i).owner;
         }
 
-        game->session.flags |= match_flag::tacticalSave;
+        game->session.flags |= session_flag::tacticalSave;
     }
     else
     {
@@ -282,7 +287,7 @@ void exposeRow(Game * game,
                const Rect & rect,
                const Rect & edit,
                const Rect & prompt,
-               const Battle * battle,
+               const BattleView & view,
                int y)
 {
     int last = -picker_layout::initialOffset;
@@ -291,7 +296,7 @@ void exposeRow(Game * game,
     {
         const int pos = (y * canvas::width) + x;
         const int before = picker->owners.at(pos);
-        const int after = game->session.overlay.at(pos).owner;
+        const int after = game->session.view.overlay.at(pos).owner;
 
         if (((before == 0) || !picker->changed.at(before - 1)) && ((after == 0) || !picker->changed.at(after - 1)))
         {
@@ -313,7 +318,7 @@ void exposeRow(Game * game,
                 continue;
             }
 
-            game->surface.pixels.at(y).at(i) = battle->map_pixels.at(y).at(i);
+            game->surface.pixels.at(y).at(i) = view.map_pixels.at(y).at(i);
         }
 
         last = x;
@@ -329,11 +334,11 @@ void exposeChanges(Game * game)
     const Rect rect = picker->bounds;
     const Rect edit = picker->edit;
     const Rect prompt = game->prompt;
-    const Battle * battle = game->session.battle.get();
+    const BattleView & view = *game->session.battleView;
 
     for (int y = rect.y; (y < rect.y + rect.h) && (y < viewport::height); y++)
     {
-        exposeRow(game, picker, rect, edit, prompt, battle, y);
+        exposeRow(game, picker, rect, edit, prompt, view, y);
     }
 }
 
@@ -414,7 +419,7 @@ void closePicker(Game * game)
 
     if (game->session.battle)
     {
-        game->session.flags &= ~match_flag::tacticalSave;
+        game->session.flags &= ~session_flag::tacticalSave;
     }
 
     if (game->screen == Screen::Menu)
@@ -424,8 +429,8 @@ void closePicker(Game * game)
 
     if (game->screen == Screen::Battle)
     {
-        game->session.battle->repaint = true;
-        game->session.battle->hide_hint = true;
+        game->session.battleView->repaint = true;
+        game->session.battleView->hide_hint = true;
         game->notice.front() = 0;
     }
 }

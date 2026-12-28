@@ -9,33 +9,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Quick Battle: Flank Attack and Relief, with their extra deployment zones and points limits.
-- Quick Battle: the computer can play in either slot, so it can also attack and move first.
-- Quick Battle: the computer can play with armies of more than 3,000 points.
+- Quick Battle: Flank Attack and Relief, with their extra deployment zones and points limits. ([#89](https://github.com/norad32/finally-liberated/issues/89))
+- Quick Battle: the computer can play in either slot, so it can also attack and move first. ([#90](https://github.com/norad32/finally-liberated/issues/90))
+- Quick Battle: the computer can play with armies of more than 3,000 points. ([#91](https://github.com/norad32/finally-liberated/issues/91))
+- Quick Battle: up to four armies in two teams, each played by a human or the computer. Original saves of these battles load too. ([#93](https://github.com/norad32/finally-liberated/issues/93))
+- Destroyer Rockets with a blast around their target. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- The attack of the Weirdboy Tower, powered by Orks nearby. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- Flame weapons that hit every unit in their path. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- The bubble of the Bubble Chukka. A vehicle inside hits itself with its next shots. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 
 ### Changed
 
-- Quick Battle setup says when a human player is missing or when three or four armies are selected.
+- Quick Battle setup says when a human player is missing. ([#92](https://github.com/norad32/finally-liberated/issues/92))
+- Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
+- Units in the central Relief zone face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
+- The computer goes on with its other units if one of them finds no target. In the original, it can end its whole turn. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
+- The minimap shows an enemy aircraft as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
+- Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
+- The warning about too many points in a zone disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
+- Automatic deployment never places units outside their zones, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
 
 ### Fixed
 
-- Units still waiting to be placed no longer block tiles.
-- Large vehicles moving as a detachment keep their distance from each other.
-- Vehicles no longer take a detour when charging an enemy.
-- Vehicles can no longer squeeze past every small unit.
-- The target marker flashes when a unit picks its own target.
-- Clicking a detachment in the deployment list shows it on the map.
-- Deployment buttons keep their highlight.
-- Squads firing from cover are drawn in cover.
-- Squads no longer shift position before their firing animation starts.
-- The view follows computer units that move without an animation.
-- Buildings turn see-through and solid again at the right moment.
-- Titans see over obstacles and can be seen above them.
-- A Warlord's missile launcher fires only once per battle.
-- Titans show the firing animation of their third weapon.
-- Original saves of large battles with Titans can be loaded.
-- A unit dropped by a lifting beam kills the whole squad it lands on.
-- Pressing the handle of a slider or scroll bar centres it under the pointer.
+- Units still waiting to be placed no longer block tiles. ([#12](https://github.com/norad32/finally-liberated/issues/12))
+- Large vehicles moving as a detachment keep their distance from each other. ([#13](https://github.com/norad32/finally-liberated/issues/13))
+- Vehicles no longer take a detour when charging an enemy. ([#14](https://github.com/norad32/finally-liberated/issues/14))
+- Vehicles can no longer squeeze past every small unit. ([#15](https://github.com/norad32/finally-liberated/issues/15))
+- The target marker flashes when a unit picks its own target. ([#16](https://github.com/norad32/finally-liberated/issues/16))
+- Clicking a detachment in the deployment list shows it on the map. ([#17](https://github.com/norad32/finally-liberated/issues/17))
+- Deployment buttons keep their highlight. ([#18](https://github.com/norad32/finally-liberated/issues/18))
+- Dug-in squads are drawn dug in while they fire. ([#19](https://github.com/norad32/finally-liberated/issues/19))
+- Squads no longer shift position before their firing animation starts. ([#20](https://github.com/norad32/finally-liberated/issues/20))
+- The view follows computer units that move without an animation. ([#21](https://github.com/norad32/finally-liberated/issues/21))
+- Buildings turn see-through and solid again at the right moment. ([#22](https://github.com/norad32/finally-liberated/issues/22))
+- Titans see over obstacles and can be seen above them. ([#23](https://github.com/norad32/finally-liberated/issues/23))
+- A Warlord's missile launcher fires only once per battle. ([#24](https://github.com/norad32/finally-liberated/issues/24))
+- Titans show the firing animation of their third weapon. ([#25](https://github.com/norad32/finally-liberated/issues/25))
+- Original saves of large battles with Titans can be loaded. ([#26](https://github.com/norad32/finally-liberated/issues/26))
+- A unit dropped by a lifting beam kills the whole squad it lands on. ([#27](https://github.com/norad32/finally-liberated/issues/27))
+- Pressing the handle of a slider or scroll bar centres it under the pointer. ([#28](https://github.com/norad32/finally-liberated/issues/28))
+- A charge that stops short of its target no longer continues with the next order. ([#109](https://github.com/norad32/finally-liberated/issues/109))
+- Original saves load even if a charge failed or a squad was turning when the game was saved. ([#110](https://github.com/norad32/finally-liberated/issues/110))
+- Quick Battle: autosave no longer fails while a vehicle is firing. ([#111](https://github.com/norad32/finally-liberated/issues/111))
+- "Watch computer moves" no longer plays the moves of units you can't see. ([#98](https://github.com/norad32/finally-liberated/issues/98))
+- The game no longer crashes if the last unit to act is destroyed while the result of a battle is shown. ([#99](https://github.com/norad32/finally-liberated/issues/99))
+- The next unit is selected after a Kustom gun blows up. ([#100](https://github.com/norad32/finally-liberated/issues/100))
+- Shield and armour hits are heard when a Pulsa Rokkit field throws a unit. ([#101](https://github.com/norad32/finally-liberated/issues/101))
+- The explosive Gutbuster reaches two tiles instead of one. ([#113](https://github.com/norad32/finally-liberated/issues/113))
+- The view follows every shot that a Dragster deflects. ([#114](https://github.com/norad32/finally-liberated/issues/114))
+- A stutter or an open window no longer changes the result of an attack. ([#117](https://github.com/norad32/finally-liberated/issues/117), original)
+- Squads pay only once for each step and no longer get stuck on a charge. ([#118](https://github.com/norad32/finally-liberated/issues/118))
+- Squads no longer get stuck when a model dies on the move. ([#119](https://github.com/norad32/finally-liberated/issues/119))
+- Squads no longer get stuck when their move is undone or they get a new order during their last step. ([#121](https://github.com/norad32/finally-liberated/issues/121))
+- The game no longer crashes when a unit charges without a target, for example after a charge that stopped short. ([#120](https://github.com/norad32/finally-liberated/issues/120))
+- Undo ends when another unit is selected. Two units can no longer end up on the same tile. ([#35](https://github.com/norad32/finally-liberated/issues/35))
+- Undo only goes back to the tile where a hidden enemy came into view. ([#36](https://github.com/norad32/finally-liberated/issues/36))
+- Undo takes back every move since the unit was selected, not only the last one. ([#122](https://github.com/norad32/finally-liberated/issues/122))
+- War engines stop at once when they lose their drive. ([#38](https://github.com/norad32/finally-liberated/issues/38))
+- The Entrench button also ends entrenchment, so the squad can move again. The hint line says why a dug-in squad doesn't move. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- Digging in counts as an action. With alternating activations, the player can no longer switch to another detachment afterwards. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- Squads that board a transport from cover are no longer dug in when they get out. ([#30](https://github.com/norad32/finally-liberated/issues/30))
+- The Entrench button says how much movement a squad needs if it has too little. ([#123](https://github.com/norad32/finally-liberated/issues/123))
+- Units no longer stop behind another one that is still moving. They wait for it, or go around it if it stays. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- Vehicles that move in formation set off together. Each one used to wait until the one before it had arrived. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- The compass follows the selected unit while it moves, not only at the end. ([#37](https://github.com/norad32/finally-liberated/issues/37))
+- Bike and cavalry squads fire all their shots, and one volley removes only one of their models. ([#40](https://github.com/norad32/finally-liberated/issues/40))
+- Squads turn towards their target before they fire. ([#127](https://github.com/norad32/finally-liberated/issues/127))
+- If the selected unit is destroyed, the game goes on with the right unit of its detachment. ([#128](https://github.com/norad32/finally-liberated/issues/128))
+- Destroyed bikes explode and smoke, and the panel shows how many models a bike squad really has. ([#129](https://github.com/norad32/finally-liberated/issues/129))
+- The arrows around the selected unit stay after return fire. ([#130](https://github.com/norad32/finally-liberated/issues/130))
+- Clicking a unit moves the map so that its target is visible too. ([#140](https://github.com/norad32/finally-liberated/issues/140))
+- After loading, the pointer and the hint line fit the unit below the pointer at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))
+- Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))
+- A unit fires at its target even if an earlier shot at a tile was interrupted. ([#143](https://github.com/norad32/finally-liberated/issues/143))
+- Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
+- Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))
+- Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
+- A squad no longer stops on a tile where another unit stands. ([#159](https://github.com/norad32/finally-liberated/issues/159))
+- Turning a vehicle that Snap Fire stopped between two tiles no longer makes the battle hang. ([#160](https://github.com/norad32/finally-liberated/issues/160))
+- Undo takes back a whole move in formation, even if the formation button is off by then. Two units no longer end up on the same tile. ([#155](https://github.com/norad32/finally-liberated/issues/155), original)
+- Undo also returns an aircraft to its old altitude. ([#156](https://github.com/norad32/finally-liberated/issues/156), original)
 
 ## [0.1.0] - 2026-12-25
 

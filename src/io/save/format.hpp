@@ -5,17 +5,14 @@ namespace slot_rules
 {
 
 inline constexpr int routeRuns = 8;
-inline constexpr int variableMount = 1106;
 inline constexpr int mountSlots = 6;
 inline constexpr int pageSlots = 10;
 inline constexpr int formationWidth = 16;
-inline constexpr unsigned spent = 0x80U;
 inline constexpr int lastHeading = 7;
-inline constexpr unsigned coveredPose = 0x1000U;
+inline constexpr unsigned dugInPose = 0x1000U;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;
 
-inline constexpr int factionSum = 3401;
 inline constexpr int maxBudget = 8000;
 inline constexpr int defaultMap = 800;
 

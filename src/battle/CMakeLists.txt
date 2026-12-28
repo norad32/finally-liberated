@@ -1,38 +1,21 @@
-add_fl_library(fl_battle
-    grid.cpp
-    map.cpp
-    geometry.cpp
-    deployment_zones.cpp
-    sight.cpp
-    weapons.cpp
-    flight.cpp
-    combat_rules.cpp
-    computer_army.cpp
+add_fl_library(fl_battle)
+target_link_libraries(fl_battle
+    PUBLIC fl_io
+    PRIVATE fl_platform
 )
-target_link_libraries(fl_battle PRIVATE fl_io fl_platform)
 
+add_subdirectory(ai)
+add_subdirectory(board)
+add_subdirectory(combat)
+add_subdirectory(deployment)
+add_subdirectory(map)
+add_subdirectory(movement)
+add_subdirectory(simulation)
+add_subdirectory(turn)
+add_subdirectory(units)
+add_subdirectory(weapons)
+
+# The running battle of the game, with its screen.
 if(FL_BUILD_GAME)
-    target_sources(fl_game PRIVATE
-        area_damage.cpp
-        casualties.cpp
-        close_combat.cpp
-        computer.cpp
-        damage.cpp
-        deploy.cpp
-        firing.cpp
-        force_field.cpp
-        impact.cpp
-        morale.cpp
-        motion.cpp
-        projectiles.cpp
-        pulse.cpp
-        routes.cpp
-        special_attacks.cpp
-        targeting.cpp
-        training.cpp
-        transport.cpp
-        turn.cpp
-        volley.cpp
-        withdraw.cpp
-    )
+    add_subdirectory(session)
 endif()
