@@ -53,7 +53,7 @@ struct Battle
     Timer animation;
     Timer music;
     BattleActivityState activity;
-    std::array<CloseCombatScore, 2> duel{};
+    std::array<CloseCombatScore, 2> closeCombatScores{};
     std::array<int, 2> combatant{};
     std::array<int, 2> poseTime{};
     std::array<Projectile, game_limits::projectileSlots> shots{};

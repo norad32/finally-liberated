@@ -27,7 +27,7 @@ constexpr int impactTries = 7;
 /* The redirected leg starts at the field, not at the gun. Direct fire skips the emitter
    before looking for a second field or a new victim. Area fire takes one step plus a
    separate scatter die. */
-const Unit * strikeBystander(BattleGame & game, Projectile & shot, TilePosition tile)
+const Unit * hitBystander(BattleGame & game, Projectile & shot, TilePosition tile)
 {
     Battlefield & battlefield = game.battlefield;
 
@@ -115,7 +115,7 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
         return false;
     }
 
-    const Unit * unit = strikeBystander(game, shot, *occupied);
+    const Unit * unit = hitBystander(game, shot, *occupied);
 
     if (unit != nullptr)
     {

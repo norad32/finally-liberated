@@ -159,7 +159,7 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
     const Battle & battle = *battlefield.battle;
 
     if (!attacker.isFlyer() || !battlefield.units.at(battle.combatant.at(1)).isSquad() ||
-        (battle.duel.front().score == battle.duel.at(1).score))
+        (battle.closeCombatScores.front().score == battle.closeCombatScores.at(1).score))
     {
         return false;
     }
@@ -215,7 +215,7 @@ bool routes::finishOverrun(BattleGame & game, Unit & unit)
     Battle & battle = *game.battlefield.battle;
     finishCloseCombat(game);
 
-    if (battle.duel.front().score > battle.duel.at(1).score)
+    if (battle.closeCombatScores.front().score > battle.closeCombatScores.at(1).score)
     {
         unit.route.independent = false;
         battle.activity.move();

@@ -67,7 +67,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
 {
     const UnitType & type = *unit.unitType;
 
-    if ((type.flags & unit_type_flag::strikesWithSecondWeapon) != 0U)
+    if ((type.flags & unit_type_flag::hitsWithSecondWeapon) != 0U)
     {
         return unitWeapon(unit, 1);
     }
@@ -75,7 +75,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
     return unitWeapon(unit, type.lastBankStarts.at(1) != 0 ? type.lastBankStarts.at(1) : type.split);
 }
 
-void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
+void hitAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
     const auto & times =
         unit.timing->closeCombat.at(static_cast<size_t>(unit.entrenched)).at(board::facing(unit.position.facing));
@@ -135,20 +135,20 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
     battle->activity.fight();
     battle->markerTime = marker_state::markerAbsent;
     attacker.position.facing = board::withFacing(board::defending, board::facing(attacker.position.facing));
-    resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->duel);
+    resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->closeCombatScores);
 
-    if (((battle->duel.front().traits & combat::specialTrait) != 0U) &&
+    if (((battle->closeCombatScores.front().traits & combat::specialTrait) != 0U) &&
         (defender.unitType->unitClass() == UnitClass::Infantry) &&
         (binary::parity(Dice{game.rng}.roll("start_assault:1")) != 0))
     {
-        battle->duel.at(1).score = -defeatScore;
+        battle->closeCombatScores.at(1).score = -defeatScore;
     }
     else
     {
         attacker.flags &= ~unit_flag::inCloseCombat;
     }
 
-    if (battle->duel.at(1).score != -defeatScore)
+    if (battle->closeCombatScores.at(1).score != -defeatScore)
     {
         attacker.movementPoints = attacker.shotsRemaining = 0;
     }
@@ -203,7 +203,7 @@ void finishCloseCombat(BattleGame & game)
     Unit & target = battlefield.units.at(battle->combatant.at(1));
     game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(attacker), .atTarget = true});
 
-    if (battle->duel.at(1).score != -defeatScore)
+    if (battle->closeCombatScores.at(1).score != -defeatScore)
     {
         attacker.engagements++;
         attacker.flags |= unit_flag::inCloseCombat;
@@ -211,21 +211,21 @@ void finishCloseCombat(BattleGame & game)
 
     target.engagements++;
     attacker.target = -1;
-    const int margin = battle->duel.front().score - battle->duel.at(1).score;
+    const int margin = battle->closeCombatScores.front().score - battle->closeCombatScores.at(1).score;
 
     if (margin < 0)
     {
-        closeCombatLoss(game, attacker, -margin, battle->duel.at(1).traits);
+        closeCombatLoss(game, attacker, -margin, battle->closeCombatScores.at(1).traits);
     }
 
-    if ((margin > 0) && closeCombatLoss(game, target, margin, battle->duel.front().traits))
+    if ((margin > 0) && closeCombatLoss(game, target, margin, battle->closeCombatScores.front().traits))
     {
         battle->poseTime.at(1) = 0;
         battle->activity.pause(contactDelayMs);
     }
 }
 
-/* Only the attacker's callback resolves the duel. A surviving defender can finish before
+/* Only the attacker's callback resolves close combat. A surviving defender can finish before
    or after it. */
 void advanceCloseCombat(BattleGame & game, int elapsed)
 {
@@ -246,7 +246,7 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
             continue;
         }
 
-        strikeAtMarks(game, unit, battle->poseTime.at(i), elapsed);
+        hitAtMarks(game, unit, battle->poseTime.at(i), elapsed);
         battle->poseTime.at(i) -= elapsed;
 
         if (battle->poseTime.at(i) > 0)

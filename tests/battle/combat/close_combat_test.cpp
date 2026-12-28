@@ -79,7 +79,7 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_DestroyAttacker_If_Defe
     CHECK((lost(*shooter) && !lost(*target)));
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StrikeTwice_If_AnimationHasMark", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_HitTwice_If_AnimationHasMark", "[battle][close-combat]")
 {
     auto & times = timing->closeCombat.front();
     times.fill({.ms = {10, 10}, .count = 2, .marks = 2U});
