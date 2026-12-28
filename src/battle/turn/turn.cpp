@@ -32,7 +32,7 @@ constexpr unsigned snapFireMask = 0xf0ffU;
 constexpr unsigned twoTertiaryShots = 0x2000U;
 constexpr unsigned twoSecondaryShots = 0x20U;
 constexpr int repairThreshold = 10;
-constexpr unsigned shieldState = unit_flag::destroyed | unit_flag::shielded;
+constexpr unsigned repairMask = unit_flag::destroyed | unit_flag::multipleHits;
 constexpr unsigned routOrders = unit_flag::routMovePending | unit_flag::inCloseCombat | unit_flag::done;
 constexpr int effectOffsetMs = 751;
 
@@ -170,7 +170,7 @@ void prepareTurn(BattleGame & game)
     for (Unit & unit : battlefield.allUnits())
     {
         if (((game.playMode != 0) || (unit.armyIndex == battlefield.currentPlayer)) &&
-            ((unit.flags & shieldState) == unit_flag::shielded))
+            ((unit.flags & repairMask) == unit_flag::multipleHits))
         {
             repairExtended(game, unit);
         }

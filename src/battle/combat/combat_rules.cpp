@@ -29,7 +29,7 @@ int16_t chargeLoss(int16_t losses, const Unit & unit, int mode)
     int cost = unit.unitType->cost;
     const int hits = binary::signExtend(unit.unitType->hits);
 
-    if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::shielded) != 0U)))
+    if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::multipleHits) != 0U)))
     {
         cost = (hits != 0) ? cost / (2 * hits) : 0;
     }

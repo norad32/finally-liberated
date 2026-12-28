@@ -68,8 +68,8 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalComb
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_PlaceEquipmentBeforeNextUnitHeader", "[io][save][tactical]")
 {
     type.flags = 0x40U;
-    first.flags = unit_flag::shielded;
-    second.flags = unit_flag::shielded;
+    first.flags = unit_flag::multipleHits;
+    second.flags = unit_flag::multipleHits;
     second.position.x = 27;
     // Both shield records add eight bytes to their 56-byte unit headers.
     CHECK(players().at(64 + 64 + 34 + 42 + 64) == 27);

@@ -176,7 +176,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
     int value = target.unitType->cost * (chance > board::percent ? board::percent : chance);
     value = value * penetrationShare(weapon->penetration, combat::averageArmour(attacker, target)) / board::percent;
 
-    if ((target.flags & unit_flag::shielded) != 0U)
+    if ((target.flags & unit_flag::multipleHits) != 0U)
     {
         const int left = target.shields - target.shieldsDown + target.unitType->hits - target.hitsTaken;
 

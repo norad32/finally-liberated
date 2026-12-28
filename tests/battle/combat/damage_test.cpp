@@ -21,7 +21,7 @@ struct Shields : test_support::BattleFeedback
     {
         auto & target = game->session.units.front();
         target.shields = 2;
-        target.flags = unit_flag::shielded;
+        target.flags = unit_flag::multipleHits;
     }
 
     bool intercept(bool apply = true) { return combat::shieldHit(*game, game->session.units.front(), gun, apply); }

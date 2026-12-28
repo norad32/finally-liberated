@@ -54,10 +54,9 @@ struct ReplayBattle : test_support::TwoUnits
         second.movementPoints = 4;
         add(foe, 1, {.x = 14, .y = 18});
 
-        // Shielded units survive many hits.
         for (int i = 0; i < session->count; i++)
         {
-            session->units.at(i).flags |= unit_flag::shielded;
+            session->units.at(i).flags |= unit_flag::multipleHits;
         }
 
         timing->idle.fill({.ms = 100});

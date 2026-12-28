@@ -33,7 +33,7 @@ const Weapon * unitWeapon(const Unit & unit, int weaponSlotIndex)
 
 bool weaponDisabled(const Unit & unit, int weaponSlotIndex)
 {
-    return ((unit.flags & unit_flag::shielded) != 0U) &&
+    return ((unit.flags & unit_flag::multipleHits) != 0U) &&
            ((unit.disabledWeaponSlotsAndDrive & binary::bit(weaponSlotIndex)) != 0U);
 }
 

@@ -79,7 +79,7 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareVehicle_If_ArmourHolds", "[ba
 
 TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "[battle][area-damage]")
 {
-    target->flags |= unit_flag::titan | unit_flag::shielded;
+    target->flags |= unit_flag::titan | unit_flag::multipleHits;
     foe.flags = 0x70U;
     target->shields = 1;
     land({.state = 0});
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "
 
 TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayArmourSound_If_TitanTakesDamage", "[battle][area-damage]")
 {
-    target->flags |= unit_flag::titan | unit_flag::shielded;
+    target->flags |= unit_flag::titan | unit_flag::multipleHits;
     foe.flags = 0x70U;
     foe.hits = 10;
     land({.state = 0});

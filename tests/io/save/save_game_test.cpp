@@ -34,8 +34,8 @@ save_io::SavedBattle battle()
         unit(1, 0),
         unit(2, unit_flag::squad),
         unit(3, unit_flag::flyer),
-        unit(4, unit_flag::shielded),
-        unit(5, unit_flag::shielded | unit_flag::titan),
+        unit(4, unit_flag::multipleHits),
+        unit(5, unit_flag::multipleHits | unit_flag::titan),
     };
     detachment.units.at(1).squad.emplace().transport = 7;
     detachment.units.at(2).flyer.emplace().altitude = 32;

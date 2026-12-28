@@ -24,7 +24,7 @@ struct Volley
         REQUIRE(game);
         game->session.battle = std::make_unique<Battle>();
         game->session.count = 1;
-        game->session.units.front() = Unit{.unitType = &type, .shields = 2, .flags = unit_flag::shielded};
+        game->session.units.front() = Unit{.unitType = &type, .shields = 2, .flags = unit_flag::multipleHits};
         game->random.counter = 1;
         game->options.effects = 0;
         battle_sound::listen(*game);

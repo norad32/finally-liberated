@@ -50,7 +50,7 @@ struct Impact : TwoUnits
     void makeTitan()
     {
         target->unitType = &titan;
-        target->flags |= unit_flag::titan | unit_flag::shielded;
+        target->flags |= unit_flag::titan | unit_flag::multipleHits;
     }
 
     void makeSquad()

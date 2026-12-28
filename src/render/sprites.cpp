@@ -1679,7 +1679,7 @@ void paintSquadMember(Game * game, const MobileView & mobile, SquadMemberView vi
     const auto ox = view.ox;
     const auto oy = view.oy;
 
-    if ((battle != nullptr) && ((unit->flags & unit_flag::shielded) != 0U))
+    if ((battle != nullptr) && ((unit->flags & unit_flag::multipleHits) != 0U))
     {
         drawLeaks(game, *pose, i, px, py);
 

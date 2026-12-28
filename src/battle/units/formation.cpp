@@ -61,7 +61,7 @@ void equipUnit(Unit & unit, Dice dice)
         return;
     }
 
-    unit.flags |= unit_flag::shielded;
+    unit.flags |= unit_flag::multipleHits;
     unit.shields = binary::signExtend(unitType->shields);
 
     if (unit.shields < 0)

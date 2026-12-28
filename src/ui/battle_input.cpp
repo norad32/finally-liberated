@@ -438,7 +438,7 @@ bool hoveringOverKustomForceField(const Game * game)
     const Unit * unit = &session->units.at(session->selected);
     return !session->map.fullWidth && (game->x >= viewport::mapLeft) && (game->x < viewport::mapRight) &&
            (game->y >= battle_input_layout::orderY) && (game->y < battle_input_layout::footerY) && (session->review == 0) &&
-           ((unit->flags & unit_flag::shielded) != 0U) && (unit->unitType->shield_mode == 4);
+           ((unit->flags & unit_flag::multipleHits) != 0U) && (unit->unitType->shield_mode == 4);
 }
 
 /* Key the last corner map tile by both view and cursor pixels. Following a shot can pan the
@@ -475,7 +475,7 @@ int panelWeaponRow(Game & game, int y, bool click)
 
     if (y >= battle_input_layout::bankBottom)
     {
-        if ((unit->flags & unit_flag::shielded) != 0U)
+        if ((unit->flags & unit_flag::multipleHits) != 0U)
         {
             return battle_input_layout::bankHint;
         }
@@ -556,7 +556,7 @@ int panelRow(Game & game, int x, int y, bool click)
 
     if (y >= battle_input_layout::orderOffset)
     {
-        if ((unit->flags & unit_flag::shielded) == 0U)
+        if ((unit->flags & unit_flag::multipleHits) == 0U)
         {
             return battle_input_layout::orderHint;
         }
@@ -1525,7 +1525,7 @@ void drawDefenceStatus(bool dismissed,
                        const UnitType * unitType,
                        std::array<char, battle_input_layout::captionBytes> & text)
 {
-    if ((unit->flags & unit_flag::shielded) != 0U)
+    if ((unit->flags & unit_flag::multipleHits) != 0U)
     {
         text::write(text, "%d/%d hits/Move ", unitType->hits - unit->hitsTaken, unitType->hits);
         paintText(out,
@@ -1588,7 +1588,7 @@ void drawDefenceStatus(bool dismissed,
         lossPercent(dismissed ? session->battle->reviewLosses : session->armies.at(unit->armyIndex).losses.at(unit->detachment),
                     session->armies.at(unit->armyIndex).baseline.at(unit->detachment));
 
-    if (((unit->flags & unit_flag::shielded) != 0U) && (unitType->shields != 0U))
+    if (((unit->flags & unit_flag::multipleHits) != 0U) && (unitType->shields != 0U))
     {
         const int up = unit->shields - unit->shieldsDown;
 

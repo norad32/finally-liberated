@@ -55,7 +55,7 @@ TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_ScaleCostByHitChance", "[battle][
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
 {
     foe.hits = 2;
-    target->flags = unit_flag::shielded;
+    target->flags = unit_flag::multipleHits;
     target->shields = 3;
     target->shieldsDown = 1;
     CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 2300);

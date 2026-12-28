@@ -1049,7 +1049,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
         unit->art = &*found;
         unit->timing = &timingOf(session->battle->timing, *found);
 
-        if (((unit->flags & unit_flag::shielded) != 0U) && !loadShieldArt(game, set, *unit))
+        if (((unit->flags & unit_flag::multipleHits) != 0U) && !loadShieldArt(game, set, *unit))
         {
             ok = false;
             break;

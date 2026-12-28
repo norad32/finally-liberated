@@ -31,11 +31,11 @@ namespace
 
 constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::flyer;
+constexpr unsigned extensionMask = unit_flag::squad | unit_flag::multipleHits | unit_flag::titan | unit_flag::flyer;
 
 unsigned unitExtension(int size, UnitClass unitClass)
 {
-    constexpr unsigned titanVehicle = unit_flag::shielded | unit_flag::titan;
+    constexpr unsigned titanVehicle = unit_flag::multipleHits | unit_flag::titan;
 
     if (size > 1)
     {
@@ -49,7 +49,7 @@ unsigned unitExtension(int size, UnitClass unitClass)
 
         case UnitClass::Walker:
         case UnitClass::SuperHeavy:
-            return unit_flag::shielded;
+            return unit_flag::multipleHits;
 
         case UnitClass::Flyer:
             return unit_flag::flyer;
@@ -177,7 +177,7 @@ SavedUnit captureUnit(const Unit & unit)
         saved.flyer = captureFlyerPose(unit);
     }
 
-    if (has(unit_flag::shielded))
+    if (has(unit_flag::multipleHits))
     {
         saved.equipment = captureEquipment(unit);
 

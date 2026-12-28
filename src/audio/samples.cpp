@@ -738,7 +738,7 @@ namespace
 [[nodiscard]] Variants lossVariants(const Game & game, const Unit & unit)
 {
     constexpr int imperialArmyType = 1'700;
-    constexpr unsigned shieldedKind = 6;
+    constexpr unsigned superHeavyKind = 6;
     constexpr unsigned titanKind = 7;
     constexpr unsigned flyerKind = 9;
     constexpr unsigned kindMask = 0xFU;
@@ -754,7 +754,7 @@ namespace
         }
 
         case 4:
-        case shieldedKind:
+        case superHeavyKind:
             return losses.at(4);
 
         case titanKind:

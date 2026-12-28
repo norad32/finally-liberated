@@ -23,7 +23,7 @@ int powerOf(Dice dice, const Unit & ally)
         return 2;
     }
 
-    if ((ally.flags & unit_flag::shielded) != 0U)
+    if ((ally.flags & unit_flag::multipleHits) != 0U)
     {
         return 1;
     }

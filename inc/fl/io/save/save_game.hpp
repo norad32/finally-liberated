@@ -100,7 +100,7 @@ struct SavedUnit
     {
         file(saved.unit);
         const auto has = [&saved](uint32_t flag) { return (saved.unit.flags & flag) != 0U; };
-        const bool equipped = has(unit_flag::shielded);
+        const bool equipped = has(unit_flag::multipleHits);
         file.optional(saved.flyer, has(unit_flag::flyer));
         file.optional(saved.equipment, equipped);
         file.optional(saved.titan, equipped && has(unit_flag::titan));

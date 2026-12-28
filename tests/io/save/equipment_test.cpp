@@ -31,7 +31,7 @@ struct EquipmentSave : test_support::BattleSave
         session.count = 1;
         unit.unitType = &type;
         unit.armyIndex = 1;
-        unit.flags = unit_flag::shielded | unit_flag::titan;
+        unit.flags = unit_flag::multipleHits | unit_flag::titan;
         unit.weaponSlots = type.weapon;
     }
 
@@ -55,7 +55,7 @@ struct ImpactSave : EquipmentSave
     {
         type.flags = 0x60U;
         type.hits = 5;
-        unit.flags = unit_flag::shielded;
+        unit.flags = unit_flag::multipleHits;
         unit.timing = &timing;
         unit.hitsTaken = 2;
         game->screen = Screen::Battle;
@@ -103,10 +103,10 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", 
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanOptionalWeapons_If_OnlyShielded", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanOptionalWeapons_If_UnitIsSuperHeavy", "[io][save][equipment]")
 {
     type.flags = 0x60U;
-    unit.flags = unit_flag::shielded;
+    unit.flags = unit_flag::multipleHits;
     unit.shields = 4;
     unit.shieldsDown = 3;
     unit.hitsTaken = 2;

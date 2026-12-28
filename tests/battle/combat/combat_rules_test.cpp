@@ -73,14 +73,14 @@ TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeA
     CHECK(draws == expected);
 }
 
-TEST_CASE("ChargeLoss_Should_ApportionLossAcrossHits_If_UnitIsShielded", "[battle][combat]")
+TEST_CASE("ChargeLoss_Should_ApportionLossAcrossHits_If_UnitHasMultipleHits", "[battle][combat]")
 {
     const UnitType type{.cost = 145, .hits = 2};
-    const Unit unit{.unitType = &type, .flags = unit_flag::shielded};
+    const Unit unit{.unitType = &type, .flags = unit_flag::multipleHits};
     CHECK(chargeLoss(31, unit, 3) == 43);
 }
 
-TEST_CASE("ChargeLoss_Should_ChargeFullShare_If_UnitIsUnshielded", "[battle][combat]")
+TEST_CASE("ChargeLoss_Should_ChargeFullShare_If_MultipleHitsFlagIsClear", "[battle][combat]")
 {
     const UnitType type{.cost = 145, .hits = 2};
     const Unit unit{.unitType = &type};

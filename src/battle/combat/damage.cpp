@@ -211,7 +211,7 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
 
     const int armour = rollArmour(Dice{game.random}, attacker, target, aim);
 
-    if (((target.flags & shieldMask) == unit_flag::shielded) && combat::shieldHit(game, target, weapon, false))
+    if (((target.flags & shieldMask) == unit_flag::multipleHits) && combat::shieldHit(game, target, weapon, false))
     {
         return {.result = ImpactResult::Intercepted, .point = aim};
     }
@@ -320,7 +320,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
 
 bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
 {
-    if ((target.flags & unit_flag::shielded) == 0U)
+    if ((target.flags & unit_flag::multipleHits) == 0U)
     {
         return false;
     }
