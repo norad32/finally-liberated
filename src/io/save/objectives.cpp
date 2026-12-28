@@ -4,10 +4,10 @@
 #include "fl/battle/region.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace save_io
@@ -31,31 +31,32 @@ std::vector<battle_file::ObjectiveRecord> captureObjectives(const Session & sess
     return records;
 }
 
-bool restoreObjectives(std::span<const battle_file::ObjectiveRecord> records, Session & session, Region & region, bool quick)
+bool restoreObjectives(LoadLog & log,
+                       std::span<const battle_file::ObjectiveRecord> records,
+                       Session & session,
+                       Region & region,
+                       bool quick)
 {
     const size_t count = records.size();
 
-    if (quick)
-    {
-        if (count > map_limits::objectiveSlots)
-        {
-            return false;
-        }
+    const auto saved = static_cast<int64_t>(count);
 
-        region.objectiveCount = static_cast<uint32_t>(count);
-    }
-    else if (count != region.objectiveCount)
+    if (quick ? !log.inRange("number of objectives", saved, 0, map_limits::objectiveSlots)
+              : !log.expect("number of objectives", saved, region.objectiveCount))
     {
         return false;
     }
 
+    region.objectiveCount = static_cast<uint32_t>(count);
+
     for (size_t i = 0; i < count; i++)
     {
         const auto & record = records.subspan(i).front();
+        const Place place{log, "objective", static_cast<int>(i) + 1};
 
-        if ((record.unused != 0U) || std::cmp_greater_equal(record.x, session.map.width) ||
-            std::cmp_greater_equal(record.y, session.map.height - map_limits::rowBias) || (record.owner < -1) ||
-            (record.owner > 1))
+        if (!log.expect("unused value", record.unused, 0) || !log.inRange("column", record.x, 0, session.map.width - 1) ||
+            !log.inRange("row", record.y, 0, session.map.height - map_limits::rowBias - 1) ||
+            !log.inRange("owner", record.owner, -1, 1))
         {
             return false;
         }

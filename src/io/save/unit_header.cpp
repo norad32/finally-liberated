@@ -31,14 +31,14 @@ bool restoreReplacement(LoadLog & log, const Catalog & catalog, Unit & unit, uin
 {
     if (unit.unitType->key != unit_key::deathstrike)
     {
-        return key == 0U;
+        return log.expect("replacement weapon", key, 0);
     }
 
     return ((key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key))) ||
            log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
 }
 
-bool validLocation(const Session & session, const Unit & unit, int unitSlot, bool parked)
+bool validLocation(LoadLog & log, const Session & session, const Unit & unit, int unitSlot, bool parked)
 {
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
@@ -50,13 +50,26 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
     // Both parked aircraft and unused positions in a regional strip may start off-map.
     if ((position.y < 0) && (!(parked || unused) || (position.x != 0) || (position.y != -2) || (goal.x != 0) || (goal.y != -2)))
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "position {}, {}", position.x, position.y);
     }
 
     const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
 
-    return (mapCell(session.map, goal.x, goal.y) != nullptr) && (mapCell(session.map, position.x, position.y) != nullptr) &&
-           (((unit.flags & unit_flag::destroyed) != 0U) == parked) && (unit.movement <= movementLimit);
+    for (const Position & place : {position, goal})
+    {
+        if (mapCell(session.map, place.x, place.y) == nullptr)
+        {
+            return log.reject(LoadFailure::Damaged, "position {}, {}", place.x, place.y);
+        }
+    }
+
+    if (((unit.flags & unit_flag::destroyed) != 0U) != parked)
+    {
+        return log.reject(LoadFailure::Damaged, "flags {:#x}", unit.flags);
+    }
+
+    return (unit.movement <= movementLimit) ||
+           log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movement, movementLimit);
 }
 
 // The vehicle was turning towards its last tile.
@@ -192,8 +205,10 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
     // A walk that was interrupted can leave this flag behind.
     unit.flags &= ~unit_flag::inTransit;
 
-    if ((unit.engagements > board::detachmentSlots * board::unitsPerCard) || (unit.id == UnitId{UINT32_MAX}) ||
-        !validLocation(session, unit, unitSlot, parked))
+    constexpr int allUnits = board::detachmentSlots * board::unitsPerCard;
+
+    if (!log.inRange("engagements", unit.engagements, INT32_MIN, allUnits) ||
+        !log.inRange("unit number", record.id, 0, UINT32_MAX - 1) || !validLocation(log, session, unit, unitSlot, parked))
     {
         return std::nullopt;
     }

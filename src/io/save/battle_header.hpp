@@ -23,6 +23,7 @@ struct BattleHeader
 };
 
 [[nodiscard]] battle_file::BattleRecord captureBattleHeader(const Session & session);
-[[nodiscard]] std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord & record, Session & session);
+[[nodiscard]] std::optional<BattleHeader>
+restoreBattleHeader(LoadLog & log, const battle_file::BattleRecord & record, Session & session);
 
 } // namespace save_io

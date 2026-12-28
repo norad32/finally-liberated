@@ -12,6 +12,8 @@ struct Regiment;
 namespace save_io
 {
 
+class LoadLog;
+
 enum class RosterKind : uint8_t
 {
     Preset,
@@ -21,6 +23,7 @@ enum class RosterKind : uint8_t
 
 [[nodiscard]] roster_file::DetachmentRecord
 captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind);
-[[nodiscard]] bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side);
+[[nodiscard]] bool
+restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side);
 
 } // namespace save_io

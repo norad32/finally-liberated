@@ -19,7 +19,10 @@ struct CompanyHeader
 
 [[nodiscard]] battle_file::CompanyRecord
 captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments);
-[[nodiscard]] std::optional<CompanyHeader>
-restoreCompanyHeader(const battle_file::CompanyRecord & record, const Session & session, unsigned company, unsigned compact);
+[[nodiscard]] std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
+                                                                const battle_file::CompanyRecord & record,
+                                                                const Session & session,
+                                                                unsigned company,
+                                                                unsigned compact);
 
 } // namespace save_io

@@ -2,6 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/deployment_edge.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
@@ -95,7 +96,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
         expected = quick ? record.companies : battleRegion(session)->enemy.companies;
     }
 
-    if ((record.companies == 0U) || (record.companies > 4) || (record.companies != expected))
+    if (!log.inRange("companies", record.companies, 1, 4) || !log.expect("companies", record.companies, expected))
     {
         return std::nullopt;
     }
@@ -103,7 +104,13 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     army.companies = static_cast<int>(record.companies);
     army.faction = record.faction;
 
-    if (!validFaction(session, side) || (record.side != side) || (record.controller != (ai ? computer : 0)))
+    if (!validFaction(session, side))
+    {
+        log.reject(LoadFailure::Damaged, "faction {}", record.faction);
+        return std::nullopt;
+    }
+
+    if (!log.expect("army number", record.side, side) || !log.expect("controller", record.controller, ai ? computer : 0))
     {
         return std::nullopt;
     }

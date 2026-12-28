@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -110,7 +111,11 @@ bool restoreCompany(LoadLog & log,
                     DeploymentTotals & totals)
 {
     Session & session = game.session;
-    const auto header = restoreCompanyHeader(saved.company, session, company, compact);
+    const auto header = [&]
+    {
+        const Place place{log, "company", static_cast<int>(compact) + 1};
+        return restoreCompanyHeader(log, saved.company, session, company, compact);
+    }();
 
     if (!header)
     {
@@ -130,7 +135,7 @@ bool restoreCompany(LoadLog & log,
         const Place place{log, "detachment", index + 1};
         auto & assigned = session.armies.at(side).company.at(index);
 
-        if (!ai && (assigned != company))
+        if (!ai && !log.expect("company", int64_t{assigned} + 1, int64_t{company} + 1))
         {
             return false;
         }
@@ -139,7 +144,7 @@ bool restoreCompany(LoadLog & log,
 
         if ((totals.deployed != 0) && (index >= totals.deployed))
         {
-            return false;
+            return log.reject(LoadFailure::Damaged, "only {} detachments can be deployed", totals.deployed);
         }
 
         const DetachmentSlot slot{
@@ -194,20 +199,29 @@ bool restoreCompanies(LoadLog & log,
         compact++;
     }
 
-    return compact == saved.companies.size();
+    return log.expect("companies", static_cast<int64_t>(saved.companies.size()), compact);
 }
 
-bool validDeployment(const Session & session, int side, const PlayerHeader & header, const DeploymentTotals & totals)
+bool validDeployment(LoadLog & log,
+                     const Session & session,
+                     int side,
+                     const PlayerHeader & header,
+                     const DeploymentTotals & totals)
 {
     const auto & cards = session.armies.at(side).cards;
 
-    if ((totals.detachment == 0) || ((totals.deployed != 0) && (totals.detachment != totals.deployed)) ||
-        ((totals.detachment < board::detachmentSlots) && !header.ai && (cards.at(totals.detachment) != nullptr)))
+    if (totals.detachment == 0)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "no detachments");
     }
 
-    return header.points >= 0;
+    if ((totals.detachment < board::detachmentSlots) && !header.ai && (cards.at(totals.detachment) != nullptr))
+    {
+        return log.reject(LoadFailure::Damaged, "only {} of its detachments are in the battle", totals.detachment);
+    }
+
+    return ((totals.deployed == 0) || log.expect("detachments", totals.detachment, totals.deployed)) &&
+           ((header.points >= 0) || log.reject(LoadFailure::Damaged, "points {}", header.points));
 }
 
 bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int side)
@@ -232,11 +246,11 @@ bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int si
 
         if (totals.deployed == 0)
         {
-            return false;
+            return log.reject(LoadFailure::Damaged, "none of its detachments can be deployed");
         }
     }
 
-    if (!restoreCompanies(log, saved, game, side, *header, totals) || !validDeployment(session, side, *header, totals))
+    if (!restoreCompanies(log, saved, game, side, *header, totals) || !validDeployment(log, session, side, *header, totals))
     {
         return false;
     }
@@ -279,7 +293,12 @@ bool restorePlayers(LoadLog & log, std::span<const SavedPlayer> players, Game & 
 
     session.armyCount = static_cast<int>(armies);
 
-    if ((session.turn >= session.armyCount) || std::ranges::any_of(std::span{session.armies}.subspan(armies), &Army::human))
+    if (std::ranges::any_of(std::span{session.armies}.subspan(armies), &Army::human))
+    {
+        return log.reject(LoadFailure::Damaged, "{} armies, but more players", armies);
+    }
+
+    if (!log.inRange("turn", session.turn, 0, session.armyCount - 1))
     {
         return false;
     }

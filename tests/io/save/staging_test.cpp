@@ -444,7 +444,25 @@ TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameUnknownVersion", "[io][save][s
 TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsDamaged", "[io][save][staging]")
 {
     overwrite(zoomOffset, 77);
-    CHECK(failure().kind == LoadFailure::Damaged);
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::Damaged);
+    CHECK(error.detail == "zoom 77");
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NameBothValues_If_UnitCannotBeLoaded", "[io][save][staging]")
+{
+    game->session.units.front().movement = 40;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().detail == "army 1, detachment 1, unit 1: movement 40 instead of at most 20");
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingDetachment", "[io][save][staging]")
+{
+    cards.front().key = 999;
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::ContentMissing);
+    CHECK(error.detail.contains("123"));
 }
 
 TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingMap", "[io][save][staging]")

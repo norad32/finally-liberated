@@ -4,8 +4,10 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -37,31 +39,32 @@ namespace
 constexpr int weaponBanks = 4;
 constexpr uint32_t closedReview = 2;
 
-bool validTurn(const Session & session, Phase phase)
+bool validTurn(LoadLog & log, const Session & session, const battle_file::BattleRecord & record)
 {
-    if ((session.saved_bank >= weaponBanks) || (session.round < 1) ||
-        (static_cast<unsigned>(session.turn) >= session.armies.size()) || (session.round > longestBattle + 1))
+    if (session.saved_bank >= weaponBanks)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "weapon mask {:#x}", record.bankMask);
     }
 
     // Only the viewer can be in the middle of a turn.
-    return (phase != Phase::Idle) || (session.turn == session.viewer);
+    return log.inRange("round", session.round, 1, longestBattle + 1) &&
+           log.inRange("turn", session.turn, 0, std::ssize(session.armies) - 1) &&
+           ((record.phase != std::to_underlying(Phase::Idle)) || log.expect("turn", session.turn, session.viewer));
 }
 
-bool validRegion(const Session & session, bool quick, int region)
+bool validRegion(LoadLog & log, const Session & session, bool quick, int region)
 {
-    if (session.forceCount == 0)
+    if ((session.forceCount == 0) && !quick)
     {
-        return quick ? ((region >= 1) && (region <= board::fortress)) : region == session.enemyRegion;
+        return log.expect("region", region, session.enemyRegion);
     }
 
-    return (region >= 0) && (region <= board::fortress);
+    return log.inRange("region", region, quick ? 1 : 0, board::fortress);
 }
 
 } // namespace
 
-std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord & record, Session & session)
+std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file::BattleRecord & record, Session & session)
 {
     // Quick Battle rosters already name the humans. A campaign defender always moves second.
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
@@ -73,14 +76,20 @@ std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord 
 
     if ((record.viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(record.viewer)))
     {
+        log.reject(LoadFailure::Damaged, "army {} isn't played by a human", int64_t{record.viewer} + 1);
         return std::nullopt;
     }
 
     session.viewer = static_cast<int>(record.viewer);
     constexpr std::array saved = {Phase::Idle, Phase::PulsesActive, Phase::Withdrawing, Phase::Handover};
 
-    if (!std::ranges::contains(saved, record.phase, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }) ||
-        (record.actionMode > 1U) || (record.unused != 0U))
+    if (!std::ranges::contains(saved, record.phase, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }))
+    {
+        log.reject(LoadFailure::Damaged, "phase {}", record.phase);
+        return std::nullopt;
+    }
+
+    if (!log.inRange("action mode", record.actionMode, 0, 1) || !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
     }
@@ -96,14 +105,20 @@ std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord 
     session.round = record.round;
     session.turn = record.turn;
 
-    if (!validTurn(session, phase) || !validRegion(session, quick, record.region))
+    if (!validTurn(log, session, record) || !validRegion(log, session, quick, record.region))
     {
         return std::nullopt;
     }
 
     session.enemyRegion = record.region;
 
-    if ((record.review > closedReview) || ((record.zoom != board::fullZoom) && (record.zoom != 4)))
+    if ((record.zoom != board::fullZoom) && (record.zoom != 4))
+    {
+        log.reject(LoadFailure::Damaged, "zoom {}", record.zoom);
+        return std::nullopt;
+    }
+
+    if (!log.inRange("review", record.review, 0, closedReview))
     {
         return std::nullopt;
     }

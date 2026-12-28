@@ -4,11 +4,12 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <cstdint>
-#include <utility>
 
 namespace save_io
 {
@@ -36,7 +37,7 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     return record;
 }
 
-bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side)
 {
     Army & target = session.armies.at(side);
     auto & roster = session.armies.at(side).roster;
@@ -46,7 +47,12 @@ bool restoreQuickDetachments(Session & session, const Catalog & catalog, const R
         // The purchased roster is full strength. Casualties belong to the tactical list.
         const DetachmentCard * card = findDetachmentCard(&catalog, army.keys.at(i));
 
-        if ((card == nullptr) || (card->count == 0) || std::cmp_not_equal(card->count, army.strength.at(i)))
+        if ((card == nullptr) || (card->count == 0))
+        {
+            return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", army.keys.at(i));
+        }
+
+        if (!log.expect("units of a detachment", army.strength.at(i), card->count))
         {
             return false;
         }

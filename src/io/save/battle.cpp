@@ -86,13 +86,12 @@ bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, cons
         return log.reject(LoadFailure::ContentMissing, "cannot load the map {}", map);
     }
 
-    if (!restoreStructures(saved.structures, session.map) ||
-        !restoreObjectives(saved.objectives, session, region, header.quick))
+    if (!restoreStructures(saved.structures, session.map))
     {
-        return log.reject(LoadFailure::Damaged, "the buildings or objectives don't fit the map");
+        return log.reject(LoadFailure::Damaged, "the buildings don't fit the map");
     }
 
-    if (!restorePlayers(log, saved.players, game))
+    if (!restoreObjectives(log, saved.objectives, session, region, header.quick) || !restorePlayers(log, saved.players, game))
     {
         return false;
     }
@@ -178,11 +177,11 @@ std::optional<SavedBattle> captureBattle(const Session & session)
 bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
 {
     Session & session = game.session;
-    const auto header = restoreBattleHeader(saved.battle, session);
+    const auto header = restoreBattleHeader(log, saved.battle, session);
 
     if (!header)
     {
-        return log.reject(LoadFailure::Damaged, "the round, turn or battlefield doesn't fit");
+        return false;
     }
 
     if (!restoreOpponent(session, game.catalog))

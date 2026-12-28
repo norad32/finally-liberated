@@ -7,8 +7,10 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <utility>
@@ -124,7 +126,8 @@ void parkAircraft(const Session & session, Unit & unit)
     unit.altitude = parkedAltitude(unit);
 }
 
-bool restoreAircraftPose(const battle_file::AircraftRecord & record,
+bool restoreAircraftPose(LoadLog & log,
+                         const battle_file::AircraftRecord & record,
                          const Session & session,
                          Unit & unit,
                          int frame,
@@ -136,9 +139,14 @@ bool restoreAircraftPose(const battle_file::AircraftRecord & record,
 
     const bool valid = parked ? restoreParkedPose(session, unit, frame, altitude) : validFlightLevel(session, unit, altitude);
 
-    if (!valid || !matchesType(unit))
+    if (!valid)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "altitude {} at {}, {}", altitude, unit.position.x, unit.position.y);
+    }
+
+    if (!matchesType(unit))
+    {
+        return log.reject(LoadFailure::Damaged, "flags {:#x}", unit.flags);
     }
 
     unit.altitude = static_cast<int>(altitude);

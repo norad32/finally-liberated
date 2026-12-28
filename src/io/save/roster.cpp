@@ -5,10 +5,12 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/roster_file.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
 #include <algorithm>
@@ -100,8 +102,29 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool restoreHuman(SavedRegiment saved, Session & session, const Catalog & catalog, int side)
+bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalog & catalog)
 {
+    for (const auto & company : saved.companies)
+    {
+        for (const auto & detachment : company.detachments)
+        {
+            if (findDetachmentCard(&catalog, detachment.card) == nullptr)
+            {
+                return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", detachment.card);
+            }
+        }
+    }
+
+    return true;
+}
+
+bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int side)
+{
+    if (!hasKnownDetachments(log, saved, catalog))
+    {
+        return false;
+    }
+
     const uint8_t present = saved.regiment.companyMask;
 
     // 0.1.0 stored an empty slot if the player had cancelled its leader list.
@@ -116,7 +139,7 @@ bool restoreHuman(SavedRegiment saved, Session & session, const Catalog & catalo
 
     if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "its regiment has no detachments or damaged ones");
     }
 
     // Keep the entire original roster for exact Quick Battle resaves.
@@ -136,7 +159,7 @@ bool restoreHuman(SavedRegiment saved, Session & session, const Catalog & catalo
         std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
     }
 
-    return restoreQuickDetachments(session, catalog, army, side);
+    return restoreQuickDetachments(log, session, catalog, army, side);
 }
 
 } // namespace
@@ -183,14 +206,14 @@ bool captureQuickRosters(const Session & session, QuickRosters & players)
     return true;
 }
 
-bool restoreQuickRosters(const QuickRosters & players, Session & session, const Catalog & catalog)
+bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog)
 {
     const auto isPresent = [](const auto & player) { return player.has_value(); };
     const auto * const first = std::ranges::find_if(players, isPresent);
 
     if (first == players.end())
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "no army is played by a human");
     }
 
     session.viewer = static_cast<int>(std::distance(players.begin(), first));
@@ -198,9 +221,10 @@ bool restoreQuickRosters(const QuickRosters & players, Session & session, const 
     for (size_t side = 0; side < players.size(); side++)
     {
         const auto & player = players.at(side);
+        const Place place{log, "army", static_cast<int>(side) + 1};
         session.armies.at(side).human = player.has_value();
 
-        if (player && !restoreHuman(*player, session, catalog, static_cast<int>(side)))
+        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(side)))
         {
             return false;
         }

@@ -1,7 +1,9 @@
 #include "io/save/company_header.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
+#include "io/save/load_log.hpp"
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -20,8 +22,11 @@ captureCompanyHeader(const Session & session, int side, int company, std::span<c
     return record;
 }
 
-std::optional<CompanyHeader>
-restoreCompanyHeader(const battle_file::CompanyRecord & record, const Session & session, unsigned company, unsigned compact)
+std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
+                                                  const battle_file::CompanyRecord & record,
+                                                  const Session & session,
+                                                  unsigned company,
+                                                  unsigned compact)
 {
     constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
     const auto [count, index, unused, heading, unused2, unused3] = record;
@@ -30,11 +35,17 @@ restoreCompanyHeader(const battle_file::CompanyRecord & record, const Session & 
 
     // A fresh battle retains gaps in the roster. A resave numbers the same
     // companies consecutively without changing the stored roster.
-    if ((count > 4) || (preset && (count != (company == 0U ? firstCompanyCount : 0U))) ||
-        ((index != company) && (index != compact)) || (heading > slot_rules::lastHeading) ||
-        ((count == 0U) && (heading != 0U)) || (unused != decltype(unused){}) || (unused2 != decltype(unused2){}) ||
-        (unused3 != 0U))
+    if (!log.inRange("detachments", count, 0, 4) ||
+        (preset && !log.expect("detachments", count, company == 0U ? firstCompanyCount : 0U)) ||
+        ((index != company) && !log.expect("company number", index, compact)) ||
+        !log.inRange("heading", heading, 0, count == 0U ? 0 : slot_rules::lastHeading))
     {
+        return std::nullopt;
+    }
+
+    if ((unused != decltype(unused){}) || (unused2 != decltype(unused2){}) || (unused3 != 0U))
+    {
+        log.reject(LoadFailure::Damaged, "unused values aren't 0");
         return std::nullopt;
     }
 

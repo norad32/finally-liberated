@@ -146,7 +146,7 @@ int deploymentPoints(Session & session,
     return points;
 }
 
-bool restoreRuns(const battle_file::DetachmentRecord & record, DetachmentHeader & header, int vacancies)
+bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, DetachmentHeader & header, int vacancies)
 {
     int total = vacancies;
 
@@ -155,7 +155,8 @@ bool restoreRuns(const battle_file::DetachmentRecord & record, DetachmentHeader 
         UnitRun & run = header.runs.at(i);
         run.live = record.live.at(i);
 
-        if ((record.unitTypes.at(i) != (run.type != nullptr ? run.type->key : 0)) || (run.live > run.capacity))
+        if (!log.expect("unit type", record.unitTypes.at(i), run.type != nullptr ? run.type->key : 0) ||
+            !log.inRange("units of a type", run.live, 0, run.capacity))
         {
             return false;
         }
@@ -163,7 +164,7 @@ bool restoreRuns(const battle_file::DetachmentRecord & record, DetachmentHeader 
         total += static_cast<int>(run.live);
     }
 
-    return total == header.count;
+    return log.expect("units", total, header.count);
 }
 
 } // namespace
@@ -217,10 +218,22 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     const int baseline = record.points;
     const int key = record.card;
 
-    if ((record.facing > slot_rules::lastHeading) || (record.rows != 1) || (record.columns != slot_rules::formationWidth) ||
-        ((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U)) ||
-        std::cmp_not_equal(record.side, side) || (slot < 1) || (slot > 4) || (record.unused != 0U) || (record.losses < 0))
+    if (!log.inRange("facing", record.facing, 0, slot_rules::lastHeading) || !log.expect("rows", record.rows, 1) ||
+        !log.expect("columns", record.columns, slot_rules::formationWidth) || !log.expect("army number", record.side, side) ||
+        !log.inRange("slot", slot, 1, 4) || !log.expect("unused value", record.unused, 0))
     {
+        return std::nullopt;
+    }
+
+    if ((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U))
+    {
+        log.reject(LoadFailure::Damaged, "flags {:#x} with {} units", header.flags, header.count);
+        return std::nullopt;
+    }
+
+    if (record.losses < 0)
+    {
+        log.reject(LoadFailure::Damaged, "losses {}", record.losses);
         return std::nullopt;
     }
 
@@ -236,9 +249,14 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
 
     const bool ai = !isHuman(session, side);
 
-    if ((card->count == 0) || (header.count > card->count) || (baseline == 0) ||
-        !assignSlot(session, context, rosterIndex, slot, *card, ai))
+    if ((card->count == 0) || !log.inRange("units", header.count, 0, card->count))
     {
+        return std::nullopt;
+    }
+
+    if (!assignSlot(session, context, rosterIndex, slot, *card, ai))
+    {
+        log.reject(LoadFailure::Damaged, "detachment {} in slot {} isn't the one of the army", key, slot);
         return std::nullopt;
     }
 
@@ -247,8 +265,14 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     const bool strike = ((ai && (session.forceCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
                         ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
 
-    if ((((header.flags & detachment_flag::parked) != 0U) != strike) || !collectUnitTypes(header, *card) ||
-        (deploymentPoints(session, context, *card, ai, header) != baseline))
+    if (((header.flags & detachment_flag::parked) != 0U) != strike)
+    {
+        log.reject(LoadFailure::Damaged, "flags {:#x} for detachment {}", header.flags, key);
+        return std::nullopt;
+    }
+
+    if ((baseline == 0) || !collectUnitTypes(header, *card) ||
+        !log.expect("price", baseline, deploymentPoints(session, context, *card, ai, header)))
     {
         return std::nullopt;
     }
@@ -257,7 +281,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     // Only the facing is serialized. Unit positions are restored separately.
     session.armies.at(side).anchors.at(index).facing = record.facing;
 
-    if (!restoreRuns(record, header, session.armies.at(side).vacancies.at(index)))
+    if (!restoreRuns(log, record, header, session.armies.at(side).vacancies.at(index)))
     {
         return std::nullopt;
     }

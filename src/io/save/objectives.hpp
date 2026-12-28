@@ -9,8 +9,13 @@ struct Region;
 namespace save_io
 {
 
+class LoadLog;
+
 [[nodiscard]] std::vector<battle_file::ObjectiveRecord> captureObjectives(const Session & session, const Region & region);
-[[nodiscard]] bool
-restoreObjectives(std::span<const battle_file::ObjectiveRecord> records, Session & session, Region & region, bool quick);
+[[nodiscard]] bool restoreObjectives(LoadLog & log,
+                                     std::span<const battle_file::ObjectiveRecord> records,
+                                     Session & session,
+                                     Region & region,
+                                     bool quick);
 
 } // namespace save_io

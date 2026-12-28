@@ -27,6 +27,10 @@ public:
         return false;
     }
 
+    // Reject any other value and name both.
+    bool expect(const char * name, int64_t saved, int64_t expected);
+    bool inRange(const char * name, int64_t saved, int64_t first, int64_t last);
+
     // Notes something that loading changed. The save can still be loaded.
     template <typename... Args>
     void repair(std::format_string<Args...> text, Args &&... args)

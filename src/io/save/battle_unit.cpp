@@ -100,7 +100,7 @@ bool restorePose(LoadLog & log,
 
     if ((unit->flags & extensionMask) != extension)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "flags {:#x} for unit type {}", unit->flags, unitType->key);
     }
 
     if (size > 1)
@@ -122,7 +122,7 @@ bool restorePose(LoadLog & log,
 
     if (unitClass == UnitClass::Aircraft)
     {
-        return saved.aircraft && restoreAircraftPose(*saved.aircraft, session, *unit, header.frame, header.parked);
+        return saved.aircraft && restoreAircraftPose(log, *saved.aircraft, session, *unit, header.frame, header.parked);
     }
 
     if (extension != 0U)

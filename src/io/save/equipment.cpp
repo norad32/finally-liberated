@@ -105,7 +105,7 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
 
     if (record.quantity != unit.quantity)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "other weapon counts than unit type {}", type.key);
     }
 
     for (int i = 0; i < slot_rules::mountSlots; i++)
@@ -121,7 +121,7 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
                 return log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
         }
-        else if (key != mountedKey(unit, i))
+        else if (!log.expect("weapon", key, mountedKey(unit, i)))
         {
             return false;
         }
@@ -186,10 +186,24 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
 
     const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
 
-    if (!validCapacity(unit.capacity, type) || (unit.shieldsDown > unit.capacity) ||
-        std::cmp_greater_equal(unit.damage, type.limit) || (((unit.markedSlots | unit.disabledSlots) & ~allowedSlots) != 0U))
+    if (!validCapacity(unit.capacity, type))
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "{} shields for unit type {}", unit.capacity, type.key);
+    }
+
+    if ((unit.shieldsDown > unit.capacity) || std::cmp_greater_equal(unit.damage, type.limit))
+    {
+        return log.reject(LoadFailure::Damaged,
+                          "{} of {} shields down, damage {} of {}",
+                          unit.shieldsDown,
+                          unit.capacity,
+                          unit.damage,
+                          type.limit);
+    }
+
+    if (((unit.markedSlots | unit.disabledSlots) & ~allowedSlots) != 0U)
+    {
+        return log.reject(LoadFailure::Damaged, "damaged weapons {:#x}, {:#x}", unit.markedSlots, unit.disabledSlots);
     }
 
     if ((unit.flags & unit_flag::titan) == 0U)
@@ -197,7 +211,12 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
         return true;
     }
 
-    return validBanks(unit) && saved.titan && restoreTitan(log, *saved.titan, unit, catalog);
+    if (!validBanks(unit))
+    {
+        return log.reject(LoadFailure::Damaged, "shots {:#x}, snap fire {:#x}", unit.uses, unit.snapFireShots);
+    }
+
+    return saved.titan && restoreTitan(log, *saved.titan, unit, catalog);
 }
 
 } // namespace save_io
