@@ -24,6 +24,6 @@ enum class RosterKind : uint8_t
 [[nodiscard]] roster_file::DetachmentRecord
 captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind);
 [[nodiscard]] bool
-restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side);
+restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int armyIndex);
 
 } // namespace save_io

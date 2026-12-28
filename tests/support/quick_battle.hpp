@@ -46,9 +46,9 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.at(1).human = true;
         session.scenario = 0x1100;
         session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
-        session.side = faction_id::imperial;
-        session.armies.front().faction = faction_id::ork;
-        session.armies.at(1).faction = faction_id::imperial;
+        session.armyType = army_type::imperial;
+        session.armies.front().armyType = army_type::ork;
+        session.armies.at(1).armyType = army_type::imperial;
         session.enemyRegion = 1;
         session.round = 1;
         session.zoom = 8;
@@ -62,17 +62,17 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.front().points = session.armies.at(1).points = 100;
         session.count = 2;
 
-        for (int side = 0; side < 2; side++)
+        for (int armyIndex = 0; armyIndex < 2; armyIndex++)
         {
-            session.armies.at(side).roster.mask = 1;
-            session.armies.at(side).roster.serial.front() = 1;
-            session.armies.at(side).baseline.front() = 100;
-            auto & unit = session.units.at(side);
+            session.armies.at(armyIndex).roster.mask = 1;
+            session.armies.at(armyIndex).roster.serial.front() = 1;
+            session.armies.at(armyIndex).baseline.front() = 100;
+            auto & unit = session.units.at(armyIndex);
             unit.unitType = &type;
             unit.flags = 3; // Both players see both vehicles on the open map.
-            unit.side = side;
-            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
-            unit.position = {.x = 35, .y = side == 0 ? 60 : 10, .facing = 16};
+            unit.armyIndex = armyIndex;
+            unit.id = UnitId{static_cast<uint32_t>(17 + armyIndex)};
+            unit.position = {.x = 35, .y = armyIndex == 0 ? 60 : 10, .facing = 16};
             unit.route.goal = unit.position;
             unit.movement = 10;
         }

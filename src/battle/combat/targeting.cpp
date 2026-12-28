@@ -81,7 +81,7 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
     const int penalty = ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.dugIn ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
     int chance = (board::percent - penalty) * attacker.unitType->second.at(slot) / board::percent;
-    chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.side, attacker.detachment) - 1))) *
+    chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.armyIndex, attacker.detachment) - 1))) *
              chance / board::percent;
 
     if (weapon->range != 0U)
@@ -199,7 +199,7 @@ namespace
 
 bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit & target, WeaponProfile profile)
 {
-    if ((profile.end < 0) || !target.isActive() || !hostile(battlefield, attacker.side, target.side))
+    if ((profile.end < 0) || !target.isActive() || !hostile(battlefield, attacker.armyIndex, target.armyIndex))
     {
         return false;
     }
@@ -223,7 +223,7 @@ bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit 
         return false;
     }
 
-    return (profile.indirect && ((target.flags & binary::bit(attacker.side)) != 0U)) ||
+    return (profile.indirect && ((target.flags & binary::bit(attacker.armyIndex)) != 0U)) ||
            hasLineOfSight(battlefield.map, attacker, target);
 }
 

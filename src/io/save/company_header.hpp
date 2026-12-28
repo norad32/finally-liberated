@@ -18,7 +18,7 @@ struct CompanyHeader
 };
 
 [[nodiscard]] battle_file::CompanyRecord
-captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments);
+captureCompanyHeader(const Session & session, int armyIndex, int company, std::span<const int> detachments);
 [[nodiscard]] std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
                                                                 const battle_file::CompanyRecord & record,
                                                                 const Session & session,

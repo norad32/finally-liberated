@@ -56,7 +56,7 @@ struct DetachmentList
 struct CampaignState
 {
     int budget{};
-    int side{};
+    int armyType{};
     int saved_bank{};
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};

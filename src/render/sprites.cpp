@@ -50,8 +50,8 @@ constexpr int flashDepth = 8;
 constexpr int targetDepth = 0x100;
 constexpr int departureMs = 450;
 constexpr int objectiveDepth = 32;
-constexpr unsigned sideMask = 0xf0U;
-constexpr unsigned sideShift = 4U;
+constexpr unsigned armyMask = 0xf0U;
+constexpr unsigned armyShift = 4U;
 constexpr unsigned hidden = 0x200U;
 constexpr int markerFrameMs = 150;
 constexpr int lastDriveFrame = 7;
@@ -582,7 +582,7 @@ void marker(Game * game, Position position, const Unit * unit, int frame, int al
     }
 
     const auto & poses =
-        (((unit->side != 0) || (unit->sheet == nullptr)) && session->battle ? unit->art->marker : unit->sheet->marker);
+        (((unit->armyIndex != 0) || (unit->sheet == nullptr)) && session->battle ? unit->art->marker : unit->sheet->marker);
 
     // The last entry CEL and the following pose look alike, but only the
     // attached pose has the one-pixel shift. Restored selections and
@@ -1028,9 +1028,9 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
 {
     const std::array<Pose, record_size::directions> * poses = nullptr;
 
-    for (int side = 0; (side < game->session.armyCount) && (poses == nullptr); side++)
+    for (int armyIndex = 0; (armyIndex < game->session.armyCount) && (poses == nullptr); armyIndex++)
     {
-        for (const auto & art : session->battleView->art.at(side))
+        for (const auto & art : session->battleView->art.at(armyIndex))
         {
             if (art.unitType->key != item->key)
             {
@@ -1267,11 +1267,11 @@ void drawOverviewColumn(Game * game, const Session * session, int x)
     {
         const unsigned tags = mapCell(session->map, x, y)->retainedTags;
 
-        if (((tags & sprite_art::sideMask) != 0U) && ((tags & sprite_art::hidden) == 0U))
+        if (((tags & sprite_art::armyMask) != 0U) && ((tags & sprite_art::hidden) == 0U))
         {
             // The last army wins if two stand on the same tile.
-            const int side = std::bit_width((tags & sprite_art::sideMask) >> sprite_art::sideShift) - 1;
-            overviewDot(game, x, y, palette::armies.at(side));
+            const int armyIndex = std::bit_width((tags & sprite_art::armyMask) >> sprite_art::armyShift) - 1;
+            overviewDot(game, x, y, palette::armies.at(armyIndex));
         }
     }
 }
@@ -1486,7 +1486,7 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
 {
     if (!hidden)
     {
-        const int color = palette::armies.at(unit->side);
+        const int color = palette::armies.at(unit->armyIndex);
         position = unit->position;
         overviewDot(game, position.x, position.y, color);
 
@@ -1618,7 +1618,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, MemberView &
     auto & py = view.py;
     auto & pose = view.pose;
 
-    const bool automatic = unit->side != firstHuman(*session);
+    const bool automatic = unit->armyIndex != firstHuman(*session);
 
     selectAutomaticPose(battle, unit, unitView, dir, k, art, pose, automatic);
 
@@ -1827,13 +1827,13 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
         paintPose(game, &shadow, x - 1, y + unit->altitude + 3, -3 - i);
     }
 
-    if ((battle == nullptr) && hostile(*session, unit->side, session->viewer))
+    if ((battle == nullptr) && hostile(*session, unit->armyIndex, session->viewer))
     {
         return;
     }
 
     const bool hidden = ((unit->flags & unit_flag::inactive) != 0U) ||
-                        ((unit->side != session->viewer) && ((unit->flags & binary::bit(session->viewer)) == 0U));
+                        ((unit->armyIndex != session->viewer) && ((unit->flags & binary::bit(session->viewer)) == 0U));
     Position position = unit->position;
     const Fall fall = locateFall(battle, i, position);
 

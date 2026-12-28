@@ -52,8 +52,8 @@ struct Skirmish : BattleFeedback
         session->map.cells.allocate(size_t{size} * size);
         REQUIRE(session->map.cells);
         session->zoom = board::fullZoom;
-        session->armies.front().faction = faction_id::imperial;
-        session->armies.at(1).faction = faction_id::ork;
+        session->armies.front().armyType = army_type::imperial;
+        session->armies.at(1).armyType = army_type::ork;
         type.count = 1;
         type.first.front() = 1;
         type.second.front() = 80;
@@ -76,14 +76,14 @@ struct Skirmish : BattleFeedback
         game->events.add([this](const Event & event) { events.push_back(event); });
     }
 
-    Unit & add(const UnitType & unitType, int side, Position position)
+    Unit & add(const UnitType & unitType, int armyIndex, Position position)
     {
         Unit & unit = session->units.at(session->count++);
         unit = Unit{};
         unit.unitType = &unitType;
         unit.art = art.get();
         unit.timing = timing.get();
-        unit.side = side;
+        unit.armyIndex = armyIndex;
         unit.position = position;
         unit.target = -1;
         unit.id = UnitId{++nextId};

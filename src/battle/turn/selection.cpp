@@ -125,14 +125,14 @@ int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
         const Unit & unit = battlefield.units.at(i);
 
         if (shared &&
-            (((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
+            (((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
              ((battlefield.actionMode == 1) && (previous >= 0) &&
               (unit.detachment != battlefield.units.at(previous).detachment))))
         {
             continue;
         }
 
-        if ((unit.side == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::noOrders)) == 0U) &&
+        if ((unit.armyIndex == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::noOrders)) == 0U) &&
             ((unit.movement != 0) || (unit.uses != 0)))
         {
             return i;

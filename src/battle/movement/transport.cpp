@@ -82,7 +82,7 @@ bool restorePassengers(Battlefield & battlefield)
 
         const Unit & transport = battlefield.units.at(j);
 
-        if ((&unit == &transport) || (transport.side != unit.side) ||
+        if ((&unit == &transport) || (transport.armyIndex != unit.armyIndex) ||
             ((transport.unitType->flags & unit_type_flag::transport) == 0U) || transport.transportId ||
             (unit.transportMovementBudget < 0) || (unit.transportMovementBudget > 2 * transport.unitType->speed))
         {
@@ -231,8 +231,8 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
 
 std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Unit & transport)
 {
-    if (((transport.unitType->flags & unit_type_flag::transport) == 0U) || (transport.side != unit.side) || !unit.isSquad() ||
-        !unit.isActive() || !transport.isActive())
+    if (((transport.unitType->flags & unit_type_flag::transport) == 0U) || (transport.armyIndex != unit.armyIndex) ||
+        !unit.isSquad() || !unit.isActive() || !transport.isActive())
     {
         return std::unexpected{Rejection::NoTransport};
     }
@@ -304,8 +304,8 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     unit->route.goal = unit->position;
     unit->transportId.reset();
     unit->passengerOrder = 0;
-    unit->flags =
-        (unit->flags & ~(unit_flag::noOrders | unit_flag::embarked | unit_flag::lineOfSightMask)) | binary::bit(unit->side);
+    unit->flags = (unit->flags & ~(unit_flag::noOrders | unit_flag::embarked | unit_flag::lineOfSightMask)) |
+                  binary::bit(unit->armyIndex);
     unit->reserved = unit->stripped = false;
 
     if (!battlefield.battle)

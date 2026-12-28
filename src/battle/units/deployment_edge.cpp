@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <array>
 
-Position armyEdge(const Battlefield & battlefield, int side)
+Position armyEdge(const Battlefield & battlefield, int armyIndex)
 {
     static const std::array<Position, 4> anchor = {
         {
@@ -18,7 +18,7 @@ Position armyEdge(const Battlefield & battlefield, int side)
             {.x = 68, .y = 35, .facing = 0},
         },
     };
-    return anchor.at(deploymentFacing(battlefield.scenario, static_cast<int>(defends(battlefield, side))) / 2);
+    return anchor.at(deploymentFacing(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex))) / 2);
 }
 
 namespace

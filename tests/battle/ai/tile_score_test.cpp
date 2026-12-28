@@ -22,9 +22,9 @@ struct Objective
         battlefield->objectiveOwner.front() = 0;
     }
 
-    [[nodiscard]] int score(int side, int distance, OwnObjectives own) const
+    [[nodiscard]] int score(int armyIndex, int distance, OwnObjectives own) const
     {
-        return objectiveScore(*battlefield, side, {.x = 20, .y = 20 + distance}, own) / tile_score::positionWeight;
+        return objectiveScore(*battlefield, armyIndex, {.x = 20, .y = 20 + distance}, own) / tile_score::positionWeight;
     }
 };
 

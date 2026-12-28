@@ -52,7 +52,7 @@ TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RoundShareDown", "[battle][dep
 TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_IgnoreOpponent", "[battle][deployment]")
 {
     split(26, 74);
-    session->units.front().side = 1;
+    session->units.front().armyIndex = 1;
     CHECK(withinZoneLimits(*session, 0));
 }
 
@@ -67,7 +67,7 @@ TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RejectRelief_If_CenterIsEmpty"
 {
     session->zones = deploymentZones(relief, 1);
     infantry.price = 10;
-    session->units.front().side = 1;
+    session->units.front().armyIndex = 1;
     session->units.front().position = {.x = 60, .y = 35};
     CHECK_FALSE(withinZoneLimits(*session, 1));
 }

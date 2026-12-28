@@ -26,7 +26,7 @@ struct UnitSave : test_support::BattleSave
         session.armies.at(1).slots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
-        unit.side = 1;
+        unit.armyIndex = 1;
         unit.position = {.x = 26, .y = 34, .facing = 20};
         unit.route.goal = unit.position;
     }

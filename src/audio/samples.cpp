@@ -737,7 +737,7 @@ namespace
 
 [[nodiscard]] Variants lossVariants(const Game & game, const Unit & unit)
 {
-    constexpr int imperialFaction = 1'700;
+    constexpr int imperialArmyType = 1'700;
     constexpr unsigned shieldedKind = 6;
     constexpr unsigned titanKind = 7;
     constexpr unsigned aircraftKind = 9;
@@ -749,8 +749,8 @@ namespace
         case 1:
         case 3:
         {
-            const int faction = game.session.armies.at(unit.side).faction;
-            return (faction == imperialFaction) ? losses.front() : losses.at(1);
+            const int armyType = game.session.armies.at(unit.armyIndex).armyType;
+            return (armyType == imperialArmyType) ? losses.front() : losses.at(1);
         }
 
         case 4:

@@ -39,9 +39,9 @@ bool restoreSkirmish(LoadLog & log, const QuickRosters & players, Session & sess
     constexpr unsigned scenarioMask = 255U;
     const unsigned edge = scenario >> 8U & 15U;
 
-    if ((session.flags != quickSave) || ((session.side != faction_id::imperial) && (session.side != faction_id::ork)))
+    if ((session.flags != quickSave) || ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)))
     {
-        return log.reject(LoadFailure::Damaged, "flags {:#x} with faction {}", session.flags, session.side);
+        return log.reject(LoadFailure::Damaged, "flags {:#x} with army type {}", session.flags, session.armyType);
     }
 
     if ((scenario < firstSkirmish) || (scenario >= pastSkirmish) || ((scenario & scenarioMask) != 0U) || (edge < 1) ||
@@ -129,7 +129,7 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
         return false;
     }
 
-    if ((session.side != faction_id::imperial) || !restoreRegions(saved, session, rng, catalog))
+    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, rng, catalog))
     {
         return false;
     }

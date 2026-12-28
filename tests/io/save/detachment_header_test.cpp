@@ -23,9 +23,9 @@ struct DetachmentSave : test_support::BattleSave
         session.armies.at(1).cards.front() = &card;
         session.armies.at(1).slots.front() = 3;
         session.count = 3;
-        session.units.front() = {.unitType = &first, .side = 1, .id = UnitId{0}};
-        session.units.at(1) = {.unitType = &first, .side = 1, .id = UnitId{1}};
-        session.units.at(2) = {.unitType = &second, .side = 1, .id = UnitId{2}};
+        session.units.front() = {.unitType = &first, .armyIndex = 1, .id = UnitId{0}};
+        session.units.at(1) = {.unitType = &first, .armyIndex = 1, .id = UnitId{1}};
+        session.units.at(2) = {.unitType = &second, .armyIndex = 1, .id = UnitId{2}};
     }
 
     [[nodiscard]] std::string savedDetachment() const

@@ -12,8 +12,8 @@ struct TwoArmies
 
     TwoArmies()
     {
-        battlefield->armies.front() = {.points = 300, .faction = faction_id::imperial};
-        battlefield->armies.at(1) = {.points = 200, .faction = faction_id::ork};
+        battlefield->armies.front() = {.points = 300, .armyType = army_type::imperial};
+        battlefield->armies.at(1) = {.points = 200, .armyType = army_type::ork};
     }
 };
 
@@ -47,14 +47,14 @@ TEST_CASE("IsHotseat_Should_BeTrue_If_HumansAreNotNeighbours", "[battle][army]")
     CHECK(isHotseat(*match));
 }
 
-TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeTrue_If_FactionsDiffer", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeTrue_If_ArmyTypesDiffer", "[battle][army]")
 {
     CHECK(hostile(*battlefield, 0, 1));
 }
 
-TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeFalse_If_ArmiesShareFaction", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeFalse_If_ArmiesShareArmyType", "[battle][army]")
 {
-    battlefield->armies.at(2).faction = faction_id::ork;
+    battlefield->armies.at(2).armyType = army_type::ork;
     CHECK_FALSE(hostile(*battlefield, 1, 2));
 }
 
@@ -66,23 +66,23 @@ TEST_CASE("NextArmy_Should_ReturnToFirstArmy_If_LastArmyIsDone", "[battle][army]
     CHECK(nextArmy(*match, 2) == 0);
 }
 
-TEST_CASE_METHOD(TwoArmies, "TeamPoints_Should_IgnoreEnemies", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "SideMoraleScore_Should_IgnoreEnemies", "[battle][army]")
 {
-    CHECK(teamPoints(*battlefield, 0) == 300);
+    CHECK(sideMoraleScore(*battlefield, 0) == 300);
 }
 
-TEST_CASE_METHOD(TwoArmies, "TeamPoints_Should_IncludeAllies", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "SideMoraleScore_Should_IncludeAllies", "[battle][army]")
 {
-    battlefield->armies.at(1).faction = faction_id::imperial;
-    CHECK(teamPoints(*battlefield, 0) == 500);
+    battlefield->armies.at(1).armyType = army_type::imperial;
+    CHECK(sideMoraleScore(*battlefield, 0) == 500);
 }
 
-TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeTrue_If_BothTeamsHavePoints", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeTrue_If_BothSidesHavePoints", "[battle][army]")
 {
     CHECK(isContested(*battlefield));
 }
 
-TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeFalse_If_OneTeamIsOut", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeFalse_If_OneSideIsOut", "[battle][army]")
 {
     battlefield->armies.at(1).points = 0;
     CHECK_FALSE(isContested(*battlefield));
@@ -97,8 +97,8 @@ struct FourArmies : TwoArmies
     FourArmies()
     {
         battlefield->armyCount = 4;
-        battlefield->armies.at(2) = {.points = 150, .faction = faction_id::imperial};
-        battlefield->armies.at(3) = {.points = 100, .faction = faction_id::ork};
+        battlefield->armies.at(2) = {.points = 150, .armyType = army_type::imperial};
+        battlefield->armies.at(3) = {.points = 100, .armyType = army_type::ork};
     }
 };
 
@@ -134,16 +134,16 @@ TEST_CASE_METHOD(FourArmies, "Defends_Should_BeTrueOnlyForEnemiesOfFirstArmy", "
     CHECK_FALSE(defends(*battlefield, 2));
 }
 
-TEST_CASE_METHOD(FourArmies, "TeamMask_Should_HoldArmyAndItsAllies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "SideMask_Should_HoldArmyAndItsAllies", "[battle][army]")
 {
-    CHECK(teamMask(*battlefield, 0) == 0b0101U);
-    CHECK(teamMask(*battlefield, 3) == 0b1010U);
+    CHECK(sideMask(*battlefield, 0) == 0b0101U);
+    CHECK(sideMask(*battlefield, 3) == 0b1010U);
 }
 
-TEST_CASE_METHOD(FourArmies, "TeamMask_Should_IgnoreUnusedArmies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "SideMask_Should_IgnoreUnusedArmies", "[battle][army]")
 {
     battlefield->armyCount = 2;
-    CHECK(teamMask(*battlefield, 0) == 0b0001U);
+    CHECK(sideMask(*battlefield, 0) == 0b0001U);
 }
 
 TEST_CASE_METHOD(FourArmies, "IsContested_Should_BeTrue_If_OnlyOneAllyIsOut", "[battle][army]")

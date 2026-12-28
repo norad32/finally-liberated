@@ -382,12 +382,12 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
         return;
     }
 
-    const unsigned own = binary::bit(movingUnit.side);
+    const unsigned own = binary::bit(movingUnit.armyIndex);
     movingUnit.flags = (movingUnit.flags & ~unit_flag::lineOfSightMask) | own;
 
     for (Unit & other : battlefield.allUnits())
     {
-        if ((other.side == movingUnit.side) || !other.isActive())
+        if ((other.armyIndex == movingUnit.armyIndex) || !other.isActive())
         {
             continue;
         }
@@ -399,7 +399,7 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
 
         const bool found = (other.flags & own) == 0U;
         other.flags |= own;
-        movingUnit.flags |= binary::bit(other.side);
+        movingUnit.flags |= binary::bit(other.armyIndex);
 
         if (found && movingUnit.undo.valid)
         {
@@ -408,13 +408,13 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
     }
 }
 
-void clearLinesOfSight(Battlefield & battlefield, unsigned sides)
+void clearLinesOfSight(Battlefield & battlefield, unsigned armies)
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        const unsigned owner = binary::bit(unit.side);
+        const unsigned owner = binary::bit(unit.armyIndex);
 
-        if ((sides & owner) != 0U)
+        if ((armies & owner) != 0U)
         {
             unit.flags = (unit.flags & ~unit_flag::lineOfSightMask) | owner;
         }

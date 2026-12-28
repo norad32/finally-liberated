@@ -30,7 +30,7 @@ struct EquipmentSave : test_support::BattleSave
         session.armies.at(1).slots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
-        unit.side = 1;
+        unit.armyIndex = 1;
         unit.flags = unit_flag::shielded | unit_flag::titan;
         unit.mounted = type.weapon;
     }

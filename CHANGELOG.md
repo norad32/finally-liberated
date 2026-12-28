@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Battle: Flank Attack and Relief, with their extra deployment zones and points limits. ([#89](https://github.com/norad32/finally-liberated/issues/89))
 - Quick Battle: the computer can play in either slot, so it can also attack and move first. ([#90](https://github.com/norad32/finally-liberated/issues/90))
 - Quick Battle: the computer can play with armies of more than 3,000 points. ([#91](https://github.com/norad32/finally-liberated/issues/91))
-- Quick Battle: up to four armies in two teams, each played by a human or the computer. Original saves of these battles load too. ([#93](https://github.com/norad32/finally-liberated/issues/93))
+- Quick Battle: up to four armies on two sides, each played by a human or the computer. Original saves of these battles load too. ([#93](https://github.com/norad32/finally-liberated/issues/93))
 - Destruktor Rokkits with a blast around their target. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 - The attack of the Weirdboy Tower, powered by Orks nearby. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 - Flame weapons that hit every unit in their path. ([#39](https://github.com/norad32/finally-liberated/issues/39))

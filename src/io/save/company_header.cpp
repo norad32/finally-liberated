@@ -12,13 +12,13 @@ namespace save_io
 {
 
 battle_file::CompanyRecord
-captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments)
+captureCompanyHeader(const Session & session, int armyIndex, int company, std::span<const int> detachments)
 {
     battle_file::CompanyRecord record;
     record.detachments = static_cast<uint32_t>(detachments.size());
     record.index = company;
     // On a regional strip only the final detachment sets the company heading.
-    record.heading = detachments.empty() ? 0 : session.armies.at(side).anchors.at(detachments.back()).facing;
+    record.heading = detachments.empty() ? 0 : session.armies.at(armyIndex).anchors.at(detachments.back()).facing;
     return record;
 }
 

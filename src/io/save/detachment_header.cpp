@@ -53,7 +53,7 @@ bool countUnits(DetachmentHeader & header, const Session & session, DetachmentCo
     {
         const Unit & unit = session.units.at(i);
 
-        if ((unit.side != context.side) || (unit.detachment != context.index) || unit.detached)
+        if ((unit.armyIndex != context.armyIndex) || (unit.detachment != context.index) || unit.detached)
         {
             continue;
         }
@@ -69,15 +69,15 @@ bool countUnits(DetachmentHeader & header, const Session & session, DetachmentCo
         header.count++;
     }
 
-    header.count += session.armies.at(context.side).vacancies.at(context.index);
+    header.count += session.armies.at(context.armyIndex).vacancies.at(context.index);
     return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
 bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, int slot, const DetachmentCard & card, bool ai)
 {
-    const int side = context.side;
+    const int armyIndex = context.armyIndex;
     const int index = context.index;
-    Army & army = session.armies.at(side);
+    Army & army = session.armies.at(armyIndex);
     const auto & companies = army.company;
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
 
@@ -99,7 +99,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
         }
     }
 
-    if ((side != 0) && quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
+    if ((armyIndex != 0) && quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
         (slot <= army.slots.at(index - 1)))
     {
         return false;
@@ -122,7 +122,7 @@ int deploymentPoints(Session & session,
     }
 
     // Vacancies count towards size, but not towards the suppression baseline.
-    const PlayerRoster & roster = session.armies.at(context.side).roster;
+    const PlayerRoster & roster = session.armies.at(context.armyIndex).roster;
     const unsigned live = roster.live.at(context.index);
     int points = 0;
 
@@ -140,7 +140,7 @@ int deploymentPoints(Session & session,
         }
     }
 
-    session.armies.at(context.side).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
+    session.armies.at(context.armyIndex).vacancies.at(context.index) = card.count - roster.strength.at(context.index);
     return points;
 }
 
@@ -170,23 +170,23 @@ bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, De
 std::optional<battle_file::DetachmentRecord>
 captureDetachmentHeader(const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
-    const auto [side, index, experience] = context;
-    const int slot = session.armies.at(side).slots.at(index);
-    DetachmentHeader header{.flags = session.armies.at(side).detachmentFlags.at(index)};
+    const auto [armyIndex, index, experience] = context;
+    const int slot = session.armies.at(armyIndex).slots.at(index);
+    DetachmentHeader header{.flags = session.armies.at(armyIndex).detachmentFlags.at(index)};
 
     if (!collectUnitTypes(header, card) || !countUnits(header, session, context) || (header.count > card.count))
     {
         return std::nullopt;
     }
 
-    const Army & army = session.armies.at(side);
+    const Army & army = session.armies.at(armyIndex);
     battle_file::DetachmentRecord record;
     record.facing = board::heading(army.anchors.at(index).facing);
     record.units = header.count;
     record.rows = 1;
     record.columns = slot_rules::formationWidth;
     record.flags = header.flags;
-    record.side = side;
+    record.armyIndex = armyIndex;
     record.slot = slot;
     record.points = army.baseline.at(index);
     record.experience = experience;
@@ -210,15 +210,16 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
                                                         DetachmentContext context,
                                                         int rosterIndex)
 {
-    const auto [side, index, experience] = context;
+    const auto [armyIndex, index, experience] = context;
     DetachmentHeader header{.count = record.units, .flags = record.flags};
     const int slot = record.slot;
     const int baseline = record.points;
     const int key = record.card;
 
     if (!log.inRange("facing", record.facing, 0, slot_rules::lastHeading) || !log.expect("rows", record.rows, 1) ||
-        !log.expect("columns", record.columns, slot_rules::formationWidth) || !log.expect("army number", record.side, side) ||
-        !log.inRange("slot", slot, 1, 4) || !log.expect("unused value", record.unused, 0))
+        !log.expect("columns", record.columns, slot_rules::formationWidth) ||
+        !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("slot", slot, 1, 4) ||
+        !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
     }
@@ -235,8 +236,8 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    session.armies.at(side).detachmentFlags.at(index) = header.flags;
-    session.armies.at(side).losses.at(index) = record.losses;
+    session.armies.at(armyIndex).detachmentFlags.at(index) = header.flags;
+    session.armies.at(armyIndex).losses.at(index) = record.losses;
     const DetachmentCard * card = findDetachmentCard(&catalog, key);
 
     if (card == nullptr)
@@ -245,7 +246,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    const bool ai = !isHuman(session, side);
+    const bool ai = !isHuman(session, armyIndex);
 
     if ((card->count == 0) || !log.inRange("units", header.count, 0, card->count))
     {
@@ -275,10 +276,10 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    session.armies.at(side).baseline.at(index) = static_cast<int16_t>(baseline);
-    session.armies.at(side).anchors.at(index).facing = record.facing;
+    session.armies.at(armyIndex).baseline.at(index) = static_cast<int16_t>(baseline);
+    session.armies.at(armyIndex).anchors.at(index).facing = record.facing;
 
-    if (!restoreRuns(log, record, header, session.armies.at(side).vacancies.at(index)))
+    if (!restoreRuns(log, record, header, session.armies.at(armyIndex).vacancies.at(index)))
     {
         return std::nullopt;
     }

@@ -63,7 +63,7 @@ TEST_CASE_METHOD(Boarding, "Embark_Should_RejectSquad_If_MovementIsSpent", "[bat
 
 TEST_CASE_METHOD(Boarding, "Embark_Should_RejectSquad_If_TransportBelongsToEnemy", "[battle][transport]")
 {
-    vehicle->side = 1;
+    vehicle->armyIndex = 1;
     CHECK_FALSE(board(*squad));
 }
 

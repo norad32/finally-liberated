@@ -42,8 +42,9 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 {
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
-    const bool unused = (unit.side != session.viewer) && (session.forceCount != 0) && (session.round == 1) && (unitSlot > 0) &&
-                        (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) && (strip.at(unitSlot).facing == 0);
+    const bool unused = (unit.armyIndex != session.viewer) && (session.forceCount != 0) && (session.round == 1) &&
+                        (unitSlot > 0) && (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) &&
+                        (strip.at(unitSlot).facing == 0);
     const Position & position = unit.position;
     const Position & goal = unit.route.goal;
 

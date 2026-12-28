@@ -42,7 +42,7 @@ std::optional<combat::TowerPower> combat::towerPower(const Battlefield & battlef
 
     for (const Unit & ally : battlefield.allUnits())
     {
-        if (hostile(battlefield, ally.side, tower.side) || !ally.isActive())
+        if (hostile(battlefield, ally.armyIndex, tower.armyIndex) || !ally.isActive())
         {
             continue;
         }

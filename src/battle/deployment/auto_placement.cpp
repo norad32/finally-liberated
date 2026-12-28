@@ -113,14 +113,14 @@ int score(const Battlefield & battlefield,
           int minimum,
           std::span<uint8_t> linesOfSight)
 {
-    const int side = sample.side;
+    const int armyIndex = sample.armyIndex;
     int value =
         centerWeight - abs(((binary::masked(battlefield.zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
     const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
     value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapCell(battlefield.map, x, y)) +
             spacingScore(battlefield, sample, position, 0) +
-            objectiveScore(battlefield, side, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
+            objectiveScore(battlefield, armyIndex, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
 
     if (value >= minimumWeight)
     {
@@ -139,7 +139,7 @@ int score(const Battlefield & battlefield,
             }
 
             value += board::percent * visible / area;
-            value += threatInLineOfSight(battlefield, side, linesOfSight.data());
+            value += threatInLineOfSight(battlefield, armyIndex, linesOfSight.data());
         }
     }
 
@@ -211,7 +211,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
         placeAircraft(battlefield, unit);
     }
 
-    if (!isHuman(battlefield, unit.side) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)
+    if (!isHuman(battlefield, unit.armyIndex) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)
     {
         const int ground = board::terrainKind(mapCell(battlefield.map, chosen.x, chosen.y)->terrain);
         unit.dugIn = (ground != 2) && (ground != board::buildingTerrain);
@@ -300,7 +300,7 @@ void scorePositions(const Battlefield & battlefield,
 }
 
 bool deployMatchingUnits(Battlefield & battlefield,
-                         int side,
+                         int armyIndex,
                          Placement & placement,
                          int & markers,
                          const std::array<const DetachmentCard *, map_limits::detachmentSlots> & cards,
@@ -311,7 +311,8 @@ bool deployMatchingUnits(Battlefield & battlefield,
 
     for (Unit & candidate : battlefield.allUnits())
     {
-        if ((candidate.side != side) || (cards.at(candidate.detachment) != &card) || (candidate.unitType != unit.unitType))
+        if ((candidate.armyIndex != armyIndex) || (cards.at(candidate.detachment) != &card) ||
+            (candidate.unitType != unit.unitType))
         {
             continue;
         }
@@ -330,7 +331,7 @@ bool deployMatchingUnits(Battlefield & battlefield,
             const auto index = battlefield.skirmish.objectiveCount++;
             battlefield.skirmish.objectives.at(index).front() = candidate.position.x;
             battlefield.skirmish.objectives.at(index).at(1) = candidate.position.y;
-            battlefield.objectiveOwner.at(index) = battlefield.armies.at(side).faction - faction_id::imperial;
+            battlefield.objectiveOwner.at(index) = battlefield.armies.at(armyIndex).armyType - army_type::imperial;
             markers--;
         }
 
@@ -342,19 +343,19 @@ bool deployMatchingUnits(Battlefield & battlefield,
 
 /* AI armies start on regional positions. These attract allies but must not block
    the tiles until each unit is placed. */
-void releaseTiles(Battlefield & battlefield, int side)
+void releaseTiles(Battlefield & battlefield, int armyIndex)
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        unit.unplaced = (unit.side == side) && ((unit.flags & unit_flag::noOrders) == 0U);
+        unit.unplaced = (unit.armyIndex == armyIndex) && ((unit.flags & unit_flag::noOrders) == 0U);
     }
 }
 
 } // namespace
 
-bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedTurn)
+bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool sharedTurn)
 {
-    battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, side)));
+    battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;
     battlefield.formationWidth = 2;
     Map & map = battlefield.map;
@@ -371,7 +372,7 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
 
     /* Only manual deployment paints the zones. Painting it during automatic placement would
        replace saved building flags on the opposing edge. */
-    if (isHuman(battlefield, side))
+    if (isHuman(battlefield, armyIndex))
     {
         for (int i = 0; i < size; i++)
         {
@@ -381,7 +382,7 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
         markObjects(map);
     }
 
-    const int points = battlefield.armies.at(side).points;
+    const int points = battlefield.armies.at(armyIndex).points;
     int markers = (points + halfMarker) / pointsPerMarker;
 
     if (markers == 0)
@@ -389,7 +390,7 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
         markers = 1;
     }
 
-    const auto & cards = battlefield.armies.at(side).cards;
+    const auto & cards = battlefield.armies.at(armyIndex).cards;
     /* Ties favor the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
@@ -397,21 +398,21 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        pending.at(i) =
-            (cards.at(i) != nullptr) && ((battlefield.armies.at(side).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
+        pending.at(i) = (cards.at(i) != nullptr) &&
+                        ((battlefield.armies.at(armyIndex).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
         armyPoints += pending.at(i) ? cards.at(i)->price : 0;
     }
 
-    releaseTiles(battlefield, side);
-    const unsigned team = teamMask(battlefield, side);
-    const int position = std::popcount(team & (binary::bit(side) - 1U));
-    const Rect strip = deploymentStrip(battlefield.zones.entries.front().facing, position, std::popcount(team));
+    releaseTiles(battlefield, armyIndex);
+    const unsigned side = sideMask(battlefield, armyIndex);
+    const int position = std::popcount(side & (binary::bit(armyIndex) - 1U));
+    const Rect strip = deploymentStrip(battlefield.zones.entries.front().facing, position, std::popcount(side));
     Placement placement{
         .scores = scores,
         .budget = {battlefield.zones, armyPoints},
         .strip = strip,
         .rng = rng,
-        .ready = sharedTurn || (side == 0),
+        .ready = sharedTurn || (armyIndex == 0),
     };
 
     for (;;)
@@ -429,7 +430,7 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
 
         for (const Unit & unit : battlefield.allUnits())
         {
-            if ((unit.side != side) || (unit.detachment != detachment) || ((unit.flags & unit_flag::noOrders) != 0U))
+            if ((unit.armyIndex != armyIndex) || (unit.detachment != detachment) || ((unit.flags & unit_flag::noOrders) != 0U))
             {
                 continue;
             }
@@ -441,7 +442,7 @@ bool deployForce(Battlefield & battlefield, int side, Random * rng, bool sharedT
 
             scorePositions(battlefield, map, placement, linesOfSight, unit, radius, minimum);
 
-            if (!deployMatchingUnits(battlefield, side, placement, markers, cards, *card, unit))
+            if (!deployMatchingUnits(battlefield, armyIndex, placement, markers, cards, *card, unit))
             {
                 return false;
             }

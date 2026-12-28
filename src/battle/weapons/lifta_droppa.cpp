@@ -48,7 +48,7 @@ const Unit * landingVictim(const Battlefield & battlefield, Dice dice, const Uni
         victim = routeBlocker(battlefield, target, tile.x, tile.y);
 
         if ((victim == nullptr) || !victim->isActive() || (victim->detachment < 0) ||
-            !hostile(battlefield, victim->side, attacker.side) ||
+            !hostile(battlefield, victim->armyIndex, attacker.armyIndex) ||
             (combat::protection(*victim->unitType, 1, 0) > combat::protection(*target.unitType, 1, 0)))
         {
             continue;

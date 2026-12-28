@@ -89,7 +89,7 @@ int deploymentCards(const Game * game,
 namespace
 {
 
-bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
+bool regionalForce(Game * game, int armyIndex, const Regiment * enemy, int budget)
 {
     Session * session = &game->session;
     std::array<int, map_limits::detachmentSlots> indices{};
@@ -121,14 +121,14 @@ bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
             }
         }
 
-        Army & army = session->armies.at(side);
+        Army & army = session->armies.at(armyIndex);
         army.company.at(i) = enemy->company.at(i);
         army.slots.at(i) = enemy->slots.at(i);
-        addDetachment(*game, side, *card, i, &cells);
+        addDetachment(*game, armyIndex, *card, i, &cells);
         spent += card->price;
     }
 
-    session->armies.at(side).points = spent;
+    session->armies.at(armyIndex).points = spent;
 
     return spent > 0;
 }
@@ -145,8 +145,8 @@ bool deployArmies(Game * game, const Regiment * enemy)
     {
         session->viewer = 1;
         setOnlyHuman(*session, session->viewer);
-        session->armies.front().faction = faction_id::ork;
-        session->armies.at(1).faction = faction_id::imperial;
+        session->armies.front().armyType = army_type::ork;
+        session->armies.at(1).armyType = army_type::imperial;
         const CampaignForce * force = &session->forces.at(session->force_index);
         session->armies.at(1).roster = force->roster;
         session->armies.front().companies = enemy->companies;
@@ -223,23 +223,23 @@ bool deployArmies(Game * game, const Regiment * enemy)
     return true;
 }
 
-bool musterAi(Game * game, int side)
+bool musterAi(Game * game, int armyIndex)
 {
     Session * session = &game->session;
-    const int faction = session->armies.at(side).faction;
+    const int armyType = session->armies.at(armyIndex).armyType;
 
-    if ((faction != faction_id::ork) && (faction != faction_id::imperial))
+    if ((armyType != army_type::ork) && (armyType != army_type::imperial))
     {
         return false;
     }
 
     const Regiment & region = session->regions.at(session->enemyRegion).enemy;
-    const Regiment army = aiArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
+    const Regiment army = aiArmy(game->catalog, region, armyType, session->armies.at(armyIndex).budget, game->rng);
     const int first = session->count;
-    session->armies.at(side).companies = army.companies;
+    session->armies.at(armyIndex).companies = army.companies;
 
-    if (!regionalForce(game, side, &army, session->armies.at(side).budget) ||
-        !deployForce(*session, side, &game->rng, game->sharedTurn != 0))
+    if (!regionalForce(game, armyIndex, &army, session->armies.at(armyIndex).budget) ||
+        !deployForce(*session, armyIndex, &game->rng, game->sharedTurn != 0))
     {
         return false;
     }
@@ -266,16 +266,16 @@ bool startSkirmish(Game * game)
     return battle_view::start(game);
 }
 
-bool prepareArmies(Game & game, int side)
+bool prepareArmies(Game & game, int armyIndex)
 {
-    for (; side < game.session.armyCount; side++)
+    for (; armyIndex < game.session.armyCount; armyIndex++)
     {
-        if (isHuman(game.session, side))
+        if (isHuman(game.session, armyIndex))
         {
-            return editArmy(game, side);
+            return editArmy(game, armyIndex);
         }
 
-        if (!musterAi(&game, side))
+        if (!musterAi(&game, armyIndex))
         {
             return false;
         }

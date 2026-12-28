@@ -101,7 +101,8 @@ void reviewDetachment(Game * game,
     {
         const Unit * unit = &session->units.at(i);
 
-        if ((unit->side != session->viewer) || (unit->detachment != detachment) || ((unit->flags & unit_flag::destroyed) != 0U))
+        if ((unit->armyIndex != session->viewer) || (unit->detachment != detachment) ||
+            ((unit->flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
@@ -260,8 +261,8 @@ bool resultAssets(Game * game)
                     &label.at(static_cast<size_t>(number - label.data()) + 2));
     }
 
-    // The two factions always oppose each other.
-    const bool imperial = (session->armies.at(session->viewer).faction == faction_id::imperial) == won(session);
+    // The two army types always oppose each other.
+    const bool imperial = (session->armies.at(session->viewer).armyType == army_type::imperial) == won(session);
 
     if (!imageLoad(game->root, imperial ? "tga/imp_adv1.tga" : "tga/orkasult.tga", &session->view.report.background, true))
     {
@@ -326,7 +327,7 @@ void showReport(Game * game, int viewer)
         {
             const Unit * unit = &session->units.at(i);
 
-            if ((unit->side != 0) && (unit->detachment == 0) && ((unit->flags & unit_flag::destroyed) == 0U))
+            if ((unit->armyIndex != 0) && (unit->detachment == 0) && ((unit->flags & unit_flag::destroyed) == 0U))
             {
                 session->no_leader = false;
             }

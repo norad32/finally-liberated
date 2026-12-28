@@ -51,8 +51,8 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
 {
     const auto * force = source.force;
     const auto & roster = source.roster.get();
-    const auto & sideSource = session.armies.at(source.side).source;
-    const auto & packed = force != nullptr ? force->source : sideSource;
+    const auto & armySource = session.armies.at(source.armyIndex).source;
+    const auto & packed = force != nullptr ? force->source : armySource;
 
     if (!packed.empty())
     {
@@ -74,7 +74,7 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
-    const int count = force != nullptr ? force->companies : session.armies.at(source.side).companies;
+    const int count = force != nullptr ? force->companies : session.armies.at(source.armyIndex).companies;
     const unsigned present = preset ? 1 : roster.mask;
     const auto & name = force != nullptr ? force->name : session.regiment;
     roster_file::RegimentRecord record;
@@ -118,7 +118,7 @@ bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catal
     return true;
 }
 
-bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int side)
+bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int armyIndex)
 {
     if (!hasKnownDetachments(log, saved, catalog))
     {
@@ -143,12 +143,12 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
     }
 
     // Keep the entire original roster for exact Quick Battle resaves.
-    session.armies.at(side).source = bytes;
-    session.armies.at(side).companies = army.companies;
-    auto & roster = session.armies.at(side).roster;
+    session.armies.at(armyIndex).source = bytes;
+    session.armies.at(armyIndex).companies = army.companies;
+    auto & roster = session.armies.at(armyIndex).roster;
     roster.mask = present;
 
-    if (side == session.viewer)
+    if (armyIndex == session.viewer)
     {
         session.view.report.labels = army.labels;
     }
@@ -158,7 +158,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
         std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
     }
 
-    return restoreQuickDetachments(log, session, catalog, army, side);
+    return restoreQuickDetachments(log, session, catalog, army, armyIndex);
 }
 
 } // namespace
@@ -187,12 +187,12 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
 
 bool captureQuickRosters(const Session & session, QuickRosters & players)
 {
-    for (int side = 0; side < session.armyCount; side++)
+    for (int armyIndex = 0; armyIndex < session.armyCount; armyIndex++)
     {
-        if (isHuman(session, side))
+        if (isHuman(session, armyIndex))
         {
-            auto & player = players.at(side);
-            player = captureRoster(session, {.roster = session.armies.at(side).roster, .side = side});
+            auto & player = players.at(armyIndex);
+            player = captureRoster(session, {.roster = session.armies.at(armyIndex).roster, .armyIndex = armyIndex});
 
             if (!player)
             {
@@ -216,13 +216,13 @@ bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & 
 
     session.viewer = static_cast<int>(std::distance(players.begin(), first));
 
-    for (size_t side = 0; side < players.size(); side++)
+    for (size_t armyIndex = 0; armyIndex < players.size(); armyIndex++)
     {
-        const auto & player = players.at(side);
-        const Place place{log, "army", static_cast<int>(side) + 1};
-        session.armies.at(side).human = player.has_value();
+        const auto & player = players.at(armyIndex);
+        const Place place{log, "army", static_cast<int>(armyIndex) + 1};
+        session.armies.at(armyIndex).human = player.has_value();
 
-        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(side)))
+        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(armyIndex)))
         {
             return false;
         }

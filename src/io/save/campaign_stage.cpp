@@ -19,7 +19,7 @@ bool restoreProgress(Session & session, const header_file::CampaignRecord & reco
     const bool defending = (session.flags & session_flag::defense) != 0;
 
     if ((session.difficulty < 1) || (session.difficulty > hardest) || (session.budget < 0) ||
-        ((session.side != faction_id::imperial) && (session.side != faction_id::ork)) ||
+        ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)) ||
         (defending && (record.targets.front() >= map_limits::regionCount)))
     {
         return false;

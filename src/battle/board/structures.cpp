@@ -10,7 +10,7 @@ namespace
 {
 
 constexpr int heightLimit = 15;
-constexpr unsigned sideMask = 0xf000000U;
+constexpr unsigned armyMask = 0xf000000U;
 constexpr unsigned occupiedFlag = 8U;
 constexpr int occupiedBit = 8;
 
@@ -64,7 +64,7 @@ bool markStructure(Battlefield & battlefield, Structure * structure, int fromX, 
             {
                 const unsigned tags = occupancyAt(battlefield.units.at(j), x, y, false, battlefield.viewer);
 
-                if (((tags & sideMask) != 0U) && ((tags & occupancy_rules::hiddenTag) == 0U))
+                if (((tags & armyMask) != 0U) && ((tags & occupancy_rules::hiddenTag) == 0U))
                 {
                     occupied = true;
                     break;

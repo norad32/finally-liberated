@@ -60,13 +60,13 @@ void finishUses(Unit & unit)
 
 } // namespace
 
-bool hasOrders(const Battlefield & battlefield, int side)
+bool hasOrders(const Battlefield & battlefield, int armyIndex)
 {
-    const auto & flags = battlefield.armies.at(side).detachmentFlags;
+    const auto & flags = battlefield.armies.at(armyIndex).detachmentFlags;
     return std::ranges::any_of(battlefield.allUnits(),
-                               [&flags, side](const Unit & unit)
+                               [&flags, armyIndex](const Unit & unit)
                                {
-                                   return (unit.side == side) && !unit.detached && unit.isActive() &&
+                                   return (unit.armyIndex == armyIndex) && !unit.detached && unit.isActive() &&
                                           ((flags.at(unit.detachment) & detachment_flag::spent) == 0U);
                                });
 }
@@ -85,7 +85,7 @@ void finishOrders(Battlefield & battlefield, int detachment)
     {
         f.undo.valid = false;
 
-        if ((f.side != battlefield.turn) || f.detached || ((detachment >= 0) && (f.detachment != detachment)))
+        if ((f.armyIndex != battlefield.turn) || f.detached || ((detachment >= 0) && (f.detachment != detachment)))
         {
             continue;
         }
@@ -163,27 +163,28 @@ void prepareRound(BattleGame & game)
         const Unit & selected = battlefield.units.at(battlefield.selected);
         battle->reviewMovement = selected.movement;
         battle->reviewUses = selected.uses;
-        battle->reviewLosses = battlefield.armies.at(selected.side).losses.at(selected.detachment);
+        battle->reviewLosses = battlefield.armies.at(selected.armyIndex).losses.at(selected.detachment);
     }
 
     for (Unit & unit : battlefield.allUnits())
     {
-        if (((game.sharedTurn != 0) || (unit.side == battlefield.turn)) && ((unit.flags & shieldState) == unit_flag::shielded))
+        if (((game.sharedTurn != 0) || (unit.armyIndex == battlefield.turn)) &&
+            ((unit.flags & shieldState) == unit_flag::shielded))
         {
             repairExtended(game, unit);
         }
     }
 
-    for (int side = 0; side < battlefield.armyCount; side++)
+    for (int armyIndex = 0; armyIndex < battlefield.armyCount; armyIndex++)
     {
-        if ((game.sharedTurn == 0) && (side != battlefield.turn))
+        if ((game.sharedTurn == 0) && (armyIndex != battlefield.turn))
         {
             continue;
         }
 
         for (int j = 0; j < board::detachmentSlots; j++)
         {
-            const DetachmentCard * card = battlefield.armies.at(side).cards.at(j);
+            const DetachmentCard * card = battlefield.armies.at(armyIndex).cards.at(j);
 
             if (card == nullptr)
             {
@@ -192,15 +193,15 @@ void prepareRound(BattleGame & game)
 
             /* Finish detachments without an actionable unit before withdrawals grant temporary
                movement. */
-            battlefield.armies.at(side).detachmentFlags.at(j) |= detachment_flag::spent;
+            battlefield.armies.at(armyIndex).detachmentFlags.at(j) |= detachment_flag::spent;
 
-            if ((battlefield.armies.at(side).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
+            if ((battlefield.armies.at(armyIndex).detachmentFlags.at(j) & detachment_flag::empty) != 0U)
             {
-                battlefield.armies.at(side).losses.at(j) = 0;
+                battlefield.armies.at(armyIndex).losses.at(j) = 0;
                 continue;
             }
 
-            checkSuppression(battlefield, Dice{game.rng}, side, j);
+            checkSuppression(battlefield, Dice{game.rng}, armyIndex, j);
         }
     }
 
@@ -217,8 +218,8 @@ void applyLossPenalty(Battlefield & battlefield, Unit & unit)
 {
     constexpr int percent = 100;
     constexpr std::array suppressionBanks = {1U, 0x10U, 0x1000U};
-    const int reduction = lossPenalty(lossPercent(battlefield.armies.at(unit.side).losses.at(unit.detachment),
-                                                  battlefield.armies.at(unit.side).baseline.at(unit.detachment)));
+    const int reduction = lossPenalty(lossPercent(battlefield.armies.at(unit.armyIndex).losses.at(unit.detachment),
+                                                  battlefield.armies.at(unit.armyIndex).baseline.at(unit.detachment)));
 
     if (reduction != 0)
     {
@@ -235,7 +236,7 @@ void applyLossPenalty(Battlefield & battlefield, Unit & unit)
 
     if ((unit.movement != 0) || (unit.uses != 0))
     {
-        battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) &= ~detachment_flag::spent;
+        battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) &= ~detachment_flag::spent;
     }
 }
 
@@ -248,7 +249,7 @@ bool refreshRound(BattleGame & game)
 
     for (Unit & f : battlefield.allUnits())
     {
-        if (((game.sharedTurn == 0) && (f.side != battlefield.turn)) || f.detached)
+        if (((game.sharedTurn == 0) && (f.armyIndex != battlefield.turn)) || f.detached)
         {
             continue;
         }
@@ -341,7 +342,8 @@ void handOverRound(BattleGame & game, bool withdrawing)
     if ((battlefield.turn == battlefield.viewer) && (battlefield.review != 0) && !isHotseat(battlefield) &&
         !battle->skippedOpponents)
     {
-        const bool blocked = battle->noSelection || (battlefield.units.at(battlefield.selected).side == battlefield.viewer) ||
+        const bool blocked = battle->noSelection ||
+                             (battlefield.units.at(battlefield.selected).armyIndex == battlefield.viewer) ||
                              (battlefield.restored && (battlefield.armies.at(1).points == 0));
         game.events(battle_event::RoundStarted{.blocked = blocked});
     }
@@ -379,11 +381,12 @@ void finishRound(BattleGame & game)
     prepareRound(game);
     const bool withdrawing = refreshRound(game);
 
-    for (int side = 0; (game.sharedTurn != 0) && (battlefield.review == 0) && (side < battlefield.armyCount); side++)
+    for (int armyIndex = 0; (game.sharedTurn != 0) && (battlefield.review == 0) && (armyIndex < battlefield.armyCount);
+         armyIndex++)
     {
-        if (hasOrders(battlefield, side))
+        if (hasOrders(battlefield, armyIndex))
         {
-            battlefield.turn = side;
+            battlefield.turn = armyIndex;
             break;
         }
     }

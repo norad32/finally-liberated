@@ -85,7 +85,7 @@ Network play is unavailable.
 ### Three or four armies
 
 Players one and two always oppose each other. Open slot three or four to add
-an Imperial or Ork army. It joins the side that already has its faction, so you can
+an Imperial or Ork army. It joins the side that already has its army type, so you can
 play two against two or one against three.
 
 - Players buy and deploy their armies in order. Allies share the same deployment zones.

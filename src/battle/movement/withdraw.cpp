@@ -32,7 +32,7 @@ constexpr unsigned withdrawalMask = unit_flag::inactive | retreating;
 Position exitGoal(Battlefield & battlefield, Dice dice, Unit & unit)
 {
     const int step = (binary::parity(dice.roll("exit_goal:1")) != 0) ? 3 : -3;
-    const Position edge = armyEdge(battlefield, unit.side);
+    const Position edge = armyEdge(battlefield, unit.armyIndex);
     Position goal = edge;
 
     if (edge.x == board::wildcard)

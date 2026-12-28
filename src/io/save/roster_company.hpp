@@ -13,7 +13,7 @@ struct RosterSource
 {
     std::reference_wrapper<const PlayerRoster> roster;
     const CampaignForce * force{};
-    int side{};
+    int armyIndex{};
 
     [[nodiscard]] RosterKind kind(const Session & session) const;
 };

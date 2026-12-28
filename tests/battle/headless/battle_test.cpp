@@ -36,7 +36,7 @@ class Arena
     BattleGame game_{.battlefield = *battlefield_};
     std::optional<int> winner_;
 
-    void add(int side, Position position)
+    void add(int armyIndex, Position position)
     {
         Battlefield & battlefield = *battlefield_;
         Unit & unit = battlefield.units.at(battlefield.count);
@@ -44,7 +44,7 @@ class Arena
         unit.id = UnitId{static_cast<uint32_t>(++battlefield.count)};
         unit.unitType = &tank_;
         unit.timing = timing_.get();
-        unit.side = side;
+        unit.armyIndex = armyIndex;
         unit.position = position;
         unit.target = -1;
         unit.uses = 1;
@@ -84,17 +84,18 @@ public:
         battle.speed = 2;
         game_.rng.counter = seed;
 
-        for (int side = 0; side < 2; side++)
+        for (int armyIndex = 0; armyIndex < 2; armyIndex++)
         {
-            Army & army = battlefield.armies.at(side);
-            army.faction = side == 0 ? faction_id::imperial : faction_id::ork;
+            Army & army = battlefield.armies.at(armyIndex);
+            army.armyType = armyIndex == 0 ? army_type::imperial : army_type::ork;
             army.human = false;
             army.points = 1000;
             army.cards.front() = &card_;
 
             for (int i = 0; i < 3; i++)
             {
-                add(side, {.x = 8 + (2 * i), .y = side == 0 ? 6 : 18, .facing = board::standing(side == 0 ? 2 : 6)});
+                add(armyIndex,
+                    {.x = 8 + (2 * i), .y = armyIndex == 0 ? 6 : 18, .facing = board::standing(armyIndex == 0 ? 2 : 6)});
             }
         }
 

@@ -157,7 +157,7 @@ bool fireCell(BattleGame & game, Position cell)
     const int bank = battle->bank;
     const WeaponProfile profile = weaponProfile(attacker, bank);
 
-    if (!profile.indirect || (profile.bank != battle->bank) || (attacker.side != battlefield.viewer))
+    if (!profile.indirect || (profile.bank != battle->bank) || (attacker.armyIndex != battlefield.viewer))
     {
         return false;
     }

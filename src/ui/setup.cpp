@@ -53,9 +53,9 @@ constexpr int sliderInset = 17;
 constexpr int sliderEnds = 33;
 constexpr int leftAction = 12;
 constexpr int labelBytes = 48;
-constexpr int factionMessage = 603;
-constexpr int factionX = 336;
-constexpr int factionY = 24;
+constexpr int armyTypeMessage = 603;
+constexpr int armyTypeX = 336;
+constexpr int armyTypeY = 24;
 constexpr int playerPitch = 64;
 constexpr int controlMessage = 604;
 constexpr int controlX = 499;
@@ -78,7 +78,7 @@ constexpr int accept = 102;
 constexpr int back = accept + 1;
 constexpr int cancel = 105;
 constexpr int help = 221;
-constexpr int side = 500;
+constexpr int armyType = 500;
 constexpr int controlButton = 510;
 constexpr int nameControl = 520;
 constexpr int pointsControl = 530;
@@ -324,7 +324,7 @@ void initializePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & 
 {
     for (int i = 0; i < 4; i++)
     {
-        d->side.at(i) = i < 2 ? i : 2;
+        d->armyType.at(i) = i < 2 ? i : 2;
         d->computer.at(i) = static_cast<int>(i != 0);
         d->points.at(i) = setup_layout::defaultPoints;
         text::write(d->names.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
@@ -364,7 +364,7 @@ bool prepareSkirmish(Game * game, Setup * d)
     game->timers.schedule(d->update, d, setup_layout::updateMs, game->now);
     game->session.budget = setup_layout::defaultPoints;
     game->session.difficulty = board::percent;
-    game->session.side = faction_id::imperial;
+    game->session.armyType = army_type::imperial;
     game->session.flags = 2;
     game->sharedTurn = 0;
     d->scenario = setup_layout::openingScenario;
@@ -642,14 +642,14 @@ void description(Game * game, Rect rect)
 
 void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)
 {
-    if ((id >= setup_id::side) && (id < setup_id::side + 4))
+    if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
-        frame += 3 * setup->side.at(row);
+        frame += 3 * setup->armyType.at(row);
     }
 
     if ((id >= setup_id::controlButton) && (id < setup_id::controlButton + 4))
     {
-        frame += 3 * (setup->side.at(row) == 2 ? 2 : setup->computer.at(row));
+        frame += 3 * (setup->armyType.at(row) == 2 ? 2 : setup->computer.at(row));
     }
 
     if (((id == setup_id::shared) && (game->sharedTurn != 0)) ||
@@ -688,13 +688,13 @@ void drawQuick(Game * game)
 
     for (int i = 0; i < 4; i++)
     {
-        if (message(setup->strings, setup_layout::factionMessage, label.data(), sizeof label))
+        if (message(setup->strings, setup_layout::armyTypeMessage, label.data(), sizeof label))
         {
             paintText(surface,
                       game->font.asFile(),
                       label.data(),
-                      setup_layout::factionX,
-                      setup_layout::factionY + (setup_layout::playerPitch * i),
+                      setup_layout::armyTypeX,
+                      setup_layout::armyTypeY + (setup_layout::playerPitch * i),
                       palette::light);
         }
 
@@ -739,7 +739,7 @@ void drawQuick(Game * game)
         }
         else if ((id >= setup_id::nameControl) && (id <= setup_id::sliderControl + 3) && (row < 4))
         {
-            const bool enabled = setup->side.at(row) != 2;
+            const bool enabled = setup->armyType.at(row) != 2;
             const int ink = enabled ? c->ink : palette::disabled(c->ink);
 
             if (id >= setup_id::sliderControl)
@@ -805,14 +805,14 @@ void drawSetup(Game * game)
 namespace
 {
 
-void cycleFaction(Setup * setup, int id)
+void cycleArmyType(Setup * setup, int id)
 {
-    const int i = id - setup_id::side;
-    setup->side.at(i) = (setup->side.at(i) + 1) % (i < 2 ? 2 : 3);
+    const int i = id - setup_id::armyType;
+    setup->armyType.at(i) = (setup->armyType.at(i) + 1) % (i < 2 ? 2 : 3);
 
     if (i < 2)
     {
-        setup->side.at(binary::toggleLowBit(i)) = binary::toggleLowBit(setup->side.at(i));
+        setup->armyType.at(binary::toggleLowBit(i)) = binary::toggleLowBit(setup->armyType.at(i));
     }
 }
 
@@ -827,7 +827,7 @@ void pressSetupScroll(Game & game, const OptionControl & control)
     auto & setup = game.setup;
     const int row = control.id - setup_id::sliderControl;
 
-    if ((game.screen == Screen::Quick) && (row >= 0) && (row < 4) && (setup.side.at(row) != 2))
+    if ((game.screen == Screen::Quick) && (row >= 0) && (row < 4) && (setup.armyType.at(row) != 2))
     {
         const int index = (setup.points.at(row) - setup_layout::minPoints) / setup_layout::pointStep;
         scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectPoints);
@@ -857,9 +857,9 @@ bool hasHuman(const Setup & setup)
 {
     constexpr int empty = 2;
 
-    for (size_t i = 0; i < setup.side.size(); i++)
+    for (size_t i = 0; i < setup.armyType.size(); i++)
     {
-        if ((setup.side.at(i) != empty) && (setup.computer.at(i) == 0))
+        if ((setup.armyType.at(i) != empty) && (setup.computer.at(i) == 0))
         {
             return true;
         }
@@ -870,13 +870,13 @@ bool hasHuman(const Setup & setup)
 
 void chooseMatchOption(Game * game, Setup * setup, int id)
 {
-    if ((id >= setup_id::side) && (id < setup_id::side + 4))
+    if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
-        cycleFaction(setup, id);
+        cycleArmyType(setup, id);
     }
     else if ((id >= setup_id::controlButton) && (id < setup_id::controlButton + 4))
     {
-        if (setup->side.at(id - setup_id::controlButton) != 2)
+        if (setup->armyType.at(id - setup_id::controlButton) != 2)
         {
             setup->computer.at(id - setup_id::controlButton) =
                 binary::toggleLowBit(setup->computer.at(id - setup_id::controlButton));
@@ -978,7 +978,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
         int id = hit->id;
 
         if ((game->screen == Screen::Quick) && (input.type == EventType::Down) && (id >= setup_id::nameControl) &&
-            (id < setup_id::nameControl + 4) && (setup->side.at(id - setup_id::nameControl) != 2))
+            (id < setup_id::nameControl + 4) && (setup->armyType.at(id - setup_id::nameControl) != 2))
         {
             setup->focus = id;
             setup->replaceName = true;
@@ -988,7 +988,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
             setup->focus = id;
         }
 
-        if ((id >= setup_id::side) && (id < setup_id::sliderControl + 4))
+        if ((id >= setup_id::armyType) && (id < setup_id::sliderControl + 4))
         {
             id -= id % setup_layout::controlStride;
         }

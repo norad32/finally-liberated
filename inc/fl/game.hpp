@@ -133,7 +133,7 @@ struct Setup
     int focus{};
     int difficulty{};
     int scenario{};
-    std::array<int, 4> side{};
+    std::array<int, 4> armyType{};
     std::array<int, 4> computer{};
     std::array<int, 4> points{};
     std::array<std::array<char, game_limits::commanderBytes>, 4> names{};
@@ -147,7 +147,7 @@ struct Setup
     Asset sets;
     Reader strings{};
     storage::Buffer<const UnitType *> rows;
-    int faction{};
+    int codexArmyType{};
     int category{};
     int index{};
     int first{};
@@ -332,7 +332,7 @@ bool loadSessionResources(Game * g);
 void endSession(Game * game);
 void drawSession(Game * game);
 void announcementInput(Game * game, Input input);
-bool musterAi(Game * game, int side);
+bool musterAi(Game * game, int armyIndex);
 bool presetCards(Session * session, const Catalog * catalog);
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
@@ -341,7 +341,7 @@ int deploymentCards(const Game * game,
 bool startSkirmish(Game * game);
 // Musters the AI's armies in turn, up to the next human who has to buy one. After the
 // last army the battle starts.
-bool prepareArmies(Game & game, int side);
+bool prepareArmies(Game & game, int armyIndex);
 void clearMarker(Game * game);
 void flashTarget(Session * session, const Unit * unit);
 inline constexpr int deploymentListFocus = -1;
@@ -384,7 +384,7 @@ void setupInput(Game * game, Input input);
 bool openMaps(Game * game);
 bool editCompany(Game * game, int index);
 void closeQuick(Game * game);
-bool editArmy(Game & game, int side);
+bool editArmy(Game & game, int armyIndex);
 void quickInput(Game * game, Input input);
 void drawQuickGame(Game * game);
 bool openCodex(Game * game);

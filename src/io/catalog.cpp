@@ -271,7 +271,7 @@ bool readDetachmentCards(Reader reader, CatalogStorage * catalog)
 
         take(&reader, reservedBytes);
         card->count = byte(&reader);
-        card->type_mask = dword(&reader);
+        card->nationality = dword(&reader);
         card->class_mask = dword(&reader);
         card->experience = byte(&reader);
         byte(&reader);

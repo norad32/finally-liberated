@@ -15,11 +15,11 @@ struct Tower : test_support::Skirmish
 {
     Tower() { type.second.front() = 50; }
 
-    void addSquads(int count, int side = 0, int distance = 3)
+    void addSquads(int count, int armyIndex = 0, int distance = 3)
     {
         for (int i = 0; i < count; i++)
         {
-            add(type, side, {.x = shooter->position.x, .y = shooter->position.y + distance}).flags |= unit_flag::squad;
+            add(type, armyIndex, {.x = shooter->position.x, .y = shooter->position.y + distance}).flags |= unit_flag::squad;
         }
     }
 

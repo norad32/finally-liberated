@@ -275,7 +275,7 @@ struct DetachmentCard
     std::array<char, record_size::titleBytes> category;
     uint32_t flags;
     std::array<uint32_t, 3> icons;
-    uint32_t type_mask;
+    uint32_t nationality;
     uint32_t class_mask;
     uint8_t experience;
     int price;

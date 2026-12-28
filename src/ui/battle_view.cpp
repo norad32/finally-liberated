@@ -34,7 +34,7 @@ constexpr int buttonY = 240;
 constexpr int captionPercent = 85;
 constexpr int victoryMessage = 10059;
 constexpr int drawMessage = 10060;
-constexpr int factionName = 1013;
+constexpr int armyTypeName = 1013;
 constexpr size_t captionBytes = 160;
 constexpr size_t winnerBytes = 32;
 
@@ -220,10 +220,10 @@ bool loadArtwork(Game * game)
         return false;
     }
 
-    // Every human sees dialogs in the style of their own faction.
+    // Every human sees dialogs in the style of their own army type.
     for (const Army & army : session->armies)
     {
-        if (army.human && !loadWallpaper(*game, army.faction == faction_id::ork))
+        if (army.human && !loadWallpaper(*game, army.armyType == army_type::ork))
         {
             return false;
         }
@@ -464,7 +464,7 @@ void announceResult(Game * game, const Army * winner)
 
         if (!readAsset(game->root, "globstr.res", &strings) ||
             !message(resource(strings.asFile(), "Strings"),
-                     battle_layout::factionName + winner->faction - faction_id::imperial,
+                     battle_layout::armyTypeName + winner->armyType - army_type::imperial,
                      name.data(),
                      sizeof name))
         {

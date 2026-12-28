@@ -84,7 +84,8 @@ bool snapFire(BattleGame & game, Unit & target)
 
     for (Unit & attacker : battlefield.allUnits())
     {
-        if (!hostile(battlefield, attacker.side, target.side) || (attacker.snapFireShots == 0) || !attacker.isActive())
+        if (!hostile(battlefield, attacker.armyIndex, target.armyIndex) || (attacker.snapFireShots == 0) ||
+            !attacker.isActive())
         {
             continue;
         }

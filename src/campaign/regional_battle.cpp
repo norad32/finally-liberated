@@ -172,7 +172,7 @@ bool attackRegion(Game * game, int region)
     Session * session = &next->session;
     session->difficulty = old->difficulty;
     session->budget = old->budget;
-    session->side = old->side;
+    session->armyType = old->armyType;
     session->flags = old->flags | session_flag::deployment;
     /* Keep the previous turn counters through the briefing, until tactical play starts. */
     session->round = old->round;

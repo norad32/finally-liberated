@@ -74,7 +74,7 @@ struct CampaignBattle : test_support::QuickBattle
     {
         writeRegions(stacked, defended);
         session.flags = 0;
-        session.side = faction_id::imperial;
+        session.armyType = army_type::imperial;
         session.difficulty = 100;
         session.stage = 3;
         session.enemyRegion = target;
@@ -89,8 +89,8 @@ struct CampaignBattle : test_support::QuickBattle
         }
 
         selectForce(&session, 1);
-        session.armies.front().faction = faction_id::imperial;
-        session.armies.at(1).faction = faction_id::ork;
+        session.armies.front().armyType = army_type::imperial;
+        session.armies.at(1).armyType = army_type::ork;
         session.armies.at(1).human = false;
         session.armies.front().slots.front() = 1;
         session.units.front().flags |= unit_flag::acted;

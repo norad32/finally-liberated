@@ -578,7 +578,7 @@ bool assembleReinforcements(Game * game, Session * session)
         army->currentSlot.at(i / 4) = i % 4;
         army->nextSerial.at(i / 4) = (i % 4) + 2;
         session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
-        const auto name = chooseName(&game->rng, pool, used, card->type_mask);
+        const auto name = chooseName(&game->rng, pool, used, card->nationality);
         text::write(army->names.at(i), "%s", name.data());
     }
 

@@ -45,9 +45,9 @@ struct Repair : test_support::QuickBattle
         return loaded.value_or(Repairs{});
     }
 
-    static save_io::SavedUnit & unitOf(save_io::SavedBattle & battle, int side)
+    static save_io::SavedUnit & unitOf(save_io::SavedBattle & battle, int armyIndex)
     {
-        return battle.players.at(side).companies.front().detachments.front().units.front();
+        return battle.players.at(armyIndex).companies.front().detachments.front().units.front();
     }
 
     static bool mentions(const Repairs & repairs, std::string_view text)

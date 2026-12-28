@@ -18,7 +18,7 @@ struct CampaignSave : BattleSave
     {
         game->root = root.c_str();
         session.flags = 0;
-        session.side = faction_id::imperial;
+        session.armyType = army_type::imperial;
         session.difficulty = 75;
         session.scenes_seen = 3;
         session.forceCount = 1;

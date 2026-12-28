@@ -462,7 +462,7 @@ void drawArmory(Game * game)
     Armory * armory = &quick->armory;
     const Loadout * item = &armory->items.at(armory->current);
     Surface * surface = &game->surface;
-    framePanel(game, armory->area, game->session.side == faction_id::ork ? &game->ork_panel : &game->panel);
+    framePanel(game, armory->area, game->session.armyType == army_type::ork ? &game->ork_panel : &game->panel);
     const Rect portrait = {.x = 20, .y = 85, .w = 384, .h = 280};
     tile(surface, portrait, &armory->portrait);
     well(surface, portrait);

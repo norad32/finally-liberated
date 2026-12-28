@@ -48,9 +48,9 @@ struct ArmyRequest
         region->strength.at(index) = 5;
     }
 
-    std::vector<int16_t> keys(int faction, int points)
+    std::vector<int16_t> keys(int armyType, int points)
     {
-        const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction, points, rng));
+        const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, armyType, points, rng));
         const auto used = std::span{army->keys}.first(army->detachmentCount);
         return {used.begin(), used.end()};
     }
@@ -120,21 +120,21 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000PointsOrFewe
 {
     addDetachment(13162);
     addDetachment(13128);
-    CHECK(keys(faction_id::ork, largestRegionalArmy) == std::vector<int16_t>{13162, 13128});
+    CHECK(keys(army_type::ork, largestRegionalArmy) == std::vector<int16_t>{13162, 13128});
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_ReplaceOrkDetachments_If_Imperial", "[battle][ai]")
 {
     addDetachment(13162);
     addDetachment(13128);
-    CHECK(keys(faction_id::imperial, largestRegionalArmy) == std::vector<int16_t>{11118, 11138});
+    CHECK(keys(army_type::imperial, largestRegionalArmy) == std::vector<int16_t>{11118, 11138});
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_LeaveSlotEmpty_If_NoImperialDetachmentMatches", "[battle][ai]")
 {
     addDetachment(13000);
     addDetachment(13128);
-    CHECK(keys(faction_id::imperial, largestRegionalArmy) == std::vector<int16_t>{-1, 11138});
+    CHECK(keys(army_type::imperial, largestRegionalArmy) == std::vector<int16_t>{-1, 11138});
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000Points_If_LargeOrkArmy", "[battle][ai]")
@@ -150,18 +150,18 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000Points_If_LargeOrkArmy
                                   Example{.points = 4001, .firstCompany = {13166, 13170, 13166, 13170}},
                                   Example{.points = 5001, .firstCompany = {13164, 13164, 13170, 13170}},
                                   Example{.points = 8000, .firstCompany = {13164, 13164, 13164, 13164}});
-    CHECK(keys(faction_id::ork, example.points) == example.firstCompany);
+    CHECK(keys(army_type::ork, example.points) == example.firstCompany);
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseImperialList_If_LargeImperialArmy", "[battle][ai]")
 {
-    CHECK(keys(faction_id::imperial, largestRegionalArmy + 1) == std::vector<int16_t>{11102, 11138, 11122, 11122});
+    CHECK(keys(army_type::imperial, largestRegionalArmy + 1) == std::vector<int16_t>{11102, 11138, 11122, 11122});
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeArmy", "[battle][ai]")
 {
     region->companies = 2;
-    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, army_type::ork, largestRegionalArmy + 1, rng));
     CHECK(army->detachmentCount == 8);
     CHECK(army->company == std::array<uint8_t, 16>{0, 0, 0, 0, 1, 1, 1, 1});
     CHECK(army->slots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
@@ -170,6 +170,6 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeAr
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][ai]")
 {
     region->strips.front().front() = {.x = 60, .y = 12, .facing = 6};
-    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, faction_id::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, army_type::ork, largestRegionalArmy + 1, rng));
     CHECK(army->strips.front().front().x == 60);
 }

@@ -38,10 +38,10 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[ba
 {
     session->scenario = 0x1200;
     session->armyCount = 3;
-    session->armies.front().faction = session->armies.at(2).faction = faction_id::imperial;
-    session->armies.at(1).faction = faction_id::ork;
+    session->armies.front().armyType = session->armies.at(2).armyType = army_type::imperial;
+    session->armies.at(1).armyType = army_type::ork;
     session->armies.at(2).cards.front() = &card;
-    session->units.front().side = 2;
+    session->units.front().armyIndex = 2;
 
     // Cover makes every tile worth defending.
     for (Cell & tile : session->map.cells.view())
@@ -65,7 +65,7 @@ TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimi
 {
     session->scenario = relief;
     enlist(1, 100);
-    session->units.front().side = 1;
+    session->units.front().armyIndex = 1;
     session->armies.at(1).cards.front() = &card;
     REQUIRE(deployForce(*session, 1));
     CHECK(session->units.front().position.x >= 55);

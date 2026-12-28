@@ -7,7 +7,7 @@ struct Unit;
 
 void repairExtended(BattleGame & game, Unit & unit);
 [[nodiscard]] int armPulses(Battle & battle, int turn, bool shared);
-bool hasOrders(const Battlefield & battlefield, int side);
+bool hasOrders(const Battlefield & battlefield, int armyIndex);
 
 void finishOrders(Battlefield & battlefield, int detachment);
 

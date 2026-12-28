@@ -128,7 +128,7 @@ inline constexpr uint32_t destroyed = 0x8000U;
 
 } // namespace drive_flag
 
-// The detachment index is local to its side.
+// The detachment index is local to its army.
 struct Unit
 {
     const UnitType * unitType{};
@@ -152,7 +152,7 @@ struct Unit
     int flightDelta{};
     int flightDelay{};
     Position position{};
-    int side{};
+    int armyIndex{};
     int detachment{};
     int movement{};
     int uses{};
@@ -243,12 +243,12 @@ struct Unit
 
 inline constexpr int nobody = -1;
 
-[[nodiscard]] inline bool hasLineOfSight(int side, const Unit & unit)
+[[nodiscard]] inline bool hasLineOfSight(int armyIndex, const Unit & unit)
 {
-    return (side != nobody) && ((unit.flags & binary::bit(side)) != 0U);
+    return (armyIndex != nobody) && ((unit.flags & binary::bit(armyIndex)) != 0U);
 }
 
 [[nodiscard]] inline bool sameDetachment(const Unit & left, const Unit & right)
 {
-    return (left.side == right.side) && (left.detachment == right.detachment);
+    return (left.armyIndex == right.armyIndex) && (left.detachment == right.detachment);
 }

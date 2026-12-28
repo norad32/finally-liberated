@@ -67,9 +67,9 @@ bool inContact(const Unit & attacker, const Unit & target)
 bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
 {
     // As in the original, only the first two armies can be engaged.
-    const int engageable = binary::parity(attacker.side) != 0 ? 0 : 1;
+    const int engageable = binary::parity(attacker.armyIndex) != 0 ? 0 : 1;
 
-    if ((target.side != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
+    if ((target.armyIndex != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
         (attacker.isAircraft() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
         (target.isAircraft() && (target.altitude > board::elevationStep)))
     {
@@ -105,7 +105,7 @@ uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
     }
 
     const Position position = project ? unit.route.goal : unit.position;
-    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.side);
+    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.armyIndex);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
        turn or half-step reapplies the viewer's sight to their footprint. */
     const bool hidden = unit.stripped ? unit.unitType->isWide() : !hasLineOfSight(viewer, unit);

@@ -121,7 +121,7 @@ TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExist
 namespace
 {
 
-// Two humans on different teams, each with an AI ally.
+// Two humans on different sides, each with an AI ally.
 struct FourArmies : QuickBattle
 {
     FourArmies()
@@ -129,17 +129,17 @@ struct FourArmies : QuickBattle
         auto & session = game->session;
         session.armyCount = 4;
 
-        for (int side = 2; side < 4; side++)
+        for (int armyIndex = 2; armyIndex < 4; armyIndex++)
         {
-            auto & army = session.armies.at(side);
-            army = {.points = 100, .budget = 1000, .faction = session.armies.at(side - 2).faction, .companies = 1};
+            auto & army = session.armies.at(armyIndex);
+            army = {.points = 100, .budget = 1000, .armyType = session.armies.at(armyIndex - 2).armyType, .companies = 1};
             army.cards.front() = &cards.front();
             army.slots.front() = 1;
             army.baseline.front() = 100;
             army.detachmentFlags.front() = 0x80U;
-            auto & unit = session.units.at(side) = session.units.at(side - 2);
-            unit.side = side;
-            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
+            auto & unit = session.units.at(armyIndex) = session.units.at(armyIndex - 2);
+            unit.armyIndex = armyIndex;
+            unit.id = UnitId{static_cast<uint32_t>(17 + armyIndex)};
             unit.position.x = unit.route.goal.x = 50;
             unit.movement = 0;
         }
@@ -380,7 +380,7 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_SelectOwnUnit_If_EnemyUnitWasSele
 {
     game->session.selected = 1;
     static_cast<void>(reload());
-    CHECK(game->session.units.at(game->session.selected).side == game->session.viewer);
+    CHECK(game->session.units.at(game->session.selected).armyIndex == game->session.viewer);
 }
 
 TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LoadBattle_If_FirstArmyIsLost", "[io][save][staging][roundtrip]")

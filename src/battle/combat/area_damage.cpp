@@ -23,7 +23,7 @@
 namespace
 {
 
-constexpr unsigned sideMask = 0xf000000U;
+constexpr unsigned armyMask = 0xf000000U;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int areaScale = 10;
@@ -48,7 +48,7 @@ void crushOccupants(BattleGame & game, const Structure * structure)
         {
             Unit & unit = battlefield.units.at(i);
 
-            if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) & sideMask) == 0U)
+            if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) & armyMask) == 0U)
             {
                 continue;
             }

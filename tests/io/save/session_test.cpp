@@ -21,7 +21,7 @@ struct PresetSave : test_support::BattleSave
     PresetSave()
     {
         game->root = root.c_str();
-        session.side = faction_id::imperial;
+        session.armyType = army_type::imperial;
         session.flags = session_flag::tutorial;
         session.difficulty = 50;
         session.regions.front().retainedCount = 1;
@@ -89,6 +89,6 @@ TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_Bu
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOrkTutorialBeforeEnemyDraw", "[io][save][session]")
 {
-    session.side = faction_id::ork;
+    session.armyType = army_type::ork;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }

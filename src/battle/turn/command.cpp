@@ -41,8 +41,8 @@ Result require(bool accepted, Rejection reason)
 
 bool canOrder(const Battlefield & battlefield, int unitIndex)
 {
-    return (unitIndex >= 0) && (unitIndex < battlefield.count) && (battlefield.units.at(unitIndex).side == battlefield.turn) &&
-           !battlefield.units.at(unitIndex).detached;
+    return (unitIndex >= 0) && (unitIndex < battlefield.count) &&
+           (battlefield.units.at(unitIndex).armyIndex == battlefield.turn) && !battlefield.units.at(unitIndex).detached;
 }
 
 Unit & select(Battlefield & battlefield, int unitIndex)
@@ -232,7 +232,7 @@ Result carryOut(BattleGame & game, const battle_command::Select & order)
     Battlefield & battlefield = game.battlefield;
     const Unit & unit = battlefield.units.at(order.unitIndex);
 
-    if ((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U)
+    if ((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U)
     {
         return std::unexpected{Rejection::Refused};
     }

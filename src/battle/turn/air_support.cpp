@@ -44,21 +44,22 @@ namespace air_support
 {
 
 /* Entry is randomized along the deployment edge, but the initial flight bearing always
-   follows player zero's faction. */
+   follows player zero's army type. */
 Unit * launchAircraft(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
 
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.side != battlefield.turn) || unit.detached || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) ||
-            !unit.isDestroyed() || ((unit.flags & unit_flag::noOrders) != 0U) || (unit.uses == 0) ||
-            ((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
+        if ((unit.armyIndex != battlefield.turn) || unit.detached ||
+            ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) || !unit.isDestroyed() ||
+            ((unit.flags & unit_flag::noOrders) != 0U) || (unit.uses == 0) ||
+            ((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))
         {
             continue;
         }
 
-        const Position edge = armyEdge(battlefield, unit.side);
+        const Position edge = armyEdge(battlefield, unit.armyIndex);
         Position position = boundaryCell(battlefield, edge);
         int attempts = 0;
 
@@ -78,7 +79,7 @@ Unit * launchAircraft(BattleGame & game)
 
             if (placementCost(battlefield, unit, position.x, position.y, true) < route_flag::blocked)
             {
-                position.facing = board::standing(hostile(battlefield, unit.side, 0) ? board::west : 2);
+                position.facing = board::standing(hostile(battlefield, unit.armyIndex, 0) ? board::west : 2);
                 unit.flags &= ~unit_flag::destroyed;
                 unit.position = position;
                 unit.route = Route{.goal = position};
@@ -114,7 +115,7 @@ void recall(BattleGame & game)
     if (!unit->detached)
     {
         unit->flags |= unit_flag::noOrders | unit_flag::destroyed;
-        unit->recallFrame = board::standing(hostile(battlefield, unit->side, 0) ? 2 : board::west);
+        unit->recallFrame = board::standing(hostile(battlefield, unit->armyIndex, 0) ? 2 : board::west);
         constexpr int eastEdge = 2'240;
         const int x = unit->position.x * board::tilePixels;
         const int edge = board::heading(unit->recallFrame) == board::west ? 0 : eastEdge;

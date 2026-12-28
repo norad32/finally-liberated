@@ -50,7 +50,7 @@ bool restoreParkedPose(const Session & session, Unit & unit, int frame, uint32_t
     // Recalled craft retain their return pose independently of logical facing.
     constexpr int east = 2;
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
-    const int returning = board::standing(quick && !defends(session, unit.side) ? board::west : east);
+    const int returning = board::standing(quick && !defends(session, unit.armyIndex) ? board::west : east);
 
     if ((frame == returning) && (quick || (session.round >= 2)) && (altitude == board::cruiseAltitude))
     {
@@ -109,7 +109,7 @@ battle_file::AircraftRecord captureAircraftPose(const Unit & unit)
 
 bool isParkedAircraft(const Session & session, const Unit & unit)
 {
-    const bool enemyForce = (unit.side != session.viewer) && (session.forceCount != 0);
+    const bool enemyForce = (unit.armyIndex != session.viewer) && (session.forceCount != 0);
     return (((session.flags & session_flag::quickBattle) != 0) || enemyForce) && isStrikeCraft(unit) &&
            ((unit.flags & unit_flag::destroyed) != 0U);
 }

@@ -37,10 +37,10 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     return record;
 }
 
-bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int armyIndex)
 {
-    Army & target = session.armies.at(side);
-    auto & roster = session.armies.at(side).roster;
+    Army & target = session.armies.at(armyIndex);
+    auto & roster = session.armies.at(armyIndex).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {

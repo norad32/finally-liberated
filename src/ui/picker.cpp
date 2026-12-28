@@ -235,7 +235,7 @@ void openPicker(Game * game, bool saving)
     }
     else
     {
-        game->session.side = faction_id::imperial;
+        game->session.armyType = army_type::imperial;
     }
 
     game->screen = saving ? Screen::SaveSlot : Screen::LoadSlot;

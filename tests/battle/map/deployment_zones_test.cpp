@@ -37,11 +37,11 @@ bool covers(const Rect & area, int x, int y)
     return (x >= area.x) && (y >= area.y) && (x < area.x + area.w) && (y < area.y + area.h);
 }
 
-std::vector<ZoneRecord> layout(int scenario, int side)
+std::vector<ZoneRecord> layout(int scenario, int armyIndex)
 {
     std::vector<ZoneRecord> records;
 
-    for (const auto & zone : deploymentZones(scenario, side).active())
+    for (const auto & zone : deploymentZones(scenario, armyIndex).active())
     {
         records.push_back({
             .x = zone.area.x,

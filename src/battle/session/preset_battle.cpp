@@ -110,7 +110,7 @@ bool presetRoster(Game * game)
     for (int i = 0; ok && (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
         const DetachmentCard * card = session->armies.front().cards.at(i);
-        const auto name = chooseName(&game->rng, reader, used, card->type_mask);
+        const auto name = chooseName(&game->rng, reader, used, card->nationality);
         text::write(session->armies.front().roster.names.at(i), "%s", name.data());
     }
 
@@ -131,7 +131,7 @@ bool beginPreset(Game * game, bool opening)
     session->armies = imperialVersusOrk();
     session->armyCount = 2;
     session->budget = opening ? 0 : openingBudget;
-    session->side = faction_id::imperial;
+    session->armyType = army_type::imperial;
     session->flags = (opening ? session_flag::opening : session_flag::tutorial) | session_flag::deployment;
     session->enemyRegion = opening ? 0 : tutorialRegion;
     session->zoom = board::fullZoom;

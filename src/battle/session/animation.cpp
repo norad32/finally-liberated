@@ -401,7 +401,7 @@ void tickDeployment(Session & session, int elapsed)
 
     for (auto & unit : std::span{session.units}.first(session.count))
     {
-        if ((unit.side != session.viewer) || (unit.sheet == nullptr))
+        if ((unit.armyIndex != session.viewer) || (unit.sheet == nullptr))
         {
             continue;
         }

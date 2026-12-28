@@ -50,7 +50,7 @@ void observeVolley(const BattleGame & game, const Unit & unit, bool isSnapFire)
 {
     const Battlefield & battlefield = game.battlefield;
 
-    if (isSnapFire || !isHuman(battlefield, unit.side))
+    if (isSnapFire || !isHuman(battlefield, unit.armyIndex))
     {
         game.events(battle_event::ActionTraced{
             .site = isSnapFire ? "reserve_fire:1" : "computer_order:1",
@@ -188,7 +188,7 @@ bool fireSelected(BattleGame & game, const char * site)
     Battlefield & battlefield = game.battlefield;
     Unit & attacker = battlefield.units.at(battlefield.selected);
 
-    if ((attacker.side != battlefield.viewer) || (battlefield.turn != battlefield.viewer) || (battlefield.review != 0) ||
+    if ((attacker.armyIndex != battlefield.viewer) || (battlefield.turn != battlefield.viewer) || (battlefield.review != 0) ||
         !battlefield.battle->phase.idle())
     {
         return false;

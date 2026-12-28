@@ -52,12 +52,12 @@ void positionUnit(const Regiment::Strip * strip,
 
 } // namespace
 
-void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int detachment, const Regiment::Strip * strip)
+void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card, int detachment, const Regiment::Strip * strip)
 {
     Battlefield & battlefield = game.battlefield;
-    battlefield.armies.at(side).cards.at(detachment) = &card;
+    battlefield.armies.at(armyIndex).cards.at(detachment) = &card;
     const Position anchor = (strip != nullptr) ? strip->front() : Position{.x = 0, .y = -2, .facing = 0};
-    battlefield.armies.at(side).anchors.at(detachment) = anchor;
+    battlefield.armies.at(armyIndex).anchors.at(detachment) = anchor;
     int offset = 0;
     const int first = battlefield.count;
     int points = 0;
@@ -67,7 +67,7 @@ void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int
         /* The campaign retains the card's nominal order. Only marked
            slots allocate units, consume sprite draws and add points. */
         if ((strip == nullptr) && (battlefield.forceCount != 0) &&
-            ((battlefield.armies.at(side).roster.live.at(detachment) & regiment_record::unitBit(j)) == 0U))
+            ((battlefield.armies.at(armyIndex).roster.live.at(detachment) & regiment_record::unitBit(j)) == 0U))
         {
             continue;
         }
@@ -77,9 +77,9 @@ void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int
         points += unit.unitType->price;
         unit.target = -1;
         unit.detachment = detachment;
-        unit.side = side;
+        unit.armyIndex = armyIndex;
         positionUnit(strip, battlefield, anchor, offset, first, j, unit);
-        unit.flags = teamMask(battlefield, unit.side);
+        unit.flags = sideMask(battlefield, unit.armyIndex);
 
         if (strip != nullptr)
         {
@@ -92,7 +92,7 @@ void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int
            terrain. */
         if (unit.isAircraft() && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U))
         {
-            battlefield.armies.at(side).detachmentFlags.at(detachment) |= detachment_flag::parked;
+            battlefield.armies.at(armyIndex).detachmentFlags.at(detachment) |= detachment_flag::parked;
             unit.flags |= unitParked;
             unit.position.x = 0;
             unit.position.y = -2;
@@ -114,11 +114,11 @@ void addDetachment(BattleGame & game, int side, const DetachmentCard & card, int
 
     /* Count linked units before casualties. The detachment total also includes empty strategic
        slots. */
-    battlefield.armies.at(side).baseline.at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
-    battlefield.armies.at(side).vacancies.at(detachment) = card.count - (battlefield.count - first);
+    battlefield.armies.at(armyIndex).baseline.at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
+    battlefield.armies.at(armyIndex).vacancies.at(detachment) = card.count - (battlefield.count - first);
 
     if (strip == nullptr)
     {
-        battlefield.armies.at(side).points += points;
+        battlefield.armies.at(armyIndex).points += points;
     }
 }

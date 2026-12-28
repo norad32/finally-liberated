@@ -25,8 +25,8 @@ struct TacticalSave : BattleSave
         session.armies.at(1).cards.front() = &card;
         session.armies.at(1).slots.front() = 1;
         session.count = 2;
-        first = {.unitType = &type, .side = 1, .id = UnitId{19}};
-        second = {.unitType = &type, .side = 1, .id = UnitId{7}};
+        first = {.unitType = &type, .armyIndex = 1, .id = UnitId{19}};
+        second = {.unitType = &type, .armyIndex = 1, .id = UnitId{7}};
     }
 
     void splitDetachments()

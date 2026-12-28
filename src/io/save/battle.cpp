@@ -57,7 +57,7 @@ bool canSaveMatch(const Session & session, int slot)
         return true;
     }
 
-    return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) && hostile(session, 0, 1);
+    return ((session.armyType == army_type::imperial) || (session.armyType == army_type::ork)) && hostile(session, 0, 1);
 }
 
 bool restoreOpponent(Session & session, const Catalog & catalog)

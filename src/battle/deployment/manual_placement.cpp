@@ -17,14 +17,14 @@
 #include <cstring>
 #include <span>
 
-bool withinZoneLimits(const Battlefield & battlefield, int side)
+bool withinZoneLimits(const Battlefield & battlefield, int armyIndex)
 {
     std::array<int, DeploymentZones::capacity> points{};
     int total = 0;
 
     for (const Unit & unit : battlefield.allUnits())
     {
-        if (unit.side != side)
+        if (unit.armyIndex != armyIndex)
         {
             continue;
         }
@@ -133,7 +133,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
     for (; (n < board::unitsPerCard) && (battlefield.selected + n < battlefield.count); n++)
     {
-        if ((battlefield.units.at(battlefield.selected + n).side != first.side) ||
+        if ((battlefield.units.at(battlefield.selected + n).armyIndex != first.armyIndex) ||
             (battlefield.units.at(battlefield.selected + n).detachment != first.detachment))
         {
             break;

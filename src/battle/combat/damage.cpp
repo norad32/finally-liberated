@@ -169,7 +169,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
     if (apply)
     {
-        int16_t * loss = &game.battlefield.armies.at(unit.side).losses.at(unit.detachment);
+        int16_t * loss = &game.battlefield.armies.at(unit.armyIndex).losses.at(unit.detachment);
         *loss = chargeLoss(*loss, unit, 1);
         game.events(battle_event::ShieldHeld{.unitIndex = game.battlefield.unitIndex(unit)});
     }
@@ -343,7 +343,7 @@ bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
         return false;
     }
 
-    int16_t * loss = &game.battlefield.armies.at(target.side).losses.at(target.detachment);
+    int16_t * loss = &game.battlefield.armies.at(target.armyIndex).losses.at(target.detachment);
     *loss = chargeLoss(*loss, target, 2);
     return true;
 }

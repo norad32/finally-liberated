@@ -209,7 +209,7 @@ bool driveActions(Game * game,
     return true;
 }
 
-bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, const UnitType * unitType)
+bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex, const UnitType * unitType)
 {
     if (!sprite_art::readChannels(set, key, art->channels))
     {
@@ -221,7 +221,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    const bool needsMarker = (side != 0) || !isHuman(game->session, side);
+    const bool needsMarker = (armyIndex != 0) || !isHuman(game->session, armyIndex);
 
     if (needsMarker && (!actions(game, set, key, 0, board::directions, art->still, 1) ||
                         !actions(game, set, markerSheet(unitType->key), markerBank(unitType->voice), 1, art->marker, 3)))
@@ -511,9 +511,9 @@ bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
     return true;
 }
 
-bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType, int side, int key)
+bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType, int armyIndex, int key)
 {
-    if (!loadUnitPages(key, set, art, game, side, unitType))
+    if (!loadUnitPages(key, set, art, game, armyIndex, unitType))
     {
         return false;
     }
@@ -661,9 +661,9 @@ bool loadAreas(Game * game, File set)
 
 void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool & ok, int i)
 {
-    for (int side = 0; ok && (side < session->armyCount); side++)
+    for (int armyIndex = 0; ok && (armyIndex < session->armyCount); armyIndex++)
     {
-        const DetachmentCard * card = session->armies.at(side).cards.at(i);
+        const DetachmentCard * card = session->armies.at(armyIndex).cards.at(i);
 
         if (card == nullptr)
         {
@@ -674,12 +674,12 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool &
         {
             const UnitType * unitType = card->unitTypes.at(j);
 
-            if (std::ranges::contains(session->battleView->art.at(side), unitType, &UnitArt::unitType))
+            if (std::ranges::contains(session->battleView->art.at(armyIndex), unitType, &UnitArt::unitType))
             {
                 continue;
             }
 
-            auto * art = sprite_art::prepend(session->battleView->art.at(side));
+            auto * art = sprite_art::prepend(session->battleView->art.at(armyIndex));
 
             if (art == nullptr)
             {
@@ -688,12 +688,12 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool &
             }
 
             art->unitType = unitType;
-            ok = loadUnitArt(game, set.asFile(), art, unitType, side, unitType->key % sprite_art::keyModulus);
+            ok = loadUnitArt(game, set.asFile(), art, unitType, armyIndex, unitType->key % sprite_art::keyModulus);
 
             if (ok && (squadSize(*unitType) > 1) && (unitType->type != 0))
             {
                 art->children.reset(new (std::nothrow) UnitArt{});
-                ok = art->children && loadUnitArt(game, set.asFile(), art->children.get(), unitType, side, unitType->type);
+                ok = art->children && loadUnitArt(game, set.asFile(), art->children.get(), unitType, armyIndex, unitType->type);
             }
 
             if (!ok)
@@ -1030,7 +1030,7 @@ void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
     for (int i = 0; ok && (i < session->count); i++)
     {
         Unit * unit = &session->units.at(i);
-        const auto & cache = session->battleView->art.at(unit->side);
+        const auto & cache = session->battleView->art.at(unit->armyIndex);
         const auto found = std::ranges::find(cache, unit->unitType, &UnitArt::unitType);
 
         if (found == cache.end())
@@ -1136,7 +1136,7 @@ bool loadBattleSheets(Game * game, Session * session)
 
         /* A hotseat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
-        if (hostile(*session, unit->side, session->viewer) && !(session->restored && isHuman(*session, unit->side)))
+        if (hostile(*session, unit->armyIndex, session->viewer) && !(session->restored && isHuman(*session, unit->armyIndex)))
         {
             continue;
         }

@@ -50,7 +50,7 @@ void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores)
                 continue;
             }
 
-            const int bucket = static_cast<int>(battlefield.armies.at(unit.side).faction != faction_id::imperial);
+            const int bucket = static_cast<int>(battlefield.armies.at(unit.armyIndex).armyType != army_type::imperial);
 
             if (distance < nearest)
             {
@@ -84,7 +84,7 @@ bool isBattleOver(const BattleGame & game)
 
 void chargeObjectives(Army & army, const std::array<int, 2> & scores)
 {
-    army.points = std::max(0, army.points - scores.at(army.faction == faction_id::imperial ? 1 : 0));
+    army.points = std::max(0, army.points - scores.at(army.armyType == army_type::imperial ? 1 : 0));
 }
 
 } // namespace
@@ -105,17 +105,17 @@ bool scoreTurn(BattleGame & game)
         }
     }
 
-    for (int side = 0; (battlefield.review == 0) && (side < battlefield.armyCount); side++)
+    for (int armyIndex = 0; (battlefield.review == 0) && (armyIndex < battlefield.armyCount); armyIndex++)
     {
-        if ((game.sharedTurn != 0) || (side == battlefield.turn))
+        if ((game.sharedTurn != 0) || (armyIndex == battlefield.turn))
         {
-            chargeObjectives(battlefield.armies.at(side), scores);
+            chargeObjectives(battlefield.armies.at(armyIndex), scores);
         }
     }
 
-    for (int side = 0; side < battlefield.armyCount; side++)
+    for (int armyIndex = 0; armyIndex < battlefield.armyCount; armyIndex++)
     {
-        clearDefeatedArmy(battlefield, side);
+        clearDefeatedArmy(battlefield, armyIndex);
     }
 
     if (!isBattleOver(game))
@@ -127,8 +127,9 @@ bool scoreTurn(BattleGame & game)
        autosave published. */
     battlefield.review = 1;
     const auto * const winner = std::ranges::find_if(battlefield.armies, [](const Army & army) { return army.points != 0; });
-    const auto side = static_cast<int>(winner - battlefield.armies.begin());
+    const auto armyIndex = static_cast<int>(winner - battlefield.armies.begin());
     battlefield.battle->awaitingAnswer = false;
-    game.events(battle_event::BattleDecided{.winner = winner == battlefield.armies.end() ? std::nullopt : std::optional{side}});
+    game.events(
+        battle_event::BattleDecided{.winner = winner == battlefield.armies.end() ? std::nullopt : std::optional{armyIndex}});
     return !battlefield.battle->awaitingAnswer;
 }

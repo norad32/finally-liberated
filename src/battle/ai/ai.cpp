@@ -70,7 +70,7 @@ void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.side != battlefield.turn) || (unit.detachment != detachment) || unit.detached)
+        if ((unit.armyIndex != battlefield.turn) || (unit.detachment != detachment) || unit.detached)
         {
             continue;
         }

@@ -27,7 +27,7 @@ struct ThreeArmies : test_support::Skirmish
         session->flags = session_flag::quickBattle;
         session->armyCount = 3;
         session->round = 1;
-        session->armies.at(2).faction = faction_id::ork;
+        session->armies.at(2).armyType = army_type::ork;
 
         for (Army & army : std::span{session->armies}.first(3))
         {
@@ -45,7 +45,7 @@ struct ThreeArmies : test_support::Skirmish
         session->objectiveOwner.front() = -1;
     }
 
-    [[nodiscard]] int points(int side) const { return session->armies.at(side).points; }
+    [[nodiscard]] int points(int armyIndex) const { return session->armies.at(armyIndex).points; }
 };
 
 } // namespace
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_AiMoves", "[ba
     CHECK(session->turn == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_StartReview_If_OneTeamIsLeft", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_StartReview_If_OneSideIsLeft", "[battle][turn]")
 {
     // With alternating activations, every turn may end the battle.
     game->sharedTurn = 1;
@@ -174,7 +174,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_StartReview_If_OneTeamIsLeft", "[
     CHECK(session->review == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_ContinueBattle_If_TwoTeamsAreLeft", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_ContinueBattle_If_TwoSidesAreLeft", "[battle][turn]")
 {
     game->sharedTurn = 1;
     third->flags |= unit_flag::destroyed;

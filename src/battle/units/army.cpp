@@ -8,20 +8,20 @@
 #include <ranges>
 #include <span>
 
-int detachmentExperience(const Battlefield & battlefield, int side, int detachment)
+int detachmentExperience(const Battlefield & battlefield, int armyIndex, int detachment)
 {
-    return (side == battlefield.viewer) && (battlefield.forceCount != 0)
-               ? battlefield.armies.at(side).roster.experience.at(detachment)
+    return (armyIndex == battlefield.viewer) && (battlefield.forceCount != 0)
+               ? battlefield.armies.at(armyIndex).roster.experience.at(detachment)
                : 1;
 }
 
-void clearDefeatedArmy(Battlefield & battlefield, int side)
+void clearDefeatedArmy(Battlefield & battlefield, int armyIndex)
 {
-    int & points = battlefield.armies.at(side).points;
+    int & points = battlefield.armies.at(armyIndex).points;
 
     for (int i = 0; i < battlefield.count; i++)
     {
-        if ((battlefield.units.at(i).side == side) && battlefield.units.at(i).isActive())
+        if ((battlefield.units.at(i).armyIndex == armyIndex) && battlefield.units.at(i).isActive())
         {
             return;
         }
@@ -30,9 +30,9 @@ void clearDefeatedArmy(Battlefield & battlefield, int side)
     points = 0;
 }
 
-bool isHuman(const Battlefield & battlefield, int side)
+bool isHuman(const Battlefield & battlefield, int armyIndex)
 {
-    return battlefield.armies.at(side).human;
+    return battlefield.armies.at(armyIndex).human;
 }
 
 bool isHotseat(const Battlefield & battlefield)
@@ -46,70 +46,71 @@ int firstHuman(const Battlefield & battlefield)
     return static_cast<int>(army - battlefield.armies.begin());
 }
 
-int nextHuman(const Battlefield & battlefield, int side)
+int nextHuman(const Battlefield & battlefield, int armyIndex)
 {
-    side++;
+    armyIndex++;
 
-    while ((side < battlefield.armyCount) && !isHuman(battlefield, side))
+    while ((armyIndex < battlefield.armyCount) && !isHuman(battlefield, armyIndex))
     {
-        side++;
+        armyIndex++;
     }
 
-    return side;
+    return armyIndex;
 }
 
-void setOnlyHuman(Battlefield & battlefield, int side)
+void setOnlyHuman(Battlefield & battlefield, int armyIndex)
 {
     for (int i = 0; Army & army : battlefield.armies)
     {
-        army.human = i++ == side;
+        army.human = i++ == armyIndex;
     }
 }
 
 bool hostile(const Battlefield & battlefield, int left, int right)
 {
-    return battlefield.armies.at(left).faction != battlefield.armies.at(right).faction;
+    return battlefield.armies.at(left).armyType != battlefield.armies.at(right).armyType;
 }
 
-bool defends(const Battlefield & battlefield, int side)
+bool defends(const Battlefield & battlefield, int armyIndex)
 {
-    return hostile(battlefield, 0, side);
+    return hostile(battlefield, 0, armyIndex);
 }
 
-unsigned teamMask(const Battlefield & battlefield, int side)
+unsigned sideMask(const Battlefield & battlefield, int armyIndex)
 {
     unsigned mask = 0;
 
     for (int i = 0; i < battlefield.armyCount; i++)
     {
-        mask |= hostile(battlefield, i, side) ? 0U : binary::bit(i);
+        mask |= hostile(battlefield, i, armyIndex) ? 0U : binary::bit(i);
     }
 
     return mask;
 }
 
-int nextArmy(const Battlefield & battlefield, int side)
+int nextArmy(const Battlefield & battlefield, int armyIndex)
 {
-    return (side + 1) % battlefield.armyCount;
+    return (armyIndex + 1) % battlefield.armyCount;
 }
 
-int previousArmy(const Battlefield & battlefield, int side)
+int previousArmy(const Battlefield & battlefield, int armyIndex)
 {
-    return (side + battlefield.armyCount - 1) % battlefield.armyCount;
+    return (armyIndex + battlefield.armyCount - 1) % battlefield.armyCount;
 }
 
-int teamPoints(const Battlefield & battlefield, int side)
+int sideMoraleScore(const Battlefield & battlefield, int armyIndex)
 {
     const auto armies = std::span{battlefield.armies}.first(static_cast<size_t>(battlefield.armyCount));
-    const int faction = battlefield.armies.at(side).faction;
+    const int armyType = battlefield.armies.at(armyIndex).armyType;
     return std::accumulate(armies.begin(),
                            armies.end(),
                            0,
-                           [faction](int sum, const Army & army) { return army.faction == faction ? sum + army.points : sum; });
+                           [armyType](int sum, const Army & army)
+                           { return army.armyType == armyType ? sum + army.points : sum; });
 }
 
 bool isContested(const Battlefield & battlefield)
 {
     return std::ranges::all_of(std::views::iota(0, battlefield.armyCount),
-                               [&battlefield](int side) { return teamPoints(battlefield, side) != 0; });
+                               [&battlefield](int armyIndex) { return sideMoraleScore(battlefield, armyIndex) != 0; });
 }

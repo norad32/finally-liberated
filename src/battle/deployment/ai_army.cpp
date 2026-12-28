@@ -100,7 +100,7 @@ int rollWeapon(const Catalog & catalog, const Mount & mount, Random & rng, const
 
 } // namespace
 
-Regiment aiArmy(const Catalog & catalog, const Regiment & region, int faction, int points, Random & rng)
+Regiment aiArmy(const Catalog & catalog, const Regiment & region, int armyType, int points, Random & rng)
 {
     Regiment army = region;
 
@@ -108,11 +108,11 @@ Regiment aiArmy(const Catalog & catalog, const Regiment & region, int faction, i
     {
         constexpr int step = 1000;
         drawAt(&rng, "build_force:1"); // The result is unused, but later rolls depend on it.
-        const auto & lists = faction == faction_id::ork ? orkLists : imperialLists;
+        const auto & lists = armyType == army_type::ork ? orkLists : imperialLists;
         const int size = std::min((points - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
         useList(catalog, army, lists.at(size));
     }
-    else if (faction == faction_id::imperial)
+    else if (armyType == army_type::imperial)
     {
         for (int i = 0; i < army.detachmentCount; i++)
         {

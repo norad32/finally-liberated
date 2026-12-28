@@ -104,7 +104,7 @@ constexpr int widthButton = 3230;
 bool loadDeployment(Game * game, File resources)
 {
     Session * session = &game->session;
-    Reader reader = resource(resources, session->side == faction_id::ork ? "OrkBrief" : "NewBrief");
+    Reader reader = resource(resources, session->armyType == army_type::ork ? "OrkBrief" : "NewBrief");
     take(&reader, deployment_layout::dialogPrefix);
 
     if ((word(&reader) != deployment_layout::dialogItems) || (dword(&reader) != deployment_layout::listType) ||
@@ -162,14 +162,14 @@ int rowUnit(const Session * session, int row)
 
     for (int i = 0; i < session->count; i++)
     {
-        if ((session->units.at(i).side != session->viewer) || ((session->units.at(i).flags & unit_flag::destroyed) != 0U))
+        if ((session->units.at(i).armyIndex != session->viewer) || ((session->units.at(i).flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
 
         if (session->moveInFormation)
         {
-            if ((i != 0) && (session->units.at(i - 1).side == session->viewer) &&
+            if ((i != 0) && (session->units.at(i - 1).armyIndex == session->viewer) &&
                 (session->units.at(i - 1).detachment == session->units.at(i).detachment))
             {
                 continue;
@@ -317,7 +317,7 @@ void drawList(Game * game)
         if (session->moveInFormation)
         {
             std::array<char, deployment_layout::labelBytes> label{};
-            text::write(label, "Detachment %d", session->armies.at(unit->side).slots.at(unit->detachment));
+            text::write(label, "Detachment %d", session->armies.at(unit->armyIndex).slots.at(unit->detachment));
             centerText(out,
                        session->view.small_font.asFile(),
                        deployment_layout::labelX,
@@ -613,7 +613,7 @@ void resetDeploymentMarker(Game * g, Session * session)
     session->moveInFormation = !session->moveInFormation;
     session->view.first_row = 0;
 
-    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->viewer) &&
+    while ((session->selected != 0) && (session->units.at(session->selected - 1).armyIndex == session->viewer) &&
            (session->units.at(session->selected - 1).detachment == session->units.at(session->selected).detachment))
     {
         session->selected--;
@@ -668,15 +668,15 @@ bool needsObjective(const Session & session)
     // Allies who deployed earlier have placed their own share.
     int required = 0;
 
-    for (int side = 0; side <= session.viewer; side++)
+    for (int armyIndex = 0; armyIndex <= session.viewer; armyIndex++)
     {
         constexpr int pointsPerMarker = 2000;
-        const int share = (session.armies.at(side).points + (pointsPerMarker / 2)) / pointsPerMarker;
-        required += hostile(session, side, session.viewer) ? 0 : std::max(1, share);
+        const int share = (session.armies.at(armyIndex).points + (pointsPerMarker / 2)) / pointsPerMarker;
+        required += hostile(session, armyIndex, session.viewer) ? 0 : std::max(1, share);
     }
 
     const auto owners = std::span{session.objectiveOwner}.first(session.skirmish.objectiveCount);
-    return std::ranges::count(owners, session.armies.at(session.viewer).faction - faction_id::imperial) < required;
+    return std::ranges::count(owners, session.armies.at(session.viewer).armyType - army_type::imperial) < required;
 }
 
 void toggleTransport(Session & session, const Unit & selected)
@@ -869,7 +869,7 @@ void selectUnit(Session * session, int index)
     session->selected = index;
     int row = 0;
 
-    while ((session->selected != 0) && (session->units.at(session->selected - 1).side == session->viewer) &&
+    while ((session->selected != 0) && (session->units.at(session->selected - 1).armyIndex == session->viewer) &&
            (session->units.at(session->selected - 1).detachment == session->units.at(index).detachment))
     {
         session->selected--;
@@ -995,7 +995,7 @@ void inspectDeploymentUnit(Game * game, Input input, Session * s, const SpritePi
     text::write(game->notice,
                 "Select %s, Company A, Detachment %d",
                 unit->unitType->name.data(),
-                s->armies.at(unit->side).slots.at(unit->detachment));
+                s->armies.at(unit->armyIndex).slots.at(unit->detachment));
 
     if ((input.type == EventType::Down) && (index != s->selected))
     {
@@ -1087,7 +1087,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
             const auto index = region.objectiveCount++;
             region.objectives.at(index).front() = column;
             region.objectives.at(index).at(1) = row;
-            session.objectiveOwner.at(index) = session.armies.at(session.viewer).faction - faction_id::imperial;
+            session.objectiveOwner.at(index) = session.armies.at(session.viewer).armyType - army_type::imperial;
             session.view.placingObjective = false;
         }
     }

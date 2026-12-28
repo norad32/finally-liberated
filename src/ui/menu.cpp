@@ -386,7 +386,7 @@ const Bitmap & wallpaper(const Session & session)
 {
     // Four armies leave no valid owner after the battle.
     const auto owner = static_cast<size_t>(session.viewer);
-    const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).faction == faction_id::ork);
+    const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).armyType == army_type::ork);
     return session.view.wallpapers.at(static_cast<size_t>(ork));
 }
 
@@ -400,7 +400,7 @@ void framePanel(Game * game, Rect rect, const Image * wall)
     const Image * corner = ork ? &game->ork_corner : &game->corner;
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
-    /* Both factions use the Imperial wall inside their own border. */
+    /* Both army types use the Imperial wall inside their own border. */
     tile(surface, rect, game->screen == Screen::Loadout ? &game->panel : wall);
 
     for (int i = 0; i < 4; i++)
@@ -437,7 +437,7 @@ void drawSlotPanel(Game * game)
     const Image * wall =
         (picker->parent == Screen::Battle) || (picker->parent == Screen::StrategicMap) ? &picker->wallpaper : &game->panel;
 
-    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.viewer).faction == faction_id::ork))
+    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.viewer).armyType == army_type::ork))
     {
         wall = &wallpaper(game->session);
     }

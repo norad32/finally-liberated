@@ -92,7 +92,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange"
 
 TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_SkipAllies", "[battle][targeting]")
 {
-    session->armies.at(1).faction = faction_id::imperial;
+    session->armies.at(1).armyType = army_type::imperial;
     chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == -1);
 }

@@ -86,13 +86,13 @@ struct PlayerRecord
 {
     uint32_t companies{};
     int32_t unused{};
-    int32_t side{};
+    int32_t armyIndex{};
     int32_t edgeX{};
     int32_t edgeY{};
     int32_t controller{};
     int32_t unused2{};
-    int32_t faction{};
-    int32_t side2{};
+    int32_t armyType{};
+    int32_t secondArmyIndex{};
     int32_t budget{};
     uint32_t map{};
     int32_t points{};
@@ -102,13 +102,13 @@ struct PlayerRecord
     {
         file(player.companies,
              player.unused,
-             player.side,
+             player.armyIndex,
              player.edgeX,
              player.edgeY,
              player.controller,
              player.unused2,
-             player.faction,
-             player.side2,
+             player.armyType,
+             player.secondArmyIndex,
              player.budget,
              player.map,
              player.points,
@@ -138,7 +138,7 @@ struct DetachmentRecord
     uint16_t rows{};
     uint16_t columns{};
     uint32_t flags{};
-    uint16_t side{};
+    uint16_t armyIndex{};
     uint16_t slot{};
     uint16_t unused{};
     uint16_t points{};
@@ -155,7 +155,7 @@ struct DetachmentRecord
              detachment.rows,
              detachment.columns,
              detachment.flags,
-             detachment.side,
+             detachment.armyIndex,
              detachment.slot,
              detachment.unused,
              detachment.points,

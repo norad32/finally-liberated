@@ -53,10 +53,10 @@ bool passActivation(BattleGame & game, Battlefield & battlefield, Battle & battl
     return true;
 }
 
-bool hasUnits(const Battlefield & battlefield, int side)
+bool hasUnits(const Battlefield & battlefield, int armyIndex)
 {
     return std::ranges::any_of(battlefield.allUnits(),
-                               [side](const Unit & unit) { return (unit.side == side) && unit.isActive(); });
+                               [armyIndex](const Unit & unit) { return (unit.armyIndex == armyIndex) && unit.isActive(); });
 }
 
 void closeReview(BattleGame & game)

@@ -57,7 +57,7 @@ struct Assault : Patrol
         attacker.route.goal = attacker.position;
         auto & defender = session->units.at(1);
         defender.unitType = &tank;
-        defender.side = 1;
+        defender.armyIndex = 1;
         defender.position = {.x = 4, .y = 2};
         defender.route.goal = defender.position;
     }

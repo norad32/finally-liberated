@@ -24,7 +24,7 @@ void restoreWithdrawal(LoadLog & log, Session & session)
 
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
-        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.side != session.turn))
+        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.armyIndex != session.turn))
         {
             continue;
         }
@@ -48,7 +48,7 @@ int unitBeforeStrike(const Session & session, unsigned reference)
     {
         const Unit & unit = session.units.at(i);
 
-        if (isStrikeAircraft(unit) || (unit.side != session.viewer) || unit.transportId)
+        if (isStrikeAircraft(unit) || (unit.armyIndex != session.viewer) || unit.transportId)
         {
             continue;
         }
@@ -64,7 +64,7 @@ int unitBeforeStrike(const Session & session, unsigned reference)
     return first;
 }
 
-bool validSelectionSide(const Session & session, Phase phase, int side)
+bool validSelectionArmy(const Session & session, Phase phase, int armyIndex)
 {
     // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped turns.
@@ -77,7 +77,7 @@ bool validSelectionSide(const Session & session, Phase phase, int side)
         return true;
     }
 
-    return (side == session.viewer) || (handover && (side != session.turn));
+    return (armyIndex == session.viewer) || (handover && (armyIndex != session.turn));
 }
 
 } // namespace
@@ -118,7 +118,7 @@ SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned sele
         }
 
         // The last enemy unit can still be selected at the start of a turn. Then nothing is selected.
-        if (unit.transportId || !validSelectionSide(session, phase, unit.side))
+        if (unit.transportId || !validSelectionArmy(session, phase, unit.armyIndex))
         {
             return SelectionStatus::Empty;
         }
@@ -154,7 +154,7 @@ restoreStrike(LoadLog & log, Session & session, const battle_file::SelectionReco
             continue;
         }
 
-        if ((unit.side != session.viewer) || (prior < 0) || (battle.sortie != nullptr))
+        if ((unit.armyIndex != session.viewer) || (prior < 0) || (battle.sortie != nullptr))
         {
             log.repair("aircraft {} was in the air without an order", std::to_underlying(unit.id));
             parkAircraft(session, unit);

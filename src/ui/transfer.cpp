@@ -30,7 +30,7 @@ constexpr int lastSlot = 15;
 constexpr int serialLimit = 254;
 constexpr int noSpace = 902;
 constexpr int locked = 912;
-constexpr int wrongType = 903;
+constexpr int incompatibleNationality = 903;
 constexpr int wrongClass = 904;
 constexpr int scrollWidth = 18;
 constexpr int activeRow = 0x3000;
@@ -362,9 +362,9 @@ int assignCard(Game * game, int slot, unsigned index)
 
     const DetachmentCard * card = findDetachmentCard(&game->catalog, detachmentCardKey(item));
 
-    if ((card == nullptr) || ((card->type_mask & company->leader->type.at(slot)) == 0U))
+    if ((card == nullptr) || ((card->nationality & company->leader->nationality.at(slot)) == 0U))
     {
-        return transfer_layout::wrongType;
+        return transfer_layout::incompatibleNationality;
     }
 
     if ((card->class_mask & company->leader->category.at(slot)) == 0U)

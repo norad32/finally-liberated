@@ -24,7 +24,7 @@ bool hasSupport(const Battlefield & battlefield, const Unit & unit)
     return std::ranges::any_of(battlefield.allUnits(),
                                [&unit](const Unit & ally)
                                {
-                                   return (ally.side == unit.side) && ally.isActive() &&
+                                   return (ally.armyIndex == unit.armyIndex) && ally.isActive() &&
                                           ((ally.unitType->flags & unit_type_flag::moraleSupport) != 0U) &&
                                           (ally.position.y >= 0) && (combat::separation(unit, ally) <= allyRadius);
                                });
@@ -63,16 +63,16 @@ void testMorale(const Battlefield & battlefield, Dice dice, Unit & unit, int per
 
 } // namespace
 
-void checkSuppression(Battlefield & battlefield, Dice dice, int side, int detachment)
+void checkSuppression(Battlefield & battlefield, Dice dice, int armyIndex, int detachment)
 {
-    int16_t * loss = &battlefield.armies.at(side).losses.at(detachment);
-    const int baseline = battlefield.armies.at(side).baseline.at(detachment);
+    int16_t * loss = &battlefield.armies.at(armyIndex).losses.at(detachment);
+    const int baseline = battlefield.armies.at(armyIndex).baseline.at(detachment);
     const int percent = lossPercent(*loss, baseline);
     bool first = true;
 
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.side != side) || (unit.detachment != detachment) || unit.detached)
+        if ((unit.armyIndex != armyIndex) || (unit.detachment != detachment) || unit.detached)
         {
             continue;
         }
@@ -88,6 +88,6 @@ void checkSuppression(Battlefield & battlefield, Dice dice, int side, int detach
     }
 
     /* Use the saved experience level even for rank-zero recruits. */
-    const int recovery = baseline * (detachmentExperience(battlefield, side, detachment) + 1) / 10;
+    const int recovery = baseline * (detachmentExperience(battlefield, armyIndex, detachment) + 1) / 10;
     *loss = first || (recovery > *loss) ? 0 : static_cast<int16_t>(static_cast<unsigned>(*loss - recovery) & ~1U);
 }

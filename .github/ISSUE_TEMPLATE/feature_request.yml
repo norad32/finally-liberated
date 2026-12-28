@@ -18,7 +18,7 @@ body:
     attributes:
       label: Idea
       description: How could it work for the player? Leave out how to program it.
-      placeholder: Slots three and four can be filled too. Armies of the same faction fight as a team.
+      placeholder: Slots three and four can be filled too. Armies of the same army type fight on the same side.
     validations:
       required: true
   - type: dropdown

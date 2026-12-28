@@ -50,7 +50,7 @@ void initializeStage(Game & next, const Game & game, const SaveGame & saved, boo
     Session & session = next.session;
     session.savedProgress = encode(saved.progress);
     session.budget = saved.slot.budget;
-    session.side = saved.slot.side;
+    session.armyType = saved.slot.armyType;
     session.flags = std::bit_cast<int>(saved.slot.flags);
     session.resumed_loop = game.session.battle && game.session.restored;
     session.show_hint = !game.session.battle && ((saved.slot.flags & session_flag::quickBattle) != 0U) &&
@@ -74,7 +74,7 @@ void exposeSlot(Game & game, std::span<const uint8_t> bytes)
         !game.session.battle && !game.session.strategicMap)
     {
         game.session.budget = slot->budget;
-        game.session.side = slot->side;
+        game.session.armyType = slot->armyType;
         game.session.flags = std::bit_cast<int>(slot->flags);
     }
 }

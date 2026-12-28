@@ -16,7 +16,7 @@ constexpr int south = 4;
 
 // Quick Battle codes hold the battle type in the top digit and the edge below it.
 constexpr int firstQuickCode = 0x1000;
-constexpr unsigned typeMask = 0xf000U;
+constexpr unsigned scenarioTypeMask = 0xf000U;
 constexpr unsigned edgeMask = 0xf00U;
 constexpr int assault = 0x2000;
 constexpr int flankAttack = 0x3000;
@@ -106,7 +106,7 @@ const DeploymentZone * DeploymentZones::find(int x, int y) const noexcept
 
 /* Campaign IDs select the same opposing edges as the edge digit in Quick Battle,
    but are not themselves bit fields. */
-int deploymentFacing(int scenario, int side)
+int deploymentFacing(int scenario, int armyIndex)
 {
     int facing = east;
 
@@ -131,7 +131,7 @@ int deploymentFacing(int scenario, int side)
             break;
     }
 
-    return side != 0 ? board::opposite(facing) : facing;
+    return armyIndex != 0 ? board::opposite(facing) : facing;
 }
 
 Rect deploymentStrip(int facing, int position, int allies)
@@ -150,12 +150,12 @@ Rect deploymentStrip(int facing, int position, int allies)
                 : Rect{.x = pitch * position, .y = 0, .w = pitch - 1, .h = tiles};
 }
 
-DeploymentZones deploymentZones(int scenario, int side)
+DeploymentZones deploymentZones(int scenario, int armyIndex)
 {
-    const int facing = deploymentFacing(scenario, side);
+    const int facing = deploymentFacing(scenario, armyIndex);
     const auto edge = static_cast<size_t>(facing) / 2;
-    const int type = scenario < firstQuickCode ? 0 : binary::masked(scenario, typeMask);
-    const bool defender = side != 0;
+    const int type = scenario < firstQuickCode ? 0 : binary::masked(scenario, scenarioTypeMask);
+    const bool defender = armyIndex != 0;
 
     DeploymentZones zones{
         .entries = {{{.area = edgeAreas.at(edge), .facing = facing, .percentLimit = DeploymentZone::unlimited}}},

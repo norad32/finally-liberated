@@ -26,7 +26,7 @@ struct SquadSave : test_support::BattleSave
         session.armies.at(1).slots.front() = 1;
         session.count = 1;
         squad.unitType = &infantry;
-        squad.side = 1;
+        squad.armyIndex = 1;
         squad.flags = unit_flag::squad;
     }
 

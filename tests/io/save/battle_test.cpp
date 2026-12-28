@@ -20,9 +20,9 @@ struct QuickSave : test_support::BattleSave
 
     QuickSave()
     {
-        session.side = faction_id::imperial;
-        session.armies.front().faction = faction_id::imperial;
-        session.armies.at(1).faction = faction_id::ork;
+        session.armyType = army_type::imperial;
+        session.armies.front().armyType = army_type::imperial;
+        session.armies.at(1).armyType = army_type::ork;
     }
 };
 

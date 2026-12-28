@@ -26,7 +26,7 @@ struct AircraftSave : test_support::BattleSave
         session.armies.at(1).slots.front() = 1;
         session.count = 1;
         aircraft.unitType = &type;
-        aircraft.side = 1;
+        aircraft.armyIndex = 1;
         aircraft.flags = unit_flag::aircraft | strikeFlag | unit_flag::destroyed;
         aircraft.position = {.x = 0, .y = -2, .facing = 17};
         aircraft.route.goal = aircraft.position;

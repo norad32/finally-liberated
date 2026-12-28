@@ -28,7 +28,7 @@ constexpr int orkCards = 11;
 constexpr int imperialCards = 15;
 constexpr int imperialException = 11140;
 constexpr int orkException = 13136;
-constexpr int factionStride = 1000;
+constexpr int armyTypeStride = 1000;
 constexpr int orkFamily = 13;
 constexpr int firstImperial = 11000;
 constexpr uint32_t reservedCardFlags = 0x6000U;
@@ -145,7 +145,7 @@ bool loadRoster(Game * game)
     auto * quick = game->quick.get();
     Roster * roster = &quick->roster;
     const char * root = game->root;
-    const bool ork = game->session.side == faction_id::ork;
+    const bool ork = game->session.armyType == army_type::ork;
     Rect area{};
     roster->strings = resource(quick->resources.asFile(), "DetchStr");
     roster->cards.allocate(game->catalog.detachmentCardCount);
@@ -176,7 +176,7 @@ bool isAvailable(const Session & session, const Company & company, const Detachm
     if (session.strategicMap)
     {
         const auto index = static_cast<unsigned>(item->key - roster_layout::firstImperial);
-        return (index < roster_layout::factionStride) && (session.unlocks.at(index) != 0U);
+        return (index < roster_layout::armyTypeStride) && (session.unlocks.at(index) != 0U);
     }
 
     // Commissars and War Bosses leave the purchase list until their slot is vacated.
@@ -185,14 +185,14 @@ bool isAvailable(const Session & session, const Company & company, const Detachm
 
 void collectRosterCards(const Game * game, bool narrow, Roster * roster, const Company * company)
 {
-    uint32_t types = 0;
+    uint32_t nationalities = 0;
     uint32_t classes = 0;
 
     for (int i = 0; i < 4; i++)
     {
         if (company->cards.at(i) == nullptr)
         {
-            types |= company->leader->type.at(i);
+            nationalities |= company->leader->nationality.at(i);
             classes |= company->leader->category.at(i);
         }
     }
@@ -212,7 +212,8 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
             continue;
         }
 
-        if ((item->key / roster_layout::factionStride == roster_layout::orkFamily) != (game->session.side == faction_id::ork))
+        if ((item->key / roster_layout::armyTypeStride == roster_layout::orkFamily) !=
+            (game->session.armyType == army_type::ork))
         {
             continue;
         }
@@ -222,7 +223,7 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
             continue;
         }
 
-        if (((item->class_mask & classes) == 0U) || (!narrow && ((item->type_mask & types) == 0U)))
+        if (((item->class_mask & classes) == 0U) || (!narrow && ((item->nationality & nationalities) == 0U)))
         {
             continue;
         }
@@ -383,7 +384,7 @@ void restrictions(Game * game, const Leader * leader, int slot, int x, int y)
 
     for (int i = 0; i < roster_layout::labelCount; i++)
     {
-        const uint32_t mask = i < 14 ? leader->type.at(slot) : leader->category.at(slot);
+        const uint32_t mask = i < 14 ? leader->nationality.at(slot) : leader->category.at(slot);
 
         if ((mask == (masks.at(i) << binary::wordBits)) &&
             message(table, roster_layout::firstLabel + i, label.data(), sizeof label))
@@ -694,7 +695,7 @@ void drawRoster(Game * game)
     Roster * roster = &quick->roster;
     const Company * company = &quick->companies.at(quick->slot);
     Surface * surface = &game->surface;
-    const bool ork = game->session.side == faction_id::ork;
+    const bool ork = game->session.armyType == army_type::ork;
     blit(surface, &roster->background, 0, 0, 0, false);
     blit(surface, &roster->banner, 0, roster_layout::cardLeft, roster_layout::bannerY, true);
     std::array<char, roster_layout::captionBytes> text{};
@@ -900,7 +901,7 @@ void confirmRepair(Game * game, bool accept)
 }
 
 /* The Codex borrows the setup screen and the sprite page cache. A
-   second hotseat editor may already own one deployed side's sheets. */
+   second hotseat editor may already own one deployed army's sheets. */
 namespace
 {
 

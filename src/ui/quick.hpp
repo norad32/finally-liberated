@@ -43,7 +43,7 @@ struct Leader
     std::array<char, record_size::rosterNameBytes> name;
     int rank;
     int cost;
-    std::array<uint32_t, 4> type;
+    std::array<uint32_t, 4> nationality;
     std::array<uint32_t, 4> category;
     std::array<const DetachmentCard *, 4> package;
 };

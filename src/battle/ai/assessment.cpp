@@ -43,7 +43,7 @@ struct Choices
 
 bool enemy(const Battlefield & battlefield, const Unit & unit, const Unit & other)
 {
-    return other.isActive() && hostile(battlefield, other.side, unit.side);
+    return other.isActive() && hostile(battlefield, other.armyIndex, unit.armyIndex);
 }
 
 bool canFight(const Unit & unit)
@@ -148,7 +148,7 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
             range = d;
             value = points;
         }
-        else if (indirect && ((target.flags & binary::bit(attacker.side)) != 0U) && (points > spotted))
+        else if (indirect && ((target.flags & binary::bit(attacker.armyIndex)) != 0U) && (points > spotted))
         {
             fallback = i;
             spotted = points;

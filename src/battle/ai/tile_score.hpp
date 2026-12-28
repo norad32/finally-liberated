@@ -16,7 +16,7 @@ inline constexpr int positionWeight = 50;
 
 } // namespace tile_score
 
-int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t * threats);
+int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const uint8_t * threats);
 
 [[nodiscard]] int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored);
 
@@ -28,4 +28,4 @@ enum class OwnObjectives : uint8_t
     CountFully,
 };
 
-[[nodiscard]] int objectiveScore(const Battlefield & battlefield, int side, Position position, OwnObjectives own);
+[[nodiscard]] int objectiveScore(const Battlefield & battlefield, int armyIndex, Position position, OwnObjectives own);

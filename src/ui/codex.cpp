@@ -31,7 +31,7 @@ constexpr int titan = 0x70;
 constexpr int aircraft = 0x90;
 constexpr int imperialException = 1206;
 constexpr int orkException = 3224;
-constexpr int factionStride = 1000;
+constexpr int armyTypeStride = 1000;
 constexpr int keyModulus = 10000;
 constexpr int fieldBytes = 32;
 constexpr int rowHeight = 30;
@@ -136,7 +136,7 @@ void directory(Game * game)
             continue;
         }
 
-        if ((static_cast<int>(unitType->key / codex_layout::factionStride == 3) == setup->faction) &&
+        if ((static_cast<int>(unitType->key / codex_layout::armyTypeStride == 3) == setup->codexArmyType) &&
             (category(unitType) == setup->category))
         {
             setup->rows.at(setup->total++) = unitType;
@@ -205,7 +205,7 @@ bool openCodex(Game * game)
     if ((initial != nullptr) && (category(initial) >= 0))
     {
         setup->category = category(initial);
-        setup->faction = static_cast<int>(initial->key / codex_layout::factionStride == 3);
+        setup->codexArmyType = static_cast<int>(initial->key / codex_layout::armyTypeStride == 3);
     }
 
     directory(game);
@@ -307,7 +307,7 @@ void codexSelect(Game * game, int id)
         }
         else
         {
-            setup->faction = id - codex_id::imperial;
+            setup->codexArmyType = id - codex_id::imperial;
         }
 
         directory(game);

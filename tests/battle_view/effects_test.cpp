@@ -60,7 +60,7 @@ TEST_CASE_METHOD(Effects, "Advance_Should_ExplodeEachPart_If_VehicleIsWrecked", 
     CHECK(effects().explosions.size() == 2);
 }
 
-TEST_CASE_METHOD(Effects, "Listen_Should_FlashInFactionColour_If_ShieldHolds", "[battle_view][effects]")
+TEST_CASE_METHOD(Effects, "Listen_Should_FlashInArmyTypeColour_If_ShieldHolds", "[battle_view][effects]")
 {
     foe.key = 3502;
     game->events(battle_event::ShieldHeld{.unitIndex = 0});

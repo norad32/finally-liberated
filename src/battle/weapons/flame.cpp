@@ -141,14 +141,14 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
     for (const int turn : turns)
     {
-        const Position side = board::adjacent(tile, board::heading(shot.flight.angle + turn));
+        const Position adjacentTile = board::adjacent(tile, board::heading(shot.flight.angle + turn));
 
-        if (mapCell(map, side.x, side.y) == nullptr)
+        if (mapCell(map, adjacentTile.x, adjacentTile.y) == nullptr)
         {
             continue;
         }
 
-        const Pixel flank = combat::tilePoint(map, side);
+        const Pixel flank = combat::tilePoint(map, adjacentTile);
 
         if (std::get<FlameShot>(shot.data).step > narrowSteps)
         {
@@ -162,7 +162,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
             addFireBetween(battle, Dice{game.rng}, center, flank);
         }
 
-        burnTile(game, shot, side);
+        burnTile(game, shot, adjacentTile);
         last = flank;
     }
 }

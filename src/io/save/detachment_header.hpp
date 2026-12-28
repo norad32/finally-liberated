@@ -17,7 +17,7 @@ class LoadLog;
 
 struct DetachmentContext
 {
-    int side;
+    int armyIndex;
     int index;
     int experience;
 };

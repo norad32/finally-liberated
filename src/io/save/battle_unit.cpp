@@ -211,7 +211,7 @@ bool restoreUnit(LoadLog & log,
     Unit * unit = &session.units.at(session.count);
     unit->unitType = &type;
     unit->target = -1;
-    unit->side = context.side;
+    unit->armyIndex = context.armyIndex;
     unit->detachment = context.index;
 
     const auto header = restoreUnitHeader(log, saved.unit, session, catalog, *unit, unitSlot);

@@ -56,7 +56,7 @@ void loseForceField(BattleGame & game, const Unit & target)
 void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
 {
     Battlefield & battlefield = game.battlefield;
-    int & points = battlefield.armies.at(target.side).points;
+    int & points = battlefield.armies.at(target.armyIndex).points;
     points = std::max(0, points - target.unitType->price);
     *loss = chargeLoss(*loss, target, 0);
     target.flags |= unit_flag::destroyed;
@@ -70,7 +70,7 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
     target.route = Route{};
     target.target = -1;
     target.undo.valid = false;
-    bool empty = battlefield.armies.at(target.side).vacancies.at(target.detachment) == 0U;
+    bool empty = battlefield.armies.at(target.armyIndex).vacancies.at(target.detachment) == 0U;
 
     for (const Unit & other : battlefield.allUnits())
     {
@@ -82,8 +82,8 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
 
     if (empty)
     {
-        battlefield.armies.at(target.side).detachmentFlags.at(target.detachment) |= detachment_flag::empty;
-        clearDefeatedArmy(battlefield, target.side);
+        battlefield.armies.at(target.armyIndex).detachmentFlags.at(target.detachment) |= detachment_flag::empty;
+        clearDefeatedArmy(battlefield, target.armyIndex);
     }
 
     if (armed && ((target.unitType->flags & unit_type_flag::noWreck) == 0U))
@@ -98,7 +98,7 @@ int loseMember(BattleGame & game, Unit & target, bool armed)
 {
     beginCasualty(game, target);
     Battlefield & battlefield = game.battlefield;
-    int16_t * loss = &battlefield.armies.at(target.side).losses.at(target.detachment);
+    int16_t * loss = &battlefield.armies.at(target.armyIndex).losses.at(target.detachment);
     int member = 4;
     const int children = combat::survivors(target) - 1;
 

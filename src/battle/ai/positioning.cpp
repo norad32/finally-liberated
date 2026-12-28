@@ -62,7 +62,7 @@ void objectiveGoal(Battlefield & battlefield, Unit & unit)
             .facing = 0,
         };
         const bool friendly =
-            battlefield.objectiveOwner.at(i) == battlefield.armies.at(unit.side).faction - faction_id::imperial;
+            battlefield.objectiveOwner.at(i) == battlefield.armies.at(unit.armyIndex).armyType - army_type::imperial;
 
         if ((contested || friendly) && (staggeredDistance(unit.position, goal) >= best))
         {
@@ -96,7 +96,7 @@ int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, i
 
     if (deployment)
     {
-        const Position edge = armyEdge(battlefield, unit.side);
+        const Position edge = armyEdge(battlefield, unit.armyIndex);
         const int inward = 21 - abs((edge.x == 35 ? position.y : position.x) - 35);
         score = inward > 0 ? inward * tile_score::inwardWeight : 0;
     }
@@ -109,7 +109,7 @@ int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, i
     }
 
     score += spacingScore(battlefield, unit, position, outOfAction) +
-             objectiveScore(battlefield, unit.side, position, OwnObjectives::CountLess);
+             objectiveScore(battlefield, unit.armyIndex, position, OwnObjectives::CountLess);
 
     if (deployment && (score < deploymentThreshold))
     {
@@ -133,7 +133,7 @@ int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, i
         }
 
         score += (board::percent * visible / area) +
-                 threatInLineOfSight(battlefield, unit.side, battlefield.search.influence.data());
+                 threatInLineOfSight(battlefield, unit.armyIndex, battlefield.search.influence.data());
     }
 
     return score;
