@@ -100,7 +100,7 @@ constexpr int imageTop = 86;
 constexpr int leftAnchor = 80;
 constexpr int rightAnchor = 77;
 constexpr int candidateAnchor = 75;
-constexpr int candidateSlot = 4;
+constexpr int candidatePreviewSlot = 4;
 constexpr int costY = 397;
 constexpr int costCentre = 524;
 constexpr int costBaseline = 405;
@@ -149,7 +149,7 @@ bool loadCompanyScreen(Game * game)
     Rect area{};
     companyScreen->strings = resource(quickBattleSetup->resources.asFile(), "DetchStr");
     companyScreen->cards.allocate(game->catalogue.detachmentCardCount);
-    companyScreen->previews.allocate(company_screen_layout::candidateSlot + 1);
+    companyScreen->previews.allocate(company_screen_layout::candidatePreviewSlot + 1);
     game->setup.plane.allocate(size_t{company_screen_layout::imageWidth} * company_screen_layout::imageHeight);
     companyScreen->controls_count = ork ? company_screen_layout::orkCards : company_screen_layout::imperialCards;
     return companyScreen->cards && companyScreen->previews && game->setup.plane && !companyScreen->strings.failed &&
@@ -179,7 +179,7 @@ bool isAvailable(const Session & session, const Company & company, const Detachm
         return (index < company_screen_layout::armyTypeStride) && (session.unlocks.at(index) != 0U);
     }
 
-    // Commissars and War Bosses leave the purchase list until their slot is vacated.
+    // Commissars and War Bosses leave the purchase list until their detachment slot is vacated.
     return ((item->flags & company_screen_layout::reservedCardFlags) == 0U) || !std::ranges::contains(company.cards, item);
 }
 
@@ -255,7 +255,7 @@ void filterCompanyScreen(const Game * game, bool narrow)
 
     // Rebinding the list starts the candidate in phase with a new purchase,
     // even when the same card remains selected.
-    companyScreen->previews.at(company_screen_layout::candidateSlot).unitType = nullptr;
+    companyScreen->previews.at(company_screen_layout::candidatePreviewSlot).unitType = nullptr;
 
     if (companyScreen->index >= company_screen_id::visible)
     {
@@ -450,7 +450,7 @@ void drawCardPreview(Game * game, int previewSlot, const UnitType * unitType)
     }
 
     auto & companyScreen = game->quickBattleSetup->companyScreen;
-    const bool candidate = previewSlot == company_screen_layout::candidateSlot;
+    const bool candidate = previewSlot == company_screen_layout::candidatePreviewSlot;
     auto & image = companyScreen.previews.at(previewSlot);
 
     if (image.unitType != unitType)
@@ -491,7 +491,7 @@ void panel(Game * game, const Company * company, int j, int x, int y)
 
     Surface * surface = &game->surface;
     blit(surface, (card != nullptr) ? &companyScreen->box : &companyScreen->empty, 0, x, y, false);
-    const int previewSlot = candidate ? company_screen_layout::candidateSlot : j;
+    const int previewSlot = candidate ? company_screen_layout::candidatePreviewSlot : j;
 
     if (card == nullptr)
     {

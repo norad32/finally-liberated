@@ -53,7 +53,7 @@ CompanySlots collectDetachmentSlots(const Session & session, RosterSource source
         source.campaignRegiment != nullptr ? source.campaignRegiment->company : session.armies.at(source.armyIndex).company;
     CompanySlots detachmentSlots;
 
-    // The mask uses one-based roster slots, but records follow the compact card order.
+    // The mask uses one-based detachment slots, but records follow the compact card order.
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         if ((cards.at(i) == nullptr) || std::cmp_not_equal(companies.at(i), company))
@@ -91,7 +91,7 @@ captureCompany(const Session & session, RosterSource source, int company, const 
 
     if ((source.campaignRegiment != nullptr) && !source.campaignRegiment->originals.at(company).bytes.empty())
     {
-        // Imported labels and padding follow the company, not its previous slot.
+        // Imported labels and padding follow the company, not its previous company slot.
         const auto & original = source.campaignRegiment->originals.at(company);
         Reader bytes = readerOf(original.bytes);
         RecordReader imported{bytes};

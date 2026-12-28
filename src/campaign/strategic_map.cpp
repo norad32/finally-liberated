@@ -144,7 +144,7 @@ void moveCard(Session * session, int destination, int source)
            sizeof army->detachmentCommanders.at(destination));
 }
 
-/* Wait until the report has consumed the tactical indices. Select the vacated slot without
+/* Wait until the report has consumed the tactical indices. Select the vacated detachment slot without
    renumbering surviving detachments. */
 void finishCampaignRegiment(Session * session)
 {

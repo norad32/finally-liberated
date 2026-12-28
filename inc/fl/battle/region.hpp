@@ -23,7 +23,7 @@ struct Regiment
     std::array<uint8_t, 4> cursor;
     std::array<uint8_t, 4> nextSerial;
     std::array<uint8_t, map_limits::detachmentSlots> tail;
-    std::array<size_t, map_limits::detachmentSlots> slotOffset;
+    std::array<size_t, map_limits::detachmentSlots> detachmentRecordOffset;
     std::array<std::array<char, record_size::rosterNameBytes>, map_limits::detachmentSlots> detachmentCommanders;
     std::array<std::array<std::array<char, record_size::titleBytes>, 2>, 4> labels;
     using Strip = std::array<Position, record_size::unitsPerCard>;

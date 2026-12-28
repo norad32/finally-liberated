@@ -64,8 +64,8 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
     for (int j = 0; j < card.count; j++)
     {
-        /* The campaign retains the card's nominal order. Only marked
-           slots allocate units, consume sprite draws and add points. */
+        /* The campaign retains the card's nominal order. Only marked unit slots
+           allocate units, consume sprite draws and add to the detachment cost. */
         if ((strip == nullptr) && (battlefield.campaignRegimentCount != 0) &&
             ((battlefield.armies.at(armyIndex).roster.live.at(detachment) & regiment_record::unitBit(j)) == 0U))
         {
@@ -112,8 +112,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
         }
     }
 
-    /* Count linked units before losses. The detachment total also includes empty strategic
-       slots. */
+    /* Count linked units before losses. The detachment total also includes empty unit slots. */
     battlefield.armies.at(armyIndex).baseline.at(detachment) = static_cast<int16_t>((detachmentCost != 0) ? detachmentCost : 1);
     battlefield.armies.at(armyIndex).missingUnits.at(detachment) = card.count - (battlefield.count - first);
 

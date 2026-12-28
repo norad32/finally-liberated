@@ -36,7 +36,7 @@ constexpr int mapBytes = 28;
 constexpr int armyButtons = 9;
 constexpr int pathBytes = 32;
 constexpr int mapCount = 35;
-constexpr int lastSlot = 15;
+constexpr int lastDetachmentSlot = 15;
 constexpr int iconSide = 20;
 constexpr int buttonType = 7;
 constexpr int previous = 100;
@@ -428,8 +428,7 @@ void transfer_list::importCompanyCommander(QuickBattleSetup & quickBattleSetup, 
 namespace
 {
 
-// Rebuild the editor from the compact tactical list without packing the
-// slots shown on each company card.
+// Rebuild the editor from the compact battle list, preserving gaps in each company's detachment slots.
 void importRegiment(QuickBattleSetup & quickBattleSetup, const Session & session)
 {
     const auto & army = session.armies.front().roster;
@@ -499,7 +498,7 @@ bool editCompany(Game * game, int index)
     return false;
 }
 
-/* Keep the strategic vectors in company/slot order. */
+/* Keep the strategic vectors in company and detachment slot order. */
 int insertCard(Game * game, const Company * c, int detachmentSlot)
 {
     Session * session = &game->session;
@@ -515,12 +514,12 @@ int insertCard(Game * game, const Company * c, int detachmentSlot)
         i++;
     }
 
-    if ((i == board::detachmentSlots) || (session->armies.front().cards.at(quick_battle_layout::lastSlot) != nullptr))
+    if ((i == board::detachmentSlots) || (session->armies.front().cards.at(quick_battle_layout::lastDetachmentSlot) != nullptr))
     {
         return -1;
     }
 
-    for (int j = quick_battle_layout::lastSlot; j > i; j--)
+    for (int j = quick_battle_layout::lastDetachmentSlot; j > i; j--)
     {
         moveCard(session, j, j - 1);
     }
@@ -1124,7 +1123,7 @@ void selectRow(const Game * game, int index)
 
 } // namespace
 
-/* Prefer the highlighted detachment, then scan from the first slot. A class mismatch
+/* Prefer the highlighted detachment, then scan from the first detachment slot. A class mismatch
    preserves the previous error. */
 int buyCard(Game * game, const DetachmentCard * card)
 {
@@ -1136,8 +1135,9 @@ int buyCard(Game * game, const DetachmentCard * card)
         return quick_battle_layout::empty;
     }
 
-    if (game->session.strategicMap && ((company->assigned >= quick_battle_layout::serialLimit) ||
-                                       (game->session.armies.front().cards.at(quick_battle_layout::lastSlot) != nullptr)))
+    if (game->session.strategicMap &&
+        ((company->assigned >= quick_battle_layout::serialLimit) ||
+         (game->session.armies.front().cards.at(quick_battle_layout::lastDetachmentSlot) != nullptr)))
     {
         return quick_battle_layout::noSpace;
     }
@@ -1383,7 +1383,7 @@ void deployCompanies(Game * game,
 namespace
 {
 
-// Empty slots are closed up, so the fourth slot can become the third army.
+// Empty player slots are closed up, so the fourth player slot can become the third army.
 void assignArmies(Session & session, const Setup & setup)
 {
     constexpr int empty = 2;
@@ -1851,13 +1851,14 @@ void scrollList(Game * game, Rect rect, Input input)
 
 void armyHint(QuickBattleSetup * quickBattleSetup, int key, bool campaign)
 {
-    constexpr int occupiedSlot = 202;
-    constexpr int vacantSlot = 203;
+    constexpr int occupiedCompanySlot = 202;
+    constexpr int vacantCompanySlot = 203;
 
     if ((key >= quick_battle_ui::companySlot) && (key < quick_battle_ui::companySlot + 4))
     {
-        key = quickBattleSetup->companies.at(key - quick_battle_ui::companySlot).companyCommander != nullptr ? occupiedSlot
-                                                                                                             : vacantSlot;
+        key = quickBattleSetup->companies.at(key - quick_battle_ui::companySlot).companyCommander != nullptr
+                  ? occupiedCompanySlot
+                  : vacantCompanySlot;
 
         if (campaign)
         {
@@ -1967,7 +1968,7 @@ void quickBattleInput(Game * game, Input input)
 
         if ((game->screen == Screen::Army) && (input.type == EventType::Up))
         {
-            // Closing a modal can expose a newly vacated slot under the cursor.
+            // Closing a modal can expose a newly vacated company slot under the cursor.
             controlHit(game, input);
         }
 

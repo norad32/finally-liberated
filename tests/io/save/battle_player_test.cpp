@@ -58,7 +58,7 @@ TEST_CASE_METHOD(HotseatSave, "SaveSlot_Should_CompactSecondHotseatCompany_If_Ba
     CHECK(savedCompany() == '\x01' + std::string(33, '\0'));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteCompaniesInSlotOrder_If_CardsAreReversed", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteCompaniesInCompanySlotOrder_If_CardsAreReversed", "[io][save][tactical]")
 {
     splitDetachments();
     session.armies.at(1).companies = 2;

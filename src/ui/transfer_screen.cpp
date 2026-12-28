@@ -26,7 +26,7 @@ constexpr int removeMessage = 908;
 constexpr int confirmRemoval = 10013;
 constexpr int lockedMessage = 914;
 constexpr int listType = 6;
-constexpr int lastSlot = 15;
+constexpr int lastDetachmentSlot = 15;
 constexpr int serialLimit = 254;
 constexpr int noSpace = 902;
 constexpr int locked = 912;
@@ -264,7 +264,7 @@ void openTransferScreen(Game * game, int detachmentSlot)
 }
 
 /* Moving into the list costs nothing and stamps the home region. Removing permanently
-   refunds half cost. Preserve sparse slots while closing the gap in the compact tactical
+   refunds half cost. Preserve sparse detachment slots while closing the gap in the compact tactical
    order. */
 namespace
 {
@@ -331,7 +331,7 @@ bool removeCard(Game * game, int detachmentSlot, bool transferScreen)
     company->cards.at(detachmentSlot) = nullptr;
     company->current = army->currentDetachmentSlot.at(quickBattleSetup->companySlot) = detachmentSlot;
 
-    while ((i < transfer_screen_layout::lastSlot) && (session->armies.front().cards.at(i + 1) != nullptr))
+    while ((i < transfer_screen_layout::lastDetachmentSlot) && (session->armies.front().cards.at(i + 1) != nullptr))
     {
         moveCard(session, i, i + 1);
         i++;
@@ -357,7 +357,7 @@ int assignCard(Game * game, int detachmentSlot, unsigned index)
     Company * company = &quickBattleSetup->companies.at(quickBattleSetup->companySlot);
 
     if ((index >= list->count) || (company->cards.at(detachmentSlot) != nullptr) ||
-        (session->armies.front().cards.at(transfer_screen_layout::lastSlot) != nullptr) ||
+        (session->armies.front().cards.at(transfer_screen_layout::lastDetachmentSlot) != nullptr) ||
         (company->assigned >= transfer_screen_layout::serialLimit))
     {
         return transfer_screen_layout::noSpace;
@@ -638,8 +638,9 @@ void assignCompany(Game & game, int companySlot, int index)
         army.experience.at(destination) = source.experience.at(i);
         army.live.at(destination) = source.live.at(i);
         army.tail.at(destination) = source.tail.at(i);
-        army.status.at(destination) = record.bytes.at(source.slotOffset.at(i) + transfer_record::status);
-        army.hasMissingUnits.at(destination) = record.bytes.at(source.slotOffset.at(i) + transfer_record::hasMissingUnits);
+        army.status.at(destination) = record.bytes.at(source.detachmentRecordOffset.at(i) + transfer_record::status);
+        army.hasMissingUnits.at(destination) =
+            record.bytes.at(source.detachmentRecordOffset.at(i) + transfer_record::hasMissingUnits);
     }
 
     army.mask |= binary::bit(companySlot);

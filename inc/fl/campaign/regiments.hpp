@@ -13,7 +13,7 @@ struct Catalogue;
 struct DetachmentCard;
 
 // Labels have variable lengths. Keep the original header, including
-// opaque bytes, even when a company changes regiment or slot.
+// opaque bytes, even when a company changes regiment or company slot.
 struct CompanyRecord
 {
     std::vector<uint8_t> bytes;

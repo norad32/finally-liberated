@@ -11,7 +11,7 @@ using test_support::RosterSave;
 
 } // namespace
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_NumberQuickBattleCompaniesByOriginalSlot", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_NumberQuickBattleCompaniesByOriginalCompanySlot", "[io][save][roster]")
 {
     session.armies.front().roster.mask = 8;
     session.armies.front().companies = 1;
@@ -26,7 +26,9 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UseBothPresetCompanyLabels_If_Open
     CHECK(savedRoster().substr(4130, 7) == "\002II\003Red"sv);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasEmptySlots", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave,
+                 "SaveSlot_Should_KeepDetachmentSlotMaskSparse_If_CompanyHasEmptyDetachmentSlots",
+                 "[io][save][roster]")
 {
     useCampaignRegiment();
     const DetachmentCard card{.key = 100, .count = 1};

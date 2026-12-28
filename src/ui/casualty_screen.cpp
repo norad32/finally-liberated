@@ -860,7 +860,7 @@ void casualtyScreenInput(Game * game, Input input)
         const int armies = session->armyCount;
         endSession(game);
 
-        // The original leaves the first vacant slot selected.
+        // The original leaves the first vacant player slot selected.
         if (quickBattleSetup)
         {
             game->session.viewer = armies;

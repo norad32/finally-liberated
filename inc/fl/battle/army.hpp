@@ -37,7 +37,7 @@ struct Army
     RegimentRoster roster{};
     std::vector<uint8_t> source;
 
-    // One entry per detachment. Slots count from one within each company.
+    // One entry per detachment. Detachment slots count from one within each company.
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};
     std::array<int, map_limits::detachmentSlots> detachmentSlots{};
     std::array<uint8_t, map_limits::detachmentSlots> company{};

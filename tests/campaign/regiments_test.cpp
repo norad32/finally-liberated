@@ -10,8 +10,8 @@
 namespace
 {
 
-// Synthetic version-1090 regiment. The third company has detachments in
-// slots two and four. Both editor cursors point at vacant slots.
+// Synthetic version-1090 regiment. The third company uses detachment slots two and four.
+// Both editor cursors point at empty positions.
 struct CampaignRegimentRecord
 {
     DetachmentCard card{.key = 0x1234, .count = 3};

@@ -161,7 +161,7 @@ bool readDetachment(Reader * reader, Regiment * destination, int i, int j, const
         destination->experience.at(index) = record->experience;
         destination->serial.at(index) = record->serial;
         destination->tail.at(index) = record->home;
-        destination->slotOffset.at(index) = offset;
+        destination->detachmentRecordOffset.at(index) = offset;
         std::ranges::copy(record->name, destination->detachmentCommanders.at(index).begin());
         destination->detachmentCommanders.at(index).at(record_size::titleBytes) = 0;
     }

@@ -18,7 +18,7 @@ bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, 
     const auto header = reader->remaining();
     const uint8_t * start = header.data();
 
-    // Removing a company leaves the editor cursor on its vacant slot.
+    // Removing a company leaves the editor cursor on the vacant company slot.
     if (!readRegiment(reader, &army, catalogue) || (army.detachmentCount == 0) ||
         (storage::at(header, regiment_record::cursor) >= 4) || (storage::at(header, regiment_record::actions) > 1) ||
         (memchr(start, 0, record_size::titleBytes) == nullptr))
@@ -84,8 +84,9 @@ bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, 
         campaignRegiment->company.at(i) = army.company.at(i);
         campaignRegiment->detachmentSlots.at(i) = army.detachmentSlots.at(i);
         roster->strength.at(i) = army.strength.at(i);
-        roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::status);
-        roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::hasMissingUnits);
+        roster->status.at(i) = storage::at(header, army.detachmentRecordOffset.at(i) + transfer_record::status);
+        roster->hasMissingUnits.at(i) =
+            storage::at(header, army.detachmentRecordOffset.at(i) + transfer_record::hasMissingUnits);
         roster->live.at(i) = army.live.at(i);
     }
 

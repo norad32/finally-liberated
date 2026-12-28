@@ -14,9 +14,9 @@
 
 Pixel weapon::weaponSlotOffset(const Unit & unit, int weaponSlotIndex, int direction)
 {
-    const auto & slotOffset = unit.unitType->offsets.at(weaponSlotIndex);
-    const Pixel offset = combat::project(direction, {.x = slotOffset.front(), .y = slotOffset.at(1)});
-    return {.x = offset.x, .y = offset.y - slotOffset.at(2)};
+    const auto & detachmentRecordOffset = unit.unitType->offsets.at(weaponSlotIndex);
+    const Pixel offset = combat::project(direction, {.x = detachmentRecordOffset.front(), .y = detachmentRecordOffset.at(1)});
+    return {.x = offset.x, .y = offset.y - detachmentRecordOffset.at(2)};
 }
 
 int weapon::weaponSlotHeight(const Unit & unit, int weaponSlotIndex)

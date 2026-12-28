@@ -130,7 +130,7 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_ReplaceOrkDetachments_If_Imperial",
     CHECK(keys(army_type::imperial, largestRegionalArmy) == std::vector<int16_t>{11118, 11138});
 }
 
-TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_LeaveSlotEmpty_If_NoImperialDetachmentMatches", "[battle][ai]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_LeaveDetachmentSlotEmpty_If_NoImperialDetachmentMatches", "[battle][ai]")
 {
     addDetachment(13000);
     addDetachment(13128);
