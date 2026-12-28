@@ -94,8 +94,8 @@ not in the Codex list.
 | Rockets | 20 | 1 | 75 | 50% | Thunderhawk ×6 |
 | Rockets | 80 | 3 | 50 | 40% | Manticore ×4 |
 | Siege mortar | 15 to 60 | 4 | 90 | 40% | Bombard |
-| Tank bolter | 8 | 2 | 40 | 40% | BaneBlade ×10, Demolisher, Knight Paladin, Land Raider ×2, Leman Russ ×2, Leviathan ×12, Rhino, Shadow Sword ×6, Storm Hammer ×14 |
-| Tank bolter | 8 | 2 | 40 | 50% | Thunderhawk ×3 |
+| Tank Bolters | 8 | 2 | 40 | 40% | BaneBlade ×10, Demolisher, Knight Paladin, Land Raider ×2, Leman Russ ×2, Leviathan ×12, Rhino, Shadow Sword ×6, Storm Hammer ×14 |
+| Tank Bolters | 8 | 2 | 40 | 50% | Thunderhawk ×3 |
 | Thudd gun | 28 | 4 | 40 | 40% | Thudd Gun |
 | Thunderer | 20 | 1 | 90 | 40% | Vindicator |
 | Volcano cannon | 40 | 1 | 80 | 50% | Shadow Sword |
@@ -205,7 +205,7 @@ The Dragster has no listed weapon. The Gutbuster can fire ball or explosive roun
 | Scorcher turret | 7 | 1 | 50 | 50% | Great Gargant |
 | Shotguns | 6 | 1 | 25 | 30% | Gretchin |
 | Super Lifta Droppa | 28 | 1 | - | 50% | Great Gargant |
-| Tank bolter | 8 | 2 | 40 | 40% | Stomper ×4 |
+| Tank Bolters | 8 | 2 | 40 | 40% | Stomper ×4 |
 | Weirdboy Tower | 16 | 1 | - | 60% | Weirdboy Tower |
 
 ### Ork optional weapons
