@@ -16,7 +16,9 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -25,6 +27,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -36,6 +39,12 @@ constexpr int halfStep = 8;
 constexpr int flightClearance = 32;
 
 } // namespace
+
+bool routes::isAnimated(const BattleGame & game, const Unit & unit)
+{
+    return (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
+           isWatched(game, unit);
+}
 
 bool routes::isWatched(const BattleGame & game, const Unit & unit)
 {
@@ -140,17 +149,123 @@ bool pursue(Battlefield & battlefield, Unit & unit)
     return false;
 }
 
-} // namespace
-
-bool routes::reachedContact(BattleGame & game, Unit & unit)
+bool isGroundTooHigh(const Battlefield & battlefield, const Unit & unit)
 {
-    if (!unit.route.charging || (unit.target < 0) || !inContact(unit, game.battlefield.units.at(unit.target)))
+    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
+    return (cell == nullptr) || (binary::masked(cell->feature, board::heightMask) > board::elevationStep);
+}
+
+// Units on the ground can't enter an occupied tile.
+bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movement)
+{
+    const Battle & battle = *battlefield.battle;
+
+    if (!attacker.isAircraft() || !battlefield.units.at(battle.combatant.at(1)).isSquad() ||
+        (battle.duel.front().score == battle.duel.at(1).score))
     {
         return false;
     }
 
+    const int heading = board::heading(attacker.position.facing);
+    const Position tile = board::adjacent(attacker.position, heading);
+    const Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
+    return (cell != nullptr) && (binary::masked(cell->feature, board::heightMask) <= attacker.altitude) &&
+           (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movement);
+}
+
+// The unit moves instead of playing its attack.
+void startOverrun(BattleGame & game, Unit & attacker)
+{
+    Battlefield & battlefield = game.battlefield;
+    attacker.recoil = attacker.recoilTime = battlefield.battle->poseTime.front() = 0;
+    attacker.recoilPending = false;
+    const Position next = board::adjacent(attacker.position, board::heading(attacker.position.facing));
+    attacker.route = Route{.goal = next, .next = next, .active = true, .independent = true};
+    attacker.route.next.facing = attacker.position.facing;
+    attacker.flags |= unit_flag::inTransit;
+    Member & member = attacker.members.at(board::leader);
+    member.x = attacker.position.x * board::tilePixels;
+    member.y = groundY(battlefield.map, attacker.position);
+    routes::driveHalf(battlefield.map, attacker, attacker.position, attacker.route.next, false);
+    battlefield.battle->finishingStep = true;
+    game.events(battle_event::MotionStarted{.unitIndex = battlefield.unitIndex(attacker)});
+}
+
+} // namespace
+
+bool routes::isOverrunning(const Battlefield & battlefield, const Unit & unit)
+{
+    const Battle & battle = *battlefield.battle;
+    return battle.phase.is(Phase::CloseCombat) && unit.route.active &&
+           (battlefield.unitIndex(unit) == battle.combatant.front());
+}
+
+void routes::fight(BattleGame & game, Unit & attacker)
+{
+    const int movement = attacker.movement;
+    startCloseCombat(game, attacker);
+
+    const Battlefield & battlefield = game.battlefield;
+
+    if (battlefield.battle->phase.is(Phase::CloseCombat) && canOverrun(battlefield, attacker, movement))
+    {
+        startOverrun(game, attacker);
+    }
+}
+
+bool routes::finishOverrun(BattleGame & game, Unit & unit)
+{
+    Battle & battle = *game.battlefield.battle;
+    finishCloseCombat(game);
+
+    if (battle.duel.front().score > battle.duel.at(1).score)
+    {
+        unit.route.independent = false;
+        battle.phase.move();
+        return true;
+    }
+
+    unit.route.active = unit.route.independent = false;
+    unit.flags &= ~unit_flag::inTransit;
+
+    // Otherwise the defender's animation is still running and ends the fight.
+    if (battle.poseTime.at(1) == 0)
+    {
+        battle.phase.rest();
+        game.events(battle_event::OrdersChanged{});
+    }
+
+    return false;
+}
+
+bool routes::reachedContact(BattleGame & game, Unit & unit)
+{
+    constexpr int fightingHeight = board::elevationStep;
+
+    if (!unit.route.charging || (unit.target < 0) ||
+        !inContactAt(unit, game.battlefield.units.at(unit.target), std::min(unit.altitude, fightingHeight)))
+    {
+        return false;
+    }
+
+    if (unit.altitude > fightingHeight)
+    {
+        if (isGroundTooHigh(game.battlefield, unit))
+        {
+            routes::stop(game, unit);
+            return true;
+        }
+
+        if (adjustFlight(game, unit, fightingHeight - unit.altitude))
+        {
+            // The fight starts once the unit is down.
+            unit.route = Route{.goal = unit.position, .charging = true};
+            return true;
+        }
+    }
+
     unit.route = Route{.goal = unit.position};
-    startCloseCombat(game, unit);
+    routes::fight(game, unit);
     return true;
 }
 
@@ -355,8 +470,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     }
 
     const int d = route.runs.front().direction;
-    const bool animate = (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
-                         routes::isWatched(game, unit);
+    const bool animate = routes::isAnimated(game, unit);
 
     if (!unit.isSquad())
     {
@@ -626,6 +740,55 @@ void routes::restartIdle(const Unit & unit, UnitView & unitView)
     }
 }
 
+namespace
+{
+
+// Puts the unit on its new tile at once. Returns whether it has another step to go.
+bool arriveUnseen(BattleGame & game, Unit & unit)
+{
+    Battlefield & battlefield = game.battlefield;
+    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+    unit.route.active = false;
+    routes::restartIdle(unit, battlefield.viewOf(unit));
+    /* Synchronous movement relocates the unit before the animation
+       callback installs the new sprite runs, even on a camera pan. */
+    battlefield.viewOf(unit).posePending = true;
+
+    if (routes::reachedContact(game, unit))
+    {
+        return false;
+    }
+
+    const bool interrupted = snapFire(game, unit);
+    /* After Snap Fire only the leader changes action. Child sprites keep their snapped poses
+       until the next order. */
+    unit.dugIn = false;
+
+    if (interrupted)
+    {
+        /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
+        if (&unit == &battlefield.units.at(battlefield.selected))
+        {
+            game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
+        }
+
+        routes::stop(game, unit);
+        return false;
+    }
+
+    // A charge that ends without contact needs a new order.
+    if (unit.route.count == 0)
+    {
+        unit.route.charging = false;
+        unit.position.facing = board::standing(board::heading(unit.position.facing));
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace
+
 /* Off-camera movement delivers both pose callbacks synchronously. Each
    half still scatters the squad, and arrival can interrupt the whole run. */
 bool routes::followAi(BattleGame & game, Unit & unit)
@@ -659,40 +822,8 @@ bool routes::followAi(BattleGame & game, Unit & unit)
             break;
         }
 
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
-        unit.route.active = false;
-        routes::restartIdle(unit, battlefield.viewOf(unit));
-        /* Synchronous movement relocates the unit before the animation
-           callback installs the new sprite runs, even on a camera pan. */
-        battlefield.viewOf(unit).posePending = true;
-
-        if (routes::reachedContact(game, unit))
+        if (!arriveUnseen(game, unit))
         {
-            break;
-        }
-
-        const bool interrupted = snapFire(game, unit);
-        /* After Snap Fire only the leader changes action. Child sprites keep their snapped poses
-           until the next order. */
-        unit.dugIn = false;
-
-        if (interrupted)
-        {
-            /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
-            if (&unit == &battlefield.units.at(battlefield.selected))
-            {
-                game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
-            }
-
-            routes::stop(game, unit);
-            break;
-        }
-
-        // A charge that ends without contact needs a new order.
-        if (unit.route.count == 0)
-        {
-            unit.route.charging = false;
-            unit.position.facing = board::standing(board::heading(unit.position.facing));
             break;
         }
     }
@@ -703,4 +834,16 @@ bool routes::followAi(BattleGame & game, Unit & unit)
     }
 
     return started;
+}
+
+void routes::continueUnseen(BattleGame & game, Unit & unit)
+{
+    if (arriveUnseen(game, unit))
+    {
+        followAi(game, unit);
+    }
+    else if (&unit == &game.battlefield.units.at(game.battlefield.selected))
+    {
+        game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
+    }
 }

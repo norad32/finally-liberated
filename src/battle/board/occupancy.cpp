@@ -61,12 +61,16 @@ Position ringCell(Position center, int parity, int i)
 
 bool inContact(const Unit & attacker, const Unit & target)
 {
+    return inContactAt(attacker, target, attacker.altitude);
+}
+
+bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
+{
     // As in the original, only the first two armies can be engaged.
     const int engageable = binary::parity(attacker.side) != 0 ? 0 : 1;
 
     if ((target.side != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
-        (attacker.isAircraft() &&
-         (((attacker.flags & unit_flag::strikeCraft) != 0U) || (attacker.altitude > board::elevationStep))) ||
+        (attacker.isAircraft() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
         (target.isAircraft() && (target.altitude > board::elevationStep)))
     {
         return false;
