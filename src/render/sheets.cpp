@@ -144,17 +144,17 @@ bool driveActions(Game * game,
                   File set,
                   int key,
                   std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions> & steps,
-                  int bank)
+                  int slope)
 {
     static const std::array<unsigned, 3> base = {{16, 0x2008, 0x4008}};
-    const int rise = board::risePixels(bank);
+    const int rise = board::risePixels(slope);
 
-    if (!actions(game, set, key, base.at(bank), board::directions, steps))
+    if (!actions(game, set, key, base.at(slope), board::directions, steps))
     {
         return false;
     }
 
-    if ((bank != 0) && (steps.front().front().count == 0))
+    if ((slope != 0) && (steps.front().front().count == 0))
     {
         return true;
     }
@@ -194,10 +194,10 @@ bool driveActions(Game * game,
         }
 
         /* SET3502's descending SW cycle never reaches its target.
-           Fall back to the validated level bank for unusable slopes. */
+           Fall back to the validated level frames for unusable slopes. */
         if (target <= 2)
         {
-            if (bank == 0)
+            if (slope == 0)
             {
                 return false;
             }
@@ -332,9 +332,9 @@ bool loadDriveActions(int key, File set, UnitArt * art, Game * game, bool squad)
 {
     if (!squad)
     {
-        for (int bank = 0; bank < 3; bank++)
+        for (int slope = 0; slope < 3; slope++)
         {
-            if (!driveActions(game, set, key, art->drive.at(bank), bank))
+            if (!driveActions(game, set, key, art->drive.at(slope), slope))
             {
                 return false;
             }
@@ -435,14 +435,14 @@ bool positionInfantry(UnitArt * art, bool infantry)
     return true;
 }
 
-bool positionDriveSteps(UnitArt * art, int bank)
+bool positionDriveSteps(UnitArt * art, int slope)
 {
     for (int d = 0; d < board::directions; d++)
     {
-        const auto & steps = art->drive.at(bank).at(d);
+        const auto & steps = art->drive.at(slope).at(d);
         constexpr std::array<int, board::directions> strideWidth{0, 2, 4, 2, 0, 2, 4, 2};
         const int dx = strideWidth.at(d);
-        const int dy = (d < 4 ? d - 2 : 6 - d) + (bank == 1 ? -1 : 1);
+        const int dy = (d < 4 ? d - 2 : 6 - d) + (slope == 1 ? -1 : 1);
 
         for (int j = 0; j < sprite_art::driveFrames; j++)
         {
@@ -580,24 +580,24 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
     /* A pair of slope frames must advance exactly one approach vector,
        including the extra vertical pixel. Otherwise a run could never
        arrive at its callback endpoint. */
-    for (int bank = 1; bank <= 2; bank++)
+    for (int slope = 1; slope <= 2; slope++)
     {
         if (!actions(game,
                      set,
                      key,
-                     bank == 1 ? sprite_art::uphillDrive : sprite_art::downhillDrive,
+                     slope == 1 ? sprite_art::uphillDrive : sprite_art::downhillDrive,
                      board::directions,
-                     art->drive.at(bank)))
+                     art->drive.at(slope)))
         {
             return false;
         }
 
-        if (art->drive.at(bank).front().front().count == 0)
+        if (art->drive.at(slope).front().front().count == 0)
         {
             continue;
         }
 
-        if (!positionDriveSteps(art, bank))
+        if (!positionDriveSteps(art, slope))
         {
             return false;
         }

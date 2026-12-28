@@ -179,7 +179,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
         y += ((q.y - position.y) * board::halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * board::quarterTile);
 
         /* Only the midpoint follows the slope. Keep the destination at the projected tile centre
-           even on an inclined walking bank. */
+           even when walking on a slope. */
         if (slope == 1)
         {
             y -= board::quarterTile;
