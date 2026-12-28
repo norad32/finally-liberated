@@ -48,15 +48,15 @@ struct Region
     uint8_t enemies;
     uint8_t chosen;
     bool stacked;
-    bool residentDefeated;
+    bool garrisonDefeated;
     Regiment enemy;
     std::array<std::array<uint32_t, 2>, map_limits::objectiveSlots> mapObjectives; // A battle can reorder its own list.
     // Regiments as the save stores them.
-    std::vector<uint8_t> garrison; // Joins the player who conquers the region.
-    std::vector<uint8_t> retained; // Always here.
-    std::vector<uint8_t> mobile;   // On its way. It fights first and deploys on the places of the one that is always here.
+    std::vector<uint8_t> rewardRegiment; // Joins the player who conquers the region.
+    std::vector<uint8_t> garrisonData;   // Always here.
+    std::vector<uint8_t> mobile; // On its way. It fights first and deploys on the places of the one that is always here.
     int mobileCardKey;
     uint8_t mobileKind;
     uint32_t scenes;
-    uint8_t retainedCount;
+    uint8_t garrisonCount;
 };

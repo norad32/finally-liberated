@@ -34,8 +34,8 @@ struct StagedSave : test_support::CampaignSave
     StagedSave()
     {
         session.armies.front().companies = 0;
-        session.regions.front().retainedCount = 1;
-        session.regions.front().retained = save_io::encode(save_io::SavedRegiment{});
+        session.regions.front().garrisonCount = 1;
+        session.regions.front().garrisonData = save_io::encode(save_io::SavedRegiment{});
     }
 };
 

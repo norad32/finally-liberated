@@ -7,7 +7,7 @@ target_sources(fl_game PRIVATE
     battle_unit.cpp
     campaign_regiments.cpp
     campaign_regions.cpp
-    campaign_stage.cpp
+    campaign_turn.cpp
     company_header.cpp
     detachment_header.cpp
     equipment.cpp

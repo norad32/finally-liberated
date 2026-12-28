@@ -77,7 +77,7 @@ SaveGame campaign()
     saved.slot.version = 1090;
     auto & content = saved.campaign.emplace();
     content.regions.resize(map_limits::regionCount);
-    content.regions.front().garrison.emplace();
+    content.regions.front().rewardRegiment.emplace();
     content.regions.front().rewards = {11017};
     content.regions.back().enemyCount = 0x82;
     content.regions.back().enemies.resize(2);

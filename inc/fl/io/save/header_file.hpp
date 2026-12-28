@@ -31,7 +31,7 @@ struct CampaignRecord
     std::array<uint8_t, game_limits::unlockBytes> unlocks{};
     std::array<uint8_t, 3> targets{};
     uint16_t strength{};
-    uint8_t stage{};
+    uint8_t campaignTurn{};
     uint8_t substep{};
     uint8_t victory{};
     uint8_t noCompanyCommander{};
@@ -45,7 +45,7 @@ struct CampaignRecord
              campaign.unlocks,
              campaign.targets,
              campaign.strength,
-             campaign.stage,
+             campaign.campaignTurn,
              campaign.substep,
              campaign.victory,
              campaign.noCompanyCommander,

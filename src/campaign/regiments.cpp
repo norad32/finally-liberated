@@ -10,7 +10,7 @@
 #include <cstring>
 #include <utility>
 
-/* A newly awarded garrison has a template region byte. Its caller
+/* A newly awarded reward regiment has a template region byte. Its caller
    supplies the new location; imported player records are checked on load. */
 bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, const Catalogue * catalogue)
 {

@@ -1,4 +1,4 @@
-#include "io/save/campaign_stage.hpp"
+#include "io/save/campaign_turn.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
@@ -29,7 +29,7 @@ bool restoreProgress(Session & session, const header_file::CampaignRecord & reco
     session.scenes_requested = record.scenesRequested;
     session.unlocks = record.unlocks;
     session.targets = record.targets;
-    session.stage = record.stage;
+    session.campaignTurn = record.campaignTurn;
     session.substep = record.substep;
     session.victory = record.victory != 0U;
     session.noCompanyCommander = record.noCompanyCommander != 0U;

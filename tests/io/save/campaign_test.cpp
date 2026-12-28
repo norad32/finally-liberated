@@ -76,7 +76,7 @@ struct CampaignBattle : test_support::QuickBattle
         session.flags = 0;
         session.armyType = army_type::imperial;
         session.difficulty = 100;
-        session.stage = 3;
+        session.campaignTurn = 3;
         session.enemyRegion = target;
         session.scenario = 800;
         session.campaignRegimentCount = 2;
@@ -109,7 +109,7 @@ struct CampaignBattle : test_support::QuickBattle
             append(regions,
                    std::array<int8_t, 8>{static_cast<int8_t>((i + 1) % map_limits::regionCount), -1, -1, -1, -1, -1, -1, -1});
             append(regions, uint16_t{800});
-            append(regions, uint8_t{0});  // No garrison
+            append(regions, uint8_t{0});  // No reward regiment
             append(regions, uint32_t{0}); // or rewards
             const bool both = stacked && (i == target);
             append(regions, static_cast<uint8_t>(both ? 0x82 : 1));
@@ -155,11 +155,11 @@ TEST_CASE_METHOD(CampaignBattle,
                  "LoadSlot_Should_RestoreCampaignBattle_If_OrderOfConquestsIsFree",
                  "[io][save][campaign][roundtrip]")
 {
-    const int stage = GENERATE(0, 3, 7);
-    session.stage = static_cast<uint8_t>(stage);
+    const int campaignTurn = GENERATE(0, 3, 7);
+    session.campaignTurn = static_cast<uint8_t>(campaignTurn);
     session.noCompanyCommander = true;
     reload();
-    CHECK(std::cmp_equal(session.stage, stage));
+    CHECK(std::cmp_equal(session.campaignTurn, campaignTurn));
     CHECK(session.noCompanyCommander);
     CHECK(session.campaignRegimentCount == 2);
     CHECK(session.campaignRegimentIndex == 1);

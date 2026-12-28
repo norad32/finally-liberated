@@ -188,7 +188,7 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
     item->neighbours = record->neighbours;
     item->scenario = record->scenario;
     const unsigned present = byte(reader);
-    const auto garrison = reader->remaining();
+    const auto rewardRegiment = reader->remaining();
 
     if ((present > 1) || ((present != 0U) && !readRegiment(reader, nullptr, catalogue)))
     {
@@ -197,7 +197,7 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
 
     if (present != 0U)
     {
-        item->garrison.assign_range(garrison.first(garrison.size() - reader->left));
+        item->rewardRegiment.assign_range(rewardRegiment.first(rewardRegiment.size() - reader->left));
     }
 
     item->rewardCount = dword(reader);
@@ -248,14 +248,14 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
             start = army;
         }
 
-        item->retained.assign_range(start.first(start.size() - reader->left));
+        item->garrisonData.assign_range(start.first(start.size() - reader->left));
         mobile |= binary::masked(storage::at(army, reg::actions), reg::mobile) != 0;
-        item->retainedCount++;
+        item->garrisonCount++;
     }
 
     if (mobile)
     {
-        item->retainedCount |= reg::stacked;
+        item->garrisonCount |= reg::stacked;
     }
 
     item->scenes = dword(reader);

@@ -17,12 +17,12 @@ inline constexpr int defaultMap = 800;
 
 inline constexpr unsigned reinforcedFlag = 16U;
 inline constexpr int reinforced = reinforcedFlag;
-inline constexpr int lastOffensiveStage = 8;
-inline constexpr int defenceStage = 10;
+inline constexpr int lastCounterattackTurn = 8;
+inline constexpr int defenceTurn = 10;
 inline constexpr int defenceSave = 0x44;
 inline constexpr int reinforcedDefenceSave = 0x54;
 inline constexpr int reinforcedSave = 20;
-inline constexpr int targetStage = 9;
+inline constexpr int targetCampaignTurn = 9;
 inline constexpr int initialStrength = 100;
 inline constexpr int regionLimit = 36;
 inline constexpr int frontier = 34;

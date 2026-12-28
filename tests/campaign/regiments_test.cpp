@@ -29,7 +29,7 @@ struct CampaignRegimentRecord
         regiment.at(25) = 1; // Vacant company cursor.
         regiment.at(26) = 1;
         regiment.at(30) = 0x04;
-        regiment.at(32) = 0xff; // Garrison template; the caller supplies the region.
+        regiment.at(32) = 0xff; // Reward regiment template; the caller supplies the region.
         regiment.at(33) = 1;
         company.at(26) = 2;
         company.at(29) = 0x0a;
@@ -71,7 +71,9 @@ TEST_CASE_METHOD(CampaignRegimentRecord,
     CHECK(std::string_view{campaignRegiment.labels.at(2).back().data()} == "Ash");
 }
 
-TEST_CASE_METHOD(CampaignRegimentRecord, "ReadCampaignRegiment_Should_PreserveGarrisonTemplateRegion", "[campaign][regiments]")
+TEST_CASE_METHOD(CampaignRegimentRecord,
+                 "ReadCampaignRegiment_Should_PreserveRewardRegimentTemplateRegion",
+                 "[campaign][regiments]")
 {
     REQUIRE(decode());
     CHECK(campaignRegiment.roster.region == 0xff);

@@ -62,7 +62,7 @@ struct CampaignState
     uint32_t scenes_seen{};
     uint32_t scenes_requested{};
     std::array<uint8_t, game_limits::unlockBytes> unlocks{};
-    uint8_t stage{};
+    uint8_t campaignTurn{};
     std::array<uint8_t, 3> targets{};
     uint8_t substep{};
     bool victory{};

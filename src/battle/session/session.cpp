@@ -90,7 +90,7 @@ void endSession(Game * game)
     const int width = s->map.width;
     const int height = s->map.height;
     const int turn = s->turn;
-    const int stage = s->stage;
+    const int campaignTurn = s->campaignTurn;
     const bool leaveDefence = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defence) != 0);
     const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
     const int viewer = s->strategicMap || leaveDefence || leaveQuick ? s->viewer : 0;
@@ -117,7 +117,7 @@ void endSession(Game * game)
     s->armyType = armyType;
     s->flags = flags;
     s->turn = turn;
-    s->stage = stage;
+    s->campaignTurn = campaignTurn;
     s->viewer = viewer;
     s->currentPlayer = currentPlayer;
     s->last_pending = lastPending;

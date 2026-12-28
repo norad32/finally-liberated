@@ -37,16 +37,16 @@ constexpr int mapExtent = 128;
 // The second regiment of a region is on its way. It fights before the first one and uses the same deployment places.
 bool splitMobile(Region & region, const Catalogue & catalogue)
 {
-    Reader raw = readerOf(region.retained);
-    Regiment resident{};
+    Reader raw = readerOf(region.garrisonData);
+    Regiment garrison{};
 
-    if (!readRegiment(&raw, &resident, &catalogue) || (raw.left < reg::bytes))
+    if (!readRegiment(&raw, &garrison, &catalogue) || (raw.left < reg::bytes))
     {
         return false;
     }
 
     region.mobile.assign_range(raw.remaining());
-    region.retained.resize(region.retained.size() - region.mobile.size());
+    region.garrisonData.resize(region.garrisonData.size() - region.mobile.size());
     raw = readerOf(region.mobile);
     region.mobileKind = storage::at(raw.remaining(), reg::actions);
     Regiment mobile{};
@@ -57,7 +57,7 @@ bool splitMobile(Region & region, const Catalogue & catalogue)
     }
 
     region.mobileCardKey = mobile.keys.at(mobile.detachmentCount - 1);
-    region.enemy = resident;
+    region.enemy = garrison;
     return true;
 }
 
@@ -109,14 +109,14 @@ bool captureRegiments(std::span<const uint8_t> bytes, std::vector<SavedRegiment>
 
 bool captureEnemies(const Region & region, int index, SavedRegion & saved)
 {
-    saved.enemyCount = region.retainedCount;
+    saved.enemyCount = region.garrisonCount;
 
-    if (!captureRegiments(region.retained, saved.enemies))
+    if (!captureRegiments(region.garrisonData, saved.enemies))
     {
         return false;
     }
 
-    if (region.residentDefeated && !saved.enemies.empty())
+    if (region.garrisonDefeated && !saved.enemies.empty())
     {
         // A defeated regiment keeps its deployment places but loses its companies.
         SavedRegiment & defeated = saved.enemies.front();
@@ -152,17 +152,17 @@ std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & s
         const Region & region = session.regions.at(i);
         SavedRegion & saved = regions.emplace_back(SavedRegion{.region = recordOf(region)});
 
-        if (!region.garrison.empty())
+        if (!region.rewardRegiment.empty())
         {
-            Reader reader = readerOf(region.garrison);
-            saved.garrison = decode<SavedRegiment>(reader);
+            Reader reader = readerOf(region.rewardRegiment);
+            saved.rewardRegiment = decode<SavedRegiment>(reader);
         }
 
         saved.rewards.assign_range(std::span{region.rewards}.first(region.rewardCount));
         saved.scenes = region.scenes;
         saved.objectives.assign_range(std::span{region.mapObjectives}.first(region.objectiveCount));
 
-        if ((!region.garrison.empty() && !saved.garrison) || !captureEnemies(region, i, saved))
+        if ((!region.rewardRegiment.empty() && !saved.rewardRegiment) || !captureEnemies(region, i, saved))
         {
             return std::nullopt;
         }

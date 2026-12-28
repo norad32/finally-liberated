@@ -24,8 +24,8 @@ struct PresetSave : test_support::BattleSave
         session.armyType = army_type::imperial;
         session.flags = session_flag::tutorial;
         session.difficulty = 50;
-        session.regions.front().retainedCount = 1;
-        session.regions.front().retained = save_io::encode(save_io::SavedRegiment{});
+        session.regions.front().garrisonCount = 1;
+        session.regions.front().garrisonData = save_io::encode(save_io::SavedRegiment{});
     }
 
     [[nodiscard]] std::string saved() const

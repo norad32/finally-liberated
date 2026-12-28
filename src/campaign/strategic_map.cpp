@@ -83,12 +83,12 @@ constexpr int northOrder = 0x2300;
 constexpr int orderStep = 0x100;
 constexpr int attack = 0x10;
 constexpr int stacked = 0x82;
-constexpr int siegeStage = 9;
+constexpr int siegeTurn = 9;
 constexpr int reserveRegion = 37;
 constexpr int guard = 0x30;
 constexpr unsigned guardBit = 0x20U;
-constexpr int firstSceneStage = 8;
-constexpr int lastSceneStage = 12;
+constexpr int firstCinematicTurn = 8;
+constexpr int lastCinematicTurn = 12;
 constexpr int reserveMessage = 116;
 constexpr int save = 2105;
 constexpr int options = 2106;
@@ -402,7 +402,7 @@ void clearCompanies(Regiment * army)
 } // namespace
 
 /* Leave the defeated static regiment and its deployment grid in the region. A whole
-   garrison becomes another player regiment. */
+   reward regiment becomes another player regiment. */
 bool settleRegion(Game * game)
 {
     Session * session = &game->session;
@@ -410,16 +410,16 @@ bool settleRegion(Game * game)
 
     if (!home->mobile.empty())
     {
-        Reader resident = readerOf(home->retained);
+        Reader garrison = readerOf(home->garrisonData);
         Regiment army = {};
 
-        if (!readRegiment(&resident, &army, &game->catalogue) || (resident.left != 0U))
+        if (!readRegiment(&garrison, &army, &game->catalogue) || (garrison.left != 0U))
         {
             return false;
         }
 
         /* The backing stream predates any conquest in this process. */
-        if (home->residentDefeated)
+        if (home->garrisonDefeated)
         {
             clearCompanies(&army);
         }
@@ -428,7 +428,7 @@ bool settleRegion(Game * game)
         home->mobile.clear();
         home->mobileCardKey = 0;
         home->mobileKind = 0;
-        home->retainedCount = 1;
+        home->garrisonCount = 1;
 
         if ((army.companies != 0U) || ((session->flags & session_flag::defence) != 0))
         {
@@ -436,14 +436,14 @@ bool settleRegion(Game * game)
         }
     }
 
-    if ((home->retained.size() < regiment_record::bytes) || (home->retainedCount != 1))
+    if ((home->garrisonData.size() < regiment_record::bytes) || (home->garrisonCount != 1))
     {
         return false;
     }
 
-    if (!home->garrison.empty())
+    if (!home->rewardRegiment.empty())
     {
-        Reader source = readerOf(home->garrison);
+        Reader source = readerOf(home->rewardRegiment);
 
         if ((storage::at(source.remaining(), regiment_record::actions) >= 2) || !session->awarded_army.empty() ||
             !readRegiment(&source, &session->view.report.reward, &game->catalogue) || (source.left != 0U))
@@ -451,14 +451,14 @@ bool settleRegion(Game * game)
             return false;
         }
 
-        session->awarded_army = std::exchange(home->garrison, {});
+        session->awarded_army = std::exchange(home->rewardRegiment, {});
     }
 
     session->armies.front().roster.region = session->enemyRegion;
     session->scenes_requested |= home->scenes;
     /* Capturing removes the companies, not the local deployment strips.
        A later counterattack uses them even without a strategic map reload. */
-    home->residentDefeated = true;
+    home->garrisonDefeated = true;
     clearCompanies(&home->enemy);
 
     for (unsigned i = 0; i < home->rewardCount; i++)
@@ -802,7 +802,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
         session->campaignRegimentCount++;
     }
 
-    /* A garrison is added before the attacker moves in. Reloading
+    /* A reward regiment is added before the attacker moves in. Reloading
        rebuilds the regional lists from the stored reserve table. */
     for (int i = 0; i < session->campaignRegimentCount; i++)
     {
@@ -919,7 +919,7 @@ bool reserveAttack(Game * game)
     Session * session = &game->session;
     Region * reserve = &session->regions.at(strategic_map_rules::regionLimit);
 
-    if ((session->campaignRegimentCount == 0) || (reserve->enemy.detachmentCount == 0) || (reserve->retainedCount != 1))
+    if ((session->campaignRegimentCount == 0) || (reserve->enemy.detachmentCount == 0) || (reserve->garrisonCount != 1))
     {
         return false;
     }
@@ -943,7 +943,7 @@ bool reserveAttack(Game * game)
 
     Region * home = &session->regions.at(dest);
 
-    if ((home->enemy.detachmentCount != 0) || (home->retainedCount != 1))
+    if ((home->enemy.detachmentCount != 0) || (home->garrisonCount != 1))
     {
         return false;
     }
@@ -1012,12 +1012,12 @@ bool reserveAttack(Game * game)
 
     memcpy(reserve->enemy.strips.data(), home->enemy.strips.data(), sizeof home->enemy.strips);
     home->enemy = reserve->enemy;
-    home->mobile = std::exchange(reserve->retained, {});
+    home->mobile = std::exchange(reserve->garrisonData, {});
     home->mobileCardKey = reserve->enemy.keys.at(reserve->enemy.detachmentCount - 1);
     home->mobileKind = strategic_map_rules::attack;
-    home->retainedCount = strategic_map_rules::stacked;
+    home->garrisonCount = strategic_map_rules::stacked;
     reserve->enemy = Regiment{};
-    reserve->retainedCount = 0;
+    reserve->garrisonCount = 0;
     session->targets.front() = dest;
     session->targets.at(1) = session->targets.at(2) = 1;
     session->substep = 1;
@@ -1035,22 +1035,22 @@ bool resumeDefence(Game * game)
 {
     Session * session = &game->session;
 
-    if ((session->stage == strategic_map_rules::siegeStage) && (session->substep == 1))
+    if ((session->campaignTurn == strategic_map_rules::siegeTurn) && (session->substep == 1))
     {
         Region * reserve = &session->regions.at(strategic_map_rules::reserveRegion);
         Region * fort = &session->regions.at(board::fortress);
 
-        if ((reserve->retainedCount != 1) || (fort->retainedCount != 1) || (reserve->enemy.detachmentCount == 0))
+        if ((reserve->garrisonCount != 1) || (fort->garrisonCount != 1) || (reserve->enemy.detachmentCount == 0))
         {
             return false;
         }
 
-        fort->mobile = std::exchange(reserve->retained, {});
+        fort->mobile = std::exchange(reserve->garrisonData, {});
         fort->mobileCardKey = reserve->enemy.keys.at(reserve->enemy.detachmentCount - 1);
         fort->mobileKind = strategic_map_rules::guard;
-        fort->retainedCount = strategic_map_rules::stacked;
+        fort->garrisonCount = strategic_map_rules::stacked;
         reserve->enemy = Regiment{};
-        reserve->retainedCount = 0;
+        reserve->garrisonCount = 0;
     }
 
     session->substep = 0;
@@ -1084,7 +1084,7 @@ int advanceMobile(Session * session)
 
         const int dest = regionHop(session, i, goal);
 
-        if ((dest < 0) || (session->regions.at(dest).retainedCount != 1))
+        if ((dest < 0) || (session->regions.at(dest).garrisonCount != 1))
         {
             return -1;
         }
@@ -1093,10 +1093,10 @@ int advanceMobile(Session * session)
         region->mobile = std::exchange(from->mobile, {});
         region->mobileCardKey = from->mobileCardKey;
         region->mobileKind = strategic_map_rules::guard;
-        region->retainedCount = strategic_map_rules::stacked;
+        region->garrisonCount = strategic_map_rules::stacked;
         from->mobileCardKey = 0;
         from->mobileKind = 0;
-        from->retainedCount = 1;
+        from->garrisonCount = 1;
         return dest;
     }
 
@@ -1152,7 +1152,8 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     }
 
     /* Record the scene choice even when movie playback is disabled. */
-    if ((session->stage < strategic_map_rules::firstSceneStage) || (session->stage > strategic_map_rules::lastSceneStage))
+    if ((session->campaignTurn < strategic_map_rules::firstCinematicTurn) ||
+        (session->campaignTurn > strategic_map_rules::lastCinematicTurn))
     {
         const uint32_t requests = session->scenes_requested & ~session->scenes_seen;
 
@@ -1176,15 +1177,15 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
                 "video/scene15.smk",
             },
         };
-        campaign_view::playScene(game, orders.at(session->stage - strategic_map_rules::firstSceneStage));
+        campaign_view::playScene(game, orders.at(session->campaignTurn - strategic_map_rules::firstCinematicTurn));
 
-        if ((session->stage == strategic_map_rules::siegeStage) && reserveAttack(game))
+        if ((session->campaignTurn == strategic_map_rules::siegeTurn) && reserveAttack(game))
         {
             return;
         }
     }
 
-    if ((session->stage > strategic_map_rules::siegeStage) && (advanceMobile(session) == 1))
+    if ((session->campaignTurn > strategic_map_rules::siegeTurn) && (advanceMobile(session) == 1))
     {
         bool defended = false;
 
@@ -1235,12 +1236,13 @@ void nextCampaignTurn(Game * game, bool pointer)
 
     game->screen = Screen::StrategicMap;
 
-    if ((session->stage == UINT8_MAX) || (session->budget < -income) || ((income > 0) && (session->budget > INT_MAX - income)))
+    if ((session->campaignTurn == UINT8_MAX) || (session->budget < -income) ||
+        ((income > 0) && (session->budget > INT_MAX - income)))
     {
         return;
     }
 
-    session->stage++;
+    session->campaignTurn++;
     strategicMap->renewed = true;
 
     for (int i = 0; i < session->campaignRegimentCount; i++)

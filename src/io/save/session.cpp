@@ -13,7 +13,7 @@
 #include "fl/session.hpp"
 #include "io/save/campaign_regiments.hpp"
 #include "io/save/campaign_regions.hpp"
-#include "io/save/campaign_stage.hpp"
+#include "io/save/campaign_turn.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/load_log.hpp"

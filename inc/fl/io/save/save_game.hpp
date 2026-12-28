@@ -48,7 +48,7 @@ struct SavedRegiment
 struct SavedRegion
 {
     roster_file::RegionRecord region;
-    std::optional<SavedRegiment> garrison;
+    std::optional<SavedRegiment> rewardRegiment;
     std::vector<uint32_t> rewards;
     uint8_t enemyCount{}; // The highest bit is set if one of them is on its way.
     std::vector<SavedRegiment> enemies;
@@ -58,7 +58,7 @@ struct SavedRegion
     static void fields(auto & file, auto & saved)
     {
         file(saved.region);
-        file.template flagged<uint8_t>(saved.garrison);
+        file.template flagged<uint8_t>(saved.rewardRegiment);
         file.template counted<uint32_t>(saved.rewards);
         file(saved.enemyCount);
         file.repeated(saved.enemies, saved.enemyCount & regiment_record::countMask);

@@ -50,7 +50,7 @@ header_file::CampaignRecord captureProgress(const Session & session)
         record.scenesSeen = session.scenes_seen;
         record.scenesRequested = session.scenes_requested;
         record.unlocks = session.unlocks;
-        const bool defending = session.stage >= slot_rules::targetStage;
+        const bool defending = session.campaignTurn >= slot_rules::targetCampaignTurn;
 
         if (defending)
         {
@@ -58,7 +58,7 @@ header_file::CampaignRecord captureProgress(const Session & session)
             record.strength = slot_rules::initialStrength;
         }
 
-        record.stage = session.stage;
+        record.campaignTurn = session.campaignTurn;
         record.substep = defending ? session.substep : UINT8_MAX;
         record.victory = static_cast<uint8_t>(session.victory);
         record.noCompanyCommander = static_cast<uint8_t>(session.noCompanyCommander);

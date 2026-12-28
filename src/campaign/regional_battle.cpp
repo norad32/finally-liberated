@@ -91,8 +91,8 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
                      static_cast<int32_t>(target->objectives.at(i).at(1))) != nullptr;
     }
 
-    /* A mobile guard fights before the permanent garrison. Decode it in
-       the staged field so rollback never changes the strategic map's resident. */
+    /* A mobile regiment fights before the permanent garrison. Decode it in
+       the staged field so rollback never changes the strategic map's garrison. */
     Region * field = &session->regions.at(region);
 
     if (ok && !defending && (!field->mobile.empty()))
@@ -177,7 +177,7 @@ bool attackRegion(Game * game, int region)
     /* Keep the previous turn counters through the briefing, until tactical play starts. */
     session->turn = old->turn;
     session->last_pending = old->last_pending;
-    session->stage = old->stage;
+    session->campaignTurn = old->campaignTurn;
     memcpy(session->targets.data(), old->targets.data(), sizeof session->targets);
     session->substep = old->substep;
     session->victory = old->victory;

@@ -113,7 +113,7 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
     constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::flyer | unit_flag::squad;
     const Route & route = unit.route;
 
-    if ((session.campaignRegimentCount == 0) || (session.stage == 0U) || (route.count != 1) ||
+    if ((session.campaignRegimentCount == 0) || (session.campaignTurn == 0U) || (route.count != 1) ||
         ((unit.flags & invalidRouteFlags) != 0U))
     {
         return false;

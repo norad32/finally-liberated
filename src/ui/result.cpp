@@ -78,7 +78,7 @@ constexpr int titleCentre = 170;
 constexpr int unitTop = 65;
 constexpr int detailTop = 85;
 constexpr unsigned reinforced = 16U;
-constexpr int defenceStage = 10;
+constexpr int defenceTurn = 10;
 
 } // namespace result_layout
 
@@ -765,7 +765,7 @@ bool finishReport(Game * game, Input input, Session * session)
                 return true;
             }
         }
-        else if (session->stage < result_layout::defenceStage)
+        else if (session->campaignTurn < result_layout::defenceTurn)
         {
             playMovie(game, "video/Scene18.smk");
         }
