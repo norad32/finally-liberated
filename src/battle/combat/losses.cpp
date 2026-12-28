@@ -265,7 +265,7 @@ void removePassengers(BattleGame & game, Unit & target)
     {
         auto & frame = pending.back();
 
-        if (std::cmp_greater(frame.passengerOrder, frame.transport->unitType->category))
+        if (std::cmp_greater(frame.passengerOrder, frame.transport->unitType->transportCapacity))
         {
             if (frame.transport != &target)
             {

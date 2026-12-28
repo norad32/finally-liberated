@@ -92,7 +92,7 @@ bool restorePassengers(Battlefield & battlefield)
 
         unit.passengerOrder = nextPassengerOrder(battlefield, transport);
 
-        if (unit.passengerOrder > static_cast<int8_t>(transport.unitType->category))
+        if (unit.passengerOrder > static_cast<int8_t>(transport.unitType->transportCapacity))
         {
             return false;
         }
@@ -240,7 +240,7 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
 
     const int passengerOrder = nextPassengerOrder(battlefield, transport);
 
-    if (passengerOrder > static_cast<int8_t>(transport.unitType->category))
+    if (passengerOrder > static_cast<int8_t>(transport.unitType->transportCapacity))
     {
         return std::unexpected{Rejection::TransportFull};
     }

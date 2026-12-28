@@ -564,9 +564,9 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::secondLine, text.data(), codex_id::accent);
     int heading = y + codex_layout::shortHeading;
 
-    if (unitType->category != 0U)
+    if (unitType->transportCapacity != 0U)
     {
-        text::write(text, "Transports %d", static_cast<int8_t>(unitType->category));
+        text::write(text, "Transports %d", static_cast<int8_t>(unitType->transportCapacity));
         caption(game, x + 3, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         heading = y + codex_layout::longHeading;
     }

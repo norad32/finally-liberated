@@ -16,7 +16,7 @@ namespace
 
 struct Losses : test_support::TwoUnits
 {
-    UnitType transportType{.cost = 60, .flags = unit_type_flag::transport, .category = 2};
+    UnitType transportType{.cost = 60, .flags = unit_type_flag::transport, .transportCapacity = 2};
     UnitType troops{.cost = 40, .flags = unit_type_flag::infantry};
 
     Losses()

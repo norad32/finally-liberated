@@ -16,7 +16,7 @@ namespace
 // A transport with room for one squad faces north. The squad stands behind it.
 struct Embarking : test_support::TwoUnits
 {
-    UnitType transportType{.flags = unit_type_flag::transport, .halfMovementRate = 5, .category = 1};
+    UnitType transportType{.flags = unit_type_flag::transport, .halfMovementRate = 5, .transportCapacity = 1};
     UnitType infantry{.flags = unit_type_flag::infantry};
     Unit * transport = &add(transportType, 0, {.x = 6, .y = 10});
     Unit * squad = &addSquad({.x = 6, .y = 11});
@@ -111,7 +111,7 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_KeepSquadEmbarked_If_ExitIsOccupie
 
 TEST_CASE_METHOD(Embarking, "Disembark_Should_ReleaseLastSquadFirst", "[battle][transport]")
 {
-    transportType.category = 2;
+    transportType.transportCapacity = 2;
     Unit & second = addSquad({.x = 6, .y = 9});
     REQUIRE(embarkSquad(*squad));
     REQUIRE(embarkSquad(second));
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(Embarking, "TransferTick_Should_FinishEmbarking", "[battle][tra
 
 TEST_CASE_METHOD(Embarking, "RestorePassengers_Should_RebuildEmbarkingOrder", "[battle][transport]")
 {
-    transportType.category = 2;
+    transportType.transportCapacity = 2;
     Unit & second = addSquad({.x = 6, .y = 9});
     squad->transportId = second.transportId = transport->id;
     REQUIRE(restorePassengers(*session));

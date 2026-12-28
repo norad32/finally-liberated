@@ -245,7 +245,7 @@ struct UnitType
     std::array<int8_t, record_size::weaponSlots> weaponsInSlot;
     std::array<int8_t, record_size::weaponSlots> baseHitChance;
     std::array<std::array<int8_t, 4>, record_size::weaponSlots> offsets;
-    uint8_t category;
+    uint8_t transportCapacity;
     std::array<std::array<uint8_t, record_size::armourRowBytes>, 4> armour;
     uint8_t voice;
     uint8_t count;

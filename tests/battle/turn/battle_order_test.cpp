@@ -206,7 +206,7 @@ TEST_CASE_METHOD(Orders, "Embark_Should_BeRejected_If_TransportIsHostile", "[bat
 
 TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][order]")
 {
-    const UnitType transportType{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .category = 1};
+    const UnitType transportType{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
     add(transportType, 0, {.x = 12, .y = 10});
     shooter->flags |= unit_flag::squad;
     shooter->undo = {.position = {.x = 10, .y = 12}, .movementPoints = 8, .valid = true};

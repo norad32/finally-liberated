@@ -153,7 +153,7 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
         unitType->key = binary::signedWord(&reader);
         unitType->type = binary::signedWord(&reader);
         unitType->flags = dword(&reader);
-        unitType->category = byte(&reader);
+        unitType->transportCapacity = byte(&reader);
         unitType->icon = dword(&reader);
         const size_t length = byte(&reader);
 
