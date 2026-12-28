@@ -269,7 +269,7 @@ Result carryOut(BattleGame & game, const battle_order::SwitchWeaponSlot & order)
         return std::unexpected{Rejection::Refused};
     }
 
-    unit.flags ^= unit_flag::alternateBank;
+    unit.flags ^= unit_flag::alternateWeaponSlot;
     return {};
 }
 

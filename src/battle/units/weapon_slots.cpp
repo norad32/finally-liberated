@@ -171,8 +171,7 @@ const OptionalWeapon * choice(const UnitType & unitType, int weaponSlotIndex, co
         return nullptr;
     }
 
-    /* Deathstrike has no first weapon. Compact selectable weapon slots so its Secondary bank uses editor
-       button zero. */
+    // Deathstrike skips the empty first weapon slot, so its One Shot bank uses the first button.
     int button = 0;
 
     for (int i = 0; i < weaponSlotIndex; i++)

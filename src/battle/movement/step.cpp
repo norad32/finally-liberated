@@ -341,7 +341,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
             }
         }
 
-        /* A step after an immediate rotation can consume the last use, leaving the active bank
+        /* A step after an immediate rotation can consume the last shot, leaving the active weapon bank
            selected. */
         if (unit.shotsRemaining != 0)
         {

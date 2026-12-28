@@ -15,8 +15,6 @@ constexpr unsigned resetOrders = initialOrders | unit_flag::routMovePending | un
 
 } // namespace
 
-// Gives a unit its movement and shots for a turn. The One Shot bank is a single-use weapon slot and
-// never allows Snap Fire.
 void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit.unitType;
@@ -28,12 +26,12 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
         unit.snapFireShots = 0;
     }
 
-    for (int i = 0; i < 4; i++)
+    for (int i = weapon_bank::primary; i < weapon_bank::banks; i++)
     {
         const int index = unitType->firstWeaponSlot(i);
         const Weapon * weapon = unitWeapon(unit, index);
 
-        if (((i != 0) && (index == 0)) || (weapon == nullptr) ||
+        if (((i != weapon_bank::primary) && (index == 0)) || (weapon == nullptr) ||
             ((unit.disabledWeaponSlotsAndDrive & binary::bit(index)) != 0U))
         {
             continue;

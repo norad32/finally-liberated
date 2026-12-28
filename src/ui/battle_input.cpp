@@ -513,7 +513,7 @@ int panelWeaponRow(Game & game, int y, bool click)
     {
         if (bank == weapon_bank::oneShot)
         {
-            const bool alternate = (unit->flags & unit_flag::alternateBank) != 0U;
+            const bool alternate = (unit->flags & unit_flag::alternateWeaponSlot) != 0U;
 
             if (alternate == (row == unitType->lastBankStarts.front()))
             {

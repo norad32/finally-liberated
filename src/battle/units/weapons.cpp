@@ -99,7 +99,7 @@ bool findBank(const Unit & unit, int bank, WeaponBank * profile)
 
     if (bank == weapon_bank::oneShot)
     {
-        if ((unit.flags & unit_flag::alternateBank) != 0U)
+        if ((unit.flags & unit_flag::alternateWeaponSlot) != 0U)
         {
             start++;
         }

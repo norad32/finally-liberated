@@ -30,7 +30,7 @@ namespace
 {
 
 constexpr int launcherUnit = 3122;
-constexpr unsigned thirdShot = 0x100U;
+constexpr unsigned oneShotMask = weapon_bank::cost(weapon_bank::oneShot);
 constexpr unsigned extensionMask = unit_flag::squad | unit_flag::multipleHits | unit_flag::titan | unit_flag::flyer;
 
 unsigned unitExtension(int size, UnitClass unitClass)
@@ -59,8 +59,7 @@ unsigned unitExtension(int size, UnitClass unitClass)
     }
 }
 
-// An expendable launcher stays in its detachment without being shown. Its third weapon and its
-// movement are refreshed next phase even though it cannot act.
+// Even hidden launchers refresh their movement points and One Shot bank next phase.
 void restoreExpendedLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 {
     if ((unit.flags & unit_flag::embarked) == 0U)
@@ -78,7 +77,7 @@ void restoreExpendedLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
     }
 
     const bool finished = (unit.flags & unit_flag::done) != 0U;
-    const int shotsRemaining = finished ? 0 : binary::masked(unit.shotsRemaining, thirdShot);
+    const int shotsRemaining = finished ? 0 : binary::masked(unit.shotsRemaining, oneShotMask);
     const int movementPoints = finished ? 0 : unit.movementPoints;
     log.replace("snap fire of a launcher", std::exchange(unit.snapFireShots, 0), 0);
     log.replace("shots of a launcher", std::exchange(unit.shotsRemaining, shotsRemaining), shotsRemaining);

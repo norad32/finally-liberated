@@ -105,7 +105,7 @@ inline constexpr uint32_t inactive = embarked | destroyed;
 inline constexpr uint32_t strikeCraft = 0x400000U; // Stays set in flight. Parked craft are also marked as destroyed.
 inline constexpr uint32_t acted = 0x800000U;
 inline constexpr uint32_t oneShotBankUsed = 0x10000000U;
-inline constexpr uint32_t alternateBank = 0x20000000U;
+inline constexpr uint32_t alternateWeaponSlot = 0x20000000U;
 
 } // namespace unit_flag
 

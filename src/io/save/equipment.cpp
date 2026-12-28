@@ -53,7 +53,7 @@ bool validBanks(const Unit & unit)
     const UnitType & type = *unit.unitType;
     const std::array<int, 4> banks{0, type.split, type.lastBankStarts.front(), type.lastBankStarts.at(1)};
 
-    // Each bank has its own nibble. Bank three never reacts.
+    // The One Shot bank has no Snap Fire shots.
     for (int i = 0; std::cmp_less(i, banks.size()); i++)
     {
         const int shotsRemaining = weapon_bank::value(unit.shotsRemaining, i);
