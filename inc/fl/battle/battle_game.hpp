@@ -8,7 +8,6 @@
 #include "fl/runtime.hpp"
 #include <cstdint>
 
-// Everything the battle rules need. Game adds the screen, the sound and the campaign.
 struct BattleGame
 {
     Battlefield & battlefield; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members) part of Game::session
@@ -18,6 +17,6 @@ struct BattleGame
     EventSink events;
     Options options{};
     CatalogStorage catalog;
-    CommandLog * commandLog{};               // Receives the orders of the players if set.
-    void (*searchStep)(BattleGame & game){}; // Called now and then while the computer searches.
+    CommandLog * commandLog{};
+    void (*searchStep)(BattleGame & game){};
 };

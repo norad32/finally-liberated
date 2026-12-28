@@ -91,6 +91,7 @@ namespace weapon_bank
 {
 
 inline constexpr unsigned all = 0xffffU;
+inline constexpr int banks = 4;
 inline constexpr unsigned nibble = 15U;
 [[nodiscard]] constexpr unsigned shift(int bank) noexcept
 {

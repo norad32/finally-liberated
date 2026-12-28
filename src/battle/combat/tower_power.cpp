@@ -1,5 +1,5 @@
 #include "battle/combat/tower_power.hpp"
-#include "battle/combat/targeting.hpp"
+#include "battle/combat/separation.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/unit.hpp"

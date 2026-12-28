@@ -29,7 +29,6 @@ constexpr int lastCoordinate = 127;
 
 bool presetCards(Session * session, const Catalog * catalog)
 {
-    /* Only the opening campaign gets the second detachment card. */
     static constexpr std::array<int, 4> preset = {{0x2b8e, 0x2b8c, 0x2b82, 0x2b80}};
     int detachment = 0;
 

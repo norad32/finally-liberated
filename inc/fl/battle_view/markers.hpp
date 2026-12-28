@@ -5,6 +5,6 @@ struct Game;
 namespace battle_markers
 {
 
-void listen(Game & game); // Keeps markers, hints and panels up to date with each battle event.
+void listen(Game & game);
 
 } // namespace battle_markers

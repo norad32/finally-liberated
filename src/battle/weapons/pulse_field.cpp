@@ -99,7 +99,6 @@ bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
     return true;
 }
 
-/* The callback runs on the unit, after the newer effect sprites. */
 void tickPush(BattleGame & game, int index, int elapsed)
 {
     Battle * battle = game.battlefield.battle.get();

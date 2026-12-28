@@ -11,12 +11,11 @@ struct Weapon;
 namespace combat
 {
 
-// What a hit did, and where.
 struct Impact
 {
     ImpactResult result{};
-    Pixel point;                    // The aim, moved to the armour plate that was hit.
-    std::optional<Tile> deflection; // The force field that stopped the shot.
+    Pixel point;
+    std::optional<Tile> deflection;
 
     // The original stores the deflecting tile over the aim, and later reads its column and row as pixels.
     [[nodiscard]] Pixel nextAim() const { return deflection ? Pixel{.x = deflection->column, .y = deflection->row} : point; }

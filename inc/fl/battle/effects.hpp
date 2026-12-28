@@ -3,10 +3,12 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <variant>
 
@@ -39,7 +41,6 @@ struct FieldSnapshot
     std::array<uint8_t, game_limits::pulseCells> height{};
 };
 
-// Moves in equal steps. The projected height changes evenly on the way.
 struct Flight
 {
     static constexpr int shotStep = 20;
@@ -51,17 +52,18 @@ struct Flight
     int dx{};
     int dy{};
     int frame{};
-    int delay{};     // Before the first step.
-    int remaining{}; // Until the next step.
+    int delay{};
+    int remaining{};
     int sheet{};
     int angle{};
     int steps{};
     int height{};
     int endHeight{board::elevationStep / 2};
     int travelStep{shotStep};
+
+    [[nodiscard]] int wholeSteps() const { return std::max(std::abs(dx), std::abs(dy)) / travelStep; }
 };
 
-// A unit falls along a Flight. Each model takes the steps at its own pace.
 struct Drop
 {
     std::array<int, game_limits::squadMembers> steps{};
@@ -71,12 +73,12 @@ struct Drop
 
 struct BarrageShot
 {
-    int hops{}; // How often it goes on to another tile.
+    int hops{};
 };
 
 struct WarpShot
 {
-    int damage{}; // Of the last critical hit.
+    int damage{};
 };
 
 struct VortexShot
@@ -93,7 +95,7 @@ struct PulsaShot
 struct FlameShot
 {
     int step{};
-    std::bitset<game_limits::maxUnits> burned; // Large units that the flame has already hit.
+    std::bitset<game_limits::maxUnits> burned;
 };
 
 struct LiftBeam
@@ -101,19 +103,17 @@ struct LiftBeam
     bool missed{};
     bool first{};
     bool last{};
-    int collision{-1}; // The unit below the victim.
+    int collision{-1};
     int landingFacing{};
     int glowDelay{};
     int glowFrame{};
-    std::optional<Drop> drop; // Set once the victim falls.
+    std::optional<Drop> drop;
 };
 
-// Not a shot, but the time until a Weirdboy Tower explodes.
 struct TowerOverload
 {
 };
 
-// What only one kind of weapon needs.
 using ShotData = std::variant<std::monostate, BarrageShot, WarpShot, VortexShot, PulsaShot, FlameShot, LiftBeam, TowerOverload>;
 
 struct Projectile
@@ -122,7 +122,6 @@ struct Projectile
     int source{};
     int target{};
     combat::ImpactResult result{};
-    // Penetrating hits. Only squads can take more than one.
     int hits{};
     int area{};
     Position cell{};
@@ -130,7 +129,6 @@ struct Projectile
     bool redirected{};
     ShotData data;
 
-    // The last beam of a Lifta-Droppa carries its victim.
     [[nodiscard]] bool isLifting() const
     {
         const auto * beam = std::get_if<LiftBeam>(&data);
@@ -150,7 +148,6 @@ struct Projectile
     }
 };
 
-// Left behind by a flame. Turns to embers.
 struct Fire
 {
     int x{};
@@ -162,7 +159,6 @@ struct Fire
     int cycles{1};
 };
 
-// Glows at a unit, then flies to the Weirdboy Tower that the unit powers.
 struct Spark
 {
     static constexpr int hidden = -1;
@@ -249,5 +245,5 @@ struct Push
     int pause{};
     Position from{};
     Flight flight{};
-    std::optional<Drop> drop; // Set once the unit moves.
+    std::optional<Drop> drop;
 };

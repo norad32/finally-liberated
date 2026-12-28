@@ -1,7 +1,7 @@
 #include "fl/samples.hpp"
 #include "audio/resampler.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"

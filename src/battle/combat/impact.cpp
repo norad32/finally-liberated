@@ -89,7 +89,6 @@ Leg traceLeg(const Map & map, Dice dice, const Projectile & shot, int direction,
     return leg;
 }
 
-// Returns false if the shot flies off without another target.
 bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
 {
     const Map & map = game.battlefield.map;

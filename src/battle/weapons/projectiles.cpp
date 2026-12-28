@@ -22,14 +22,26 @@ namespace
 
 constexpr int impactDelayMs = 200;
 
-void advanceTrails(int elapsed, Battle & battle, const EventSink & events)
+void stepShot(BattleGame & game, Projectile & shot, int elapsed)
 {
+    const bool waiting = shot.flight.frame == 0;
+    weapon::stepProjectile(*game.battlefield.battle, game.events, shot, elapsed);
+
+    if (waiting && (shot.flight.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
+    {
+        weapon::dischargeTower(game, shot);
+    }
+}
+
+void advanceTrails(BattleGame & game, int elapsed)
+{
+    Battle & battle = *game.battlefield.battle;
     int visible = 0;
 
     for (int i = 0; i < battle.trailCount; i++)
     {
         Projectile projectile = battle.trails.at(i);
-        weapon::stepProjectile(battle, events, projectile, elapsed);
+        stepShot(game, projectile, elapsed);
 
         if (projectile.flight.remaining > 0)
         {
@@ -58,7 +70,6 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     {
         Blast blast = battle.blasts.at(i);
 
-        /* A new sprite advances on the next tick. */
         if (blast.remaining == 0)
         {
             blast.remaining = times.front();
@@ -88,7 +99,6 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
     battle.blastCount = active;
 }
 
-// The first beam attaches to the victim. The last one holds it until it lands.
 void startGlow(Battle & battle, int first, int target)
 {
     for (int i = first; i < battle.shotCount; i++)
@@ -126,7 +136,6 @@ void advanceGlow(LiftBeam & beam, const FrameTimes<2> & times, int elapsed)
     }
 }
 
-// Returns false once the victim has landed.
 bool advanceLiftBeam(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
     auto * beam = std::get_if<LiftBeam>(&shot.data);
@@ -153,17 +162,9 @@ bool advanceLiftBeam(BattleGame & game, Projectile & shot, int first, int elapse
 
 bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 {
-    const Battle & battle = *game.battlefield.battle;
-
     if (!shot.isFalling())
     {
-        const bool waiting = shot.flight.frame == 0;
-        weapon::stepProjectile(battle, game.events, shot, elapsed);
-
-        if (waiting && (shot.flight.frame != 0) && (shot.weapon->effect() == WeaponEffect::WeirdboyTower))
-        {
-            weapon::dischargeTower(game, shot);
-        }
+        stepShot(game, shot, elapsed);
     }
 
     if (shot.redirected && (shot.flight.remaining <= 0))
@@ -220,12 +221,67 @@ void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
     battle.volleyStart = previous;
 }
 
+bool hasEffect(const Projectile & shot)
+{
+    if ((shot.result != combat::ImpactResult::None) || (shot.area != 0))
+    {
+        return true;
+    }
+
+    switch (shot.weapon->effect())
+    {
+        case WeaponEffect::BarrageMissile:
+        case WeaponEffect::WarpMissile:
+        case WeaponEffect::VortexMissile:
+        case WeaponEffect::PulsaRokkit:
+        case WeaponEffect::Flame:
+            return true;
+
+        case WeaponEffect::LiftaDroppa:
+            return shot.isLifting();
+
+        case WeaponEffect::WeirdboyTower:
+            return std::holds_alternative<TowerOverload>(shot.data);
+
+        case WeaponEffect::AreaShot:
+        case WeaponEffect::BubbleChukka:
+        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::KustomKannon:
+        case WeaponEffect::Snapper:
+        case WeaponEffect::Shot:
+            break;
+    }
+
+    return false;
+}
+
 } // namespace
+
+void releaseMisses(Battle & battle)
+{
+    int active = 0;
+
+    for (int i = 0; i < battle.shotCount; i++)
+    {
+        const Projectile projectile = battle.shots.at(i);
+
+        if (hasEffect(projectile))
+        {
+            battle.shots.at(active++) = projectile;
+        }
+        else
+        {
+            weapon::leaveTrail(battle, projectile);
+        }
+    }
+
+    battle.shotCount = active;
+}
 
 void advanceProjectiles(BattleGame & game, int elapsed)
 {
     Battle * battle = game.battlefield.battle.get();
-    advanceTrails(elapsed, *battle, game.events);
+    advanceTrails(game, elapsed);
     advanceFlashes(elapsed, *battle, game.events);
     weapon::advanceFires(game, elapsed);
     advanceVolley(game, elapsed, *battle);

@@ -10,12 +10,10 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -231,7 +229,7 @@ void damageChannel(const BattleGame & game, Unit & target, unsigned channel)
         battle_event::PartDestroyed{.unitIndex = game.battlefield.unitIndex(target), .channel = static_cast<int>(channel)});
 }
 
-void disableWeapon(BattleGame & game, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(const BattleGame & game, Unit & target, int mount, bool permanent, unsigned channel)
 {
     if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
     {
@@ -261,20 +259,10 @@ void disableWeapon(BattleGame & game, Unit & target, int mount, bool permanent, 
     }
 
     damageChannel(game, target, channel);
-    // Refresh the damaged channel with the next idle step, preserving
-    // the time left on the current one.
-    const int dir = board::heading(target.position.facing);
-    const int length = target.timing->idleCount.at(dir);
-
-    UnitView & unitView = game.battlefield.viewOf(target);
-
-    if ((unitView.poseDelay.at(board::leader) > 0) && (length > 1))
-    {
-        unitView.poseFrame.at(board::leader) = (unitView.poseFrame.at(board::leader) + 1) % length;
-    }
+    game.events(battle_event::ChannelDamaged{.unitIndex = game.battlefield.unitIndex(target)});
 }
 
-bool resolveCritical(BattleGame & game, Dice dice, Unit & target)
+bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
 {
     int index = 1 + (dice.roll("critical_hit:2") % board::dieSides);
     index += dice.roll("critical_hit:3") % board::dieSides;

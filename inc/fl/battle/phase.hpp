@@ -67,7 +67,6 @@ public:
 
     void wait(int ms) { delay_ = ms; }
 
-    // True once, when the delay ends.
     bool countDown(int ms)
     {
         if (delay_ <= 0)

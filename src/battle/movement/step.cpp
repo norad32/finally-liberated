@@ -22,11 +22,9 @@
 #include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -112,6 +110,7 @@ void routes::driveHalf(const Map & map, Unit & unit, Position from, Position pos
     }
 
     unit.route.driveBank = bank;
+    unit.route.driveHeading = d;
     unit.route.elapsed = unit.route.frame = 0;
     member.endX = member.x + (step_x.at(d) * board::elevationStep);
     member.endY = member.y + ((position.y - from.y) * board::elevationStep) +
@@ -155,7 +154,6 @@ bool isGroundTooHigh(const Battlefield & battlefield, const Unit & unit)
     return (cell == nullptr) || (binary::masked(cell->feature, board::heightMask) > board::elevationStep);
 }
 
-// Units on the ground can't enter an occupied tile.
 bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int movement)
 {
     const Battle & battle = *battlefield.battle;
@@ -173,7 +171,6 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
            (stepCost(battlefield, attacker, attacker.position.x, attacker.position.y, heading, true) <= movement);
 }
 
-// The unit moves instead of playing its attack.
 void startOverrun(BattleGame & game, Unit & attacker)
 {
     Battlefield & battlefield = game.battlefield;
@@ -258,7 +255,6 @@ bool routes::reachedContact(BattleGame & game, Unit & unit)
 
         if (adjustFlight(game, unit, fightingHeight - unit.altitude))
         {
-            // The fight starts once the unit is down.
             unit.route = Route{.goal = unit.position, .charging = true};
             return true;
         }
@@ -294,7 +290,6 @@ bool pursueContact(BattleGame & game, Unit & unit)
     }
     else if ((route.count == 0) && !sameTile(position, route.goal))
     {
-        /* Clear all eight entries, including stale bytes left after a full eight-run segment. */
         memset(route.runs.data(), 0, sizeof route.runs);
         unit.stripped = true;
         findRoute(game.battlefield, unit, route.goal.x, route.goal.y, false, false);
@@ -400,7 +395,6 @@ void waitForWay(const BattleGame & game, Unit & unit, int d)
 
     if (route.active)
     {
-        // A squad that is already moving looks for a new path instead of trying the same tile again.
         route.count = unit.isSquad() ? 0 : route.count;
         game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     }
@@ -411,7 +405,6 @@ void waitForWay(const BattleGame & game, Unit & unit, int d)
     route.resume = true;
 }
 
-// Empty if no other unit is on the next tile. A charge doesn't avoid other units.
 const Unit * unitInTheWay(const Battlefield & battlefield, const Unit & unit, int d)
 {
     const Unit * blocker{};
@@ -428,9 +421,9 @@ int obstacleAhead(const Battlefield & battlefield, const Unit & unit, int d)
 
 enum class StepStart : uint8_t
 {
-    Started, // Or turning, climbing or waiting first.
+    Started,
     Stopped,
-    Blocked, // By a unit that stays there.
+    Blocked,
 };
 
 StepStart climb(BattleGame & game, Unit & unit, int obstacle)
@@ -510,15 +503,11 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     {
         unit.arrived = false;
         unit.position.facing = route.next.facing;
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
     }
     else if (unit.isSquad())
     {
-        startWalk(game.battlefield,
-                  unit,
-                  CosmeticRandom{game.rng},
-                  false,
-                  routes::stepBank(game.battlefield.map, position, route.next, false));
+        startWalk(game, unit, false, routes::stepBank(game.battlefield.map, position, route.next, false));
     }
     else
     {
@@ -552,7 +541,6 @@ bool routes::beginStep(BattleGame & game, Unit & unit)
 
     StepStart result = tryStep(game, unit);
 
-    // Look for a way around once. If another unit blocks that too, the move ends.
     if (result == StepStart::Blocked)
     {
         unit.route.count = 0;
@@ -606,7 +594,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
         unit.route.rotating = false;
         unit.route.active = true;
         unit.route.next = unit.position;
-        startWalk(game.battlefield, unit, CosmeticRandom{game.rng}, true, 0);
+        startWalk(game, unit, true, 0);
         /* The detachment projects onto its final bearing, but the saved pose records just the
            first octant of the turn. */
         unit.squadPose =
@@ -621,7 +609,6 @@ bool continueRotation(BattleGame & game, Unit & unit)
         return true;
     }
 
-    /* A spent vehicle stops without an arrival callback. */
     routes::stop(game, unit);
     unit.position.facing = facing;
     return false;
@@ -633,7 +620,7 @@ bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
     Member & member = unit.members.at(board::leader);
-    const auto & steps = unit.timing->drive.at(route.driveBank).at(board::heading(unit.position.facing));
+    const auto & steps = unit.timing->drive.at(route.driveBank).at(route.driveHeading);
 
     if (route.elapsed != 0)
     {
@@ -680,6 +667,11 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
         if (mapCell(battlefield.map, next.x, next.y) == nullptr)
         {
             next = from;
+        }
+
+        if (!sameTile(next, route.next) && (routeBlocker(battlefield, unit, next.x, next.y) != nullptr))
+        {
+            next = route.next;
         }
 
         /* Clear only the origin. The requested cell is already reserved for the second half. */
@@ -730,29 +722,15 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
     refreshStructures(battlefield, from, unit.position);
 }
 
-// The crew of a vehicle starts its idle animation again on every tile.
-void routes::restartIdle(const Unit & unit, UnitView & unitView)
-{
-    if (!unit.isSquad())
-    {
-        unitView.poseFrame.at(board::leader) = 0;
-        unitView.poseDelay.at(board::leader) = 0;
-    }
-}
-
 namespace
 {
 
-// Puts the unit on its new tile at once. Returns whether it has another step to go.
 bool arriveUnseen(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
-    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+    scatterSquadMembers(game, unit);
     unit.route.active = false;
-    routes::restartIdle(unit, battlefield.viewOf(unit));
-    /* Synchronous movement relocates the unit before the animation
-       callback installs the new sprite runs, even on a camera pan. */
-    battlefield.viewOf(unit).posePending = true;
+    game.events(battle_event::ArrivedUnseen{.unitIndex = battlefield.unitIndex(unit)});
 
     if (routes::reachedContact(game, unit))
     {
@@ -766,7 +744,6 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
 
     if (interrupted)
     {
-        /* Return the camera to the arriving unit after Snap Fire pans to the reacting gunner. */
         if (&unit == &battlefield.units.at(battlefield.selected))
         {
             game.events(battle_event::UnitActed{.unitIndex = game.battlefield.unitIndex(unit)});
@@ -776,7 +753,6 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
         return false;
     }
 
-    // A charge that ends without contact needs a new order.
     if (unit.route.count == 0)
     {
         unit.route.charging = false;
@@ -812,11 +788,7 @@ bool routes::followAi(BattleGame & game, Unit & unit)
         {
             if (unit.isSquad())
             {
-                startWalk(battlefield,
-                          unit,
-                          CosmeticRandom{game.rng},
-                          true,
-                          routes::stepBank(battlefield.map, from, unit.position, true));
+                startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
             }
 
             break;

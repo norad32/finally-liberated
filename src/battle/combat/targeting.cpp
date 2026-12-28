@@ -1,5 +1,6 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/combat/separation.hpp"
 #include "battle/combat/tower_power.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
@@ -25,11 +26,6 @@ constexpr int rangeScale = 5;
 constexpr int baseChance = 25;
 
 } // namespace
-
-int combat::separation(const Unit & attacker, const Unit & target)
-{
-    return staggeredDistance(attacker.position, target.position);
-}
 
 int combat::relativeHeading(const Unit * attacker, const Unit & target)
 {
@@ -115,7 +111,6 @@ int liftValue(const UnitType & unitType)
     return unitType.price * ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? thirdShare : halfShare);
 }
 
-// The percentage of armour rolls that a weapon beats.
 int penetrationShare(int penetration, int armour)
 {
     // The estimate assumes a wider range than the armour rolls really have.

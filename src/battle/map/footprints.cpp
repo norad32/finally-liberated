@@ -145,7 +145,6 @@ void markObjects(Map & map)
 namespace
 {
 
-/* The most recently installed footprint wins an overlap. */
 Structure * structureAt(Map & map, int x, int y, bool damageable)
 {
     for (int i = map.structures - 1; i >= 0; i--)

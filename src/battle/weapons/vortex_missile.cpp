@@ -19,7 +19,6 @@
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
-#include <cstdlib>
 #include <utility>
 
 void weapon::launchVortex(BattleGame & game, const Unit & unit, Projectile & shot)
@@ -183,11 +182,11 @@ void driftVortex(BattleGame & game, Pulse & field)
         .y = screenY(map, from),
         .dx = dx,
         .dy = dy,
-        .steps = std::max(abs(dx), abs(dy)) / step,
         .height = weapon::launchHeight,
         .endHeight = board::elevationStep,
         .travelStep = step,
     };
+    field.drift.steps = field.drift.wholeSteps();
     field.state = 3;
     field.delay = weapon::delayMs;
     field.phase = PulsePhase::Drifting;

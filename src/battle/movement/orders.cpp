@@ -16,7 +16,7 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/runtime.hpp"
+#include <algorithm>
 #include <cstring>
 
 void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
@@ -89,7 +89,6 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     const int heading = board::heading(unit.position.facing);
     const bool affordable = canAffordStep(battlefield, unit);
 
-    /* Keep the destination even if movement must wait for the gunner's recoil to finish. */
     if (unit.recoil == 0)
     {
         routes::followAi(game, unit);
@@ -172,7 +171,6 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
         return;
     }
 
-    // Undo takes back every order since the unit was selected.
     const Undo prior = unit.undo.valid ? unit.undo : unit.undoPoint();
 
     if (routes::beginStep(game, unit))
@@ -215,7 +213,7 @@ bool leaveCover(const BattleGame & game, Unit & unit)
         return false;
     }
 
-    unit.dugIn = false;
+    unit.dugIn = unit.followersDugIn = false;
     game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
     return true;
 }
@@ -296,22 +294,83 @@ bool issueOrder(BattleGame & game, int x, int y)
     return !battlefield.battle->phase.idle();
 }
 
+namespace
+{
+
+bool goesFirst(const Unit & unit, const Unit & other, const Unit & lead)
+{
+    const bool there = sameTile(unit.position, unit.undo.position);
+
+    if (there != sameTile(other.position, unit.undo.position))
+    {
+        return there;
+    }
+
+    return (&unit == &lead) || ((&other != &lead) && (&unit < &other));
+}
+
+bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & lead)
+{
+    const auto blocks = [&](const Unit & other)
+    {
+        if ((&other == &unit) || !other.isActive() || other.isAircraft())
+        {
+            return false;
+        }
+
+        if (!other.undo.valid)
+        {
+            return sameTile(other.position, unit.undo.position);
+        }
+
+        return sameTile(other.undo.position, unit.undo.position) && !goesFirst(unit, other, lead);
+    };
+
+    return !unit.isAircraft() && std::ranges::any_of(battlefield.allUnits(), blocks);
+}
+
+void keepBlockedUnits(Battlefield & battlefield, const Unit & lead)
+{
+    const auto units = battlefield.allUnits();
+    const auto findBlocked = [&]
+    {
+        return std::ranges::find_if(units,
+                                    [&](const Unit & unit) { return unit.undo.valid && isBlocked(battlefield, unit, lead); });
+    };
+
+    for (auto blocked = findBlocked(); blocked != units.end(); blocked = findBlocked())
+    {
+        blocked->undo.valid = false;
+    }
+}
+
+} // namespace
+
 void undoOrder(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     const Unit & lead = battlefield.units.at(battlefield.selected);
+    keepBlockedUnits(battlefield, lead);
 
     for (int i = 0; i < battlefield.count; i++)
     {
         Unit & unit = battlefield.units.at(i);
 
-        if (!unit.undo.valid || ((&unit != &lead) && (!battlefield.moveInFormation || !sameDetachment(unit, lead))))
+        if (!unit.undo.valid || !sameDetachment(unit, lead))
         {
             continue;
         }
 
         const Position old = unit.position;
         unit.position = unit.undo.position;
+
+        if (unit.altitude != unit.undo.altitude)
+        {
+            unit.altitude = unit.undo.altitude;
+            unit.flightFloor = unit.undo.flightFloor;
+            unit.flightDelta = unit.flightDelay = 0;
+        }
+
         unit.movement = unit.undo.movement;
         unit.uses = unit.undo.uses;
         unit.flags = unit.undo.flags;
@@ -325,7 +384,7 @@ void undoOrder(BattleGame & game)
             member.walking = false;
         }
 
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
 
         game.events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 

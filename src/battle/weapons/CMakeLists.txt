@@ -6,6 +6,7 @@ target_sources(fl_battle PRIVATE
     field_tiles.cpp
     firing.cpp
     flame.cpp
+    gunnery.cpp
     kustom_kannon.cpp
     landing.cpp
     launch.cpp
@@ -14,7 +15,10 @@ target_sources(fl_battle PRIVATE
     projectiles.cpp
     pulsa_rokkit.cpp
     pulse_field.cpp
+    recoil.cpp
     shot.cpp
+    snap_fire.cpp
+    tile_fire.cpp
     volley.cpp
     vortex_missile.cpp
     warp_missile.cpp

@@ -54,7 +54,6 @@ int deploymentCards(const Game * game,
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
-        // An Imperial AI has no match for some Ork detachments.
         if (enemy->keys.at(i) < 0)
         {
             continue;
@@ -161,7 +160,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
         for (int i = 0; i < session->count; i++)
         {
-            scatterSquadMembers(game->session, session->units.at(i), CosmeticRandom{game->rng});
+            scatterSquadMembers(*game, session->units.at(i));
         }
 
         session->selected = session->count;
@@ -181,7 +180,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
         for (int i = session->selected; i < session->count; i++)
         {
-            scatterSquadMembers(game->session, session->units.at(i), CosmeticRandom{game->rng});
+            scatterSquadMembers(*game, session->units.at(i));
         }
 
         return true;
@@ -199,7 +198,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(game->session, session->units.at(i), CosmeticRandom{game->rng});
+        scatterSquadMembers(*game, session->units.at(i));
     }
 
     if (!regionalForce(game, 1, enemy, session->armies.front().points))
@@ -261,7 +260,7 @@ bool startSkirmish(Game * game)
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(game->session, session->units.at(i), CosmeticRandom{game->rng});
+        scatterSquadMembers(*game, session->units.at(i));
     }
 
     return battle_view::start(game);

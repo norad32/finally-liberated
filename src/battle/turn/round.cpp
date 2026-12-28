@@ -139,7 +139,6 @@ void repairExtended(BattleGame & game, Unit & unit)
         }
     }
 
-    /* The per-mount loop in the reference starts with a zero bit mask. */
     if (unit.markedSlots != unit.disabledSlots)
     {
         if (((unit.disabledSlots & drive_flag::destroyed) != 0U) && ((dice.roll("repair_extended:6") % 3) == 0))
@@ -159,8 +158,6 @@ void prepareRound(BattleGame & game)
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
 
-    /* Dismissing the scoring prompt restores the allowances shown before recovery and panel
-       refresh. */
     if ((battlefield.review != 0) && !battle->noSelection)
     {
         const Unit & selected = battlefield.units.at(battlefield.selected);
@@ -260,7 +257,7 @@ bool refreshRound(BattleGame & game)
         {
             f.digging = false;
             f.dugIn = true;
-            scatterSquadMembers(game.battlefield, f, CosmeticRandom{game.rng});
+            scatterSquadMembers(game, f);
         }
 
         refreshAllowance(f, battlefield.round, Dice{game.rng});
@@ -382,7 +379,6 @@ void finishRound(BattleGame & game)
     prepareRound(game);
     const bool withdrawing = refreshRound(game);
 
-    // Alternating activations start with the first army that can act.
     for (int side = 0; (game.sharedTurn != 0) && (battlefield.review == 0) && (side < battlefield.armyCount); side++)
     {
         if (hasOrders(battlefield, side))

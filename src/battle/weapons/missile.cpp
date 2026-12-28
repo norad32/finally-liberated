@@ -10,7 +10,6 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -30,15 +29,13 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
     const auto end = shot.cell;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
     const int slot = (vortex || unit.isTitan()) ? 2 : 0;
-    const Pixel offset = weapon::mountOffset(unit, slot, angle);
-    const Pixel origin = combat::tilePoint(battlefield.map, from);
+    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, slot, angle);
     Flight & flight = shot.flight;
-    flight.height = binary::signExtend(unit.unitType->offsets.at(slot).at(2));
+    flight.height = weapon::mountHeight(unit, slot);
     flight.endHeight = vortex ? board::elevationStep : flight.height + combat::missileRise;
-    flight.x = origin.x + offset.x;
-    flight.y = origin.y + offset.y;
+    flight.x = muzzle.x;
+    flight.y = muzzle.y;
     flight.delay = vortex ? vortexDelayMs : 1;
-    const Pixel muzzle{.x = flight.x, .y = flight.y};
     Pixel aim = combat::tilePoint(battlefield.map, end);
     aim.x += static_cast<int>(vortex && (from.x == end.x));
     const int span = combat::longestSide(muzzle, aim);

@@ -280,7 +280,7 @@ void closeSetup(Game * game)
         {
             session.battleView->repaint = true;
             session.battleView->picked = false;
-            showRange(session);
+            showRange(*game);
         }
 
         return;

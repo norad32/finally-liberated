@@ -180,8 +180,8 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
     flight.y = screenY(map, start);
     flight.dx = (unit.position.x * board::tilePixels) + static_cast<int>(fixed) - flight.x;
     flight.dy = screenY(map, unit.position) + static_cast<int>(fixed) - flight.y;
-    flight.steps = (abs(flight.dx) > abs(flight.dy) ? abs(flight.dx) : abs(flight.dy)) / Flight::dropStep;
     flight.travelStep = Flight::dropStep;
+    flight.steps = flight.wholeSteps();
     flight.endHeight = 0;
     flight.height = unit.isSquad() ? 0 : vehicleHeight;
     push.hit = dice.roll("impact_event:4");
@@ -294,7 +294,6 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     }
 
     weapon::fly(battle, shot, flight.angle, to.x, to.y, span);
-    flight.steps = (combat::longestSide(muzzle, to) / Flight::pulseStep) + 1;
     battle.phase.followToTile(battle.timing.missiles.at(flight.sheet).flight.at(flight.angle).ms.front() *
                               ((span / Flight::pulseStep) + 1) / 2);
     battle.areaFocus = shot.cell;
@@ -416,7 +415,7 @@ void landPush(BattleGame & game, Unit & unit, const Push & push)
 
     if (unit.isSquad())
     {
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
 
         if (!final && (binary::parity(push.impactRoll) == 0))
         {

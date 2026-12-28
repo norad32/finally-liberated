@@ -36,6 +36,7 @@ struct Route
     int heading;
     int frame;
     int driveBank;
+    int driveHeading;
     Position goal;
     Position next;
     bool active;
@@ -50,6 +51,8 @@ struct Route
 struct Undo
 {
     Position position;
+    int altitude;
+    int flightFloor;
     int movement;
     int uses;
     uint32_t flags;
@@ -57,7 +60,6 @@ struct Undo
     bool valid;
 };
 
-// One animated member of a squad, not an independently selectable unit.
 struct Member
 {
     int x;
@@ -85,13 +87,13 @@ namespace unit_flag
 inline constexpr uint32_t lineOfSightMask = 0xfU; // One bit per army with a line of sight to the unit.
 inline constexpr uint32_t retreating = 0x10U;
 inline constexpr uint32_t footprintPending = 0x20U;
-inline constexpr uint32_t withdrawing = 0x80U; // A retreating unit that still has to move this turn.
+inline constexpr uint32_t withdrawing = 0x80U;
 inline constexpr uint32_t squad = 0x200U;
 inline constexpr uint32_t shielded = 0x400U;
 inline constexpr uint32_t titan = 0x800U;
 inline constexpr uint32_t aircraft = 0x1000U;
 inline constexpr uint32_t inTransit = 0x2000U;
-inline constexpr uint32_t waiting = 0x4000U;  // For the unit on the next tile to move on.
+inline constexpr uint32_t waiting = 0x4000U;
 inline constexpr uint32_t inBubble = 0x8000U; // Its next shots hit the unit itself.
 inline constexpr uint32_t moveOrFire = 0x10000U;
 inline constexpr uint32_t fireAndMove = 0x20000U;
@@ -188,8 +190,9 @@ struct Unit
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool dugIn{};
+    bool followersDugIn{};
     bool recoilPending{};
-    bool recoilBegan{}; // With this step.
+    bool recoilBegan{};
     /* Parked strike craft share bit 0x200000 with casualties, but
        still belong to the detachment and take part in turn refresh. */
     bool unmarkedRotation{};
@@ -199,13 +202,21 @@ struct Unit
     [[nodiscard]] bool isSquad() const { return (flags & unit_flag::squad) != 0U; }
     [[nodiscard]] bool isTitan() const { return (flags & unit_flag::titan) != 0U; }
     [[nodiscard]] bool isAircraft() const { return (flags & unit_flag::aircraft) != 0U; }
-    [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }     // On the map and not aboard.
+    [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }
     [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
     [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
-    // The state to which Undo returns if the unit moves on from here.
     [[nodiscard]] Undo undoPoint() const
     {
-        return {.position = position, .movement = movement, .uses = uses, .flags = flags, .dugIn = dugIn, .valid = true};
+        return {
+            .position = position,
+            .altitude = altitude,
+            .flightFloor = flightFloor,
+            .movement = movement,
+            .uses = uses,
+            .flags = flags,
+            .dugIn = dugIn,
+            .valid = true,
+        };
     }
 
     // A model that dies on the move keeps its walking mark.
@@ -230,10 +241,8 @@ struct Unit
     }
 };
 
-// The `viewer` of a battle that nobody watches.
 inline constexpr int nobody = -1;
 
-// The armies' lines of sight are found again when the unit or an enemy moves.
 [[nodiscard]] inline bool hasLineOfSight(int side, const Unit & unit)
 {
     return (side != nobody) && ((unit.flags & binary::bit(side)) != 0U);

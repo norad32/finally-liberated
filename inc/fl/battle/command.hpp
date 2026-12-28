@@ -56,7 +56,6 @@ struct DigIn
     int unitIndex{};
 };
 
-// Costs no movement.
 struct LeaveCover
 {
     int unitIndex{};
@@ -78,10 +77,10 @@ struct Disembark
     int unitIndex{}; // The transport.
 };
 
+// Takes back every move since the unit was selected, also those of units that moved in formation with it.
 struct Undo
 {
     int unitIndex{};
-    bool inFormation{};
 };
 
 struct Select
@@ -103,7 +102,6 @@ struct CycleTarget
     int bank{};
 };
 
-// Switches between the two weapons of the third bank.
 struct SwitchMount
 {
     static constexpr bool allowedInReview = true;
@@ -121,25 +119,52 @@ struct RecallAircraft
     static constexpr bool allowedWhileBusy = true;
 };
 
-// The detachment gets no more orders this turn.
 struct FinishDetachment
 {
     int detachment{};
 };
 
-// Continues after the card that announces the next army.
 struct StartTurn
 {
     static constexpr bool allowedInReview = true;
     static constexpr bool allowedWhileBusy = true;
+    static constexpr bool alwaysByPlayer = true;
 };
 
 struct SetSpeed
 {
     static constexpr bool allowedInReview = true;
     static constexpr bool allowedWhileBusy = true;
+    static constexpr bool alwaysByPlayer = true;
     static constexpr int fastest = 5;
     int speed{};
+};
+
+// Sets what the map shows: nothing, movement or weapon range. As in the original, the search for the
+// range also changes which tiles count as occupied.
+struct ShowRange
+{
+    static constexpr bool allowedInReview = true;
+    static constexpr bool allowedWhileBusy = true;
+    static constexpr bool alwaysByPlayer = true;
+    static constexpr int modes = 3;
+    int mode{};
+};
+
+struct SelectBank
+{
+    static constexpr bool allowedInReview = true;
+    static constexpr bool allowedWhileBusy = true;
+    static constexpr bool alwaysByPlayer = true;
+    int bank{};
+};
+
+struct SetFormation
+{
+    static constexpr bool allowedInReview = true;
+    static constexpr bool allowedWhileBusy = true;
+    static constexpr bool alwaysByPlayer = true;
+    bool together{};
 };
 
 struct EndTurn
@@ -170,11 +195,14 @@ using Command = std::variant<battle_command::Move,
                              battle_command::FinishDetachment,
                              battle_command::StartTurn,
                              battle_command::SetSpeed,
+                             battle_command::ShowRange,
+                             battle_command::SelectBank,
+                             battle_command::SetFormation,
                              battle_command::EndTurn>;
 
 enum class Rejection : uint8_t
 {
-    Busy, // Another order is still under way.
+    Busy,
     BattleOver,
     WrongUnit,
     Refused,
@@ -194,6 +222,7 @@ enum class Rejection : uint8_t
 struct RecordedCommand
 {
     uint32_t step{};
+    uint32_t random{}; // The state of the generator before the order. Voices draw from it too.
     Command command;
     uint64_t hash{};
 };

@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -80,6 +81,27 @@ TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay",
     CHECK_FALSE(routes::beginStep(*game, *shooter));
     CHECK(shooter->route.count == 0);
     CHECK(shooter->movement == 6);
+}
+
+TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasTurned", "[battle][orders]")
+{
+    for (int heading = 0; heading < board::directions; heading++)
+    {
+        auto & drive = timing->drive.front().at(heading);
+        drive.count = 1;
+        drive.steps.front() = {.ms = 10, .dx = heading == 2 ? 2 : 0, .dy = heading == 0 ? -2 : 0};
+    }
+
+    REQUIRE(advance());
+    shooter->position.facing = board::standing(2);
+    int ticks = 0;
+
+    while (!routes::driveTick(*shooter, 10) && (ticks < 100))
+    {
+        ticks++;
+    }
+
+    CHECK(ticks < 100);
 }
 
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsDugIn", "[battle][orders]")
@@ -328,6 +350,68 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_ReturnSquadToCover_If_ItMovedInFormat
     CHECK_FALSE(mate.dugIn);
     undoOrder(*game);
     CHECK(mate.dugIn);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_TakeBackWholeFormation_If_FormationWasSwitchedOff", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 14, .y = 14});
+    mate.movement = 8;
+    session->moveInFormation = true;
+    REQUIRE(issueOrder(*game, 10, 6));
+    REQUIRE(mate.undo.valid);
+    shooter->position.y = 6;
+    mate.position.y = 10;
+    session->moveInFormation = false;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(mate.position.y == 14);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_LeaveUnitInPlace_If_ItsOldTileIsTaken", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 14, .y = 14});
+    const Unit & blocker = add(type, 0, {.x = 10, .y = 10});
+    shooter->undo = shooter->undoPoint();
+    mate.undo = mate.undoPoint();
+    shooter->position.y = 6;
+    mate.position.y = 8;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 6);
+    CHECK(mate.position.y == 14);
+    CHECK(blocker.position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_SendOnlyOneBack_If_MateFoundEnemyOnOldTileOfLeader", "[battle][orders]")
+{
+    Unit & mate = add(type, 0, {.x = 10, .y = 10});
+    shooter->undo = shooter->undoPoint();
+    mate.undo = mate.undoPoint();
+    shooter->position.y = 6;
+    mate.position.y = GENERATE(8, 10);
+    undoOrder(*game);
+    CHECK_FALSE(sameTile(shooter->position, mate.position));
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_BringAircraftBack_If_UnitStandsBelow", "[battle][orders]")
+{
+    add(type, 0, {.x = 10, .y = 10});
+    shooter->flags |= unit_flag::aircraft;
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestoreAltitude", "[battle][orders]")
+{
+    shooter->flags |= unit_flag::aircraft;
+    shooter->altitude = 3 * board::elevationStep;
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    shooter->altitude = board::elevationStep;
+    undoOrder(*game);
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->altitude == 3 * board::elevationStep);
 }
 
 TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
@@ -720,10 +804,10 @@ TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][order
     shooter->dugIn = true;
     const int movement = shooter->movement;
     const auto dice = game->rng.state;
-    session->viewOf(*shooter).childDugIn = true;
+    shooter->followersDugIn = true;
     CHECK(leaveCover(*game, *shooter));
     CHECK_FALSE(shooter->dugIn);
-    CHECK_FALSE(session->viewOf(*shooter).childDugIn);
+    CHECK_FALSE(shooter->followersDugIn);
     CHECK(shooter->movement == movement);
     CHECK(game->rng.state == dice);
     CHECK_FALSE(leaveCover(*game, *shooter));
@@ -740,4 +824,37 @@ TEST_CASE_METHOD(DigIn, "DigIn_Should_BlameGroundFirst_If_SquadHasMovedToo", "[b
     shooter->movement = 0;
     session->map.city = true;
     CHECK(digIn(*game, *shooter) == DigInResult::WrongGround);
+}
+
+namespace
+{
+
+// A squad has used up its movement on the way to the north. Its leader is walking north-east.
+struct LastStep : Orders
+{
+    static constexpr Position planned{.x = 10, .y = 9};
+    Position turned = board::adjacent(shooter->position, 1);
+
+    LastStep()
+    {
+        shooter->flags |= unit_flag::squad;
+        shooter->movement = 0;
+        shooter->members.at(board::leader).action = board::withHeading(board::advancing, 1);
+        shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_FollowLeader_If_MoveHasEnded", "[battle][orders]")
+{
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, turned));
+}
+
+TEST_CASE_METHOD(LastStep, "Midpoint_Should_KeepPlannedTile_If_AnotherUnitStandsInTheWay", "[battle][orders]")
+{
+    add(type, 0, turned);
+    routes::midpoint(*session, *shooter);
+    CHECK(sameTile(shooter->position, planned));
 }

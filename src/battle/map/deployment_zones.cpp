@@ -54,7 +54,6 @@ constexpr EdgeAreas assaultDefense = {
     },
 };
 
-// The defender gives up both corners to the flanking zones.
 constexpr EdgeAreas flankDefense = {
     {
         {.x = 10, .y = 55, .w = 50, .h = 15},

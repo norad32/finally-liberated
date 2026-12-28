@@ -13,7 +13,6 @@ namespace weapon
 {
 
 void detonatePulsa(BattleGame & game, Pulse & pulse);
-// Returns false once the field is gone.
 [[nodiscard]] bool finishExpandingPulsa(BattleGame & game, Pulse & pulse);
 
 } // namespace weapon

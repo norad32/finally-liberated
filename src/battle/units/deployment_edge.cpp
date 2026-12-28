@@ -37,7 +37,6 @@ bool isExitTile(const Cell * cell)
            (board::terrainKind(cell->terrain) == board::blockedTerrain);
 }
 
-/* Scan past the north boundary or up to the south one. */
 Position boundaryCell(const Battlefield & battlefield, Position goal)
 {
     goal.x = std::max(goal.x, 1);

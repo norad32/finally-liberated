@@ -186,6 +186,14 @@ TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitWasSelected", "[b
     CHECK(shooter->position.y == 10);
 }
 
+TEST_CASE_METHOD(Orders, "Undo_Should_BeRejected_If_AnotherUnitGotAnOrder", "[battle][command]")
+{
+    add(type, 0, {.x = 14, .y = 10});
+    shooter->undo = {.position = {.x = 10, .y = 12}, .movement = 8, .valid = true};
+    CHECK(order(Face{.unitIndex = 2, .heading = 1}));
+    CHECK(order(battle_command::Undo{}) == rejected(Rejection::NothingToUndo));
+}
+
 TEST_CASE_METHOD(Orders, "Disembark_Should_BeRejected_If_TransportIsEmpty", "[battle][command]")
 {
     CHECK(order(Disembark{}) == rejected(Rejection::NoPassengers));
@@ -194,6 +202,53 @@ TEST_CASE_METHOD(Orders, "Disembark_Should_BeRejected_If_TransportIsEmpty", "[ba
 TEST_CASE_METHOD(Orders, "Embark_Should_BeRejected_If_TransportIsHostile", "[battle][command]")
 {
     CHECK(order(Embark{.transport = 1}) == rejected(Rejection::NoTransport));
+}
+
+TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][command]")
+{
+    const UnitType carrier{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .category = 1};
+    add(carrier, 0, {.x = 12, .y = 10});
+    shooter->flags |= unit_flag::squad;
+    shooter->undo = {.position = {.x = 10, .y = 12}, .movement = 8, .valid = true};
+    REQUIRE(order(Embark{.transport = 2}));
+    CHECK(order(battle_command::Undo{}) == rejected(Rejection::NothingToUndo));
+    CHECK(shooter->transportId);
+}
+
+TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[battle][command]")
+{
+    shooter->route.active = true;
+    const uint64_t before = hash();
+    CHECK(order(Face{.heading = 3}) == rejected(Rejection::Busy));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "SelectBank_Should_BeRefused_If_BankDoesNotExist", "[battle][command]")
+{
+    const int bank = GENERATE(-1, 4);
+    CHECK(order(battle_command::SelectBank{.bank = bank}) == rejected(Rejection::Refused));
+    CHECK(order(battle_command::SelectBank{.bank = 3}));
+    CHECK(battle->bank == 3);
+}
+
+TEST_CASE_METHOD(Orders, "ShowRange_Should_BeRefused_If_ModeDoesNotExist", "[battle][command]")
+{
+    const int mode = GENERATE(-1, 3);
+    CHECK(order(battle_command::ShowRange{.mode = mode}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_HeadingDoesNotExist", "[battle][command]")
+{
+    const int heading = GENERATE(-1, 8, 100);
+    const uint64_t before = hash();
+    CHECK(order(Face{.heading = heading}) == rejected(Rejection::Refused));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Fire_Should_BeRejected_If_TargetDoesNotExist", "[battle][command]")
+{
+    const int unitIndex = GENERATE(-2, 2);
+    CHECK(order(Fire{.target = unitIndex}) == rejected(Rejection::WrongUnit));
 }
 
 TEST_CASE_METHOD(Orders, "CallAircraft_Should_BeRejected_If_ThereIsNone", "[battle][command]")

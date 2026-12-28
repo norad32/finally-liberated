@@ -25,7 +25,6 @@
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 
 namespace
 {
@@ -122,7 +121,7 @@ void startDrop(const Battlefield & battlefield, Projectile & shot, Unit & unit, 
     flight.height = squad ? 0 : impactHeight;
     flight.endHeight = 2 * flight.height;
     flight.travelStep = Flight::dropStep;
-    flight.steps = std::max(abs(flight.dx), abs(flight.dy)) / flight.travelStep;
+    flight.steps = flight.wholeSteps();
 
     if (!squad)
     {
@@ -165,9 +164,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
     }
 
     const int angle = tileDirection(start.x, start.y, targetTile.x, targetTile.y, 0);
-    const Pixel offset = weapon::mountOffset(attacker, 0, board::heading(start.facing));
-    const Pixel muzzle = combat::tilePoint(battlefield.map, start);
-    const Pixel from{.x = muzzle.x + offset.x, .y = muzzle.y + offset.y};
+    const Pixel muzzle = weapon::muzzle(battlefield.map, attacker, 0, board::heading(start.facing));
     const Pixel aim = combat::tilePoint(battlefield.map, targetTile);
 
     for (int i = 0; i < beams; i++)
@@ -180,10 +177,10 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
             .cell = targetTile,
             .flight =
                 {
-                    .x = from.x,
-                    .y = from.y,
+                    .x = muzzle.x,
+                    .y = muzzle.y,
                     .delay = firstDelayMs + (beamSpacingMs * i),
-                    .height = attacker.unitType->offsets.front().at(2),
+                    .height = weapon::mountHeight(attacker, 0),
                 },
             .data =
                 LiftBeam{
@@ -194,7 +191,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
                     .landingFacing = facing,
                 },
         };
-        weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, combat::longestSide(from, aim));
+        weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, combat::longestSide(muzzle, aim));
     }
 }
 
@@ -225,7 +222,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     if (squad)
     {
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
         // As in the original, the search takes the pixels for a column and a row.
         const Pixel point = combat::tilePoint(battlefield.map, unit.position);
         const Tile mistaken{.column = point.x, .row = point.y};
@@ -244,7 +241,6 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     if (!squad && !unit.isAircraft() && (battle.fallenCount > before))
     {
-        // The fall moves in fixed steps and ends just short of the tile's centre.
         Fallen & wreck = battle.fallen.at(before);
         const Pixel end = projectilePosition(projectile.flight, projectile.flight.steps).point;
         wreck.x = end.x;

@@ -5,6 +5,6 @@ struct Game;
 namespace battle_camera
 {
 
-void listen(Game & game); // Shows the scene of each battle event.
+void listen(Game & game);
 
 } // namespace battle_camera

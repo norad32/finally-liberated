@@ -2,9 +2,9 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/combat/targeting.hpp"
+#include "battle/combat/separation.hpp"
 #include "battle/combat/tower_power.hpp"
-#include "battle/weapons/firing.hpp"
+#include "battle/weapons/recoil.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -20,9 +20,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -58,13 +56,12 @@ void startFlight(const Map & map, Dice dice, Spark & spark)
     flight.dx = end.x - flight.x;
     flight.dy = end.y - flight.y;
     flight.travelStep = slowest + (dice.roll("special_spark:1") % speeds);
-    flight.steps = (std::max(abs(flight.dx), abs(flight.dy)) / flight.travelStep) + 1;
+    flight.steps = flight.wholeSteps() + 1;
     spark.flying = true;
     spark.frame = Spark::hidden;
     spark.delay = startMs;
 }
 
-// Returns false once the spark has reached the tower.
 bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -111,7 +108,6 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
     battle.phase.awaitImpact();
 }
 
-// Kills every squad nearby, on both sides, and then the tower itself.
 void explode(BattleGame & game, Unit & tower)
 {
     const int radius = 1 + (Dice{game.rng}.roll("overload_event:1") % 3);
@@ -148,9 +144,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
     Weapon charged = weapon;
     charged.penetration = static_cast<int8_t>(power->strength);
     const int chance = power->chance - coverValue(*mapCell(battlefield.map, target.position.x, target.position.y));
-    const Pixel offset = weapon::mountOffset(tower, 0, board::heading(tower.position.facing));
-    const Pixel origin = combat::tilePoint(battlefield.map, tower.position);
-    const Pixel muzzle{.x = origin.x + offset.x, .y = origin.y + offset.y};
+    const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::heading(tower.position.facing));
     const int angle = tileDirection(tower.position.x, tower.position.y, target.position.x, target.position.y, 0);
     // As in the original, no shot of a volley penetrates once a shield or armour has held.
     auto hit = combat::ImpactResult::Penetrated;
@@ -190,7 +184,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = firstShotMs + (shotSpacingMs * i),
-                    .height = binary::signExtend(tower.unitType->offsets.front().at(2)),
+                    .height = weapon::mountHeight(tower, 0),
                     .endHeight = board::elevationStep,
                 },
         };
@@ -205,7 +199,7 @@ void weapon::dischargeTower(BattleGame & game, const Projectile & shot)
 
     if (!tower.isDestroyed())
     {
-        combat::startRecoil(tower, game.battlefield.viewOf(tower), 0);
+        combat::startRecoil(game, tower, 0);
     }
 
     game.events(battle_event::TowerDischarged{.unitIndex = shot.source});

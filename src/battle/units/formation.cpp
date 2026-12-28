@@ -17,7 +17,6 @@ constexpr int spriteChoices = 10;
 
 } // namespace
 
-/* The member with the lowest delay gets the leader slot. */
 void makeSquad(Unit & unit, CosmeticRandom random)
 {
     int lowest = 0;

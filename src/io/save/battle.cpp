@@ -116,7 +116,7 @@ void prepareRestoredUnits(Session & session, Random & rng)
     {
         for (int i = 0; i < session.count; i++)
         {
-            scatterSquadMembers(session, session.units.at(i), CosmeticRandom{rng});
+            scatterSquadMembers(session.units.at(i), CosmeticRandom{rng});
         }
     }
 }

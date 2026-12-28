@@ -25,7 +25,7 @@ bool endStrike(BattleGame & game)
         return false;
     }
 
-    recall(battlefield);
+    recall(game);
     battlefield.selected = std::exchange(battle.priorSelection, -1);
     const Unit & unit = battlefield.units.at(battlefield.selected);
     battle.noSelection = unit.detached;
@@ -115,8 +115,6 @@ void cycleUnit(BattleGame & game, int previous)
     selectUnit(game, next);
 }
 
-/* Cycle in roster order, skipping passengers, parked or spent units. On a restored null
-   selection the search starts at the head. */
 int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
 {
     int i = previous;

@@ -8,12 +8,11 @@ enum class PhaseResult : uint8_t
 {
     Continue,
     Stop,
-    Decide, // The computer gives its next order.
+    Decide,
     Handover,
-    Vanquished, // The result is known and shown.
+    Vanquished,
 };
 
-// What the screen does between the rules of one step. A battle without a screen does nothing.
 class StepView
 {
 public:
@@ -32,12 +31,9 @@ public:
     virtual void afterUnits(int /*ms*/) {}
 };
 
-// Returns false once the battle is closed.
 bool stepBattle(BattleGame & game, int ms, StepView & view);
 
-// Starts the next action of the current phase, every 200 ms.
 PhaseResult dispatchPhase(BattleGame & game);
 PhaseResult giveAiOrder(BattleGame & game);
 
-// Advances a battle without a screen by one step, turn cards included. Returns false once it is over.
 bool advanceBattle(BattleGame & game);

@@ -40,7 +40,6 @@ void accumulateHits(Projectile & shot, combat::ImpactResult result)
     }
 }
 
-// Returns where the shot ends.
 Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -72,7 +71,6 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     {
         const int roll = Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
 
-        // In a bubble, shots can't miss until one penetrates.
         if ((roll <= chance) || (inBubble && (shot.hits == 0)))
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, *weapon, aim);

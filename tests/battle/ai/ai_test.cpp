@@ -114,7 +114,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle]
 TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
 {
     battle->sortie = target;
-    air_support::recall(*session);
+    air_support::recall(*game);
     CHECK(battle->sortie == nullptr);
     CHECK((target->flags & unit_flag::destroyed) != 0U);
     CHECK(target->position.y == -2);

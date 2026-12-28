@@ -34,7 +34,6 @@ struct MissileTiming
     std::array<FrameTimes<missile_art::missileFrames>, record_size::directions> flight{};
 };
 
-// One animation step and how far it moves the sprite.
 struct MotionStep
 {
     int ms{};
@@ -66,7 +65,7 @@ struct UnitTiming
     const UnitType * unitType{};
     std::array<Directions, 3> recoil{};
     std::array<Directions, 2> dugInRecoil{};
-    Directions charge{};                     // Only units that load up before a shot.
+    Directions charge{};
     std::array<Directions, 2> closeCombat{}; // The second one is for dug-in units. Weapons sound at the marks.
     using Motion = std::array<MotionSteps, record_size::directions>;
     Motion walk{};
@@ -78,7 +77,7 @@ struct UnitTiming
     std::array<int, idleBanks> idleCount{};
     Directions dugIn{};
     FrameTimes<idleBanks> dig{};
-    int channels{};                      // Separately drawn parts of a vehicle.
+    int channels{};
     std::unique_ptr<UnitTiming> members; // Null if they move like their leader.
 };
 

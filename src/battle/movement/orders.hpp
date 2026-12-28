@@ -16,11 +16,10 @@ enum class DigInResult : uint8_t
 {
     Started,
     Refused,
-    WrongGround, // For example in a city.
+    WrongGround,
     TooTired,
 };
 
 [[nodiscard]] DigInResult digIn(const BattleGame & game, Unit & unit);
 
-// Returns false if the unit isn't dug in.
 bool leaveCover(const BattleGame & game, Unit & unit);

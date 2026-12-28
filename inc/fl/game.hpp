@@ -367,8 +367,7 @@ void resultInput(Game * game, Input input);
 bool attackRegion(Game * game, int region);
 
 void drawBattle(Game * game);
-void showRange(Session & session);
-void refreshSelection(Session * session);
+void showRange(Game & game); // Again, for a change of the map or the selected unit.
 void drawPrompt(Game * game, const char * text);
 bool layoutPrompt(Game * game, const char * text);
 void fitPanel(Rect * rect);

@@ -86,7 +86,7 @@ struct BattleEffects
     std::vector<Blast> explosions;
     std::vector<WreckFire> wreckFires;
     std::vector<LooseBurst> looseBursts;
-    std::vector<DoomedVehicle> doomed; // Their parts explode at the end of the tick.
+    std::vector<DoomedVehicle> doomed;
 
     [[nodiscard]] bool active() const
     {
@@ -98,10 +98,10 @@ struct BattleEffects
 namespace battle_effects
 {
 
-void listen(Game & game); // Shows an effect for each battle event.
+void listen(Game & game);
 void beforePulses(const Game & game, int elapsed);
 void afterPulses(Game & game, int elapsed);
 void afterShots(Game & game);
-void advance(Game & game, int elapsed); // All of these, with the fields and shots in between.
+void advance(Game & game, int elapsed);
 
 } // namespace battle_effects

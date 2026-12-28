@@ -35,7 +35,6 @@ bool weaponDisabled(const Unit & unit, int slot)
     return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(slot)) != 0U);
 }
 
-/* Deployment and AI use all banks, capped at twelve tiles. */
 void weaponBounds(const Unit & unit, int * maximum, int * minimum)
 {
     *minimum = *maximum = 0;
@@ -68,7 +67,6 @@ void weaponBounds(const Unit & unit, int * maximum, int * minimum)
 namespace
 {
 
-/* The third bank selects just one of a pair of mounts. */
 bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
 {
     const UnitType * unitType = unit.unitType;

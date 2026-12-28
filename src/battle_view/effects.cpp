@@ -6,7 +6,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/battle/unit_view.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -128,7 +128,6 @@ void show(Game & game, const battle_event::ShieldHeld & event)
     game.session.battleView->effects.shields.push_back(ShieldFlash{.unitIndex = event.unitIndex, .bank = bank});
 }
 
-// The detached field plays its final sequence at the wreck.
 void show(Game & game, const battle_event::ForceFieldLost & event)
 {
     game.session.battleView->effects.shields.push_back(
@@ -153,7 +152,6 @@ void show(Game & game, const battle_event::HullDamaged & event)
     game.session.battleView->effects.hullSmoke.push_back(smoke);
 }
 
-// The burst at a destroyed part is independent of the longer smoke plume at the point of impact.
 void show(Game & game, const battle_event::PartDestroyed & event)
 {
     game.session.battleView->effects.hullSmoke.push_back(HullSmoke{
@@ -220,8 +218,6 @@ void show(Game & game, const battle_event::BlastSpread & event)
     exposeImpact(game.session, Blast{.x = event.x, .y = event.y, .frame = event.frame});
 }
 
-/* A vehicle hit leaves a one-shot explosion followed by twenty smoke cycles. Neither
-   effect holds up the battle phase. */
 void tickBurst(const BattleView & view, VehicleBurst & burst, int elapsed)
 {
     if (burst.cycles == 0)
@@ -244,7 +240,6 @@ void tickBurst(const BattleView & view, VehicleBurst & burst, int elapsed)
 
         if (burst.frame == effectFrames)
         {
-            /* The newly allocated smoke sprite starts next tick. */
             burst.delay = 0;
             break;
         }
@@ -344,7 +339,6 @@ void advanceHullSmoke(Session & session, int elapsed)
 
                 if (puff.bursting)
                 {
-                    // The callback creates a new attached sprite for the next tick.
                     puff.bursting = false;
                     puff.delay = 0;
                     break;

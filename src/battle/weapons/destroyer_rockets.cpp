@@ -12,8 +12,6 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -43,9 +41,7 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
         return false;
     }
 
-    const Pixel offset = weapon::mountOffset(unit, 0, board::heading(unit.position.facing));
-    const Pixel origin = combat::tilePoint(battlefield.map, unit.position);
-    const Pixel muzzle{.x = origin.x + offset.x, .y = origin.y + offset.y};
+    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, 0, board::heading(unit.position.facing));
     const Pixel aim = combat::tilePoint(battlefield.map, shot.cell);
     const int angle = tileDirection(unit.position.x, unit.position.y, shot.cell.x, shot.cell.y, 0);
     const int span = combat::longestSide(muzzle, aim);
@@ -53,7 +49,7 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
     Flight & flight = shot.flight;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
-    flight.height = binary::signExtend(unit.unitType->offsets.front().at(2));
+    flight.height = weapon::mountHeight(unit, 0);
     flight.endHeight = board::elevationStep;
     flight.delay = rocketDelayMs;
 
@@ -69,7 +65,6 @@ bool weapon::launchDestroyerRocket(BattleGame & game, const Unit & unit, Project
 
     if (isDeflected(game, shot))
     {
-        // The field takes the blast away. The rocket goes on like an ordinary shot.
         shot.area = 0;
         shot.land(combat::ImpactResult::Deflected);
         shot.redirected = true;

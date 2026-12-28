@@ -1,6 +1,6 @@
 #include "battle/combat/morale.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "battle/combat/targeting.hpp"
+#include "battle/combat/separation.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -30,7 +30,6 @@ bool hasSupport(const Battlefield & battlefield, const Unit & unit)
                                });
 }
 
-// Two rolls for steadfast units, keeping the better one.
 int rollMorale(Dice dice, const Unit & unit)
 {
     const int test = combat::lossThreshold + (dice.roll("check_suppression:1") % suppressionRange);

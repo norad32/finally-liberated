@@ -11,7 +11,7 @@ struct WeaponProfile
     int minimum;
     bool indirect;
     bool antiAir;
-    int bank; // The next bank with shots left, starting from the requested one.
+    int bank;
 };
 const Weapon * unitWeapon(const Unit & unit, int slot);
 [[nodiscard]] WeaponProfile weaponProfile(const Unit & unit, int bank);

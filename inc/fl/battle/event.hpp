@@ -1,6 +1,9 @@
 #pragma once
 
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string_view>
@@ -156,7 +159,6 @@ struct BlastSpread
     bool operator==(const BlastSpread &) const = default;
 };
 
-// Something worth watching happens at this unit.
 struct UnitActed
 {
     int unitIndex{};
@@ -193,7 +195,6 @@ struct MovePlanned
     bool operator==(const MovePlanned &) const = default;
 };
 
-// The unit has started the first step of a new order.
 struct FirstStepTaken
 {
     int unitIndex{};
@@ -297,8 +298,6 @@ struct CoverLeft
     bool operator==(const CoverLeft &) const = default;
 };
 
-// The site names the rule that let the unit act or lost it.
-// The unit had no target and found one by itself.
 struct TargetFound
 {
     int unitIndex{};
@@ -310,28 +309,24 @@ struct SelectionLeft
     bool operator==(const SelectionLeft &) const = default;
 };
 
-// The rules chose the next unit.
 struct UnitSelected
 {
     int unitIndex{};
     bool operator==(const UnitSelected &) const = default;
 };
 
-// The aircraft has left. This unit is selected again.
 struct StrikeEnded
 {
     int unitIndex{};
     bool operator==(const StrikeEnded &) const = default;
 };
 
-// Units that are still walking finish their step.
 struct MoveInterrupted
 {
     bool walking{};
     bool operator==(const MoveInterrupted &) const = default;
 };
 
-// The view waits at a tile until a shot lands there.
 struct ImpactAwaited
 {
     Position tile{};
@@ -348,7 +343,6 @@ struct AiDecides
     bool operator==(const AiDecides &) const = default;
 };
 
-// Blocked if the viewer can no longer give orders.
 struct RoundStarted
 {
     bool blocked{};
@@ -365,7 +359,6 @@ struct TurnStarted
     bool operator==(const TurnStarted &) const = default;
 };
 
-// The battle goes on after a prompt.
 struct TurnPassed
 {
     bool operator==(const TurnPassed &) const = default;
@@ -378,7 +371,7 @@ struct AutosaveDue
 
 struct BattleDecided
 {
-    std::optional<int> winner; // Empty after a draw.
+    std::optional<int> winner;
     bool operator==(const BattleDecided &) const = default;
 };
 
@@ -401,6 +394,83 @@ struct RouteTraced
     int x{};
     int y{};
     bool operator==(const RouteTraced &) const = default;
+};
+
+struct ModelsPlaced
+{
+    int unitIndex{};
+    bool operator==(const ModelsPlaced &) const = default;
+};
+
+struct SquadSnapped
+{
+    int unitIndex{};
+    bool followersWereDugIn{};
+    std::array<std::array<int8_t, 2>, board::squadMembers> previousPlaces{};
+    bool operator==(const SquadSnapped &) const = default;
+};
+
+struct ArrivedUnseen
+{
+    int unitIndex{};
+    bool operator==(const ArrivedUnseen &) const = default;
+};
+
+struct TileEntered
+{
+    int unitIndex{};
+    bool operator==(const TileEntered &) const = default;
+};
+
+struct LeaderStopped
+{
+    int unitIndex{};
+    int frame{};
+    bool operator==(const LeaderStopped &) const = default;
+};
+
+struct LeaderWaited
+{
+    int unitIndex{};
+    bool operator==(const LeaderWaited &) const = default;
+};
+
+struct RecoilStarted
+{
+    int unitIndex{};
+    int durationMs{};
+    int frames{};
+    bool operator==(const RecoilStarted &) const = default;
+};
+
+struct ModelFell
+{
+    int unitIndex{};
+    int member{};
+    int fallenIndex{};
+    bool operator==(const ModelFell &) const = default;
+};
+
+struct ChannelDamaged
+{
+    int unitIndex{};
+    bool operator==(const ChannelDamaged &) const = default;
+};
+
+struct AircraftLaunched
+{
+    int unitIndex{};
+    bool operator==(const AircraftLaunched &) const = default;
+};
+
+// It is off the map at once, but still seen leaving.
+struct AircraftRecalled
+{
+    int unitIndex{};
+    int x{};
+    int ground{};
+    int distance{};
+    bool operator==(const AircraftRecalled &) const = default;
 };
 
 } // namespace battle_event
@@ -466,7 +536,18 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::BattleDecided,
                            battle_event::ReviewEnded,
                            battle_event::ActionTraced,
-                           battle_event::RouteTraced>;
+                           battle_event::RouteTraced,
+                           battle_event::ModelsPlaced,
+                           battle_event::SquadSnapped,
+                           battle_event::ArrivedUnseen,
+                           battle_event::TileEntered,
+                           battle_event::LeaderStopped,
+                           battle_event::LeaderWaited,
+                           battle_event::RecoilStarted,
+                           battle_event::ModelFell,
+                           battle_event::ChannelDamaged,
+                           battle_event::AircraftLaunched,
+                           battle_event::AircraftRecalled>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;

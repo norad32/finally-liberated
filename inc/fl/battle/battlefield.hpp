@@ -8,7 +8,6 @@
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
@@ -30,7 +29,6 @@ inline constexpr uint32_t defense = 0x40U;
 
 } // namespace session_flag
 
-// The state of a battle that ends with it.
 struct BattleState
 {
     int difficulty{};
@@ -53,7 +51,6 @@ struct BattleState
     Region skirmish{};
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;
-    std::array<UnitView, game_limits::maxUnits> unitViews;
     Map map;
     DeploymentZones zones{};
     int selected{};
@@ -68,13 +65,10 @@ struct BattleState
         return static_cast<int>(&unit - units.data());
     }
 
-    // The units in use, in tactical order.
     [[nodiscard]] std::span<Unit> allUnits() noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
     [[nodiscard]] std::span<const Unit> allUnits() const noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
 
     [[nodiscard]] UnitRating & ratingOf(const Unit & unit) { return search.ratings.at(unitIndex(unit)); }
-    [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
-    [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }
 };
 
 /* Discarding a local Quick Battle leaves these tables owned by the menu until the next
@@ -86,7 +80,6 @@ struct RegionTable
     std::array<char, record_size::titleBytes> regiment{};
 };
 
-// All the state the rules use.
 struct Battlefield : RegionTable, BattleState // NOLINT(misc-multiple-inheritance) reset separately
 {
 };

@@ -8,7 +8,6 @@
 struct Battlefield;
 struct Unit;
 
-// Values of UnitRating::action.
 namespace ai_order
 {
 
@@ -20,13 +19,12 @@ inline constexpr int fire = 4; // Plus the weapon bank.
 
 } // namespace ai_order
 
-// What the computer would do with a unit, and how much that is worth.
 struct Assessment
 {
     UnitRating rating{};
-    int total{}; // Its share in the value of the detachment.
+    int total{};
     int target{-1};
-    bool holds{}; // Gets no more orders this turn.
+    bool holds{};
     bool weaponsRated{};
     std::optional<uint32_t> laterTarget;
 };

@@ -15,7 +15,6 @@ inline constexpr int routeCapacity = 15000;
 namespace board
 {
 
-// The direction of an offset in pixels. North if there is no offset.
 [[nodiscard]] int pointDirection(int dx, int dy);
 
 } // namespace board
@@ -36,7 +35,6 @@ inline constexpr std::array<std::array<int, board::directions>, 2> step_y = {
 namespace board
 {
 
-// The next tile in a direction. The facing stays the same.
 [[nodiscard]] constexpr Position adjacent(Position position, int direction)
 {
     const auto odd = static_cast<size_t>(static_cast<unsigned>(position.x) & 1U);

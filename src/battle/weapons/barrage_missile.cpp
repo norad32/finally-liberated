@@ -10,8 +10,6 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/runtime.hpp"
-#include <algorithm>
-#include <cstdlib>
 
 namespace
 {
@@ -71,7 +69,7 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     flight.dx = to.x - flight.x;
     flight.dy = to.y - flight.y;
     shot.cell = end;
-    flight.steps = (std::max(abs(flight.dx), abs(flight.dy)) / Flight::shotStep) + 1;
+    flight.steps = flight.wholeSteps() + 1;
     flight.remaining = 1;
     flight.frame = 0;
     return true;

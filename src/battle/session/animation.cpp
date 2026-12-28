@@ -9,9 +9,9 @@
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/effects.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -64,7 +64,6 @@ void tickMember(const Unit & unit, UnitView & unitView, int i, int dir, bool dug
        with zero elapsed time, independently of the leader. */
     if (delay < 0)
     {
-        // The recoil callback reinstalls idle as a new action, starting at step zero.
         frame = 0;
         unitView.nextPose.at(i) = false;
         unitView.poseDelay.at(i) += elapsed;
@@ -140,7 +139,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
             continue;
         }
 
-        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unitView.childDugIn);
+        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unit.followersDugIn);
         tickMember(unit, unitView, i, dir, dugIn, elapsed);
     }
 }
@@ -167,8 +166,6 @@ void tickMarkers(Game * game, int delta)
         }
     }
 
-    /* Exit SETs advance on scaled animation ticks too. The
-       first tick installs their first frame at age zero. */
     for (int i = 0; i < game->session.departures_count; i++)
     {
         int * age = &game->session.departures.at(i).age;
@@ -301,7 +298,6 @@ void tickReturnFlight(const Unit & unit, UnitView & unitView, int elapsed)
     }
 }
 
-// Shows each unit after its rules have moved on.
 void tickUnits(Game * game, int delta)
 {
     for (int i = 0; i < game->session.count; i++)

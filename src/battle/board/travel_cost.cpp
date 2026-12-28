@@ -40,9 +40,9 @@ bool canCrossEdge(unsigned mask, int d)
            ((binary::parity(d) != 0) && ((mask & binary::bit(board::diagonalCrossing + (d / 2))) != 0));
 }
 
-bool canPassFlank(const Map & map, int x, int y, int d, int bend)
+bool canPassFlank(const Map & map, Position from, int d, int bend)
 {
-    const Position tile = board::adjacent({.x = x, .y = y}, d);
+    const Position tile = board::adjacent(from, d);
     const Cell * cell = mapCell(map, tile.x, tile.y);
 
     if ((cell == nullptr) || (cell->crossings == 0U))
@@ -82,11 +82,7 @@ void report(const Unit ** blocker, const Unit * unit)
 
 int footprintCost(const Battlefield & battlefield,
                   const Unit & unit,
-                  int nx,
-                  int ny,
-                  Occupancy mode,
-                  bool originMarked,
-                  UnitClass unitClass,
+                  const routes::Step & step,
                   int cost,
                   const Unit ** blocker)
 {
@@ -106,7 +102,7 @@ int footprintCost(const Battlefield & battlefield,
         }
 
         const int dir = wide ? i : routes::headings.at(i);
-        const Position tile = board::adjacent({.x = nx, .y = ny}, dir);
+        const Position tile = board::adjacent(step.to, dir);
         const int cx = tile.x;
         const int cy = tile.y;
         const Cell * c = mapCell(battlefield.map, cx, cy);
@@ -118,15 +114,15 @@ int footprintCost(const Battlefield & battlefield,
 
         /* Skip the entire flank, including ground clearance, at the mover's occupied anchor. A
            reverse search clears that tag; reach and cover floods use the sentinel origin instead. */
-        if (!wide && originMarked && (mode != Occupancy::Ignore) && (cx == unit.position.x) && (cy == unit.position.y) &&
-            (occupancyAt(unit, cx, cy, false, battlefield.viewer) != 0U))
+        if (!wide && step.originMarked && (step.mode != Occupancy::Ignore) && (cx == unit.position.x) &&
+            (cy == unit.position.y) && (occupancyAt(unit, cx, cy, false, battlefield.viewer) != 0U))
         {
             continue;
         }
 
         /* A small unit can lose its tag on the map, for example after a nearby search. It then
            blocks larger units like any other. */
-        const Occupant other = routes::occupant(battlefield, unit, cx, cy, mode);
+        const Occupant other = routes::occupant(battlefield, unit, cx, cy, step.mode);
 
         if ((other.unit != nullptr) && (wide || ((other.tags & occupancy_rules::smallTag) == 0U)))
         {
@@ -134,7 +130,7 @@ int footprintCost(const Battlefield & battlefield,
             return route_flag::blocked;
         }
 
-        if (!canClearFlank(*c, wide, unitClass))
+        if (!canClearFlank(*c, wide, unit.unitType->unitClass()))
         {
             return route_flag::impassable;
         }
@@ -143,23 +139,27 @@ int footprintCost(const Battlefield & battlefield,
     return ((unit.unitType->flags & unit_type_flag::lowCost) != 0U) ? 1 : cost;
 }
 
+} // namespace
+
+routes::Step routes::toward(Position from, int direction, Occupancy mode, bool originMarked)
+{
+    return {
+        .from = from,
+        .to = direction < 0 ? from : board::adjacent(from, direction),
+        .direction = direction,
+        .mode = mode,
+        .originMarked = originMarked,
+    };
+}
+
 /* Each endpoint has its own edge permissions. Cardinal moves additionally have to fit
    through both sides of the corner. */
-int destinationCost(const Battlefield & battlefield,
-                    const Unit & unit,
-                    int x,
-                    int y,
-                    int nx,
-                    int ny,
-                    int d,
-                    Occupancy mode,
-                    bool originMarked,
-                    const Unit ** blocker = nullptr)
+int routes::price(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker)
 {
-    const Cell * from = mapCell(battlefield.map, x, y);
-    const Cell * cell = mapCell(battlefield.map, nx, ny);
-    const UnitClass unitClass = unit.unitType->unitClass();
-    const size_t category = std::to_underlying(unitClass);
+    const int d = step.direction;
+    const Cell * from = mapCell(battlefield.map, step.from.x, step.from.y);
+    const Cell * cell = mapCell(battlefield.map, step.to.x, step.to.y);
+    const size_t category = std::to_underlying(unit.unitType->unitClass());
 
     if ((from == nullptr) || (cell == nullptr) || (category >= sizeof costs / sizeof costs.front()))
     {
@@ -197,53 +197,37 @@ int destinationCost(const Battlefield & battlefield,
         }
 
         if ((binary::parity(d) == 0) &&
-            (!canPassFlank(battlefield.map, x, y, d + 1, 2) ||
-             !canPassFlank(battlefield.map, x, y, binary::masked((d + previousHeading), board::directionMask), -2)))
+            (!canPassFlank(battlefield.map, step.from, d + 1, 2) ||
+             !canPassFlank(battlefield.map, step.from, binary::masked((d + previousHeading), board::directionMask), -2)))
         {
             return route_flag::impassable;
         }
     }
 
-    if (const Unit * resident = routes::resident(battlefield, unit, nx, ny, mode); resident != nullptr)
+    if (const Unit * resident = routes::resident(battlefield, unit, step.to.x, step.to.y, step.mode); resident != nullptr)
     {
         report(blocker, resident);
         return route_flag::blocked;
     }
 
-    return footprintCost(battlefield, unit, nx, ny, mode, originMarked, unitClass, cost, blocker);
-}
-
-} // namespace
-
-int routes::price(const Battlefield & battlefield,
-                  const Unit & unit,
-                  int x,
-                  int y,
-                  int d,
-                  Occupancy mode,
-                  bool originMarked,
-                  const Unit ** blocker)
-{
-    const Position here{.x = x, .y = y};
-    const Position next = d < 0 ? here : board::adjacent(here, d);
-    return destinationCost(battlefield, unit, x, y, next.x, next.y, d, mode, originMarked, blocker);
+    return footprintCost(battlefield, unit, step, cost, blocker);
 }
 
 bool canDisembark(const Battlefield & battlefield, const Unit & unit, Position from, int x, int y, int facing)
 {
-    return destinationCost(battlefield, unit, from.x, from.y, x, y, facing, Occupancy::Live, true) <= passableLimit;
+    const routes::Step step{.from = from, .to = {.x = x, .y = y}, .direction = facing};
+    return routes::price(battlefield, unit, step) <= passableLimit;
 }
 
 bool canLand(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction)
 {
-    const Position position = unit.position;
-
-    if ((position.x == x) && (position.y == y))
-    {
-        direction = -1;
-    }
-
-    return destinationCost(battlefield, unit, position.x, position.y, x, y, direction, Occupancy::Live, true) <= passableLimit;
+    const Position goal{.x = x, .y = y};
+    const routes::Step step{
+        .from = unit.position,
+        .to = goal,
+        .direction = sameTile(unit.position, goal) ? -1 : direction,
+    };
+    return routes::price(battlefield, unit, step) <= passableLimit;
 }
 
 int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction, bool check, const Unit ** blocker)
@@ -253,10 +237,12 @@ int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, i
         return route_flag::impassable;
     }
 
-    return routes::price(battlefield, unit, x, y, direction, check ? Occupancy::Live : Occupancy::Ignore, true, blocker);
+    const Occupancy mode = check ? Occupancy::Live : Occupancy::Ignore;
+    return routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, direction, mode), blocker);
 }
 
 int placementCost(const Battlefield & battlefield, const Unit & unit, int x, int y, bool check)
 {
-    return routes::price(battlefield, unit, x, y, -1, check ? Occupancy::Live : Occupancy::Ignore, true);
+    const Occupancy mode = check ? Occupancy::Live : Occupancy::Ignore;
+    return routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, -1, mode));
 }
