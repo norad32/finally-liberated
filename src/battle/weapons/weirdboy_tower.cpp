@@ -1,7 +1,7 @@
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/combat/separation.hpp"
 #include "battle/combat/tower_power.hpp"
 #include "battle/weapons/recoil.hpp"

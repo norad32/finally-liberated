@@ -128,7 +128,7 @@ void pose(Game & game, const battle_event::RecoilStarted & event)
 
 void pose(Game & game, const battle_event::SquadMemberFell & event)
 {
-    game.session.unitViews.at(event.unitIndex).fallen.at(event.squadMember) = event.fallenIndex + 1;
+    game.session.unitViews.at(event.unitIndex).lossIndices.at(event.squadMember) = event.lossIndex + 1;
 }
 
 void pose(Game & game, const battle_event::ChannelDamaged & event)

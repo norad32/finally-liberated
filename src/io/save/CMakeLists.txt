@@ -11,7 +11,7 @@ target_sources(fl_game PRIVATE
     company_header.cpp
     detachment_header.cpp
     equipment.cpp
-    fallen.cpp
+    losses.cpp
     fields.cpp
     header.cpp
     load_log.cpp

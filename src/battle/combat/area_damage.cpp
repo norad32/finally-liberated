@@ -1,8 +1,8 @@
 #include "battle/combat/area_damage.hpp"
 #include "battle/board/occupancy.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/map/footprints.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -53,8 +53,7 @@ void crushOccupants(BattleGame & game, const Structure * structure)
                 continue;
             }
 
-            /* One casualty call removes the entire squad. Only that
-               call, not each individual falling pose, is journaled. */
+            /* The loss of the entire squad is recorded as one action. */
             game.events(battle_event::ActionTraced{.site = "collapse_hits:1", .unitIndex = i});
 
             combat::removeAllSquadMembers(game, unit, true);

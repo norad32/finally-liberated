@@ -1,7 +1,7 @@
 #include "battle/board/occupancy.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/attack.hpp"
@@ -76,7 +76,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
         {
             if (eachSquadMember)
             {
-                combat::casualty(game, unit, "sweep_cell:1");
+                combat::applyLoss(game, unit, "sweep_cell:1");
             }
             else if (combat::absorbDamage(game, unit, 1))
             {

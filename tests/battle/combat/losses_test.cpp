@@ -1,4 +1,4 @@
-#include "battle/combat/casualties.hpp"
+#include "battle/combat/losses.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -14,12 +14,12 @@
 namespace
 {
 
-struct Casualties : test_support::Skirmish
+struct Losses : test_support::Skirmish
 {
     UnitType carrier{.price = 60, .flags = unit_type_flag::transport, .category = 2};
     UnitType troops{.price = 40, .flags = unit_type_flag::infantry};
 
-    Casualties()
+    Losses()
     {
         session->armies.front().points = 200;
         shooter->unitType = &carrier;
@@ -43,7 +43,7 @@ bool lost(const Unit & unit)
 
 } // namespace
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][losses]")
 {
     shooter->unitType = &troops;
     shooter->flags = unit_flag::squad;
@@ -52,7 +52,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_RemoveWholeSquad", "[battle][c
     CHECK(shooter->squadMemberDelays == std::array<uint8_t, 5>{});
 }
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersWithTheirTransport", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LosePassengersWithTheirTransport", "[battle][losses]")
 {
     const Unit & first = board(1);
     const Unit & second = board(2);
@@ -60,7 +60,7 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersWithTheirTranspo
     CHECK((lost(first) && lost(second)));
 }
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_SubtractPriceOfTransportAndPassengers", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_SubtractPriceOfTransportAndPassengers", "[battle][losses]")
 {
     add(troops, 0, {.x = 2, .y = 2});
     board(1);
@@ -68,19 +68,19 @@ TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_SubtractPriceOfTransportAndPas
     CHECK(session->armies.front().points == 100);
 }
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_KeepEnemyPassengersAlive", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_KeepEnemyPassengersAlive", "[battle][losses]")
 {
     withdrawLoss(*game, *shooter);
     CHECK_FALSE(lost(*target));
 }
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LeaveNoBody", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LeaveNoBody", "[battle][losses]")
 {
     withdrawLoss(*game, *shooter);
-    CHECK(battle->fallenCount == 0);
+    CHECK(battle->lossCount == 0);
 }
 
-TEST_CASE_METHOD(Casualties, "WithdrawLoss_Should_LosePassengersOfCarriedTransport", "[battle][casualties]")
+TEST_CASE_METHOD(Losses, "WithdrawLoss_Should_LosePassengersOfCarriedTransport", "[battle][losses]")
 {
     Unit & inner = board(1);
     inner.unitType = &carrier;
@@ -100,7 +100,7 @@ struct Crash : test_support::BattleFeedback
     Crash()
     {
         game->session.units.front().timing = &timing;
-        game->session.battle->fallen.front() = Fallen{.fallingMs = 20, .crashingUnit = 1};
+        game->session.battle->losses.front() = Loss{.fallingMs = 20, .crashingUnit = 1};
     }
 };
 

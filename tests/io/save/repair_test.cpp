@@ -84,9 +84,9 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyWrecksOfKnownUnitsOnTheMap", "
             };
         });
     const Battle & battle = *game->session.battle;
-    CHECK(battle.fallenCount == 1);
+    CHECK(battle.lossCount == 1);
     CHECK(battle.recordedCount == 1);
-    CHECK(battle.fallen.front().key == 1);
+    CHECK(battle.losses.front().key == 1);
     CHECK(repairs == Repairs{"no wreck of unit type 77 at 4, 3", "no wreck of unit type 1 at 400, 3"});
 }
 

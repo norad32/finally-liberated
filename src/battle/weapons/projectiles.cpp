@@ -1,7 +1,7 @@
 #include "fl/battle/projectiles.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/combat/impact.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/landing.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_activity.hpp"
@@ -62,7 +62,7 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
 {
     const auto & times = battle.timing.blast.ms;
 
-    /* Each centre flash owns its callback. An active casualty keeps its completion delay even
+    /* Each centre flash owns its callback. A loss in progress keeps its completion delay even
        if the flash ends first. */
     int active = 0;
 
@@ -289,9 +289,9 @@ void advanceProjectiles(BattleGame & game, int elapsed)
 
     /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest
        sprite first, reversing the hit order. */
-    for (int i = battle->fallenCount - 1; i >= 0; i--)
+    for (int i = battle->lossCount - 1; i >= 0; i--)
     {
-        Fallen & item = battle->fallen.at(i);
+        Loss & item = battle->losses.at(i);
 
         if (item.crashingUnit != 0)
         {

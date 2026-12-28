@@ -34,7 +34,7 @@ struct SquadSave : test_support::BattleSave
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // The only squad immediately precedes the selection and empty field and casualty lists.
+        // The only squad immediately precedes the selection and empty field and loss lists.
         constexpr size_t poseBytes = 46;
         constexpr size_t tailBytes = 24;
         REQUIRE(data.size() >= poseBytes + tailBytes);

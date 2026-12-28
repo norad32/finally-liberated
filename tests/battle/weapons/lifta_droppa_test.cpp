@@ -54,8 +54,8 @@ TEST_CASE_METHOD(test_support::Impact,
         advanceProjectiles(*game, 100);
     }
 
-    REQUIRE(battle->fallenCount == 1);
-    CHECK(battle->fallen.front().x == (10 * board::tilePixels) - 30);
+    REQUIRE(battle->lossCount == 1);
+    CHECK(battle->losses.front().x == (10 * board::tilePixels) - 30);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_SpareTarget_If_LiftaBeamMisses", "[battle][weapons]")

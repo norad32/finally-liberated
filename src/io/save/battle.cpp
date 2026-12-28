@@ -18,8 +18,8 @@
 #include "io/save/battle_header.hpp"
 #include "io/save/battle_player.hpp"
 #include "io/save/battle_unit.hpp"
-#include "io/save/fallen.hpp"
 #include "io/save/load_log.hpp"
+#include "io/save/losses.hpp"
 #include "io/save/objectives.hpp"
 #include "io/save/selection.hpp"
 #include "io/structures.hpp"
@@ -39,7 +39,7 @@ bool canSavePhase(const Session & session, int slot)
     const Battle & battle = *session.battle;
     const bool review = session.review != 0;
 
-    if ((battle.recordedCount != battle.fallenCount) || (session.turn < 1) ||
+    if ((battle.recordedCount != battle.lossCount) || (session.turn < 1) ||
         (session.turn > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
         ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isFieldSpreading(battle))
     {

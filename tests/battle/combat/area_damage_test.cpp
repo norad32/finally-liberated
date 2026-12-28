@@ -153,5 +153,5 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_V
     CHECK(events == std::vector<Event>{battle_event::ActionTraced{.site = "land_push:1", .unitIndex = 1},
                                        battle_event::MotionStopped{.unitIndex = 1},
                                        battle_event::SquadMemberLost{.unitIndex = 1},
-                                       battle_event::WreckIgnited{.fallenIndex = 0}});
+                                       battle_event::WreckIgnited{.lossIndex = 0}});
 }

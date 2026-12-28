@@ -30,7 +30,7 @@ struct QuickSave : test_support::BattleSave
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectUnrecordedLoss", "[io][save][battle]")
 {
-    battle.fallenCount = 1;
+    battle.lossCount = 1;
     CHECK_FALSE(isAllowed());
 }
 
@@ -106,7 +106,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
     CHECK(read("0.dat") == "previous");
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeCasualtyCount", "[io][save][battle]")
+TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeLossCount", "[io][save][battle]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulseCount = 1;

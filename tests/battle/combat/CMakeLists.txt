@@ -6,7 +6,7 @@ target_sources(battle_tests PRIVATE
 if(FL_BUILD_GAME)
     target_sources(game_tests PRIVATE
         area_damage_test.cpp
-        casualties_test.cpp
+        losses_test.cpp
         close_combat_test.cpp
         damage_test.cpp
         morale_test.cpp

@@ -1,4 +1,4 @@
-#include "io/save/fallen.hpp"
+#include "io/save/losses.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
@@ -28,7 +28,7 @@ std::vector<battle_file::LossRecord> captureLosses(const Battle & battle)
 
     for (int i = 0; i < battle.recordedCount; i++)
     {
-        const Fallen & item = battle.fallen.at(battle.lossOrder.at(i));
+        const Loss & item = battle.losses.at(battle.lossOrder.at(i));
         battle_file::LossRecord & record = records.emplace_back();
         record.column = item.cell.x;
         record.row = static_cast<int16_t>(item.cell.y);
@@ -44,7 +44,7 @@ std::vector<battle_file::LossRecord> captureLosses(const Battle & battle)
 namespace
 {
 
-const UnitType * findFallenType(const Session & session, int key)
+const UnitType * findLostUnitType(const Session & session, int key)
 {
     for (const Army & army : std::span{session.armies}.first(session.armyCount))
     {
@@ -86,9 +86,9 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
 
     for (const auto & record : records)
     {
-        const UnitType * type = findFallenType(session, record.unitType);
+        const UnitType * type = findLostUnitType(session, record.unitType);
 
-        if ((type == nullptr) || !isWreckOnMap(session.map, record) || std::cmp_equal(count, battle.fallen.size()))
+        if ((type == nullptr) || !isWreckOnMap(session.map, record) || std::cmp_equal(count, battle.losses.size()))
         {
             log.repair("no wreck of unit type {} at {}, {}", record.unitType, record.column, record.row);
             continue;
@@ -96,7 +96,7 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
 
         const bool infantry = (type->flags & unit_type_flag::classMask) == unit_type_flag::infantry;
         const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::entrenchedPose;
-        Fallen & item = battle.fallen.at(count);
+        Loss & item = battle.losses.at(count);
         item.cell = {.x = record.column, .y = record.row};
         item.x = record.x;
         item.y = record.y;
@@ -107,7 +107,7 @@ void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file
         count++;
     }
 
-    battle.recordedCount = battle.fallenCount = count;
+    battle.recordedCount = battle.lossCount = count;
 }
 
 } // namespace save_io

@@ -164,13 +164,12 @@ void show(Game & game, const battle_event::PartDestroyed & event)
 
 void show(Game & game, const battle_event::VehicleWrecked & event)
 {
-    game.session.battleView->effects.doomed.push_back({.unitIndex = event.unitIndex, .fallenIndex = event.fallenIndex});
+    game.session.battleView->effects.doomed.push_back({.unitIndex = event.unitIndex, .lossIndex = event.lossIndex});
 }
 
 void show(Game & game, const battle_event::WreckIgnited & event)
 {
-    game.session.battleView->effects.wreckFires.push_back(
-        {.fallenIndex = event.fallenIndex, .animation = {.cycles = smokeCycles}});
+    game.session.battleView->effects.wreckFires.push_back({.lossIndex = event.lossIndex, .animation = {.cycles = smokeCycles}});
 }
 
 void show(Game & game, const battle_event::BikeDestroyed & event)
@@ -436,7 +435,7 @@ void explodeParts(Session & session, CosmeticRandom random, const DoomedVehicle 
 {
     constexpr int flashOffset = 10;
     std::vector<Blast> & explosions = session.battleView->effects.explosions;
-    const Fallen & wreck = session.battle->fallen.at(doomed.fallenIndex);
+    const Loss & wreck = session.battle->losses.at(doomed.lossIndex);
     const Unit & unit = session.units.at(doomed.unitIndex);
     const UnitArt & art = *unit.art;
     const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));

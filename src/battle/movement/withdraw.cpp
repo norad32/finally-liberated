@@ -1,5 +1,5 @@
 #include "battle/movement/withdraw.hpp"
-#include "battle/combat/casualties.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/movement/orders.hpp"
 #include "battle/movement/route_search.hpp"
 #include "battle/movement/step.hpp"

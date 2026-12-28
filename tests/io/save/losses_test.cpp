@@ -5,13 +5,13 @@
 
 using test_support::BattleSave;
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFallenInLossOrder", "[io][save][fallen]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteLossesInRecordedOrder", "[io][save][losses]")
 {
     auto & battle = *game->session.battle;
-    battle.fallenCount = 2;
+    battle.lossCount = 2;
     battle.recordedCount = 2;
-    battle.fallen.front() = {.key = 101, .frame = 0x405, .x = 64, .y = 32, .cell = {.x = 2, .y = 1}};
-    battle.fallen.at(1) = {.key = 102, .frame = 0x401, .x = 128, .y = 96, .cell = {.x = 4, .y = 3}};
+    battle.losses.front() = {.key = 101, .frame = 0x405, .x = 64, .y = 32, .cell = {.x = 2, .y = 1}};
+    battle.losses.at(1) = {.key = 102, .frame = 0x401, .x = 128, .y = 96, .cell = {.x = 4, .y = 3}};
     battle.lossOrder.front() = 1;
     battle.lossOrder.at(1) = 0;
 
@@ -23,22 +23,22 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFallenInLossOrder", "[io][sav
     CHECK(read("0.dat").ends_with(tail));
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates", "[io][save][fallen]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates", "[io][save][losses]")
 {
     auto & battle = *game->session.battle;
-    battle.fallenCount = 1;
+    battle.lossCount = 1;
     battle.recordedCount = 1;
-    battle.fallen.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .cell = {.x = 2, .y = -1}};
+    battle.losses.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .cell = {.x = 2, .y = -1}};
 
     REQUIRE(store());
     constexpr std::string_view record{"\x02\0\xff\xff\x40\0\xe0\xff\x64\0\0\0\x04\x04", 14};
     CHECK(read("0.dat").ends_with(record));
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreservePreviousAutosave_If_LossIsUnrecorded", "[io][save][fallen]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreservePreviousAutosave_If_LossIsUnrecorded", "[io][save][losses]")
 {
     write("0.dat", "previous");
-    game->session.battle->fallenCount = 1;
+    game->session.battle->lossCount = 1;
 
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");

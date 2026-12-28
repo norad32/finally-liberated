@@ -1,7 +1,7 @@
 #include "battle/weapons/vortex_missile.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/field_tiles.hpp"
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"

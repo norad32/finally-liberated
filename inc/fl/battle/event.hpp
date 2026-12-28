@@ -114,13 +114,13 @@ struct BikeDestroyed
 struct VehicleWrecked
 {
     int unitIndex{};
-    int fallenIndex{};
+    int lossIndex{};
     bool operator==(const VehicleWrecked &) const = default;
 };
 
 struct WreckIgnited
 {
-    int fallenIndex{};
+    int lossIndex{};
     bool operator==(const WreckIgnited &) const = default;
 };
 
@@ -447,7 +447,7 @@ struct SquadMemberFell
 {
     int unitIndex{};
     int squadMember{};
-    int fallenIndex{};
+    int lossIndex{};
     bool operator==(const SquadMemberFell &) const = default;
 };
 

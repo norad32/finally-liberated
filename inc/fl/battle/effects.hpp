@@ -178,7 +178,7 @@ inline constexpr int blastFrames = 5;
 
 } // namespace missile_art
 
-struct Fallen
+struct Loss
 {
     int key;
     int frame;

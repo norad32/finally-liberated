@@ -1,4 +1,4 @@
-#include "battle/combat/casualties.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -29,10 +29,10 @@
 namespace
 {
 
-constexpr int casualtyDelayMs = 500;
+constexpr int lossDelayMs = 500;
 constexpr int shadowDepth = -6;
 
-void beginCasualty(BattleGame & game, const Unit & target)
+void beginLoss(BattleGame & game, const Unit & target)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
@@ -41,7 +41,7 @@ void beginCasualty(BattleGame & game, const Unit & target)
 
     if (!battle->noSelection && (&target == &battlefield.units.at(battlefield.selected)))
     {
-        battle->activity.finishUnit(casualtyDelayMs);
+        battle->activity.finishUnit(lossDelayMs);
     }
 }
 
@@ -96,7 +96,7 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
 
 int loseSquadMember(BattleGame & game, Unit & target, bool armed)
 {
-    beginCasualty(game, target);
+    beginLoss(game, target);
     Battlefield & battlefield = game.battlefield;
     int16_t * loss = &battlefield.armies.at(target.armyIndex).losses.at(target.detachment);
     int squadMember = 4;
@@ -126,7 +126,7 @@ int loseSquadMember(BattleGame & game, Unit & target, bool armed)
 
 } // namespace
 
-void combat::beginCrash(BattleGame & game, Unit & unit, Fallen & item)
+void combat::beginCrash(BattleGame & game, Unit & unit, Loss & item)
 {
     auto & battle = *game.battlefield.battle;
     battle.activity.crash();
@@ -165,21 +165,21 @@ Pixel bodyPosition(const Battlefield & battlefield, const Unit & unit, int squad
     return {.x = (unit.position.x * board::tilePixels) + offset.x, .y = groundY(battlefield.map, unit.position) + offset.y};
 }
 
-void showCasualty(BattleGame & game, Unit & target, int squadMember)
+void showLoss(BattleGame & game, Unit & target, int squadMember)
 {
     const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     game.events(battle_event::SquadMemberLost{.unitIndex = battlefield.unitIndex(target)});
     const int rotation = Dice{game.rng}.roll(squadMember == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = target.isSquad();
-    Fallen & item = battle->fallen.at(battle->fallenCount);
+    Loss & item = battle->losses.at(battle->lossCount);
     item.inSquad = squad;
     item.key = target.unitType->key;
     item.cell = target.position;
     const Pixel point = bodyPosition(battlefield, target, squadMember);
     item.x = point.x;
     item.y = point.y;
-    battle->fallenCount++;
+    battle->lossCount++;
 
     if (squad)
     {
@@ -192,7 +192,7 @@ void showCasualty(BattleGame & game, Unit & target, int squadMember)
             game.events(battle_event::SquadMemberFell{
                 .unitIndex = battlefield.unitIndex(target),
                 .squadMember = squadMember,
-                .fallenIndex = battle->fallenCount - 1,
+                .lossIndex = battle->lossCount - 1,
             });
         }
     }
@@ -215,11 +215,11 @@ void showCasualty(BattleGame & game, Unit & target, int squadMember)
        pose ends. */
     if (item.inSquad || (target.unitType->unitClass() == UnitClass::Cavalry))
     {
-        battle->lossOrder.at(battle->recordedCount++) = battle->fallenCount - 1;
+        battle->lossOrder.at(battle->recordedCount++) = battle->lossCount - 1;
     }
     else
     {
-        item.fallingMs = casualtyDelayMs;
+        item.fallingMs = lossDelayMs;
     }
 
     if (target.unitType->unitClass() == UnitClass::Bike)
@@ -230,7 +230,7 @@ void showCasualty(BattleGame & game, Unit & target, int squadMember)
     if (!item.inSquad && (target.timing->channels > 1))
     {
         game.events(
-            battle_event::VehicleWrecked{.unitIndex = battlefield.unitIndex(target), .fallenIndex = battle->fallenCount - 1});
+            battle_event::VehicleWrecked{.unitIndex = battlefield.unitIndex(target), .lossIndex = battle->lossCount - 1});
     }
 }
 
@@ -252,7 +252,7 @@ Unit * passenger(Battlefield & battlefield, const Unit & transport, int passenge
 void removePassengers(BattleGame & game, Unit & target)
 {
     // Process passengers in embarking order before the transport's
-    // falling pose. An embarked casualty has no visible debris.
+    // falling pose. Units lost while embarked leave no visible debris.
     struct Manifest
     {
         Unit * transport;
@@ -316,7 +316,7 @@ void combat::removeSquadMember(BattleGame & game, Unit & target, bool armed)
 
     if (armed)
     {
-        showCasualty(game, target, squadMember);
+        showLoss(game, target, squadMember);
     }
     else
     {
@@ -340,7 +340,7 @@ void combat::removeAllSquadMembers(BattleGame & game, Unit & target, bool armed)
     }
 }
 
-void combat::casualty(BattleGame & game, Unit & unit, const char * site)
+void combat::applyLoss(BattleGame & game, Unit & unit, const char * site)
 {
     game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.battlefield.unitIndex(unit)});
 
@@ -350,13 +350,13 @@ void combat::casualty(BattleGame & game, Unit & unit, const char * site)
 void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
 {
     const Battle * battle = game.battlefield.battle.get();
-    const int before = battle->fallenCount;
-    combat::casualty(game, unit, site);
+    const int before = battle->lossCount;
+    combat::applyLoss(game, unit, site);
 
-    if ((battle->fallenCount > before) && ((unit.flags & (unit_flag::squad | unit_flag::flyer)) == 0U) &&
+    if ((battle->lossCount > before) && ((unit.flags & (unit_flag::squad | unit_flag::flyer)) == 0U) &&
         (unit.unitType->unitClass() != UnitClass::Cavalry))
     {
-        game.events(battle_event::WreckIgnited{.fallenIndex = before});
+        game.events(battle_event::WreckIgnited{.lossIndex = before});
     }
 }
 
@@ -369,11 +369,11 @@ void withdrawLoss(BattleGame & game, Unit & unit)
     combat::removeAllSquadMembers(game, unit, false);
 }
 
-bool combat::advanceCrash(BattleGame & game, int fallenIndex, int elapsed)
+bool combat::advanceCrash(BattleGame & game, int lossIndex, int elapsed)
 {
     auto & battlefield = game.battlefield;
     auto & battle = *battlefield.battle;
-    Fallen & item = battle.fallen.at(fallenIndex);
+    Loss & item = battle.losses.at(lossIndex);
     const int index = item.crashingUnit - 1;
     const auto & unit = battlefield.units.at(index);
     const auto & steps = unit.timing->crash.at(board::heading(item.frame));
@@ -400,7 +400,7 @@ bool combat::advanceCrash(BattleGame & game, int fallenIndex, int elapsed)
             }
 
             game.events(battle_event::UnitCrashed{.unitIndex = index});
-            game.events(battle_event::WreckIgnited{.fallenIndex = fallenIndex});
+            game.events(battle_event::WreckIgnited{.lossIndex = lossIndex});
             return true;
         }
 

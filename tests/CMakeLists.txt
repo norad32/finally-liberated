@@ -84,7 +84,7 @@ if(FL_BUILD_GAME)
         io/save/company_header_test.cpp
         io/save/detachment_header_test.cpp
         io/save/equipment_test.cpp
-        io/save/fallen_test.cpp
+        io/save/losses_test.cpp
         io/save/fields_test.cpp
         io/save/header_test.cpp
         io/save/objectives_test.cpp

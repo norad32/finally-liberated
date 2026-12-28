@@ -16,7 +16,7 @@ TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_LeaveNoBodies", "[ba
 {
     makeSquad();
     weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
-    CHECK(battle->fallenCount == 0);
+    CHECK(battle->lossCount == 0);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_SpareUnitsOutside", "[battle][weapons]")

@@ -1,7 +1,7 @@
 #include "battle/board/travel_cost.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/attack.hpp"
@@ -31,7 +31,7 @@ void misfire(BattleGame & game, Unit & gun, const Weapon & weapon)
 
     // The armour rolls count, but never save the gun.
     static_cast<void>(combat::impact(game, &gun, gun, weapon));
-    combat::casualty(game, gun, "special_attack:1");
+    combat::applyLoss(game, gun, "special_attack:1");
 }
 
 void kickBack(Battlefield & battlefield, Unit & gun, int facing)

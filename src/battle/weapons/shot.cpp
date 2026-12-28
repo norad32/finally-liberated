@@ -1,6 +1,6 @@
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
@@ -121,7 +121,7 @@ void resolveImpact(BattleGame & game, const Projectile & shot, Unit & target)
 
         for (int i = 1; i < squadMembers; i++)
         {
-            combat::casualty(game, target, "resolve_projectile:2");
+            combat::applyLoss(game, target, "resolve_projectile:2");
         }
     }
 }

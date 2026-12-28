@@ -18,7 +18,7 @@ namespace game_limits
 
 inline constexpr size_t blastSlots = 32;
 inline constexpr size_t projectileSlots = 32;
-inline constexpr size_t maxFallen = maxUnits * squadMembers;
+inline constexpr size_t maxLosses = maxUnits * squadMembers;
 
 } // namespace game_limits
 
@@ -71,9 +71,9 @@ struct Battle
     bool noSelection{};
     std::optional<int> outgoing;
     bool skippedOpponents{};
-    std::array<Fallen, game_limits::maxFallen> fallen{};
-    std::array<uint16_t, game_limits::maxFallen> lossOrder{};
-    int fallenCount{};
+    std::array<Loss, game_limits::maxLosses> losses{};
+    std::array<uint16_t, game_limits::maxLosses> lossOrder{};
+    int lossCount{};
     int recordedCount{};
     std::array<Blast, game_limits::blastSlots> blasts{};
     int blastCount{};

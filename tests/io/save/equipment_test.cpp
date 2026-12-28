@@ -39,7 +39,7 @@ struct EquipmentSave : test_support::BattleSave
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // One detachment and one unit, followed by selection and empty field and casualty lists.
+        // One detachment and one unit, followed by selection and empty field and loss lists.
         constexpr size_t equipmentStart = 6693 + 42 + 56;
         constexpr size_t tailBytes = 24;
         REQUIRE(data.size() >= equipmentStart + tailBytes);

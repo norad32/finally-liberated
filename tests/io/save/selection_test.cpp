@@ -28,7 +28,7 @@ struct SelectionSave : test_support::BattleSave
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // The four selection words precede empty effect and casualty lists.
+        // The four selection words precede empty effect and loss lists.
         REQUIRE(data.size() >= 24);
         return data.substr(data.size() - 24, 16);
     }

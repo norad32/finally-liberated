@@ -67,14 +67,14 @@ struct HullSmoke
 
 struct WreckFire
 {
-    int fallenIndex{};
+    int lossIndex{};
     VehicleBurst animation;
 };
 
 struct DoomedVehicle
 {
     int unitIndex{};
-    int fallenIndex{};
+    int lossIndex{};
 };
 
 struct BattleEffects

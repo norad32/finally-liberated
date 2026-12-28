@@ -2,9 +2,9 @@
 #include "battle/board/occupancy.hpp"
 #include "battle/board/travel_cost.hpp"
 #include "battle/combat/area_damage.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/field_tiles.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_activity.hpp"
@@ -197,7 +197,7 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
     flight.angle = unit.isSquad() ? board::heading(unitFrame(unit)) : push.heading;
 }
 
-void throwWreck(Fallen & wreck, const Unit & unit, const Push & push)
+void throwWreck(Loss & wreck, const Unit & unit, const Push & push)
 {
     const Pixel end = projectilePosition(push.flight, push.flight.steps).point;
     wreck.x = end.x;
@@ -225,12 +225,12 @@ void resolvePush(BattleGame & game, Unit & unit, const Push & push, int rolls, b
         }
         else if (hit == combat::ImpactResult::Penetrated)
         {
-            const int before = battle.fallenCount;
+            const int before = battle.lossCount;
             combat::impactLoss(game, unit, crushed ? "land_push:1" : "land_push:2");
 
-            if (!unit.isSquad() && (battle.fallenCount > before))
+            if (!unit.isSquad() && (battle.lossCount > before))
             {
-                throwWreck(game.battlefield.battle->fallen.at(before), unit, push);
+                throwWreck(game.battlefield.battle->losses.at(before), unit, push);
             }
 
             return;
@@ -424,7 +424,7 @@ void landPush(BattleGame & game, Unit & unit, const Push & push)
         else if (!outer && (!final || (unit.unitType->unitClass() == UnitClass::Infantry)))
         {
             combat::thinSquad(game, unit);
-            combat::casualty(game, unit, "land_push:3");
+            combat::applyLoss(game, unit, "land_push:3");
             return;
         }
     }

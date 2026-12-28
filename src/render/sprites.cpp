@@ -945,7 +945,7 @@ void drawBacking(Game * game)
 
 } // namespace
 
-/* Centring repaints before impact. A casualty can change building marks without
+/* Centring repaints before impact. A loss can change building marks without
    repainting the backing until the next pan. */
 void drawBattleTerrain(Game * game)
 {
@@ -981,7 +981,7 @@ void refreshBacking(Game * game)
 namespace
 {
 
-void drawCrash(Game * game, const Session * session, const Fallen * item)
+void drawCrash(Game * game, const Session * session, const Loss * item)
 {
     if (item->crashFrame > 0)
     {
@@ -1002,9 +1002,9 @@ void drawCrash(Game * game, const Session * session, const Fallen * item)
     }
 }
 
-const VehicleBurst * fireAt(const BattleEffects & effects, int fallenIndex)
+const VehicleBurst * fireAt(const BattleEffects & effects, int lossIndex)
 {
-    const auto fire = std::ranges::find(effects.wreckFires, fallenIndex, &WreckFire::fallenIndex);
+    const auto fire = std::ranges::find(effects.wreckFires, lossIndex, &WreckFire::lossIndex);
     return (fire != effects.wreckFires.end()) ? &fire->animation : nullptr;
 }
 
@@ -1024,7 +1024,7 @@ void drawBurst(Game * game, const VehicleBurst & burst, int x, int y)
     paint(game, effect, x, y, -1, 0, 0);
 }
 
-void drawWreck(Game * game, const Session * session, const Fallen * item)
+void drawWreck(Game * game, const Session * session, const Loss * item)
 {
     const std::array<Pose, record_size::directions> * poses = nullptr;
 
@@ -1054,14 +1054,14 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
     const int x = item->x - (32 * session->left);
     const int y = item->y - (32 * session->top);
 
-    /* A casualty creates a new burst rather than changing the projectile's pose. At equal
+    /* A loss creates a new burst rather than changing the projectile's pose. At equal
        depth the wreck's runs precede that later filter. */
     if ((poses != nullptr) && item->closeCombatBurst)
     {
         paintPose(game, &poses->at(board::heading(item->frame)), x, y, -1);
     }
 
-    const auto index = static_cast<int>(item - session->battle->fallen.data());
+    const auto index = static_cast<int>(item - session->battle->losses.data());
 
     if (const VehicleBurst * fire = fireAt(session->battleView->effects, index); fire != nullptr)
     {
@@ -1074,7 +1074,7 @@ void drawWreck(Game * game, const Session * session, const Fallen * item)
     }
 }
 
-void drawFallen(Game * game)
+void drawLosses(Game * game)
 {
     const Session * session = &game->session;
     Battle * battle = session->battle.get();
@@ -1090,9 +1090,9 @@ void drawFallen(Game * game)
             game, burst.animation, burst.x - (board::tilePixels * session->left), burst.y - (board::tilePixels * session->top));
     }
 
-    for (int i = 0; i < battle->fallenCount; i++)
+    for (int i = 0; i < battle->lossCount; i++)
     {
-        const Fallen * item = &battle->fallen.at(i);
+        const Loss * item = &battle->losses.at(i);
 
         if (item->inSquad)
         {
@@ -1757,10 +1757,10 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
         const UnitArt * art = (battle != nullptr) ? squadMemberArt(unit->art, k) : nullptr;
 
         /* Reuse the original squad member sprite. Run addresses break depth ties independently of death
-           order. Restored casualties have separate, later allocations. */
-        if ((battle != nullptr) && (unitView.fallen.at(k) != 0))
+           order. Restored losses have separate, later allocations. */
+        if ((battle != nullptr) && (unitView.lossIndices.at(k) != 0))
         {
-            const Fallen * item = &battle->fallen.at(unitView.fallen.at(k) - 1);
+            const Loss * item = &battle->losses.at(unitView.lossIndices.at(k) - 1);
             const auto & loss = binary::masked(item->frame, board::entrenched) != 0 ? art->entrenchedLoss : art->destroyed;
             paintPose(game,
                       &loss.at(board::heading(item->frame)),
@@ -1928,7 +1928,7 @@ void drawMobile(Game * game)
         marker(game, squadMarker->position, squadMarker, std::min(battle->markerTime / sprite_art::markerFrameMs, 2), 0);
     }
 
-    drawFallen(game);
+    drawLosses(game);
 
     /* Decoration offsets are relative to a 64x32 tile, with the same height adjustment as
        objective markers. */

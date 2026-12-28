@@ -1,9 +1,9 @@
 #include "battle/board/occupancy.hpp"
 #include "battle/board/travel_cost.hpp"
 #include "battle/combat/area_damage.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
@@ -236,12 +236,12 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
     }
 
     Battle & battle = *battlefield.battle;
-    const int before = battle.fallenCount;
+    const int before = battle.lossCount;
     combat::impactLoss(game, unit, "lifta_land:1");
 
-    if (!squad && !unit.isFlyer() && (battle.fallenCount > before))
+    if (!squad && !unit.isFlyer() && (battle.lossCount > before))
     {
-        Fallen & wreck = battle.fallen.at(before);
+        Loss & wreck = battle.losses.at(before);
         const Pixel end = projectilePosition(projectile.flight, projectile.flight.steps).point;
         wreck.x = end.x;
         wreck.y = end.y;

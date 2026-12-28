@@ -98,9 +98,8 @@ void endSession(Game * game)
     const bool retain =
         (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0) && !s->restored;
     bool needsHover =
-        s->battle &&
-        (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
-         (s->restored && (binary::masked(flags, session_flag::quickBattle) == 0) && (s->battle->fallenCount != 0)));
+        s->battle && (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
+                      (s->restored && (binary::masked(flags, session_flag::quickBattle) == 0) && (s->battle->lossCount != 0)));
 
     if (!s->battle && (binary::masked(flags, session_flag::opening) != 0))
     {

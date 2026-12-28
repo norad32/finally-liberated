@@ -1,8 +1,8 @@
 #include "battle/combat/close_combat.hpp"
 #include "battle/board/rotation.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -180,12 +180,12 @@ bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits
     }
 
     Battle * battle = game.battlefield.battle.get();
-    const int before = battle->fallenCount;
+    const int before = battle->lossCount;
     combat::impactLoss(game, unit, "assault_loss:1");
 
-    if (battle->fallenCount > before)
+    if (battle->lossCount > before)
     {
-        battle->fallen.at(before).closeCombatBurst = true;
+        battle->losses.at(before).closeCombatBurst = true;
     }
 
     combat::removeAllSquadMembers(game, unit, true);

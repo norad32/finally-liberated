@@ -193,7 +193,7 @@ struct Unit
     bool squadMembersEntrenched{};
     bool recoilPending{};
     bool recoilBegan{};
-    /* Parked strike craft share bit 0x200000 with casualties, but
+    /* Parked strike craft share bit 0x200000 with losses, but
        still belong to the detachment and take part in phase refresh. */
     bool unmarkedRotation{};
     bool detached{};
