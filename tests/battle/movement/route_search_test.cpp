@@ -4,7 +4,7 @@
 
 using test_support::CloseCombat;
 
-TEST_CASE_METHOD(CloseCombat, "RouteCost_Should_IgnoreTargetAlongWholePath_If_VehicleCharges", "[battle][route_search]")
+TEST_CASE_METHOD(CloseCombat, "RouteCost_Should_IgnoreTargetAlongWholeRoute_If_VehicleCharges", "[battle][route_search]")
 {
     const int charge = approach();
     session->count = 1;

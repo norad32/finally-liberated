@@ -434,7 +434,7 @@ TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[bat
     CHECK_FALSE(adjustFlight(*game, *shooter, board::elevationStep));
 }
 
-TEST_CASE_METHOD(test_support::CloseCombat, "ChargeTarget_Should_KeepLastPath", "[battle][orders]")
+TEST_CASE_METHOD(test_support::CloseCombat, "ChargeTarget_Should_KeepLastRoute", "[battle][orders]")
 {
     const std::unique_ptr<Game> game{new (std::nothrow) Game{}};
     REQUIRE(game);

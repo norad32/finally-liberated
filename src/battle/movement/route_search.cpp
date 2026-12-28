@@ -228,7 +228,7 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
 } // namespace
 
-/* Cost one at the goal, reverse search for a path, forward flood for the range display.
+/* Cost one at the goal, reverse search for a route, forward flood for the range display.
    The queued coordinates are signed bytes. */
 int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool reach, Occupancy mode)
 {

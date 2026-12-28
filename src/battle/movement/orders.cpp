@@ -24,7 +24,7 @@ void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
     Battlefield & battlefield = game.battlefield;
     attacker.target = battlefield.unitIndex(target);
     // The unit keeps its own tile as its goal until it finds a way to the target.
-    // The last path is part of the save, so it stays until a new one is found.
+    // The last route is part of the save, so it stays until a new one is found.
     const auto runs = attacker.route.runs;
     attacker.route = Route{.goal = attacker.position, .charging = true};
     attacker.route.runs = runs;

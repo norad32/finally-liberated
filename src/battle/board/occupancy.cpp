@@ -192,7 +192,7 @@ Occupant routes::occupant(const Battlefield & battlefield, const Unit & movingUn
         y = anchor.y;
     }
 
-    // A charge plans its whole path as if its target were already gone.
+    // A charge plans its whole route as if its target were already gone.
     const Unit * approached = battlefield.battle ? battlefield.battle->approached : nullptr;
 
     for (const Unit & unit : battlefield.allUnits())
