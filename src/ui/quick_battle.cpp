@@ -876,7 +876,7 @@ void companyCommanderPreview(Game * game)
 void companyTitle(const Game * game, int companySlot, char * text, size_t size)
 {
     const Session * session = &game->session;
-    const char * name = session->strategicMap ? session->view.report.labels.at(companySlot).at(1).data() : "";
+    const char * name = session->strategicMap ? session->view.casualtyScreen.labels.at(companySlot).at(1).data() : "";
     text::write({text, size}, "Company %d%s%s", companySlot + 1, ((*name) != 0) ? "    " : "", name);
 }
 
@@ -911,7 +911,7 @@ bool drawCompanyCard(Game * game,
            top + quick_battle_layout::rankTop,
            palette::white);
     companyTitle(game, i, label.data(), sizeof label);
-    const bool named = game->session.strategicMap && (game->session.view.report.labels.at(i).at(1).front() != 0);
+    const bool named = game->session.strategicMap && (game->session.view.casualtyScreen.labels.at(i).at(1).front() != 0);
     centre(game,
            game->setup.small_font.asFile(),
            label.data(),

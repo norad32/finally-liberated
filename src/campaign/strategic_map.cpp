@@ -116,7 +116,7 @@ void storeCampaignRegiment(Session * session, int actions)
     campaignRegiment->roster = session->armies.front().roster;
     campaignRegiment->companies = session->armies.front().companies;
     memcpy(campaignRegiment->name.data(), session->regiment.data(), sizeof campaignRegiment->name);
-    memcpy(campaignRegiment->labels.data(), session->view.report.labels.data(), sizeof campaignRegiment->labels);
+    memcpy(campaignRegiment->labels.data(), session->view.casualtyScreen.labels.data(), sizeof campaignRegiment->labels);
     const Army & army = session->armies.front();
     campaignRegiment->cards = army.cards;
     campaignRegiment->company = army.company;
@@ -144,7 +144,7 @@ void moveCard(Session * session, int destination, int source)
            sizeof army->detachmentCommanders.at(destination));
 }
 
-/* Wait until the report has consumed the tactical indices. Select the vacated detachment slot without
+/* Wait until the Casualty Screen has used the tactical indices. Select the vacated detachment slot without
    renumbering surviving detachments. */
 void finishCampaignRegiment(Session * session)
 {
@@ -154,7 +154,7 @@ void finishCampaignRegiment(Session * session)
 
     for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        army->experience.at(i) = session->view.report.rank.at(i);
+        army->experience.at(i) = session->view.casualtyScreen.rank.at(i);
 
         if (session->viewer != 0)
         {
@@ -206,7 +206,7 @@ void selectCampaignRegiment(Session * session, int index)
     }
 
     memcpy(session->regiment.data(), campaignRegiment->name.data(), sizeof campaignRegiment->name);
-    memcpy(session->view.report.labels.data(), campaignRegiment->labels.data(), sizeof campaignRegiment->labels);
+    memcpy(session->view.casualtyScreen.labels.data(), campaignRegiment->labels.data(), sizeof campaignRegiment->labels);
     Army & army = session->armies.front();
     army.cards = campaignRegiment->cards;
     army.company = campaignRegiment->company;
@@ -446,7 +446,7 @@ bool settleRegion(Game * game)
         Reader source = readerOf(home->rewardRegiment);
 
         if ((storage::at(source.remaining(), regiment_record::actions) >= 2) || !session->awarded_army.empty() ||
-            !readRegiment(&source, &session->view.report.reward, &game->catalogue) || (source.left != 0U))
+            !readRegiment(&source, &session->view.casualtyScreen.reward, &game->catalogue) || (source.left != 0U))
         {
             return false;
         }
@@ -516,7 +516,7 @@ bool assembleReinforcements(Game * game, Session * session)
             army->companyCommander.at(i).data(),
             std::span{companyCommanders.p, companyCommanders.left}.subspan(record_size::companyCommanderBytes * 4 * i).data(),
             map_limits::companyCommanderBytes);
-        auto & label = session->view.report.labels.at(i);
+        auto & label = session->view.casualtyScreen.labels.at(i);
         label.front().front() = static_cast<char>('1' + i);
         label.front().at(1) = 0;
         ok = message(names, strategic_map_rules::companyCommanderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
@@ -848,7 +848,7 @@ void resumeStrategicMap(Game * game)
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
     loadBriefing(game);
-    /* A returning report refreshes the control under the cursor, even when the player used
+    /* Returning from the Casualty Screen refreshes the control under the cursor, even when the player used
        only the keyboard since loading. */
     strategicMap->clear_hint = strategicMap->briefing = false;
     strategicMap->hover =
@@ -1029,7 +1029,7 @@ bool reserveAttack(Game * game)
 
 } // namespace
 
-/* Resume with the next reserve after the defender closes the report. The second reserve
+/* Resume with the next reserve after the defender closes the Casualty Screen. The second reserve
    assembles at the stronghold. */
 bool resumeDefence(Game * game)
 {

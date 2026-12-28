@@ -150,7 +150,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
 
     if (armyIndex == session.viewer)
     {
-        session.view.report.labels = army.labels;
+        session.view.casualtyScreen.labels = army.labels;
     }
 
     for (size_t i = 0; i < roster.companyCommander.size(); i++)

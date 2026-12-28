@@ -78,7 +78,9 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     memcpy(session->regiment.data(), old->regiment.data(), sizeof session->regiment);
     session->armies.front().roster = old->armies.front().roster;
     session->armies.front().companies = old->armies.front().companies;
-    memcpy(session->view.report.labels.data(), old->view.report.labels.data(), sizeof session->view.report.labels);
+    memcpy(session->view.casualtyScreen.labels.data(),
+           old->view.casualtyScreen.labels.data(),
+           sizeof session->view.casualtyScreen.labels);
     session->armies.front().cards = old->armies.front().cards;
     session->armies.front().company = old->armies.front().company;
     session->armies.front().detachmentSlots = old->armies.front().detachmentSlots;

@@ -554,7 +554,7 @@ void removeCompany(Game & game, int companySlot, bool store)
     army.currentDetachmentSlot.at(companySlot) = 0;
     auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
     campaignRegiment.originals.at(companySlot) = {};
-    campaignRegiment.labels.at(companySlot) = session.view.report.labels.at(companySlot) = {};
+    campaignRegiment.labels.at(companySlot) = session.view.casualtyScreen.labels.at(companySlot) = {};
 
     if (!store)
     {
@@ -656,7 +656,8 @@ void assignCompany(Game & game, int companySlot, int index)
     record.bytes.insert(record.bytes.begin() + 1, static_cast<uint8_t>('1' + companySlot));
     record.bytes.front() = 1;
     record.header = record.header + 1 - oldLength;
-    session.view.report.labels.at(companySlot) = campaignRegiment.labels.at(companySlot) = source.labels.at(companySlot);
+    session.view.casualtyScreen.labels.at(companySlot) = campaignRegiment.labels.at(companySlot) =
+        source.labels.at(companySlot);
     record.bytes.resize(record.header + regiment_record::companyBytes);
     campaignRegiment.originals.at(companySlot) = std::move(record);
     records.erase(records.begin() + index);

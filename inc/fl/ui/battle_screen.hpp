@@ -67,5 +67,5 @@ struct BattleScreen
         int track{};
         int selected{};
         int first{};
-    } report;
+    } casualtyScreen;
 };
