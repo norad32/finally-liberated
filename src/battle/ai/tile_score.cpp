@@ -110,7 +110,8 @@ int spacingScore(const Battlefield & battlefield, const Unit & unit, Position po
 int terrainScore(const Tile & tile)
 {
     const int terrain = board::terrainKind(tile.terrain);
-    const bool useful = (terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain);
+    const bool useful =
+        (terrain == board::difficultTerrain) || (terrain == board::impassableToVehicles) || (terrain == board::buildingTerrain);
     return useful ? tile_score::terrainBonus : 0;
 }
 
