@@ -102,7 +102,7 @@ Campaign and Quick Battle offer two play modes.
 
 | Mode | How phases work |
 | --- | --- |
-| Whole Regiment | Move and fire with your entire army before the other side acts. |
+| Whole Regiment | Move and fire with your entire army before the next army acts. |
 | Detachment | Alternate after each detachment. Finish its orders before passing play. |
 
 On the player handover screen, the turn announcement shows the incoming army leader's

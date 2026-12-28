@@ -81,7 +81,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeOnlyIncomingArmy_If_EnemyH
     CHECK(moraleScore(2) == 100);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_ActivationsAlternate", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_InDetachmentMode", "[battle][phase]")
 {
     game->playMode = 1;
     session->armies.at(1).detachmentFlags.front() = done;
@@ -90,7 +90,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_Activat
     CHECK(session->turn == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_DetachmentTurnEnds", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_TurnEndsInDetachmentMode", "[battle][phase]")
 {
     game->playMode = 1;
     contest(*shooter);

@@ -150,7 +150,7 @@ TEST_CASE_METHOD(MovingBarrages, "ArmMovingBarrages_Should_WaitForOwner", "[batt
     CHECK(other.stage == MovingBarrageStage::Dormant);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "ArmMovingBarrages_Should_ArmEveryMovingBarrage_If_ActivationsAlternate", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "ArmMovingBarrages_Should_ArmEveryMovingBarrage_If_InDetachmentMode", "[battle][weapons]")
 {
     addMovingBarrage(MovingBarrageStage::Dormant, 0);
     addMovingBarrage(MovingBarrageStage::Dormant, 1);

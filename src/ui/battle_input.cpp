@@ -43,7 +43,7 @@ namespace battle_input_layout
 
 constexpr int titleMessage = 10016;
 constexpr int selectionMessage = 0x274f;
-constexpr int sharedSelectionMessage = 0x271f;
+constexpr int detachmentModeSelectionMessage = 0x271f;
 constexpr int kustomForceFieldMessage = 10051;
 constexpr int turnAnnouncementMessage = 10030;
 constexpr int maximumPercent = 85;
@@ -179,7 +179,8 @@ bool phaseMessages(const Game * game, BattleView & view)
 
     if (!message(table, battle_input_layout::titleMessage, text.data(), sizeof text) ||
         !message(table,
-                 game->playMode != 0 ? battle_input_layout::sharedSelectionMessage : battle_input_layout::selectionMessage,
+                 game->playMode != 0 ? battle_input_layout::detachmentModeSelectionMessage
+                                     : battle_input_layout::selectionMessage,
                  view.detachmentDoneQuestion.data(),
                  sizeof view.detachmentDoneQuestion) ||
         !message(table,

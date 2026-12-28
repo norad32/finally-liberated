@@ -76,7 +76,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseCheapestDetachment", "[battle][ai
     CHECK(session->selected == session->unitIndex(second));
 }
 
-TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_ActivationsAlternate", "[battle][ai]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_InDetachmentMode", "[battle][ai]")
 {
     game->playMode = 1;
     addDetachment();
