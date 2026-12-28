@@ -73,7 +73,7 @@ struct SavedCampaign
     uint32_t regionVersion{};
     std::vector<SavedRegion> regions;
     std::vector<SavedRegiment> regiments;
-    std::vector<SavedRosterCompany> reserves;
+    std::vector<SavedRosterCompany> transferList;
     std::vector<roster_file::DetachmentRecord> looseDetachments;
     uint32_t selectedRegiment{};
 
@@ -82,7 +82,7 @@ struct SavedCampaign
         file(saved.difficulty, saved.regionVersion);
         file.repeated(saved.regions, map_limits::regionCount);
         file.template counted<uint32_t>(saved.regiments);
-        file.template counted<uint32_t>(saved.reserves);
+        file.template counted<uint32_t>(saved.transferList);
         file.template counted<uint32_t>(saved.looseDetachments);
         file(saved.selectedRegiment);
     }

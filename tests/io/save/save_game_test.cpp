@@ -82,7 +82,7 @@ SaveGame campaign()
     content.regions.back().enemyCount = 0x82;
     content.regions.back().enemies.resize(2);
     content.regiments.resize(3);
-    content.reserves.emplace_back().labels = {"Red", "IV"};
+    content.transferList.emplace_back().labels = {"Red", "IV"};
     content.looseDetachments.emplace_back().strength = 2;
     return saved;
 }

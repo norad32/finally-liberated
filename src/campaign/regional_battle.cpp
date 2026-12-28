@@ -61,8 +61,8 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
     text::write(session->campaign_path, "mpp\\%s", target->map.data());
     session->armies.front().source = old->armies.front().source;
-    session->reserves = old->reserves;
-    session->reserve_detachments = old->reserve_detachments;
+    session->transferList = old->transferList;
+    session->transferDetachments = old->transferDetachments;
     session->campaignRegimentCount = old->campaignRegimentCount;
     session->campaignRegimentIndex = old->campaignRegimentIndex;
     session->campaignRegiments = old->campaignRegiments;

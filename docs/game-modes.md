@@ -53,10 +53,10 @@ To buy a detachment:
 2. Choose a detachment from the purchase list. The company commander must accept its type and have a compatible empty slot. Each company holds up to four detachments.
 3. Click the purchase button to spend the listed points, then choose **Done** to return to the map.
 
-### Repairs and reserves
+### Repairs and transfer list
 
 - **Repair:** To replace all missing units, click the detachment’s repair icon and confirm the cost. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 points. Replacing two together costs 35.
-- **Transfer:** Right-click a detachment or company and choose **Transfer** to put it in reserve for free. Right-click a compatible empty slot to assign it. Transfers within the same region are immediate. Other regions must wait until next turn.
+- **Transfer:** Right-click a detachment or company and choose **Transfer** to put it on the transfer list for free. Right-click a compatible empty slot to assign it. Transfers within the same region are immediate. Other regions must wait until next turn.
 - **Remove:** Permanently disband a detachment or company for half its point value. You must leave at least one detachment in the regiment.
 
 ## Quick Battle

@@ -32,13 +32,13 @@ inline constexpr size_t campaignPathBytes = 260;
 inline constexpr size_t departureSlots = 16;
 inline constexpr size_t detachmentBytes = regiment_record::detachmentBytes;
 inline constexpr size_t campaignRegimentSlots = 16;
-inline constexpr size_t reserveEntries = 1000;
+inline constexpr size_t transferListEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
 
 } // namespace game_limits
 
 /* An empty, initialised list still belongs to the session. */
-struct ReserveList
+struct TransferList
 {
     bool initialised;
     std::vector<CompanyRecord> records;
@@ -50,7 +50,7 @@ struct DetachmentList
 {
     bool initialised;
     unsigned count;
-    std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::reserveEntries> records;
+    std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::transferListEntries> records;
 };
 
 struct CampaignState
@@ -71,8 +71,8 @@ struct CampaignState
     std::array<uint8_t, map_limits::companyCommanderBytes> companyCommander{};
     std::vector<uint8_t> savedProgress; // As in the save it came from.
     std::vector<uint8_t> awarded_army;
-    ReserveList reserves{};
-    DetachmentList reserve_detachments{};
+    TransferList transferList{};
+    DetachmentList transferDetachments{};
     std::array<char, game_limits::campaignPathBytes> campaign_path{};
     std::array<CampaignRegiment, game_limits::campaignRegimentSlots> campaignRegiments{};
     int campaignRegimentIndex{};

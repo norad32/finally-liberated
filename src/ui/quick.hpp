@@ -173,14 +173,14 @@ void drawRoster(Game * game);
 void rosterInput(Game * game, Input input);
 void refreshRoster(Game * game);
 void openTransfer(Game * game, int slot);
-namespace reserve
+namespace transfer_list
 {
 
 void openCompany(Game & game, int slot);
 int companyPoints(const Company & company);
 void importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot);
 
-} // namespace reserve
+} // namespace transfer_list
 void drawTransfer(Game * game);
 void transferInput(Game * game, Input input);
 int insertCard(Game * game, const Company * c, int slot);

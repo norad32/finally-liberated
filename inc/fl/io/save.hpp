@@ -57,9 +57,9 @@ std::expected<Repairs, LoadError> loadSlot(Game * game, int slot);
 // Only replaces an old save with one that loads again.
 std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title);
 
-namespace reserve
+namespace transfer_list
 {
 
 [[nodiscard]] bool storeCompany(Session & session, int slot);
 
-} // namespace reserve
+} // namespace transfer_list

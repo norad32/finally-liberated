@@ -31,10 +31,10 @@ TEST_CASE_METHOD(CounterattackSave, "SaveSlot_Should_KeepRegimentOrder_If_Second
     CHECK(data.substr(6543, 1) + data.substr(6543 + 4130, 1) == "AB");
 }
 
-TEST_CASE_METHOD(CounterattackSave, "SaveSlot_Should_RecordSelectedRegimentAfterLooseReserves", "[io][save][campaign]")
+TEST_CASE_METHOD(CounterattackSave, "SaveSlot_Should_RecordSelectedRegimentAfterTransferList", "[io][save][campaign]")
 {
-    session.reserve_detachments.count = 1;
-    session.reserve_detachments.records.front().back() = 'Z';
+    session.transferDetachments.count = 1;
+    session.transferDetachments.records.front().back() = 'Z';
     const auto data = autosave();
     // The two empty tactical players and battle framing occupy the last 206 bytes.
     CHECK(data.substr(data.size() - 211, 5) == "Z\x01\0\0\0"sv);

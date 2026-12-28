@@ -84,8 +84,8 @@ bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, 
         campaignRegiment->company.at(i) = army.company.at(i);
         campaignRegiment->slots.at(i) = army.slots.at(i);
         roster->strength.at(i) = army.strength.at(i);
-        roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::status);
-        roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::hasMissingUnits);
+        roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::status);
+        roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + transfer_record::hasMissingUnits);
         roster->live.at(i) = army.live.at(i);
     }
 

@@ -145,8 +145,8 @@ bool beginPreset(Game * game, bool opening)
 
     if (opening)
     {
-        session->reserves = ReserveList{.initialised = true};
-        session->reserve_detachments = DetachmentList{.initialised = true};
+        session->transferList = TransferList{.initialised = true};
+        session->transferDetachments = DetachmentList{.initialised = true};
     }
 
     const Region * region = battleRegion(*session);

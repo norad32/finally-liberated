@@ -11,8 +11,8 @@
 #include "io/save/campaign_turn.hpp"
 #include "io/save/format.hpp"
 #include "io/save/load_log.hpp"
-#include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
+#include "io/save/transfer_list.hpp"
 #include <cstddef>
 
 namespace save_io
@@ -43,9 +43,9 @@ bool restoreCampaignRegiments(LoadLog & log, const SavedCampaign & saved, Sessio
         }
     }
 
-    if (!restoreReserves(saved, session, catalogue))
+    if (!restoreTransferList(saved, session, catalogue))
     {
-        return log.reject(LoadFailure::Damaged, "the reserves don't fit");
+        return log.reject(LoadFailure::Damaged, "the transfer list doesn't fit");
     }
 
     const unsigned index = saved.selectedRegiment;

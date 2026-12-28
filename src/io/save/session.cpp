@@ -17,8 +17,8 @@
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/load_log.hpp"
-#include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
+#include "io/save/transfer_list.hpp"
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -120,7 +120,7 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
         }
     }
 
-    return restoreReserves(saved, session, catalogue);
+    return restoreTransferList(saved, session, catalogue);
 }
 
 bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue, unsigned scenario)
@@ -173,7 +173,7 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
         .regiments = std::move(*regiments),
         .selectedRegiment = static_cast<uint32_t>(session.campaignRegimentIndex),
     };
-    return captureReserves(session, saved) ? std::optional{std::move(saved)} : std::nullopt;
+    return captureTransferList(session, saved) ? std::optional{std::move(saved)} : std::nullopt;
 }
 
 std::optional<Destination>
@@ -181,9 +181,9 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
 {
     const unsigned scenario = saved.slot.scenario;
     session.restored = true;
-    // Even Quick Battle initialises reserves, despite having no list payload or difficulty field.
-    session.reserves.initialised = true;
-    session.reserve_detachments.initialised = true;
+    // Even Quick Battle initialises the transfer list, despite having no list payload or difficulty field.
+    session.transferList.initialised = true;
+    session.transferDetachments.initialised = true;
 
     if ((session.flags & session_flag::quickBattle) != 0)
     {

@@ -17,7 +17,7 @@ target_sources(fl_game PRIVATE
     load_log.cpp
     objectives.cpp
     player_header.cpp
-    reserves.cpp
+    transfer_list.cpp
     roster.cpp
     roster_company.cpp
     roster_detachment.cpp

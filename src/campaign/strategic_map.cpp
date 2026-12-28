@@ -803,7 +803,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
     }
 
     /* A reward regiment is added before the attacker moves in. Reloading
-       rebuilds the regional lists from the stored reserve table. */
+       rebuilds the regional lists from the stored transfer list. */
     for (int i = 0; i < session->campaignRegimentCount; i++)
     {
         strategicMap->marker_order.at(i) = (!session->awarded_army.empty()) ? session->campaignRegimentCount - i - 1 : i;
@@ -1141,14 +1141,14 @@ void playRandomScene(Game * game)
 
 void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * strategicMap)
 {
-    for (auto & company : session->reserves.records)
+    for (auto & company : session->transferList.records)
     {
         company.bytes.at(company.header + regiment_record::companyBytes - 1) = UINT8_MAX;
     }
 
-    for (unsigned i = 0; i < session->reserve_detachments.count; i++)
+    for (unsigned i = 0; i < session->transferDetachments.count; i++)
     {
-        session->reserve_detachments.records.at(i).at(reserve_record::region) = UINT8_MAX;
+        session->transferDetachments.records.at(i).at(transfer_record::region) = UINT8_MAX;
     }
 
     /* Record the scene choice even when movie playback is disabled. */
@@ -1275,8 +1275,8 @@ void confirmOrders(Game * game, int region)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
-    const int lists = static_cast<int>(!(session->reserve_detachments.count == 0U)) +
-                      (2 * static_cast<int>(!session->reserves.records.empty()));
+    const int lists = static_cast<int>(!(session->transferDetachments.count == 0U)) +
+                      (2 * static_cast<int>(!session->transferList.records.empty()));
 
     if (lists == 0)
     {

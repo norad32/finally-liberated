@@ -46,7 +46,7 @@ static_assert(bytes == packedRegimentBytes && companyBytes == packedCompanyBytes
 } // namespace regiment_record
 
 // The live mask is big-endian; the adjacent detachment card ID is little-endian.
-namespace reserve_record
+namespace transfer_record
 {
 
 inline constexpr size_t name = 2;
@@ -61,4 +61,4 @@ inline constexpr size_t hasMissingUnits = status + 1;
 inline constexpr size_t region = hasMissingUnits + 1;
 static_assert(region + 1 == regiment_record::detachmentBytes);
 
-} // namespace reserve_record
+} // namespace transfer_record

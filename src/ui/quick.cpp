@@ -389,7 +389,7 @@ void selectRosterCompany(Game * game, int slot)
     }
 }
 
-void reserve::importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot)
+void transfer_list::importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot)
 {
     CompanyCommander & companyCommander = quick.imported.at(slot);
     Reader fields = {
@@ -429,7 +429,7 @@ void importRegiment(QuickGame & quick, const Session & session)
     {
         if ((army.mask & binary::bit(i)) != 0U)
         {
-            reserve::importCompanyCommander(quick, army, i);
+            transfer_list::importCompanyCommander(quick, army, i);
         }
     }
 
@@ -617,7 +617,7 @@ void controls(Game * game, std::span<const OptionControl> items, bool active)
         if (((c->id == quick_layout::previous) && (!session.strategicMap || (session.campaignRegimentIndex == 0))) ||
             ((c->id == quick_layout::next) &&
              (!session.strategicMap || (session.campaignRegimentIndex + 1 >= session.campaignRegimentCount))) ||
-            ((c->id == quick_layout::transfer) && (!session.strategicMap || session.reserves.records.empty())))
+            ((c->id == quick_layout::transfer) && (!session.strategicMap || session.transferList.records.empty())))
         {
             frame = 3;
         }
@@ -1510,7 +1510,7 @@ bool handleCompanyCommand(int id, Game * game, QuickGame * quick)
 
         if (slot < 4)
         {
-            reserve::openCompany(*game, slot);
+            transfer_list::openCompany(*game, slot);
         }
 
         return true;
@@ -1596,7 +1596,7 @@ void refundPurchase(Game * game, QuickGame & quick)
     if (!quick.roster.active)
     {
         auto & company = quick.companies.at(slot);
-        game->session.budget += reserve::companyPoints(company);
+        game->session.budget += transfer_list::companyPoints(company);
         points = game->session.budget;
         company = {};
         return;
@@ -1931,7 +1931,7 @@ void quickInput(Game * game, Input input)
 
             if (activate && (hit >= quick_ui::slot) && (hit < quick_ui::slot + 4))
             {
-                reserve::openCompany(*game, hit - quick_ui::slot);
+                transfer_list::openCompany(*game, hit - quick_ui::slot);
             }
         }
 

@@ -1,4 +1,4 @@
-#include "io/save/reserves.hpp"
+#include "io/save/transfer_list.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
@@ -30,7 +30,7 @@ constexpr size_t homeOffset = reg::companyBytes - 1;
 constexpr int companySlots = 4;
 constexpr int maxExperience = 2;
 
-CompanyRecord & appendCompany(ReserveList & list, std::span<const uint8_t> packed)
+CompanyRecord & appendCompany(TransferList & list, std::span<const uint8_t> packed)
 {
     // Both labels are length-prefixed. Preserve the original bytes, including
     // company commander padding and child records, even when the company changes slots.
@@ -68,7 +68,7 @@ bool validCompany(const Regiment & company)
     return true;
 }
 
-bool restoreCompany(const SavedRosterCompany & saved, ReserveList & list, const Catalogue & catalogue)
+bool restoreCompany(const SavedRosterCompany & saved, TransferList & list, const Catalogue & catalogue)
 {
     const auto bytes = encode(saved);
     Reader reader = readerOf(bytes);
@@ -115,9 +115,9 @@ bool restoreLooseDetachments(std::span<const roster_file::DetachmentRecord> save
 
 } // namespace
 
-bool captureReserves(const Session & session, SavedCampaign & saved)
+bool captureTransferList(const Session & session, SavedCampaign & saved)
 {
-    for (const auto & company : session.reserves.records)
+    for (const auto & company : session.transferList.records)
     {
         Reader reader = readerOf(company.bytes);
         auto record = decode<SavedRosterCompany>(reader);
@@ -127,10 +127,10 @@ bool captureReserves(const Session & session, SavedCampaign & saved)
             return false;
         }
 
-        saved.reserves.push_back(std::move(*record));
+        saved.transferList.push_back(std::move(*record));
     }
 
-    const auto & loose = session.reserve_detachments;
+    const auto & loose = session.transferDetachments;
 
     for (const auto & bytes : std::span{loose.records}.first(loose.count))
     {
@@ -148,19 +148,20 @@ bool captureReserves(const Session & session, SavedCampaign & saved)
     return true;
 }
 
-bool restoreReserves(const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
+bool restoreTransferList(const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
 {
-    return (saved.reserves.size() <= game_limits::reserveEntries) &&
-           std::ranges::all_of(saved.reserves,
-                               [&](const auto & company) { return restoreCompany(company, session.reserves, catalogue); }) &&
-           restoreLooseDetachments(saved.looseDetachments, session.reserve_detachments, catalogue);
+    return (saved.transferList.size() <= game_limits::transferListEntries) &&
+           std::ranges::all_of(saved.transferList,
+                               [&](const auto & company)
+                               { return restoreCompany(company, session.transferList, catalogue); }) &&
+           restoreLooseDetachments(saved.looseDetachments, session.transferDetachments, catalogue);
 }
 
 } // namespace save_io
 
-bool reserve::storeCompany(Session & session, int slot)
+bool transfer_list::storeCompany(Session & session, int slot)
 {
-    if (session.reserves.records.size() >= game_limits::reserveEntries)
+    if (session.transferList.records.size() >= game_limits::transferListEntries)
     {
         return false;
     }
@@ -179,6 +180,6 @@ bool reserve::storeCompany(Session & session, int slot)
 
     // The transfer lock belongs to the company header, not its last child.
     companies->front().company.home = session.armies.front().roster.region;
-    save_io::appendCompany(session.reserves, save_io::encode(companies->front()));
+    save_io::appendCompany(session.transferList, save_io::encode(companies->front()));
     return true;
 }

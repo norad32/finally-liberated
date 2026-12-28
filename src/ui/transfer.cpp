@@ -77,12 +77,12 @@ constexpr int row = 23;
 namespace
 {
 
-using ReserveRecord = std::array<uint8_t, game_limits::detachmentBytes>;
+using TransferRecord = std::array<uint8_t, game_limits::detachmentBytes>;
 
-int detachmentCardKey(const ReserveRecord & item)
+int detachmentCardKey(const TransferRecord & item)
 {
     constexpr unsigned byteBits = 8;
-    return static_cast<int>(item.at(reserve_record::keyLow) | (unsigned{item.at(reserve_record::keyHigh)} << byteBits));
+    return static_cast<int>(item.at(transfer_record::keyLow) | (unsigned{item.at(transfer_record::keyHigh)} << byteBits));
 }
 
 void notice(Game * game, int key)
@@ -145,7 +145,7 @@ void openDialog(Game * game, int slot, bool choosing, bool wholeCompany)
 
 } // namespace
 
-void reserve::openCompany(Game & game, int slot)
+void transfer_list::openCompany(Game & game, int slot)
 {
     const auto & session = game.session;
     const bool choosing = game.quick->companies.at(slot).companyCommander == nullptr;
@@ -165,7 +165,7 @@ void reserve::openCompany(Game & game, int slot)
         return;
     }
 
-    if (choosing && session.reserves.records.empty())
+    if (choosing && session.transferList.records.empty())
     {
         return;
     }
@@ -188,7 +188,7 @@ void reserve::openCompany(Game & game, int slot)
     notice(&game, lastCompany);
 }
 
-int reserve::companyPoints(const Company & company)
+int transfer_list::companyPoints(const Company & company)
 {
     constexpr int rankPrice = 50;
     int points = rankPrice * company.companyCommander->rank;
@@ -239,7 +239,7 @@ void openTransfer(Game * game, int slot)
     {
         company->current = session->armies.front().roster.currentSlot.at(quick->slot) = slot;
 
-        if (session->reserve_detachments.count == 0U)
+        if (session->transferDetachments.count == 0U)
         {
             return;
         }
@@ -284,7 +284,7 @@ bool removeCard(Game * game, int slot, bool transfer)
 
     if (transfer)
     {
-        DetachmentList * list = &session->reserve_detachments;
+        DetachmentList * list = &session->transferDetachments;
 
         if (list->count >= list->records.size())
         {
@@ -294,16 +294,16 @@ bool removeCard(Game * game, int slot, bool transfer)
         auto & item = list->records.at(list->count++);
         item.at(0) = army->experience.at(i);
         item.at(1) = army->serial.at(i);
-        memcpy(&item.at(reserve_record::name), army->detachmentCommanders.at(i).data(), record_size::titleBytes);
-        item.at(reserve_record::strength) = army->strength.at(i);
-        item.at(reserve_record::high) = static_cast<uint8_t>(army->live.at(i) >> binary::wordBits);
-        item.at(reserve_record::middle) = static_cast<uint8_t>(army->live.at(i) >> binary::byteBits);
-        item.at(reserve_record::low) = static_cast<uint8_t>(army->live.at(i));
-        item.at(reserve_record::keyLow) = static_cast<uint8_t>(card->key);
-        item.at(reserve_record::keyHigh) = static_cast<uint8_t>(static_cast<uint16_t>(card->key) >> binary::byteBits);
-        item.at(reserve_record::status) = army->status.at(i);
-        item.at(reserve_record::hasMissingUnits) = army->hasMissingUnits.at(i);
-        item.at(reserve_record::region) = army->region;
+        memcpy(&item.at(transfer_record::name), army->detachmentCommanders.at(i).data(), record_size::titleBytes);
+        item.at(transfer_record::strength) = army->strength.at(i);
+        item.at(transfer_record::high) = static_cast<uint8_t>(army->live.at(i) >> binary::wordBits);
+        item.at(transfer_record::middle) = static_cast<uint8_t>(army->live.at(i) >> binary::byteBits);
+        item.at(transfer_record::low) = static_cast<uint8_t>(army->live.at(i));
+        item.at(transfer_record::keyLow) = static_cast<uint8_t>(card->key);
+        item.at(transfer_record::keyHigh) = static_cast<uint8_t>(static_cast<uint16_t>(card->key) >> binary::byteBits);
+        item.at(transfer_record::status) = army->status.at(i);
+        item.at(transfer_record::hasMissingUnits) = army->hasMissingUnits.at(i);
+        item.at(transfer_record::region) = army->region;
     }
     else
     {
@@ -331,10 +331,10 @@ bool removeCard(Game * game, int slot, bool transfer)
     return true;
 }
 
-bool allowed(const Session * session, const ReserveRecord & item)
+bool allowed(const Session * session, const TransferRecord & item)
 {
-    return (item.at(reserve_record::region) == UINT8_MAX) ||
-           (item.at(reserve_record::region) == session->armies.front().roster.region);
+    return (item.at(transfer_record::region) == UINT8_MAX) ||
+           (item.at(transfer_record::region) == session->armies.front().roster.region);
 }
 
 /* A region mismatch leaves the chooser open. Use the receiving company's next serial
@@ -342,7 +342,7 @@ bool allowed(const Session * session, const ReserveRecord & item)
 int assignCard(Game * game, int slot, unsigned index)
 {
     Session * session = &game->session;
-    DetachmentList * list = &session->reserve_detachments;
+    DetachmentList * list = &session->transferDetachments;
     auto * quick = game->quick.get();
     Company * company = &quick->companies.at(quick->slot);
 
@@ -374,7 +374,7 @@ int assignCard(Game * game, int slot, unsigned index)
 
     company->cards.at(slot) = card;
     company->serial.at(slot) = ++company->assigned;
-    memcpy(company->detachmentCommanders.at(slot).data(), &item.at(reserve_record::name), record_size::titleBytes);
+    memcpy(company->detachmentCommanders.at(slot).data(), &item.at(transfer_record::name), record_size::titleBytes);
     company->detachmentCommanders.at(slot).back() = 0;
     const int i = insertCard(game, company, slot);
 
@@ -387,13 +387,13 @@ int assignCard(Game * game, int slot, unsigned index)
 
     RegimentRoster * army = &session->armies.front().roster;
     army->experience.at(i) = item.at(0);
-    army->strength.at(i) = item.at(reserve_record::strength);
+    army->strength.at(i) = item.at(transfer_record::strength);
     army->hasMissingUnits.at(i) =
-        std::cmp_less(item.at(reserve_record::strength), card->count) ? 1 : item.at(reserve_record::hasMissingUnits);
-    army->live.at(i) = (uint32_t{item.at(reserve_record::high)} << binary::wordBits) |
-                       (uint32_t{item.at(reserve_record::middle)} << binary::byteBits) | item.at(reserve_record::low);
-    army->status.at(i) = item.at(reserve_record::status);
-    army->tail.at(i) = item.at(reserve_record::region);
+        std::cmp_less(item.at(transfer_record::strength), card->count) ? 1 : item.at(transfer_record::hasMissingUnits);
+    army->live.at(i) = (uint32_t{item.at(transfer_record::high)} << binary::wordBits) |
+                       (uint32_t{item.at(transfer_record::middle)} << binary::byteBits) | item.at(transfer_record::low);
+    army->status.at(i) = item.at(transfer_record::status);
+    army->tail.at(i) = item.at(transfer_record::region);
     const auto tail = std::span{list->records}.first(list->count).subspan(index);
     std::ranges::move(tail.subspan(1), tail.begin());
     list->count--;
@@ -512,12 +512,12 @@ void removeCompany(Game & game, int slot, bool store)
     auto & quick = *game.quick;
     auto & company = quick.companies.at(slot);
 
-    if (store && !reserve::storeCompany(session, slot))
+    if (store && !transfer_list::storeCompany(session, slot))
     {
         return;
     }
 
-    const int points = reserve::companyPoints(company);
+    const int points = transfer_list::companyPoints(company);
     int dest = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
@@ -563,7 +563,7 @@ void assignCompany(Game & game, int slot, int index)
     auto & session = game.session;
     auto & army = session.armies.front().roster;
     auto & quick = *game.quick;
-    auto & records = session.reserves.records;
+    auto & records = session.transferList.records;
     auto & record = records.at(index);
     auto & company = quick.companies.at(slot);
 
@@ -610,7 +610,7 @@ void assignCompany(Game & game, int slot, int index)
     army.companyCommander.at(slot) = source.companyCommanders.at(slot);
     army.nextSerial.at(slot) = source.nextSerial.at(slot);
     army.currentSlot.at(slot) = source.cursor.at(slot);
-    reserve::importCompanyCommander(quick, army, slot);
+    transfer_list::importCompanyCommander(quick, army, slot);
     company.current = source.cursor.at(slot);
 
     for (int i = 0; i < source.detachmentCount; i++)
@@ -627,8 +627,8 @@ void assignCompany(Game & game, int slot, int index)
         army.experience.at(dest) = source.experience.at(i);
         army.live.at(dest) = source.live.at(i);
         army.tail.at(dest) = source.tail.at(i);
-        army.status.at(dest) = record.bytes.at(source.slotOffset.at(i) + reserve_record::status);
-        army.hasMissingUnits.at(dest) = record.bytes.at(source.slotOffset.at(i) + reserve_record::hasMissingUnits);
+        army.status.at(dest) = record.bytes.at(source.slotOffset.at(i) + transfer_record::status);
+        army.hasMissingUnits.at(dest) = record.bytes.at(source.slotOffset.at(i) + transfer_record::hasMissingUnits);
     }
 
     army.mask |= binary::bit(slot);
@@ -719,8 +719,8 @@ void transferInput(Game * game, Input input)
 {
     Transfer * transfer = &game->quick->roster.transfer;
     int command = 0;
-    const int total = transfer->wholeCompany ? static_cast<int>(game->session.reserves.records.size())
-                                             : static_cast<int>(game->session.reserve_detachments.count);
+    const int total = transfer->wholeCompany ? static_cast<int>(game->session.transferList.records.size())
+                                             : static_cast<int>(game->session.transferDetachments.count);
 
     if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
     {
@@ -826,8 +826,8 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
 
 void drawChoices(Game * game, const Transfer * t)
 {
-    const DetachmentList * list = &game->session.reserve_detachments;
-    const auto & companies = game->session.reserves.records;
+    const DetachmentList * list = &game->session.transferDetachments;
+    const auto & companies = game->session.transferList.records;
     const int total = t->wholeCompany ? static_cast<int>(companies.size()) : static_cast<int>(list->count);
     Surface * out = &game->surface;
     const Rect rect = t->controls.front().rect;
@@ -849,8 +849,8 @@ void drawChoices(Game * game, const Transfer * t)
         fill(out, Rect{.x = rect.x, .y = y, .w = rect.w - transfer_layout::scrollWidth, .h = 1}, ink);
         fill(out, Rect{.x = rect.x, .y = y + transfer_id::row - 1, .w = rect.w - transfer_layout::scrollWidth, .h = 1}, ink);
         std::array<char, record_size::rosterNameBytes> name = {};
-        const auto * label =
-            t->wholeCompany ? &companies.at(i).bytes.at(companies.at(i).header) : &list->records.at(i).at(reserve_record::name);
+        const auto * label = t->wholeCompany ? &companies.at(i).bytes.at(companies.at(i).header)
+                                             : &list->records.at(i).at(transfer_record::name);
         memcpy(name.data(), label, record_size::titleBytes);
         paintText(out, game->font.asFile(), name.data(), rect.x + transfer_layout::textLeft, y + transfer_layout::textTop, ink);
         icon(game, game->card_icons.asImage(), 0, rect.x, y + 2);
@@ -894,7 +894,7 @@ void drawChoices(Game * game, const Transfer * t)
     centre(game, font, text.data(), x + transfer_layout::centre, y + 3, transfer_layout::captionColour);
     centre(game, font, card->name.data(), x + transfer_layout::centre, y + transfer_layout::nameTop, palette::white);
     centre(game, font, card->category.data(), x + transfer_layout::centre, y + transfer_layout::categoryTop, palette::white);
-    memcpy(text.data(), &item.at(reserve_record::name), record_size::titleBytes);
+    memcpy(text.data(), &item.at(transfer_record::name), record_size::titleBytes);
     text.at(record_size::titleBytes) = 0;
     centre(game, font, text.data(), x + transfer_layout::centre, y + transfer_layout::descriptionTop, palette::white);
 
@@ -912,11 +912,11 @@ void drawChoices(Game * game, const Transfer * t)
          card->unitTypes.front()->icon / transfer_layout::iconBytes,
          x + transfer_layout::lastIcon,
          y + transfer_layout::iconsTop);
-    const bool detachmentHasMissingUnits = std::cmp_less(item.at(reserve_record::strength), card->count);
+    const bool detachmentHasMissingUnits = std::cmp_less(item.at(transfer_record::strength), card->count);
 
     if (detachmentHasMissingUnits)
     {
-        text::write(text, "%u of %d", item.at(reserve_record::strength), card->count);
+        text::write(text, "%u of %d", item.at(transfer_record::strength), card->count);
     }
     else
     {
