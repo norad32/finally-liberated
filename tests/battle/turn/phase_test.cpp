@@ -1,8 +1,8 @@
 #include "battle/turn/scoring.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "support/skirmish.hpp"
@@ -26,7 +26,7 @@ struct ThreeArmies : test_support::Skirmish
     {
         session->flags = session_flag::quickBattle;
         session->armyCount = 3;
-        session->round = 1;
+        session->turn = 1;
         session->armies.at(2).armyType = army_type::ork;
 
         for (Army & army : std::span{session->armies}.first(3))
@@ -50,60 +50,60 @@ struct ThreeArmies : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_PassTurnToNextArmy", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_PassPhaseToNextArmy", "[battle][phase]")
 {
-    passTurn(*game);
-    CHECK(session->turn == 1);
+    passPhase(*game);
+    CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_SkipArmyWithoutUnits", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutUnits", "[battle][phase]")
 {
     target->flags |= unit_flag::destroyed;
-    passTurn(*game);
+    passPhase(*game);
+    CHECK(session->currentPlayer == 2);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_StartNextTurn_If_LastArmyIsDone", "[battle][phase]")
+{
+    session->currentPlayer = 2;
+    passPhase(*game);
+    CHECK(session->currentPlayer == 0);
     CHECK(session->turn == 2);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_StartNextRound_If_LastArmyIsDone", "[battle][turn]")
-{
-    session->turn = 2;
-    passTurn(*game);
-    CHECK(session->turn == 0);
-    CHECK(session->round == 2);
-}
-
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_ChargeOnlyIncomingArmy_If_EnemyHoldsObjective", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeOnlyIncomingArmy_If_EnemyHoldsObjective", "[battle][phase]")
 {
     contest(*shooter);
     target->position = {.x = 10, .y = 20};
     third->position = {.x = 20, .y = 20};
-    passTurn(*game);
+    passPhase(*game);
     CHECK(points(1) == 75);
     CHECK(points(2) == 100);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_SkipArmyWithoutOrders_If_ActivationsAlternate", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_ActivationsAlternate", "[battle][phase]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
     session->armies.at(1).detachmentFlags.front() = spent;
-    passTurn(*game);
-    CHECK(session->turn == 2);
-    CHECK(session->round == 1);
+    passPhase(*game);
+    CHECK(session->currentPlayer == 2);
+    CHECK(session->turn == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_ChargeEveryAlly_If_AlternatingRoundEnds", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_DetachmentTurnEnds", "[battle][phase]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
     contest(*shooter);
     target->position = {.x = 10, .y = 20};
     third->position = {.x = 20, .y = 20};
     session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = spent;
-    passTurn(*game);
-    CHECK(session->round == 2);
+    passPhase(*game);
+    CHECK(session->turn == 2);
     CHECK(points(1) == 75);
     CHECK(points(2) == 75);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAlliesAreEquallyClose", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAlliesAreEquallyClose", "[battle][phase]")
 {
     contest(*target);
     shooter->position = {.x = 2, .y = 2};
@@ -113,25 +113,25 @@ TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAllies
     CHECK(scores.at(1) == 25);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_RefreshIncomingArmy", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RefreshIncomingArmy", "[battle][phase]")
 {
     foe.speed = 4;
     target->digging = true;
-    passTurn(*game);
+    passPhase(*game);
     CHECK(target->movement == 8);
     CHECK(third->movement == 0);
     CHECK(target->dugIn);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_FinishDetachmentsOfOutgoingArmy", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_FinishDetachmentsOfOutgoingArmy", "[battle][phase]")
 {
     shooter->undo.valid = true;
-    passTurn(*game);
+    passPhase(*game);
     CHECK((session->armies.front().detachmentFlags.front() & spent) != 0U);
     CHECK_FALSE(shooter->undo.valid);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "ClearDefeatedArmy_Should_RemovePoints_If_ArmyHasNoUnits", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "ClearDefeatedArmy_Should_RemovePoints_If_ArmyHasNoUnits", "[battle][phase]")
 {
     clearDefeatedArmy(*session, 1);
     CHECK(session->armies.at(1).points == 100);
@@ -141,43 +141,43 @@ TEST_CASE_METHOD(ThreeArmies, "ClearDefeatedArmy_Should_RemovePoints_If_ArmyHasN
     CHECK(points(1) == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_EndTurn_If_DetachmentHasActed", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_EndPhase_If_DetachmentHasActed", "[battle][phase]")
 {
-    session->actionMode = 1;
-    requestEndTurn(game.get());
-    CHECK(session->turn == 1);
+    session->detachmentActivated = 1;
+    requestEndPhase(game.get());
+    CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_ActionIsRunning", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_ActionIsRunning", "[battle][phase]")
 {
-    session->actionMode = 1;
-    battle->phase.move();
-    requestEndTurn(game.get());
-    CHECK(session->turn == 0);
+    session->detachmentActivated = 1;
+    battle->activity.move();
+    requestEndPhase(game.get());
+    CHECK(session->currentPlayer == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "RequestEndTurn_Should_BeIgnored_If_AiMoves", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_BeIgnored_If_AiMoves", "[battle][phase]")
 {
-    session->actionMode = 1;
-    session->turn = 1;
-    requestEndTurn(game.get());
-    CHECK(session->turn == 1);
+    session->detachmentActivated = 1;
+    session->currentPlayer = 1;
+    requestEndPhase(game.get());
+    CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_StartReview_If_OneSideIsLeft", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_StartReview_If_OneSideIsLeft", "[battle][phase]")
 {
-    // With alternating activations, every turn may end the battle.
-    game->sharedTurn = 1;
+    // With alternating activations, every phase may end the battle.
+    game->playMode = 1;
     target->flags |= unit_flag::destroyed;
     third->flags |= unit_flag::destroyed;
-    passTurn(*game);
+    passPhase(*game);
     CHECK(session->review == 1);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassTurn_Should_ContinueBattle_If_TwoSidesAreLeft", "[battle][turn]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueBattle_If_TwoSidesAreLeft", "[battle][phase]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
     third->flags |= unit_flag::destroyed;
-    passTurn(*game);
+    passPhase(*game);
     CHECK(session->review == 0);
 }

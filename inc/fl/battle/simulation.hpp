@@ -4,7 +4,7 @@
 
 struct BattleGame;
 
-enum class PhaseResult : uint8_t
+enum class BattleActivityResult : uint8_t
 {
     Continue,
     Stop,
@@ -33,7 +33,7 @@ public:
 
 bool stepBattle(BattleGame & game, int ms, StepView & view);
 
-PhaseResult dispatchPhase(BattleGame & game);
-PhaseResult giveAiOrder(BattleGame & game);
+BattleActivityResult dispatchActivity(BattleGame & game);
+BattleActivityResult giveAiOrder(BattleGame & game);
 
 bool advanceBattle(BattleGame & game);

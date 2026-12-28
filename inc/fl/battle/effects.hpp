@@ -204,7 +204,7 @@ struct Blast
     int remaining;
 };
 
-enum class PulsePhase : uint8_t
+enum class MovingBarrageStage : uint8_t
 {
     Touchdown,
     Detonate,
@@ -228,7 +228,7 @@ struct Pulse
     bool vortex{};
     Flight drift{};
     bool marked{};
-    PulsePhase phase{};
+    MovingBarrageStage stage{};
     int action{};
     int frame{};
     int delay{};

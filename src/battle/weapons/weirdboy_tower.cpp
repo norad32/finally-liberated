@@ -7,6 +7,7 @@
 #include "battle/weapons/recoil.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -15,7 +16,6 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -105,7 +105,7 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
             },
         .data = TowerOverload{},
     };
-    battle.phase.awaitImpact();
+    battle.activity.awaitImpact();
 }
 
 void explode(BattleGame & game, Unit & tower)

@@ -111,7 +111,7 @@ void weapon::fly(Battle & battle, Projectile & projectile, int angle, int tx, in
     const int duration = flight.sheet < 0 ? 0 : battle.timing.missiles.at(flight.sheet).flight.at(angle).ms.front();
     flight.steps = flight.wholeSteps() + 1;
     flight.remaining = flight.delay;
-    battle.phase.followShot(duration * ((span / Flight::shotStep) + 1) / 2);
+    battle.activity.followShot(duration * ((span / Flight::shotStep) + 1) / 2);
 }
 
 void weapon::leaveTrail(Battle & battle, const Projectile & shot)

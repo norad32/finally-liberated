@@ -21,12 +21,12 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_CloseBattle_If_LastUni
     game->screen = Screen::Battle;
     game->timers.schedule(battle->animation, battle, 10, 0);
     session->armyCount = 2;
-    session->turn = session->viewer = 1;
+    session->currentPlayer = session->viewer = 1;
     session->review = 1;
     session->selected = 1;
     target->detached = true;
     target->flags |= unit_flag::destroyed;
-    battle->phase.finishUnit(1);
+    battle->activity.finishUnit(1);
     pollGame(game.get(), 100);
     CHECK(session->battle == nullptr);
 }

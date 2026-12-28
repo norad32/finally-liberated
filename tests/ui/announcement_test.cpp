@@ -18,7 +18,7 @@ struct Announcement : test_support::BattleFeedback
 {
     Announcement()
     {
-        game->screen = Screen::HumanTurn;
+        game->screen = Screen::HumanPhase;
         game->session.battle->awaitingStart = true;
         game->session.units.front().target = -1;
         game->session.units.front().movement = 1;
@@ -69,14 +69,14 @@ struct FailedAutosave : Announcement
         game->font = Asset::borrow(typeface.file());
         game->options.autosave = 1;
         game->saves = "/missing";
-        game->session.round = 1;
+        game->session.turn = 1;
         type.flags = unit_type_flag::vehicle;
     }
 
-    void startTurn()
+    void startPhase()
     {
         game->events(battle_event::AutosaveDue{});
-        game->screen = Screen::HumanTurn;
+        game->screen = Screen::HumanPhase;
         announcementInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
     }
 };
@@ -85,14 +85,14 @@ struct FailedAutosave : Announcement
 
 TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosave", "[battle][autosave]")
 {
-    startTurn();
+    startPhase();
     CHECK(game->screen == Screen::Disabled);
     CHECK(std::string_view{game->session.battleView->order_error.data()}.contains("autosave"));
 }
 
 TEST_CASE_METHOD(FailedAutosave, "AnnouncementInput_Should_ReportFailedAutosaveOnlyOnce", "[battle][autosave]")
 {
-    startTurn();
-    startTurn();
+    startPhase();
+    startPhase();
     CHECK(game->screen != Screen::Disabled);
 }

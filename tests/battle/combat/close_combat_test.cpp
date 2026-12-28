@@ -1,8 +1,8 @@
 #include "battle/combat/close_combat.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -45,18 +45,18 @@ bool lost(const Unit & unit)
 
 } // namespace
 
-TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_TurnFirst_If_DefenderFacesAway", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_RotateFirst_If_DefenderFacesAway", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
     startCloseCombat(*game, *shooter);
-    CHECK(battle->phase.is(Phase::FacingEnemy));
+    CHECK(battle->activity.is(BattleActivity::FacingEnemy));
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_GiveUp_If_TargetIsGone", "[battle][close-combat]")
 {
     target->flags |= unit_flag::destroyed;
     startCloseCombat(*game, *shooter);
-    CHECK(battle->phase.idle());
+    CHECK(battle->activity.idle());
 }
 
 TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_SpendMovement", "[battle][close-combat]")

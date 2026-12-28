@@ -49,7 +49,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][sa
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
 {
     battle.pulseCount = 1;
-    battle.pulses.front().phase = PulsePhase::Expanding;
+    battle.pulses.front().stage = MovingBarrageStage::Expanding;
     const auto saved = saveSlot(game.get(), 1, "Battle");
     REQUIRE_FALSE(saved);
     CHECK(saved.error().kind == SaveFailure::Busy);
@@ -69,29 +69,29 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", 
     CHECK_FALSE(isAllowed(1));
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringTurnEffects", "[io][save][battle]")
+TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringPhaseEffects", "[io][save][battle]")
 {
-    battle.phase.activatePulses(false);
+    battle.activity.activatePulses(false);
     CHECK(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualSaveDuringHandover", "[io][save][battle]")
 {
-    battle.phase.handOver();
+    battle.activity.handOver();
     CHECK_FALSE(isAllowed(1));
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveInCloseCombat", "[io][save][battle]")
 {
-    battle.phase.fight();
+    battle.activity.fight();
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewRoundInOpeningBattle", "[io][save][battle]")
+TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewTurnInOpeningBattle", "[io][save][battle]")
 {
     session.flags = session_flag::opening;
     session.difficulty = 75;
-    session.round = 16;
+    session.turn = 16;
     session.review = 1;
     CHECK(isAllowed());
 }
@@ -101,7 +101,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
     write("0.dat", "previous");
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulseCount = 1;
-    battle.pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
+    battle.pulses.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }
@@ -110,7 +110,13 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeCa
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulseCount = 1;
-    battle.pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
+    battle.pulses.front() = {
+        .weapon = &pulsa,
+        .radius = 2,
+        .direction = 6,
+        .marked = true,
+        .stage = MovingBarrageStage::Dormant,
+    };
     REQUIRE(store());
     CHECK(read("0.dat").ends_with("\x1c\x04\0\0\0\0"sv));
 }

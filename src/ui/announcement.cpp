@@ -41,17 +41,17 @@ bool handleExit(Game * game, Input input)
     return false;
 }
 
-void startTurn(Game * game, Session * session)
+void startPhase(Game * game, Session * session)
 {
     const Battle & battle = *session->battle;
     BattleView & view = *session->battleView;
     /* The outgoing player still owns the announcement
        and autosave. Only acknowledgement changes viewer. */
     const bool keepMarker =
-        (game->sharedTurn != 0) && (session->viewer == session->turn) && !battle.noSelection && (battle.markerTime >= 0);
+        (game->playMode != 0) && (session->viewer == session->currentPlayer) && !battle.noSelection && (battle.markerTime >= 0);
     const int previous = session->selected;
 
-    if (!submit(*game, battle_command::StartTurn{}) || !isHuman(*session, session->turn))
+    if (!submit(*game, battle_command::StartPhase{}) || !isHuman(*session, session->currentPlayer))
     {
         return;
     }
@@ -78,7 +78,7 @@ void startTurn(Game * game, Session * session)
 
     if (battle.noSelection)
     {
-        requestEndTurn(game);
+        requestEndPhase(game);
         return;
     }
 
@@ -101,7 +101,7 @@ void reportAutosave(Game * game)
 
 void handleButton(Game * game, Input input, Session * session)
 {
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase))
     {
         const bool onButton = (game->x >= 300) && (game->x < 340) && (game->y >= 240) && (game->y < 280);
 
@@ -120,7 +120,7 @@ void handleButton(Game * game, Input input, Session * session)
                 game->hover_tick = game->now;
                 game->pressed = 0;
                 session->battleView->repaint = true;
-                startTurn(game, session);
+                startPhase(game, session);
                 reportAutosave(game);
                 return;
             }

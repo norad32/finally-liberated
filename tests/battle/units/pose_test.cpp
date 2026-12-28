@@ -14,7 +14,7 @@ TEST_CASE("UnitFrame_Should_ShowFiringPose_If_SquadStandsInTheOpen", "[battle][p
     CHECK(unitFrame(unit) == 0x22);
 }
 
-TEST_CASE("UnitFrame_Should_ShowOldHeading_If_VehicleTurns", "[battle][pose]")
+TEST_CASE("UnitFrame_Should_ShowOldHeading_If_VehicleRotates", "[battle][pose]")
 {
     const Unit unit{.position = {.facing = 18}, .route = {.heading = 5, .rotating = true}};
     CHECK(unitFrame(unit) == 5);

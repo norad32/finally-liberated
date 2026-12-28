@@ -5,6 +5,7 @@
 #include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/map/sight.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
@@ -12,7 +13,6 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 
@@ -127,7 +127,7 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
 
 void releaseMiss(Battle & battle, Projectile & shot)
 {
-    battle.phase.stop();
+    battle.activity.stop();
     battle.reacting = false;
 
     weapon::leaveTrail(battle, shot);
@@ -171,7 +171,7 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
         shot.area = 0;
     }
 
-    const BattlePhase before = battle.phase;
+    const BattleActivityState before = battle.activity;
     weapon::fly(*battlefield.battle, shot, direction, to.x, to.y, span);
 
     if (miss)
@@ -180,11 +180,11 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
     }
     else if (span <= combat::shortSpan)
     {
-        battle.phase.resume(before);
+        battle.activity.resume(before);
     }
     else if ((shot.area != 0) && !shot.redirected)
     {
-        battle.phase.followToTile();
+        battle.activity.followToTile();
         battle.areaFocus = leg.to;
     }
 }

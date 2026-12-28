@@ -11,7 +11,7 @@ namespace campaign_view
 [[nodiscard]] bool prepareNotice(Game * game);
 void offerOrders(Game * game, StrategicMap * strategicMap, int region);
 void confirmExit(Game * game);
-void confirmTurn(Game * game);
+void confirmCampaignTurn(Game * game);
 void openCompany(Game * game, int index);
 void openOptions(Game * game);
 void openCodex(Game * game);

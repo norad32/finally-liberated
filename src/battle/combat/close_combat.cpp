@@ -3,13 +3,13 @@
 #include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -41,7 +41,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
     }
 
     if (((unit.flags & unit_flag::retreating) == 0U) &&
-        (((battlefield.turn != battlefield.viewer) && (game.options.watch_ai == 0)) ||
+        (((battlefield.currentPlayer != battlefield.viewer) && (game.options.watch_ai == 0)) ||
          !hasLineOfSight(battlefield.viewer, unit)))
     {
         unit.position.facing = board::standing(direction);
@@ -112,12 +112,12 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
     if ((static_cast<unsigned>(attacker.target) >= static_cast<unsigned>(battlefield.count)) ||
         !battlefield.units.at(attacker.target).isActive())
     {
-        battle->phase.rest();
+        battle->activity.rest();
         return;
     }
 
     Unit & defender = battlefield.units.at(attacker.target);
-    battle->phase.faceEnemy();
+    battle->activity.faceEnemy();
     attacker.flags &= ~unit_flag::acted;
     attacker.undo.valid = false;
     attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
@@ -130,7 +130,7 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
         return;
     }
 
-    battle->phase.fight();
+    battle->activity.fight();
     battle->markerTime = marker_state::markerAbsent;
     attacker.position.facing = board::withHeading(board::defending, board::heading(attacker.position.facing));
     resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->duel);
@@ -219,7 +219,7 @@ void finishCloseCombat(BattleGame & game)
     if ((margin > 0) && closeCombatLoss(game, target, margin, battle->duel.front().traits))
     {
         battle->poseTime.at(1) = 0;
-        battle->phase.pause(contactDelayMs);
+        battle->activity.pause(contactDelayMs);
     }
 }
 
@@ -270,9 +270,9 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
     const bool attackerMoves = battlefield.units.at(battle->combatant.front()).route.active;
 
     if ((battle->poseTime.front() == 0) && (battle->poseTime.at(1) == 0) && !attackerMoves &&
-        battle->phase.is(Phase::CloseCombat))
+        battle->activity.is(BattleActivity::CloseCombat))
     {
-        battle->phase.rest();
+        battle->activity.rest();
         game.events(battle_event::OrdersChanged{});
     }
 }

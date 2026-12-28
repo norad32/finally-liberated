@@ -1,9 +1,9 @@
 #pragma once
 
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
@@ -49,10 +49,10 @@ struct Battle
     bool deflectorShields{};
     Position areaFocus{};
     bool finishingStep{};
-    Timer phaseTimer;
+    Timer activityTimer;
     Timer animation;
     Timer music;
-    BattlePhase phase;
+    BattleActivityState activity;
     std::array<CloseCombatScore, 2> duel{};
     std::array<int, 2> combatant{};
     std::array<int, 2> poseTime{};

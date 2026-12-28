@@ -1,8 +1,8 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/command.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
@@ -24,7 +24,7 @@ using battle_command::Charge;
 using battle_command::DigIn;
 using battle_command::Disembark;
 using battle_command::Embark;
-using battle_command::EndTurn;
+using battle_command::EndPhase;
 using battle_command::Face;
 using battle_command::FinishDetachment;
 using battle_command::Fire;
@@ -61,9 +61,9 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_AnotherOrderIsUnderWay"
                                      Command{Face{.heading = 3}},
                                      Command{Hold{}},
                                      Command{SelectNext{}},
-                                     Command{EndTurn{}});
+                                     Command{EndPhase{}});
     shooter->undo.valid = true;
-    battle->phase.move();
+    battle->activity.move();
     const uint64_t before = hash();
     CHECK(order(command) == rejected(Rejection::Busy));
     CHECK(hash() == before);
@@ -93,13 +93,13 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_ThereIsNoBattle", "[battle][command]")
 {
     session->battle.reset();
-    CHECK(order(EndTurn{}) == rejected(Rejection::BattleOver));
+    CHECK(order(EndPhase{}) == rejected(Rejection::BattleOver));
 }
 
 TEST_CASE_METHOD(Orders, "Move_Should_StartMoving", "[battle][command]")
 {
     CHECK(order(Move{.goal = {.x = 10, .y = 8}}));
-    CHECK(battle->phase.is(Phase::Moving));
+    CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
 TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_TileIsOffTheMap", "[battle][command]")
@@ -120,7 +120,7 @@ TEST_CASE_METHOD(Orders, "Fire_Should_HitUnit_If_EarlierShotAtTileWasInterrupted
     battle->cellOrder = true;
     battle->areaFocus = {.x = 2, .y = 2};
     REQUIRE(order(Fire{.target = 1}));
-    REQUIRE(battle->phase.is(Phase::RotatingToFire));
+    REQUIRE(battle->activity.is(BattleActivity::RotatingToFire));
 
     for (int i = 0; (i < 500) && (battle->shotCount == 0); i++)
     {
@@ -131,13 +131,13 @@ TEST_CASE_METHOD(Orders, "Fire_Should_HitUnit_If_EarlierShotAtTileWasInterrupted
     CHECK(battle->shots.front().target == 1);
 }
 
-TEST_CASE_METHOD(Orders, "Fire_Should_TurnSquadFirst_If_TargetIsBehindIt", "[battle][command]")
+TEST_CASE_METHOD(Orders, "Fire_Should_RotateSquadFirst_If_TargetIsBehindIt", "[battle][command]")
 {
     shooter->flags |= unit_flag::squad;
     shooter->position.facing = board::standing(0);
     timing->idleCount.fill(1);
     CHECK(order(Fire{.bank = 0, .target = 1}));
-    CHECK(battle->phase.is(Phase::RotatingToFire));
+    CHECK(battle->activity.is(BattleActivity::RotatingToFire));
     CHECK(battle->shotCount == 0);
     CHECK(shooter->uses == 1);
 }
@@ -254,7 +254,7 @@ TEST_CASE_METHOD(Orders, "Fire_Should_BeRejected_If_TargetDoesNotExist", "[battl
 TEST_CASE_METHOD(Orders, "CallAircraft_Should_BeRejected_If_ThereIsNone", "[battle][command]")
 {
     CHECK(order(CallAircraft{}) == rejected(Rejection::NoAircraft));
-    game->sharedTurn = 1;
+    game->playMode = 1;
     battle->strikeUsed = true;
     CHECK(order(CallAircraft{}) == rejected(Rejection::StrikeUsed));
 }
@@ -273,10 +273,10 @@ TEST_CASE_METHOD(Orders, "RecallAircraft_Should_SelectEarlierUnit", "[battle][co
     CHECK(order(RecallAircraft{}) == rejected(Rejection::NoAircraft));
 }
 
-TEST_CASE_METHOD(Orders, "EndTurn_Should_PassTurnToNextArmy", "[battle][command]")
+TEST_CASE_METHOD(Orders, "EndPhase_Should_PassPhaseToNextArmy", "[battle][command]")
 {
-    CHECK(order(EndTurn{}));
-    CHECK(session->turn == 1);
+    CHECK(order(EndPhase{}));
+    CHECK(session->currentPlayer == 1);
 }
 
 TEST_CASE_METHOD(Orders, "FinishDetachment_Should_MarkDetachmentAsSpent", "[battle][command]")
@@ -290,9 +290,9 @@ TEST_CASE_METHOD(Orders, "DigIn_Should_CommitDetachment", "[battle][command]")
 {
     timing->idleCount.fill(1);
     type.flags = unit_type_flag::infantry;
-    REQUIRE(session->actionMode == 0);
+    REQUIRE(session->detachmentActivated == 0);
     REQUIRE(order(DigIn{}));
-    CHECK(session->actionMode == 1);
+    CHECK(session->detachmentActivated == 1);
 }
 
 TEST_CASE_METHOD(Orders, "LeaveCover_Should_LetSquadMove", "[battle][command]")
@@ -316,12 +316,12 @@ TEST_CASE_METHOD(Orders, "DigIn_Should_KeepShots_If_ComputerGivesTheOrder", "[ba
     CHECK(shooter->uses == 1);
 }
 
-TEST_CASE_METHOD(Orders, "Fire_Should_NotTurnVehicle_If_ComputerGivesTheOrder", "[battle][command]")
+TEST_CASE_METHOD(Orders, "Fire_Should_NotRotateVehicle_If_ComputerGivesTheOrder", "[battle][command]")
 {
     session->armies.front().human = false;
     type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
     shooter->position.facing = board::standing(0);
     CHECK(order(Fire{.target = 1}));
-    CHECK_FALSE(battle->phase.is(Phase::RotatingToFire));
+    CHECK_FALSE(battle->activity.is(BattleActivity::RotatingToFire));
     CHECK(shooter->uses == 0);
 }

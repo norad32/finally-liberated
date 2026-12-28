@@ -74,7 +74,7 @@ public:
         battlefield.search.influence.allocate(cells);
         battlefield.flags = session_flag::quickBattle;
         battlefield.viewer = nobody;
-        battlefield.round = 1;
+        battlefield.turn = 1;
         battlefield.battle = std::make_unique<Battle>();
         Battle & battle = *battlefield.battle;
         battle.timing.missiles.front().key = gun_.primary;
@@ -111,18 +111,18 @@ public:
 
     [[nodiscard]] std::optional<int> winner() const { return winner_; }
 
-    // The state after every round, up to the end of the battle.
+    // The state after every turn, up to the end of the battle.
     std::vector<uint64_t> play()
     {
         constexpr int maxSteps = 500'000;
         std::vector<uint64_t> states;
-        int round = 0;
+        int turn = 0;
 
         for (int i = 0; (i < maxSteps) && advanceBattle(game_); i++)
         {
-            if (battlefield_->round != round)
+            if (battlefield_->turn != turn)
             {
-                round = battlefield_->round;
+                turn = battlefield_->turn;
                 states.push_back(stateHash((*battlefield_), game_.rng));
             }
         }

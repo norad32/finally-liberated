@@ -1,4 +1,5 @@
 #include "battle/movement/motion.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -8,7 +9,6 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -136,7 +136,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
     const int heading = board::heading(unitFrame(unit));
     unit.position.facing = board::withHeading(unit.position.facing, direction);
     unit.route = Route{.heading = heading, .goal = unit.position, .rotating = true, .inPlace = true};
-    battlefield.battle->phase.move();
+    battlefield.battle->activity.move();
 }
 
 /* Start at the displayed positions, even if the previous step rounded
@@ -225,7 +225,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
     unit.squadFlags = restingSquad;
 }
 
-void turnSquadToFire(BattleGame & game, int priorHeading)
+void rotateSquadToFire(BattleGame & game, int priorHeading)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -236,7 +236,7 @@ void turnSquadToFire(BattleGame & game, int priorHeading)
         return;
     }
 
-    if (!battle.phase.is(Phase::RotatingToFire))
+    if (!battle.activity.is(BattleActivity::RotatingToFire))
     {
         if (unit.route.inPlace && unit.route.active)
         {

@@ -17,14 +17,14 @@ struct UsedSession
         session->regionCount = 1;
         session->regions.front().income = 1;
         session->regions.back().income = 1;
-        session->round = 1;
+        session->turn = 1;
         session->force_index = 1;
         session->left = 1;
     }
 
     [[nodiscard]] bool startsOver() const
     {
-        return (session->round == 0) && (session->force_index == 0) && (session->left == 0);
+        return (session->turn == 0) && (session->force_index == 0) && (session->left == 0);
     }
 };
 

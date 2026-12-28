@@ -61,9 +61,9 @@ enum class Screen : uint8_t
     LoadSlot,
     SaveSlot,
     SlotError,
-    EndTurn,
-    AiTurn,
-    HumanTurn,
+    EndPhase,
+    AiPhase,
+    HumanPhase,
     Vanquished,
     Result,
     Campaign,
@@ -340,7 +340,7 @@ int deploymentCards(const Game * game,
                     int budget,
                     std::array<int, map_limits::detachmentSlots> & indices);
 bool startSkirmish(Game * game);
-// Musters the AI's armies in turn, up to the next human who has to buy one. After the
+// Musters the AI's armies in order, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int armyIndex);
 void clearMarker(Game * game);
@@ -361,7 +361,7 @@ bool fieldHover(const Game * game);
 bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
-void requestEndTurn(Game * game);
+void requestEndPhase(Game * game);
 void reviewResult(Game * game);
 void drawResult(Game * game);
 void resultInput(Game * game, Input input);

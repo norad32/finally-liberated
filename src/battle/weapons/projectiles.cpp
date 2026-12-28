@@ -4,11 +4,11 @@
 #include "battle/combat/impact.hpp"
 #include "battle/weapons/landing.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -90,9 +90,9 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
         {
             battle.blasts.at(active++) = blast;
         }
-        else if (!battle.phase.is(Phase::UnitDone) && !battle.phase.is(Phase::Barrage))
+        else if (!battle.activity.is(BattleActivity::UnitDone) && !battle.activity.is(BattleActivity::Barrage))
         {
-            battle.phase.pause(impactDelayMs);
+            battle.activity.pause(impactDelayMs);
         }
     }
 

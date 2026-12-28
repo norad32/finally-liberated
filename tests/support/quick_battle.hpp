@@ -50,7 +50,7 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.front().armyType = army_type::ork;
         session.armies.at(1).armyType = army_type::imperial;
         session.enemyRegion = 1;
-        session.round = 1;
+        session.turn = 1;
         session.zoom = 8;
         session.battle = std::make_unique<Battle>();
         session.armies.front().companies = 1;

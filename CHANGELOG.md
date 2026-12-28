@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
 - The game says why a save can't be loaded or written, and tells you once if the autosave fails. The terminal shows the details. ([#153](https://github.com/norad32/finally-liberated/issues/153))
 - Units in the central Relief zone face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
-- The computer goes on with its other units if one of them finds no target. In the original, it can end its whole turn. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
+- The computer goes on with its other units if one of them finds no target. In the original, it can end its whole phase. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
 - The minimap shows an enemy aircraft as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
 - Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
 - The warning about too many points in a zone disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)

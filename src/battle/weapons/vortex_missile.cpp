@@ -5,6 +5,7 @@
 #include "battle/weapons/field_tiles.hpp"
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
@@ -13,7 +14,6 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -79,11 +79,11 @@ void weapon::landVortex(BattleGame & game, const Projectile & shot)
         return;
     }
 
-    battle.phase.pause(weapon::startDelayMs);
+    battle.activity.pause(weapon::startDelayMs);
     battle.pulses.at(battle.pulseCount++) = Pulse{
         .weapon = shot.weapon,
         .center = shot.cell,
-        .owner = game.battlefield.turn,
+        .owner = game.battlefield.currentPlayer,
         .state = 3,
         .snapshot = vortex.ground,
         .vortex = true,
@@ -189,7 +189,7 @@ void driftVortex(BattleGame & game, Pulse & field)
     field.drift.steps = field.drift.wholeSteps();
     field.state = 3;
     field.delay = weapon::delayMs;
-    field.phase = PulsePhase::Drifting;
+    field.stage = MovingBarrageStage::Drifting;
 }
 
 } // namespace
@@ -223,9 +223,9 @@ void weapon::resolveVortex(BattleGame & game, Pulse & field)
     auto & battle = *game.battlefield.battle;
     auto & map = game.battlefield.map;
 
-    if (!battle.phase.is(Phase::PulsesActive))
+    if (!battle.activity.is(BattleActivity::PulsesActive))
     {
-        battle.phase.pause(weapon::startDelayMs);
+        battle.activity.pause(weapon::startDelayMs);
     }
 
     field.frame = field.delay = 0;
@@ -234,7 +234,7 @@ void weapon::resolveVortex(BattleGame & game, Pulse & field)
     {
         weapon::snapshot(map, field.center, field.snapshot, false);
         field.action = 2;
-        field.phase = PulsePhase::Expiring;
+        field.stage = MovingBarrageStage::Expiring;
         return;
     }
 
@@ -249,7 +249,7 @@ void weapon::resolveVortex(BattleGame & game, Pulse & field)
     }
 
     field.state = Dice{game.rng}.roll("barrage_event:3") % board::dieSides;
-    field.phase = PulsePhase::Settling;
+    field.stage = MovingBarrageStage::Settling;
 }
 
 void weapon::tickVortexDrift(BattleGame & game, Pulse & field, int elapsed)

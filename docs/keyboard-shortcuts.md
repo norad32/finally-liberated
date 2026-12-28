@@ -112,7 +112,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `B` | Embark or disembark |
 | `E` | Dig in or out |
 | `,` / `.` | Lower / raise altitude |
-| Right-click empty terrain | Turn the selected unit |
+| Right-click empty terrain | Rotate the selected unit |
 
 ### Combat
 
@@ -148,7 +148,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `-` | Slow down animations |
 | `S` / `L` | Save / load |
 | `O` or `Esc` | Open battle options |
-| `Q` | Finish the current activation, turn or review |
+| `Q` | Finish the current activation, phase or review |
 | `Backspace` | Ask to leave |
 
 ## Codex

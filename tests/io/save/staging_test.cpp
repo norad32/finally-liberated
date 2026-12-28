@@ -3,8 +3,8 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save/archive.hpp"
@@ -83,7 +83,7 @@ struct SecondPlayer : QuickBattle
     {
         auto & session = game->session;
         setOnlyHuman(session, 1);
-        session.viewer = session.turn = 1;
+        session.viewer = session.currentPlayer = 1;
         session.selected = 1;
         session.armies.front().budget = 1000;
         session.armies.front().detachmentFlags.front() = 0x80U;
@@ -220,7 +220,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTim
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     battle_announcements::listen(*game);
-    endPlayerTurn(*game);
+    endPlayerPhase(*game);
     REQUIRE(saveSlot(game.get(), 0, "Handover"));
     REQUIRE(loadSlot(game.get(), 0));
     pollGame(game.get(), 200);
@@ -328,7 +328,7 @@ struct Interrupted : QuickBattle
 } // namespace
 
 TEST_CASE_METHOD(Interrupted,
-                 "LoadSlot_Should_LetVehicleStand_If_ItRanOutOfMovementWhileTurning",
+                 "LoadSlot_Should_LetVehicleStand_If_ItRanOutOfMovementWhileRotating",
                  "[io][save][staging][roundtrip]")
 {
     unit.position.facing = board::withHeading(board::advancing, 3);
@@ -336,7 +336,7 @@ TEST_CASE_METHOD(Interrupted,
     checkStanding(reload());
 }
 
-TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItWasTurning", "[io][save][staging][roundtrip]")
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItWasRotating", "[io][save][staging][roundtrip]")
 {
     unit.position.facing = board::withHeading(board::advancing, 3);
     unit.route.active = unit.route.rotating = true;
@@ -354,7 +354,7 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItsWalkWasInte
     CHECK((restored.flags & unit_flag::inTransit) == 0U);
 }
 
-TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInItsOwnTurn", "[io][save][staging][roundtrip]")
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInItsOwnPhase", "[io][save][staging][roundtrip]")
 {
     auto & session = game->session;
     auto & army = session.armies.front();
@@ -525,7 +525,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreReviewedBattle", "[io][sav
 {
     const int review = GENERATE(1, 2);
     game->session.review = review;
-    game->session.round = 2;
+    game->session.turn = 2;
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     CHECK(game->session.review == review);
@@ -563,7 +563,7 @@ struct DueAutosave : QuickBattle
         battle_announcements::listen(*game);
         game->options.autosave = 1;
         battle.pulseCount = 1;
-        battle.pulses.front().phase = PulsePhase::Expanding;
+        battle.pulses.front().stage = MovingBarrageStage::Expanding;
         game->events(battle_event::AutosaveDue{});
     }
 
@@ -586,16 +586,16 @@ TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilFieldHasSettled", "[io][
 
 TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenFieldSettles", "[io][save][staging][autosave]")
 {
-    battle.phase.move();
+    battle.activity.move();
     battle.pulseCount = 0;
     CHECK_FALSE(isWritten());
     CHECK_FALSE(view.autosaveFailed);
-    battle.phase.rest();
+    battle.activity.rest();
     CHECK(isWritten());
     CHECK_FALSE(view.autosaveFailed);
 }
 
-TEST_CASE_METHOD(DueAutosave, "Autosave_Should_Fail_If_BattleIsStillBusyInNextTurn", "[io][save][staging][autosave]")
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_Fail_If_BattleIsStillBusyInNextPhase", "[io][save][staging][autosave]")
 {
     game->events(battle_event::AutosaveDue{});
     CHECK(view.autosaveFailed);

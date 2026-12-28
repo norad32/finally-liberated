@@ -38,9 +38,9 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_ZeroPadManualTitle", "[io][save][h
     CHECK(read("1.dat").starts_with("Battle" + std::string(18, '\0')));
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteSharedTurnAfterSession", "[io][save][header]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayModeAfterSession", "[io][save][header]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
 
     REQUIRE(store());
     CHECK(read("0.dat").substr(2327, 4) == std::string_view("\x01\0\0\0", 4));

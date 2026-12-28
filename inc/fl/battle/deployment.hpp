@@ -14,7 +14,7 @@ void addDetachment(BattleGame & game,
                    const Regiment::Strip * strip);
 // With a random stream, squads scatter as they are placed. Armies that are ready to act also
 // roll their movement.
-bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng = nullptr, bool sharedTurn = false);
+bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng = nullptr, bool playMode = false);
 bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
 bool canPlace(const Battlefield & battlefield, int x, int y);
 [[nodiscard]] bool withinZoneLimits(const Battlefield & battlefield, int armyIndex);

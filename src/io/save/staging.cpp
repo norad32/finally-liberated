@@ -31,7 +31,7 @@ namespace
 void initializeStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
 {
     next.root = game.root;
-    next.sharedTurn = static_cast<int>(saved.sharedTurn);
+    next.playMode = static_cast<int>(saved.playMode);
     next.font = Asset::borrow(game.font.asFile());
     next.x = game.x;
     next.y = game.y;
@@ -153,7 +153,7 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
     game.session = std::move(next->session);
-    game.sharedTurn = next->sharedTurn;
+    game.playMode = next->playMode;
 
     // The staged sortie pointed into the old unit array before the session move.
     if (game.session.battle && (game.session.battle->priorSelection >= 0))

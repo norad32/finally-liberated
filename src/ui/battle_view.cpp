@@ -124,7 +124,7 @@ void drawSession(Game * game)
     Surface * out = &game->surface;
     Session * session = &game->session;
 
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase))
     {
         blit(out, &session->view.announcement, 0, 0, 0, false);
         const int x = (canvas::width / 2) - (textWidth(game->font.asFile(), session->view.caption.data()) / 2);
@@ -165,7 +165,7 @@ void drawSession(Game * game)
 namespace
 {
 
-void confirmEndTurn(Game * game)
+void confirmEndPhase(Game * game)
 {
     Session * session = &game->session;
     const Battle * battle = session->battle.get();
@@ -181,24 +181,24 @@ void confirmEndTurn(Game * game)
         }
 
         game->focus = game->pressed = 0;
-        game->screen = Screen::EndTurn;
+        game->screen = Screen::EndPhase;
     }
 }
 
 } // namespace
 
-void requestEndTurn(Game * game)
+void requestEndPhase(Game * game)
 {
     const Session & session = game->session;
 
-    if ((session.turn != session.viewer) || !session.battle->phase.idle())
+    if ((session.currentPlayer != session.viewer) || !session.battle->activity.idle())
     {
         return;
     }
 
-    if ((session.actionMode != 1) || !submit(*game, battle_command::EndTurn{}))
+    if ((session.detachmentActivated != 1) || !submit(*game, battle_command::EndPhase{}))
     {
-        confirmEndTurn(game);
+        confirmEndPhase(game);
     }
 }
 
@@ -302,7 +302,7 @@ void idleHover(Game * game)
                 });
 
     /* Reuse the first idle pick even if movement pans the field beneath a stationary mouse. */
-    if (battle->routePreview && battle->phase.idle())
+    if (battle->routePreview && battle->activity.idle())
     {
         battle->routePreview = view.refresh_hint = false;
     }
@@ -343,17 +343,17 @@ void announcePlayer(Game * game)
 {
     Session * session = &game->session;
 
-    /* NewPlayer's validated format has a single name and round number. */
+    /* NewPlayer's validated format has a single name and turn number. */
     const char * format = session->battleView->player_format.data();
-    const char * round = strstr(format, "%d");
-    const auto armyLeader = session->armies.at(session->turn).armyLeader;
+    const char * turn = strstr(format, "%d");
+    const auto armyLeader = session->armies.at(session->currentPlayer).armyLeader;
     const int written = snprintf(session->view.caption.data(),
                                  session->view.caption.size(),
                                  "%s%.*s%d",
                                  armyLeader.data(),
-                                 static_cast<int>(round - format - 2),
+                                 static_cast<int>(turn - format - 2),
                                  &session->battleView->player_format.at(2),
-                                 session->round);
+                                 session->turn);
 
     if (written < 0)
     {
@@ -361,9 +361,10 @@ void announcePlayer(Game * game)
     }
 
     game->pressed = 0;
-    game->screen = ((isHotseat(*session) ? session->turn : static_cast<int>(session->turn != session->viewer)) != 0)
-                       ? Screen::AiTurn
-                       : Screen::HumanTurn;
+    game->screen =
+        ((isHotseat(*session) ? session->currentPlayer : static_cast<int>(session->currentPlayer != session->viewer)) != 0)
+            ? Screen::AiPhase
+            : Screen::HumanPhase;
 }
 
 namespace

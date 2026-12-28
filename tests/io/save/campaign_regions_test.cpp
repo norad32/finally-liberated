@@ -15,7 +15,7 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 using test_support::CampaignSave;
 
-// The regional table follows the session, shared turn, difficulty and version.
+// The regional table follows the session, play mode, difficulty and version.
 constexpr size_t regions = 2339;
 // An empty region has names, a place, a scenario and empty lists.
 constexpr size_t scenarioOffset = 89;

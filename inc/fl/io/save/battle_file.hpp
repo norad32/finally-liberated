@@ -17,12 +17,12 @@ namespace save_io::battle_file
 struct BattleRecord
 {
     uint32_t viewer{};
-    uint32_t phase{};
-    uint32_t actionMode{};
+    uint32_t activity{};
+    uint32_t detachmentActivated{};
     uint32_t unused{};
     uint32_t bankMask{};
-    int32_t round{};
     int32_t turn{};
+    int32_t currentPlayer{};
     uint32_t deflectorShields{};
     int32_t region{};
     uint32_t review{};
@@ -31,12 +31,12 @@ struct BattleRecord
     static void fields(auto & file, auto & battle)
     {
         file(battle.viewer,
-             battle.phase,
-             battle.actionMode,
+             battle.activity,
+             battle.detachmentActivated,
              battle.unused,
              battle.bankMask,
-             battle.round,
              battle.turn,
+             battle.currentPlayer,
              battle.deflectorShields,
              battle.region,
              battle.review,

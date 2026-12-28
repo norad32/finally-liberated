@@ -14,6 +14,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/selection.hpp"
@@ -21,7 +22,6 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/transport.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include <cstdint>
@@ -42,7 +42,8 @@ Result require(bool accepted, Rejection reason)
 bool canOrder(const Battlefield & battlefield, int unitIndex)
 {
     return (unitIndex >= 0) && (unitIndex < battlefield.count) &&
-           (battlefield.units.at(unitIndex).armyIndex == battlefield.turn) && !battlefield.units.at(unitIndex).detached;
+           (battlefield.units.at(unitIndex).armyIndex == battlefield.currentPlayer) &&
+           !battlefield.units.at(unitIndex).detached;
 }
 
 Unit & select(Battlefield & battlefield, int unitIndex)
@@ -78,7 +79,7 @@ Result carryOut(BattleGame & game, const battle_command::Move & move)
 
 Result fired(BattleGame & game, int priorHeading, bool accepted)
 {
-    turnSquadToFire(game, priorHeading);
+    rotateSquadToFire(game, priorHeading);
     return require(accepted, Rejection::Refused);
 }
 
@@ -163,7 +164,7 @@ Result carryOut(BattleGame & game, const battle_command::DigIn & order)
             return std::unexpected{Rejection::TooTired};
     }
 
-    game.battlefield.actionMode = 1;
+    game.battlefield.detachmentActivated = 1;
     finishUnit(game.battlefield, unit);
     return {};
 }
@@ -175,7 +176,7 @@ Result carryOut(BattleGame & game, const battle_command::LeaveCover & order)
         return std::unexpected{Rejection::Refused};
     }
 
-    game.battlefield.actionMode = 1;
+    game.battlefield.detachmentActivated = 1;
     return {};
 }
 
@@ -277,7 +278,7 @@ Result carryOut(BattleGame & game, const battle_command::CallAircraft & /*order*
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
 
-    if (battle.strikeUsed && (game.sharedTurn != 0))
+    if (battle.strikeUsed && (game.playMode != 0))
     {
         return std::unexpected{Rejection::StrikeUsed};
     }
@@ -303,15 +304,15 @@ Result carryOut(BattleGame & game, const battle_command::RecallAircraft & /*orde
     return require(air_support::endStrike(game), Rejection::NoAircraft);
 }
 
-Result carryOut(BattleGame & game, const battle_command::EndTurn & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::EndPhase & /*order*/)
 {
-    endPlayerTurn(game);
+    endPlayerPhase(game);
     return {};
 }
 
 Result carryOut(BattleGame & game, const battle_command::FinishDetachment & order)
 {
-    auto & flags = game.battlefield.armies.at(game.battlefield.turn).detachmentFlags;
+    auto & flags = game.battlefield.armies.at(game.battlefield.currentPlayer).detachmentFlags;
 
     if ((order.detachment < 0) || std::cmp_greater_equal(order.detachment, flags.size()))
     {
@@ -336,7 +337,7 @@ void restoreOccupancy(Battlefield & battlefield)
     }
 }
 
-Result carryOut(BattleGame & game, const battle_command::StartTurn & /*order*/)
+Result carryOut(BattleGame & game, const battle_command::StartPhase & /*order*/)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -347,17 +348,17 @@ Result carryOut(BattleGame & game, const battle_command::StartTurn & /*order*/)
     }
 
     battle.awaitingStart = false;
-    battle.phase.rest();
-    game.events(battle_event::TurnStarted{});
+    battle.activity.rest();
+    game.events(battle_event::PhaseStarted{});
 
-    if (!isHuman(battlefield, battlefield.turn))
+    if (!isHuman(battlefield, battlefield.currentPlayer))
     {
         return {};
     }
 
-    battlefield.viewer = battlefield.turn;
+    battlefield.viewer = battlefield.currentPlayer;
     restoreOccupancy(battlefield);
-    const int first = eligibleUnit(battlefield, -1, game.sharedTurn != 0);
+    const int first = eligibleUnit(battlefield, -1, game.playMode != 0);
     battle.noSelection = first < 0;
 
     if (first >= 0)
@@ -452,22 +453,22 @@ Result carryOutForAi(BattleGame & game, const battle_command::DigIn & order)
     unit.digging = true;
     scatterSquadMembers(game, unit);
     unit.movement = 0;
-    game.battlefield.actionMode = 1;
+    game.battlefield.detachmentActivated = 1;
     return {};
 }
 
 Result carryOutForAi(BattleGame & game, const battle_command::CallAircraft & /*order*/)
 {
     Battle & battle = *game.battlefield.battle;
-    const bool shared = game.sharedTurn != 0;
+    const bool detachmentMode = game.playMode != 0;
 
-    if (shared && battle.strikeUsed)
+    if (detachmentMode && battle.strikeUsed)
     {
         return std::unexpected{Rejection::StrikeUsed};
     }
 
     battle.sortie = air_support::launchAircraft(game);
-    battle.strikeUsed = shared && (battle.sortie != nullptr);
+    battle.strikeUsed = detachmentMode && (battle.sortie != nullptr);
     return require(battle.sortie != nullptr, Rejection::NoAircraft);
 }
 
@@ -478,9 +479,9 @@ Result carryOutForAi(BattleGame & game, const battle_command::RecallAircraft & /
     return require(flying, Rejection::NoAircraft);
 }
 
-Result carryOutForAi(BattleGame & game, const battle_command::EndTurn & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_command::EndPhase & /*order*/)
 {
-    passTurn(game);
+    passPhase(game);
     return {};
 }
 
@@ -505,8 +506,8 @@ Result validate(const Battlefield & battlefield, const Command & command)
                 return std::unexpected{Rejection::BattleOver};
             }
 
-            // Game::searchStep can end a phase or start a new one while the computer searches.
-            const bool busy = isHuman(battlefield, battlefield.turn) && !battlefield.battle->phase.idle();
+            // Game::searchStep can change the current player while the computer searches.
+            const bool busy = isHuman(battlefield, battlefield.currentPlayer) && !battlefield.battle->activity.idle();
 
             if (!allowedWhileBusy<Order> && busy)
             {
@@ -539,7 +540,7 @@ std::expected<void, Rejection> submit(BattleGame & game, const Command & command
     const uint32_t random = game.rng.state;
     // The computer gives the same orders again during playback.
     const bool byPlayer =
-        isHuman(battlefield, battlefield.turn) ||
+        isHuman(battlefield, battlefield.currentPlayer) ||
         std::visit([]<class Order>(const Order & /*order*/) { return requires { Order::alwaysByPlayer; }; }, command);
 
     const Result result = std::visit(
@@ -547,7 +548,7 @@ std::expected<void, Rejection> submit(BattleGame & game, const Command & command
         {
             if constexpr (requires { carryOutForAi(game, order); })
             {
-                if (!isHuman(battlefield, battlefield.turn))
+                if (!isHuman(battlefield, battlefield.currentPlayer))
                 {
                     return carryOutForAi(game, order);
                 }

@@ -25,7 +25,7 @@ struct AiTurn : test_support::Skirmish
     AiTurn()
     {
         session->flags = session_flag::quickBattle;
-        session->turn = 1;
+        session->currentPlayer = 1;
         session->search.routeCosts.allocate(size_t{size} * size);
         session->search.influence.allocate(size_t{size} * size);
         REQUIRE(session->search.routeCosts);
@@ -78,7 +78,7 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseCheapestDetachment", "[battle][ai
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ChooseMostExpensiveDetachment_If_ActivationsAlternate", "[battle][ai]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
     addDetachment();
     aiOrder(*game);
     CHECK(session->selected == session->unitIndex(*target));
@@ -89,14 +89,14 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[
     target->uses = 0;
     aiOrder(*game);
     CHECK(spent(0));
-    CHECK(session->turn == 1);
+    CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "AiOrder_Should_EndTurn_If_EveryDetachmentIsFinished", "[battle][ai]")
+TEST_CASE_METHOD(AiTurn, "AiOrder_Should_EndPhase_If_EveryDetachmentIsFinished", "[battle][ai]")
 {
     session->armies.at(1).detachmentFlags.front() = detachment_flag::spent;
     aiOrder(*game);
-    CHECK(session->turn == 0);
+    CHECK(session->currentPlayer == 0);
 }
 
 TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][ai]")

@@ -6,8 +6,8 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
@@ -503,7 +503,7 @@ void drawButtons(Game * game, std::span<const Button> buttons, int count, bool a
 void drawPrompt(Game * game, const char * text)
 {
     panel(game, text);
-    std::span<const Button> buttons = game->screen == Screen::EndTurn ? game->session.battleView->arrows : game->answers;
+    std::span<const Button> buttons = game->screen == Screen::EndPhase ? game->session.battleView->arrows : game->answers;
 
     if (game->screen == Screen::Unspent)
     {
@@ -553,7 +553,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, game->session.view.zone_warning.data());
     }
 
-    if (game->screen == Screen::EndTurn)
+    if (game->screen == Screen::EndPhase)
     {
         const Battle * battle = game->session.battle.get();
         const BattleView & view = *game->session.battleView;
@@ -699,7 +699,7 @@ void drawGame(Game * game)
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
              (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) || (game->screen == Screen::Settings) ||
-             (game->screen == Screen::EndTurn) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn) ||
+             (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) || (game->screen == Screen::HumanPhase) ||
              (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawSessionScreen(game, surface, picker);
@@ -811,7 +811,7 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::Vanquished)
     {
-        finishRound(*game);
+        finishTurn(*game);
     }
     else if (game->screen == Screen::ShutdownField)
     {
@@ -832,9 +832,9 @@ void activate(Game * game, int command)
     {
         game->screen = Screen::Deploy;
     }
-    else if (game->screen == Screen::EndTurn)
+    else if (game->screen == Screen::EndPhase)
     {
-        if ((command != menu_id::yes) || !submit(*game, battle_command::EndTurn{}))
+        if ((command != menu_id::yes) || !submit(*game, battle_command::EndPhase{}))
         {
             game->screen = Screen::Battle;
         }
@@ -891,8 +891,8 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiTurn) ||
-        (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiPhase) ||
+        (game->screen == Screen::HumanPhase))
     {
         announcementInput(game, input);
         return true;
@@ -1018,7 +1018,7 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    if (session.battle && (!session.battle->phase.idle() || (session.turn != session.viewer)))
+    if (session.battle && (!session.battle->activity.idle() || (session.currentPlayer != session.viewer)))
     {
         return true;
     }
@@ -1300,7 +1300,7 @@ void handleInput(Game * game, Input input)
         buttons = game->buttons;
     }
 
-    if (game->screen == Screen::EndTurn)
+    if (game->screen == Screen::EndPhase)
     {
         buttons = game->session.battleView->arrows;
     }

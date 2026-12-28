@@ -34,9 +34,9 @@ struct BattleState
     int difficulty{};
     uint32_t flags{};
     int count{};
-    int round{};
-    int actionMode{};
     int turn{};
+    int detachmentActivated{};
+    int currentPlayer{};
     int viewer{};
     std::array<int, map_limits::objectiveSlots> objectiveOwner{};
     Armies armies = imperialVersusOrk();

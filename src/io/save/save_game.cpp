@@ -125,7 +125,7 @@ std::expected<void, LoadError> checkSave(const SaveGame & game)
 {
     LoadLog log;
 
-    if ((game.sharedTurn > 1U) || !isValidHint(std::bit_cast<int>(game.slot.flags), game.slot.battle))
+    if ((game.playMode > 1U) || !isValidHint(std::bit_cast<int>(game.slot.flags), game.slot.battle))
     {
         log.reject(LoadFailure::Damaged, "the header doesn't fit");
         return std::unexpected(log.error());

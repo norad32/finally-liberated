@@ -15,14 +15,14 @@ constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_f
 
 } // namespace
 
-// Gives a unit its movement and shots for a round. The third bank is a single-use mount and
+// Gives a unit its movement and shots for a turn. The third bank is a single-use mount and
 // never allows Snap Fire.
-void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice)
+void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit.unitType;
     unit.uses = 0;
 
-    if (round == 1)
+    if (turn == 1)
     {
         unit.flags |= weapon_bank::nibble << binary::highByteShift;
         unit.snapFireShots = 0;
@@ -52,7 +52,7 @@ void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice)
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
         unit.uses = static_cast<int>(static_cast<unsigned>(unit.uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
 
-        if (!singleShot && (round == 1))
+        if (!singleShot && (turn == 1))
         {
             unit.snapFireShots = static_cast<int>(static_cast<unsigned>(unit.snapFireShots) | (1U << weapon_bank::shift(i)));
         }

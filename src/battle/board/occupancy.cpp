@@ -107,7 +107,7 @@ uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
     const Position position = project ? unit.route.goal : unit.position;
     unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.armyIndex);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
-       turn or half-step reapplies the viewer's sight to their footprint. */
+       rotation or half-step reapplies the viewer's sight to their footprint. */
     const bool hidden = unit.stripped ? unit.unitType->isWide() : !hasLineOfSight(viewer, unit);
 
     if (hidden)

@@ -1,5 +1,5 @@
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -58,7 +58,7 @@ struct FieldLoad
     [[nodiscard]] bool load(std::span<const uint8_t> bytes) const
     {
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        return save_io::loadPulses(game.get(), &reader, Phase::PulsesActive);
+        return save_io::loadPulses(game.get(), &reader, BattleActivity::PulsesActive);
     }
 };
 
@@ -77,7 +77,13 @@ TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][s
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
     battle->pulseCount = 1;
-    battle->pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
+    battle->pulses.front() = {
+        .weapon = &pulsa,
+        .radius = 2,
+        .direction = 6,
+        .marked = true,
+        .stage = MovingBarrageStage::Dormant,
+    };
 
     const auto bytes = save_io::savePulses(*battle);
     REQUIRE(bytes.size() == 234);
@@ -90,7 +96,7 @@ TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     const auto battle = std::make_unique<Battle>();
     battle->pulseCount = 1;
-    battle->pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
+    battle->pulses.front() = {.weapon = &pulsa, .stage = MovingBarrageStage::Expanding};
 
     CHECK(save_io::savePulses(*battle).empty());
 }
@@ -119,13 +125,13 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     field.direction = 6;
     field.marked = true;
     field.snapshot.height.back() = 5;
-    field.phase = PulsePhase::Dormant;
+    field.stage = MovingBarrageStage::Dormant;
     auto & second = original->pulses.at(1);
     second.weapon = &weapons.back();
     second.center = {.x = 6, .y = 1};
     second.vortex = true;
     second.snapshot.terrain.front() = 3;
-    second.phase = PulsePhase::Dormant;
+    second.stage = MovingBarrageStage::Dormant;
 
     const auto saved = save_io::savePulses(*original);
     REQUIRE(saved.size() == 456);

@@ -30,11 +30,11 @@ void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
     attacker.route.runs = runs;
     game.events(battle_event::ChargeOrdered{.unitIndex = battlefield.unitIndex(attacker)});
     attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
-    battlefield.actionMode = 1;
+    battlefield.detachmentActivated = 1;
     battlefield.moveInFormation = false;
-    battlefield.battle->phase.move();
+    battlefield.battle->activity.move();
 
-    if ((battlefield.turn == battlefield.viewer) && inContact(attacker, target))
+    if ((battlefield.currentPlayer == battlefield.viewer) && inContact(attacker, target))
     {
         routes::reachedContact(game, attacker);
     }
@@ -85,7 +85,7 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     }
 
     encodeRoute(battlefield, unit, false);
-    battlefield.actionMode = 1;
+    battlefield.detachmentActivated = 1;
     const int heading = board::heading(unit.position.facing);
     const bool affordable = canAffordStep(battlefield, unit);
 
@@ -103,12 +103,12 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     }
 
     /* Reselect the mover only after routing. A lingering blast can clear the selection during
-       the tile scan, and synchronous Snap Fire can take over the phase on arrival. */
-    if (battlefield.battle->phase.idle())
+       the tile scan, and synchronous Snap Fire can take over the activity on arrival. */
+    if (battlefield.battle->activity.idle())
     {
         battlefield.selected = battlefield.unitIndex(unit);
         battlefield.battle->noSelection = false;
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 
     return true;
@@ -177,7 +177,7 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
     {
         game.events(battle_event::FirstStepTaken{.unitIndex = battlefield.unitIndex(unit), .leading = &unit == &lead});
         unit.undo = prior;
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 }
 
@@ -225,7 +225,8 @@ bool issueOrder(BattleGame & game, int x, int y)
     const int dx = x - lead.position.x;
     const int dy = y - lead.position.y;
 
-    if (!battlefield.battle->phase.idle() || (lead.movement == 0) || lead.dugIn || (mapCell(battlefield.map, x, y) == nullptr))
+    if (!battlefield.battle->activity.idle() || (lead.movement == 0) || lead.dugIn ||
+        (mapCell(battlefield.map, x, y) == nullptr))
     {
         return false;
     }
@@ -267,18 +268,18 @@ bool issueOrder(BattleGame & game, int x, int y)
         orderUnit(game, lead, battlefield.units.at(i), failedSearch);
     }
 
-    /* A failed search returns zero, unlike a spent route (-1). The next phase poll reattaches
+    /* A failed search returns zero, unlike a spent route (-1). The next activity poll reattaches
        the marker even though no movement or undo slot was committed. */
-    if (!battlefield.battle->phase.idle())
+    if (!battlefield.battle->activity.idle())
     {
-        battlefield.actionMode = 1;
+        battlefield.detachmentActivated = 1;
     }
     else if (failedSearch)
     {
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 
-    if (!battlefield.battle->phase.idle())
+    if (!battlefield.battle->activity.idle())
     {
         const bool turned = battlefield.moveInFormation && !lead.route.rotating;
         game.events(battle_event::MoveOrdered{.direction = turned ? board::heading(unitFrame(lead)) : direction});
@@ -291,7 +292,7 @@ bool issueOrder(BattleGame & game, int x, int y)
         }
     }
 
-    return !battlefield.battle->phase.idle();
+    return !battlefield.battle->activity.idle();
 }
 
 namespace

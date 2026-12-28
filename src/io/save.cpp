@@ -88,7 +88,7 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
     save_io::SaveGame saved{
         .slot = save_io::captureSlot(session, title, slot),
         .progress = save_io::captureProgress(session),
-        .sharedTurn = static_cast<uint32_t>(game.sharedTurn),
+        .playMode = static_cast<uint32_t>(game.playMode),
     };
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
 

@@ -5,4 +5,4 @@
 #include <optional>
 
 inline constexpr unsigned initialOrders = unit_flag::moveOrFire | unit_flag::fireAndMove;
-void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice);
+void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice);

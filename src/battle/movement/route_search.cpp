@@ -200,7 +200,7 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
         scores.at(idx) = total;
 
-        if (reach && (battlefield.turn == battlefield.viewer) && (battlefield.battle->range == 1) &&
+        if (reach && (battlefield.currentPlayer == battlefield.viewer) && (battlefield.battle->range == 1) &&
             (total <= unit.movement + 1))
         {
             map.cells.at(idx).feature |= 1U;

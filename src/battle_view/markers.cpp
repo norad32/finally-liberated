@@ -45,7 +45,7 @@ void mark(const Game & game, const battle_event::MotionStarted & event)
 {
     const Session & session = game.session;
 
-    if ((session.turn != session.viewer) || (session.selected < 0))
+    if ((session.currentPlayer != session.viewer) || (session.selected < 0))
     {
         return;
     }
@@ -291,7 +291,7 @@ void mark(const Game & game, const battle_event::MoveInterrupted & event)
     view.await_hover |= event.walking;
 }
 
-void mark(Game & game, const battle_event::TurnEnding & /*event*/)
+void mark(Game & game, const battle_event::PhaseEnding & /*event*/)
 {
     Battle & battle = *game.session.battle;
     const Unit & unit = game.session.units.at(game.session.selected);
@@ -310,7 +310,7 @@ void mark(Game & game, const battle_event::AiDecides & /*event*/)
     game.session.pointer = 0;
 }
 
-void mark(Game & game, const battle_event::RoundStarted & event)
+void mark(Game & game, const battle_event::TurnStarted & event)
 {
     constexpr int blockedPointer = 8;
     BattleView & view = *game.session.battleView;

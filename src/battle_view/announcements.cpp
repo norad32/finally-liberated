@@ -16,7 +16,7 @@ void announce(const Game & /*game*/, const Unseen & /*event*/)
 {
 }
 
-void announce(Game & game, const battle_event::TurnAnnounced & /*event*/)
+void announce(Game & game, const battle_event::PhaseAnnounced & /*event*/)
 {
     battle_view::announcePlayer(&game);
 }
@@ -27,18 +27,18 @@ void announce(Game & game, const battle_event::BattleDecided & event)
     game.session.battle->awaitingAnswer = game.screen == Screen::Vanquished;
 }
 
-void announce(Game & game, const battle_event::TurnStarted & /*event*/)
+void announce(Game & game, const battle_event::PhaseStarted & /*event*/)
 {
     Session & session = game.session;
     game.screen = Screen::Battle;
 
-    if (isHuman(session, session.turn) && (session.viewer != session.turn))
+    if (isHuman(session, session.currentPlayer) && (session.viewer != session.currentPlayer))
     {
         session.departures_count = 0;
     }
 }
 
-void announce(Game & game, const battle_event::TurnPassed & /*event*/)
+void announce(Game & game, const battle_event::PhasePassed & /*event*/)
 {
     game.screen = Screen::Battle;
 }
@@ -75,7 +75,7 @@ void writeAutosave(Game & game)
 
 void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
 {
-    // The battle was never at rest during the whole last turn.
+    // The battle was never at rest during the whole last phase.
     game.session.battleView->autosaveFailed |= game.session.battleView->autosaveDue;
     writeAutosave(game);
 }

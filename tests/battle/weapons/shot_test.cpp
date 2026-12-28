@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "support/impact.hpp"
@@ -70,5 +70,5 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_CrashAircraft_
     target->flags |= unit_flag::aircraft;
     target->altitude = 64;
     hit();
-    CHECK(battle->phase.is(Phase::AircraftCrashing));
+    CHECK(battle->activity.is(BattleActivity::AircraftCrashing));
 }

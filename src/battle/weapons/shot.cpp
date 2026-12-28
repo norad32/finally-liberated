@@ -6,6 +6,7 @@
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -13,7 +14,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -144,9 +144,9 @@ void weapon::landShot(BattleGame & game, const Projectile & shot)
     auto & target = battlefield.units.at(shot.target);
     auto & battle = *battlefield.battle;
 
-    if (!battle.phase.is(Phase::UnitDone))
+    if (!battle.activity.is(BattleActivity::UnitDone))
     {
-        battle.phase.pause(combat::pauseMs);
+        battle.activity.pause(combat::pauseMs);
     }
 
     if (!target.isDestroyed())

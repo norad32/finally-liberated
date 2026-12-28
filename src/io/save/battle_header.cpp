@@ -1,7 +1,7 @@
 #include "io/save/battle_header.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/save.hpp"
@@ -21,11 +21,11 @@ battle_file::BattleRecord captureBattleHeader(const Session & session)
 {
     battle_file::BattleRecord record;
     record.viewer = session.viewer;
-    record.phase = session.battle->phase.code();
-    record.actionMode = session.actionMode;
+    record.activity = session.battle->activity.code();
+    record.detachmentActivated = session.detachmentActivated;
     record.bankMask = weapon_bank::mask(session.battle->bank);
-    record.round = session.round;
     record.turn = session.turn;
+    record.currentPlayer = session.currentPlayer;
     record.deflectorShields = static_cast<uint32_t>(session.battle->deflectorShields);
     record.region = session.enemyRegion;
     record.review = session.review;
@@ -39,16 +39,17 @@ namespace
 constexpr int weaponBanks = 4;
 constexpr uint32_t closedReview = 2;
 
-bool validTurn(LoadLog & log, const Session & session, const battle_file::BattleRecord & record)
+bool validCurrentPlayer(LoadLog & log, const Session & session, const battle_file::BattleRecord & record)
 {
     if (session.saved_bank >= weaponBanks)
     {
         return log.reject(LoadFailure::Damaged, "weapon mask {:#x}", record.bankMask);
     }
 
-    return log.inRange("round", session.round, 1, longestBattle + 1) &&
-           log.inRange("turn", session.turn, 0, std::ssize(session.armies) - 1) &&
-           ((record.phase != std::to_underlying(Phase::Idle)) || log.expect("turn", session.turn, session.viewer));
+    return log.inRange("turn", session.turn, 1, longestBattle + 1) &&
+           log.inRange("current player", session.currentPlayer, 0, std::ssize(session.armies) - 1) &&
+           ((record.activity != std::to_underlying(BattleActivity::Idle)) ||
+            log.expect("current player", session.currentPlayer, session.viewer));
 }
 
 bool validRegion(LoadLog & log, const Session & session, bool quick, int region)
@@ -80,31 +81,37 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
     }
 
     session.viewer = static_cast<int>(record.viewer);
-    constexpr std::array saved = {Phase::Idle, Phase::PulsesActive, Phase::Withdrawing, Phase::Handover};
+    constexpr std::array saved = {
+        BattleActivity::Idle,
+        BattleActivity::PulsesActive,
+        BattleActivity::Withdrawing,
+        BattleActivity::Handover,
+    };
 
-    if (!std::ranges::contains(saved, record.phase, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }))
+    if (!std::ranges::contains(
+            saved, record.activity, [](BattleActivity activity) { return unsigned{std::to_underlying(activity)}; }))
     {
-        log.reject(LoadFailure::Damaged, "phase {}", record.phase);
+        log.reject(LoadFailure::Damaged, "battle activity {}", record.activity);
         return std::nullopt;
     }
 
-    if (!log.inRange("action mode", record.actionMode, 0, 1) || !log.expect("unused value", record.unused, 0))
+    if (!log.inRange("action mode", record.detachmentActivated, 0, 1) || !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
     }
 
-    const auto phase = static_cast<Phase>(record.phase);
-    session.actionMode = static_cast<int>(record.actionMode);
+    const auto activity = static_cast<BattleActivity>(record.activity);
+    session.detachmentActivated = static_cast<int>(record.detachmentActivated);
 
     while ((session.saved_bank < weaponBanks) && (record.bankMask != weapon_bank::mask(session.saved_bank)))
     {
         session.saved_bank++;
     }
 
-    session.round = record.round;
     session.turn = record.turn;
+    session.currentPlayer = record.currentPlayer;
 
-    if (!validTurn(log, session, record) || !validRegion(log, session, quick, record.region))
+    if (!validCurrentPlayer(log, session, record) || !validRegion(log, session, quick, record.region))
     {
         return std::nullopt;
     }
@@ -124,7 +131,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
 
     session.review = static_cast<int>(record.review);
     session.zoom = record.zoom;
-    return BattleHeader{.phase = phase, .quick = quick};
+    return BattleHeader{.activity = activity, .quick = quick};
 }
 
 } // namespace save_io

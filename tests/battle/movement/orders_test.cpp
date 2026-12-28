@@ -2,12 +2,12 @@
 #include "battle/movement/orders.hpp"
 #include "battle/movement/route_progress.hpp"
 #include "battle/movement/step.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -50,12 +50,12 @@ TEST_CASE_METHOD(Orders, "IssueOrder_Should_StartMoving", "[battle][orders]")
     REQUIRE(advance());
     CHECK(shooter->route.active);
     CHECK(shooter->movement == 6);
-    CHECK(battle->phase.is(Phase::Moving));
+    CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_AnotherActionIsRunning", "[battle][orders]")
 {
-    battle->phase.pause(100);
+    battle->activity.pause(100);
     CHECK_FALSE(advance());
 }
 
@@ -83,7 +83,7 @@ TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay",
     CHECK(shooter->movement == 6);
 }
 
-TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasTurned", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasRotated", "[battle][orders]")
 {
     for (int heading = 0; heading < board::directions; heading++)
     {
@@ -223,11 +223,11 @@ TEST_CASE_METHOD(Queue, "BeginStep_Should_NotWait_If_UnitAheadIsWaitingToo", "[b
     CHECK_FALSE(isWaiting(*shooter));
 }
 
-TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishTurning_If_AnotherOneWaits", "[battle][orders]")
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishRotating_If_AnotherOneWaits", "[battle][orders]")
 {
     drive(6);
     session->moveInFormation = true;
-    battle->phase.move();
+    battle->activity.move();
     ahead->route.rotating = true;
     ahead->route.heading = 2;
     REQUIRE(routes::beginStep(*game, *shooter));
@@ -241,7 +241,7 @@ TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetUnitAheadFinishTurning_If_AnotherO
     CHECK(ahead->route.active);
 }
 
-TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetEveryUnitTurn_If_DetachmentMovesInFormation", "[battle][orders]")
+TEST_CASE_METHOD(Queue, "PollRoutes_Should_LetEveryUnitRotate_If_DetachmentMovesInFormation", "[battle][orders]")
 {
     session->moveInFormation = true;
     shooter->route = {};
@@ -308,7 +308,7 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_TakeBackEveryOrder_If_UnitMovedTwice"
 {
     REQUIRE(advance());
     routes::stop(*game, *shooter);
-    battle->phase.rest();
+    battle->activity.rest();
     shooter->position = {.x = 10, .y = 7};
     REQUIRE(issueOrder(*game, 10, 5));
     undoOrder(*game);
@@ -439,7 +439,7 @@ TEST_CASE_METHOD(test_support::Assault, "ChargeTarget_Should_KeepLastPath", "[ba
     const std::unique_ptr<Game> game{new (std::nothrow) Game{}};
     REQUIRE(game);
     game->session.battle = std::make_unique<Battle>();
-    game->session.turn = 1;
+    game->session.currentPlayer = 1;
     auto & attacker = game->session.units.front();
     attacker = session->units.front();
     game->session.units.at(1) = session->units.at(1);
@@ -460,7 +460,7 @@ struct WatchedMove : Orders
         REQUIRE(session->search.influence);
         session->zoom = 2;
         game->options.watch_ai = 1;
-        session->turn = 0;
+        session->currentPlayer = 0;
         session->viewer = 1;
         shooter->flags |= 1U;
         // Nobody is left to spot the unit on the way.
@@ -507,7 +507,7 @@ struct Charge : Orders
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
         battle->speed = 1;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
@@ -562,7 +562,7 @@ TEST_CASE_METHOD(Charge, "ChargeTarget_Should_FlyOntoTile_If_FlyingUnitBeatsSqua
     run();
     CHECK(isLost());
     CHECK(sameTile(shooter->position, target->position));
-    CHECK(battle->phase.idle());
+    CHECK(battle->activity.idle());
 }
 
 TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LoseFlyingUnit_If_SquadIsStronger", "[battle][orders]")
@@ -574,7 +574,7 @@ TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LoseFlyingUnit_If_SquadIsStronger"
     run();
     CHECK((shooter->flags & unit_flag::destroyed) != 0U);
     CHECK_FALSE(isLost());
-    CHECK_FALSE(battle->phase.is(Phase::CloseCombat));
+    CHECK_FALSE(battle->activity.is(BattleActivity::CloseCombat));
 }
 
 TEST_CASE_METHOD(Charge, "ChargeTarget_Should_ArriveAtOnce_If_NobodyIsLeftToSeeTheUnit", "[battle][orders]")
@@ -618,7 +618,7 @@ TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndCharge_If_GroundIsTooHighToLand
 namespace
 {
 
-// A squad with a target too far away to reach this turn.
+// A squad with a target too far away to reach this phase.
 struct SquadMove : Orders
 {
     uint32_t now{};
@@ -647,18 +647,18 @@ struct SquadMove : Orders
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
         battle->speed = 1;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
     [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->members, &Member::walking); }
 
-    // The phase ends while the squad leader still waits for the others halfway through the last step.
+    // The activity ends while the squad leader still waits for the others halfway through the last step.
     void spendLastPoint()
     {
         REQUIRE(issueOrder(*game, 10, 8));
 
-        while ((!battle->phase.idle() || !isWalking()) && (now < 20000))
+        while ((!battle->activity.idle() || !isWalking()) && (now < 20000))
         {
             now += 10;
             pollGame(game.get(), now);
@@ -678,7 +678,7 @@ struct SquadMove : Orders
             pollGame(game.get(), now);
         }
 
-        return battle->phase.idle() && !shooter->route.active;
+        return battle->activity.idle() && !shooter->route.active;
     }
 };
 

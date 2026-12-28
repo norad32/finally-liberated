@@ -85,7 +85,7 @@ constexpr int pointsControl = 530;
 constexpr int sliderControl = 540;
 constexpr int radioControl = 800;
 constexpr int pictureControl = 810;
-constexpr int shared = 850;
+constexpr int detachmentMode = 850;
 constexpr int network = 900;
 constexpr int descriptionControl = 910;
 constexpr int difficulty = 4001;
@@ -366,7 +366,7 @@ bool prepareSkirmish(Game * game, Setup * d)
     game->session.difficulty = board::percent;
     game->session.armyType = army_type::imperial;
     game->session.flags = 2;
-    game->sharedTurn = 0;
+    game->playMode = 0;
     d->scenario = setup_layout::openingScenario;
     d->focus = setup_id::network;
     std::array<char, setup_layout::formatBytes> format{};
@@ -393,7 +393,7 @@ bool prepareSkirmish(Game * game, Setup * d)
 
 void codex::openFromMap(Game & game, const UnitType * unit)
 {
-    // The preview replaces its sprite cache on every page turn. Keep
+    // The preview replaces its sprite cache on every page change. Keep
     // the original list nodes alive for the deployed units' art pointers.
     game.setup.parent = game.screen;
     game.setup.borrowedCache = true;
@@ -414,7 +414,7 @@ void configureCampaign(Game * game, Setup * setup)
     if (setup->parent == Screen::Menu)
     {
         game->session.difficulty = setup_layout::campaignDifficulty;
-        game->sharedTurn = 0;
+        game->playMode = 0;
     }
 
     const int level = game->session.difficulty;
@@ -592,7 +592,7 @@ void drawCampaign(Game * game)
                 frame += 3 * setup->difficulty;
             }
 
-            if ((c->id == setup_id::mode) && (game->sharedTurn != 0))
+            if ((c->id == setup_id::mode) && (game->playMode != 0))
             {
                 frame += 3;
             }
@@ -652,7 +652,7 @@ void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool fo
         frame += 3 * (setup->armyType.at(row) == 2 ? 2 : setup->computer.at(row));
     }
 
-    if (((id == setup_id::shared) && (game->sharedTurn != 0)) ||
+    if (((id == setup_id::detachmentMode) && (game->playMode != 0)) ||
         ((id >= setup_id::radioControl) && (id < setup_id::radioControl + setup_layout::choices) &&
          scenarioChoice(setup, id - setup_id::radioControl)))
     {
@@ -935,13 +935,13 @@ void choose(Game * game, const OptionControl * c)
     {
         codexSelect(game, id);
     }
-    else if ((id == setup_id::mode) || (id == setup_id::shared))
+    else if ((id == setup_id::mode) || (id == setup_id::detachmentMode))
     {
-        game->sharedTurn = binary::toggleLowBit(game->sharedTurn);
+        game->playMode = binary::toggleLowBit(game->playMode);
 
-        if (id == setup_id::shared)
+        if (id == setup_id::detachmentMode)
         {
-            message(setup->strings, id + game->sharedTurn, setup->hint.data(), sizeof setup->hint);
+            message(setup->strings, id + game->playMode, setup->hint.data(), sizeof setup->hint);
         }
     }
     else if (id == setup_id::difficulty)
@@ -1003,9 +1003,9 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
             id -= binary::masked((id - setup_id::radioControl), 3U);
         }
 
-        if (id == setup_id::shared)
+        if (id == setup_id::detachmentMode)
         {
-            id += game->sharedTurn;
+            id += game->playMode;
         }
 
         message(setup->strings, id, setup->hint.data(), sizeof setup->hint);

@@ -331,7 +331,7 @@ void drawStrategicMapControls(Game * game,
 
     if ((game->screen == Screen::StrategicMapExit) || (game->screen == Screen::StrategicMapTurn))
     {
-        drawPrompt(game, (game->screen == Screen::StrategicMapExit ? a->leave : a->turn).data());
+        drawPrompt(game, (game->screen == Screen::StrategicMapExit ? a->leave : a->campaignTurnPrompt).data());
     }
 
     if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapOrders) ||
@@ -473,9 +473,9 @@ void confirmExit(Game * game)
     }
 }
 
-void confirmTurn(Game * game)
+void confirmCampaignTurn(Game * game)
 {
-    if (layoutPrompt(game, game->session.strategicMap->turn.data()))
+    if (layoutPrompt(game, game->session.strategicMap->campaignTurnPrompt.data()))
     {
         game->screen = Screen::StrategicMapTurn;
     }

@@ -1,5 +1,5 @@
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -95,7 +95,7 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRetreatingUnitWithoutMovement", "
     const auto repairs = loadChanged(
         [](save_io::SavedBattle & battle)
         {
-            battle.battle.phase = std::to_underlying(Phase::Withdrawing);
+            battle.battle.activity = std::to_underlying(BattleActivity::Withdrawing);
             unitOf(battle, 0).unit.flags |= unit_flag::retreating | unit_flag::withdrawing;
         });
     CHECK(game->session.units.front().movement == 0);

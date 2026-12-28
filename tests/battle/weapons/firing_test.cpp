@@ -1,8 +1,8 @@
 #include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_DoNothing_If_NoEnemyIsInRange", "[
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(Firing, "FireSelected_Should_WaitForTurn_If_VehicleFacesAway", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireSelected_Should_WaitForRotation_If_VehicleFacesAway", "[battle][firing]")
 {
     shooter->position.facing = board::standing(0);
     fire();
@@ -240,7 +240,7 @@ TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[bat
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")
 {
     launch(2);
-    CHECK(battle->phase.is(Phase::FollowingShotToTile));
+    CHECK(battle->activity.is(BattleActivity::FollowingShotToTile));
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][firing]")
@@ -295,7 +295,7 @@ TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomKannonDestroysItself", "
 
         if ((firing.shooter->flags & unit_flag::destroyed) != 0U)
         {
-            CHECK(firing.battle->phase.is(Phase::UnitDone));
+            CHECK(firing.battle->activity.is(BattleActivity::UnitDone));
             return;
         }
     }

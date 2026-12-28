@@ -239,7 +239,7 @@ bool musterAi(Game * game, int armyIndex)
     session->armies.at(armyIndex).companies = army.companies;
 
     if (!regionalForce(game, armyIndex, &army, session->armies.at(armyIndex).budget) ||
-        !deployForce(*session, armyIndex, &game->rng, game->sharedTurn != 0))
+        !deployForce(*session, armyIndex, &game->rng, game->playMode != 0))
     {
         return false;
     }

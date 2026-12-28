@@ -1266,7 +1266,7 @@ void deployCompanies(Game * game,
 
     session->flags |= quick_layout::edited;
     session->zoom = board::fullZoom;
-    session->round = 0;
+    session->turn = 0;
     session->selected = first;
 
     while ((session->selected < session->count) && ((session->units.at(session->selected).flags & unit_flag::destroyed) != 0U))
@@ -1285,7 +1285,7 @@ void deployCompanies(Game * game,
     std::array<char, quick_ui::lineBytes> text{};
     const bool ok =
         armed && (item == quick->armory.count) && (detachmentCount != 0) &&
-        deployForce(*session, armyIndex, &game->rng, game->sharedTurn != 0) &&
+        deployForce(*session, armyIndex, &game->rng, game->playMode != 0) &&
         message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
         ((armyIndex != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true)) &&

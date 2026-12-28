@@ -175,7 +175,7 @@ bool attackRegion(Game * game, int region)
     session->armyType = old->armyType;
     session->flags = old->flags | session_flag::deployment;
     /* Keep the previous turn counters through the briefing, until tactical play starts. */
-    session->round = old->round;
+    session->turn = old->turn;
     session->last_pending = old->last_pending;
     session->stage = old->stage;
     memcpy(session->targets.data(), old->targets.data(), sizeof session->targets);

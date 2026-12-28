@@ -2,12 +2,12 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/runtime.hpp"
 
@@ -34,11 +34,11 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
 
     if (hops != 0)
     {
-        battle.phase.repeatBarrage();
+        battle.activity.repeatBarrage();
     }
     else
     {
-        battle.phase.pause(barragePauseMs);
+        battle.activity.pause(barragePauseMs);
     }
 
     shot.area = barrageShots;

@@ -1,6 +1,6 @@
 #include "io/save/selection.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/phase.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
@@ -24,7 +24,7 @@ void restoreWithdrawal(LoadLog & log, Session & session)
 
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
-        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.armyIndex != session.turn))
+        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.armyIndex != session.currentPlayer))
         {
             continue;
         }
@@ -64,20 +64,20 @@ int unitBeforeStrike(const Session & session, unsigned reference)
     return first;
 }
 
-bool validSelectionArmy(const Session & session, Phase phase, int armyIndex)
+bool validSelectionArmy(const Session & session, BattleActivity activity, int armyIndex)
 {
     // The AI's outgoing selection can survive into the last zero-point
-    // handover. Reviews also allow skipped turns.
-    const bool handover = phase == Phase::Handover;
-    const bool terminal = (session.review != 0) || ((session.forceCount != 0) && (session.turn != session.viewer) &&
-                                                    (session.armies.at(session.turn).points == 0));
+    // handover. Reviews also allow skipped phases.
+    const bool handover = activity == BattleActivity::Handover;
+    const bool terminal = (session.review != 0) || ((session.forceCount != 0) && (session.currentPlayer != session.viewer) &&
+                                                    (session.armies.at(session.currentPlayer).points == 0));
 
     if (handover && terminal)
     {
         return true;
     }
 
-    return (armyIndex == session.viewer) || (handover && (armyIndex != session.turn));
+    return (armyIndex == session.viewer) || (handover && (armyIndex != session.currentPlayer));
 }
 
 } // namespace
@@ -95,9 +95,9 @@ battle_file::SelectionRecord captureSelection(const Session & session)
     return record;
 }
 
-SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, Phase phase)
+SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, BattleActivity activity)
 {
-    if (phase == Phase::Withdrawing)
+    if (activity == BattleActivity::Withdrawing)
     {
         restoreWithdrawal(log, session);
         return SelectionStatus::Empty;
@@ -117,8 +117,8 @@ SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned sele
             continue;
         }
 
-        // The last enemy unit can still be selected at the start of a turn. Then nothing is selected.
-        if (unit.transportId || !validSelectionArmy(session, phase, unit.armyIndex))
+        // The last enemy unit can still be selected at the start of a phase. Then nothing is selected.
+        if (unit.transportId || !validSelectionArmy(session, activity, unit.armyIndex))
         {
             return SelectionStatus::Empty;
         }

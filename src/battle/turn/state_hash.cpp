@@ -138,7 +138,7 @@ void addShots(Hash & hash, const Battle & battle)
 
     for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulseCount)))
     {
-        hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.phase);
+        hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.stage);
         addPosition(hash, pulse.center);
     }
 }
@@ -150,10 +150,10 @@ uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
     Hash hash;
     hash.add(rng.counter,
              battlefield.selected,
+             battlefield.currentPlayer,
              battlefield.turn,
-             battlefield.round,
              battlefield.review,
-             battlefield.actionMode,
+             battlefield.detachmentActivated,
              battlefield.objectiveOwner);
 
     for (const Army & army : std::span{battlefield.armies}.first(static_cast<size_t>(battlefield.armyCount)))
@@ -170,7 +170,7 @@ uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
 
     if (battlefield.battle)
     {
-        hash.add(battlefield.battle->phase.code(), battlefield.battle->bank, battlefield.battle->noSelection);
+        hash.add(battlefield.battle->activity.code(), battlefield.battle->bank, battlefield.battle->noSelection);
         addShots(hash, *battlefield.battle);
     }
 

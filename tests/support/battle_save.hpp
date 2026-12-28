@@ -23,7 +23,7 @@ struct BattleSave : PrivateDirectory
         game->saves = root.c_str();
         auto & session = game->session;
         session.flags = session_flag::quickBattle;
-        session.round = 1;
+        session.turn = 1;
         session.battle = std::make_unique<Battle>();
         session.battle->noSelection = true;
     }

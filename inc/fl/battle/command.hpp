@@ -124,7 +124,7 @@ struct FinishDetachment
     int detachment{};
 };
 
-struct StartTurn
+struct StartPhase
 {
     static constexpr bool allowedInReview = true;
     static constexpr bool allowedWhileBusy = true;
@@ -167,7 +167,7 @@ struct SetFormation
     bool together{};
 };
 
-struct EndTurn
+struct EndPhase
 {
     static constexpr bool allowedInReview = true;
 };
@@ -193,12 +193,12 @@ using Command = std::variant<battle_command::Move,
                              battle_command::CallAircraft,
                              battle_command::RecallAircraft,
                              battle_command::FinishDetachment,
-                             battle_command::StartTurn,
+                             battle_command::StartPhase,
                              battle_command::SetSpeed,
                              battle_command::ShowRange,
                              battle_command::SelectBank,
                              battle_command::SetFormation,
-                             battle_command::EndTurn>;
+                             battle_command::EndPhase>;
 
 enum class Rejection : uint8_t
 {
@@ -229,6 +229,6 @@ struct RecordedCommand
 
 using CommandLog = std::vector<RecordedCommand>;
 
-// Carries out an order for the army whose turn it is. As in the original, some orders work a
+// Carries out an order for the army whose phase it is. As in the original, some orders work a
 // little differently for the computer. For example, its vehicles fire without turning first.
 std::expected<void, Rejection> submit(BattleGame & game, const Command & command);

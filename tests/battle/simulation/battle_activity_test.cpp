@@ -1,9 +1,9 @@
 #include "battle/movement/orders.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
@@ -18,13 +18,13 @@
 namespace
 {
 
-struct Phases : test_support::Skirmish
+struct BattleActivities : test_support::Skirmish
 {
     static constexpr int south = 4;
     static constexpr int reserve = 3;
     uint32_t now{};
 
-    Phases()
+    BattleActivities()
     {
         // Paved ground keeps blasts from leaving craters.
         std::ranges::fill(session->map.cells.view(), Cell{.terrain = 1});
@@ -43,7 +43,7 @@ struct Phases : test_support::Skirmish
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
         battle->speed = 1;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
@@ -71,17 +71,17 @@ struct Phases : test_support::Skirmish
         }
     }
 
-    // Returns false if the phase never comes.
-    bool runUntil(Phase phase)
+    // Returns false if the activity never comes.
+    bool runUntil(BattleActivity activity)
     {
         constexpr uint32_t limit = 5000;
 
-        for (const uint32_t end = now + limit; (now < end) && (!battle->phase.is(phase));)
+        for (const uint32_t end = now + limit; (now < end) && (!battle->activity.is(activity));)
         {
             run(10);
         }
 
-        return battle->phase.is(phase);
+        return battle->activity.is(activity);
     }
 };
 
@@ -90,75 +90,87 @@ constexpr auto stopped = combat::ImpactResult::Stopped;
 
 } // namespace
 
-TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_ShotLands", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_Pause_If_ShotLands", "[battle][battle-activity]")
 {
     launch(1, stopped, 10);
     advanceProjectiles(*game, 10);
-    CHECK(battle->phase.is(Phase::Pause));
+    CHECK(battle->activity.is(BattleActivity::Pause));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_StayUnitDone_If_AnotherShotLandsAfterSelectedUnitIsLost", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_StayUnitDone_If_AnotherShotLandsAfterSelectedUnitIsLost",
+                 "[battle][battle-activity]")
 {
     launch(0, penetrated, 10);
     launch(1, stopped, 20);
     advanceProjectiles(*game, 10);
-    REQUIRE(battle->phase.is(Phase::UnitDone));
+    REQUIRE(battle->activity.is(BattleActivity::UnitDone));
     advanceProjectiles(*game, 10);
-    CHECK(battle->phase.is(Phase::UnitDone));
+    CHECK(battle->activity.is(BattleActivity::UnitDone));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_AnotherUnitCanActAfterLoss", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_ReturnToIdle_If_AnotherUnitCanActAfterLoss",
+                 "[battle][battle-activity]")
 {
     readyReserve();
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(Phase::UnitDone));
-    REQUIRE(runUntil(Phase::Idle));
+    REQUIRE(runUntil(BattleActivity::UnitDone));
+    REQUIRE(runUntil(BattleActivity::Idle));
     CHECK(session->selected == reserve);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_StayWithDetachment_If_ItsRemainingUnitsHaveActed", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_StayWithDetachment_If_ItsRemainingUnitsHaveActed",
+                 "[battle][battle-activity]")
 {
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(Phase::UnitDone));
-    REQUIRE(runUntil(Phase::Idle));
+    REQUIRE(runUntil(BattleActivity::UnitDone));
+    REQUIRE(runUntil(BattleActivity::Idle));
     CHECK(session->selected == reserve);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_SelectSecondRemainingUnit_If_SelectedUnitIsLost", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_SelectSecondRemainingUnit_If_SelectedUnitIsLost",
+                 "[battle][battle-activity]")
 {
     readyReserve();
     add(type, 0, {.x = 4, .y = 20}).movement = 8;
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(Phase::UnitDone));
-    REQUIRE(runUntil(Phase::Idle));
+    REQUIRE(runUntil(BattleActivity::UnitDone));
+    REQUIRE(runUntil(BattleActivity::Idle));
     CHECK(session->selected == reserve + 1);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_LastDetachmentThatCouldActIsLost", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_HandOver_If_LastDetachmentThatCouldActIsLost",
+                 "[battle][battle-activity]")
 {
     session->units.at(reserve).detachment = 1;
     launch(0, penetrated, 10);
-    REQUIRE(runUntil(Phase::UnitDone));
-    CHECK(runUntil(Phase::Handover));
+    REQUIRE(runUntil(BattleActivity::UnitDone));
+    CHECK(runUntil(BattleActivity::Handover));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_HandOver_If_WithdrawalOfNextPlayerIsInterrupted", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities,
+                 "BattleActivity_Should_HandOver_If_WithdrawalOfNextPlayerIsInterrupted",
+                 "[battle][battle-activity]")
 {
     session->armies.front().human = session->armies.at(1).human = true;
-    session->turn = 1;
-    battle->phase.rest();
-    CHECK(runUntil(Phase::Handover));
+    session->currentPlayer = 1;
+    battle->activity.rest();
+    CHECK(runUntil(BattleActivity::Handover));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_ReturnToIdle_If_VehicleArrives", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_ReturnToIdle_If_VehicleArrives", "[battle][battle-activity]")
 {
     REQUIRE(issueOrder(*game, 10, 12));
-    REQUIRE(battle->phase.is(Phase::Moving));
-    REQUIRE(runUntil(Phase::Idle));
+    REQUIRE(battle->activity.is(BattleActivity::Moving));
+    REQUIRE(runUntil(BattleActivity::Idle));
     CHECK(shooter->position.y == 12);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay", "[battle][battle-activity]")
 {
     foe.count = 1;
     foe.first.front() = 1;
@@ -179,22 +191,22 @@ TEST_CASE_METHOD(Phases, "Phase_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay",
     }
 
     REQUIRE(reacted);
-    CHECK(!battle->phase.is(Phase::Moving));
-    REQUIRE(runUntil(Phase::Idle));
+    CHECK(!battle->activity.is(BattleActivity::Moving));
+    REQUIRE(runUntil(BattleActivity::Idle));
     CHECK_FALSE(battle->reacting);
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_StayBarrage_If_MissileHopsOn", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_StayBarrage_If_MissileHopsOn", "[battle][battle-activity]")
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
     gun.flags = weapon_flag::specialClass | 1U;
     shot.data = BarrageShot{.hops = 1};
     advanceProjectiles(*game, 1);
     REQUIRE(battle->shotCount == 1);
-    CHECK(battle->phase.is(Phase::Barrage));
+    CHECK(battle->activity.is(BattleActivity::Barrage));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_Pause_If_BarrageIsSpent", "[battle][battle-activity]")
 {
     Projectile & shot = launch(1, combat::ImpactResult::None, 1);
     gun.flags = weapon_flag::specialClass | 1U;
@@ -206,13 +218,13 @@ TEST_CASE_METHOD(Phases, "Phase_Should_Pause_If_BarrageIsSpent", "[battle][phase
     }
 
     REQUIRE(battle->shotCount == 0);
-    CHECK(battle->phase.is(Phase::Pause));
+    CHECK(battle->activity.is(BattleActivity::Pause));
 }
 
-TEST_CASE_METHOD(Phases, "Phase_Should_KeepRunningDelay_If_OrderStarts", "[battle][phase]")
+TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_KeepRunningDelay_If_OrderStarts", "[battle][battle-activity]")
 {
-    battle->phase.wait(500);
+    battle->activity.wait(500);
     REQUIRE(issueOrder(*game, 10, 12));
     run(10);
-    CHECK(((battle->phase.delay() > 0) && (battle->phase.delay() < 500)));
+    CHECK(((battle->activity.delay() > 0) && (battle->activity.delay() < 500)));
 }

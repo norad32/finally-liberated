@@ -353,7 +353,7 @@ void releaseTiles(Battlefield & battlefield, int armyIndex)
 
 } // namespace
 
-bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool sharedTurn)
+bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool playMode)
 {
     battlefield.zones = deploymentZones(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;
@@ -412,7 +412,7 @@ bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool sh
         .budget = {battlefield.zones, armyPoints},
         .strip = strip,
         .rng = rng,
-        .ready = sharedTurn || (armyIndex == 0),
+        .ready = playMode || (armyIndex == 0),
     };
 
     for (;;)

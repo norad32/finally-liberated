@@ -58,7 +58,7 @@ struct Barrage : test_support::Skirmish
         game->rng.counter = seed;
         game->screen = Screen::Battle;
         battle->speed = 2;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
@@ -112,9 +112,9 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_GameStutters", "[battle][loop]")
 TEST_CASE("PollGame_Should_NotRushBattle_If_StutterIsLong", "[battle][loop]")
 {
     const Barrage stutter{1};
-    stutter.battle->phase.pause(10000);
+    stutter.battle->activity.pause(10000);
     pollGame(stutter.game.get(), 60000);
-    CHECK(stutter.battle->phase.delay() > 9000);
+    CHECK(stutter.battle->activity.delay() > 9000);
 }
 
 TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle][loop]")
@@ -124,7 +124,7 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle]
     Barrage interrupted{seed};
     interrupted.fire();
     interrupted.advance({10}, 20);
-    interrupted.game->screen = Screen::EndTurn;
+    interrupted.game->screen = Screen::EndPhase;
     interrupted.advance({10}, 3000);
     interrupted.game->screen = Screen::Battle;
     interrupted.advance({10}, 5000);

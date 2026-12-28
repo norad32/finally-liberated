@@ -7,6 +7,7 @@
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/field_tiles.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -17,7 +18,6 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -294,8 +294,8 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
     }
 
     weapon::fly(battle, shot, flight.angle, to.x, to.y, span);
-    battle.phase.followToTile(battle.timing.missiles.at(flight.sheet).flight.at(flight.angle).ms.front() *
-                              ((span / Flight::pulseStep) + 1) / 2);
+    battle.activity.followToTile(battle.timing.missiles.at(flight.sheet).flight.at(flight.angle).ms.front() *
+                                 ((span / Flight::pulseStep) + 1) / 2);
     battle.areaFocus = shot.cell;
     return true;
 }
@@ -303,7 +303,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
 void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
 {
     Battle * battle = game.battlefield.battle.get();
-    battle->phase.pause(weapon::startDelayMs);
+    battle->activity.pause(weapon::startDelayMs);
 
     if (std::get<PulsaShot>(shot.data).offMap || (battle->pulseCount == pulseRows * pulseColumns))
     {
@@ -315,7 +315,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
     pulse = Pulse{
         .weapon = shot.weapon,
         .center = shot.cell,
-        .owner = game.battlefield.turn,
+        .owner = game.battlefield.currentPlayer,
         .state = Dice{game.rng}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
         .direction = d,
@@ -370,7 +370,7 @@ void weapon::detonatePulsa(BattleGame & game, Pulse & pulse)
         markPulseNeighbors(battlefield.map, position);
     }
 
-    pulse.phase = PulsePhase::Expanding;
+    pulse.stage = MovingBarrageStage::Expanding;
 
     const int movingAction = pulse.state == finalState ? finalState : 0;
     pulse.action = pulse.state == 0 ? 4 : movingAction;
@@ -394,7 +394,7 @@ bool weapon::finishExpandingPulsa(BattleGame & game, Pulse & pulse)
 
     pulse.radius = 2;
     pulse.state = Dice{game.rng}.roll("impact_event:1") % finalState;
-    pulse.phase = PulsePhase::Settling;
+    pulse.stage = MovingBarrageStage::Settling;
     return true;
 }
 

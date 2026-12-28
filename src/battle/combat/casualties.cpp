@@ -41,7 +41,7 @@ void beginCasualty(BattleGame & game, const Unit & target)
 
     if (!battle->noSelection && (&target == &battlefield.units.at(battlefield.selected)))
     {
-        battle->phase.finishUnit(casualtyDelayMs);
+        battle->activity.finishUnit(casualtyDelayMs);
     }
 }
 
@@ -129,7 +129,7 @@ int loseMember(BattleGame & game, Unit & target, bool armed)
 void combat::beginCrash(BattleGame & game, Unit & unit, Fallen & item)
 {
     auto & battle = *game.battlefield.battle;
-    battle.phase.crash();
+    battle.activity.crash();
     item.crashingUnit = game.battlefield.unitIndex(unit) + 1;
     item.crashDepth = unit.altitude;
     item.y -= unit.altitude - unit.flightDelta;
@@ -170,7 +170,7 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     game.events(battle_event::MemberLost{.unitIndex = battlefield.unitIndex(target)});
-    const int turn = Dice{game.rng}.roll(member == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
+    const int rotation = Dice{game.rng}.roll(member == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = target.isSquad();
     Fallen & item = battle->fallen.at(battle->fallenCount);
     item.inSquad = squad;
@@ -201,7 +201,7 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
     const bool dugIn = member == board::squadLeader ? binary::masked(frame, dugInBit) != 0 : target.followersDugIn;
-    const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
+    const auto direction = static_cast<unsigned>(board::heading(frame + rotation - 1));
     item.frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 
     if (target.isAircraft())
@@ -391,11 +391,11 @@ bool combat::advanceCrash(BattleGame & game, int fallenIndex, int elapsed)
 
             if (!battle.noSelection && (battlefield.selected == index))
             {
-                battle.phase.finishUnit(combat::pauseMs);
+                battle.activity.finishUnit(combat::pauseMs);
             }
             else
             {
-                battle.phase.pause(combat::pauseMs);
+                battle.activity.pause(combat::pauseMs);
             }
 
             game.events(battle_event::UnitCrashed{.unitIndex = index});

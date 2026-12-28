@@ -71,7 +71,7 @@ struct UnitTiming
     Motion walk{};
     std::array<Motion, 3> drive{};                                                    // Level, uphill and downhill
     std::array<std::array<MotionStep, record_size::directions>, 2> altitude{};        // Up and down
-    std::array<std::array<CrashStep, actionFrames>, record_size::directions> crash{}; // One round per altitude level.
+    std::array<std::array<CrashStep, actionFrames>, record_size::directions> crash{}; // One animation cycle per altitude level.
     std::array<MotionStep, idleBanks * actionFrames> idle{};
     std::array<int, idleBanks> idleStart{};
     std::array<int, idleBanks> idleCount{};

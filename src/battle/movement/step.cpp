@@ -7,6 +7,7 @@
 #include "battle/movement/motion.hpp"
 #include "battle/movement/route_search.hpp"
 #include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -16,7 +17,6 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/structures.hpp"
@@ -40,7 +40,7 @@ constexpr int flightClearance = 32;
 
 bool routes::isAnimated(const BattleGame & game, const Unit & unit)
 {
-    return (game.battlefield.turn == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
+    return (game.battlefield.currentPlayer == game.battlefield.viewer) || ((unit.flags & unit_flag::retreating) != 0U) ||
            isWatched(game, unit);
 }
 
@@ -193,7 +193,7 @@ void startOverrun(BattleGame & game, Unit & attacker)
 bool routes::isOverrunning(const Battlefield & battlefield, const Unit & unit)
 {
     const Battle & battle = *battlefield.battle;
-    return battle.phase.is(Phase::CloseCombat) && unit.route.active &&
+    return battle.activity.is(BattleActivity::CloseCombat) && unit.route.active &&
            (battlefield.unitIndex(unit) == battle.combatant.front());
 }
 
@@ -204,7 +204,7 @@ void routes::fight(BattleGame & game, Unit & attacker)
 
     const Battlefield & battlefield = game.battlefield;
 
-    if (battlefield.battle->phase.is(Phase::CloseCombat) && canOverrun(battlefield, attacker, movement))
+    if (battlefield.battle->activity.is(BattleActivity::CloseCombat) && canOverrun(battlefield, attacker, movement))
     {
         startOverrun(game, attacker);
     }
@@ -218,7 +218,7 @@ bool routes::finishOverrun(BattleGame & game, Unit & unit)
     if (battle.duel.front().score > battle.duel.at(1).score)
     {
         unit.route.independent = false;
-        battle.phase.move();
+        battle.activity.move();
         return true;
     }
 
@@ -228,7 +228,7 @@ bool routes::finishOverrun(BattleGame & game, Unit & unit)
     // Otherwise the defender's animation is still running and ends the fight.
     if (battle.poseTime.at(1) == 0)
     {
-        battle.phase.rest();
+        battle.activity.rest();
         game.events(battle_event::OrdersChanged{});
     }
 
@@ -341,7 +341,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
             }
         }
 
-        /* A step after an immediate turn can consume the last use, leaving the active bank
+        /* A step after an immediate rotation can consume the last use, leaving the active bank
            selected. */
         if (unit.uses != 0)
         {
@@ -596,7 +596,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
         unit.route.next = unit.position;
         startWalk(game, unit, true, 0);
         /* The detachment projects onto its final bearing, but the saved pose records just the
-           first octant of the turn. */
+           first octant of the rotation. */
         unit.squadPose =
             static_cast<int16_t>(board::standing(nextHeading(unit.route.heading, board::heading(unit.position.facing))));
         return true;
@@ -656,7 +656,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
     const Position from = unit.position;
     bool reserved = true;
 
-    /* If the phase poll clears the runs during a timed first-half wait, use the displayed
+    /* If the activity poll clears the runs during a timed first-half wait, use the displayed
        action. The goal and facing still refer to the interrupted move. */
     if ((route.count == 0) && route.finishing && unit.isSquad())
     {

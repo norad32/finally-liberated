@@ -42,7 +42,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 {
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
-    const bool unused = (unit.armyIndex != session.viewer) && (session.forceCount != 0) && (session.round == 1) &&
+    const bool unused = (unit.armyIndex != session.viewer) && (session.forceCount != 0) && (session.turn == 1) &&
                         (unitSlot > 0) && (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) &&
                         (strip.at(unitSlot).facing == 0);
     const Position & position = unit.position;
@@ -73,7 +73,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
            log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movement, movementLimit);
 }
 
-bool resumesTurn(const Session & session, const Unit & unit, int frame)
+bool resumesPhase(const Session & session, const Unit & unit, int frame)
 {
     return hasRetainedLeg(session, unit) && (board::withHeading(unit.position.facing, 0) == board::advancing) &&
            (frame < board::directions) &&
@@ -105,7 +105,7 @@ bool keepsFacing(const Session & session, const Unit & unit, int frame, bool tur
 
 } // namespace
 
-// Handover can interrupt a turn into the last leg. The vehicle rests on
+// Handover can interrupt a rotation into the last leg. The vehicle rests on
 // reload but keeps the run until another order replaces it.
 bool hasRetainedLeg(const Session & session, const Unit & unit)
 {
@@ -212,7 +212,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
     }
 
     const int mode = board::withHeading(unit.position.facing, 0);
-    const bool turning = resumesTurn(session, unit, frame);
+    const bool turning = resumesPhase(session, unit, frame);
     const UnitHeader header{.frame = frame, .parked = parked};
 
     if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))

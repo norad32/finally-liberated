@@ -5,6 +5,7 @@
 #include "battle/weapons/launch.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -13,7 +14,6 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -100,7 +100,7 @@ bool fireAtCell(BattleGame & game, Unit & unit, Position cell, int bank, const W
 
     if (rotateUnit(unit, direction, false))
     {
-        battle.phase.rotateToFire(bank);
+        battle.activity.rotateToFire(bank);
         battle.rotationPending = battle.cellOrder = true;
         return false;
     }
@@ -147,8 +147,8 @@ bool fireCell(BattleGame & game, Position cell)
     Battle * battle = battlefield.battle.get();
     battle->cellOrder = false;
 
-    if (!battle->phase.idle() || battle->noSelection || (battlefield.review != 0) || (battlefield.turn != battlefield.viewer) ||
-        (mapCell(battlefield.map, cell.x, cell.y) == nullptr))
+    if (!battle->activity.idle() || battle->noSelection || (battlefield.review != 0) ||
+        (battlefield.currentPlayer != battlefield.viewer) || (mapCell(battlefield.map, cell.x, cell.y) == nullptr))
     {
         return false;
     }

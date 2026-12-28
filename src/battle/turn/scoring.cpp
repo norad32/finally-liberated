@@ -79,7 +79,7 @@ bool isBattleOver(const BattleGame & game)
 {
     const Battlefield & battlefield = game.battlefield;
     const bool human = std::ranges::any_of(battlefield.armies, &Army::human);
-    return ((game.sharedTurn != 0) || !human || isHuman(battlefield, battlefield.turn)) && !isContested(battlefield);
+    return ((game.playMode != 0) || !human || isHuman(battlefield, battlefield.currentPlayer)) && !isContested(battlefield);
 }
 
 void chargeObjectives(Army & army, const std::array<int, 2> & scores)
@@ -89,7 +89,7 @@ void chargeObjectives(Army & army, const std::array<int, 2> & scores)
 
 } // namespace
 
-bool scoreTurn(BattleGame & game)
+bool scorePhase(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     game.events(battle_event::ScoresSettled{});
@@ -107,7 +107,7 @@ bool scoreTurn(BattleGame & game)
 
     for (int armyIndex = 0; (battlefield.review == 0) && (armyIndex < battlefield.armyCount); armyIndex++)
     {
-        if ((game.sharedTurn != 0) || (armyIndex == battlefield.turn))
+        if ((game.playMode != 0) || (armyIndex == battlefield.currentPlayer))
         {
             chargeObjectives(battlefield.armies.at(armyIndex), scores);
         }
@@ -123,7 +123,7 @@ bool scoreTurn(BattleGame & game)
         return true;
     }
 
-    /* Victory interrupts scoring before the new round is numbered, allowances refreshed or the
+    /* Victory interrupts scoring before the new turn is numbered, allowances refreshed or the
        autosave published. */
     battlefield.review = 1;
     const auto * const winner = std::ranges::find_if(battlefield.armies, [](const Army & army) { return army.points != 0; });

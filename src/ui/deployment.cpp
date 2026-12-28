@@ -559,7 +559,7 @@ void move(Game * game, int x, int y, int dir)
         return;
     }
 
-    // In formation, a squad that turns scatters twice.
+    // In formation, a squad that rotates scatters twice.
     for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
         if (headings.at(i) != dir)

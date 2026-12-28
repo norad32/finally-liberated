@@ -358,7 +358,7 @@ void showReport(Game * game, int viewer)
 void reviewResult(Game * game)
 {
     endBattle(game);
-    game->session.turn = 0;
+    game->session.currentPlayer = 0;
     showReport(game, firstHuman(game->session));
 }
 

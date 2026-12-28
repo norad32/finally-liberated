@@ -48,7 +48,7 @@ TEST_CASE_METHOD(Effects, "Advance_Should_LetWreckBurnOut", "[battle_view][effec
 {
     game->events(battle_event::WreckIgnited{.fallenIndex = 0});
     REQUIRE(effects().active());
-    // Five frames of explosion, twenty rounds of six frames of smoke, and a first tick for each of the two.
+    // Five frames of explosion, twenty cycles of six frames of smoke, and a first tick for each of the two.
     CHECK(ticksUntilQuiet() == 5 + (20 * 6) + 2);
 }
 

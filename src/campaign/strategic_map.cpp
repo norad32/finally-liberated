@@ -66,7 +66,7 @@ constexpr int dialogHeaderBytes = 10;
 constexpr int dialogEntries = 15;
 constexpr int spentStatus = 126;
 constexpr int readyStatus = 127;
-constexpr int turnMessage = 128;
+constexpr int campaignTurnMessage = 128;
 constexpr int forceLimit = 16;
 constexpr int nameBytes = 32;
 constexpr int labelBytes = 48;
@@ -756,7 +756,10 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
             text, strategic_map_rules::spentStatus, strategicMap->status.front().data(), sizeof strategicMap->status.front()) ||
         !message(
             text, strategic_map_rules::readyStatus, strategicMap->status.at(1).data(), sizeof strategicMap->status.at(1)) ||
-        !message(text, strategic_map_rules::turnMessage, strategicMap->turn.data(), sizeof strategicMap->turn))
+        !message(text,
+                 strategic_map_rules::campaignTurnMessage,
+                 strategicMap->campaignTurnPrompt.data(),
+                 sizeof strategicMap->campaignTurnPrompt))
     {
         return false;
     }
@@ -809,7 +812,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
     /* Update Back before clamping a removed army's index. That enabled state survives until
        the next selection. */
     strategicMap->back_enabled =
-        (session->force_index != 0) || (!session->victory && (session->round != 0) && (session->forceCount == 1));
+        (session->force_index != 0) || (!session->victory && (session->turn != 0) && (session->forceCount == 1));
 
     return true;
 }
@@ -1215,7 +1218,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     shade(session);
 }
 
-void nextTurn(Game * game, bool pointer)
+void nextCampaignTurn(Game * game, bool pointer)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
@@ -1438,7 +1441,7 @@ void handleOrdersPrompt(Game * game, Input input, const StrategicMap * strategic
     }
     else if (accept)
     {
-        nextTurn(game, input.type == EventType::Up);
+        nextCampaignTurn(game, input.type == EventType::Up);
     }
 }
 
@@ -1636,7 +1639,7 @@ void dispatchStrategicMapCommand(Game * game, StrategicMap * strategicMap, int i
 
     if (id == strategic_map_rules::quit)
     {
-        campaign_view::confirmTurn(game);
+        campaign_view::confirmCampaignTurn(game);
     }
 
     if ((id == strategic_map_rules::zoomIn) || (id == strategic_map_rules::zoomOut))

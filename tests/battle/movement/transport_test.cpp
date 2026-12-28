@@ -1,7 +1,7 @@
 #include "battle/movement/route_progress.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/transport.hpp"
 #include "fl/battle/unit.hpp"
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUn
     REQUIRE(board(*squad));
     REQUIRE(disembark(*session, *vehicle));
     const Member before = squad->members.front();
-    battle->phase.move();
+    battle->activity.move();
     advanceRoutes(*game, 10);
     CHECK(squad->members.front().x == before.x);
     CHECK(squad->members.front().y == before.y);

@@ -87,7 +87,7 @@ void replaceSelected(BattleGame & game)
     }
 
     const int index = battlefield.unitIndex(*first);
-    const int next = eligibleUnit(battlefield, index, game.sharedTurn != 0);
+    const int next = eligibleUnit(battlefield, index, game.playMode != 0);
     selectUnit(game, next < 0 ? index : next);
 }
 
@@ -100,7 +100,7 @@ void cycleUnit(BattleGame & game, int previous)
         return;
     }
 
-    const int next = eligibleUnit(battlefield, previous, game.sharedTurn != 0);
+    const int next = eligibleUnit(battlefield, previous, game.playMode != 0);
 
     if ((next < 0) || (next == previous))
     {
@@ -115,7 +115,7 @@ void cycleUnit(BattleGame & game, int previous)
     selectUnit(game, next);
 }
 
-int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
+int eligibleUnit(const Battlefield & battlefield, int previous, bool detachmentMode)
 {
     int i = previous;
 
@@ -124,9 +124,9 @@ int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
         i = (i + 1) % battlefield.count;
         const Unit & unit = battlefield.units.at(i);
 
-        if (shared &&
+        if (detachmentMode &&
             (((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
-             ((battlefield.actionMode == 1) && (previous >= 0) &&
+             ((battlefield.detachmentActivated == 1) && (previous >= 0) &&
               (unit.detachment != battlefield.units.at(previous).detachment))))
         {
             continue;

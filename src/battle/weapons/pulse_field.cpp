@@ -2,13 +2,13 @@
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/pulsa_rokkit.hpp"
 #include "battle/weapons/vortex_missile.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include <algorithm>
 #include <array>
@@ -24,12 +24,12 @@ bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
 {
     const BattleTiming & timing = game.battlefield.battle->timing;
 
-    if (pulse.phase == PulsePhase::Detonate)
+    if (pulse.stage == MovingBarrageStage::Detonate)
     {
         weapon::detonatePulsa(game, pulse);
     }
 
-    if (pulse.phase == PulsePhase::Drifting)
+    if (pulse.stage == MovingBarrageStage::Drifting)
     {
         weapon::tickVortexDrift(game, pulse, elapsed);
         return true;
@@ -59,7 +59,7 @@ bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
         pulse.frame = 0;
 
         /* Only the initial transition to continuous playback resets the step clock. */
-        if ((pulse.phase == PulsePhase::Dormant) || (pulse.phase == PulsePhase::Armed))
+        if ((pulse.stage == MovingBarrageStage::Dormant) || (pulse.stage == MovingBarrageStage::Armed))
         {
             pulse.delay += times.ms.front();
             continue;
@@ -67,20 +67,20 @@ bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
 
         pulse.delay = 0;
 
-        if (pulse.phase == PulsePhase::Expiring)
+        if (pulse.stage == MovingBarrageStage::Expiring)
         {
             return false;
         }
 
-        if (pulse.vortex && (pulse.phase == PulsePhase::Touchdown))
+        if (pulse.vortex && (pulse.stage == MovingBarrageStage::Touchdown))
         {
             weapon::resolveVortex(game, pulse);
         }
-        else if (pulse.phase == PulsePhase::Touchdown)
+        else if (pulse.stage == MovingBarrageStage::Touchdown)
         {
-            pulse.phase = PulsePhase::Detonate;
+            pulse.stage = MovingBarrageStage::Detonate;
         }
-        else if (pulse.phase == PulsePhase::Expanding)
+        else if (pulse.stage == MovingBarrageStage::Expanding)
         {
             if (!weapon::finishExpandingPulsa(game, pulse))
             {
@@ -89,7 +89,7 @@ bool tickPulse(BattleGame & game, Pulse & pulse, int elapsed)
         }
         else
         {
-            pulse.phase = PulsePhase::Dormant;
+            pulse.stage = MovingBarrageStage::Dormant;
             pulse.delay = times.ms.front();
         }
 
@@ -153,7 +153,7 @@ void advancePulses(BattleGame & game, int elapsed)
             const auto pulses = std::span{battle->pulses}.subspan(static_cast<size_t>(i));
             std::ranges::move(pulses.subspan(1, static_cast<size_t>(battle->pulseCount - i)), pulses.begin());
         }
-        else if (pulse.phase < PulsePhase::Dormant)
+        else if (pulse.stage < MovingBarrageStage::Dormant)
         {
             active = true;
         }
@@ -174,7 +174,7 @@ void advancePulses(BattleGame & game, int elapsed)
     }
 }
 
-/* Only the effects of the army whose turn begins are armed. Start at most one on each slow poll, using
+/* Only the effects of the army whose phase begins are armed. Start at most one on each slow poll, using
    unscaled time between completions. */
 void pollPulses(BattleGame & game)
 {
@@ -190,14 +190,14 @@ void pollPulses(BattleGame & game)
     {
         Pulse & pulse = battle->pulses.at(i);
 
-        if (pulse.phase != PulsePhase::Armed)
+        if (pulse.stage != MovingBarrageStage::Armed)
         {
             continue;
         }
 
         game.events(battle_event::CellActed{.cell = pulse.center});
         battle->effectBusy = true;
-        pulse.phase = PulsePhase::Touchdown;
+        pulse.stage = MovingBarrageStage::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor
            clears the delay but retains the next SET step. Vortex changes altitude. */
         const int next = pulse.frame + 1;
@@ -209,9 +209,9 @@ void pollPulses(BattleGame & game)
         return;
     }
 
-    battle->phase.finishPulses();
+    battle->activity.finishPulses();
 
-    if (battle->phase.is(Phase::Withdrawing))
+    if (battle->activity.is(BattleActivity::Withdrawing))
     {
         battle->noSelection = true;
     }

@@ -909,7 +909,7 @@ fg=#6e7781</panel_attributes>
       <w>230</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>turn ends [units retreat]
+    <panel_attributes>phase ends [units retreat]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -934,7 +934,7 @@ fg=#6e7781</panel_attributes>
       <w>230</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>turn ends [fields active]
+    <panel_attributes>phase ends [fields active]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>
@@ -959,7 +959,7 @@ fg=#6e7781</panel_attributes>
       <w>150</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>turn ends [else]
+    <panel_attributes>phase ends [else]
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>

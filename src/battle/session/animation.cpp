@@ -1,10 +1,10 @@
 #include "battle/session/animation.hpp"
 #include "fl/audio/battle_sound.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -158,7 +158,7 @@ void tickMarkers(Game * game, int delta)
            pixel position, before this tick's drive step. */
         const Unit & unit = s->units.at(s->selected);
 
-        if ((battle->markerTime >= marker_state::markerDurationMs) && (s->turn == s->viewer) && unit.route.charging &&
+        if ((battle->markerTime >= marker_state::markerDurationMs) && (s->currentPlayer == s->viewer) && unit.route.charging &&
             unit.route.active && !unit.route.rotating && ((unit.flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
         {
             view.marker_dx = (view.charge_origin.x * board::tilePixels) - unit.members.at(4).x;
@@ -340,7 +340,7 @@ public:
         BattleView & view = *session.battleView;
 
         // The engine gains one step per animation tick, even between orders.
-        if (!battle.phase.idle() && !battle.noSelection && (session.selected >= 0) && (session.selected < session.count))
+        if (!battle.activity.idle() && !battle.noSelection && (session.selected >= 0) && (session.selected < session.count))
         {
             battle_sound::raiseMotion(*game_, session.units.at(session.selected));
         }

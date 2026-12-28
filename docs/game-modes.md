@@ -89,18 +89,18 @@ an Imperial or Ork army. It joins the side that already has its army type, so yo
 play two against two or one against three.
 
 - Players buy and deploy their armies in order. Allies share the same deployment zones.
-- Every army takes its own turn, in order. A destroyed army is skipped.
+- Every army takes its own phase, in order. A destroyed army is skipped.
 - Each army sees only what its own units see. Allies don't share spotted enemies,
   and their units disappear when none of yours can see them.
-- An objective belongs to a side. Each opposing army loses 25 points for it every round.
+- An objective belongs to a side. Each opposing army loses 25 points for it every turn.
 - The battle ends when all armies of one side are out of points. Every human player
   then sees their own report.
 
-## Turn order
+## Play Mode
 
-Campaign and Quick Battle offer two turn modes.
+Campaign and Quick Battle offer two play modes.
 
-| Mode | How turns work |
+| Mode | How phases work |
 | --- | --- |
-| Whole regiment | Move and fire with your entire force before the other side acts. |
-| One detachment | Alternate after each detachment. Finish its orders before passing play. |
+| Whole Regiment | Move and fire with your entire force before the other side acts. |
+| Detachment | Alternate after each detachment. Finish its orders before passing play. |

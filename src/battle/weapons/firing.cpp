@@ -9,6 +9,7 @@
 #include "battle/weapons/launch.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -16,7 +17,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/line_of_sight.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
@@ -73,7 +73,7 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
     const bool rotate = direction != board::heading(unitFrame(unit));
     unit.position.facing = board::standing(direction);
 
-    if (unit.unitType->isWide() && !isSnapFire && (rotate || (battlefield.turn != battlefield.viewer)))
+    if (unit.unitType->isWide() && !isSnapFire && (rotate || (battlefield.currentPlayer != battlefield.viewer)))
     {
         unit.stripped = unit.unmarkedRotation = false;
     }
@@ -82,7 +82,7 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
 
     // Turning in place projects the squad only on a new bearing.
     // Snap Fire and hidden AI orders reposition it directly.
-    if (rotate || isSnapFire || (battlefield.turn != battlefield.viewer))
+    if (rotate || isSnapFire || (battlefield.currentPlayer != battlefield.viewer))
     {
         unit.arrived = false;
         scatterSquadMembers(game, unit);
@@ -104,7 +104,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
     /* A trailing blast can release contact while a later salvo is still
        in flight. Keep its impacts live, but restart the launch delays
        and camera tracking for the reacting gunner. */
-    if (battle->phase.idle() || isSnapFire)
+    if (battle->activity.idle() || isSnapFire)
     {
         releaseMisses(*battle);
     }
@@ -148,7 +148,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
 
         gunnery::spendDetachmentUses(attacker, battlefield, *weapon);
 
-        // As in the original, a Bubble Chukka wastes its turn on infantry.
+        // As in the original, a Bubble Chukka wastes its phase on infantry.
         if ((weapon->effect() == WeaponEffect::BubbleChukka) && target.unitType->isInfantry())
         {
             return false;
@@ -167,15 +167,15 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
     game.events(battle_event::ShotFired{.unitIndex = battlefield.unitIndex(attacker), .weapon = fired});
 
     // A misfire that destroys the gun has already set the wait for the next unit.
-    if ((battle->shotCount == battle->volleyStart) && !battle->phase.is(Phase::UnitDone))
+    if ((battle->shotCount == battle->volleyStart) && !battle->activity.is(BattleActivity::UnitDone))
     {
-        battle->phase.pause(combat::pauseMs);
+        battle->activity.pause(combat::pauseMs);
     }
 
     gunnery::finishFiring(game, attacker, bank, isSnapFire);
     battle->reacting = isSnapFire;
 
-    if (battlefield.turn == battlefield.viewer)
+    if (battlefield.currentPlayer == battlefield.viewer)
     {
         game.events(battle_event::AttackPending{});
     }
@@ -188,8 +188,8 @@ bool fireSelected(BattleGame & game, const char * site)
     Battlefield & battlefield = game.battlefield;
     Unit & attacker = battlefield.units.at(battlefield.selected);
 
-    if ((attacker.armyIndex != battlefield.viewer) || (battlefield.turn != battlefield.viewer) || (battlefield.review != 0) ||
-        !battlefield.battle->phase.idle())
+    if ((attacker.armyIndex != battlefield.viewer) || (battlefield.currentPlayer != battlefield.viewer) ||
+        (battlefield.review != 0) || !battlefield.battle->activity.idle())
     {
         return false;
     }
@@ -218,9 +218,9 @@ bool fireSelected(BattleGame & game, const char * site)
 
     if (rotateUnit(attacker, direction, false))
     {
-        /* A turn consumes no ammunition. The slow phase timer retries
+        /* A rotation consumes no ammunition. The slow activity timer retries
            the attack with the same weapon bank after each octant. */
-        battle->phase.rotateToFire(battle->bank);
+        battle->activity.rotateToFire(battle->bank);
         game.events(battle_event::AttackPending{});
         battle->rotationPending = true;
         battle->cellOrder = false;

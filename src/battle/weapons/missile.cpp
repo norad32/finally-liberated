@@ -2,12 +2,12 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/volley.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
@@ -45,14 +45,14 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
         aim = combat::extendRay(battlefield.map, muzzle, aim);
     }
 
-    const BattlePhase before = battle.phase;
+    const BattleActivityState before = battle.activity;
     weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, span);
     battle.areaFocus = end;
-    battle.phase.followToTile();
+    battle.activity.followToTile();
 
     if (vortex && (span <= combat::shortSpan))
     {
-        battle.phase.resume(before);
+        battle.activity.resume(before);
     }
 }
 

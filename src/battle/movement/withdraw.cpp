@@ -92,7 +92,7 @@ bool atExit(const Map & map, Position position)
 
 } // namespace
 
-/* The phase timer waits for the active route and every remaining child before granting at
+/* The activity timer waits for the active route and every remaining child before granting at
    most one more withdrawal. A withdrawal always animates, even while the AI's normal
    movement is hidden. */
 void withdrawUnits(BattleGame & game)
@@ -171,6 +171,6 @@ void withdrawUnits(BattleGame & game)
         return;
     }
 
-    battlefield.actionMode = 0;
-    battle->phase.handOver();
+    battlefield.detachmentActivated = 0;
+    battle->activity.handOver();
 }

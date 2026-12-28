@@ -5,6 +5,7 @@
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -13,7 +14,6 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -139,9 +139,9 @@ void burnWidely(BattleGame & game, Projectile & shot)
     Pixel last = center;
     burnTile(game, shot, tile);
 
-    for (const int turn : turns)
+    for (const int rotation : turns)
     {
-        const Position adjacentTile = board::adjacent(tile, board::heading(shot.flight.angle + turn));
+        const Position adjacentTile = board::adjacent(tile, board::heading(shot.flight.angle + rotation));
 
         if (mapCell(map, adjacentTile.x, adjacentTile.y) == nullptr)
         {
@@ -157,7 +157,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
         addFireBetween(battle, Dice{game.rng}, last, flank);
 
-        if (turn == turns.back())
+        if (rotation == turns.back())
         {
             addFireBetween(battle, Dice{game.rng}, center, flank);
         }
@@ -199,7 +199,7 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     if (const int span = combat::longestSide(muzzle, aim); span > combat::shortSpan)
     {
         const int frameMs = shot.flight.sheet < 0 ? 0 : battle.timing.missiles.at(shot.flight.sheet).flight.front().ms.front();
-        battle.phase.followToTile(frameMs * ((span / Flight::flameStep) + 1) / 2);
+        battle.activity.followToTile(frameMs * ((span / Flight::flameStep) + 1) / 2);
     }
 }
 
@@ -225,7 +225,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
 
     if (!narrow && (step >= range))
     {
-        battle.phase.pause(endMs);
+        battle.activity.pause(endMs);
         return false;
     }
 

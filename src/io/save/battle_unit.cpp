@@ -60,7 +60,7 @@ unsigned unitExtension(int size, UnitClass unitClass)
 }
 
 // An expendable launcher stays in its detachment without being shown. Its third weapon and its
-// movement are refreshed next turn even though it cannot act.
+// movement are refreshed next phase even though it cannot act.
 void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 {
     if ((unit.flags & unit_flag::embarked) == 0U)

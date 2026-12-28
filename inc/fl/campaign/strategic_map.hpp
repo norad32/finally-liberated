@@ -64,7 +64,7 @@ struct StrategicMap
     Asset article;
     std::array<std::array<char, game_limits::labelBytes>, 2> status;
     std::array<char, game_limits::messageBytes> leave;
-    std::array<char, game_limits::messageBytes> turn;
+    std::array<char, game_limits::messageBytes> campaignTurnPrompt;
 };
 
 int regionHop(const Session * session, int origin, int goal);

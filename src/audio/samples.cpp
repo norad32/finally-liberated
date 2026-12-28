@@ -341,7 +341,7 @@ unsigned audio::playSample(Game & game, int key, int level)
     return 0;
 }
 
-unsigned audio::samplePhase(const Game & game, unsigned token)
+unsigned audio::sampleBattleActivity(const Game & game, unsigned token)
 {
     const auto & voices = game.mixer->voices;
     const auto * voice = std::ranges::find(voices, token, &Voice::token);

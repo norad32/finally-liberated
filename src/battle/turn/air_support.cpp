@@ -51,7 +51,7 @@ Unit * launchAircraft(BattleGame & game)
 
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.armyIndex != battlefield.turn) || unit.detached ||
+        if ((unit.armyIndex != battlefield.currentPlayer) || unit.detached ||
             ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U) || !unit.isDestroyed() ||
             ((unit.flags & unit_flag::noOrders) != 0U) || (unit.uses == 0) ||
             ((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U))

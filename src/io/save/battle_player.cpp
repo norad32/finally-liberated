@@ -300,7 +300,7 @@ bool restorePlayers(LoadLog & log, std::span<const SavedPlayer> players, Game & 
         return log.reject(LoadFailure::Damaged, "{} armies, but more players", armies);
     }
 
-    if (!log.inRange("turn", session.turn, 0, session.armyCount - 1))
+    if (!log.inRange("current player", session.currentPlayer, 0, session.armyCount - 1))
     {
         return false;
     }

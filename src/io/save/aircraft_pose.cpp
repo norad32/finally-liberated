@@ -52,7 +52,7 @@ bool restoreParkedPose(const Session & session, Unit & unit, int frame, uint32_t
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const int returning = board::standing(quick && !defends(session, unit.armyIndex) ? board::west : east);
 
-    if ((frame == returning) && (quick || (session.round >= 2)) && (altitude == board::cruiseAltitude))
+    if ((frame == returning) && (quick || (session.turn >= 2)) && (altitude == board::cruiseAltitude))
     {
         unit.recallFrame = frame;
         return true;

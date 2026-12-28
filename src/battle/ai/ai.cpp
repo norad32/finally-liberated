@@ -70,7 +70,7 @@ void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.armyIndex != battlefield.turn) || (unit.detachment != detachment) || unit.detached)
+        if ((unit.armyIndex != battlefield.currentPlayer) || (unit.detachment != detachment) || unit.detached)
         {
             continue;
         }
@@ -183,21 +183,21 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
     }
 }
 
-// Sequential turns choose the cheapest unlocked detachment, shared turns
+// Whole Regiment mode favours the cheapest unlocked detachment, Detachment mode
 // the most expensive. A tie keeps the first detachment in list order.
-int chooseDetachment(const Battlefield & battlefield, bool shared)
+int chooseDetachment(const Battlefield & battlefield, bool detachmentMode)
 {
-    const auto & cards = battlefield.armies.at(battlefield.turn).cards;
-    const auto & flags = battlefield.armies.at(battlefield.turn).detachmentFlags;
+    const auto & cards = battlefield.armies.at(battlefield.currentPlayer).cards;
+    const auto & flags = battlefield.armies.at(battlefield.currentPlayer).detachmentFlags;
     int detachment = -1;
-    int price = shared ? 0 : INT_MAX;
+    int price = detachmentMode ? 0 : INT_MAX;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         const auto * card = cards.at(i);
 
         if ((card == nullptr) || ((flags.at(i) & skipDetachment) != 0U) ||
-            (shared ? card->price <= price : card->price >= price))
+            (detachmentMode ? card->price <= price : card->price >= price))
         {
             continue;
         }
@@ -218,10 +218,10 @@ void aiOrder(BattleGame & game)
     battlefield.moveInFormation = false;
 
     /* Check for opposition before every order. A reaction shot can exhaust the AI's
-       points during its own turn. */
+       points during its own phase. */
     if ((battlefield.review != 0) || !isContested(battlefield))
     {
-        give(game, battle_command::EndTurn{});
+        give(game, battle_command::EndPhase{});
         return;
     }
 
@@ -234,17 +234,17 @@ void aiOrder(BattleGame & game)
         battle->sortie = nullptr;
     }
 
-    enemySight(battlefield, battlefield.turn, battlefield.search.influence.data());
-    battlefield.search.pressure = threatPressure(battlefield, battlefield.turn, battlefield.search.influence.data());
-    const bool shared = game.sharedTurn != 0;
-    const bool committed = shared && (battlefield.actionMode == 1);
+    enemySight(battlefield, battlefield.currentPlayer, battlefield.search.influence.data());
+    battlefield.search.pressure = threatPressure(battlefield, battlefield.currentPlayer, battlefield.search.influence.data());
+    const bool detachmentMode = game.playMode != 0;
+    const bool committed = detachmentMode && (battlefield.detachmentActivated == 1);
     const int detachment =
-        committed ? battlefield.units.at(battlefield.selected).detachment : chooseDetachment(battlefield, shared);
+        committed ? battlefield.units.at(battlefield.selected).detachment : chooseDetachment(battlefield, detachmentMode);
 
     if (detachment < 0)
     {
         recall(game);
-        give(game, battle_command::EndTurn{});
+        give(game, battle_command::EndPhase{});
         return;
     }
 
@@ -270,7 +270,7 @@ void aiOrder(BattleGame & game)
 
         if (best == nullptr)
         {
-            give(game, battle_command::EndTurn{});
+            give(game, battle_command::EndPhase{});
             return;
         }
     }

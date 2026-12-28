@@ -89,12 +89,12 @@ void endSession(Game * game)
     const int flags = static_cast<int>(s->flags & ~session_flag::deployment);
     const int width = s->map.width;
     const int height = s->map.height;
-    const int round = s->round;
+    const int turn = s->turn;
     const int stage = s->stage;
     const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defense) != 0);
     const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
     const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->viewer : 0;
-    const int phase = leaveDefense || leaveQuick ? s->turn : 0;
+    const int currentPlayer = leaveDefense || leaveQuick ? s->currentPlayer : 0;
     const bool retain =
         (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0) && !s->restored;
     bool needsHover =
@@ -117,10 +117,10 @@ void endSession(Game * game)
     s->budget = budget;
     s->armyType = armyType;
     s->flags = flags;
-    s->round = round;
+    s->turn = turn;
     s->stage = stage;
     s->viewer = viewer;
-    s->turn = phase;
+    s->currentPlayer = currentPlayer;
     s->last_pending = lastPending;
     s->map.width = width;
     s->map.height = height;

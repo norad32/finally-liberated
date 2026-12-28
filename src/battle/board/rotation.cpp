@@ -5,7 +5,7 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 
-/* Facing holds the requested direction while the SET action turns one octant at a time.
+/* Facing holds the requested direction while the SET action rotates one octant at a time.
    Ties at four octants are directional. */
 int nextHeading(int heading, int goal)
 {

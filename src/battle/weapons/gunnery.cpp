@@ -116,5 +116,5 @@ void gunnery::finishFiring(BattleGame & game, Unit & unit, int bank, bool isSnap
     }
 
     unit.flags |= unit_flag::acted;
-    battlefield.actionMode = 1;
+    battlefield.detachmentActivated = 1;
 }

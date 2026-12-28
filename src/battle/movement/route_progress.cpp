@@ -2,6 +2,7 @@
 #include "battle/movement/motion.hpp"
 #include "battle/movement/step.hpp"
 #include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -9,7 +10,6 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
@@ -53,8 +53,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
     if (route.independent && (!route.active || route.rotating))
     {
-        /* No slow phase poll remains to advance the turn. The SET
-           holds its first octant and a later order replaces the run. */
+        /* The SET holds its first octant until a later order replaces the run. */
         if (route.rotating)
         {
             route.active = false;
@@ -67,8 +66,9 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
     {
         battlefield.battle->finishingStep = true;
     }
-    else if (!battlefield.battle->phase.is(Phase::Moving) && !battlefield.battle->phase.is(Phase::Withdrawing) &&
-             !battlefield.battle->phase.is(Phase::RotatingToFire))
+    else if (!battlefield.battle->activity.is(BattleActivity::Moving) &&
+             !battlefield.battle->activity.is(BattleActivity::Withdrawing) &&
+             !battlefield.battle->activity.is(BattleActivity::RotatingToFire))
     {
         return true;
     }
@@ -159,7 +159,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
 
         if (route.resume)
         {
-            /* A timed pose prevents chaining and stops the loop. The next phase poll starts it again. */
+            /* A timed pose prevents chaining and stops the loop. The next activity poll starts it again. */
             game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
             route.active = false;
             return true;
@@ -177,7 +177,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         }
         else if ((route.count == 0) && !sameTile(unit.position, route.goal))
         {
-            /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
+            /* Chain only while a run remains. At the end of a full segment the activity timer triggers a
                new search. */
             game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
             route.active = false;
@@ -365,7 +365,7 @@ void finishRoutePoll(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
 
-    if (battlefield.turn != battlefield.viewer)
+    if (battlefield.currentPlayer != battlefield.viewer)
     {
         Unit & unit = battlefield.units.at(battlefield.selected);
 
@@ -377,11 +377,11 @@ void finishRoutePoll(BattleGame & game)
             }
             else
             {
-                battlefield.battle->phase.move();
+                battlefield.battle->activity.move();
 
                 if (!routes::followAi(game, unit))
                 {
-                    battlefield.battle->phase.rest();
+                    battlefield.battle->activity.rest();
                 }
             }
 
@@ -439,7 +439,7 @@ void pollRoutes(BattleGame & game)
         return;
     }
 
-    if (battlefield.battle->phase.is(Phase::FacingEnemy))
+    if (battlefield.battle->activity.is(BattleActivity::FacingEnemy))
     {
         routes::fight(game, selected);
         return;
@@ -452,12 +452,12 @@ void pollRoutes(BattleGame & game)
             return;
         }
 
-        const bool started =
-            battlefield.turn == battlefield.viewer ? routes::beginStep(game, selected) : routes::followAi(game, selected);
+        const bool started = battlefield.currentPlayer == battlefield.viewer ? routes::beginStep(game, selected)
+                                                                             : routes::followAi(game, selected);
 
-        if (!started && battlefield.battle->phase.is(Phase::Moving))
+        if (!started && battlefield.battle->activity.is(BattleActivity::Moving))
         {
-            battlefield.battle->phase.rest();
+            battlefield.battle->activity.rest();
         }
 
         return;
@@ -468,7 +468,7 @@ void pollRoutes(BattleGame & game)
         return;
     }
 
-    battlefield.battle->phase.rest();
+    battlefield.battle->activity.rest();
 
     if (selected.unitType->key == unit_key::dragster)
     {

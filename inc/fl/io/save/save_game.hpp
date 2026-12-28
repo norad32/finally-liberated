@@ -193,14 +193,14 @@ struct SaveGame
 {
     header_file::SlotRecord slot;
     header_file::CampaignRecord progress;
-    uint32_t sharedTurn{};
+    uint32_t playMode{};
     std::array<std::optional<SavedRegiment>, game_limits::armySlots> players;
     std::optional<SavedCampaign> campaign;
     std::optional<SavedBattle> battle;
 
     static void fields(auto & file, auto & saved)
     {
-        file(saved.slot, saved.progress, saved.sharedTurn);
+        file(saved.slot, saved.progress, saved.playMode);
         const bool quick = (saved.slot.flags & session_flag::quickBattle) != 0U;
 
         if (quick)

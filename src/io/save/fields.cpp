@@ -1,10 +1,10 @@
 #include "fl/io/save/fields.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
@@ -34,7 +34,7 @@ constexpr int maximumHeight = 15;
 bool save_io::isFieldSpreading(const Battle & battle)
 {
     return std::ranges::any_of(std::span{battle.pulses}.first(battle.pulseCount),
-                               [](const Pulse & field) { return field.phase < PulsePhase::Settling; });
+                               [](const Pulse & field) { return field.stage < MovingBarrageStage::Settling; });
 }
 
 std::optional<std::vector<save_io::SavedPulse>> save_io::capturePulses(const Battle & battle)
@@ -89,7 +89,7 @@ bool restoreSnapshot(const save_io::battle_file::PulseRecord & record, FieldSnap
 bool restoreField(Map & map, Pulse & field)
 {
     // The initial pose on reload must not repeat the impact.
-    field.phase = PulsePhase::Settling;
+    field.stage = MovingBarrageStage::Settling;
 
     if (field.vortex)
     {
@@ -116,7 +116,7 @@ bool restoreField(Map & map, Pulse & field)
 
 } // namespace
 
-bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Phase phase)
+bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, BattleActivity activity)
 {
     Session & session = game.session;
     Battle & battle = *session.battle;
@@ -149,7 +149,7 @@ bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Phas
             return false;
         }
 
-        incoming |= (game.sharedTurn != 0) || (pulse.owner == session.turn);
+        incoming |= (game.playMode != 0) || (pulse.owner == session.currentPlayer);
         pulse.marked = !pulse.vortex;
         pulse.center = {.x = record.x, .y = record.y};
         pulse.state = record.state;
@@ -170,7 +170,7 @@ bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Phas
     }
 
     battle.pulseCount = static_cast<int>(saved.size());
-    return (phase != Phase::PulsesActive) || incoming;
+    return (activity != BattleActivity::PulsesActive) || incoming;
 }
 
 std::vector<uint8_t> save_io::savePulses(const Battle & battle)
@@ -185,9 +185,9 @@ std::vector<uint8_t> save_io::savePulses(const Battle & battle)
     return bytes;
 }
 
-bool save_io::loadPulses(Game * game, Reader * reader, Phase phase)
+bool save_io::loadPulses(Game * game, Reader * reader, BattleActivity activity)
 {
     std::vector<SavedPulse> pulses;
     RecordReader{*reader}.counted<uint32_t>(pulses);
-    return !reader->failed && restorePulses(*game, pulses, phase);
+    return !reader->failed && restorePulses(*game, pulses, activity);
 }

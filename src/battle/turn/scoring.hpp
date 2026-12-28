@@ -7,4 +7,4 @@ struct Battlefield;
 
 void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores);
 
-bool scoreTurn(BattleGame & game);
+bool scorePhase(BattleGame & game);

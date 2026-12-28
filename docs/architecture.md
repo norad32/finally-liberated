@@ -18,21 +18,21 @@ The diagram leaves out links already implied by a longer path. The
 
 ## Battle steps
 
-`stepBattle()` advances a battle by one step of 10 ms, and `dispatchPhase()` starts the next
+`stepBattle()` advances a battle by one step of 10 ms, and `dispatchActivity()` starts the next
 action every 200 ms. In the game, `loop.cpp` calls both on time and `animation.cpp` draws
 between the rules of a step through `StepView`. Without a screen, `advanceBattle()` does both.
 
-## Battle phases
+## Battle activities
 
-`Battle::phase` holds the current phase of a battle, and only its class `BattlePhase` can
-change it. A phase timer checks it every 200 ms and starts the next action. Animations run on
-their own 10 ms timer and end most phases.
+`Battle::activity` holds the current activity of a battle, and only its class `BattleActivityState` can
+change it. An activity timer checks it every 200 ms and starts the next action. Animations run on
+their own 10 ms timer and end most activities.
 
-![Battle phases and what leads from one to the next](images/battle-phases.png)
+![Battle activities and what leads from one to the next](images/battle-activities.png)
 
-- **Losses can happen in any phase.** That's why their transitions start at the border. After "Unit done", landing shots no longer cause a pause.
-- **The delay runs on its own.** It isn't reset when the phase changes, and only its end releases a pause.
-- **Short redirected shots and Vortex missiles** keep the phase and delay they started from.
+- **Losses can happen in any activity.** That's why their transitions start at the border. After "Unit done", landing shots no longer cause a pause.
+- **The delay runs on its own.** It isn't reset when the activity changes, and only its end releases a pause.
+- **Short redirected shots and Vortex missiles** keep the activity and delay they started from.
 - **Saves** only hold idle, withdrawing, handover and active fields.
 
 ## Source layout

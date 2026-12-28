@@ -1,8 +1,8 @@
 #include "battle/movement/motion.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/movement.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -13,7 +13,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", 
     CHECK(board::heading(shooter->position.facing) == 3);
     CHECK(shooter->route.rotating);
     CHECK(shooter->route.inPlace);
-    CHECK(battle->phase.is(Phase::Moving));
+    CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
 TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveDugInPosition", "[battle][motion]")

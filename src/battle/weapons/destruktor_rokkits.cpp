@@ -4,13 +4,13 @@
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
 
@@ -53,14 +53,14 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
     flight.endHeight = board::elevationStep;
     flight.delay = rocketDelayMs;
 
-    const BattlePhase before = battle.phase;
+    const BattleActivityState before = battle.activity;
     weapon::fly(battle, shot, angle, aim.x, aim.y, span);
     battle.areaFocus = shot.cell;
-    battle.phase.followToTile();
+    battle.activity.followToTile();
 
     if (span <= combat::shortSpan)
     {
-        battle.phase.resume(before);
+        battle.activity.resume(before);
     }
 
     if (isDeflected(game, shot))

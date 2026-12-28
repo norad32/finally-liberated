@@ -51,7 +51,7 @@ inline constexpr uint32_t minimumRange = 0x20U;
 inline constexpr uint32_t groupFire = 0x40U;
 inline constexpr uint32_t indirect = 0x80U;
 inline constexpr uint32_t closeCombat = 0x100U;
-inline constexpr uint32_t reloads = 0x4000000U; // Fires every second round.
+inline constexpr uint32_t reloads = 0x4000000U; // Fires every second turn.
 inline constexpr uint32_t ignoresCover = 0x8000000U;
 
 inline constexpr uint32_t indirectClass = 0x20000000U;

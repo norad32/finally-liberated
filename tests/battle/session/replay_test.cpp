@@ -38,7 +38,7 @@ struct Match : test_support::Skirmish
         session->armies.at(1).human = false;
         session->armies.front().cards.front() = &own;
         session->armies.at(1).cards.front() = &card;
-        session->round = 1;
+        session->turn = 1;
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
         foe.flags = unit_type_flag::vehicle;
         foe.count = 1;
@@ -75,7 +75,7 @@ struct Match : test_support::Skirmish
         game->rng.counter = seed;
         game->screen = Screen::Battle;
         battle->speed = 2;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
         strcpy(session->battleView->player_format.data(), "%s: %d");
     }
@@ -97,7 +97,7 @@ struct Match : test_support::Skirmish
         }
     }
 
-    // Plays a few rounds with simple orders.
+    // Plays a few turns with simple orders.
     void play()
     {
         for (int i = 0; i < 120; i++)
@@ -106,9 +106,9 @@ struct Match : test_support::Skirmish
 
             if (game->screen != Screen::Battle)
             {
-                order(battle_command::StartTurn{});
+                order(battle_command::StartPhase{});
             }
-            else if (session->turn == 0)
+            else if (session->currentPlayer == 0)
             {
                 giveOrder(i);
             }
@@ -135,7 +135,7 @@ struct Match : test_support::Skirmish
                 order(battle_command::SelectNext{});
                 break;
             default:
-                order(battle_command::EndTurn{});
+                order(battle_command::EndPhase{});
                 break;
         }
     }
@@ -150,7 +150,7 @@ TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
     original.game->commandLog = &log;
     original.play();
     REQUIRE(log.size() > 10);
-    CHECK(original.session->round > 1);
+    CHECK(original.session->turn > 1);
     CHECK(original.game->rng.counter > 7);
 
     Match copy;
@@ -171,7 +171,7 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
         {
             announcementInput(original.game.get(), {.type = EventType::Key, .key = key_code::enter});
         }
-        else if (original.session->turn == 0)
+        else if (original.session->currentPlayer == 0)
         {
             showRange(*original.game);
             original.order(battle_command::SelectBank{.bank = i % 2});
@@ -202,10 +202,10 @@ TEST_CASE("CommandLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
     CommandLog log;
     Match match;
     match.game->commandLog = &log;
-    REQUIRE(submit(*match.game, battle_command::EndTurn{}));
-    REQUIRE(match.session->turn == 1);
+    REQUIRE(submit(*match.game, battle_command::EndPhase{}));
+    REQUIRE(match.session->currentPlayer == 1);
     match.run(20);
-    REQUIRE(submit(*match.game, battle_command::StartTurn{}));
+    REQUIRE(submit(*match.game, battle_command::StartPhase{}));
     match.run(200);
     CHECK(match.game->rng.counter > 7);
     CHECK(log.size() == 2);

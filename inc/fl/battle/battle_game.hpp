@@ -11,7 +11,7 @@
 struct BattleGame
 {
     Battlefield & battlefield; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members) part of Game::session
-    int sharedTurn{};
+    int playMode{};
     uint32_t now{};
     Random rng{};
     EventSink events;

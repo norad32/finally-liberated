@@ -1,11 +1,11 @@
 #include "fl/render/sprites.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle_view/effects.hpp"
@@ -572,7 +572,7 @@ void marker(Game * game, Position position, const Unit * unit, int frame, int al
 
     const auto * battle = session->battle.get();
     const BattleView & view = *session->battleView;
-    const bool retained = (battle != nullptr) && (game->sharedTurn != 0) && (unit == &session->units.at(session->selected)) &&
+    const bool retained = (battle != nullptr) && (game->playMode != 0) && (unit == &session->units.at(session->selected)) &&
                           ((view.marker_dx != 0) || (view.marker_dy != 0));
 
     if ((battle != nullptr) && ((frame == 2) || retained))
@@ -766,7 +766,7 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
     {
         const Pulse * p = &battle->pulses.at(i);
 
-        if ((p->delay == 0) || (p->phase == PulsePhase::Detonate))
+        if ((p->delay == 0) || (p->stage == MovingBarrageStage::Detonate))
         {
             continue;
         }
@@ -776,9 +776,9 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
             int x = p->center.x * board::tilePixels;
             int y = screenY(session->map, p->center);
             constexpr int burstHeight = 8;
-            int depth = p->phase == PulsePhase::Dormant ? 0 : burstHeight;
+            int depth = p->stage == MovingBarrageStage::Dormant ? 0 : burstHeight;
 
-            if (p->phase == PulsePhase::Drifting)
+            if (p->stage == MovingBarrageStage::Drifting)
             {
                 if (p->drift.frame == 0)
                 {
@@ -1867,12 +1867,12 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
         paintPose(game, &field, x - 1, y, -1);
     }
 
-    const bool marked =
-        ((unit->flags & unit_flag::inactive) == 0U) && session->painted && (i == session->selected) &&
-        ((battle == nullptr) ||
-         ((session->turn == session->viewer) && !battle->noSelection &&
-          (!battle->phase.is(Phase::Moving) || battle->rotationPending || unit->route.inPlace) &&
-          !battle->phase.is(Phase::Handover) && !battle->phase.is(Phase::Withdrawing) && (battle->markerTime >= 0)));
+    const bool marked = ((unit->flags & unit_flag::inactive) == 0U) && session->painted && (i == session->selected) &&
+                        ((battle == nullptr) ||
+                         ((session->currentPlayer == session->viewer) && !battle->noSelection &&
+                          (!battle->activity.is(BattleActivity::Moving) || battle->rotationPending || unit->route.inPlace) &&
+                          !battle->activity.is(BattleActivity::Handover) && !battle->activity.is(BattleActivity::Withdrawing) &&
+                          (battle->markerTime >= 0)));
 
     drawSquadMarker(game, session, battle, squadMarker, unit, position, marked);
 

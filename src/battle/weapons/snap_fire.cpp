@@ -5,12 +5,12 @@
 #include "battle/weapons/gunnery.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/line_of_sight.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -98,14 +98,14 @@ bool snapFire(BattleGame & game, Unit & target)
         rateSnapFireBanks(game, target, attacker, best);
     }
 
-    const bool moving = battlefield.battle->phase.is(Phase::Moving);
+    const bool moving = battlefield.battle->activity.is(BattleActivity::Moving);
 
     if ((best.unit == nullptr) || !fireBank(game, *best.unit, target, best.bank, true))
     {
         return false;
     }
 
-    if (battlefield.turn == battlefield.viewer)
+    if (battlefield.currentPlayer == battlefield.viewer)
     {
         cancelUndo(battlefield);
 

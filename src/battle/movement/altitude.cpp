@@ -29,6 +29,6 @@ bool adjustFlight(BattleGame & game, Unit & unit, int change)
     unit.flightDelay = 0;
     unit.altitude = goal;
     game.events(battle_event::AltitudeChanged{.unitIndex = battlefield.unitIndex(unit), .change = change});
-    battlefield.battle->phase.move();
+    battlefield.battle->activity.move();
     return true;
 }

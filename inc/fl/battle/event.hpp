@@ -333,9 +333,9 @@ struct ImpactAwaited
     bool operator==(const ImpactAwaited & other) const { return (tile.x == other.tile.x) && (tile.y == other.tile.y); }
 };
 
-struct TurnEnding
+struct PhaseEnding
 {
-    bool operator==(const TurnEnding &) const = default;
+    bool operator==(const PhaseEnding &) const = default;
 };
 
 struct AiDecides
@@ -343,25 +343,25 @@ struct AiDecides
     bool operator==(const AiDecides &) const = default;
 };
 
-struct RoundStarted
-{
-    bool blocked{};
-    bool operator==(const RoundStarted &) const = default;
-};
-
-struct TurnAnnounced
-{
-    bool operator==(const TurnAnnounced &) const = default;
-};
-
 struct TurnStarted
 {
+    bool blocked{};
     bool operator==(const TurnStarted &) const = default;
 };
 
-struct TurnPassed
+struct PhaseAnnounced
 {
-    bool operator==(const TurnPassed &) const = default;
+    bool operator==(const PhaseAnnounced &) const = default;
+};
+
+struct PhaseStarted
+{
+    bool operator==(const PhaseStarted &) const = default;
+};
+
+struct PhasePassed
+{
+    bool operator==(const PhasePassed &) const = default;
 };
 
 struct AutosaveDue
@@ -526,12 +526,12 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::StrikeEnded,
                            battle_event::MoveInterrupted,
                            battle_event::ImpactAwaited,
-                           battle_event::TurnEnding,
+                           battle_event::PhaseEnding,
                            battle_event::AiDecides,
-                           battle_event::RoundStarted,
-                           battle_event::TurnAnnounced,
                            battle_event::TurnStarted,
-                           battle_event::TurnPassed,
+                           battle_event::PhaseAnnounced,
+                           battle_event::PhaseStarted,
+                           battle_event::PhasePassed,
                            battle_event::AutosaveDue,
                            battle_event::BattleDecided,
                            battle_event::ReviewEnded,

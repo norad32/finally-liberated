@@ -1,10 +1,10 @@
 #include "battle/weapons/launch.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
@@ -98,7 +98,7 @@ void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot,
 
             if (cell != nullptr)
             {
-                battle.phase.followToTile();
+                battle.activity.followToTile();
                 *cell = shot.cell;
             }
 

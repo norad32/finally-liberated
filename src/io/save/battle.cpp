@@ -1,7 +1,7 @@
 #include "io/save/battle.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -34,20 +34,21 @@ namespace save_io
 namespace
 {
 
-bool canSaveTurn(const Session & session, int slot)
+bool canSavePhase(const Session & session, int slot)
 {
     const Battle & battle = *session.battle;
     const bool review = session.review != 0;
 
-    if ((battle.recordedCount != battle.fallenCount) || (session.round < 1) ||
-        (session.round > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
+    if ((battle.recordedCount != battle.fallenCount) || (session.turn < 1) ||
+        (session.turn > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
         ((battle.blastCount != 0) && (!review || (slot != 0))) || (battle.pushCount != 0) || isFieldSpreading(battle))
     {
         return false;
     }
 
-    return battle.phase.idle() || ((slot == 0) && (battle.phase.is(Phase::Handover) || battle.phase.is(Phase::Withdrawing) ||
-                                                   battle.phase.is(Phase::PulsesActive)));
+    return battle.activity.idle() ||
+           ((slot == 0) && (battle.activity.is(BattleActivity::Handover) || battle.activity.is(BattleActivity::Withdrawing) ||
+                            battle.activity.is(BattleActivity::PulsesActive)));
 }
 
 bool canSaveMatch(const Session & session, int slot)
@@ -121,12 +122,12 @@ void prepareRestoredUnits(Session & session, Random & rng)
     }
 }
 
-// Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
-void restoreHandover(Session & session, Phase phase)
+// Only a hot-seat turn announcement survives entry. The current player and outgoing unit are saved separately.
+void restoreHandover(Session & session, BattleActivity activity)
 {
-    if (isHotseat(session) && ((session.turn != session.viewer) || (phase == Phase::Handover)))
+    if (isHotseat(session) && ((session.currentPlayer != session.viewer) || (activity == BattleActivity::Handover)))
     {
-        session.battle->phase.handOver();
+        session.battle->activity.handOver();
     }
 }
 
@@ -139,7 +140,7 @@ std::expected<void, SaveError> canSaveBattle(const Session & session, int slot)
         return std::unexpected(SaveError{.kind = SaveFailure::Unsupported, .detail = "this battle can't be saved"});
     }
 
-    if (!canSaveTurn(session, slot))
+    if (!canSavePhase(session, slot))
     {
         return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "an action is still running"});
     }
@@ -193,7 +194,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
         return false;
     }
 
-    auto selection = restoreSelection(log, session, saved.selection.selected, header->phase);
+    auto selection = restoreSelection(log, session, saved.selection.selected, header->activity);
 
     if (selection == SelectionStatus::Invalid)
     {
@@ -208,7 +209,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
     selection = restoreStrike(log, session, saved.selection, selection);
     prepareRestoredUnits(session, game.rng);
 
-    if (!restorePulses(game, saved.pulses, header->phase))
+    if (!restorePulses(game, saved.pulses, header->activity))
     {
         return log.reject(LoadFailure::Damaged, "the pulse fields don't fit");
     }
@@ -216,7 +217,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
     restoreLosses(log, session, saved.losses);
     session.battle->noSelection = selection == SelectionStatus::Empty;
     log.replace("deflector shields", saved.battle.deflectorShields, static_cast<int>(session.battle->deflectorShields));
-    restoreHandover(session, header->phase);
+    restoreHandover(session, header->activity);
     return true;
 }
 

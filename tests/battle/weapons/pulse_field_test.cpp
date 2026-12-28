@@ -1,13 +1,13 @@
-#include "battle/turn/round.hpp"
+#include "battle/turn/turn.hpp"
 #include "battle/weapons/pulse_field.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
@@ -38,10 +38,10 @@ struct Fields : test_support::Skirmish
         }
     }
 
-    Pulse & addField(PulsePhase phase, int owner = 0)
+    Pulse & addField(MovingBarrageStage stage, int owner = 0)
     {
         Pulse & field = battle->pulses.at(battle->pulseCount++);
-        field = Pulse{.weapon = &gun, .center = center, .owner = owner, .state = endingState, .radius = 1, .phase = phase};
+        field = Pulse{.weapon = &gun, .center = center, .owner = owner, .state = endingState, .radius = 1, .stage = stage};
         field.snapshot.terrain.fill(board::fieldTerrain);
         field.snapshot.height.fill(board::fieldTerrain);
         return field;
@@ -50,7 +50,7 @@ struct Fields : test_support::Skirmish
     // The field lands with the first tick after its descent.
     void detonate(Pulse & field)
     {
-        field.phase = PulsePhase::Detonate;
+        field.stage = MovingBarrageStage::Detonate;
         advancePulses(*game, frameMs);
     }
 
@@ -108,13 +108,13 @@ TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle]
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_CoverGround_If_FieldDetonates", "[battle][weapons]")
 {
-    detonate(addField(PulsePhase::Touchdown));
+    detonate(addField(MovingBarrageStage::Touchdown));
     CHECK(terrain(center) == board::fieldTerrain);
 }
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses", "[battle][weapons]")
 {
-    detonate(addField(PulsePhase::Touchdown));
+    detonate(addField(MovingBarrageStage::Touchdown));
     advancePulses(*game, frameMs);
     CHECK(battle->pulseCount == 0);
     CHECK(terrain(center) == road);
@@ -123,7 +123,7 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses",
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesBeneathIt", "[battle][weapons]")
 {
     target->position = center;
-    detonate(addField(PulsePhase::Touchdown));
+    detonate(addField(MovingBarrageStage::Touchdown));
     CHECK(battle->pushCount == 1);
     CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) > 1);
 }
@@ -132,59 +132,59 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_LeaveTitanInPlace_If_FieldDetonat
 {
     target->position = center;
     target->flags |= unit_flag::titan;
-    detonate(addField(PulsePhase::Touchdown));
+    detonate(addField(MovingBarrageStage::Touchdown));
     CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) == 0);
 }
 
 TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][weapons]")
 {
-    const Pulse & own = addField(PulsePhase::Dormant, 0);
-    const Pulse & other = addField(PulsePhase::Dormant, 1);
+    const Pulse & own = addField(MovingBarrageStage::Dormant, 0);
+    const Pulse & other = addField(MovingBarrageStage::Dormant, 1);
     CHECK(armPulses(*battle, 0, false) == 1);
-    CHECK(own.phase == PulsePhase::Armed);
-    CHECK(other.phase == PulsePhase::Dormant);
+    CHECK(own.stage == MovingBarrageStage::Armed);
+    CHECK(other.stage == MovingBarrageStage::Dormant);
 }
 
 TEST_CASE_METHOD(Fields, "ArmFields_Should_ArmEveryField_If_ActivationsAlternate", "[battle][weapons]")
 {
-    addField(PulsePhase::Dormant, 0);
-    addField(PulsePhase::Dormant, 1);
+    addField(MovingBarrageStage::Dormant, 0);
+    addField(MovingBarrageStage::Dormant, 1);
     CHECK(armPulses(*battle, 0, true) == 2);
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_StartOneFieldAtATime", "[battle][weapons]")
 {
-    const Pulse & first = addField(PulsePhase::Armed);
-    const Pulse & second = addField(PulsePhase::Armed);
+    const Pulse & first = addField(MovingBarrageStage::Armed);
+    const Pulse & second = addField(MovingBarrageStage::Armed);
     game->now = 1000;
     pollPulses(*game);
     pollPulses(*game);
-    CHECK(first.phase == PulsePhase::Touchdown);
-    CHECK(second.phase == PulsePhase::Armed);
+    CHECK(first.stage == MovingBarrageStage::Touchdown);
+    CHECK(second.stage == MovingBarrageStage::Armed);
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_PauseBetweenFields", "[battle][weapons]")
 {
-    const Pulse & field = addField(PulsePhase::Armed);
+    const Pulse & field = addField(MovingBarrageStage::Armed);
     game->now = 1000;
     battle->lastEffect = 500;
     pollPulses(*game);
-    CHECK(field.phase == PulsePhase::Armed);
+    CHECK(field.stage == MovingBarrageStage::Armed);
 }
 
-TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverTurn_If_NoFieldIsLeft", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "PollPulses_Should_HandOverPhase_If_NoFieldIsLeft", "[battle][weapons]")
 {
     game->now = 1000;
     pollPulses(*game);
-    CHECK(battle->phase.is(Phase::Handover));
+    CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
 TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[battle][weapons]")
 {
     game->now = 1000;
-    battle->phase.activatePulses(true);
+    battle->activity.activatePulses(true);
     pollPulses(*game);
-    CHECK(battle->phase.is(Phase::Withdrawing));
+    CHECK(battle->activity.is(BattleActivity::Withdrawing));
 }
 
 TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")
