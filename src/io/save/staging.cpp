@@ -14,6 +14,7 @@
 #include "io/save/load_log.hpp"
 #include "io/save/session.hpp"
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -133,6 +134,12 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
     }
 
     LoadLog log;
+
+    if (const size_t used = encodeSave(*saved).size(); used < bytes.size())
+    {
+        log.repair("{} unknown bytes at the end", bytes.size() - used);
+    }
+
     auto staged = stageGame(log, game, *saved, false);
 
     if (!staged)

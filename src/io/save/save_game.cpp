@@ -88,9 +88,25 @@ std::expected<SaveGame, LoadError> decodeSave(std::span<const uint8_t> bytes)
     }
 
     Reader reader = readerOf(bytes);
-    auto saved = decode<SaveGame>(reader);
+    RecordReader file{reader};
+    SaveGame saved;
+    file(saved);
 
-    if (!saved)
+    if (const auto & missing = file.missing())
+    {
+        // No save has more records than bytes, so the number itself is wrong.
+        const bool damaged = missing->count > bytes.size();
+
+        return std::unexpected(LoadError{
+            .kind = damaged ? LoadFailure::Damaged : LoadFailure::TooShort,
+            .detail = std::format("{} records should follow at byte {}, but the file ends after {} bytes",
+                                  missing->count,
+                                  bytes.size() - missing->left,
+                                  bytes.size()),
+        });
+    }
+
+    if (reader.failed)
     {
         return std::unexpected(LoadError{
             .kind = LoadFailure::TooShort,
@@ -98,7 +114,7 @@ std::expected<SaveGame, LoadError> decodeSave(std::span<const uint8_t> bytes)
         });
     }
 
-    return std::move(*saved);
+    return saved;
 }
 
 std::vector<uint8_t> encodeSave(const SaveGame & game)

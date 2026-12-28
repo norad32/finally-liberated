@@ -63,6 +63,15 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReportNothing_If_SaveIsIntact", "[io][
     CHECK(loadChanged([](const save_io::SavedBattle &) {}).empty());
 }
 
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReportExtraBytes", "[io][save][repair]")
+{
+    saveAndExit();
+    write("2.dat", read("2.dat") + "end");
+    const auto loaded = loadSlot(game.get(), 2);
+    REQUIRE(loaded);
+    CHECK(*loaded == Repairs{"3 unknown bytes at the end"});
+}
+
 TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyWrecksOfKnownUnitsOnTheMap", "[io][save][repair]")
 {
     const auto repairs = loadChanged(

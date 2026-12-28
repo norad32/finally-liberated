@@ -3,9 +3,11 @@
 #include "fl/io/save.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace
 {
@@ -135,6 +137,21 @@ TEST_CASE("CheckSave_Should_NameUnitWhoseNumberIsUsedTwice", "[io][save][snapsho
     const auto checked = checkSave(saved);
     REQUIRE_FALSE(checked);
     CHECK(checked.error().detail == "army 1, detachment 1, unit 5: unit number 1 is used twice");
+}
+
+TEST_CASE("DecodeSave_Should_NameNumberOfRecords_If_ItIsTooLarge", "[io][save][snapshot]")
+{
+    auto saved = quickBattle();
+    auto content = battle();
+    content.losses.clear();
+    saved.battle = content;
+    auto bytes = encodeSave(saved);
+    // The save ends with the number of losses, which is 0.
+    std::ranges::fill(std::span{bytes}.last(4), uint8_t{1});
+    const auto decoded = decodeSave(bytes);
+    REQUIRE_FALSE(decoded);
+    CHECK(decoded.error().kind == LoadFailure::Damaged);
+    CHECK(decoded.error().detail.starts_with("16843009 records should follow at byte "));
 }
 
 TEST_CASE("CheckSave_Should_RejectSelectionThatDoesNotExist", "[io][save][snapshot]")

@@ -103,11 +103,20 @@ private:
     std::vector<uint8_t> * bytes_;
 };
 
+struct MissingRecords
+{
+    size_t count;
+    size_t left;
+};
+
 // After a short read, all remaining fields are zero and Reader::failed is set.
 class RecordReader
 {
 public:
     explicit RecordReader(Reader & reader) : reader_{&reader} {}
+
+    // Set if a number announced more records than the rest of the file can hold.
+    [[nodiscard]] const std::optional<MissingRecords> & missing() const { return missing_; }
 
     template <typename... Fields>
     void operator()(Fields &... all)
@@ -129,6 +138,7 @@ public:
         // Every record takes at least one byte, so a damaged number can't ask for more memory than the file has.
         if (count > reader_->left)
         {
+            missing_ = reader_->failed ? missing_ : std::optional{MissingRecords{.count = count, .left = reader_->left}};
             reader_->failed = true;
             return;
         }
@@ -208,6 +218,7 @@ private:
     }
 
     Reader * reader_;
+    std::optional<MissingRecords> missing_;
 };
 
 template <typename Record>
