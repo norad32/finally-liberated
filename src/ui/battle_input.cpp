@@ -955,7 +955,7 @@ void prepareBattlePoses(Game * game, Session * session)
 
             /* Stamp the deployment footprint again to mark overlapping secondary tiles for repair. */
             if (((unit->unitType->flags & unit_type_flag::wide) != 0U) &&
-                (unit->unitType->facing.at(board::facing(unit->position.facing)) != 0U))
+                (unit->unitType->footprintByFacing.at(board::facing(unit->position.facing)) != 0U))
             {
                 unit->flags |= unit_flag::footprintPending;
             }

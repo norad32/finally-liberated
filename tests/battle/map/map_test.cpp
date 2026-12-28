@@ -58,7 +58,7 @@ Tiles extraTiles(const UnitType & type, int column)
 TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentFacing_If_VehicleIsLarge", "[battle][map]")
 {
     UnitType type{.flags = unit_type_flag::wide};
-    type.facing.at(2) = 0b00001010U; // North-east and south-east.
+    type.footprintByFacing.at(2) = 0b00001010U; // North-east and south-east.
     CHECK(extraTiles(type, 4) == Tiles{{5, 5}, {5, 6}});
     CHECK(extraTiles(type, 5) == Tiles{{6, 4}, {6, 5}});
 }
@@ -66,6 +66,6 @@ TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentFacing_If_VehicleIsLarge",
 TEST_CASE("ForEachExtraTile_Should_VisitNothing_If_VehicleIsSmall", "[battle][map]")
 {
     UnitType type{};
-    type.facing.fill(0xffU);
+    type.footprintByFacing.fill(0xffU);
     CHECK(extraTiles(type, 4).empty());
 }

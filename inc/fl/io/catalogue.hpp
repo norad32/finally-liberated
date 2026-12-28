@@ -252,8 +252,8 @@ struct UnitType
     uint8_t shieldType;
     uint8_t shields;
     uint8_t hits;
-    std::array<uint8_t, record_size::directions> facing;
-    uint8_t combined_mask;
+    std::array<uint8_t, record_size::directions> footprintByFacing;
+    uint8_t combinedFootprint;
     std::array<uint8_t, 2> range;
     std::array<const Weapon *, record_size::weaponSlots> weapon;
 

@@ -33,7 +33,7 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
         return -1;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::facing(position.facing));
+    const unsigned mask = unit.unitType->footprintByFacing.at(board::facing(position.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
@@ -81,7 +81,7 @@ bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
     for (int i = 0; i < (wide ? occupancy_rules::outerTiles : board::directions); i++)
     {
         if (wide && (i < board::directions) &&
-            ((attacker.unitType->facing.at(board::facing(unitFrame(attacker))) & binary::bit(i)) != 0))
+            ((attacker.unitType->footprintByFacing.at(board::facing(unitFrame(attacker))) & binary::bit(i)) != 0))
         {
             continue;
         }
@@ -247,7 +247,7 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
         return;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::facing(from.facing));
+    const unsigned mask = unit.unitType->footprintByFacing.at(board::facing(from.facing));
 
     for (int d = 0; d < board::directions; d++)
     {

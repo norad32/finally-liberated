@@ -184,10 +184,10 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
         unitType->hits = byte(&reader);
         unitType->cost = binary::signedWord(&reader);
 
-        for (auto & facing : unitType->facing)
+        for (auto & footprint : unitType->footprintByFacing)
         {
-            facing = byte(&reader);
-            unitType->combined_mask |= facing;
+            footprint = byte(&reader);
+            unitType->combinedFootprint |= footprint;
         }
 
         for (auto & damage : unitType->damage)

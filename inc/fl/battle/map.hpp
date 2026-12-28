@@ -121,7 +121,7 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
         return;
     }
 
-    const unsigned mask = type.facing.at(board::facing(position.facing));
+    const unsigned mask = type.footprintByFacing.at(board::facing(position.facing));
 
     for (int direction = 0; direction < board::directions; direction++)
     {

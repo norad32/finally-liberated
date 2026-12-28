@@ -87,7 +87,7 @@ int footprintCost(const Battlefield & battlefield,
                   const Unit ** blocker)
 {
     const bool wide = unit.unitType->isWide();
-    unsigned mask = unit.unitType->combined_mask;
+    unsigned mask = unit.unitType->combinedFootprint;
 
     if (!wide)
     {
