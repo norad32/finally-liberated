@@ -113,7 +113,7 @@ bool readCompany(Reader & reader, Game & game, int side, bool ai, unsigned compa
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot, game.sharedTurn != 0);
+        const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot);
 
         // Earlier detachments on a regional strip may face a different direction.
         if (!lost || ((j + 1 == count) && std::cmp_not_equal(session.armies.at(side).anchors.at(index).facing, heading)))

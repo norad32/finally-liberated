@@ -64,7 +64,8 @@ void writeSelection(Writer & writer, const Session & session)
 {
     // The file uses one-based unit IDs, not positions in the compacted unit array.
     const Battle & battle = *session.battle;
-    put32(&writer, battle.noSelection ? 0 : std::to_underlying(session.units.at(session.selected).id) + 1);
+    const Unit & selected = session.units.at(session.selected);
+    put32(&writer, battle.noSelection || selected.detached ? 0 : std::to_underlying(selected.id) + 1);
     put32(&writer, battle.laterTarget);
     put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
     const int prior = battle.priorSelection;
@@ -94,9 +95,10 @@ SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
             continue;
         }
 
+        // The last enemy unit can still be selected at the start of a turn. Then nothing is selected.
         if (unit.transportId || !validSelectionSide(session, phase, unit.side))
         {
-            return SelectionStatus::Invalid;
+            return SelectionStatus::Empty;
         }
 
         session.selected = i;

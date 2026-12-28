@@ -18,7 +18,6 @@ struct UnitHeader
 {
     int frame;
     bool parked;
-    bool turning;
 };
 
 void writeUnitHeader(Writer & writer, const Unit & unit, int frame);

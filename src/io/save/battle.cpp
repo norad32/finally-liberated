@@ -78,7 +78,7 @@ bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & heade
         return false;
     }
 
-    if (!readPlayers(reader, game) || (session.count == 0) || (session.units.front().side != 0) || !restorePassengers(session))
+    if (!readPlayers(reader, game) || (session.count == 0) || !restorePassengers(session))
     {
         return false;
     }

@@ -104,11 +104,3 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_PreserveCloseCombatEngagementCount",
     unit.engagements = 3;
     CHECK(savedUnit().ends_with("\x03\0"sv));
 }
-
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_RejectUnfinishedRoute_If_InQuickBattle", "[io][save][unit]")
-{
-    unit.route.count = 1;
-    unit.route.runs.front() = {.length = 1, .direction = 4};
-    unit.route.goal.y = 35;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
-}

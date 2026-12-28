@@ -23,11 +23,7 @@ struct DetachmentSlot
 
 void writeBattleDetachment(Writer & writer, const Session & session, int side, int index, const DetachmentCard & card);
 // Missing unit points are charged only after validating the entire detachment.
-[[nodiscard]] std::optional<int> readBattleDetachment(Reader & reader,
-                                                      Session & session,
-                                                      const Catalog & catalog,
-                                                      Random & rng,
-                                                      DetachmentSlot slot,
-                                                      bool shared);
+[[nodiscard]] std::optional<int>
+readBattleDetachment(Reader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot);
 
 } // namespace save_io

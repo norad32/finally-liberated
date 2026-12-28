@@ -5,7 +5,6 @@
 #include "fl/battle/mounts.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -28,10 +27,6 @@ namespace
 constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
 constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::aircraft;
-constexpr int primaryRecoil = 0x20;
-constexpr int secondaryRecoil = 0x40;
-constexpr int launcherRecoil = 0x80;
-constexpr int contactPose = 0x100;
 
 unsigned unitExtension(int size, UnitClass unitClass)
 {
@@ -69,31 +64,6 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass 
     return (unitClass == UnitClass::Vehicle) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
            (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~thirdShot) == 0) &&
            (((unit->flags & unit_flag::noOrders) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
-}
-
-bool checkUnitPose(const Session & session, const Unit & unit, UnitClass unitClass, const UnitHeader & header)
-{
-    const int frame = header.frame;
-    const int stance = unitFrame(unit);
-    const bool recoil =
-        (unitClass == UnitClass::Titan) || ((unitClass != UnitClass::Infantry) &&
-                                            ((session.forceCount != 0) || ((session.flags & session_flag::quickBattle) != 0) ||
-                                             (((session.flags & session_flag::opening) != 0) && (unit.side == 0))));
-    const auto pose = [stance](unsigned bank) { return static_cast<int>(bank | static_cast<unsigned>(stance)); };
-    const bool contact = (session.forceCount != 0) &&
-                         ((unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle)) &&
-                         (frame == pose(contactPose));
-
-    if ((frame == stance) || header.turning || contact || (unit.transportId && (frame == 0)))
-    {
-        return true;
-    }
-
-    const bool launching =
-        (unitClass == UnitClass::Titan) && (unit.unitType->mount.front() != 0) && (frame == pose(launcherRecoil));
-
-    return recoil &&
-           ((frame == pose(primaryRecoil)) || ((unit.unitType->split != 0) && (frame == pose(secondaryRecoil))) || launching);
 }
 
 bool readPoseExtension(Reader & reader,
@@ -229,13 +199,6 @@ bool readUnit(Reader & reader,
         return false;
     }
 
-    /* Weapon and close-combat poses can outlast the combat callback.
-       The reload places the vehicle in its stationary pose. */
-    if (!checkUnitPose(session, *unit, unitClass, *header))
-    {
-        return false;
-    }
-
     if (unitClass == UnitClass::Titan)
     {
         combat::finishLaunch(*unit);
@@ -247,8 +210,6 @@ bool readUnit(Reader & reader,
 
 bool canSaveUnits(const Session & session, int slot, bool regional)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
-
     for (int i = 0; i < session.count; i++)
     {
         const Unit * unit = &session.units.at(i);
@@ -258,11 +219,6 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
 
         if (unit->detached)
         {
-            if (!session.battle->noSelection && (i == session.selected))
-            {
-                return false;
-            }
-
             continue;
         }
 
@@ -271,19 +227,8 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
             return false;
         }
 
-        /* Long vehicle recoil SETs can outlast combat. Handover saves
-           the firing bank, but restoration resumes the idle facing. */
-        /* A delayed turn can retain the last run across handover.
-           No movement callback is live at this point. */
-        const bool paused = regional && (unit->route.rotating || session.restored) && hasRetainedLeg(session, *unit);
-
-        if ((unit->transferAction != 0) || unit->route.active || ((unit->route.count != 0) && !paused) ||
-            ((unit->recoil != 0) && (unit->recoil != primaryRecoil) && (unit->recoil != secondaryRecoil) &&
-             ((unit->recoil != launcherRecoil) || (unitClass != UnitClass::Titan)) &&
-             (!regional || (slot != 0) || (unit->recoil != contactPose) || (session.battle->combatant.at(1) != i))) ||
-            ((unit->recoil != 0) && (unitClass != UnitClass::Titan) &&
-             ((unitClass == UnitClass::Infantry) ||
-              (!regional && !quick && (((session.flags & session_flag::opening) == 0) || (unit->side != 0))))))
+        // Only boarding can't be interrupted. After loading, every other unit stands still.
+        if (unit->transferAction != 0)
         {
             return false;
         }

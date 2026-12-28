@@ -393,3 +393,97 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectUnknownBattleType", "[io][s
     write("2.dat", data);
     CHECK_FALSE(loadSlot(game.get(), 2));
 }
+
+namespace
+{
+
+// Saves the battle in the middle of something and loads it again.
+struct Interrupted : QuickBattle
+{
+    Unit & unit = game->session.units.front();
+
+    [[nodiscard]] const Unit & reload()
+    {
+        saveAndExit();
+        REQUIRE(loadSlot(game.get(), 2));
+        return game->session.units.front();
+    }
+
+    static void checkStanding(const Unit & unit)
+    {
+        CHECK_FALSE(unit.route.active);
+        CHECK(unit.route.count == 0);
+        CHECK(unit.position.facing == board::standing(3));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Interrupted,
+                 "LoadSlot_Should_LetVehicleStand_If_ItRanOutOfMovementWhileTurning",
+                 "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::withHeading(board::advancing, 3);
+    unit.movement = 0;
+    checkStanding(reload());
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItWasTurning", "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::withHeading(board::advancing, 3);
+    unit.route.active = unit.route.rotating = true;
+    unit.route.heading = 1;
+    unit.route.count = 2;
+    checkStanding(reload());
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItsWalkWasInterrupted", "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::standing(3);
+    unit.flags |= unit_flag::inTransit;
+    const Unit & restored = reload();
+    checkStanding(restored);
+    CHECK((restored.flags & unit_flag::inTransit) == 0U);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInItsOwnTurn", "[io][save][staging][roundtrip]")
+{
+    auto & session = game->session;
+    auto & army = session.armies.front();
+    army.cards.at(1) = &cards.front();
+    army.slots.at(1) = 2;
+    army.roster.serial.at(1) = 2;
+    army.baseline.at(1) = 100;
+    army.detachmentFlags.front() = detachment_flag::empty;
+    Unit & survivor = session.units.at(session.count++);
+    survivor = unit;
+    survivor.detachment = 1;
+    survivor.id = UnitId{23};
+    survivor.position.y = survivor.route.goal.y = 50;
+    unit.detached = true;
+    unit.flags |= unit_flag::destroyed;
+    session.selected = 2;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK((game->session.armies.front().detachmentFlags.front() & detachment_flag::spent) != 0U);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_SelectOwnUnit_If_EnemyUnitWasSelected", "[io][save][staging][roundtrip]")
+{
+    game->session.selected = 1;
+    static_cast<void>(reload());
+    CHECK(game->session.units.at(game->session.selected).side == game->session.viewer);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LoadBattle_If_FirstArmyIsLost", "[io][save][staging][roundtrip]")
+{
+    auto & session = game->session;
+    unit.detached = true;
+    unit.flags |= unit_flag::destroyed;
+    session.armies.front().detachmentFlags.front() = detachment_flag::empty;
+    session.armies.front().points = 0;
+    session.selected = 1;
+    session.battle->noSelection = true;
+    saveAndExit();
+    CHECK(loadSlot(game.get(), 2));
+}

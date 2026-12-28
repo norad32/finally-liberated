@@ -3,6 +3,7 @@
 #include "fl/session.hpp"
 #include "support/tactical_save.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 
 namespace
 {
@@ -17,10 +18,10 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmbarkationInProgress", "[
     CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsMoving", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsBoarding", "[io][save][tactical]")
 {
     write("0.dat", "previous");
-    second.route.active = true;
+    second.transferAction = 1;
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }
@@ -32,12 +33,15 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_IgnoreMotionOfDetachedUnit", "[i
     CHECK(saveSlot(game.get(), 0, "Battle"));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectDetachedSelection", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_SelectNothing_If_SelectedUnitIsLost", "[io][save][tactical]")
 {
     first.detached = true;
     session.battle->noSelection = false;
     session.selected = 0;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    // The selection comes before three more words, the number of fields and two empty lists.
+    const auto data = read("0.dat");
+    CHECK(data.substr(data.size() - 24, 4) == std::string(4, '\0'));
 }
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_AcceptVehicleRecoil_If_QuickBattleIsAutosaved", "[io][save][tactical]")

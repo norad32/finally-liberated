@@ -38,7 +38,6 @@ bool restoreReplacement(const Catalog & catalog, Unit & unit, uint32_t key)
 
 bool validLocation(const Session & session, const Unit & unit, int unitSlot, bool parked)
 {
-    constexpr unsigned parkedMask = unit_flag::destroyed | unit_flag::inTransit;
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
     const bool unused = (unit.side != session.viewer) && (session.forceCount != 0) && (session.round == 1) && (unitSlot > 0) &&
@@ -55,23 +54,21 @@ bool validLocation(const Session & session, const Unit & unit, int unitSlot, boo
     const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
 
     return (mapCell(session.map, goal.x, goal.y) != nullptr) && (mapCell(session.map, position.x, position.y) != nullptr) &&
-           ((unit.flags & parkedMask) == (parked ? unit_flag::destroyed : 0U)) && (unit.movement <= movementLimit);
+           (((unit.flags & unit_flag::destroyed) != 0U) == parked) && (unit.movement <= movementLimit);
 }
 
-bool validRoute(const Session & session, const Unit & unit, const UnitHeader & header, int mode)
+// The vehicle was turning towards its last tile.
+bool resumesTurn(const Session & session, const Unit & unit, int frame)
 {
-    const int heading = board::heading(unit.position.facing);
+    return hasRetainedLeg(session, unit) && (board::withHeading(unit.position.facing, 0) == board::advancing) &&
+           (frame < board::directions) &&
+           std::cmp_equal(unit.route.runs.front().direction, board::heading(unit.position.facing));
+}
 
-    if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))
-    {
-        return false;
-    }
-
-    if (header.turning &&
-        ((header.frame >= board::directions) || std::cmp_not_equal(unit.route.runs.front().direction, heading)))
-    {
-        return false;
-    }
+// Whether the original also keeps this facing after a move.
+bool keepsFacing(const Session & session, const Unit & unit, int frame, bool turning)
+{
+    const int mode = board::withHeading(unit.position.facing, 0);
 
     if (mode == board::standing(0))
     {
@@ -87,9 +84,9 @@ bool validRoute(const Session & session, const Unit & unit, const UnitHeader & h
     }
 
     // A vehicle can finish its last run in advancing mode with an idle pose.
-    const bool arrived = (session.forceCount != 0) && (unit.route.goal.x == unit.position.x) &&
-                         (unit.route.goal.y == unit.position.y) && (header.frame == heading);
-    return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || header.turning);
+    const bool arrived = (session.forceCount != 0) && sameTile(unit.route.goal, unit.position) &&
+                         (frame == board::heading(unit.position.facing));
+    return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || turning);
 }
 
 } // namespace
@@ -173,12 +170,7 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     unit.route.goal.y = binary::signedWord(&reader);
     const uint32_t runs = dword(&reader);
 
-    if (runs > 1U)
-    {
-        return std::nullopt;
-    }
-
-    unit.route.count = static_cast<int>(runs);
+    unit.route.count = runs == 1U ? 1 : 0;
 
     for (auto & run : unit.route.runs)
     {
@@ -195,6 +187,8 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     unit.id = UnitId{dword(&reader)};
     unit.engagements = word(&reader);
     const bool parked = isParkedAircraft(session, unit);
+    // A walk that was interrupted can leave this flag behind.
+    unit.flags &= ~unit_flag::inTransit;
 
     if ((unit.engagements > board::detachmentSlots * board::unitsPerCard) || reader.failed || (unit.id == UnitId{UINT32_MAX}) ||
         !validLocation(session, unit, unitSlot, parked))
@@ -211,12 +205,18 @@ readUnitHeader(Reader & reader, const Session & session, const Catalog & catalog
     }
 
     const int mode = board::withHeading(unit.position.facing, 0);
-    const bool turning = (runs != 0U) && (mode == board::advancing);
-    const UnitHeader header{.frame = frame, .parked = parked, .turning = turning};
+    const bool turning = resumesTurn(session, unit, frame);
+    const UnitHeader header{.frame = frame, .parked = parked};
 
-    if (!validRoute(session, unit, header, mode))
+    // The unit stands still after loading. Anything left of an unfinished move is dropped.
+    if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))
     {
-        return std::nullopt;
+        unit.route.count = 0;
+    }
+
+    if (!keepsFacing(session, unit, frame, turning))
+    {
+        unit.position.facing = board::standing(board::heading(unit.position.facing));
     }
 
     // The squad had turned its order, but not its figures.
