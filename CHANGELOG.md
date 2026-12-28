@@ -23,15 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Battle setup says when a human player is missing. ([#92](https://github.com/norad32/finally-liberated/issues/92))
 - Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
 - The game says why a save can't be loaded or written, and tells you once if the autosave fails. The terminal shows the details. ([#153](https://github.com/norad32/finally-liberated/issues/153))
+
+### Fixed
+
 - Units in the central Relief area face the same way as the rest of their army. In the original, they can keep their facing from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
 - The computer goes on with its other units if one of them finds no target. In the original, it can end its whole phase. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
 - The corner map shows an enemy flyer as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
 - Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
 - The warning about too many resource points in a deployment area disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
 - Automatic deployment never places units outside their deployment areas, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
-
-### Fixed
-
 - Units still waiting to be placed no longer block tiles. ([#12](https://github.com/norad32/finally-liberated/issues/12))
 - Vehicles that cover several tiles and move as a detachment keep their distance from each other. ([#13](https://github.com/norad32/finally-liberated/issues/13))
 - Vehicles no longer take a detour when charging an enemy. ([#14](https://github.com/norad32/finally-liberated/issues/14))
