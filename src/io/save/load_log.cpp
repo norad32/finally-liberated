@@ -1,11 +1,12 @@
 #include "io/save/load_log.hpp"
 #include "fl/io/save.hpp"
+#include <cstdint>
 #include <string>
 
 namespace save_io
 {
 
-void LoadLog::record(LoadFailure kind, const std::string & reason)
+std::string LoadLog::placed(const std::string & text) const
 {
     std::string place;
 
@@ -14,7 +15,20 @@ void LoadLog::record(LoadFailure kind, const std::string & reason)
         place += place.empty() ? part : ", " + part;
     }
 
-    error_ = LoadError{.kind = kind, .detail = place.empty() ? reason : place + ": " + reason};
+    return place.empty() ? text : place + ": " + text;
+}
+
+void LoadLog::record(LoadFailure kind, const std::string & reason)
+{
+    error_ = LoadError{.kind = kind, .detail = placed(reason)};
+}
+
+void LoadLog::replace(const char * name, int64_t saved, int64_t used)
+{
+    if (saved != used)
+    {
+        repair("{} {} instead of {}", name, saved, used);
+    }
 }
 
 LoadError LoadLog::error() const

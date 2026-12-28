@@ -78,7 +78,8 @@ void exposeSlot(Game & game, std::span<const uint8_t> bytes)
     }
 }
 
-std::expected<std::unique_ptr<Game>, LoadError> stageGame(const Game & game, const SaveGame & saved, bool validating)
+std::expected<std::unique_ptr<Game>, LoadError>
+stageGame(LoadLog & log, const Game & game, const SaveGame & saved, bool validating)
 {
     if (auto checked = checkSave(saved); !checked)
     {
@@ -93,7 +94,6 @@ std::expected<std::unique_ptr<Game>, LoadError> stageGame(const Game & game, con
     }
 
     initializeStage(*staged, game, saved, validating);
-    LoadLog log;
     const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalog);
 
     if (destination && ((*destination == Destination::Battle) ? (saved.battle && restoreBattle(log, *saved.battle, *staged))
@@ -110,7 +110,8 @@ std::expected<std::unique_ptr<Game>, LoadError> stageGame(const Game & game, con
 
 std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved)
 {
-    auto staged = stageGame(game, saved, true);
+    LoadLog log;
+    auto staged = stageGame(log, game, saved, true);
 
     if (!staged)
     {
@@ -121,7 +122,7 @@ std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved
     return {};
 }
 
-std::expected<void, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes)
+std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes)
 {
     const auto saved = decodeSave(bytes);
 
@@ -131,7 +132,8 @@ std::expected<void, LoadError> restoreSlot(Game & game, std::span<const uint8_t>
         return std::unexpected(saved.error());
     }
 
-    auto staged = stageGame(game, *saved, false);
+    LoadLog log;
+    auto staged = stageGame(log, game, *saved, false);
 
     if (!staged)
     {
@@ -175,7 +177,7 @@ std::expected<void, LoadError> restoreSlot(Game & game, std::span<const uint8_t>
         enterBattle(&game);
     }
 
-    return {};
+    return log.repairs();
 }
 
 } // namespace save_io

@@ -539,6 +539,11 @@ bool tryLoad(Game * g, Picker * picker, int slot)
 
     if (loaded)
     {
+        for (const auto & repair : *loaded)
+        {
+            std::println(stderr, "Repaired {}.dat: {}", slot, repair);
+        }
+
         return true;
     }
 

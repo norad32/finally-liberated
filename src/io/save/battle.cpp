@@ -1,6 +1,5 @@
 #include "io/save/battle.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/effects.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
@@ -24,7 +23,6 @@
 #include "io/save/objectives.hpp"
 #include "io/save/selection.hpp"
 #include "io/structures.hpp"
-#include <algorithm>
 #include <expected>
 #include <optional>
 #include <span>
@@ -125,30 +123,13 @@ void prepareRestoredUnits(Session & session, Random & rng)
     }
 }
 
-bool checkBattleFields(Session & session, const BattleHeader & header)
+// Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
+void restoreHandover(Session & session, Phase phase)
 {
-    Battle & battle = *session.battle;
-
-    // The saved flag describes the previous setup. Its last Dragster may have been destroyed.
-    if (header.fields != static_cast<unsigned>(battle.forceFields))
+    if (isHotseat(session) && ((session.turn != session.viewer) || (phase == Phase::Handover)))
     {
-        const auto fallen = std::span{battle.fallen}.first(battle.fallenCount);
-
-        if ((header.fields == 0U) || !std::ranges::contains(fallen, unit_key::dragster, &Fallen::key))
-        {
-            return false;
-        }
+        session.battle->phase.handOver();
     }
-
-    // Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
-    const bool handover = isHotseat(session) && ((session.turn != session.viewer) || (header.phase == Phase::Handover));
-
-    if (handover)
-    {
-        battle.phase.handOver();
-    }
-
-    return true;
 }
 
 } // namespace
@@ -214,7 +195,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
         return false;
     }
 
-    const auto selection = restoreSelection(session, saved.selection.selected, header->phase);
+    auto selection = restoreSelection(log, session, saved.selection.selected, header->phase);
 
     if (selection == SelectionStatus::Invalid)
     {
@@ -226,21 +207,20 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
         return log.reject(LoadFailure::ContentMissing, "cannot load the pictures of the battle");
     }
 
-    if (!restoreStrike(session, saved.selection, selection))
-    {
-        return log.reject(LoadFailure::Damaged, "the aircraft in flight don't fit");
-    }
-
+    selection = restoreStrike(log, session, saved.selection, selection);
     prepareRestoredUnits(session, game.rng);
 
-    if (!restorePulses(game, saved.pulses, header->phase) || !restoreLosses(&session, saved.losses))
+    if (!restorePulses(game, saved.pulses, header->phase))
     {
-        return log.reject(LoadFailure::Damaged, "the pulse fields or losses don't fit");
+        return log.reject(LoadFailure::Damaged, "the pulse fields don't fit");
     }
 
+    restoreLosses(log, session, saved.losses);
     // A null saved pointer is distinct from the first unit of side zero.
     session.battle->noSelection = selection == SelectionStatus::Empty;
-    return checkBattleFields(session, *header) || log.reject(LoadFailure::Damaged, "the force fields don't fit");
+    log.replace("force fields", saved.battle.forceFields, static_cast<int>(session.battle->forceFields));
+    restoreHandover(session, header->phase);
+    return true;
 }
 
 } // namespace save_io

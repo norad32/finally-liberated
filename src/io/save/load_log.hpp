@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/io/save.hpp"
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
@@ -10,7 +11,7 @@
 namespace save_io
 {
 
-// Remembers why and where a save was rejected. The first reason counts.
+// Remembers why and where a save was rejected or repaired. The first reason to reject it counts.
 class LoadLog
 {
 public:
@@ -26,15 +27,28 @@ public:
         return false;
     }
 
+    // Notes something that loading changed. The save can still be loaded.
+    template <typename... Args>
+    void repair(std::format_string<Args...> text, Args &&... args)
+    {
+        repairs_.push_back(placed(std::format(text, std::forward<Args>(args)...)));
+    }
+
+    // Notes a value of the save if loading uses another one.
+    void replace(const char * name, int64_t saved, int64_t used);
+
     [[nodiscard]] LoadError error() const;
+    [[nodiscard]] const Repairs & repairs() const { return repairs_; }
 
 private:
     friend class Place;
 
+    [[nodiscard]] std::string placed(const std::string & text) const;
     void record(LoadFailure kind, const std::string & reason);
 
     std::vector<std::string> places_;
     std::optional<LoadError> error_;
+    Repairs repairs_;
 };
 
 // Names the part of the save that is being restored, for example "army 1".

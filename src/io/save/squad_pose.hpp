@@ -2,15 +2,16 @@
 
 #include "fl/io/save/save_game.hpp"
 
-struct Reader;
 struct Unit;
 
 namespace save_io
 {
 
+class LoadLog;
+
 [[nodiscard]] battle_file::SquadRecord captureSquadPose(const Unit & unit);
 
 // Overlay the saved pose after makeSquad has rolled the members' sprites.
-[[nodiscard]] bool restoreSquadPose(const battle_file::SquadRecord & record, Unit & unit, int size);
+void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Unit & unit, int size);
 
 } // namespace save_io

@@ -19,7 +19,6 @@ inline constexpr int longestBattle = 4096;
 struct BattleHeader
 {
     Phase phase;
-    unsigned fields;
     bool quick;
 };
 

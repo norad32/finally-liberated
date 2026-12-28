@@ -5,11 +5,11 @@
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <array>
 #include <optional>
 #include <span>
-#include <utility>
 
 namespace save_io
 {
@@ -34,34 +34,24 @@ bool validFaction(const Session & session, int side)
            (!isLastHuman(session, side) || (faction == session.side));
 }
 
-bool restoreBudget(Session & session, int side, bool quick, int budget)
+// Quick setup leaves the last human's unspent points in the session.
+// In hotseat each player also retains a separate roster budget.
+void restoreBudget(LoadLog & log, Session & session, int side, bool quick, int budget)
 {
+    Army & army = session.armies.at(side);
+    int used = quick ? session.budget : defaultPoints;
+
     if (quick && !isHuman(session, side))
     {
-        if ((budget < minimumAiBudget) || (budget > slot_rules::maxBudget))
-        {
-            return false;
-        }
-
-        session.armies.at(side).budget = budget;
-        return true;
+        used = army.budget = std::clamp(budget, minimumAiBudget, slot_rules::maxBudget);
     }
-
-    // Quick setup leaves the last human's unspent points in the session.
-    // In hotseat each player also retains a separate roster budget.
-    if (isHotseat(session))
+    else if (isHotseat(session))
     {
-        if ((static_cast<unsigned>(budget) > slot_rules::maxBudget) ||
-            (isLastHuman(session, side) && (budget != session.budget)))
-        {
-            return false;
-        }
-
-        session.armies.at(side).roster.budget = budget;
-        return true;
+        used = isLastHuman(session, side) ? session.budget : std::clamp(budget, 0, slot_rules::maxBudget);
+        army.roster.budget = used;
     }
 
-    return budget == (quick ? session.budget : defaultPoints);
+    log.replace("budget", budget, used);
 }
 
 } // namespace
@@ -92,7 +82,8 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int side,
     return record;
 }
 
-std::optional<PlayerHeader> restorePlayerHeader(const battle_file::PlayerRecord & record, Session & session, int side)
+std::optional<PlayerHeader>
+restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int side)
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const bool ai = !isHuman(session, side);
@@ -111,24 +102,25 @@ std::optional<PlayerHeader> restorePlayerHeader(const battle_file::PlayerRecord 
 
     army.companies = static_cast<int>(record.companies);
     army.faction = record.faction;
-    const Position edge = armyEdge(session, side);
 
-    if (!validFaction(session, side) || (record.unused != 0) || (record.unused2 != 0) || (record.side != side) ||
-        (record.side2 != side) || (record.edgeX != edge.x) || (record.edgeY != edge.y) ||
-        (record.controller != (ai ? computer : 0)))
+    if (!validFaction(session, side) || (record.side != side) || (record.controller != (ai ? computer : 0)))
     {
         return std::nullopt;
     }
 
-    if (!restoreBudget(session, side, quick, record.budget) ||
-        std::cmp_not_equal(record.map, quick ? session.scenario : slot_rules::defaultMap) ||
-        !std::ranges::contains(record.commander, '\0'))
+    // The region decides where an army stands.
+    if (const Position edge = armyEdge(session, side); (record.edgeX != edge.x) || (record.edgeY != edge.y))
     {
-        return std::nullopt;
+        log.repair("edge {}, {} instead of {}, {}", record.edgeX, record.edgeY, edge.x, edge.y);
     }
+
+    log.replace("second army number", record.side2, side);
+    log.replace("scenario", record.map, quick ? session.scenario : slot_rules::defaultMap);
+    restoreBudget(log, session, side, quick, record.budget);
 
     // Win32 saves can contain nonzero bytes after the terminator.
     army.commander = record.commander;
+    army.commander.back() = '\0';
     return PlayerHeader{.companies = record.companies, .points = record.points, .quick = quick, .ai = ai};
 }
 

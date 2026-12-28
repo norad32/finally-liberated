@@ -21,6 +21,7 @@
 #include "io/save/unit_header.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace save_io
 {
@@ -58,16 +59,30 @@ unsigned unitExtension(int size, UnitClass unitClass)
     }
 }
 
-bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass unitClass)
+// An expendable launcher stays in its detachment without being shown. Its third weapon and its
+// movement are refreshed next turn even though it cannot act.
+void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 {
-    if (((unit->flags & unit_flag::embarked) == 0U) || (unitClass == UnitClass::Infantry))
+    if ((unit.flags & unit_flag::embarked) == 0U)
     {
-        return true;
+        return;
     }
 
-    return (unitClass == UnitClass::Vehicle) && ((unitType->key == launcherUnit) || (unitType->key == unit_key::deathstrike)) &&
-           (unit->snapFireShots == 0) && (binary::masked(unit->uses, ~thirdShot) == 0) &&
-           (((unit->flags & unit_flag::noOrders) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
+    const int key = unit.unitType->key;
+
+    if ((unitClass != UnitClass::Vehicle) || ((key != launcherUnit) && (key != unit_key::deathstrike)))
+    {
+        log.repair("unit type {} was hidden", key);
+        unit.flags &= ~unit_flag::embarked;
+        return;
+    }
+
+    const bool finished = (unit.flags & unit_flag::noOrders) != 0U;
+    const int uses = finished ? 0 : binary::masked(unit.uses, thirdShot);
+    const int movement = finished ? 0 : unit.movement;
+    log.replace("snap fire of a launcher", std::exchange(unit.snapFireShots, 0), 0);
+    log.replace("shots of a launcher", std::exchange(unit.uses, uses), uses);
+    log.replace("movement of a launcher", std::exchange(unit.movement, movement), movement);
 }
 
 bool restorePose(LoadLog & log,
@@ -88,20 +103,22 @@ bool restorePose(LoadLog & log,
         return false;
     }
 
-    /* Hidden expendable launchers stay in their detachment. Refresh their third bank and
-       movement next turn even though they cannot act. */
-    if (!checkSpentLauncher(unitType, unit, unitClass))
-    {
-        return false;
-    }
-
     if (size > 1)
     {
         makeSquad(*unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
         unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
-        return saved.squad && restoreSquadPose(*saved.squad, *unit, size);
+
+        if (!saved.squad)
+        {
+            return false;
+        }
+
+        restoreSquadPose(log, *saved.squad, *unit, size);
+        return true;
     }
+
+    restoreSpentLauncher(log, *unit, unitClass);
 
     if (unitClass == UnitClass::Aircraft)
     {

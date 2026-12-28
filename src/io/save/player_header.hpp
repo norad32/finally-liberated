@@ -22,6 +22,6 @@ struct PlayerHeader
 
 [[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int side, Position edge);
 [[nodiscard]] std::optional<PlayerHeader>
-restorePlayerHeader(const battle_file::PlayerRecord & record, Session & session, int side);
+restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int side);
 
 } // namespace save_io

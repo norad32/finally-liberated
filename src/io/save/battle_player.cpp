@@ -213,7 +213,7 @@ bool validDeployment(const Session & session, int side, const PlayerHeader & hea
 bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int side)
 {
     Session & session = game.session;
-    const auto header = restorePlayerHeader(saved.player, session, side);
+    const auto header = restorePlayerHeader(log, saved.player, session, side);
 
     if (!header)
     {

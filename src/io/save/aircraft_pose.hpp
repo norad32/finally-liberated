@@ -3,7 +3,6 @@
 #include "fl/io/save/save_game.hpp"
 
 struct Session;
-struct Reader;
 struct Unit;
 
 namespace save_io
@@ -14,6 +13,8 @@ namespace save_io
 
 // Parked aircraft use an off-map cell. Validate the location before reading the altitude.
 [[nodiscard]] bool isParkedAircraft(const Session & session, const Unit & unit);
+// Takes an aircraft off the map until it is called.
+void parkAircraft(const Session & session, Unit & unit);
 [[nodiscard]] bool
 restoreAircraftPose(const battle_file::AircraftRecord & record, const Session & session, Unit & unit, int frame, bool parked);
 

@@ -1,6 +1,7 @@
 #include "io/save/squad_pose.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/save/battle_file.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -43,11 +44,18 @@ battle_file::SquadRecord captureSquadPose(const Unit & unit)
     return record;
 }
 
-bool restoreSquadPose(const battle_file::SquadRecord & record, Unit & unit, int size)
+void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Unit & unit, int size)
 {
-    if (((size == 2) && (unit.digging || unit.dugIn)) || (record.scatterX != record.scatterX2))
+    // Pairs have no figures that dig in.
+    if ((size == 2) && (unit.digging || unit.dugIn))
     {
-        return false;
+        log.repair("a pair of figures was dug in");
+        unit.digging = unit.dugIn = false;
+    }
+
+    if (record.scatterX != record.scatterX2)
+    {
+        log.repair("the two copies of the figure positions differ");
     }
 
     for (size_t i = 0; i < unit.scatter.size(); i++)
@@ -62,40 +70,28 @@ bool restoreSquadPose(const battle_file::SquadRecord & record, Unit & unit, int 
     unit.squadFlags = record.flags;
     unit.transportMovementBudget = record.transportMovementBudget;
 
-    if (record.transport != 0U)
+    if ((record.transport != 0U) != ((unit.flags & unit_flag::embarked) != 0U))
+    {
+        log.repair("transport {} doesn't carry the squad", record.transport);
+        unit.flags &= ~unit_flag::embarked;
+    }
+    else if (record.transport != 0U)
     {
         unit.transportId = UnitId{record.transport - 1};
     }
 
-    if (unit.transportId.has_value() != ((unit.flags & unit_flag::embarked) != 0U))
-    {
-        return false;
-    }
-
-    int live = record.live;
+    int live = 1;
 
     // Keep the freshly rolled sprites for survivors. Mounted pairs use only
     // the first nibble despite having the same on-disk layout as infantry.
     for (size_t i = 0; i < memberMasks.size(); i++)
     {
-        const unsigned member = memberMasks.at(i);
-        const unsigned bits = record.members & member;
-
-        if (bits == 0U)
-        {
-            unit.memberDelays.at(i) = 0;
-        }
-        else if ((bits == member) && std::cmp_less(i, size - 1))
-        {
-            live--;
-        }
-        else
-        {
-            return false;
-        }
+        const bool alive = ((record.members & memberMasks.at(i)) != 0U) && std::cmp_less(i, size - 1);
+        unit.memberDelays.at(i) = alive ? unit.memberDelays.at(i) : 0;
+        live += static_cast<int>(alive);
     }
 
-    return live == 1;
+    log.replace("figures", record.live, live);
 }
 
 } // namespace save_io

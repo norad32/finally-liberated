@@ -111,7 +111,7 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
     return saved;
 }
 
-std::expected<void, LoadError> loadSlot(Game * game, int slot)
+std::expected<Repairs, LoadError> loadSlot(Game * game, int slot)
 {
     constexpr size_t pathBytes = 24;
     std::array<char, pathBytes> path{};

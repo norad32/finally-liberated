@@ -32,6 +32,13 @@ bool matchesType(const Unit & unit)
     return isStrikeCraft(unit) == ((unit.flags & unit_flag::strikeCraft) != 0U);
 }
 
+// The off-map cell can put an unused aircraft above cruise altitude.
+int parkedAltitude(const Unit & unit)
+{
+    constexpr int flightClearance = 32;
+    return std::max(board::cruiseAltitude, unit.flightFloor + flightClearance);
+}
+
 bool restoreParkedPose(const Session & session, Unit & unit, int frame, uint32_t altitude)
 {
     if (unit.position.y != parkedRow)
@@ -50,9 +57,7 @@ bool restoreParkedPose(const Session & session, Unit & unit, int frame, uint32_t
         return true;
     }
 
-    // The off-map cell can put an unused aircraft above cruise altitude.
-    constexpr int flightClearance = 32;
-    return std::cmp_equal(altitude, std::max(board::cruiseAltitude, unit.flightFloor + flightClearance));
+    return std::cmp_equal(altitude, parkedAltitude(unit));
 }
 
 bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altitude)
@@ -107,6 +112,16 @@ bool isParkedAircraft(const Session & session, const Unit & unit)
     const bool enemyForce = (unit.side != session.viewer) && (session.forceCount != 0);
     return (((session.flags & session_flag::quickBattle) != 0) || enemyForce) && isStrikeCraft(unit) &&
            ((unit.flags & unit_flag::destroyed) != 0U);
+}
+
+void parkAircraft(const Session & session, Unit & unit)
+{
+    unit.flags |= unit_flag::noOrders | unit_flag::destroyed;
+    unit.position.x = 0;
+    unit.position.y = parkedRow;
+    unit.route = Route{.goal = unit.position};
+    unit.flightFloor = binary::masked(mapCell(session.map, 0, parkedRow)->feature, board::heightMask);
+    unit.altitude = parkedAltitude(unit);
 }
 
 bool restoreAircraftPose(const battle_file::AircraftRecord & record,

@@ -159,7 +159,9 @@ private:
               archive({
                   {"set0001.bin", unitSheet},
                   {"set0002.bin", unitSheet},
+                  {"set3122.bin", unitSheet},
                   {"set0871.bin", sheet},
+                  {"set0892.bin", sheet},
                   {"set0893.bin", sheet},
                   {"set0975.bin", sheet},
                   {"set0995.bin", sheet},

@@ -37,10 +37,10 @@ namespace
 constexpr int weaponBanks = 4;
 constexpr uint32_t closedReview = 2;
 
-bool validTurn(const Session & session, Phase phase, unsigned fields)
+bool validTurn(const Session & session, Phase phase)
 {
     if ((session.saved_bank >= weaponBanks) || (session.round < 1) ||
-        (static_cast<unsigned>(session.turn) >= session.armies.size()) || (session.round > longestBattle + 1) || (fields > 1))
+        (static_cast<unsigned>(session.turn) >= session.armies.size()) || (session.round > longestBattle + 1))
     {
         return false;
     }
@@ -96,7 +96,7 @@ std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord 
     session.round = record.round;
     session.turn = record.turn;
 
-    if (!validTurn(session, phase, record.forceFields) || !validRegion(session, quick, record.region))
+    if (!validTurn(session, phase) || !validRegion(session, quick, record.region))
     {
         return std::nullopt;
     }
@@ -110,7 +110,7 @@ std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord 
 
     session.review = static_cast<int>(record.review);
     session.zoom = record.zoom;
-    return BattleHeader{.phase = phase, .fields = record.forceFields, .quick = quick};
+    return BattleHeader{.phase = phase, .quick = quick};
 }
 
 } // namespace save_io

@@ -88,6 +88,7 @@ if(FL_BUILD_GAME)
         io/save/header_test.cpp
         io/save/objectives_test.cpp
         io/save/player_header_test.cpp
+        io/save/repair_test.cpp
         io/save/reserves_test.cpp
         io/save/roster_test.cpp
         io/save/roster_company_test.cpp

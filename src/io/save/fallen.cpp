@@ -5,19 +5,18 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/regiment_record.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include <array>
-#include <cstddef>
+#include "io/save/load_log.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace save_io
@@ -45,174 +44,71 @@ std::vector<battle_file::LossRecord> captureLosses(const Battle & battle)
 namespace
 {
 
-struct Casualty
+const UnitType * findFallenType(const Session & session, int key)
 {
-    const UnitType * unitType;
-    int missing;
-    int absent;
-};
-
-using LossLedger = std::array<Casualty, 2 * map_limits::detachmentSlots * 4>;
-
-void countRosterLosses(const Session * session, LossLedger & ledger, int & unitTypeCount, int side)
-{
-    for (int j = 0; j < board::detachmentSlots; j++)
+    for (const Army & army : std::span{session.armies}.first(session.armyCount))
     {
-        const DetachmentCard * card = session->armies.at(side).cards.at(j);
-
-        if (card == nullptr)
+        for (const DetachmentCard * card : army.cards)
         {
-            continue;
-        }
-
-        for (int i = 0; i < card->count; i++)
-        {
-            /* Empty positions at deployment cannot produce wrecks. */
-            if ((side == session->viewer) && (session->forceCount != 0) &&
-                ((session->armies.at(side).roster.live.at(j) & regiment_record::unitBit(i)) == 0U))
+            if (card == nullptr)
             {
                 continue;
             }
 
-            const UnitType * unitType = card->unitTypes.at(i);
-            int k = 0;
+            const auto types = std::span{card->unitTypes}.first(card->count);
+            const auto type = std::ranges::find(types, key, &UnitType::key);
 
-            while ((k < unitTypeCount) && (ledger.at(k).unitType != unitType))
+            if (type != types.end())
             {
-                k++;
-            }
-
-            if (k == unitTypeCount)
-            {
-                ledger.at(unitTypeCount++).unitType = unitType;
-            }
-
-            ledger.at(k).absent++;
-            ledger.at(k).missing += squadSize(*unitType);
-        }
-    }
-}
-
-void subtractSurvivors(const Session * session, LossLedger & ledger, int unitTypeCount)
-{
-    for (int i = 0; i < session->count; i++)
-    {
-        const Unit * unit = &session->units.at(i);
-
-        for (int k = 0; k < unitTypeCount; k++)
-        {
-            if (ledger.at(k).unitType != unit->unitType)
-            {
-                continue;
-            }
-
-            ledger.at(k).absent--;
-            ledger.at(k).missing--;
-
-            if ((unit->flags & unit_flag::squad) != 0U)
-            {
-                for (int j = 0; j < 4; j++)
-                {
-                    ledger.at(k).missing -= static_cast<int>(unit->isAlive(j));
-                }
+                return *type;
             }
         }
     }
+
+    return nullptr;
 }
 
-const UnitType * accountLoss(const Session * session, const Fallen & item, LossLedger & ledger, int unitTypeCount)
+bool isWreckOnMap(const Map & map, const battle_file::LossRecord & record)
 {
     constexpr unsigned wreckVariation = 0x1007U;
 
-    if ((mapCell(session->map, item.cell.x, item.cell.y) == nullptr) ||
-        (binary::masked(item.frame, ~wreckVariation) != board::wreck) || (item.x >= session->map.width * board::tilePixels) ||
-        (item.y < -map_limits::rowBias * board::tilePixels) || (item.y >= session->map.height * board::tilePixels))
-    {
-        return nullptr;
-    }
-
-    int k = 0;
-
-    while ((k < unitTypeCount) && (ledger.at(k).unitType->key != item.key))
-    {
-        k++;
-    }
-
-    if ((k == unitTypeCount) || (--ledger.at(k).missing < 0))
-    {
-        return nullptr;
-    }
-
-    const UnitType * unitType = ledger.at(k).unitType;
-
-    if (((unitType->flags & unit_type_flag::classMask) != unit_type_flag::infantry) &&
-        (binary::masked(item.frame, slot_rules::dugInPose) != 0))
-    {
-        return nullptr;
-    }
-
-    return unitType;
+    return (mapCell(map, record.column, record.row) != nullptr) &&
+           (binary::masked(record.frame, ~wreckVariation) == board::wreck) && (record.x < map.width * board::tilePixels) &&
+           (record.y >= -map_limits::rowBias * board::tilePixels) && (record.y < map.height * board::tilePixels);
 }
 
 } // namespace
 
-/* The battle list follows the effects, in insertion order. Reconcile by unit key, since
-   the two Ork infantry detachments use the same sheet. Each missing unit accounts for at
-   most its original squad size. */
-bool restoreLosses(Session * session, std::span<const battle_file::LossRecord> records)
+void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file::LossRecord> records)
 {
-    const size_t count = records.size();
+    Battle & battle = *session.battle;
+    int count = 0;
 
-    if (count > session->battle->fallen.size())
+    for (const auto & record : records)
     {
-        return false;
-    }
+        const UnitType * type = findFallenType(session, record.unitType);
 
-    LossLedger ledger = {};
-    int unitTypeCount = 0;
+        if ((type == nullptr) || !isWreckOnMap(session.map, record) || std::cmp_equal(count, battle.fallen.size()))
+        {
+            log.repair("no wreck of unit type {} at {}, {}", record.unitType, record.column, record.row);
+            continue;
+        }
 
-    for (int side = 0; side < session->armyCount; side++)
-    {
-        countRosterLosses(session, ledger, unitTypeCount, side);
-    }
-
-    subtractSurvivors(session, ledger, unitTypeCount);
-
-    for (size_t i = 0; i < count; i++)
-    {
-        Fallen & item = session->battle->fallen.at(i);
-        session->battle->lossOrder.at(i) = static_cast<int>(i);
-        const auto & record = records.subspan(i).front();
+        // Only infantry has figures that died dug in.
+        const bool infantry = (type->flags & unit_type_flag::classMask) == unit_type_flag::infantry;
+        const unsigned poses = infantry ? UINT32_MAX : ~slot_rules::dugInPose;
+        Fallen & item = battle.fallen.at(count);
         item.cell = {.x = record.column, .y = record.row};
         item.x = record.x;
         item.y = record.y;
         item.key = record.unitType;
-        item.frame = record.frame;
-        const UnitType * unitType = accountLoss(session, item, ledger, unitTypeCount);
-
-        if (unitType == nullptr)
-        {
-            return false;
-        }
-
-        markWreck(session->map, *unitType, item.cell, item.frame);
+        item.frame = binary::masked(record.frame, poses);
+        battle.lossOrder.at(count) = count;
+        markWreck(session.map, *type, item.cell, item.frame);
+        count++;
     }
 
-    /* A unit that reaches the map edge leaves no wreck. Its surviving members are removed
-       without entries in the fallen list. Every missing member of a squad still on the map
-       must be recorded. */
-    for (int k = 0; k < unitTypeCount; k++)
-    {
-        const int size = squadSize(*ledger.at(k).unitType);
-
-        if (ledger.at(k).missing > ledger.at(k).absent * size)
-        {
-            return false;
-        }
-    }
-
-    session->battle->recordedCount = session->battle->fallenCount = static_cast<int>(count);
-    return true;
+    battle.recordedCount = battle.fallenCount = count;
 }
 
 } // namespace save_io
