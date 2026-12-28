@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Destruktor Rokkits with a blast around their target. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 - The attack of the Weirdboy Tower, powered by Orks nearby. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 - Flame weapons that hit every unit in their path. ([#39](https://github.com/norad32/finally-liberated/issues/39))
-- The bubble of the Bubble Chukka. A vehicle inside hits itself with its next shots. ([#39](https://github.com/norad32/finally-liberated/issues/39))
+- The Bubble Chukka creates a Force Bubble. A vehicle inside hits itself with its next shots. ([#39](https://github.com/norad32/finally-liberated/issues/39))
 
 ### Changed
 

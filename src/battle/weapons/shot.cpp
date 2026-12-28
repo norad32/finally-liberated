@@ -48,9 +48,9 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
        hit replaces that point with the centre of the target tile. */
     Pixel aim = weapon::aimAtUnit(battlefield, target, shot.tile);
 
-    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
-    // As in the original, a unit in a bubble fires as many shots as its real target allows.
-    const Unit & chosen = inBubble ? battlefield.units.at(attacker.target) : target;
+    const bool inForceBubble = (attacker.flags & unit_flag::inForceBubble) != 0U;
+    // The intended target determines how many shots a unit in a Force Bubble fires at itself.
+    const Unit & chosen = inForceBubble ? battlefield.units.at(attacker.target) : target;
     const bool multi = chosen.unitType->isSquad();
     int shots = weapon::shotCount(attacker, weaponSlotIndex);
 
@@ -71,7 +71,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     {
         const int roll = Dice{game.random}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
 
-        if ((roll <= chance) || (inBubble && (shot.hits == 0)))
+        if ((roll <= chance) || (inForceBubble && (shot.hits == 0)))
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, *weapon, aim);
             accumulateHits(shot, impact.result);

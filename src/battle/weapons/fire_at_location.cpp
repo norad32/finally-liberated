@@ -107,9 +107,9 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position tile, int bank, con
         return false;
     }
 
-    if ((unit.flags & unit_flag::inBubble) != 0U)
+    if ((unit.flags & unit_flag::inForceBubble) != 0U)
     {
-        unit.flags &= ~unit_flag::inBubble;
+        unit.flags &= ~unit_flag::inForceBubble;
         battle.areaFocus = from;
         distance = 0;
 

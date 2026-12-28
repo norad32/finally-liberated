@@ -125,13 +125,13 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
     const Weapon * fired = nullptr;
     const int previous = isSnapFire ? battlefield.unitIndex(target) : attacker.target;
     attacker.target = battlefield.unitIndex(target);
-    const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;
-    Unit & victim = inBubble ? attacker : target;
+    const bool inForceBubble = (attacker.flags & unit_flag::inForceBubble) != 0U;
+    Unit & victim = inForceBubble ? attacker : target;
 
     for (int i = profile.first; i < profile.end; i++)
     {
         const Weapon * weapon = unitWeapon(attacker, i);
-        range = inBubble ? 0 : range;
+        range = inForceBubble ? 0 : range;
 
         if ((weapon == nullptr) || ((attacker.disabledWeaponSlotsAndDrive & binary::bit(i)) != 0U) ||
             !gunnery::weaponSlotReaches(*weapon, target, &range))
@@ -157,7 +157,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         weapon::launch(game, attacker, &victim, i, previous, nullptr);
     }
 
-    attacker.flags &= ~unit_flag::inBubble;
+    attacker.flags &= ~unit_flag::inForceBubble;
 
     if (fired == nullptr)
     {
