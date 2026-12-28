@@ -111,13 +111,13 @@ TEST_CASE("PreviousArmy_Should_ReturnToLastArmy_If_FirstArmyMoves", "[battle][ar
     CHECK(previousArmy(*battlefield, 0) == 2);
 }
 
-TEST_CASE_METHOD(FourArmies, "FirstHuman_Should_SkipAiArmies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "FirstHuman_Should_SkipComputerArmies", "[battle][army]")
 {
     setOnlyHuman(*battlefield, 2);
     CHECK(firstHuman(*battlefield) == 2);
 }
 
-TEST_CASE_METHOD(FourArmies, "NextHuman_Should_SkipAiArmies", "[battle][army]")
+TEST_CASE_METHOD(FourArmies, "NextHuman_Should_SkipComputerArmies", "[battle][army]")
 {
     battlefield->armies.at(3).human = true;
     CHECK(nextHuman(*battlefield, 0) == 3);
