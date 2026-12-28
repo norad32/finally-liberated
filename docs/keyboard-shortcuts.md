@@ -118,8 +118,11 @@ When naming an army leader, type the name and use `Backspace` to erase.
 
 | Key | Action |
 | --- | --- |
-| `1` to `4` | Select weapon bank 1 to 4 |
+| `1` | Select the Primary weapon bank |
+| `2` | Select the Secondary weapon bank |
+| `3` | Select the One Shot weapon bank |
 | `3` again | Switch to an alternate weapon slot if available |
+| `4` | Select the Tertiary weapon bank |
 | `T` | Cycle targets |
 | `Ctrl` | Fire at selected target |
 | `Shift+click` enemy | Charge into Close Combat |
