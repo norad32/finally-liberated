@@ -16,7 +16,7 @@ namespace save_io
 bool restoreProgress(Session & session, const header_file::CampaignRecord & record)
 {
     constexpr int hardest = 150;
-    const bool defending = (session.flags & session_flag::defense) != 0;
+    const bool defending = (session.flags & session_flag::defence) != 0;
 
     if ((session.difficulty < 1) || (session.difficulty > hardest) || (session.budget < 0) ||
         ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)) ||
@@ -38,7 +38,7 @@ bool restoreProgress(Session & session, const header_file::CampaignRecord & reco
 
 void restoreLastBattlefield(Session & session, unsigned scenario)
 {
-    if ((session.flags & session_flag::defense) != 0)
+    if ((session.flags & session_flag::defence) != 0)
     {
         session.enemyRegion = session.targets.front();
         return;

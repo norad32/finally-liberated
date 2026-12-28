@@ -5,7 +5,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 
 namespace
@@ -15,7 +15,7 @@ constexpr unsigned fieldBit = 8U;
 
 } // namespace
 
-/* Each Dragster covers the four cardinal neighbors and their eight neighbors. The centers
+/* Each Dragster covers the four cardinal neighbours and their eight neighbours. The centres
    can be outside the playable grid. */
 void rebuildDeflectorShields(Battlefield & battlefield)
 {
@@ -35,11 +35,11 @@ void rebuildDeflectorShields(Battlefield & battlefield)
 
         for (int d = 0; d < board::directions; d += 2)
         {
-            const Position center = board::adjacent(unit.position, d);
+            const Position centre = board::adjacent(unit.position, d);
 
             for (int j = 0; j <= board::directions; j++)
             {
-                const Position position = j == 8 ? center : board::adjacent(center, j);
+                const Position position = j == 8 ? centre : board::adjacent(centre, j);
 
                 if (Cell * cell = mapCell(map, position.x, position.y))
                 {
@@ -60,11 +60,11 @@ int combat::deflectorShieldSource(const Battlefield & battlefield, Position posi
 {
     for (int d = 0; d < board::directions; d += 2)
     {
-        const Position center = board::adjacent(position, d);
+        const Position centre = board::adjacent(position, d);
 
         for (int j = 0; j < board::directions; j++)
         {
-            const Position q = board::adjacent(center, j);
+            const Position q = board::adjacent(centre, j);
 
             for (int i = 0; i < battlefield.count; i++)
             {

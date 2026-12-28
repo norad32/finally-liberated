@@ -3,7 +3,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
@@ -31,7 +31,11 @@ namespace save_io
 namespace
 {
 
-bool restoreSkirmish(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog, unsigned scenario)
+bool restoreSkirmish(LoadLog & log,
+                     const QuickRosters & players,
+                     Session & session,
+                     const Catalogue & catalogue,
+                     unsigned scenario)
 {
     constexpr unsigned quickSave = session_flag::quickBattle | session_flag::tacticalSave;
     constexpr unsigned firstSkirmish = 0x1000;
@@ -75,10 +79,10 @@ bool restoreSkirmish(LoadLog & log, const QuickRosters & players, Session & sess
 
     memcpy(session.quick_map.data(), name.data(), name.size() + 1);
     session.scenario = static_cast<int>(scenario);
-    return restoreQuickRosters(log, players, session, catalog);
+    return restoreQuickRosters(log, players, session, catalogue);
 }
 
-bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const Catalog & catalog, bool opening)
+bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const Catalogue & catalogue, bool opening)
 {
     if ((saved.regiments.size() != 1) || (saved.selectedRegiment != 0U))
     {
@@ -90,8 +94,9 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     Reader reader = readerOf(bytes);
     Regiment army{};
 
-    if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount != (opening ? 4 : 3)) || (regiment.companyMask != 1) ||
-        std::cmp_not_equal(regiment.region, session.enemyRegion) || !presetCards(&session, &catalog))
+    if (!readRegiment(&reader, &army, &catalogue) || (army.detachmentCount != (opening ? 4 : 3)) ||
+        (regiment.companyMask != 1) || std::cmp_not_equal(regiment.region, session.enemyRegion) ||
+        !presetCards(&session, &catalogue))
     {
         return false;
     }
@@ -115,10 +120,10 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
         }
     }
 
-    return restoreReserves(saved, session, catalog);
+    return restoreReserves(saved, session, catalogue);
 }
 
-bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue, unsigned scenario)
 {
     constexpr unsigned tutorialSave = session_flag::tutorial | session_flag::tacticalSave;
     constexpr int tutorialDifficulty = 50;
@@ -130,7 +135,7 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
         return false;
     }
 
-    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, rng, catalog))
+    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, rng, catalogue))
     {
         return false;
     }
@@ -146,7 +151,7 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
     }
 
     session.scenario = static_cast<int>(scenario);
-    return restorePresetRegiment(saved, session, catalog, opening);
+    return restorePresetRegiment(saved, session, catalogue, opening);
 }
 
 } // namespace
@@ -172,17 +177,17 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
 }
 
 std::optional<Destination>
-restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalog & catalog)
+restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalogue & catalogue)
 {
     const unsigned scenario = saved.slot.scenario;
     session.restored = true;
-    // Even Quick Battle initializes reserves, despite having no list payload or difficulty field.
-    session.reserves.initialized = true;
-    session.reserve_detachments.initialized = true;
+    // Even Quick Battle initialises reserves, despite having no list payload or difficulty field.
+    session.reserves.initialised = true;
+    session.reserve_detachments.initialised = true;
 
     if ((session.flags & session_flag::quickBattle) != 0)
     {
-        if (!restoreSkirmish(log, saved.players, session, catalog, scenario))
+        if (!restoreSkirmish(log, saved.players, session, catalogue, scenario))
         {
             log.reject(LoadFailure::Damaged, "the settings or armies of the Quick Battle don't fit");
             return std::nullopt;
@@ -199,10 +204,10 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     session.difficulty = saved.campaign->difficulty;
     constexpr unsigned regionalFlags = slot_rules::reinforcedFlag | session_flag::tacticalSave;
 
-    if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenseSave) &&
-        (session.flags != slot_rules::reinforcedDefenseSave))
+    if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenceSave) &&
+        (session.flags != slot_rules::reinforcedDefenceSave))
     {
-        if (!restorePreset(*saved.campaign, session, rng, catalog, scenario))
+        if (!restorePreset(*saved.campaign, session, rng, catalogue, scenario))
         {
             log.reject(LoadFailure::Damaged, "the settings or army of the preset battle don't fit");
             return std::nullopt;
@@ -217,8 +222,8 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
         return std::nullopt;
     }
 
-    if (!restoreCampaignRegions(log, *saved.campaign, session, rng, catalog) ||
-        !restoreCampaignForces(log, *saved.campaign, session, catalog))
+    if (!restoreCampaignRegions(log, *saved.campaign, session, rng, catalogue) ||
+        !restoreCampaignForces(log, *saved.campaign, session, catalogue))
     {
         log.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");
         return std::nullopt;

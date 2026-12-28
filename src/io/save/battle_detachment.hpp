@@ -2,7 +2,7 @@
 
 #include "fl/io/save/save_game.hpp"
 
-struct Catalog;
+struct Catalogue;
 struct DetachmentCard;
 struct Random;
 struct Session;
@@ -25,7 +25,7 @@ captureDetachment(const Session & session, int armyIndex, int index, const Detac
 [[nodiscard]] bool restoreDetachment(LoadLog & log,
                                      const SavedDetachment & saved,
                                      Session & session,
-                                     const Catalog & catalog,
+                                     const Catalogue & catalogue,
                                      Random & rng,
                                      DetachmentSlot slot);
 

@@ -1,7 +1,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <utility>

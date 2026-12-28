@@ -10,7 +10,7 @@
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>

@@ -44,7 +44,7 @@ struct MatchView
     std::list<Page> pages;
     storage::Buffer<SpritePixel> overlay;
     std::array<bool, game_limits::fieldHeight> active_rows{};
-    storage::Buffer<uint16_t> color;
+    storage::Buffer<uint16_t> colour;
     storage::Buffer<uint8_t> depth;
     std::list<DeploymentArt> sheets;
     std::array<char, game_limits::messageBytes> leave{};

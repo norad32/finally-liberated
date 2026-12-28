@@ -6,7 +6,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>

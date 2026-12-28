@@ -2,7 +2,7 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_feedback.hpp"
 #include "support/impact.hpp"
 #include <algorithm>

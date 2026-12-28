@@ -4,7 +4,7 @@
 #include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/campaign/strategic_map.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
@@ -35,12 +35,12 @@ constexpr int strategicMapHeight = 714;
 constexpr int mapExtent = 128;
 
 // The second regiment of a region is on its way. It fights before the first one and uses the same deployment places.
-bool splitMobile(Region & region, const Catalog & catalog)
+bool splitMobile(Region & region, const Catalogue & catalogue)
 {
     Reader raw = readerOf(region.retained);
     Regiment resident{};
 
-    if (!readRegiment(&raw, &resident, &catalog) || (raw.left < reg::bytes))
+    if (!readRegiment(&raw, &resident, &catalogue) || (raw.left < reg::bytes))
     {
         return false;
     }
@@ -51,7 +51,7 @@ bool splitMobile(Region & region, const Catalog & catalog)
     region.mobileKind = storage::at(raw.remaining(), reg::actions);
     Regiment mobile{};
 
-    if (!readRegiment(&raw, &mobile, &catalog) || (raw.left != 0U) || (mobile.detachmentCount == 0))
+    if (!readRegiment(&raw, &mobile, &catalogue) || (raw.left != 0U) || (mobile.detachmentCount == 0))
     {
         return false;
     }
@@ -71,7 +71,7 @@ bool isUsable(const Region & region, int index)
             (!isOutside(region.x, strategicMapWidth) && !isOutside(region.y, strategicMapHeight))) &&
            (map.find_first_of("/\\:") == std::string_view::npos) && !map.contains("..") &&
            std::ranges::none_of(objectives, [](const auto & place) { return std::ranges::max(place) >= mapExtent; }) &&
-           std::ranges::all_of(region.neighbors, [](int next) { return (next >= -1) && (next < map_limits::regionCount); });
+           std::ranges::all_of(region.neighbours, [](int next) { return (next >= -1) && (next < map_limits::regionCount); });
 }
 
 roster_file::RegionRecord recordOf(const Region & region)
@@ -83,7 +83,7 @@ roster_file::RegionRecord recordOf(const Region & region)
     record.income = region.income;
     record.x = region.x;
     record.y = region.y;
-    record.neighbors = region.neighbors;
+    record.neighbours = region.neighbours;
     record.scenario = region.scenario;
     return record;
 }
@@ -171,7 +171,7 @@ std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & s
     return regions;
 }
 
-bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog)
+bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue)
 {
     // The campaign's data file starts with the same bytes.
     std::vector<uint8_t> bytes;
@@ -180,16 +180,16 @@ bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng
     file.repeated(saved.regions, saved.regions.size());
     Reader reader = readerOf(bytes);
     session.regionCount = map_limits::regionCount;
-    return readRegions(&reader, session.regions, &rng, &catalog);
+    return readRegions(&reader, session.regions, &rng, &catalogue);
 }
 
 bool restoreCampaignRegions(LoadLog & log,
                             const SavedCampaign & saved,
                             Session & session,
                             Random & rng,
-                            const Catalog & catalog)
+                            const Catalogue & catalogue)
 {
-    if (!restoreRegions(saved, session, rng, catalog))
+    if (!restoreRegions(saved, session, rng, catalogue))
     {
         return false;
     }
@@ -199,7 +199,7 @@ bool restoreCampaignRegions(LoadLog & log,
         const Place place{log, "region", i};
         Region & region = session.regions.at(i);
 
-        if (!isUsable(region, i) || (region.enemies > 2U) || (region.stacked && !splitMobile(region, catalog)))
+        if (!isUsable(region, i) || (region.enemies > 2U) || (region.stacked && !splitMobile(region, catalogue)))
         {
             return log.reject(LoadFailure::Damaged, "its map, links or regiments don't fit");
         }

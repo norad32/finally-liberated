@@ -16,7 +16,7 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>

@@ -159,7 +159,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
     const int pose = board::withHeading(walkModes.at(bank), d);
     int x = position.x * board::tilePixels;
     int y = groundY(battlefield.map, position);
-    bool centered = false;
+    bool centred = false;
 
     if (!second)
     {
@@ -171,13 +171,13 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
         const Cell * fromCell = mapCell(battlefield.map, position.x, position.y);
         const Cell * toCell = mapCell(battlefield.map, q.x, q.y);
         constexpr int crossingShift = 8;
-        centered =
+        centred =
             (binary::parity(d) != 0) && (((fromCell->crossings & binary::bit(crossingShift + (d / 2))) != 0) ||
                                          ((toCell->crossings & binary::bit(crossingShift + (board::opposite(d) / 2))) != 0));
         x += (q.x - position.x) * board::halfTile;
         y += ((q.y - position.y) * board::halfTile) + ((binary::parity(position.x) - binary::parity(q.x)) * board::quarterTile);
 
-        /* Only the midpoint follows the slope. Keep the destination at the projected tile center
+        /* Only the midpoint follows the slope. Keep the destination at the projected tile centre
            even on an inclined walking bank. */
         if (bank == 1)
         {
@@ -203,7 +203,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
         Member & member = unit.members.at(i);
         Pixel offset;
 
-        if (!centered)
+        if (!centred)
         {
             offset = memberOffset(unit, i);
         }

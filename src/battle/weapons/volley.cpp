@@ -10,7 +10,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 
 Pixel weapon::mountOffset(const Unit & unit, int slot, int direction)
 {

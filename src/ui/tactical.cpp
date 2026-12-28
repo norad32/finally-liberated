@@ -17,7 +17,7 @@
 #include "fl/battle/weapons.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/music.hpp"
 #include "fl/render/terrain.hpp"
@@ -152,7 +152,7 @@ constexpr int transport = 3030;
 constexpr int digInButton = 3040;
 constexpr int hold = 3050;
 constexpr int next = 3060;
-constexpr int center = 3080;
+constexpr int centre = 3080;
 constexpr int detachment = 3100;
 constexpr int panel = 3110;
 constexpr int finish = 3120;
@@ -1022,7 +1022,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
     }
     else
     {
-        centerView(session, first.x, first.y);
+        centreView(session, first.x, first.y);
     }
 }
 
@@ -1061,7 +1061,7 @@ void enterBattle(Game * game)
 
     b->lastUnitIndex = -1;
 
-    if ((session->flags & (session_flag::quickBattle | session_flag::defense)) == 0)
+    if ((session->flags & (session_flag::quickBattle | session_flag::defence)) == 0)
     {
         session->armies.front().armyType = session->armyType;
         session->armies.at(1).armyType = session->armyType + 1;
@@ -1492,7 +1492,7 @@ void drawMovementStatus(Session * session,
     }
 }
 
-void drawDefenseStatus(bool dismissed,
+void drawDefenceStatus(bool dismissed,
                        Session * session,
                        Surface * out,
                        const Unit * unit,
@@ -1612,7 +1612,7 @@ void drawUnitStatus(Game * game, bool dismissed)
        promotes all its recruits to regular. */
     drawMovementStatus(session, out, unit, unitType, movement, uses, text);
 
-    drawDefenseStatus(dismissed, session, out, unit, unitType, text);
+    drawDefenceStatus(dismissed, session, out, unit, unitType, text);
 
     /* Count passengers only on panel refresh. Disembarking disables undo but leaves the
        displayed count stale until reselection. */
@@ -2043,13 +2043,13 @@ void battle_view::showError(Game * game, const char * text)
 namespace
 {
 
-void centerOnTarget(Session * session, const Unit * unit)
+void centreOnTarget(Session * session, const Unit * unit)
 {
     if (unit->target >= 0)
     {
         flashTarget(session, unit);
         const Position target = session->units.at(unit->target).position;
-        centerView(session, target.x, target.y);
+        centreView(session, target.x, target.y);
         session->battleView->repaint = true;
     }
 }
@@ -2174,7 +2174,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
     else if (id == tactical_id::aim)
     {
         std::ignore = submit(*game, battle_command::CycleTarget{.unitIndex = session->selected, .bank = battle->bank});
-        centerOnTarget(session, unit);
+        centreOnTarget(session, unit);
     }
     else if (id == tactical_id::finish)
     {
@@ -2252,9 +2252,9 @@ void command(Game * game, int id)
         view.repaint = true;
         view.zoom_changed = true;
     }
-    else if (id == tactical_id::center)
+    else if (id == tactical_id::centre)
     {
-        centerView(session, unit->position.x, unit->position.y);
+        centreView(session, unit->position.x, unit->position.y);
     }
     else if ((id > tactical_id::speedButton) && (id <= tactical_id::speedButton + battle_command::SetSpeed::fastest))
     {
@@ -2325,7 +2325,7 @@ bool handleBattlePointer(Game * game, Input input, Session * session, const Batt
         {
             view.picked = false;
             const int row = (y - 10) / 2;
-            centerView(session, ((x - viewport::mapLeft) / 2) + 1 - binary::parity(row), row);
+            centreView(session, ((x - viewport::mapLeft) / 2) + 1 - binary::parity(row), row);
             boundView(session);
             view.repaint = true;
         }
@@ -2670,7 +2670,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
             break;
 
         case 'c':
-            command(game, tactical_id::center);
+            command(game, tactical_id::centre);
             break;
 
         case 'e':

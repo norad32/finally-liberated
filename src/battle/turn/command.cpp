@@ -23,7 +23,7 @@
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/transport.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <cstdint>
 #include <expected>
 #include <utility>

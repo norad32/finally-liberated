@@ -15,7 +15,7 @@
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -78,7 +78,7 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     unit.route = Route{.goal = {.x = x, .y = y, .facing = 0}};
     unit.stripped = true;
 
-    if (routes::search(battlefield, unit, x, y, false, Occupancy::Penalize) == 0)
+    if (routes::search(battlefield, unit, x, y, false, Occupancy::Penalise) == 0)
     {
         routes::stop(game, unit);
         return false;

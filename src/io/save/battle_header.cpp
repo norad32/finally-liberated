@@ -3,7 +3,7 @@
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
@@ -71,7 +71,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
 
     if (!quick)
     {
-        setOnlyHuman(session, static_cast<int>((session.flags & session_flag::defense) != 0));
+        setOnlyHuman(session, static_cast<int>((session.flags & session_flag::defence) != 0));
     }
 
     if ((record.viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(record.viewer)))

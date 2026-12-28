@@ -109,7 +109,7 @@ bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8
         return true;
     }
 
-    if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalize))
+    if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalise))
     {
         const int value = battlefield.search.influence.at(idx);
         const int pressure = binary::masked(value, 127U);

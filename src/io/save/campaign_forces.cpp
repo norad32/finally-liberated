@@ -2,7 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/campaign/forces.hpp"
 #include "fl/campaign/strategic_map.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
@@ -18,7 +18,7 @@
 namespace save_io
 {
 
-bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalog & catalog)
+bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
 {
     const size_t count = saved.regiments.size();
 
@@ -36,13 +36,13 @@ bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session &
         const auto bytes = encode(saved.regiments.at(i));
         Reader reader = readerOf(bytes);
 
-        if (!readForce(&force, &reader, &catalog) || (force.roster.region >= slot_rules::regionLimit))
+        if (!readForce(&force, &reader, &catalogue) || (force.roster.region >= slot_rules::regionLimit))
         {
             return log.reject(LoadFailure::Damaged, "its companies or region don't fit");
         }
     }
 
-    if (!restoreReserves(saved, session, catalog))
+    if (!restoreReserves(saved, session, catalogue))
     {
         return log.reject(LoadFailure::Damaged, "the reserves don't fit");
     }
@@ -56,7 +56,7 @@ bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session &
 
     selectForce(&session, static_cast<int>(index));
 
-    if ((session.flags & session_flag::defense) != 0)
+    if ((session.flags & session_flag::defence) != 0)
     {
         const CampaignForce & force = session.forces.at(index);
         Army & defender = session.armies.at(1);

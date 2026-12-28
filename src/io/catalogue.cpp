@@ -1,4 +1,4 @@
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include <algorithm>
@@ -9,21 +9,21 @@
 #include <span>
 #include <utility>
 
-const Weapon * findWeapon(const Catalog * catalog, int key)
+const Weapon * findWeapon(const Catalogue * catalogue, int key)
 {
     if ((key < 0) || (key > INT16_MAX))
     {
         return nullptr;
     }
 
-    const std::span<const Weapon> entries{catalog->weapons, catalog->weapon_count};
+    const std::span<const Weapon> entries{catalogue->weapons, catalogue->weapon_count};
     const auto found = std::ranges::lower_bound(entries, key, {}, &Weapon::key);
     return found != entries.end() && (found->key == key) ? &*found : nullptr;
 }
 
-const DetachmentCard * findDetachmentCard(const Catalog * catalog, int key)
+const DetachmentCard * findDetachmentCard(const Catalogue * catalogue, int key)
 {
-    for (const auto & item : std::span{catalog->detachmentCards, catalog->detachmentCardCount})
+    for (const auto & item : std::span{catalogue->detachmentCards, catalogue->detachmentCardCount})
     {
         if (item.key == key)
         {
@@ -50,28 +50,28 @@ bool copyField(Reader * reader, void * field, size_t length)
     return true;
 }
 
-bool weapons(Reader reader, CatalogStorage * catalog)
+bool weapons(Reader reader, CatalogueStorage * catalogue)
 {
     constexpr size_t headerBytes = 12;
     constexpr size_t weaponBytes = 42;
     const uint8_t * signature = take(&reader, headerBytes);
-    catalog->weapon_count = dword(&reader);
+    catalogue->weapon_count = dword(&reader);
 
-    if ((signature == nullptr) || (memcmp(signature, "WEAPON", sizeof "WEAPON") != 0) || (catalog->weapon_count == 0U) ||
-        ((reader.left % weaponBytes) != 0U) || (catalog->weapon_count != reader.left / weaponBytes))
+    if ((signature == nullptr) || (memcmp(signature, "WEAPON", sizeof "WEAPON") != 0) || (catalogue->weapon_count == 0U) ||
+        ((reader.left % weaponBytes) != 0U) || (catalogue->weapon_count != reader.left / weaponBytes))
     {
         return false;
     }
 
-    catalog->weapon_data.allocate(catalog->weapon_count);
-    catalog->weapons = catalog->weapon_data.data();
+    catalogue->weapon_data.allocate(catalogue->weapon_count);
+    catalogue->weapons = catalogue->weapon_data.data();
 
-    if (catalog->weapons == nullptr)
+    if (catalogue->weapons == nullptr)
     {
         return false;
     }
 
-    for (auto & entry : catalog->weapon_data.view())
+    for (auto & entry : catalogue->weapon_data.view())
     {
         Weapon * weapon = &entry;
         weapon->flags = dword(&reader);
@@ -90,11 +90,11 @@ bool weapons(Reader reader, CatalogStorage * catalog)
         }
     }
 
-    std::ranges::sort(catalog->weapon_data.view(), {}, &Weapon::key);
+    std::ranges::sort(catalogue->weapon_data.view(), {}, &Weapon::key);
     return true;
 }
 
-bool connectWeapons(UnitType & unitType, const Catalog & catalog)
+bool connectWeapons(UnitType & unitType, const Catalogue & catalogue)
 {
     // A negative key designates an unassigned mount with a placeholder range.
     constexpr uint8_t unassignedRange = 200;
@@ -106,7 +106,7 @@ bool connectWeapons(UnitType & unitType, const Catalog & catalog)
 
         if (key >= 0)
         {
-            const Weapon * weapon = findWeapon(&catalog, key);
+            const Weapon * weapon = findWeapon(&catalogue, key);
 
             if (weapon == nullptr)
             {
@@ -126,28 +126,28 @@ bool connectWeapons(UnitType & unitType, const Catalog & catalog)
 }
 
 /* UNIT.DAT interleaves variable-length names and parallel mount arrays. */
-bool readUnitTypes(Reader reader, CatalogStorage * catalog)
+bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
 {
     constexpr size_t headerBytes = 13;
     constexpr size_t minimumUnitTypeBytes = 130;
     const uint8_t * signature = take(&reader, headerBytes);
-    catalog->unitTypeCount = dword(&reader);
+    catalogue->unitTypeCount = dword(&reader);
 
-    if ((signature == nullptr) || (memcmp(signature, "UNITDATA", sizeof "UNITDATA") != 0) || (catalog->unitTypeCount == 0U) ||
-        (catalog->unitTypeCount > reader.left / minimumUnitTypeBytes))
+    if ((signature == nullptr) || (memcmp(signature, "UNITDATA", sizeof "UNITDATA") != 0) || (catalogue->unitTypeCount == 0U) ||
+        (catalogue->unitTypeCount > reader.left / minimumUnitTypeBytes))
     {
         return false;
     }
 
-    catalog->unitTypeData.allocate(catalog->unitTypeCount);
-    catalog->unitTypes = catalog->unitTypeData.data();
+    catalogue->unitTypeData.allocate(catalogue->unitTypeCount);
+    catalogue->unitTypes = catalogue->unitTypeData.data();
 
-    if (catalog->unitTypes == nullptr)
+    if (catalogue->unitTypes == nullptr)
     {
         return false;
     }
 
-    for (auto & entry : catalog->unitTypeData.view())
+    for (auto & entry : catalogue->unitTypeData.view())
     {
         UnitType * unitType = &entry;
         unitType->key = binary::signedWord(&reader);
@@ -211,7 +211,7 @@ bool readUnitTypes(Reader reader, CatalogStorage * catalog)
         unitType->mount.front() = binary::signedWord(&reader);
         unitType->mount.at(1) = binary::signedWord(&reader);
 
-        if (!connectWeapons(*unitType, *catalog))
+        if (!connectWeapons(*unitType, *catalogue))
         {
             return false;
         }
@@ -220,31 +220,31 @@ bool readUnitTypes(Reader reader, CatalogStorage * catalog)
     return !reader.failed && (reader.left == 0U);
 }
 
-bool readDetachmentCards(Reader reader, CatalogStorage * catalog)
+bool readDetachmentCards(Reader reader, CatalogueStorage * catalogue)
 {
     constexpr size_t headerBytes = 13;
     constexpr size_t minimumCardBytes = 36;
     constexpr size_t reservedBytes = 5;
     const uint8_t * signature = take(&reader, headerBytes);
-    catalog->detachmentCardCount = dword(&reader);
+    catalogue->detachmentCardCount = dword(&reader);
 
     if ((signature == nullptr) || (memcmp(signature, "SUPPORT", sizeof "SUPPORT") != 0) ||
-        (catalog->detachmentCardCount == 0U) || (catalog->detachmentCardCount > reader.left / minimumCardBytes))
+        (catalogue->detachmentCardCount == 0U) || (catalogue->detachmentCardCount > reader.left / minimumCardBytes))
     {
         return false;
     }
 
-    catalog->detachmentCardData.allocate(catalog->detachmentCardCount);
-    catalog->detachmentCards = catalog->detachmentCardData.data();
+    catalogue->detachmentCardData.allocate(catalogue->detachmentCardCount);
+    catalogue->detachmentCards = catalogue->detachmentCardData.data();
 
-    if (catalog->detachmentCards == nullptr)
+    if (catalogue->detachmentCards == nullptr)
     {
         return false;
     }
 
-    const auto entries = catalog->unitTypeData.view();
+    const auto entries = catalogue->unitTypeData.view();
 
-    for (auto & entry : catalog->detachmentCardData.view())
+    for (auto & entry : catalogue->detachmentCardData.view())
     {
         DetachmentCard * card = &entry;
         card->key = binary::signedWord(&reader);
@@ -302,9 +302,9 @@ bool readDetachmentCards(Reader reader, CatalogStorage * catalog)
 
 } // namespace
 
-bool loadCatalog(const char * root, CatalogStorage * catalog)
+bool loadCatalogue(const char * root, CatalogueStorage * catalogue)
 {
-    CatalogStorage next{};
+    CatalogueStorage next{};
     Asset file;
     const auto load = [&](const char * path, auto decode)
     { return readAsset(root, path, &file) && decode(Reader{.p = file.bytes, .left = file.size, .failed = false}, &next); };
@@ -315,6 +315,6 @@ bool loadCatalog(const char * root, CatalogStorage * catalog)
         return false;
     }
 
-    *catalog = std::move(next);
+    *catalogue = std::move(next);
     return true;
 }

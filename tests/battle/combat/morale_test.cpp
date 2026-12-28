@@ -1,5 +1,5 @@
 #include "battle/combat/morale.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>

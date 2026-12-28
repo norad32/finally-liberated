@@ -34,7 +34,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_game_tests(io_tests fl_io
-    io/catalog_test.cpp
+    io/catalogue_test.cpp
     io/data_test.cpp
 )
 

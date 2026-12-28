@@ -14,11 +14,11 @@ TEST_CASE_METHOD(Assault, "RouteBlocker_Should_IgnoreUnitWithoutTile", "[battle]
 
 TEST_CASE("RingCell_Should_ListAllTilesWithinTwoSteps", "[battle][occupancy]")
 {
-    const Position center{.x = GENERATE(6, 7), .y = 6};
+    const Position centre{.x = GENERATE(6, 7), .y = 6};
 
     for (int i = 0; i < 24; i++)
     {
-        const auto tile = ringCell(center, center.x % 2, i);
-        CHECK(staggeredDistance(center.x, center.y, tile.x, tile.y) == (i < 8 ? 1 : 2));
+        const auto tile = ringCell(centre, centre.x % 2, i);
+        CHECK(staggeredDistance(centre.x, centre.y, tile.x, tile.y) == (i < 8 ? 1 : 2));
     }
 }

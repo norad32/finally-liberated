@@ -163,7 +163,7 @@ struct QuickGame
     std::array<char, game_limits::messageBytes> prompt;
 };
 
-void center(Game * game, File font, const char * text, int x, int y, int ink);
+void centre(Game * game, File font, const char * text, int x, int y, int ink);
 void icon(Game * game, Image sheet, uint32_t index, int x, int y);
 void freeRoster(Roster * roster);
 void openRoster(Game * game);

@@ -7,7 +7,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
@@ -61,12 +61,12 @@ bool canSaveMatch(const Session & session, int slot)
     return ((session.armyType == army_type::imperial) || (session.armyType == army_type::ork)) && hostile(session, 0, 1);
 }
 
-bool restoreOpponent(Session & session, const Catalog & catalog)
+bool restoreOpponent(Session & session, const Catalogue & catalogue)
 {
     Region & region = session.regions.at(session.enemyRegion);
     Reader mobile = readerOf(region.mobile);
 
-    if (!region.mobile.empty() && !readRegiment(&mobile, &region.enemy, &catalog))
+    if (!region.mobile.empty() && !readRegiment(&mobile, &region.enemy, &catalogue))
     {
         return false;
     }
@@ -184,7 +184,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
         return false;
     }
 
-    if (!restoreOpponent(session, game.catalog))
+    if (!restoreOpponent(session, game.catalogue))
     {
         return log.reject(LoadFailure::Damaged, "the enemy regiment doesn't fit");
     }

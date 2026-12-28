@@ -1,7 +1,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>

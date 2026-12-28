@@ -15,7 +15,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <utility>
@@ -81,9 +81,9 @@ void combat::collapse(BattleGame & game, Structure * structure)
 namespace
 {
 
-/* The center can create or deepen a crater. Neighboring structures still take half power,
+/* The centre can create or deepen a crater. Neighbouring structures still take half power,
    in compass order. */
-void damageRing(BattleGame & game, int x, int y, int power, bool center)
+void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 {
     Battlefield & battlefield = game.battlefield;
     Map & map = battlefield.map;
@@ -98,7 +98,7 @@ void damageRing(BattleGame & game, int x, int y, int power, bool center)
 
     if ((structure == nullptr) || isCrater(*structure))
     {
-        if (center && ((structure != nullptr) ||
+        if (centre && ((structure != nullptr) ||
                        ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
             const int index = (structure != nullptr) ? static_cast<int>(structure - map.objects.data()) : map.structures;
@@ -159,26 +159,26 @@ void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
     }
 }
 
-void flash(Battlefield & battlefield, Position center)
+void flash(Battlefield & battlefield, Position centre)
 {
     Battle & battle = *battlefield.battle;
 
     if (std::cmp_less(battle.blastCount, battle.blasts.size()))
     {
-        const Pixel point = combat::tilePoint(battlefield.map, center);
+        const Pixel point = combat::tilePoint(battlefield.map, centre);
         battle.blasts.at(battle.blastCount++) = Blast{.x = point.x, .y = point.y};
     }
 }
 
 } // namespace
 
-void combat::damageGround(BattleGame & game, Position center, int power, int radius)
+void combat::damageGround(BattleGame & game, Position centre, int power, int radius)
 {
-    damageRing(game, center.x, center.y, power, true);
+    damageRing(game, centre.x, centre.y, power, true);
 
     for (int i = 0; i < (radius == 2 ? combat::outerCells : board::directions); i++)
     {
-        const Position tile = ringCell(center, binary::parity(center.x), i);
+        const Position tile = ringCell(centre, binary::parity(centre.x), i);
         const bool inner = (radius == 2) && (i < 8);
         damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
     }
@@ -187,14 +187,14 @@ void combat::damageGround(BattleGame & game, Position center, int power, int rad
 void combat::areaHit(BattleGame & game, const Projectile & projectile)
 {
     Battlefield & battlefield = game.battlefield;
-    const Position center = projectile.cell;
+    const Position centre = projectile.cell;
     const bool large = projectile.weapon->key == weapon_key::gutbusterExplosion;
     const int radius = large ? 2 : 1;
-    flash(battlefield, center);
+    flash(battlefield, centre);
 
     for (int d = 1; large && (d < board::directions); d += 2)
     {
-        const Position tile = board::adjacent(center, d);
+        const Position tile = board::adjacent(centre, d);
 
         if (mapCell(battlefield.map, tile.x, tile.y) != nullptr)
         {
@@ -209,7 +209,7 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
             continue;
         }
 
-        const int distance = staggeredDistance(center, unit.position) + unit.altitude;
+        const int distance = staggeredDistance(centre, unit.position) + unit.altitude;
 
         if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
         {
@@ -217,6 +217,6 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
         }
     }
 
-    damageGround(game, center, projectile.weapon->penetration, radius);
+    damageGround(game, centre, projectile.weapon->penetration, radius);
     game.events(battle_event::BlastLanded{.weapon = projectile.weapon});
 }

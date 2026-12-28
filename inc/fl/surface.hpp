@@ -78,9 +78,9 @@ inline constexpr unsigned transparency = 32U;
     constexpr unsigned channelMask = 0x3defU;
     return static_cast<int>((static_cast<unsigned>(ink) >> 1U) & channelMask);
 }
-[[nodiscard]] constexpr uint16_t half(uint16_t color) noexcept
+[[nodiscard]] constexpr uint16_t half(uint16_t colour) noexcept
 {
-    return static_cast<uint16_t>(((unsigned{color} >> 1U) & halfMask) | (color & transparency));
+    return static_cast<uint16_t>(((unsigned{colour} >> 1U) & halfMask) | (colour & transparency));
 }
 
 } // namespace palette
@@ -156,7 +156,7 @@ struct Surface
     std::array<std::array<std::array<uint8_t, 3>, canvas::width>, canvas::height> rgb;
 };
 
-uint16_t color565(uint16_t pixel);
+uint16_t colour565(uint16_t pixel);
 bool imageLoad(const char * root, const char * name, Bitmap * bitmap, bool tga);
 void blit(Surface * surface, const Image * image, int frame, int x, int y, bool mask);
 void tile(Surface * surface, Rect rect, const Image * image);

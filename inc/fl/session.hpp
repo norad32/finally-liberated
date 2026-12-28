@@ -37,10 +37,10 @@ inline constexpr size_t unlockBytes = 2000;
 
 } // namespace game_limits
 
-/* An empty, initialized list still belongs to the session. */
+/* An empty, initialised list still belongs to the session. */
 struct ReserveList
 {
-    bool initialized;
+    bool initialised;
     std::vector<CompanyRecord> records;
 };
 
@@ -48,7 +48,7 @@ struct ReserveList
    including opaque bytes. */
 struct DetachmentList
 {
-    bool initialized;
+    bool initialised;
     unsigned count;
     std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::reserveEntries> records;
 };

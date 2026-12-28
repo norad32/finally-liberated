@@ -12,7 +12,7 @@
 #include "fl/io/reader.hpp"
 
 /* The overlay tests direct visibility at maximum range, even for indirect weapons with a
-   minimum. Both sweeps include the center column. */
+   minimum. Both sweeps include the centre column. */
 int plotRange(Map & map, const Unit & unit, int * bank)
 {
     const WeaponProfile profile = weaponProfile(unit, *bank);

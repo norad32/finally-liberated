@@ -7,7 +7,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
@@ -27,14 +27,14 @@ namespace
 
 static_assert(game_limits::routeSegments == slot_rules::routeRuns);
 
-bool restoreReplacement(LoadLog & log, const Catalog & catalog, Unit & unit, uint32_t key)
+bool restoreReplacement(LoadLog & log, const Catalogue & catalogue, Unit & unit, uint32_t key)
 {
     if (unit.unitType->key != unit_key::deathstrike)
     {
         return log.expect("replacement weapon", key, 0);
     }
 
-    return ((key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key))) ||
+    return ((key <= INT16_MAX) && mountWeapon(&catalogue, unit, 1, static_cast<int>(key))) ||
            log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
 }
 
@@ -171,7 +171,7 @@ battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame)
 std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
                                             const battle_file::UnitRecord & record,
                                             const Session & session,
-                                            const Catalog & catalog,
+                                            const Catalogue & catalogue,
                                             Unit & unit,
                                             int unitSlot)
 {
@@ -191,7 +191,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
         unit.route.runs.at(i) = Run{.length = length, .direction = direction};
     }
 
-    if (!restoreReplacement(log, catalog, unit, record.replacement))
+    if (!restoreReplacement(log, catalogue, unit, record.replacement))
     {
         return std::nullopt;
     }

@@ -25,7 +25,7 @@ enum class Occupancy : uint8_t
     Project,
     Vacate,
     Cover,
-    Penalize,
+    Penalise,
 };
 
 struct Occupant
@@ -44,7 +44,7 @@ void clearFootprint(Battlefield & battlefield, const Unit & unit);
 
 } // namespace routes
 
-Position ringCell(Position center, int parity, int i);
+Position ringCell(Position centre, int parity, int i);
 const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUnit, int x, int y);
 uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer);
 void retainFootprint(Battlefield & battlefield, Unit & unit, int direction);

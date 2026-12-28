@@ -6,7 +6,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -139,7 +139,7 @@ void addShots(Hash & hash, const Battle & battle)
     for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulseCount)))
     {
         hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.stage);
-        addPosition(hash, pulse.center);
+        addPosition(hash, pulse.centre);
     }
 }
 

@@ -1,5 +1,5 @@
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_feedback.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

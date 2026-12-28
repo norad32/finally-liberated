@@ -3,7 +3,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/surface.hpp"
@@ -192,7 +192,7 @@ struct CoveredTerrain
 {
     int x;
     int y;
-    uint16_t color;
+    uint16_t colour;
 };
 
 struct SpritePixel

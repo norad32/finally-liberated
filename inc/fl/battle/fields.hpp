@@ -4,12 +4,12 @@ struct BattleGame;
 struct Map;
 struct Position;
 
-void markPulseNeighbors(Map & map, Position center);
+void markPulseNeighbours(Map & map, Position centre);
 void advancePulses(BattleGame & game, int elapsed);
 
 namespace weapon
 {
 
-void markVortex(Map & map, Position center);
+void markVortex(Map & map, Position centre);
 
 } // namespace weapon

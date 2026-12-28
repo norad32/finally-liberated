@@ -91,10 +91,10 @@ void endSession(Game * game)
     const int height = s->map.height;
     const int turn = s->turn;
     const int stage = s->stage;
-    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defense) != 0);
+    const bool leaveDefence = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defence) != 0);
     const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
-    const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->viewer : 0;
-    const int currentPlayer = leaveDefense || leaveQuick ? s->currentPlayer : 0;
+    const int viewer = s->strategicMap || leaveDefence || leaveQuick ? s->viewer : 0;
+    const int currentPlayer = leaveDefence || leaveQuick ? s->currentPlayer : 0;
     const bool retain =
         (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0) && !s->restored;
     bool needsHover =

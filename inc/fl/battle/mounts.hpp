@@ -2,7 +2,7 @@
 
 #include <span>
 
-struct Catalog;
+struct Catalogue;
 struct Unit;
 
 struct MountOption
@@ -22,5 +22,5 @@ struct Mount
 };
 
 const Mount * mountOptions(int key, int slot);
-bool mountWeapon(const Catalog * catalog, Unit & unit, int slot, int key);
+bool mountWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key);
 bool validMounts(const Unit & unit);

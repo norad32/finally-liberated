@@ -85,7 +85,7 @@ struct CampaignBattle : test_support::QuickBattle
         for (size_t i = 0; i < forces.size(); i++)
         {
             Reader reader{.p = forces.at(i).data(), .left = forces.at(i).size(), .failed = false};
-            REQUIRE(readForce(&session.forces.at(i), &reader, &game->catalog));
+            REQUIRE(readForce(&session.forces.at(i), &reader, &game->catalogue));
         }
 
         selectForce(&session, 1);
@@ -124,7 +124,7 @@ struct CampaignBattle : test_support::QuickBattle
         }
 
         Reader reader{.p = regions.data(), .left = regions.size(), .failed = false};
-        REQUIRE(readRegions(&reader, session.regions, &game->rng, &game->catalog));
+        REQUIRE(readRegions(&reader, session.regions, &game->rng, &game->catalogue));
         session.regionCount = map_limits::regionCount;
     }
 

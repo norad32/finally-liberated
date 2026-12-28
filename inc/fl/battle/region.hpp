@@ -37,7 +37,7 @@ struct Region
     std::array<char, map_limits::regionTextBytes> text;
     std::array<char, map_limits::regionTextBytes> map;
     int8_t income;
-    std::array<int8_t, record_size::directions> neighbors;
+    std::array<int8_t, record_size::directions> neighbours;
     int32_t x;
     int32_t y;
     uint16_t scenario;

@@ -4,7 +4,7 @@
 #include "fl/battle/mounts.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -62,14 +62,14 @@ int imperialKey(int ork)
     return pair == pairs.end() ? unavailable : pair->second;
 }
 
-void assignCard(const Catalog & catalog, Regiment & army, int index, int key)
+void assignCard(const Catalogue & catalogue, Regiment & army, int index, int key)
 {
-    const DetachmentCard * card = findDetachmentCard(&catalog, key);
+    const DetachmentCard * card = findDetachmentCard(&catalogue, key);
     army.keys.at(index) = static_cast<int16_t>(card != nullptr ? key : unavailable);
     army.strength.at(index) = card != nullptr ? card->count : 0;
 }
 
-void useList(const Catalog & catalog, Regiment & army, const ArmyList & list)
+void useList(const Catalogue & catalogue, Regiment & army, const ArmyList & list)
 {
     army.detachmentCount = army.companies * 4;
 
@@ -77,17 +77,17 @@ void useList(const Catalog & catalog, Regiment & army, const ArmyList & list)
     {
         army.company.at(i) = static_cast<uint8_t>(i / 4);
         army.slots.at(i) = static_cast<uint8_t>((i % 4) + 1);
-        assignCard(catalog, army, i, list.at(i));
+        assignCard(catalogue, army, i, list.at(i));
     }
 }
 
-int rollWeapon(const Catalog & catalog, const Mount & mount, Random & rng, const char * site)
+int rollWeapon(const Catalogue & catalogue, const Mount & mount, Random & rng, const char * site)
 {
     std::vector<int> keys;
 
     for (const MountOption & option : mount.options)
     {
-        const Weapon * weapon = findWeapon(&catalog, option.key);
+        const Weapon * weapon = findWeapon(&catalogue, option.key);
 
         if ((weapon != nullptr) && ((weapon->flags & mount.classes) != 0U))
         {
@@ -100,7 +100,7 @@ int rollWeapon(const Catalog & catalog, const Mount & mount, Random & rng, const
 
 } // namespace
 
-Regiment aiArmy(const Catalog & catalog, const Regiment & region, int armyType, int points, Random & rng)
+Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int points, Random & rng)
 {
     Regiment army = region;
 
@@ -110,20 +110,20 @@ Regiment aiArmy(const Catalog & catalog, const Regiment & region, int armyType, 
         drawAt(&rng, "build_force:1"); // The result is unused, but later rolls depend on it.
         const auto & lists = armyType == army_type::ork ? orkLists : imperialLists;
         const int size = std::min((points - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
-        useList(catalog, army, lists.at(size));
+        useList(catalogue, army, lists.at(size));
     }
     else if (armyType == army_type::imperial)
     {
         for (int i = 0; i < army.detachmentCount; i++)
         {
-            assignCard(catalog, army, i, imperialKey(army.keys.at(i)));
+            assignCard(catalogue, army, i, imperialKey(army.keys.at(i)));
         }
     }
 
     return army;
 }
 
-void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
+void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & rng)
 {
     const UnitType & type = *unit.unitType;
 
@@ -153,9 +153,9 @@ void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
 
         if ((i == 0) || (type.key != unit_key::warhound))
         {
-            key = rollWeapon(catalog, *mountOptions(type.key, mount), rng, site);
+            key = rollWeapon(catalogue, *mountOptions(type.key, mount), rng, site);
         }
 
-        mountWeapon(&catalog, unit, slots.at(mount), key);
+        mountWeapon(&catalogue, unit, slots.at(mount), key);
     }
 }

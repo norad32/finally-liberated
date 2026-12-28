@@ -4,7 +4,7 @@
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -41,8 +41,8 @@ constexpr int imageTop = 39;
 constexpr int imageWidth = 156;
 constexpr int imageHeight = 78;
 constexpr int captionBytes = 48;
-constexpr int center = 90;
-constexpr int captionColor = 0x3def;
+constexpr int centre = 90;
+constexpr int captionColour = 0x3def;
 constexpr int nameTop = 14;
 constexpr int categoryTop = 26;
 constexpr int descriptionTop = 121;
@@ -360,7 +360,7 @@ int assignCard(Game * game, int slot, unsigned index)
         return transfer_layout::locked;
     }
 
-    const DetachmentCard * card = findDetachmentCard(&game->catalog, detachmentCardKey(item));
+    const DetachmentCard * card = findDetachmentCard(&game->catalogue, detachmentCardKey(item));
 
     if ((card == nullptr) || ((card->nationality & company->companyCommander->nationality.at(slot)) == 0U))
     {
@@ -578,7 +578,7 @@ void assignCompany(Game & game, int slot, int index)
     Regiment source{};
 
     if ((company.companyCommander != nullptr) ||
-        !readRegionalCompany(&reader, &source, slot, record.bytes.data(), &game.catalog) || (reader.left != 0) ||
+        !readRegionalCompany(&reader, &source, slot, record.bytes.data(), &game.catalogue) || (reader.left != 0) ||
         (source.cursor.at(slot) >= 4) || (source.nextSerial.at(slot) == 0))
     {
         return;
@@ -617,7 +617,7 @@ void assignCompany(Game & game, int slot, int index)
     {
         const int dest = start + i;
         const int card = source.slots.at(i) - 1;
-        session.armies.front().cards.at(dest) = findDetachmentCard(&game.catalog, source.keys.at(i));
+        session.armies.front().cards.at(dest) = findDetachmentCard(&game.catalogue, source.keys.at(i));
         session.armies.front().company.at(dest) = slot;
         session.armies.front().slots.at(dest) = card + 1;
         company.cards.at(card) = session.armies.front().cards.at(dest);
@@ -776,7 +776,7 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
     Reader reader{.p = record.bytes.data(), .left = record.bytes.size()};
     Regiment company{};
 
-    if (!readRegionalCompany(&reader, &company, 0, reader.p, &game->catalog))
+    if (!readRegionalCompany(&reader, &company, 0, reader.p, &game->catalogue))
     {
         return;
     }
@@ -793,7 +793,7 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
 
         if ((next < company.detachmentCount) && (company.slots.at(next) == slot + 1))
         {
-            const auto * card = findDetachmentCard(&game->catalog, company.keys.at(next));
+            const auto * card = findDetachmentCard(&game->catalogue, company.keys.at(next));
             const int index = card->count == 0 ? 0 : art::iconIndex(card->unitTypes.front()->icon);
             icon(game, game->unit_icons.asImage(), index, x, y);
             std::array<char, record_size::titleBytes> count{};
@@ -867,7 +867,7 @@ void drawChoices(Game * game, const Transfer * t)
     }
 
     const auto & item = list->records.at(t->index);
-    const DetachmentCard * card = findDetachmentCard(&game->catalog, detachmentCardKey(item));
+    const DetachmentCard * card = findDetachmentCard(&game->catalogue, detachmentCardKey(item));
 
     if ((card == nullptr) || (card->count == 0))
     {
@@ -878,7 +878,7 @@ void drawChoices(Game * game, const Transfer * t)
     const int y = t->bounds.y + ((t->bounds.h - 200) / 2);
     blit(out, &game->quick->roster.box, 0, x, y, false);
     /* The transfer window clears its own 156x78 preview rectangle
-       before the preview timer starts. It is centered on the dialog's
+       before the preview timer starts. It is centred on the dialog's
        unit origin, independently of the frame artwork. */
     fill(out,
          Rect{
@@ -891,12 +891,12 @@ void drawChoices(Game * game, const Transfer * t)
     const File font = game->setup.small_font.asFile();
     std::array<char, transfer_layout::captionBytes> text{};
     text::write(text, "Detachment %d", static_cast<int8_t>(item.at(1)));
-    center(game, font, text.data(), x + transfer_layout::center, y + 3, transfer_layout::captionColor);
-    center(game, font, card->name.data(), x + transfer_layout::center, y + transfer_layout::nameTop, palette::white);
-    center(game, font, card->category.data(), x + transfer_layout::center, y + transfer_layout::categoryTop, palette::white);
+    centre(game, font, text.data(), x + transfer_layout::centre, y + 3, transfer_layout::captionColour);
+    centre(game, font, card->name.data(), x + transfer_layout::centre, y + transfer_layout::nameTop, palette::white);
+    centre(game, font, card->category.data(), x + transfer_layout::centre, y + transfer_layout::categoryTop, palette::white);
     memcpy(text.data(), &item.at(reserve_record::name), record_size::titleBytes);
     text.at(record_size::titleBytes) = 0;
-    center(game, font, text.data(), x + transfer_layout::center, y + transfer_layout::descriptionTop, palette::white);
+    centre(game, font, text.data(), x + transfer_layout::centre, y + transfer_layout::descriptionTop, palette::white);
 
     for (int i = 0; i < 2; i++)
     {
@@ -923,7 +923,7 @@ void drawChoices(Game * game, const Transfer * t)
         text::write(text, "%d", card->count);
     }
 
-    center(game,
+    centre(game,
            font,
            text.data(),
            x + (understrengthDetachment ? transfer_layout::shortCountLeft : transfer_layout::countLeft),
@@ -952,7 +952,7 @@ void drawTransfer(Game * game)
         {
             const auto font =
                 transfer->wholeCompany && transfer->choosing ? game->setup.small_font.asFile() : game->font.asFile();
-            center(game,
+            centre(game,
                    font,
                    control->label.front().data(),
                    rect.x + (rect.w / 2),

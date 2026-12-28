@@ -3,7 +3,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
@@ -320,7 +320,7 @@ void focusCampaign(const Game * game, Setup * d)
     }
 }
 
-void initializePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & format, const char * number)
+void initialisePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & format, const char * number)
 {
     for (int i = 0; i < 4; i++)
     {
@@ -384,7 +384,7 @@ bool prepareSkirmish(Game * game, Setup * d)
         return false;
     }
 
-    initializePlayers(d, format, number);
+    initialisePlayers(d, format, number);
 
     return true;
 }

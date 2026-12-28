@@ -7,7 +7,7 @@
 #include "fl/battle/mounts.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -67,7 +67,7 @@ constexpr int fillY = 126;
 constexpr int fillWidth = 178;
 constexpr int fillHeight = 138;
 constexpr int title = 10003;
-constexpr int panelCenter = 450;
+constexpr int panelCentre = 450;
 constexpr int titleY = 127;
 constexpr int mainGridX = 372;
 constexpr int mainGridY = 149;
@@ -80,7 +80,7 @@ constexpr int mainSlotY = 150;
 constexpr int sideSlotX = 486;
 constexpr int sideSlotY = 175;
 constexpr int sideTitle = 10005;
-constexpr int sideCenter = 506;
+constexpr int sideCentre = 506;
 constexpr int sideBottom = 173;
 constexpr int rankPrice = 50;
 constexpr int footerY = 262;
@@ -137,7 +137,7 @@ bool mapPreview(const Game * game, QuickGame * quick, int index)
 
         for (auto & pixel : quick->preview.view())
         {
-            pixel = color565(word(&reader));
+            pixel = colour565(word(&reader));
         }
     }
 
@@ -280,7 +280,7 @@ bool loadCompanyCommanders(Game * game, QuickGame * quick, bool ork)
 
         for (int j = 0; j < 4; j++)
         {
-            companyCommander.package.at(j) = findDetachmentCard(&game->catalog, binary::signedDword(&reader));
+            companyCommander.package.at(j) = findDetachmentCard(&game->catalogue, binary::signedDword(&reader));
 
             if (companyCommander.package.at(j) != nullptr)
             {
@@ -563,7 +563,7 @@ bool editArmy(Game & game, int armyIndex)
     return openArmy(&game);
 }
 
-void center(Game * game, File font, const char * text, int x, int y, int ink)
+void centre(Game * game, File font, const char * text, int x, int y, int ink)
 {
     paintText(&game->surface, font, text, x - (textWidth(font, text) / 2), y, ink);
 }
@@ -740,7 +740,7 @@ void badges(Game * game, const CompanyCommander * companyCommander, int slot, in
     if (category == UINT32_MAX)
     {
         fill(&game->surface, Rect{.x = x, .y = y, .w = quick_layout::iconSide, .h = quick_layout::iconSide}, quick_ui::paper);
-        center(game, game->font.asFile(), "*", x + quick_layout::badgeStep, y + 4, quick_ui::light);
+        centre(game, game->font.asFile(), "*", x + quick_layout::badgeStep, y + 4, quick_ui::light);
     }
     else
     {
@@ -803,7 +803,7 @@ void companyCommanderPreview(Game * game)
 
     if (message(quick->strings, quick_layout::title, text.data(), sizeof text))
     {
-        center(game, font, text.data(), quick_layout::panelCenter, quick_layout::titleY, quick_ui::light);
+        centre(game, font, text.data(), quick_layout::panelCentre, quick_layout::titleY, quick_ui::light);
     }
 
     grid(surface, quick_layout::mainGridX, quick_layout::mainGridY, quick_layout::mainPitch);
@@ -826,16 +826,16 @@ void companyCommanderPreview(Game * game)
 
     if (message(quick->strings, quick_layout::sideTitle, text.data(), sizeof text))
     {
-        center(game,
+        centre(game,
                font,
                text.data(),
-               quick_layout::sideCenter,
+               quick_layout::sideCentre,
                quick_layout::sideBottom - art::fontHeight(font),
                quick_ui::light);
     }
 
     text::write(text, "Cost: %d/%d", companyCommander->rank * quick_layout::rankPrice, companyCommander->cost);
-    center(game, font, text.data(), quick_layout::panelCenter, quick_layout::footerY - art::fontHeight(font), quick_ui::light);
+    centre(game, font, text.data(), quick_layout::panelCentre, quick_layout::footerY - art::fontHeight(font), quick_ui::light);
 }
 
 } // namespace
@@ -862,7 +862,7 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
         return true;
     }
 
-    center(game,
+    centre(game,
            game->setup.small_font.asFile(),
            company->companyCommander->name.data(),
            left + quick_layout::nameX,
@@ -870,7 +870,7 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
            palette::white);
     companyTitle(game, i, label.data(), sizeof label);
     const bool named = game->session.strategicMap && (game->session.view.report.labels.at(i).at(1).front() != 0);
-    center(game,
+    centre(game,
            game->setup.small_font.asFile(),
            label.data(),
            left + quick_layout::nameX,
@@ -918,7 +918,7 @@ void regimentCards(Game * game)
     const int x = ork ? 215 : 219;
     const int y = ork ? 18 : 29;
     blit(&game->surface, &quick->header, 0, x, y, false);
-    center(game,
+    centre(game,
            game->font.asFile(),
            game->session.regiment.data(),
            x + quick_layout::nameX,
@@ -926,9 +926,9 @@ void regimentCards(Game * game)
            quick_ui::light);
     std::array<char, game_limits::labelBytes> label{};
     text::write(label, "Regiment %d", game->session.strategicMap ? game->session.force_index + 1 : 1);
-    center(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::regimentY, palette::white);
+    centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::regimentY, palette::white);
     text::write(label, "%d available", game->setup.points.at(quick->player));
-    center(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::detailTop, palette::white);
+    centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::detailTop, palette::white);
 
     for (int i = 0; i < 4; i++)
     {
@@ -985,7 +985,7 @@ void drawQuickGame(Game * game)
         fill(surface, Rect{.x = 0, .y = 0, .w = canvas::width, .h = canvas::height}, 0);
         framePanel(game, quick->picker, &game->panel);
         const OptionControl * title = quick->maps.data();
-        center(game,
+        centre(game,
                game->font.asFile(),
                title->label.front().data(),
                title->rect.x + (title->rect.w / 2),
@@ -1257,7 +1257,7 @@ void deployCompanies(Game * game,
 
             const Weapon * gun = loadout->weapons.at(button++);
 
-            if ((gun == nullptr) || !mountWeapon(&game->catalog, *unit, j, gun->key))
+            if ((gun == nullptr) || !mountWeapon(&game->catalogue, *unit, j, gun->key))
             {
                 armed = false;
             }

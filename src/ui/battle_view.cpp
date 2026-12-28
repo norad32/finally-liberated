@@ -73,7 +73,7 @@ void followUnit(Game * game, const Unit * unit, bool pair)
     battle_view::follow(game, unit, pair ? battle_view::Framing::IncludeTarget : battle_view::Framing::UnitOnly);
 }
 
-/* Use sprite pixels to test visibility, but tile coordinates for centering. A short shot
+/* Use sprite pixels to test visibility, but tile coordinates for centring. A short shot
    can bring both endpoints into view. */
 void battle_view::follow(Game * game, const Unit * unit, Framing framing)
 {
@@ -111,7 +111,7 @@ void battle_view::follow(Game * game, const Unit * unit, Framing framing)
     // Deployment redraws the whole view every frame.
     if (!session->battle)
     {
-        battle_view::center(session, position);
+        battle_view::centre(session, position);
         return;
     }
 
@@ -249,7 +249,7 @@ void handleDeployment(Game * game, Input input)
 
 void enterDeployment(Game * game, Position selected)
 {
-    center(&game->session, selected);
+    centre(&game->session, selected);
     game->pressed = 0;
     game->session.view.deploymentFocus = deploymentListFocus;
     deploymentInput(game,
@@ -320,15 +320,15 @@ void boundScroll(Session & session)
     boundView(&session);
 }
 
-void center(Session * session, Position position)
+void centre(Session * session, Position position)
 {
-    centerView(session, position.x, position.y);
+    centreView(session, position.x, position.y);
     boundView(session);
 }
 
 void focus(Game * game, Position position)
 {
-    center(&game->session, position);
+    centre(&game->session, position);
     /* Repaint even between consecutive pans. The next terrain pass can expose the intermediate
        backing pixels. */
     refreshBacking(game);

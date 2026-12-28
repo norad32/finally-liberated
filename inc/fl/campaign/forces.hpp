@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-struct Catalog;
+struct Catalogue;
 struct DetachmentCard;
 
 // Labels have variable lengths. Keep the original header, including
@@ -37,4 +37,4 @@ struct CampaignForce
 };
 
 // The decoded force borrows its source bytes and detachment cards from the caller.
-[[nodiscard]] bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog);
+[[nodiscard]] bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalogue);

@@ -10,7 +10,7 @@
 #include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
@@ -1232,9 +1232,9 @@ bool loadSprites(Game * game)
         session->view.overlay.allocate(viewport::paddedArea);
     }
 
-    if (!session->view.color)
+    if (!session->view.colour)
     {
-        session->view.color.allocate(viewport::paddedArea);
+        session->view.colour.allocate(viewport::paddedArea);
     }
 
     if (!session->view.depth)
@@ -1242,7 +1242,7 @@ bool loadSprites(Game * game)
         session->view.depth.allocate(viewport::paddedArea);
     }
 
-    if (!session->view.overlay || !session->view.color || !session->view.depth)
+    if (!session->view.overlay || !session->view.colour || !session->view.depth)
     {
         return false;
     }

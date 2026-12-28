@@ -283,7 +283,7 @@ struct DetachmentCard
     std::array<const UnitType *, record_size::unitsPerCard> unitTypes;
 };
 
-struct Catalog
+struct Catalogue
 {
     Weapon * weapons;
     UnitType * unitTypes;
@@ -294,17 +294,17 @@ struct Catalog
 };
 
 // Only the running application owns these arrays. Temporary game states
-// copy the Catalog view, keeping weapon and unit type links stable across loads.
-struct CatalogStorage : Catalog
+// copy the Catalogue view, keeping weapon and unit type links stable across loads.
+struct CatalogueStorage : Catalogue
 {
-    [[nodiscard]] const Catalog & asCatalog() const & noexcept { return *this; }
-    [[nodiscard]] const Catalog & asCatalog() const && = delete;
+    [[nodiscard]] const Catalogue & asCatalogue() const & noexcept { return *this; }
+    [[nodiscard]] const Catalogue & asCatalogue() const && = delete;
 
     storage::Buffer<Weapon> weapon_data;
     storage::Buffer<UnitType> unitTypeData;
     storage::Buffer<DetachmentCard> detachmentCardData;
 };
 
-bool loadCatalog(const char * root, CatalogStorage * catalog);
-const Weapon * findWeapon(const Catalog * catalog, int key);
-const DetachmentCard * findDetachmentCard(const Catalog * catalog, int key);
+bool loadCatalogue(const char * root, CatalogueStorage * catalogue);
+const Weapon * findWeapon(const Catalogue * catalogue, int key);
+const DetachmentCard * findDetachmentCard(const Catalogue * catalogue, int key);

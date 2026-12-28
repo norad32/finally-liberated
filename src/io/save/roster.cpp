@@ -2,7 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"
@@ -102,13 +102,13 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalog & catalog)
+bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalogue & catalogue)
 {
     for (const auto & company : saved.companies)
     {
         for (const auto & detachment : company.detachments)
         {
-            if (findDetachmentCard(&catalog, detachment.card) == nullptr)
+            if (findDetachmentCard(&catalogue, detachment.card) == nullptr)
             {
                 return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", detachment.card);
             }
@@ -118,9 +118,9 @@ bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catal
     return true;
 }
 
-bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int armyIndex)
+bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalogue & catalogue, int armyIndex)
 {
-    if (!hasKnownDetachments(log, saved, catalog))
+    if (!hasKnownDetachments(log, saved, catalogue))
     {
         return false;
     }
@@ -137,7 +137,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
     Reader reader = readerOf(bytes);
     Regiment army{};
 
-    if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
+    if (!readRegiment(&reader, &army, &catalogue) || (army.detachmentCount == 0))
     {
         return log.reject(LoadFailure::Damaged, "its regiment has no detachments or damaged ones");
     }
@@ -158,7 +158,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
         std::copy_n(army.companyCommanders.at(i).begin(), record_size::titleBytes, roster.companyCommander.at(i).begin());
     }
 
-    return restoreQuickDetachments(log, session, catalog, army, armyIndex);
+    return restoreQuickDetachments(log, session, catalogue, army, armyIndex);
 }
 
 } // namespace
@@ -204,7 +204,7 @@ bool captureQuickRosters(const Session & session, QuickRosters & players)
     return true;
 }
 
-bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog)
+bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalogue & catalogue)
 {
     const auto isPresent = [](const auto & player) { return player.has_value(); };
     const auto * const first = std::ranges::find_if(players, isPresent);
@@ -222,7 +222,7 @@ bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & 
         const Place place{log, "army", static_cast<int>(armyIndex) + 1};
         session.armies.at(armyIndex).human = player.has_value();
 
-        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(armyIndex)))
+        if (player && !restoreHuman(log, *player, session, catalogue, static_cast<int>(armyIndex)))
         {
             return false;
         }

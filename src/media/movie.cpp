@@ -350,12 +350,12 @@ bool showFrame(Game * game, Movie * movie, const char * name, bool * skip)
     }
 
     // Smacker may change the palette between frames.
-    std::array<std::array<uint8_t, 3>, UINT8_MAX + 1> colors{};
+    std::array<std::array<uint8_t, 3>, UINT8_MAX + 1> colours{};
 
-    for (size_t i = 0; i < colors.size(); i++)
+    for (size_t i = 0; i < colours.size(); i++)
     {
         const auto entry = palette.subspan(i * sizeof(uint32_t), sizeof(uint32_t));
-        colors.at(i) = {storage::at(entry, 2), storage::at(entry, 1), entry.front()};
+        colours.at(i) = {storage::at(entry, 2), storage::at(entry, 1), entry.front()};
     }
 
     for (int y = 0; y < frame->height; y++)
@@ -368,7 +368,7 @@ bool showFrame(Game * game, Movie * movie, const char * name, bool * skip)
 
         for (const auto index : src)
         {
-            row.at(x++) = colors.at(index);
+            row.at(x++) = colours.at(index);
         }
     }
 

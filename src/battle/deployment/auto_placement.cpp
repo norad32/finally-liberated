@@ -16,7 +16,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
@@ -33,7 +33,7 @@
 namespace
 {
 
-constexpr int centerWeight = 21;
+constexpr int centreWeight = 21;
 constexpr int minimumWeight = 12;
 constexpr int groundAltitude = 48;
 constexpr int occupancyPenalty = 30;
@@ -115,7 +115,7 @@ int score(const Battlefield & battlefield,
 {
     const int armyIndex = sample.armyIndex;
     int value =
-        centerWeight - abs(((binary::masked(battlefield.zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
+        centreWeight - abs(((binary::masked(battlefield.zones.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
     const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
     value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapCell(battlefield.map, x, y)) +

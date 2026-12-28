@@ -10,7 +10,7 @@
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -39,8 +39,8 @@ constexpr int paletteBytes = 53;
 constexpr int headerPadding = 60;
 constexpr int packedRun = 192;
 constexpr unsigned lengthMask = 63U;
-constexpr int firstRegionColor = 16;
-constexpr unsigned colorMask = 0x7fffU;
+constexpr int firstRegionColour = 16;
+constexpr unsigned colourMask = 0x7fffU;
 constexpr unsigned opaqueMask = 0xffdfU;
 constexpr int imperialStart = 11000;
 constexpr int imperialEnd = 12000;
@@ -276,7 +276,7 @@ bool indexRuns(StrategicMap * strategicMap)
 
     for (int i = 0; i < strategic_map_layout::pixels; i++)
     {
-        if ((static_cast<unsigned>(strategicMap->mask.at(i) - strategic_map_rules::firstRegionColor) <
+        if ((static_cast<unsigned>(strategicMap->mask.at(i) - strategic_map_rules::firstRegionColour) <
              map_limits::regionCount) &&
             ((i == 0) || (strategicMap->mask.at(i) != strategicMap->mask.at(i - 1))))
         {
@@ -308,7 +308,7 @@ bool indexRuns(StrategicMap * strategicMap)
         run->start = i;
 
         while ((i < strategic_map_layout::pixels) &&
-               (strategicMap->mask.at(i) == region + strategic_map_rules::firstRegionColor))
+               (strategicMap->mask.at(i) == region + strategic_map_rules::firstRegionColour))
         {
             i++;
         }
@@ -344,7 +344,7 @@ void shadeRegion(Session * session, StrategicMap * strategicMap, int pass, int r
         if (binary::parity(i) != 0)
         {
             strategicMap->work.at(i + 1) =
-                composite(tint, binary::masked(strategicMap->work.at(i), strategic_map_rules::colorMask));
+                composite(tint, binary::masked(strategicMap->work.at(i), strategic_map_rules::colourMask));
             strategicMap->work.at(i) = strategicMap->work.at(i - 1);
             i += 2;
             end++;
@@ -370,9 +370,9 @@ void shade(Session * session)
 
     for (int j = 0; j < board::directions; j++)
     {
-        if (static_cast<unsigned>(home->neighbors.at(j)) < map_limits::regionCount)
+        if (static_cast<unsigned>(home->neighbours.at(j)) < map_limits::regionCount)
         {
-            adjacent.at(static_cast<int>(home->neighbors.at(j))) = true;
+            adjacent.at(static_cast<int>(home->neighbours.at(j))) = true;
         }
     }
 
@@ -413,7 +413,7 @@ bool settleRegion(Game * game)
         Reader resident = readerOf(home->retained);
         Regiment army = {};
 
-        if (!readRegiment(&resident, &army, &game->catalog) || (resident.left != 0U))
+        if (!readRegiment(&resident, &army, &game->catalogue) || (resident.left != 0U))
         {
             return false;
         }
@@ -430,7 +430,7 @@ bool settleRegion(Game * game)
         home->mobileKind = 0;
         home->retainedCount = 1;
 
-        if ((army.companies != 0U) || ((session->flags & session_flag::defense) != 0))
+        if ((army.companies != 0U) || ((session->flags & session_flag::defence) != 0))
         {
             return true;
         }
@@ -446,7 +446,7 @@ bool settleRegion(Game * game)
         Reader source = readerOf(home->garrison);
 
         if ((storage::at(source.remaining(), regiment_record::actions) >= 2) || !session->awarded_army.empty() ||
-            !readRegiment(&source, &session->view.report.reward, &game->catalog) || (source.left != 0U))
+            !readRegiment(&source, &session->view.report.reward, &game->catalogue) || (source.left != 0U))
         {
             return false;
         }
@@ -565,7 +565,7 @@ bool assembleReinforcements(Game * game, Session * session)
 
     for (int i = 0; ok && (i < strategic_map_rules::startingDetachments); i++)
     {
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, keys.at(i));
         ok = (card != nullptr) && (card->count != 0);
 
         if (!ok)
@@ -791,7 +791,7 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
 
         CampaignForce * reward = &session->forces.at(session->forceCount);
 
-        if (!readForce(reward, &source, &game->catalog) || (source.left != 0U))
+        if (!readForce(reward, &source, &game->catalogue) || (source.left != 0U))
         {
             return false;
         }
@@ -1020,7 +1020,7 @@ bool reserveAttack(Game * game)
     session->targets.front() = dest;
     session->targets.at(1) = session->targets.at(2) = 1;
     session->substep = 1;
-    session->flags |= session_flag::defense;
+    session->flags |= session_flag::defence;
     session->enemyRegion = dest;
     game->screen = Screen::StrategicMapAttack;
     return true;
@@ -1030,7 +1030,7 @@ bool reserveAttack(Game * game)
 
 /* Resume with the next reserve after the defender closes the report. The second reserve
    assembles at the stronghold. */
-bool resumeDefense(Game * game)
+bool resumeDefence(Game * game)
 {
     Session * session = &game->session;
 
@@ -1053,7 +1053,7 @@ bool resumeDefense(Game * game)
     }
 
     session->substep = 0;
-    session->flags &= ~session_flag::defense;
+    session->flags &= ~session_flag::defence;
     selectForce(session, 0);
     return true;
 }
@@ -1197,7 +1197,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
 
         if (!defended)
         {
-            session->flags |= session_flag::defense;
+            session->flags |= session_flag::defence;
             campaign_view::playScene(game, "video/Scene18.smk");
             endSession(game);
             return;
@@ -1303,8 +1303,8 @@ void boundStrategicMap(StrategicMap * strategicMap)
     strategicMap->y = std::max(strategicMap->y, strategic_map_layout::viewHeight - strategicMap->height);
 }
 
-// Center on the original marker coordinates even at middle zoom.
-void centerForce(Session * session)
+// Centre on the original marker coordinates even at middle zoom.
+void centreForce(Session * session)
 {
     StrategicMap * strategicMap = session->strategicMap.get();
     const Region * home = &session->regions.at(session->armies.front().roster.region);
@@ -1337,7 +1337,7 @@ void moveRegiment(Session * session, int region)
 
     force->roster.region = session->armies.front().roster.region = region;
     force->actions = strategicMap->actions = 0;
-    centerForce(session);
+    centreForce(session);
 }
 
 } // namespace
@@ -1536,7 +1536,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
     {
         selectForce(session, index);
         strategicMap->back_enabled = index != 0;
-        centerForce(session);
+        centreForce(session);
         return true;
     }
 
@@ -1544,7 +1544,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
 
     for (int j = 0; j < board::directions; j++)
     {
-        if (home->neighbors.at(j) != region)
+        if (home->neighbours.at(j) != region)
         {
             continue;
         }
@@ -1596,7 +1596,7 @@ bool navigateForces(Game * game, Session * session, StrategicMap * strategicMap,
         strategicMap->back_enabled = index != 0;
         strategicMap->focus =
             (strategicMap->hover != 0) && (strategicMap->hover != strategic_map_rules::mapControl) ? strategicMap->hover : id;
-        centerForce(session);
+        centreForce(session);
         return true;
     }
 

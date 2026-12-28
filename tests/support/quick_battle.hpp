@@ -4,7 +4,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "support/battle_files.hpp"
@@ -39,8 +39,8 @@ struct QuickBattle : test_support::BattleFiles
         REQUIRE(game);
         game->root = root.c_str();
         game->saves = root.c_str();
-        game->catalog.detachmentCards = cards.data();
-        game->catalog.detachmentCardCount = cards.size();
+        game->catalogue.detachmentCards = cards.data();
+        game->catalogue.detachmentCardCount = cards.size();
         auto & session = game->session;
         session.flags = session_flag::quickBattle;
         session.armies.at(1).human = true;

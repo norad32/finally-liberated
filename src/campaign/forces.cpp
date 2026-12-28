@@ -2,7 +2,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -12,14 +12,14 @@
 
 /* A newly awarded garrison has a template region byte. Its caller
    supplies the new location; imported player records are checked on load. */
-bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
+bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalogue)
 {
     Regiment army = {};
     const auto header = reader->remaining();
     const uint8_t * start = header.data();
 
     // Removing a company leaves the editor cursor on its vacant slot.
-    if (!readRegiment(reader, &army, catalog) || (army.detachmentCount == 0) ||
+    if (!readRegiment(reader, &army, catalogue) || (army.detachmentCount == 0) ||
         (storage::at(header, regiment_record::cursor) >= 4) || (storage::at(header, regiment_record::actions) > 1) ||
         (memchr(start, 0, record_size::titleBytes) == nullptr))
     {
@@ -63,7 +63,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        const DetachmentCard * card = findDetachmentCard(catalog, army.keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(catalogue, army.keys.at(i));
         const int company = army.company.at(i);
 
         if ((card == nullptr) || (army.strength.at(i) == 0U) || (army.experience.at(i) > 2) || (army.cursor.at(company) >= 4) ||

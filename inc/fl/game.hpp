@@ -18,7 +18,7 @@
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"        // IWYU pragma: export
 #include "fl/io/save/fields.hpp" // IWYU pragma: export
@@ -334,7 +334,7 @@ void endSession(Game * game);
 void drawSession(Game * game);
 void announcementInput(Game * game, Input input);
 bool musterAi(Game * game, int armyIndex);
-bool presetCards(Session * session, const Catalog * catalog);
+bool presetCards(Session * session, const Catalogue * catalogue);
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
                     int budget,
@@ -350,7 +350,7 @@ bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
 void deploymentInput(Game * game, Input input);
 void drawHint(Game * game);
-void centerView(Session * session, int x, int y);
+void centreView(Session * session, int x, int y);
 void followUnit(Game * game, const Unit * unit, bool pair);
 void boundView(Session * session);
 void zoomView(Session * session, bool closer);

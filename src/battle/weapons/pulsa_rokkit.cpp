@@ -22,7 +22,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
@@ -137,7 +137,7 @@ void displace(Battlefield & battlefield, Dice dice, const Pulse & pulse, int ind
     };
     const Map & map = battlefield.map;
     Unit & unit = battlefield.units.at(index);
-    const Position position = pulse.center;
+    const Position position = pulse.centre;
     const Position start = unit.position;
     const int d = sameTile(start, position) ? dice.roll("impact_event:2") % 8
                                             : tileDirection(position.x, position.y, start.x, start.y, 0);
@@ -314,7 +314,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
     Pulse & pulse = battle->pulses.at(battle->pulseCount++);
     pulse = Pulse{
         .weapon = shot.weapon,
-        .center = shot.cell,
+        .centre = shot.cell,
         .owner = game.battlefield.currentPlayer,
         .state = Dice{game.rng}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
@@ -325,11 +325,11 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
     pulse.snapshot.height.fill(board::fieldTerrain);
 }
 
-void markPulseNeighbors(Map & map, Position center)
+void markPulseNeighbours(Map & map, Position centre)
 {
     for (int d = 0; d < board::directions; d += 2)
     {
-        weapon::markPulse(map, ringCell(center, binary::parity(center.x), d));
+        weapon::markPulse(map, ringCell(centre, binary::parity(centre.x), d));
     }
 }
 
@@ -337,9 +337,9 @@ void weapon::detonatePulsa(BattleGame & game, Pulse & pulse)
 {
     Battlefield & battlefield = game.battlefield;
     const int reach = pulse.radius + static_cast<int>(pulse.state == 5);
-    const Position position = pulse.center;
-    weapon::snapshot(battlefield.map, pulse.center, pulse.snapshot, true);
-    weapon::snapshot(battlefield.map, pulse.center, pulse.snapshot, false);
+    const Position position = pulse.centre;
+    weapon::snapshot(battlefield.map, pulse.centre, pulse.snapshot, true);
+    weapon::snapshot(battlefield.map, pulse.centre, pulse.snapshot, false);
 
     for (int i = 0; i < battlefield.count; i++)
     {
@@ -367,7 +367,7 @@ void weapon::detonatePulsa(BattleGame & game, Pulse & pulse)
 
     if (reach == 2)
     {
-        markPulseNeighbors(battlefield.map, position);
+        markPulseNeighbours(battlefield.map, position);
     }
 
     pulse.stage = MovingBarrageStage::Expanding;
@@ -379,7 +379,7 @@ void weapon::detonatePulsa(BattleGame & game, Pulse & pulse)
 
 void pulseDamage(BattleGame & game, const Pulse & pulse)
 {
-    combat::damageGround(game, pulse.center, binary::signExtend(pulse.weapon->penetration), pulse.radius);
+    combat::damageGround(game, pulse.centre, binary::signExtend(pulse.weapon->penetration), pulse.radius);
 }
 
 bool weapon::finishExpandingPulsa(BattleGame & game, Pulse & pulse)
@@ -388,7 +388,7 @@ bool weapon::finishExpandingPulsa(BattleGame & game, Pulse & pulse)
 
     if ((pulse.state == 0) || (pulse.state == finalState))
     {
-        weapon::snapshot(game.battlefield.map, pulse.center, pulse.snapshot, false);
+        weapon::snapshot(game.battlefield.map, pulse.centre, pulse.snapshot, false);
         return false;
     }
 

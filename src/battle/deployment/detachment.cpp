@@ -10,7 +10,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
@@ -83,7 +83,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
         if (strip != nullptr)
         {
-            armAiUnit(game.catalog, unit, game.rng);
+            armAiUnit(game.catalogue, unit, game.rng);
         }
 
         equipUnit(unit, Dice{game.rng});

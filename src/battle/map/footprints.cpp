@@ -3,7 +3,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/buffer.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
@@ -301,7 +301,7 @@ bool updateCrater(Map & map, int x, int y, Structure * structure, char theme)
     return true;
 }
 
-/* Both combat and restored wrecks block ground travel. A neighboring footprint cannot
+/* Both combat and restored wrecks block ground travel. A neighbouring footprint cannot
    occupy column zero, but the anchor can. */
 void markWreck(Map & map, const UnitType & unitType, Position position, int direction)
 {

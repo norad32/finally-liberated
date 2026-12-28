@@ -171,7 +171,7 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
         return;
     }
 
-    /* The marker stays at its original center until attachment records the offset from the
+    /* The marker stays at its original centre until attachment records the offset from the
        aircraft's new anchor. */
     if (game.session.battle->markerTime < holdMs)
     {

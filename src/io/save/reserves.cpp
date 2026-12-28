@@ -3,7 +3,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
@@ -68,13 +68,13 @@ bool validCompany(const Regiment & company)
     return true;
 }
 
-bool restoreCompany(const SavedRosterCompany & saved, ReserveList & list, const Catalog & catalog)
+bool restoreCompany(const SavedRosterCompany & saved, ReserveList & list, const Catalogue & catalogue)
 {
     const auto bytes = encode(saved);
     Reader reader = readerOf(bytes);
     Regiment company{};
 
-    if (!readRegionalCompany(&reader, &company, 0, bytes.data(), &catalog) || !validCompany(company))
+    if (!readRegionalCompany(&reader, &company, 0, bytes.data(), &catalogue) || !validCompany(company))
     {
         return false;
     }
@@ -86,7 +86,7 @@ bool restoreCompany(const SavedRosterCompany & saved, ReserveList & list, const 
 
 bool restoreLooseDetachments(std::span<const roster_file::DetachmentRecord> saved,
                              DetachmentList & loose,
-                             const Catalog & catalog)
+                             const Catalogue & catalogue)
 {
     if (saved.size() > loose.records.size())
     {
@@ -101,7 +101,7 @@ bool restoreLooseDetachments(std::span<const roster_file::DetachmentRecord> save
         const auto bytes = encode(record);
         Reader reader = readerOf(bytes);
 
-        if (!readDetachment(&reader, nullptr, 0, 0, nullptr, &catalog) || (record.experience > maxExperience) ||
+        if (!readDetachment(&reader, nullptr, 0, 0, nullptr, &catalogue) || (record.experience > maxExperience) ||
             (record.strength == 0U))
         {
             return false;
@@ -148,12 +148,12 @@ bool captureReserves(const Session & session, SavedCampaign & saved)
     return true;
 }
 
-bool restoreReserves(const SavedCampaign & saved, Session & session, const Catalog & catalog)
+bool restoreReserves(const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
 {
     return (saved.reserves.size() <= game_limits::reserveEntries) &&
            std::ranges::all_of(saved.reserves,
-                               [&](const auto & company) { return restoreCompany(company, session.reserves, catalog); }) &&
-           restoreLooseDetachments(saved.looseDetachments, session.reserve_detachments, catalog);
+                               [&](const auto & company) { return restoreCompany(company, session.reserves, catalogue); }) &&
+           restoreLooseDetachments(saved.looseDetachments, session.reserve_detachments, catalogue);
 }
 
 } // namespace save_io

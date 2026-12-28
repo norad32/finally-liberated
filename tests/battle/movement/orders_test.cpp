@@ -11,7 +11,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "support/patrol.hpp"

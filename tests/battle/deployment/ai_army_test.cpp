@@ -2,7 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -35,8 +35,8 @@ struct ArmyRequest
             cards.push_back(card);
         }
 
-        catalog.detachmentCards = cards.data();
-        catalog.detachmentCardCount = cards.size();
+        catalogue.detachmentCards = cards.data();
+        catalogue.detachmentCardCount = cards.size();
         region->companies = 1;
     }
 
@@ -50,13 +50,13 @@ struct ArmyRequest
 
     std::vector<int16_t> keys(int armyType, int points)
     {
-        const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, armyType, points, rng));
+        const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, armyType, points, rng));
         const auto used = std::span{army->keys}.first(army->detachmentCount);
         return {used.begin(), used.end()};
     }
 
     std::vector<DetachmentCard> cards;
-    Catalog catalog{};
+    Catalogue catalogue{};
     std::unique_ptr<Regiment> region = std::make_unique<Regiment>();
     Random rng{};
 };
@@ -72,15 +72,15 @@ struct Workshop
             {.key = 1070, .flags = 0x50000U},
         },
     };
-    Catalog catalog{};
+    Catalogue catalogue{};
     UnitType type{.flags = unit_type_flag::configurable};
     Unit unit{};
     Random rng{};
 
     Workshop()
     {
-        catalog.weapons = weapons.data();
-        catalog.weapon_count = weapons.size();
+        catalogue.weapons = weapons.data();
+        catalogue.weapon_count = weapons.size();
         unit.unitType = &type;
     }
 
@@ -89,7 +89,7 @@ struct Workshop
         type.key = static_cast<int16_t>(key);
         type.count = static_cast<uint8_t>(slots);
         std::ranges::fill(std::span{type.weapons}.first(slots), int16_t{-1});
-        armAiUnit(catalog, unit, rng);
+        armAiUnit(catalogue, unit, rng);
     }
 };
 
@@ -161,7 +161,7 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseImperialList_If_LargeImperialArm
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeArmy", "[battle][ai]")
 {
     region->companies = 2;
-    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, army_type::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, rng));
     CHECK(army->detachmentCount == 8);
     CHECK(army->company == std::array<uint8_t, 16>{0, 0, 0, 0, 1, 1, 1, 1});
     CHECK(army->slots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
@@ -170,6 +170,6 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeAr
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][ai]")
 {
     region->strips.front().front() = {.x = 60, .y = 12, .facing = 6};
-    const auto army = std::make_unique<Regiment>(aiArmy(catalog, *region, army_type::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, rng));
     CHECK(army->strips.front().front().x == 60);
 }

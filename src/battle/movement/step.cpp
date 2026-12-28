@@ -23,7 +23,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -121,7 +121,7 @@ namespace
 {
 
 /* Search the occupied goal first. The fallback ring uses the charger's parity even though
-   it is centered on the defender. */
+   it is centred on the defender. */
 bool pursue(Battlefield & battlefield, Unit & unit)
 {
     const Position goal = battlefield.units.at(unit.target).position;

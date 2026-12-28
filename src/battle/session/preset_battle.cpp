@@ -6,7 +6,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
@@ -27,7 +27,7 @@ constexpr int lastCoordinate = 127;
 
 } // namespace
 
-bool presetCards(Session * session, const Catalog * catalog)
+bool presetCards(Session * session, const Catalogue * catalogue)
 {
     static constexpr std::array<int, 4> preset = {{0x2b8e, 0x2b8c, 0x2b82, 0x2b80}};
     int detachment = 0;
@@ -39,7 +39,7 @@ bool presetCards(Session * session, const Catalog * catalog)
             continue;
         }
 
-        const DetachmentCard * card = findDetachmentCard(catalog, preset.at(i));
+        const DetachmentCard * card = findDetachmentCard(catalogue, preset.at(i));
 
         if ((card == nullptr) || (card->count == 0) || (card->price <= 0))
         {
@@ -60,7 +60,7 @@ bool presetRoster(Game * game)
 {
     Session * session = &game->session;
 
-    if (!presetCards(session, &game->catalog))
+    if (!presetCards(session, &game->catalogue))
     {
         return false;
     }
@@ -145,8 +145,8 @@ bool beginPreset(Game * game, bool opening)
 
     if (opening)
     {
-        session->reserves = ReserveList{.initialized = true};
-        session->reserve_detachments = DetachmentList{.initialized = true};
+        session->reserves = ReserveList{.initialised = true};
+        session->reserve_detachments = DetachmentList{.initialised = true};
     }
 
     const Region * region = battleRegion(*session);

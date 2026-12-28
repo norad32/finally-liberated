@@ -34,7 +34,7 @@ void follow(Game * game, const Unit * unit, Framing framing);
 
 // Only a focus request refreshes backing pixels. A Pulsa pan changes
 // the viewport alone, leaving the next terrain pass to the caller.
-void center(Session * session, Position position);
+void centre(Session * session, Position position);
 void focus(Game * game, Position position);
 void clearSelectionMarker(Game * game);
 void announcePlayer(Game * game);

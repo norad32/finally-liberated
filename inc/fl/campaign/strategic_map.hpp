@@ -74,7 +74,7 @@ void selectForce(Session * session, int index);
 void moveCard(Session * session, int dest, int src);
 void finishForce(Session * session);
 bool settleRegion(Game * game);
-bool resumeDefense(Game * game);
+bool resumeDefence(Game * game);
 void requestedScenes(Game * game, bool all);
 void drawStrategicMap(Game * game);
 void handleStrategicMapInput(Game * game, Input input);

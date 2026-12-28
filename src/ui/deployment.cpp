@@ -8,7 +8,7 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
@@ -36,7 +36,7 @@ constexpr int dialogTail = 30;
 constexpr int controlCount = 18;
 constexpr int helpMessage = 0x275e;
 constexpr int rowWidth = 120;
-constexpr int unitCenter = 563;
+constexpr int unitCentre = 563;
 constexpr int lineSpacing = 10;
 constexpr int frameTop = 189;
 constexpr int frameWidth = 140;
@@ -92,7 +92,7 @@ constexpr int zoomOut = 1040;
 constexpr int north = 2000;
 constexpr int transport = 3030;
 constexpr int digIn = 3040;
-constexpr int center = 3080;
+constexpr int centre = 3080;
 constexpr int codexButton = 3130;
 constexpr int detachment = 3100;
 constexpr int finish = 3140;
@@ -215,13 +215,13 @@ DeploymentList deploymentList(const Session * session)
     }
 }
 
-void centerText(Surface * out, File font, int x, int y, const char * text, int ink)
+void centreText(Surface * out, File font, int x, int y, const char * text, int ink)
 {
     paintText(out, font, text, x - (textWidth(font, text) / 2), y, ink);
 }
 
 /* Measure with the counter font but paint with the smaller body font. A space at the saved
-   word boundary participates in centering. */
+   word boundary participates in centring. */
 void drawUnitLabel(Game * game, const UnitType * unitType, int y, int ink)
 {
     const auto & name = unitType->name;
@@ -256,7 +256,7 @@ void drawUnitLabel(Game * game, const UnitType * unitType, int y, int ink)
         std::array<char, sizeof unitType->name> line{};
         memcpy(line.data(), &name.at(p), end - p);
         line.at(end - p) = 0;
-        centerText(&game->surface, game->session.view.small_font.asFile(), deployment_layout::unitCenter, y, line.data(), ink);
+        centreText(&game->surface, game->session.view.small_font.asFile(), deployment_layout::unitCentre, y, line.data(), ink);
         p = end + strspn(&name.at(end), " ");
         y += deployment_layout::lineSpacing;
     }
@@ -318,13 +318,13 @@ void drawList(Game * game)
         {
             std::array<char, deployment_layout::labelBytes> label{};
             text::write(label, "Detachment %d", session->armies.at(unit->armyIndex).slots.at(unit->detachment));
-            centerText(out,
+            centreText(out,
                        session->view.small_font.asFile(),
                        deployment_layout::labelX,
                        y + deployment_layout::firstLine,
                        label.data(),
                        ink);
-            centerText(out,
+            centreText(out,
                        session->view.small_font.asFile(),
                        deployment_layout::labelX,
                        y + deployment_layout::secondLine,
@@ -502,7 +502,7 @@ int bounded(int n, int limit)
 
 } // namespace
 
-void centerView(Session * session, int x, int y)
+void centreView(Session * session, int x, int y)
 {
     session->left = x - (((session->map.viewWidth() / (4 * session->zoom)) + 1) / 2);
     session->top = y - (deployment_layout::halfRows / session->zoom);
@@ -529,7 +529,7 @@ void zoomView(Session * session, bool closer)
         session->zoom /= 2;
     }
 
-    centerView(session,
+    centreView(session,
                session->left + (((session->map.viewWidth() / (4 * old)) + 1) / 2),
                session->top + (deployment_layout::halfRows / old));
 }
@@ -795,9 +795,9 @@ void command(Game * g, int id)
             move(g, pos.x, pos.y, board::heading(pos.facing));
         }
     }
-    else if (id == deployment_id::center)
+    else if (id == deployment_id::centre)
     {
-        centerView(session, pos.x, pos.y);
+        centreView(session, pos.x, pos.y);
     }
     else if (id == deployment_id::codexButton)
     {
@@ -1144,7 +1144,7 @@ void deploymentInput(Game * game, Input input)
                 break;
 
             case 'c':
-                command(game, deployment_id::center);
+                command(game, deployment_id::centre);
                 break;
 
             case 'd':
@@ -1211,7 +1211,7 @@ void deploymentInput(Game * game, Input input)
                  (y >= viewport::mapTop) && (y < viewport::mapBottom))
         {
             row = (y - viewport::mapTop) / 2;
-            centerView(s, ((x - viewport::mapLeft) / 2) + 1 - binary::parity(row), row);
+            centreView(s, ((x - viewport::mapLeft) / 2) + 1 - binary::parity(row), row);
         }
         else if ((input.type == EventType::Down) && (x >= deployment_layout::listX) && (x < deployment_layout::listRight) &&
                  (y >= deployment_layout::listY) && (y < deployment_layout::listBottom))

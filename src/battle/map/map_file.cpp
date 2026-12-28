@@ -56,10 +56,10 @@ bool readTiles(Reader reader, TileSet * set, int slot)
     }
 
     set->pixels.allocate(static_cast<size_t>(set->count) * board::tileArea);
-    set->colors.allocate(set->count);
+    set->colours.allocate(set->count);
     set->terrain.allocate(set->count);
 
-    if (!set->pixels || !set->terrain || !set->colors)
+    if (!set->pixels || !set->terrain || !set->colours)
     {
         return false;
     }
@@ -72,7 +72,7 @@ bool readTiles(Reader reader, TileSet * set, int slot)
 
     for (int i = 0; i < set->count; i++)
     {
-        set->colors.at(i) = word(&reader);
+        set->colours.at(i) = word(&reader);
     }
 
     for (int i = 0; i < set->count; i++)

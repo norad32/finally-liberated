@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/platform/files.hpp"
 #include "support/private_directory.hpp"
 #include <catch2/catch_test_macros.hpp>

@@ -9,7 +9,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
@@ -59,7 +59,7 @@ int deploymentCards(const Game * game,
             continue;
         }
 
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, enemy->keys.at(i));
 
         if (card == nullptr)
         {
@@ -99,7 +99,7 @@ bool regionalForce(Game * game, int armyIndex, const Regiment * enemy, int budge
     for (int strip = 0; strip < count; strip++)
     {
         const int i = indices.at(strip);
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, enemy->keys.at(i));
         const auto & cells = enemy->strips.at(strip);
 
         if (session->forceCount != 0)
@@ -141,7 +141,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 
     /* On a counterattack the AI builds first, against the empty player's minimum budget.
        Both armies auto-place. */
-    if ((session->flags & session_flag::defense) != 0)
+    if ((session->flags & session_flag::defence) != 0)
     {
         session->viewer = 1;
         setOnlyHuman(*session, session->viewer);
@@ -234,7 +234,7 @@ bool musterAi(Game * game, int armyIndex)
     }
 
     const Regiment & region = session->regions.at(session->enemyRegion).enemy;
-    const Regiment army = aiArmy(game->catalog, region, armyType, session->armies.at(armyIndex).budget, game->rng);
+    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).budget, game->rng);
     const int first = session->count;
     session->armies.at(armyIndex).companies = army.companies;
 

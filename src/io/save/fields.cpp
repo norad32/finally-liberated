@@ -8,7 +8,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
@@ -55,8 +55,8 @@ std::optional<std::vector<save_io::SavedPulse>> save_io::capturePulses(const Bat
         std::ranges::copy(field.snapshot.terrain, record.terrain.begin());
         std::ranges::copy(field.snapshot.height, record.height.begin());
         record.marked = static_cast<uint32_t>(field.marked);
-        record.x = field.center.x;
-        record.y = static_cast<int16_t>(field.center.y);
+        record.x = field.centre.x;
+        record.y = static_cast<int16_t>(field.centre.y);
         record.state = field.state;
         pulse.weapon = field.weapon->key;
 
@@ -99,7 +99,7 @@ bool restoreField(Map & map, Pulse & field)
         }
 
         field.action = 1;
-        weapon::markVortex(map, field.center);
+        weapon::markVortex(map, field.centre);
         return true;
     }
 
@@ -110,7 +110,7 @@ bool restoreField(Map & map, Pulse & field)
         return false;
     }
 
-    markPulseNeighbors(map, field.center);
+    markPulseNeighbours(map, field.centre);
     return true;
 }
 
@@ -151,7 +151,7 @@ bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Batt
 
         incoming |= (game.playMode != 0) || (pulse.owner == session.currentPlayer);
         pulse.marked = !pulse.vortex;
-        pulse.center = {.x = record.x, .y = record.y};
+        pulse.centre = {.x = record.x, .y = record.y};
         pulse.state = record.state;
 
         if (motion)
@@ -160,9 +160,9 @@ bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Batt
             pulse.direction = motion->direction;
         }
 
-        pulse.weapon = findWeapon(&game.catalog, weapon);
+        pulse.weapon = findWeapon(&game.catalogue, weapon);
 
-        if ((mapCell(session.map, pulse.center.x, pulse.center.y) == nullptr) || (pulse.weapon == nullptr) ||
+        if ((mapCell(session.map, pulse.centre.x, pulse.centre.y) == nullptr) || (pulse.weapon == nullptr) ||
             !restoreField(session.map, pulse))
         {
             return false;

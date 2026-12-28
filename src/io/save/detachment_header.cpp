@@ -3,7 +3,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
@@ -206,7 +206,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
 std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
                                                         const battle_file::DetachmentRecord & record,
                                                         Session & session,
-                                                        const Catalog & catalog,
+                                                        const Catalogue & catalogue,
                                                         DetachmentContext context,
                                                         int rosterIndex)
 {
@@ -238,7 +238,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
 
     session.armies.at(armyIndex).detachmentFlags.at(index) = header.flags;
     session.armies.at(armyIndex).losses.at(index) = record.losses;
-    const DetachmentCard * card = findDetachmentCard(&catalog, key);
+    const DetachmentCard * card = findDetachmentCard(&catalogue, key);
 
     if (card == nullptr)
     {

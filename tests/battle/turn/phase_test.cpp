@@ -4,7 +4,7 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/skirmish.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

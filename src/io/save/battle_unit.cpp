@@ -6,7 +6,7 @@
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/save_game.hpp"
@@ -88,7 +88,7 @@ void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 bool restorePose(LoadLog & log,
                  const SavedUnit & saved,
                  const Session & session,
-                 const Catalog & catalog,
+                 const Catalogue & catalogue,
                  Random & rng,
                  Unit * unit,
                  UnitClass unitClass,
@@ -129,7 +129,7 @@ bool restorePose(LoadLog & log,
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
         equipUnit(*unit, Dice{rng});
-        return restoreEquipment(log, saved, *unit, catalog);
+        return restoreEquipment(log, saved, *unit, catalogue);
     }
 
     return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
@@ -197,7 +197,7 @@ SavedUnit captureUnit(const Unit & unit)
 bool restoreUnit(LoadLog & log,
                  const SavedUnit & saved,
                  Session & session,
-                 const Catalog & catalog,
+                 const Catalogue & catalogue,
                  Random & rng,
                  const UnitType & type,
                  DetachmentContext context,
@@ -214,7 +214,7 @@ bool restoreUnit(LoadLog & log,
     unit->armyIndex = context.armyIndex;
     unit->detachment = context.index;
 
-    const auto header = restoreUnitHeader(log, saved.unit, session, catalog, *unit, unitSlot);
+    const auto header = restoreUnitHeader(log, saved.unit, session, catalogue, *unit, unitSlot);
 
     if (!header)
     {
@@ -223,7 +223,7 @@ bool restoreUnit(LoadLog & log,
 
     const UnitClass unitClass = type.unitClass();
 
-    if (!restorePose(log, saved, session, catalog, rng, unit, unitClass, *header))
+    if (!restorePose(log, saved, session, catalogue, rng, unit, unitClass, *header))
     {
         return log.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
     }

@@ -1,7 +1,7 @@
 #include "battle/combat/combat_rules.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>

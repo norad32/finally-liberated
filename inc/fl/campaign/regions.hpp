@@ -4,13 +4,16 @@
 #include <array>
 #include <cstdint>
 
-struct Catalog;
+struct Catalogue;
 struct Random;
 struct Reader;
 struct Regiment;
 struct Region;
 
-bool readRegions(Reader * reader, std::array<Region, map_limits::regionCount> & regions, Random * rng, const Catalog * catalog);
-bool readRegiment(Reader * reader, Regiment * dest, const Catalog * catalog);
-bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint8_t * army, const Catalog * catalog);
-bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_t * army, const Catalog * catalog);
+bool readRegions(Reader * reader,
+                 std::array<Region, map_limits::regionCount> & regions,
+                 Random * rng,
+                 const Catalogue * catalogue);
+bool readRegiment(Reader * reader, Regiment * dest, const Catalogue * catalogue);
+bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint8_t * army, const Catalogue * catalogue);
+bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_t * army, const Catalogue * catalogue);

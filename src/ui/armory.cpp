@@ -3,7 +3,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
@@ -38,16 +38,16 @@ constexpr int secondLine = 242;
 constexpr int lineLeft = 425;
 constexpr int lineTop = 260;
 constexpr int lineWidth = 197;
-constexpr int lineColor = 16;
+constexpr int lineColour = 16;
 constexpr int columnCount = 5;
 constexpr int columnTop = 262;
 constexpr int mountTop = 273;
-constexpr int center = 320;
+constexpr int centre = 320;
 constexpr int titleTop = 68;
 constexpr int suffixTop = 387;
 constexpr int captionTop = 374;
 constexpr int listType = 6;
-constexpr int mountCenter = 100;
+constexpr int mountCentre = 100;
 constexpr int visibleRows = 10;
 constexpr int pageSplit = 150;
 
@@ -174,7 +174,7 @@ bool selectMount(Game * game, int slot)
             break;
         }
 
-        const Weapon * weapon = findWeapon(&game->catalog, option.key);
+        const Weapon * weapon = findWeapon(&game->catalogue, option.key);
 
         if ((weapon == nullptr) || std::cmp_greater_equal(armory->choices, quick_ui::mountOptions))
         {
@@ -295,7 +295,8 @@ bool showUnit(Game * game)
 
         if (item->weapons.at(i) == nullptr)
         {
-            item->weapons.at(i) = prev >= 0 ? armory->items.at(prev).weapons.at(i) : findWeapon(&game->catalog, mount->initial);
+            item->weapons.at(i) =
+                prev >= 0 ? armory->items.at(prev).weapons.at(i) : findWeapon(&game->catalogue, mount->initial);
 
             if (item->weapons.at(i) == nullptr)
             {
@@ -500,7 +501,7 @@ void drawArmory(Game * game)
               armory_id::white);
     fill(surface,
          Rect{.x = armory_layout::lineLeft, .y = armory_layout::lineTop, .w = armory_layout::lineWidth, .h = 1},
-         armory_layout::lineColor);
+         armory_layout::lineColour);
     const std::array<int, 5> keys = {{1040, 1050, 1045, 1060, 1070}};
     const std::array<int, 5> x = {{426, 531, 561, 575, 604}};
     const Reader columns = resource(quick->resources.asFile(), "EncycStr");
@@ -520,10 +521,10 @@ void drawArmory(Game * game)
                 item->unitType->second.at(armory->slot),
                 armory_layout::labelLeft,
                 armory_layout::mountTop);
-    center(game,
+    centre(game,
            game->font.asFile(),
            armory->controls.front().label.front().data(),
-           armory_layout::center,
+           armory_layout::centre,
            armory_layout::titleTop,
            quick_ui::light);
     strcpy(text.data(), armory->controls.at(1).label.front().data());
@@ -532,11 +533,11 @@ void drawArmory(Game * game)
     if (last != nullptr)
     {
         char & suffix = text.at(static_cast<size_t>(last - text.data()) + 1);
-        center(game, game->font.asFile(), &suffix, armory_layout::center, armory_layout::suffixTop, quick_ui::light);
+        centre(game, game->font.asFile(), &suffix, armory_layout::centre, armory_layout::suffixTop, quick_ui::light);
         suffix = 0;
     }
 
-    center(game, game->font.asFile(), text.data(), armory_layout::center, armory_layout::captionTop, quick_ui::light);
+    centre(game, game->font.asFile(), text.data(), armory_layout::centre, armory_layout::captionTop, quick_ui::light);
 
     for (int i = 2; std::cmp_less(i, quick_ui::armoryControls); i++)
     {
@@ -562,16 +563,16 @@ void drawArmory(Game * game)
         const int width = textWidth(game->font.asFile(), label);
         fill(surface,
              Rect{
-                 .x = rect.x + armory_layout::mountCenter - (width / 2),
+                 .x = rect.x + armory_layout::mountCentre - (width / 2),
                  .y = rect.y + 4,
                  .w = width,
                  .h = armory_layout::rowPitch,
              },
              quick_ui::paper);
-        center(game,
+        centre(game,
                game->font.asFile(),
                label,
-               rect.x + armory_layout::mountCenter,
+               rect.x + armory_layout::mountCentre,
                rect.y + 4,
                i == armory->slot ? quick_ui::light : quick_ui::dim);
     }

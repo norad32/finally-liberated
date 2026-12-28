@@ -12,7 +12,7 @@
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/render/terrain.hpp"
@@ -116,7 +116,7 @@ uint16_t composite(uint16_t src, uint16_t dst)
 {
     if (binary::masked(src, sprite_art::filterBit) == 0)
     {
-        return color565(src);
+        return colour565(src);
     }
 
     return (blend(binary::masked((src >> sprite_art::sourceRedShift), sprite_art::channelMask),
@@ -248,7 +248,7 @@ void paintBuildingPixel(Game * game, int x, int y, int value, int mode, uint16_t
         return;
     }
 
-    uint16_t * dst = &game->session.view.color.at((y * canvas::width) + x);
+    uint16_t * dst = &game->session.view.colour.at((y * canvas::width) + x);
 
     if (binary::masked(v, sprite_art::filterBit) == 0)
     {
@@ -260,16 +260,16 @@ void paintBuildingPixel(Game * game, int x, int y, int value, int mode, uint16_t
         *depth = value;
     }
 
-    const uint16_t color = composite(v, *dst);
+    const uint16_t colour = composite(v, *dst);
     const Battle * battle = game->session.battle.get();
     BattleView & view = *game->session.battleView;
 
-    if ((battle != nullptr) && view.paintingImpact && (color != *dst))
+    if ((battle != nullptr) && view.paintingImpact && (colour != *dst))
     {
-        view.coveredTerrain.push_back({.x = x, .y = y, .color = *dst});
+        view.coveredTerrain.push_back({.x = x, .y = y, .colour = *dst});
     }
 
-    *dst = color;
+    *dst = colour;
 }
 
 void paintRun(Game * game, const Sprite & sprite, int pickCode, int mode, std::span<const uint8_t> pixels, const PaintRun & run)
@@ -306,7 +306,7 @@ void paintRun(Game * game, const Sprite & sprite, int pickCode, int mode, std::s
         }
         else
         {
-            /* Pick from projected runs. Buildings occlude the final color, not the unit's hit area. */
+            /* Pick from projected runs. Buildings occlude the final colour, not the unit's hit area. */
             const bool visible = ((*depth) == 0U) || (sprite.depth - dy >= 2 * *depth);
             SpritePixel * pixel = &game->session.view.overlay.at((py * canvas::width) + px + i);
             overlayPixel(pixel, v, sprite.depth - dy, pickCode, visible);
@@ -773,8 +773,8 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
 
         if (p->vortex)
         {
-            int x = p->center.x * board::tilePixels;
-            int y = screenY(session->map, p->center);
+            int x = p->centre.x * board::tilePixels;
+            int y = screenY(session->map, p->centre);
             constexpr int burstHeight = 8;
             int depth = p->stage == MovingBarrageStage::Dormant ? 0 : burstHeight;
 
@@ -798,8 +798,8 @@ void drawFields(Game * game, const Session * session, const Battle * battle)
 
         paintPose(game,
                   &view.pulse_art.at(p->action).at(p->frame),
-                  (p->center.x - session->left) * board::tilePixels,
-                  screenY(session->map, p->center) - (session->top * board::tilePixels),
+                  (p->centre.x - session->left) * board::tilePixels,
+                  screenY(session->map, p->centre) - (session->top * board::tilePixels),
                   -1);
     }
 }
@@ -915,9 +915,9 @@ void drawBacking(Game * game)
     {
         if ((battle != nullptr) && (view.backing_zoom == 0))
         {
-            /* The map control paints at the origin before centering.
-               Subsequent terrain paints leave off-viewport color intact. */
-            std::ranges::fill(session->view.color.view(), 0);
+            /* The map control paints at the origin before centring.
+               Subsequent terrain paints leave off-viewport colour intact. */
+            std::ranges::fill(session->view.colour.view(), 0);
             structures(game, 0, 0);
             structures(game, 0, 0);
         }
@@ -926,7 +926,7 @@ void drawBacking(Game * game)
         {
             std::copy_n(game->surface.pixels.at(y).data(),
                         session->map.viewWidth(),
-                        session->view.color.view().subspan(static_cast<size_t>(y) * canvas::width).data());
+                        session->view.colour.view().subspan(static_cast<size_t>(y) * canvas::width).data());
         }
 
         structures(game, session->left, session->top);
@@ -945,7 +945,7 @@ void drawBacking(Game * game)
 
 } // namespace
 
-/* Centering repaints before impact. A casualty can change building marks without
+/* Centring repaints before impact. A casualty can change building marks without
    repainting the backing until the next pan. */
 void drawBattleTerrain(Game * game)
 {
@@ -957,7 +957,7 @@ void drawBattleTerrain(Game * game)
     {
         for (int y = 0; y < viewport::height; y++)
         {
-            std::copy_n(session->view.color.view().subspan(static_cast<size_t>(y) * canvas::width).data(),
+            std::copy_n(session->view.colour.view().subspan(static_cast<size_t>(y) * canvas::width).data(),
                         session->map.viewWidth(),
                         game->surface.pixels.at(y).data());
         }
@@ -1112,7 +1112,7 @@ void drawFallen(Game * game)
 
 /* The overview draws a complete four-pixel cell for each segment of the outline,
    suppressing even a partially covered dot. */
-void overviewDot(Game * game, int x, int y, int color)
+void overviewDot(Game * game, int x, int y, int colour)
 {
     const Session * session = &game->session;
 
@@ -1146,7 +1146,7 @@ void overviewDot(Game * game, int x, int y, int color)
              .w = (left < viewport::mapLeft) || (left == viewport::mapRight - 1) ? 1 : 2,
              .h = 1,
          },
-         color);
+         colour);
 }
 
 void drawExplosions(Game * game, const Session * session, Battle * battle)
@@ -1486,22 +1486,22 @@ void drawOverviewUnit(Game * game, const Unit * unit, bool hidden, Position & po
 {
     if (!hidden)
     {
-        const int color = palette::armies.at(unit->armyIndex);
+        const int colour = palette::armies.at(unit->armyIndex);
         position = unit->position;
-        overviewDot(game, position.x, position.y, color);
+        overviewDot(game, position.x, position.y, colour);
 
         if (!unit->unmarkedRotation)
         {
             forEachExtraTile(*unit->unitType,
                              position,
-                             [game, color](Position tile)
+                             [game, colour](Position tile)
                              {
                                  /* The four-pixel cell at column 70 still contributes
                                     its left occupancy pixel at the clipped edge. */
                                  if ((static_cast<unsigned>(tile.x) <= sprite_art::mapCells) &&
                                      (static_cast<unsigned>(tile.y) < sprite_art::mapCells))
                                  {
-                                     overviewDot(game, tile.x, tile.y, color);
+                                     overviewDot(game, tile.x, tile.y, colour);
                                  }
                              });
         }
@@ -1967,7 +1967,7 @@ void drawSprites(Game * game)
         {
             const SpritePixel * pixel = &session->view.overlay.at((y * canvas::width) + x);
             uint16_t * dst = &game->surface.pixels.at(y).at(x);
-            *dst = session->view.color.at((y * canvas::width) + x);
+            *dst = session->view.colour.at((y * canvas::width) + x);
 
             /* After reprojecting, flush merged run spans rather than the full rectangle. The inclusive
                source tail rounds down to zero output width at half scale. */
@@ -1993,10 +1993,10 @@ void drawSprites(Game * game)
                                  (session->view.overlay.at((pixel.y * canvas::width) + pixel.x).pick_depth != 0U);
                       });
 
-        // Newer overlapping writes retain the oldest unexposed color.
+        // Newer overlapping writes retain the oldest unexposed colour.
         for (const auto & pixel : std::views::reverse(view.coveredTerrain))
         {
-            game->surface.pixels.at(pixel.y).at(pixel.x) = pixel.color;
+            game->surface.pixels.at(pixel.y).at(pixel.x) = pixel.colour;
         }
     }
 }

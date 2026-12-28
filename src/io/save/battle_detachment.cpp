@@ -49,12 +49,12 @@ std::optional<SavedDetachment> captureDetachment(const Session & session, int ar
 bool restoreDetachment(LoadLog & log,
                        const SavedDetachment & saved,
                        Session & session,
-                       const Catalog & catalog,
+                       const Catalogue & catalogue,
                        Random & rng,
                        DetachmentSlot slot)
 {
     const auto context = detachmentContext(session, slot.armyIndex, slot.index);
-    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalog, context, slot.rosterIndex);
+    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalogue, context, slot.rosterIndex);
 
     if (!header)
     {
@@ -71,7 +71,7 @@ bool restoreDetachment(LoadLog & log,
 
             if ((unitSlot >= saved.units.size()) ||
                 !restoreUnit(
-                    log, saved.units.at(unitSlot), session, catalog, rng, *run.type, context, static_cast<int>(unitSlot)))
+                    log, saved.units.at(unitSlot), session, catalogue, rng, *run.type, context, static_cast<int>(unitSlot)))
             {
                 return false;
             }

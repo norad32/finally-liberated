@@ -2,7 +2,7 @@
 
 #include "fl/io/save/save_game.hpp"
 
-struct Catalog;
+struct Catalogue;
 struct Random;
 struct Session;
 struct Unit;
@@ -19,7 +19,7 @@ struct DetachmentContext;
 [[nodiscard]] bool restoreUnit(LoadLog & log,
                                const SavedUnit & saved,
                                Session & session,
-                               const Catalog & catalog,
+                               const Catalogue & catalogue,
                                Random & rng,
                                const UnitType & type,
                                DetachmentContext context,

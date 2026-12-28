@@ -3,7 +3,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/header_file.hpp"
@@ -28,7 +28,7 @@ namespace save_io
 namespace
 {
 
-void initializeStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
+void initialiseStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
 {
     next.root = game.root;
     next.playMode = static_cast<int>(saved.playMode);
@@ -36,7 +36,7 @@ void initializeStage(Game & next, const Game & game, const SaveGame & saved, boo
     next.x = game.x;
     next.y = game.y;
     next.pointer_moved = game.pointer_moved;
-    static_cast<Catalog &>(next.catalog) = game.catalog.asCatalog();
+    static_cast<Catalogue &>(next.catalogue) = game.catalogue.asCatalogue();
     next.extra_clock_env = game.extra_clock_env;
     next.nextUnitId = game.nextUnitId;
     next.rng = game.rng;
@@ -94,8 +94,8 @@ stageGame(LoadLog & log, const Game & game, const SaveGame & saved, bool validat
         return std::unexpected(LoadError{.kind = LoadFailure::NoMemory, .detail = "no memory for the battle"});
     }
 
-    initializeStage(*staged, game, saved, validating);
-    const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalog);
+    initialiseStage(*staged, game, saved, validating);
+    const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalogue);
 
     if (destination && ((*destination == Destination::Battle) ? (saved.battle && restoreBattle(log, *saved.battle, *staged))
                                                               : openStrategicMap(staged.get(), false)))

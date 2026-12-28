@@ -2,7 +2,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/fields.hpp"
 #include <algorithm>
@@ -44,8 +44,8 @@ struct FieldLoad
     FieldLoad()
     {
         REQUIRE(game);
-        game->catalog.weapons = &vortex;
-        game->catalog.weapon_count = 1;
+        game->catalogue.weapons = &vortex;
+        game->catalogue.weapon_count = 1;
         auto & session = game->session;
         session.battle = std::make_unique<Battle>();
         session.battle->timing.vortex.front().count = 1;
@@ -112,14 +112,14 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[i
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapshotsOnResave", "[io][save][roundtrip]")
 {
     std::array<Weapon, 2> weapons{Weapon{.key = 1052, .flags = weapon_flag::specialClass}, vortex};
-    game->catalog.weapons = weapons.data();
-    game->catalog.weapon_count = weapons.size();
+    game->catalogue.weapons = weapons.data();
+    game->catalogue.weapon_count = weapons.size();
     game->session.battle->timing.pulse.front().count = 1;
     const auto original = std::make_unique<Battle>();
     original->pulseCount = 2;
     auto & field = original->pulses.front();
     field.weapon = &weapons.front();
-    field.center = {.x = 3, .y = -1};
+    field.centre = {.x = 3, .y = -1};
     field.owner = 1;
     field.radius = 2;
     field.direction = 6;
@@ -128,7 +128,7 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     field.stage = MovingBarrageStage::Dormant;
     auto & second = original->pulses.at(1);
     second.weapon = &weapons.back();
-    second.center = {.x = 6, .y = 1};
+    second.centre = {.x = 6, .y = 1};
     second.vortex = true;
     second.snapshot.terrain.front() = 3;
     second.stage = MovingBarrageStage::Dormant;

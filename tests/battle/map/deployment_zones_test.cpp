@@ -114,7 +114,7 @@ TEST_CASE("DeploymentZones_Should_KeepMapEdge_If_ArmyAttacksInRelief", "[battle]
     CHECK(layout(0x4200, attacker) == std::vector<ZoneRecord>{{0, 0, 15, 70, east, 100}});
 }
 
-TEST_CASE("DeploymentZones_Should_AddLimitedCenter_If_ArmyDefendsInRelief", "[battle][deployment]")
+TEST_CASE("DeploymentZones_Should_AddLimitedCentre_If_ArmyDefendsInRelief", "[battle][deployment]")
 {
     const auto expected = GENERATE(Layout{0x4100, {{0, 0, 15, 70, east, 85}, {25, 25, 20, 20, east, 25}}},
                                    Layout{0x4200, {{55, 0, 15, 70, west, 85}, {25, 25, 20, 20, west, 25}}},

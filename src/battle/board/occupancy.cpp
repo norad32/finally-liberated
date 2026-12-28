@@ -7,7 +7,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <array>
 #include <cstdint>
@@ -50,13 +50,13 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
 
 /* The second ring is tested only by large attackers. Both searches resolve a secondary
    cell back to the defender's anchor. */
-Position ringCell(Position center, int parity, int i)
+Position ringCell(Position centre, int parity, int i)
 {
     static constexpr std::array<int, 16> x = {{0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1}};
     static constexpr std::array<int, 16> y = {{-2, -1, -1, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1}};
     const int dx = i < 8 ? step_x.at(i) : x.at(i - 8);
     const int dy = i < 8 ? step_y.at(parity).at(i) : y.at(i - 8) - (binary::parity(i) * parity);
-    return Position{.x = center.x + dx, .y = center.y + dy, .facing = 0};
+    return Position{.x = centre.x + dx, .y = centre.y + dy, .facing = 0};
 }
 
 bool inContact(const Unit & attacker, const Unit & target)

@@ -5,7 +5,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/surface.hpp"
 #include <array>
@@ -24,7 +24,7 @@ struct TileSet
     int count{};
     int kind{};
     storage::Buffer<uint16_t> pixels;
-    storage::Buffer<uint16_t> colors;
+    storage::Buffer<uint16_t> colours;
     storage::Buffer<uint8_t> terrain;
 };
 

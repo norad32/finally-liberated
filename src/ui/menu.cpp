@@ -16,7 +16,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
@@ -324,9 +324,9 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     }
 
     if (!imageLoad(root, "bin/uniticon.img", &game->unit_icons, false) ||
-        !imageLoad(root, "bin/cardicon.img", &game->card_icons, false) || !loadCatalog(root, &game->catalog))
+        !imageLoad(root, "bin/cardicon.img", &game->card_icons, false) || !loadCatalogue(root, &game->catalogue))
     {
-        std::println(stderr, "Invalid icon or unit/weapon catalog");
+        std::println(stderr, "Invalid icon or unit/weapon catalogue");
         return false;
     }
 
@@ -1118,7 +1118,7 @@ void change(Game & game, int value)
 }
 
 // Drawing divides by count - 1, dragging by count.
-void centerThumb(Game & game)
+void centreThumb(Game & game)
 {
     const auto & hold = game.scrollHold;
     const int travel = std::max(hold.bar.w, hold.bar.h) - fixedHeight;
@@ -1161,7 +1161,7 @@ void press(Game & game, Rect bar, int index, int count, int page, ScrollHold::Se
 
     if (hold.step == 0)
     {
-        centerThumb(game);
+        centreThumb(game);
     }
     else
     {
@@ -1227,7 +1227,7 @@ bool handleHold(Game & game, Input input)
     }
     else if (hold.step == 0)
     {
-        centerThumb(game);
+        centreThumb(game);
     }
 
     return true;

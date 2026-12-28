@@ -16,7 +16,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <utility>
@@ -27,9 +27,9 @@ void weapon::launchVortex(BattleGame & game, const Unit & unit, Projectile & sho
     weapon::launchMissile(game, unit, shot);
 }
 
-void weapon::markVortex(Map & map, Position center)
+void weapon::markVortex(Map & map, Position centre)
 {
-    weapon::markPulse(map, center);
+    weapon::markPulse(map, centre);
 }
 
 void weapon::scatterVortex(BattleGame & game, Projectile & shot)
@@ -82,7 +82,7 @@ void weapon::landVortex(BattleGame & game, const Projectile & shot)
     battle.activity.pause(weapon::startDelayMs);
     battle.pulses.at(battle.pulseCount++) = Pulse{
         .weapon = shot.weapon,
-        .center = shot.cell,
+        .centre = shot.cell,
         .owner = game.battlefield.currentPlayer,
         .state = 3,
         .snapshot = vortex.ground,
@@ -156,27 +156,27 @@ void vortexHits(BattleGame & game, Unit & titan, const Weapon & weapon)
 void driftVortex(BattleGame & game, Pulse & field)
 {
     auto & map = game.battlefield.map;
-    const auto from = field.center;
+    const auto from = field.centre;
     const int direction = Dice{game.rng}.roll("barrage_event:1") % board::directions;
     const int distance = 1 + (Dice{game.rng}.roll("barrage_event:2") % 3);
     weapon::snapshot(map, from, field.snapshot, false);
 
     for (int i = 0; i < distance; i++)
     {
-        const Position next = board::adjacent(field.center, direction);
+        const Position next = board::adjacent(field.centre, direction);
 
         if (mapCell(map, next.x, next.y) == nullptr)
         {
             break;
         }
 
-        field.center = Position{.x = next.x, .y = next.y};
+        field.centre = Position{.x = next.x, .y = next.y};
     }
 
-    weapon::snapshot(map, field.center, field.snapshot, true);
+    weapon::snapshot(map, field.centre, field.snapshot, true);
     constexpr int step = 10;
-    const int dx = (field.center.x - from.x) * board::tilePixels;
-    const int dy = screenY(map, field.center) - screenY(map, from);
+    const int dx = (field.centre.x - from.x) * board::tilePixels;
+    const int dy = screenY(map, field.centre) - screenY(map, from);
     field.drift = Flight{
         .x = from.x * board::tilePixels,
         .y = screenY(map, from),
@@ -202,7 +202,7 @@ void weapon::vortexDamage(BattleGame & game, const Pulse & field)
     {
         auto & unit = battlefield.units.at(i);
 
-        if (!unit.isActive() || (staggeredDistance(unit.position, field.center) + unit.altitude > 1))
+        if (!unit.isActive() || (staggeredDistance(unit.position, field.centre) + unit.altitude > 1))
         {
             continue;
         }
@@ -232,13 +232,13 @@ void weapon::resolveVortex(BattleGame & game, Pulse & field)
 
     if (field.state < 2)
     {
-        weapon::snapshot(map, field.center, field.snapshot, false);
+        weapon::snapshot(map, field.centre, field.snapshot, false);
         field.action = 2;
         field.stage = MovingBarrageStage::Expiring;
         return;
     }
 
-    weapon::markPulse(map, field.center);
+    weapon::markPulse(map, field.centre);
     weapon::vortexDamage(game, field);
     field.action = 1;
 

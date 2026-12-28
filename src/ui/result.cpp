@@ -5,7 +5,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -51,7 +51,7 @@ constexpr int rowHeight = 200;
 constexpr int rowWidth = 282;
 constexpr int rightEdge = 301;
 constexpr int captionBytes = 96;
-constexpr int rowCenter = 161;
+constexpr int rowCentre = 161;
 constexpr int lineGap = 5;
 constexpr int detailOffset = 20;
 constexpr int headerHeight = 45;
@@ -74,11 +74,11 @@ constexpr int scoreBytes = 16;
 constexpr int rightScore = 580;
 constexpr int bannerLeft = 321;
 constexpr int bannerY = 170;
-constexpr int titleCenter = 170;
+constexpr int titleCentre = 170;
 constexpr int unitTop = 65;
 constexpr int detailTop = 85;
 constexpr unsigned reinforced = 16U;
-constexpr int defenseStage = 10;
+constexpr int defenceStage = 10;
 
 } // namespace result_layout
 
@@ -426,7 +426,7 @@ void companyRow(Game * game, int company, int y, bool selected)
     std::array<char, result_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
     label(game,
-          result_layout::rowCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+          result_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
           y + result_layout::lineGap,
           text.data(),
           ink);
@@ -435,7 +435,7 @@ void companyRow(Game * game, int company, int y, bool selected)
                            : company + 1;
     text::write(text, "Company %d    %s", number, session->view.report.labels.at(company).at(1).data());
     label(game,
-          result_layout::rowCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+          result_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
           y + result_layout::detailOffset,
           text.data(),
           ink);
@@ -596,7 +596,7 @@ void drawReportDetails(Game * game, Session * session)
                 continue;
             }
 
-            const DetachmentCard * card = findDetachmentCard(&game->catalog, reward->keys.at(i));
+            const DetachmentCard * card = findDetachmentCard(&game->catalogue, reward->keys.at(i));
 
             if (card != nullptr)
             {
@@ -657,7 +657,7 @@ void drawResult(Game * game)
         std::array<char, result_layout::captionBytes> text{};
         text::write(text, "Company %s    %s", session->company.front().data(), session->company.at(1).data());
         label(game,
-              result_layout::titleCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+              result_layout::titleCentre - (textWidth(game->font.asFile(), text.data()) / 2),
               result_layout::titleTop,
               text.data(),
               palette::light);
@@ -739,7 +739,7 @@ bool finishReport(Game * game, Input input, Session * session)
         {
             playMovie(game, session->noCompanyCommander ? "video/Scene17.smk" : "video/Scene16.smk");
         }
-        else if ((((session->flags & session_flag::defense) == 0) || resumeDefense(game)) && openStrategicMap(game, false))
+        else if ((((session->flags & session_flag::defence) == 0) || resumeDefence(game)) && openStrategicMap(game, false))
         {
             return true;
         }
@@ -762,7 +762,7 @@ bool finishReport(Game * game, Input input, Session * session)
                 return true;
             }
         }
-        else if (session->stage < result_layout::defenseStage)
+        else if (session->stage < result_layout::defenceStage)
         {
             playMovie(game, "video/Scene18.smk");
         }

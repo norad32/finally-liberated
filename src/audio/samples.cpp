@@ -4,7 +4,7 @@
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/music_filter.hpp"
 #include "fl/platform/files.hpp"
@@ -229,11 +229,11 @@ namespace
 
 unsigned requestSample(Game & game, const char * site, int key, int level)
 {
-    constexpr int centerPan = 64;
+    constexpr int centrePan = 64;
 
     if (game.observeSample != nullptr)
     {
-        game.observeSample(site, key, level, centerPan);
+        game.observeSample(site, key, level, centrePan);
     }
 
     return audio::playSample(game, key, level);
@@ -241,7 +241,7 @@ unsigned requestSample(Game & game, const char * site, int key, int level)
 
 unsigned bindBuffer(Mixer & mixer, Voice & voice)
 {
-    // Initializing the first free handle releases its old buffer. The
+    // Initialising the first free handle releases its old buffer. The
     // last device buffer fills the hole, changing the float mix order.
     auto buffers = std::span{mixer.buffers}.first(mixer.attached);
     const auto prior = std::ranges::find(buffers, &voice);

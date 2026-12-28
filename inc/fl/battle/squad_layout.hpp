@@ -2,7 +2,7 @@
 
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 
 struct BattleGame;

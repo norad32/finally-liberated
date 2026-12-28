@@ -31,7 +31,7 @@ constexpr int southRegion = 0x32b;
 
 constexpr int flankLimit = 25;
 constexpr int reliefEdgeLimit = 85;
-constexpr int reliefCenterLimit = 25;
+constexpr int reliefCentreLimit = 25;
 
 // Indexed by half the army's facing: north, east, south, west.
 using EdgeAreas = std::array<Rect, 4>;
@@ -45,7 +45,7 @@ constexpr EdgeAreas edgeAreas = {
     },
 };
 
-constexpr EdgeAreas assaultDefense = {
+constexpr EdgeAreas assaultDefence = {
     {
         {.x = 0, .y = 25, .w = 70, .h = 45},
         {.x = 0, .y = 0, .w = 45, .h = 70},
@@ -54,7 +54,7 @@ constexpr EdgeAreas assaultDefense = {
     },
 };
 
-constexpr EdgeAreas flankDefense = {
+constexpr EdgeAreas flankDefence = {
     {
         {.x = 10, .y = 55, .w = 50, .h = 15},
         {.x = 0, .y = 10, .w = 15, .h = 50},
@@ -93,7 +93,7 @@ constexpr std::array<std::array<DeploymentZone, 2>, 4> flanks = {
     },
 };
 
-constexpr Rect reliefCenter = {.x = 25, .y = 25, .w = 20, .h = 20};
+constexpr Rect reliefCentre = {.x = 25, .y = 25, .w = 20, .h = 20};
 
 } // namespace
 
@@ -165,11 +165,11 @@ DeploymentZones deploymentZones(int scenario, int armyIndex)
 
     if ((type == assault) && defender)
     {
-        home.area = assaultDefense.at(edge);
+        home.area = assaultDefence.at(edge);
     }
     else if ((type == flankAttack) && defender)
     {
-        home.area = flankDefense.at(edge);
+        home.area = flankDefence.at(edge);
     }
     else if (type == flankAttack)
     {
@@ -178,10 +178,10 @@ DeploymentZones deploymentZones(int scenario, int armyIndex)
     }
     else if ((type == relief) && defender)
     {
-        /* The original forgets the center's facing when the attacker starts on the right
+        /* The original forgets the centre's facing when the attacker starts on the right
            and reuses the previous battle's. Treat all four edges alike. */
         home.percentLimit = reliefEdgeLimit;
-        zones.entries.at(1) = {.area = reliefCenter, .facing = facing, .percentLimit = reliefCenterLimit};
+        zones.entries.at(1) = {.area = reliefCentre, .facing = facing, .percentLimit = reliefCentreLimit};
         zones.count = 2;
     }
 

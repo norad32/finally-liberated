@@ -2,7 +2,7 @@
 #include "fl/battle/deployment_zones.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/deployment.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -11,7 +11,7 @@
 using test_support::Deployment;
 using test_support::Muster;
 
-TEST_CASE_METHOD(Deployment, "CanPlace_Should_AllowReliefCenter_If_ArmyDefends", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "CanPlace_Should_AllowReliefCentre_If_ArmyDefends", "[battle][deployment]")
 {
     session->zones = deploymentZones(relief, 1);
     CHECK(canPlace(*session, 35, 35));
@@ -63,7 +63,7 @@ TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_IgnoreStrikeCraftPosition", "[
     CHECK(withinZoneLimits(*session, 0));
 }
 
-TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RejectRelief_If_CenterIsEmpty", "[battle][deployment]")
+TEST_CASE_METHOD(Muster, "WithinZoneLimits_Should_RejectRelief_If_CentreIsEmpty", "[battle][deployment]")
 {
     session->zones = deploymentZones(relief, 1);
     infantry.price = 10;

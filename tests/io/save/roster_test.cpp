@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
 #include "fl/campaign/forces.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
@@ -29,8 +29,8 @@ struct VeteranForce : RosterSave
     VeteranForce()
     {
         useCampaignForce();
-        game->catalog.detachmentCards = &card;
-        game->catalog.detachmentCardCount = 1;
+        game->catalogue.detachmentCards = &card;
+        game->catalogue.detachmentCardCount = 1;
         force.name = {'F', 'o', 'x'};
         force.actions = 1;
         force.roster.region = 8;
@@ -51,7 +51,7 @@ struct VeteranForce : RosterSave
         const auto saved = savedRoster();
         bytes.assign(saved.begin(), saved.end());
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        REQUIRE(readForce(&destination, &reader, &game->catalog));
+        REQUIRE(readForce(&destination, &reader, &game->catalogue));
     }
 };
 

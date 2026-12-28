@@ -17,7 +17,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
@@ -135,8 +135,8 @@ void burnWidely(BattleGame & game, Projectile & shot)
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
     const Position tile = shot.cell;
-    const Pixel center = combat::tilePoint(map, tile);
-    Pixel last = center;
+    const Pixel centre = combat::tilePoint(map, tile);
+    Pixel last = centre;
     burnTile(game, shot, tile);
 
     for (const int rotation : turns)
@@ -159,7 +159,7 @@ void burnWidely(BattleGame & game, Projectile & shot)
 
         if (rotation == turns.back())
         {
-            addFireBetween(battle, Dice{game.rng}, center, flank);
+            addFireBetween(battle, Dice{game.rng}, centre, flank);
         }
 
         burnTile(game, shot, adjacentTile);
@@ -167,11 +167,11 @@ void burnWidely(BattleGame & game, Projectile & shot)
     }
 }
 
-Pixel beyondMap(Pixel center, int direction)
+Pixel beyondMap(Pixel centre, int direction)
 {
     return {
-        .x = center.x + (board::tilePixels * step_x.at(direction)),
-        .y = center.y + (board::halfTile * (step_y.front().at(direction) + step_y.at(1).at(direction))),
+        .x = centre.x + (board::tilePixels * step_x.at(direction)),
+        .y = centre.y + (board::halfTile * (step_y.front().at(direction) + step_y.at(1).at(direction))),
     };
 }
 
@@ -210,7 +210,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     constexpr int endMs = 1000;
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
-    const Pixel center = combat::tilePoint(map, shot.cell);
+    const Pixel centre = combat::tilePoint(map, shot.cell);
     const Position next = board::adjacent(shot.cell, shot.flight.angle);
     const bool onMap = mapCell(map, next.x, next.y) != nullptr;
     const int range = shot.weapon->range;
@@ -229,7 +229,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
         return false;
     }
 
-    addFire(battle, center);
+    addFire(battle, centre);
 
     if (narrow)
     {
@@ -241,7 +241,7 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     }
 
     startSegment(
-        shot.flight, center, onMap ? combat::tilePoint(map, next) : beyondMap(center, shot.flight.angle), fireHeight, nextMs);
+        shot.flight, centre, onMap ? combat::tilePoint(map, next) : beyondMap(centre, shot.flight.angle), fireHeight, nextMs);
     shot.cell = onMap ? next : shot.cell;
     step++;
     return true;

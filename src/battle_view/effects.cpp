@@ -8,7 +8,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"

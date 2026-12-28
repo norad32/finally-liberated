@@ -1,5 +1,5 @@
 #include "fl/campaign/forces.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -15,7 +15,7 @@ namespace
 struct ForceRecord
 {
     DetachmentCard card{.key = 0x1234, .count = 3};
-    Catalog catalog{.detachmentCards = &card, .detachmentCardCount = 1};
+    Catalogue catalogue{.detachmentCards = &card, .detachmentCardCount = 1};
     std::array<uint8_t, 4130> regiment{'F', 'o', 'x'};
     std::array<uint8_t, 66> company{};
     std::array<uint8_t, 35> first{2, 3, 'R', 'e', 'd'};
@@ -51,7 +51,7 @@ struct ForceRecord
         bytes.append_range(second);
         bytes.push_back(0xe7); // First byte of the next record.
         reader = {.p = bytes.data(), .left = bytes.size()};
-        return readForce(&force, &reader, &catalog);
+        return readForce(&force, &reader, &catalogue);
     }
 };
 
@@ -114,6 +114,6 @@ TEST_CASE_METHOD(ForceRecord, "ReadForce_Should_RejectMultipleActions", "[campai
 
 TEST_CASE_METHOD(ForceRecord, "ReadForce_Should_RejectUnknownDetachmentCard", "[campaign][forces]")
 {
-    catalog.detachmentCardCount = 0;
+    catalogue.detachmentCardCount = 0;
     CHECK_FALSE(decode());
 }

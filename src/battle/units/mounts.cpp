@@ -1,6 +1,6 @@
 #include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -207,10 +207,10 @@ const MountOption * choice(const UnitType & unitType, int slot, const Weapon * g
 
 } // namespace
 
-bool mountWeapon(const Catalog * catalog, Unit & unit, int slot, int key)
+bool mountWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key)
 {
     int channel{};
-    const Weapon * gun = findWeapon(catalog, key);
+    const Weapon * gun = findWeapon(catalogue, key);
     const MountOption * option = choice(*unit.unitType, slot, gun, &channel);
 
     if (option == nullptr)

@@ -219,7 +219,7 @@ enum class MovingBarrageStage : uint8_t
 struct Pulse
 {
     const Weapon * weapon{};
-    Position center{};
+    Position centre{};
     int owner{};
     int state{};
     int radius{};

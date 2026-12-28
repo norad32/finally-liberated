@@ -58,7 +58,7 @@ through `target_sources`. Prefer small inputs over passing the whole `Game`.
 
 ### Add a weapon effect
 
-`WeaponEffect` in `inc/fl/io/catalog.hpp` names what each weapon does. An effect has its own
+`WeaponEffect` in `inc/fl/io/catalogue.hpp` names what each weapon does. An effect has its own
 file in `src/battle/weapons/`, with its launch and its impact. `launch.cpp` calls it from a
 `switch` without `default`, so the compiler reports an effect that is missing there.
 

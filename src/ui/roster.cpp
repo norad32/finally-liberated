@@ -3,7 +3,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/platform/files.hpp"
@@ -36,7 +36,7 @@ constexpr int skirmishMessage = 208;
 constexpr int refreshMs = 10;
 constexpr int labelCount = 26;
 constexpr int firstLabel = 310;
-constexpr int cardCenter = 90;
+constexpr int cardCentre = 90;
 constexpr int secondLabel = 14;
 constexpr int firstLabelY = 20;
 constexpr int secondLabelY = 50;
@@ -46,7 +46,7 @@ constexpr int cardHeight = 200;
 constexpr int cardRight = 180;
 constexpr int cardBottom = 199;
 constexpr int labelBytes = 48;
-constexpr int titleColor = 0x3def;
+constexpr int titleColour = 0x3def;
 constexpr int descriptionTop = 121;
 constexpr int candidateNameY = 7;
 constexpr int nameY = 14;
@@ -67,7 +67,7 @@ constexpr int entryWidth = 160;
 constexpr int entryHighlight = 0x7800;
 constexpr int entryIconTop = 27;
 constexpr int entryShadow = 0x1800;
-constexpr int entryCenter = 79;
+constexpr int entryCentre = 79;
 constexpr int singleLine = 8;
 constexpr int entrySecondLine = 13;
 constexpr int secondIcon = 135;
@@ -102,7 +102,7 @@ constexpr int rightAnchor = 77;
 constexpr int candidateAnchor = 75;
 constexpr int candidateSlot = 4;
 constexpr int pointsY = 397;
-constexpr int pointsCenter = 524;
+constexpr int pointsCentre = 524;
 constexpr int pointsBaseline = 405;
 constexpr int hintLeft = 27;
 constexpr int hintWidth = 363;
@@ -148,7 +148,7 @@ bool loadRoster(Game * game)
     const bool ork = game->session.armyType == army_type::ork;
     Rect area{};
     roster->strings = resource(quick->resources.asFile(), "DetchStr");
-    roster->cards.allocate(game->catalog.detachmentCardCount);
+    roster->cards.allocate(game->catalogue.detachmentCardCount);
     roster->previews.allocate(roster_layout::candidateSlot + 1);
     game->setup.plane.allocate(size_t{roster_layout::imageWidth} * roster_layout::imageHeight);
     roster->controls_count = ork ? roster_layout::orkCards : roster_layout::imperialCards;
@@ -198,14 +198,14 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
     }
 
     const DetachmentCard * old = narrow && (roster->count != 0) ? roster->cards.at(roster->index) : nullptr;
-    const size_t count = narrow ? static_cast<size_t>(roster->count) : game->catalog.detachmentCardCount;
+    const size_t count = narrow ? static_cast<size_t>(roster->count) : game->catalogue.detachmentCardCount;
     roster->count = roster->index = roster->first = 0;
 
     for (size_t i = 0; i < count; i++)
     {
         const DetachmentCard * item =
             narrow ? roster->cards.at(i)
-                   : &storage::at(std::span{game->catalog.detachmentCards, game->catalog.detachmentCardCount}, i);
+                   : &storage::at(std::span{game->catalogue.detachmentCards, game->catalogue.detachmentCardCount}, i);
 
         if ((item->key == roster_layout::imperialException) || (item->key == roster_layout::orkException) || (item->count == 0))
         {
@@ -263,7 +263,7 @@ void filterRoster(const Game * game, bool narrow)
     roster->repaint_list = narrow;
 }
 
-int neighbor(const QuickGame * quick, int id)
+int neighbour(const QuickGame * quick, int id)
 {
     const int step = id == roster_id::previous ? -1 : 1;
 
@@ -389,10 +389,10 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
         if ((mask == (masks.at(i) << binary::wordBits)) &&
             message(table, roster_layout::firstLabel + i, label.data(), sizeof label))
         {
-            center(game,
+            centre(game,
                    game->font.asFile(),
                    label.data(),
-                   x + roster_layout::cardCenter,
+                   x + roster_layout::cardCentre,
                    y + (i < roster_layout::secondLabel ? roster_layout::firstLabelY : roster_layout::secondLabelY),
                    quick_ui::light);
         }
@@ -401,10 +401,10 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
     if ((companyCommander->category.at(slot) == UINT32_MAX) &&
         message(table, roster_layout::lastLabel, label.data(), sizeof label))
     {
-        center(game,
+        centre(game,
                game->font.asFile(),
                label.data(),
-               x + roster_layout::cardCenter,
+               x + roster_layout::cardCentre,
                y + roster_layout::secondLabelY,
                quick_ui::light);
     }
@@ -512,25 +512,25 @@ void panel(Game * game, const Company * company, int j, int x, int y)
     if (!candidate)
     {
         text::write(text, "Detachment %d", static_cast<int8_t>(company->serial.at(j)));
-        center(game, font, text.data(), x + roster_layout::cardCenter, y + 3, roster_layout::titleColor);
-        center(game,
+        centre(game, font, text.data(), x + roster_layout::cardCentre, y + 3, roster_layout::titleColour);
+        centre(game,
                font,
                company->detachmentCommanders.at(j).data(),
-               x + roster_layout::cardCenter,
+               x + roster_layout::cardCentre,
                y + roster_layout::descriptionTop,
                roster_id::white);
     }
 
-    center(game,
+    centre(game,
            font,
            card->name.data(),
-           x + roster_layout::cardCenter,
+           x + roster_layout::cardCentre,
            y + (candidate ? roster_layout::candidateNameY : roster_layout::nameY),
            roster_id::white);
-    center(game,
+    centre(game,
            font,
            card->category.data(),
-           x + roster_layout::cardCenter,
+           x + roster_layout::cardCentre,
            y + (candidate ? roster_layout::candidateCategoryY : roster_layout::categoryY),
            roster_id::white);
 
@@ -553,12 +553,12 @@ void panel(Game * game, const Company * company, int j, int x, int y)
     if (detachment >= 0)
     {
         text::write(text, "%u of %d", game->session.armies.front().roster.strength.at(detachment), card->count);
-        center(game, font, text.data(), x + roster_layout::shortCountX, y + roster_layout::iconTop, roster_id::white);
+        centre(game, font, text.data(), x + roster_layout::shortCountX, y + roster_layout::iconTop, roster_id::white);
     }
     else
     {
         text::write(text, "%d", card->count);
-        center(game,
+        centre(game,
                font,
                text.data(),
                x + roster_layout::countX,
@@ -583,13 +583,13 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
     fill(surface,
          Rect{.x = x, .y = y + roster_layout::entryHeight, .w = roster_layout::entryWidth, .h = 1},
          roster_layout::entryShadow);
-    center(game,
+    centre(game,
            font,
            card->name.data(),
-           x + roster_layout::entryCenter,
+           x + roster_layout::entryCentre,
            y + (((*card->category.data()) != 0) ? 3 : roster_layout::singleLine),
            ink);
-    center(game, font, card->category.data(), x + roster_layout::entryCenter, y + roster_layout::entrySecondLine, ink);
+    centre(game, font, card->category.data(), x + roster_layout::entryCentre, y + roster_layout::entrySecondLine, ink);
     icon(game,
          game->card_icons.asImage(),
          card->icons.front() / roster_layout::iconBytes,
@@ -602,7 +602,7 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
          y + roster_layout::entryIconTop);
     std::array<char, roster_layout::fieldBytes> text{};
     text::write(text, "Cost:  %d", card->price);
-    center(game, font, text.data(), x + roster_layout::entryCenter, y + roster_layout::entryDetail, roster_id::white);
+    centre(game, font, text.data(), x + roster_layout::entryCentre, y + roster_layout::entryDetail, roster_id::white);
 
     if (card->price > game->setup.points.at(game->quick->player))
     {
@@ -679,7 +679,7 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
         const int state = game->pressed == id ? 2 : static_cast<int>(quick->focus == id);
         int frame = game->screen != Screen::Roster ? 0 : state;
 
-        if (((id == roster_id::previous) || (id == roster_id::next)) && (neighbor(quick, id) < 0))
+        if (((id == roster_id::previous) || (id == roster_id::next)) && (neighbour(quick, id) < 0))
         {
             frame = 3;
         }
@@ -710,11 +710,11 @@ void drawRoster(Game * game)
                 sizeof rank))
     {
         text::write(text, "%s %s", rank.data(), company->companyCommander->name.data());
-        center(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::rankTop, roster_id::white);
+        centre(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::rankTop, roster_id::white);
     }
 
     companyTitle(game, quick->slot, text.data(), sizeof text);
-    center(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::nameTop, roster_id::white);
+    centre(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::nameTop, roster_id::white);
 
     for (int i = 0; i < 4; i++)
     {
@@ -741,7 +741,7 @@ void drawRoster(Game * game)
 
     blit(surface, &roster->points, 0, roster_layout::candidateX, roster_layout::pointsY, false);
     text::write(text, "Resources: %d", game->setup.points.at(quick->player));
-    center(game, game->font.asFile(), text.data(), roster_layout::pointsCenter, roster_layout::pointsBaseline, quick_ui::light);
+    centre(game, game->font.asFile(), text.data(), roster_layout::pointsCentre, roster_layout::pointsBaseline, quick_ui::light);
     const bool focus = (quick->focus == roster_id::listControl) && (game->screen == Screen::Roster);
     /* The list shrinks to whole rows but the scrollbar keeps its 149-pixel extent. Its frame
        overlaps the outer bevel when only the rows are repainted. */
@@ -1011,7 +1011,7 @@ void command(Game * game, int id)
     }
     else if ((id == roster_id::previous) || (id == roster_id::next))
     {
-        const int slot = neighbor(quick, id);
+        const int slot = neighbour(quick, id);
 
         if (slot < 0)
         {
@@ -1187,7 +1187,7 @@ void rosterInput(Game * game, Input input)
         return;
     }
 
-    if ((id != 0) && (((id != roster_id::previous) && (id != roster_id::next)) || (neighbor(quick, id) >= 0)))
+    if ((id != 0) && (((id != roster_id::previous) && (id != roster_id::next)) || (neighbour(quick, id) >= 0)))
     {
         quick->focus = id;
     }

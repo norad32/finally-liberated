@@ -7,7 +7,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/surface.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>

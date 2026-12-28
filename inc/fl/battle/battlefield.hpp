@@ -25,7 +25,7 @@ inline constexpr uint32_t quickBattle = 2U;
 inline constexpr uint32_t tacticalSave = 4U;
 inline constexpr uint32_t deployment = 8U;
 inline constexpr uint32_t tutorial = 0x80U;
-inline constexpr uint32_t defense = 0x40U;
+inline constexpr uint32_t defence = 0x40U;
 
 } // namespace session_flag
 

@@ -59,12 +59,12 @@ struct RegionRecord
     Title map{};
     int32_t x{};
     int32_t y{};
-    std::array<int8_t, record_size::directions> neighbors{};
+    std::array<int8_t, record_size::directions> neighbours{};
     uint16_t scenario{};
 
     static void fields(auto & file, auto & region)
     {
-        file(region.label, region.income, region.text, region.map, region.x, region.y, region.neighbors, region.scenario);
+        file(region.label, region.income, region.text, region.map, region.x, region.y, region.neighbours, region.scenario);
     }
 };
 

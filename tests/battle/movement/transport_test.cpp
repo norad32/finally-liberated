@@ -5,7 +5,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/transport.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/skirmish.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>

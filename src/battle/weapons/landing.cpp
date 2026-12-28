@@ -2,7 +2,7 @@
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 
 bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 {

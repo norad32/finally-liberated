@@ -10,7 +10,7 @@
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstdlib>
 

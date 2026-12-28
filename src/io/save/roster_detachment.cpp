@@ -1,7 +1,7 @@
 #include "io/save/roster_detachment.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
@@ -37,14 +37,18 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     return record;
 }
 
-bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int armyIndex)
+bool restoreQuickDetachments(LoadLog & log,
+                             Session & session,
+                             const Catalogue & catalogue,
+                             const Regiment & army,
+                             int armyIndex)
 {
     Army & target = session.armies.at(armyIndex);
     auto & roster = session.armies.at(armyIndex).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        const DetachmentCard * card = findDetachmentCard(&catalog, army.keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&catalogue, army.keys.at(i));
 
         if ((card == nullptr) || (card->count == 0))
         {

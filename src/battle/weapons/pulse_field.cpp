@@ -195,7 +195,7 @@ void pollPulses(BattleGame & game)
             continue;
         }
 
-        game.events(battle_event::CellActed{.cell = pulse.center});
+        game.events(battle_event::CellActed{.cell = pulse.centre});
         battle->effectBusy = true;
         pulse.stage = MovingBarrageStage::Touchdown;
         /* Arming does not pause the sprite. Reissuing the Pulsa pose at the same anchor

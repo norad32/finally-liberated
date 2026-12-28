@@ -20,7 +20,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
@@ -34,7 +34,7 @@ constexpr int firstDelayMs = 100;
 constexpr int beamSpacingMs = 320;
 constexpr int impactHeight = 8;
 
-/* The two rings are centered on the lifted unit but indexed by the shooter's parity. The
+/* The two rings are centred on the lifted unit but indexed by the shooter's parity. The
    last lookup survives an empty search. */
 const Unit * landingVictim(const Battlefield & battlefield, Dice dice, const Unit & attacker, const Unit & target)
 {

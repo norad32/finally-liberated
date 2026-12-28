@@ -10,7 +10,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -62,7 +62,7 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
 {
     const auto & times = battle.timing.blast.ms;
 
-    /* Each center flash owns its callback. An active casualty keeps its completion delay even
+    /* Each centre flash owns its callback. An active casualty keeps its completion delay even
        if the flash ends first. */
     int active = 0;
 

@@ -507,7 +507,7 @@ bool Display::handleMovieEvent(const SDL_Event & event, std::optional<uint64_t> 
 
 int Display::run(const char * dataRoot, const char * options)
 {
-    // A cold window surface can take longer to initialize than the first
+    // A cold window surface can take longer to initialise than the first
     // Smacker audio packet lasts. Present black before starting either clock.
     if (!window_ || !frame_ || !present() || ((audio_ != nullptr) && !SDL_ResumeAudioStreamDevice(audio_)))
     {

@@ -1,6 +1,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("UnitWeapon_Should_ReturnReplacement_If_WeaponSlotIsConfigurable", "[battle][weapons]")

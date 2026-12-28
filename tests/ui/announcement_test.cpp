@@ -3,7 +3,7 @@
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "support/battle_feedback.hpp"
 #include "support/typeface.hpp"

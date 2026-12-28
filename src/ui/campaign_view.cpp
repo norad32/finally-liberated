@@ -5,7 +5,7 @@
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/media/movie.hpp"
 #include "fl/surface.hpp"
@@ -40,7 +40,7 @@ constexpr int statusHeight = 15;
 constexpr int statusBaseline = 441;
 constexpr int actionLeft = 177;
 constexpr int regionLeft = 247;
-constexpr int countCenter = 25;
+constexpr int countCentre = 25;
 constexpr int countY = 459;
 constexpr int selectedTint = 0x6000;
 constexpr int normalTint = 0x1800;
@@ -93,7 +93,7 @@ void marker(const Game * game, const Region * region, int icon, int edge, int of
 
             if ((edge != 0) && ((x == 0) || (y == 0) || (x == w - 1) || (y == h)))
             {
-                *dst = color565(edge);
+                *dst = colour565(edge);
             }
             else if (y < h)
             {
@@ -181,7 +181,7 @@ void drawRewards(Game * game, const Session * session, int j)
 {
     for (int i = 0; i < board::directions; i++)
     {
-        const int region = binary::signExtend(session->regions.at(j).neighbors.at(i));
+        const int region = binary::signExtend(session->regions.at(j).neighbours.at(i));
 
         if (static_cast<unsigned>(region) >= map_limits::regionCount)
         {
@@ -196,7 +196,7 @@ void drawRewards(Game * game, const Session * session, int j)
         }
 
         const DetachmentCard * last =
-            findDetachmentCard(&game->catalog, other->enemy.keys.at(other->enemy.detachmentCount - 1));
+            findDetachmentCard(&game->catalogue, other->enemy.keys.at(other->enemy.detachmentCount - 1));
 
         if (last != nullptr)
         {
@@ -209,7 +209,7 @@ void drawRewards(Game * game, const Session * session, int j)
 
         if (!other->mobile.empty())
         {
-            last = findDetachmentCard(&game->catalog, other->mobileCardKey);
+            last = findDetachmentCard(&game->catalogue, other->mobileCardKey);
 
             if (last != nullptr)
             {
@@ -298,7 +298,7 @@ void drawStrategicMapControls(Game * game,
     paintText(out,
               game->font.asFile(),
               text.data(),
-              strategic_map_rules::countCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+              strategic_map_rules::countCentre - (textWidth(game->font.asFile(), text.data()) / 2),
               strategic_map_rules::countY,
               palette::white);
     Image icons = game->unit_icons.asImage();
@@ -380,7 +380,7 @@ void drawStrategicMap(Game * game)
         offsets.at(region) -= strategic_map_rules::iconOverlap;
     }
 
-    /* Each occupied region reveals its own neighbors, independently
+    /* Each occupied region reveals its own neighbours, independently
        of the selected regiment's movement shading. */
     for (int j = 0; j < map_limits::regionCount; j++)
     {
@@ -392,7 +392,7 @@ void drawStrategicMap(Game * game)
         drawRewards(game, session, j);
     }
 
-    /* Show mobile armies even beyond neighboring regions. The counterattack prompt still
+    /* Show mobile armies even beyond neighbouring regions. The counterattack prompt still
        covers the previous Strategic Map. */
     for (int i = 0; (i < strategic_map_rules::regionLimit) && (game->screen != Screen::StrategicMapAttack); i++)
     {
@@ -403,7 +403,7 @@ void drawStrategicMap(Game * game)
             continue;
         }
 
-        const DetachmentCard * last = findDetachmentCard(&game->catalog, r->mobileCardKey);
+        const DetachmentCard * last = findDetachmentCard(&game->catalogue, r->mobileCardKey);
 
         if (last != nullptr)
         {

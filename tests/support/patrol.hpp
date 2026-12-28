@@ -5,7 +5,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/session.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>

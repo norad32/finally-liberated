@@ -4,7 +4,7 @@
 #include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/core/options.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstdint>
 
@@ -16,7 +16,7 @@ struct BattleGame
     Random rng{};
     EventSink events;
     Options options{};
-    CatalogStorage catalog;
+    CatalogueStorage catalogue;
     CommandLog * commandLog{};
     void (*searchStep)(BattleGame & game){};
 };

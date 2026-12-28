@@ -16,7 +16,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -45,7 +45,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     const Battlefield & battlefield = game.battlefield;
     const Weapon * weapon = shot.weapon;
     /* The initial aim follows the squad leader sprite. Only a penetrating
-       hit replaces that point with the center of the target tile. */
+       hit replaces that point with the centre of the target tile. */
     Pixel aim = weapon::aimAtUnit(battlefield, target, shot.cell);
 
     const bool inBubble = (attacker.flags & unit_flag::inBubble) != 0U;

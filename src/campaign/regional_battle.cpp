@@ -5,7 +5,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
@@ -35,7 +35,7 @@ bool loadSessionRegions(Game * game)
 
     Reader records = readerOf(file.asFile().contents());
 
-    if (!readRegions(&records, session->regions, &game->rng, &game->catalog) || (records.left != 0U))
+    if (!readRegions(&records, session->regions, &game->rng, &game->catalogue) || (records.left != 0U))
     {
         return false;
     }
@@ -66,7 +66,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     session->forceCount = old->forceCount;
     session->force_index = old->force_index;
     session->forces = old->forces;
-    const bool defending = (session->flags & session_flag::defense) != 0;
+    const bool defending = (session->flags & session_flag::defence) != 0;
 
     if (!defending)
     {
@@ -98,7 +98,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     if (ok && !defending && (!field->mobile.empty()))
     {
         Reader raw = readerOf(field->mobile);
-        ok = readRegiment(&raw, &field->enemy, &game->catalog) && (raw.left == 0U);
+        ok = readRegiment(&raw, &field->enemy, &game->catalogue) && (raw.left == 0U);
 
         if (ok)
         {
@@ -166,7 +166,7 @@ bool attackRegion(Game * game, int region)
     }
 
     next->root = game->root;
-    static_cast<Catalog &>(next->catalog) = game->catalog.asCatalog();
+    static_cast<Catalogue &>(next->catalogue) = game->catalogue.asCatalogue();
     next->rng = game->rng;
     next->extra_clock_env = game->extra_clock_env;
     Session * session = &next->session;

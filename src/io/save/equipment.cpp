@@ -2,7 +2,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"
@@ -97,7 +97,7 @@ void restoreDamagedChannels(Unit & unit)
     }
 }
 
-bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit & unit, const Catalog & catalog)
+bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit & unit, const Catalogue & catalogue)
 {
     const UnitType & type = *unit.unitType;
 
@@ -114,7 +114,7 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
 
         if (configurable)
         {
-            if (!mountWeapon(&catalog, unit, i, key))
+            if (!mountWeapon(&catalogue, unit, i, key))
             {
                 return log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
@@ -163,7 +163,7 @@ battle_file::TitanRecord captureTitan(const Unit & unit)
     return titan;
 }
 
-bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const Catalog & catalog)
+bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const Catalogue & catalogue)
 {
     constexpr unsigned driveMask = 0xc000U;
     const UnitType & type = *unit.unitType;
@@ -213,7 +213,7 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
         return log.reject(LoadFailure::Damaged, "shots {:#x}, snap fire {:#x}", unit.uses, unit.snapFireShots);
     }
 
-    return saved.titan && restoreTitan(log, *saved.titan, unit, catalog);
+    return saved.titan && restoreTitan(log, *saved.titan, unit, catalogue);
 }
 
 } // namespace save_io

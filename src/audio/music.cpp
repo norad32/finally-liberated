@@ -155,7 +155,7 @@ void enqueue(audio::Fades & fades, unsigned duration_ms, int track)
 
 void updateTheme(Game & game)
 {
-    // Staging a save or neighboring battle can cross the menu internally.
+    // Staging a save or neighbouring battle can cross the menu internally.
     // Only dispatch the theme when that screen reaches the host.
     if ((game.screen != Screen::Menu) && (game.screen != Screen::StrategicMap))
     {

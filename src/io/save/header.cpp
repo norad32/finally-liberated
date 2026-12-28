@@ -80,8 +80,8 @@ bool isValidHint(int flags, unsigned battleHint)
         return battleHint == 0U;
     }
 
-    if ((flags == 4) || (flags == slot_rules::reinforcedSave) || (flags == slot_rules::defenseSave) ||
-        (flags == slot_rules::reinforcedDefenseSave))
+    if ((flags == 4) || (flags == slot_rules::reinforcedSave) || (flags == slot_rules::defenceSave) ||
+        (flags == slot_rules::reinforcedDefenceSave))
     {
         return battleHint == 1U;
     }

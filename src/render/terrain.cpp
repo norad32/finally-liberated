@@ -150,14 +150,14 @@ bool pickCell(const Map * map, int left, int top, int zoom, int px, int py, int 
 namespace
 {
 
-uint16_t shade(uint16_t color, unsigned strength, unsigned greenBits)
+uint16_t shade(uint16_t colour, unsigned strength, unsigned greenBits)
 {
     constexpr unsigned channelMask = 31U;
     constexpr unsigned channelBits = 5;
     constexpr unsigned fullStrength = 45;
     const unsigned red = greenBits + channelBits;
-    const auto component = [color, strength](unsigned shift)
-    { return (((unsigned{color} >> shift) & channelMask) * strength / fullStrength) << shift; };
+    const auto component = [colour, strength](unsigned shift)
+    { return (((unsigned{colour} >> shift) & channelMask) * strength / fullStrength) << shift; };
     return static_cast<uint16_t>(component(red) | component(greenBits) | component(0));
 }
 
@@ -329,7 +329,7 @@ void drawOverviewColumn(const Map * map, Surface * surface, int x)
         const Cell * c = mapCell(*map, x, y);
         const int flags = c->flags;
         uint16_t v = map->sets.at(binary::masked(flags, board::setMask))
-                         .colors.at(binary::masked(binary::floorShift(flags, terrain_art::tileShift), terrain_art::tileIndex));
+                         .colours.at(binary::masked(binary::floorShift(flags, terrain_art::tileShift), terrain_art::tileIndex));
 
         if (c->outside || (binary::parity(c->feature) != 0))
         {

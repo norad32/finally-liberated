@@ -11,7 +11,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/skirmish.hpp"
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,7 +24,7 @@ struct Fields : test_support::Skirmish
     static constexpr int frameMs = 10;
     static constexpr int endingState = 5;
     static constexpr int road = 2;
-    static constexpr Position center{.x = 18, .y = 18};
+    static constexpr Position centre{.x = 18, .y = 18};
 
     Fields()
     {
@@ -41,7 +41,7 @@ struct Fields : test_support::Skirmish
     Pulse & addField(MovingBarrageStage stage, int owner = 0)
     {
         Pulse & field = battle->pulses.at(battle->pulseCount++);
-        field = Pulse{.weapon = &gun, .center = center, .owner = owner, .state = endingState, .radius = 1, .stage = stage};
+        field = Pulse{.weapon = &gun, .centre = centre, .owner = owner, .state = endingState, .radius = 1, .stage = stage};
         field.snapshot.terrain.fill(board::fieldTerrain);
         field.snapshot.height.fill(board::fieldTerrain);
         return field;
@@ -81,35 +81,35 @@ TEST_CASE_METHOD(Fields, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][wea
 
 TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceFieldWhereShotLands", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = center, .data = PulsaShot{}};
+    const Projectile shot{.weapon = &gun, .cell = centre, .data = PulsaShot{}};
     weapon::landPulsaRokkit(*game, shot);
     REQUIRE(battle->pulseCount == 1);
-    CHECK(battle->pulses.front().center.x == center.x);
-    CHECK(battle->pulses.front().center.y == center.y);
+    CHECK(battle->pulses.front().centre.x == centre.x);
+    CHECK(battle->pulses.front().centre.y == centre.y);
 }
 
 TEST_CASE_METHOD(Fields, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .cell = center, .data = PulsaShot{.offMap = true}};
+    const Projectile shot{.weapon = &gun, .cell = centre, .data = PulsaShot{.offMap = true}};
     weapon::landPulsaRokkit(*game, shot);
     CHECK(battle->pulseCount == 0);
 }
 
-TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCenterAndNeighbours", "[battle][weapons]")
+TEST_CASE_METHOD(Fields, "MarkVortex_Should_CoverCentreAndNeighbours", "[battle][weapons]")
 {
-    weapon::markVortex(session->map, center);
-    CHECK(terrain(center) == board::fieldTerrain);
+    weapon::markVortex(session->map, centre);
+    CHECK(terrain(centre) == board::fieldTerrain);
 
     for (int direction = 0; direction < board::directions; direction++)
     {
-        CHECK(terrain(board::adjacent(center, direction)) == board::fieldTerrain);
+        CHECK(terrain(board::adjacent(centre, direction)) == board::fieldTerrain);
     }
 }
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_CoverGround_If_FieldDetonates", "[battle][weapons]")
 {
     detonate(addField(MovingBarrageStage::Touchdown));
-    CHECK(terrain(center) == board::fieldTerrain);
+    CHECK(terrain(centre) == board::fieldTerrain);
 }
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses", "[battle][weapons]")
@@ -117,23 +117,23 @@ TEST_CASE_METHOD(Fields, "AdvancePulses_Should_RestoreGround_If_FieldCollapses",
     detonate(addField(MovingBarrageStage::Touchdown));
     advancePulses(*game, frameMs);
     CHECK(battle->pulseCount == 0);
-    CHECK(terrain(center) == road);
+    CHECK(terrain(centre) == road);
 }
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_ThrowUnitClear_If_FieldDetonatesBeneathIt", "[battle][weapons]")
 {
-    target->position = center;
+    target->position = centre;
     detonate(addField(MovingBarrageStage::Touchdown));
     CHECK(battle->pushCount == 1);
-    CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) > 1);
+    CHECK(staggeredDistance(centre.x, centre.y, target->position.x, target->position.y) > 1);
 }
 
 TEST_CASE_METHOD(Fields, "AdvancePulses_Should_LeaveTitanInPlace_If_FieldDetonatesBeneathIt", "[battle][weapons]")
 {
-    target->position = center;
+    target->position = centre;
     target->flags |= unit_flag::titan;
     detonate(addField(MovingBarrageStage::Touchdown));
-    CHECK(staggeredDistance(center.x, center.y, target->position.x, target->position.y) == 0);
+    CHECK(staggeredDistance(centre.x, centre.y, target->position.x, target->position.y) == 0);
 }
 
 TEST_CASE_METHOD(Fields, "ArmFields_Should_WaitForOwner", "[battle][weapons]")
@@ -190,7 +190,7 @@ TEST_CASE_METHOD(Fields, "PollPulses_Should_StartWithdrawal_If_UnitsRetreat", "[
 TEST_CASE_METHOD(Fields, "AdvanceProjectiles_Should_PlaceField_If_PulsaRokkitLands", "[battle][weapons]")
 {
     gun.flags = weapon_flag::specialClass;
-    battle->shots.front() = {.weapon = &gun, .cell = center, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
+    battle->shots.front() = {.weapon = &gun, .cell = centre, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
     battle->shotCount = 1;
     advanceProjectiles(*game, 1);
     CHECK(battle->shotCount == 0);

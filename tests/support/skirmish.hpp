@@ -12,7 +12,7 @@
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
 #include "fl/battle_view/poses.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
 #include <catch2/catch_test_macros.hpp>

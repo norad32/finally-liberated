@@ -71,7 +71,7 @@ int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const ui
 
 int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored)
 {
-    constexpr int neighborRadius = 8;
+    constexpr int neighbourRadius = 8;
     constexpr int nearbyBonus = 7;
     int score = 0;
     int nearby = 0;
@@ -87,7 +87,7 @@ int spacingScore(const Battlefield & battlefield, const Unit & unit, Position po
 
         const int distance = staggeredDistance(position, other.position);
 
-        if (distance > neighborRadius)
+        if (distance > neighbourRadius)
         {
             continue;
         }

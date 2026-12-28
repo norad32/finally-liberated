@@ -9,7 +9,7 @@ namespace combat
 {
 
 void collapse(BattleGame & game, Structure * structure);
-void damageGround(BattleGame & game, Position center, int power, int radius);
+void damageGround(BattleGame & game, Position centre, int power, int radius);
 void areaHit(BattleGame & game, const Projectile & projectile);
 
 } // namespace combat

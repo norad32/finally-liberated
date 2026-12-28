@@ -1,7 +1,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
@@ -57,7 +57,7 @@ constexpr int thirdLine = 41;
 constexpr int longHeading = 57;
 constexpr int middleColumn = 80;
 constexpr int ruleWidth = 195;
-constexpr int ruleColor = 16;
+constexpr int ruleColour = 16;
 constexpr int columnCount = 5;
 constexpr int labelHeight = 11;
 constexpr int photoWidth = 448;
@@ -127,9 +127,9 @@ void directory(Game * game)
     Setup * setup = &game->setup;
     setup->first = setup->index = setup->total = 0;
 
-    for (size_t i = 0; i < game->catalog.unitTypeCount; i++)
+    for (size_t i = 0; i < game->catalogue.unitTypeCount; i++)
     {
-        const UnitType * unitType = &storage::at(std::span{game->catalog.unitTypes, game->catalog.unitTypeCount}, i);
+        const UnitType * unitType = &storage::at(std::span{game->catalogue.unitTypes, game->catalogue.unitTypeCount}, i);
 
         if ((unitType->key == codex_layout::imperialException) || (unitType->key == codex_layout::orkException))
         {
@@ -191,7 +191,7 @@ void selectPage(Game * game, const char * name)
 bool openCodex(Game * game)
 {
     Setup * setup = &game->setup;
-    setup->rows.allocate(game->catalog.unitTypeCount);
+    setup->rows.allocate(game->catalogue.unitTypeCount);
     setup->plane.allocate(art::previewArea);
 
     if (!setup->rows || !setup->plane || !readAsset(game->root, "char77.fnt", &setup->small_font) ||
@@ -596,7 +596,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
         heading = y + codex_layout::longHeading;
     }
 
-    fill(&game->surface, Rect{.x = x + 2, .y = heading - 4, .w = codex_layout::ruleWidth, .h = 1}, codex_layout::ruleColor);
+    fill(&game->surface, Rect{.x = x + 2, .y = heading - 4, .w = codex_layout::ruleWidth, .h = 1}, codex_layout::ruleColour);
     const std::array<int, 5> keys = {{1040, 1050, 1045, 1060, 1070}};
     const std::array<int, 5> offsets = {{3, 108, 138, 152, 181}};
 
