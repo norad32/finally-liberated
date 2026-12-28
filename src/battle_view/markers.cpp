@@ -3,6 +3,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
@@ -283,7 +284,7 @@ void mark(Game & game, const battle_event::StrikeEnded & event)
     {
         game.session.battle->markerTime = marker_state::markerDue;
         showSelection(game, event.unitIndex);
-        refreshSelection(&game.session);
+        redrawMap(game.session, updateRange(game.session));
     }
 }
 
@@ -330,18 +331,9 @@ void mark(Game & game, const battle_event::RoundStarted & event)
 
 } // namespace
 
-void showRange(Session & session)
+void showRange(Game & game)
 {
-    if (updateRange(session))
-    {
-        BattleView & view = *session.battleView;
-        view.terrain_dirty = view.repaint = true;
-    }
-}
-
-void refreshSelection(Session * session)
-{
-    redrawMap(*session, updateRange(*session));
+    std::ignore = submit(game, battle_command::ShowRange{.mode = game.session.battle->range});
 }
 
 void battle_markers::listen(Game & game)

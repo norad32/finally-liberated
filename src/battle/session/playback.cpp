@@ -27,6 +27,7 @@ std::optional<size_t> playBack(Game & game, std::span<const RecordedCommand> log
             }
         }
 
+        game.rng.state = entry.random;
         std::ignore = submit(game, entry.command);
 
         if (stateHash(game.session, game.rng) != entry.hash)

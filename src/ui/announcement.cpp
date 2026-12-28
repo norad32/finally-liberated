@@ -10,6 +10,7 @@
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
 #include <array>
+#include <tuple>
 
 namespace announcement_rules
 {
@@ -81,10 +82,9 @@ void startTurn(Game * game, Session * session)
         return;
     }
 
-    session->battle->range = 0;
     battle_sound::selectForBattle(*game, session->units.at(session->selected));
     battle_view::follow(game, &session->units.at(session->selected), battle_view::Framing::IncludeTarget);
-    refreshSelection(session);
+    std::ignore = submit(*game, battle_command::ShowRange{});
 }
 
 void handleButton(Game * game, Input input, Session * session)

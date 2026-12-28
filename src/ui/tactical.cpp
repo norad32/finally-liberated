@@ -460,8 +460,11 @@ bool battleCell(const Session * session, int x, int y, int * col, int * row)
     return true;
 }
 
-int panelWeaponRow(Session * session, int y, bool click, Unit * unit)
+int panelWeaponRow(Game & game, int y, bool click)
 {
+    const Session * session = &game.session;
+    const Unit * unit = &session->units.at(session->selected);
+
     if (y >= tactical_layout::bankBottom)
     {
         if ((unit->flags & unit_flag::shielded) != 0U)
@@ -502,21 +505,19 @@ int panelWeaponRow(Session * session, int y, bool click, Unit * unit)
     {
         if (bank == 2)
         {
-            if (row == unitType->mount.front())
+            const bool alternate = (unit->flags & unit_flag::alternateBank) != 0U;
+
+            if (alternate == (row == unitType->mount.front()))
             {
-                unit->flags &= ~unit_flag::alternateBank;
-            }
-            else
-            {
-                unit->flags |= unit_flag::alternateBank;
+                std::ignore = submit(game, battle_command::SwitchMount{.unitIndex = session->selected});
             }
         }
 
-        session->battle->bank = bank;
+        std::ignore = submit(game, battle_command::SelectBank{.bank = bank});
 
         if (session->battle->range == 2)
         {
-            showRange(*session);
+            showRange(game);
         }
     }
 
@@ -525,9 +526,10 @@ int panelWeaponRow(Session * session, int y, bool click, Unit * unit)
 
 /* Each weapon row belongs to the last bank starting at or before it. Re-selecting the
    third bank can change its active mount. */
-int panelRow(Session * session, int x, int y, bool click)
+int panelRow(Game & game, int x, int y, bool click)
 {
-    Unit * unit = &session->units.at(session->selected);
+    const Session * session = &game.session;
+    const Unit * unit = &session->units.at(session->selected);
 
     if ((y < tactical_layout::headerHeight) || ((y < tactical_layout::nameOffset) && (x < tactical_layout::nameX)))
     {
@@ -554,7 +556,7 @@ int panelRow(Session * session, int x, int y, bool click)
         return unit->unitType->shield_mode == 4 ? tactical_layout::reviewHint : tactical_layout::statusHint;
     }
 
-    return panelWeaponRow(session, y, click, unit);
+    return panelWeaponRow(game, y, click);
 }
 
 /* A damageable structure is an implicit ground target. Shift requests the same order on
@@ -768,7 +770,7 @@ void hint(Game * game)
 
     if (panelHover(game))
     {
-        const int id = panelRow(session, x, y - 190, false);
+        const int id = panelRow(*game, x, y - 190, false);
 
         if (id != 0)
         {
@@ -2118,7 +2120,7 @@ bool finishSelected(Game * game, int id)
     return result.has_value();
 }
 
-void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, const Unit * unit)
+void issueBattleOrder(Game * game, int id, Session * session, const Battle * battle, const Unit * unit)
 {
     if (id == tactical_id::codexButton)
     {
@@ -2128,7 +2130,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
 
     if (changeFieldView(*session, id))
     {
-        showRange(*session);
+        showRange(*game);
         return;
     }
 
@@ -2161,7 +2163,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     }
     else if (id == tactical_id::detachment)
     {
-        session->moveInFormation = !session->moveInFormation;
+        std::ignore = submit(*game, battle_command::SetFormation{.together = !session->moveInFormation});
     }
     else if ((id == tactical_id::transport) && !battle->noSelection)
     {
@@ -2169,7 +2171,9 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
     }
     else if (id == tactical_id::rangeButton)
     {
-        battle->range = (battle->range + 1) % 3;
+        const int mode = (battle->range + 1) % battle_command::ShowRange::modes;
+        std::ignore = submit(*game, battle_command::ShowRange{.mode = mode});
+        return;
     }
     else if ((id == tactical_id::digInButton) && unit->dugIn)
     {
@@ -2197,7 +2201,7 @@ void issueBattleOrder(Game * game, int id, Session * session, Battle * battle, c
         strcpy(game->notice.data(), "This command is not ported yet.");
     }
 
-    showRange(*session);
+    showRange(*game);
 }
 
 void command(Game * game, int id)
@@ -2208,7 +2212,7 @@ void command(Game * game, int id)
     }
 
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    const Battle * battle = session->battle.get();
     BattleView & view = *session->battleView;
     const Unit * unit = &session->units.at(session->selected);
 
@@ -2333,7 +2337,7 @@ bool handleBattlePointer(Game * game, Input input, Session * session, const Batt
 
         if (input.type == EventType::Down)
         {
-            panelRow(session, x, y - tactical_layout::panelY, true);
+            panelRow(*game, x, y - tactical_layout::panelY, true);
         }
 
         hint(game);
@@ -2449,7 +2453,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
         view.marker_dx = view.marker_dy = view.marker_dz = 0;
         selectionSound(game, &session->units.at(unitIndex), true);
         battle_view::follow(game, &session->units.at(unitIndex), battle_view::Framing::IncludeTarget);
-        refreshSelection(session);
+        showRange(*game);
     }
 }
 
@@ -2488,7 +2492,7 @@ namespace
 void selectWeaponBank(Game & game, Input input)
 {
     Session * session = &game.session;
-    Battle * battle = session->battle.get();
+    const Battle * battle = session->battle.get();
 
     if (!battle->phase.idle())
     {
@@ -2510,11 +2514,11 @@ void selectWeaponBank(Game & game, Input input)
         std::ignore = submit(game, battle_command::SwitchMount{.unitIndex = session->selected});
     }
 
-    battle->bank = bank;
+    std::ignore = submit(game, battle_command::SelectBank{.bank = bank});
 
     if (battle->range == 2)
     {
-        showRange(*session);
+        showRange(game);
     }
 }
 
@@ -2545,7 +2549,7 @@ void showBattlePicker(Game * game, Input input, const Battle * battle)
     }
 }
 
-void handleBattleKey(Game * game, Input input, Session * session, Battle * battle)
+void handleBattleKey(Game * game, Input input, Session * session, const Battle * battle)
 {
     BattleView & view = *session->battleView;
 
@@ -2667,8 +2671,7 @@ void handleBattleKey(Game * game, Input input, Session * session, Battle * battl
             }
 
             const int mode = input.key == 'm' ? 1 : 2;
-            battle->range = battle->range == mode ? 0 : mode;
-            showRange(*session);
+            std::ignore = submit(*game, battle_command::ShowRange{.mode = battle->range == mode ? 0 : mode});
             break;
         }
 

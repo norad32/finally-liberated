@@ -4,6 +4,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/timing.hpp"
+#include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/surface.hpp"
@@ -152,6 +153,35 @@ TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
     CHECK(original.session->round > 1);
     CHECK(original.game->rng.counter > 7);
 
+    Match copy;
+    CHECK(playBack(*copy.game, log) == std::nullopt);
+}
+
+TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
+{
+    CommandLog log;
+    Match original;
+    original.game->commandLog = &log;
+
+    for (int i = 0; i < 40; i++)
+    {
+        original.run(23);
+
+        if (original.game->screen != Screen::Battle)
+        {
+            announcementInput(original.game.get(), {.type = EventType::Key, .key = key_code::enter});
+        }
+        else if (original.session->turn == 0)
+        {
+            showRange(*original.game);
+            original.order(battle_command::SelectBank{.bank = i % 2});
+            original.order(battle_command::SetFormation{.together = i % 3 == 0});
+            original.game->rng.state++; // As if a voice had been chosen.
+            original.giveOrder(i);
+        }
+    }
+
+    REQUIRE(log.size() > 10);
     Match copy;
     CHECK(playBack(*copy.game, log) == std::nullopt);
 }

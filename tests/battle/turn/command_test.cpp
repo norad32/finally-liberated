@@ -223,6 +223,20 @@ TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[bat
     CHECK(hash() == before);
 }
 
+TEST_CASE_METHOD(Orders, "SelectBank_Should_BeRefused_If_BankDoesNotExist", "[battle][command]")
+{
+    const int bank = GENERATE(-1, 4);
+    CHECK(order(battle_command::SelectBank{.bank = bank}) == rejected(Rejection::Refused));
+    CHECK(order(battle_command::SelectBank{.bank = 3}));
+    CHECK(battle->bank == 3);
+}
+
+TEST_CASE_METHOD(Orders, "ShowRange_Should_BeRefused_If_ModeDoesNotExist", "[battle][command]")
+{
+    const int mode = GENERATE(-1, 3);
+    CHECK(order(battle_command::ShowRange{.mode = mode}) == rejected(Rejection::Refused));
+}
+
 TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_HeadingDoesNotExist", "[battle][command]")
 {
     const int heading = GENERATE(-1, 8, 100);

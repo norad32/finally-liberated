@@ -15,6 +15,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
+#include "fl/battle/range_overlay.hpp"
 #include "fl/battle/selection.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
@@ -369,6 +370,35 @@ Result carryOut(BattleGame & game, const battle_command::StartTurn & /*order*/)
     return {};
 }
 
+Result carryOut(BattleGame & game, const battle_command::ShowRange & order)
+{
+    if ((order.mode < 0) || (order.mode >= battle_command::ShowRange::modes))
+    {
+        return std::unexpected{Rejection::Refused};
+    }
+
+    game.battlefield.battle->range = order.mode;
+    game.events(battle_event::RangeRefreshed{.changed = updateRange(game.battlefield)});
+    return {};
+}
+
+Result carryOut(BattleGame & game, const battle_command::SelectBank & order)
+{
+    if ((order.bank < 0) || (order.bank >= weapon_bank::banks))
+    {
+        return std::unexpected{Rejection::Refused};
+    }
+
+    game.battlefield.battle->bank = order.bank;
+    return {};
+}
+
+Result carryOut(BattleGame & game, const battle_command::SetFormation & order)
+{
+    game.battlefield.moveInFormation = order.together;
+    return {};
+}
+
 Result carryOut(BattleGame & game, const battle_command::SetSpeed & order)
 {
     if ((order.speed < 1) || (order.speed > battle_command::SetSpeed::fastest))
@@ -508,8 +538,11 @@ std::expected<void, Rejection> submit(BattleGame & game, const Command & command
 
     const uint32_t step = battlefield.battle->step;
     const uint64_t before = game.commandLog != nullptr ? stateHash(battlefield, game.rng) : 0;
+    const uint32_t random = game.rng.state;
     // The computer gives the same orders again during playback.
-    const bool byPlayer = isHuman(battlefield, battlefield.turn) || std::holds_alternative<battle_command::StartTurn>(command);
+    const bool byPlayer =
+        isHuman(battlefield, battlefield.turn) ||
+        std::visit([]<class Order>(const Order & /*order*/) { return requires { Order::alwaysByPlayer; }; }, command);
 
     const Result result = std::visit(
         [&](const auto & order) -> Result
@@ -531,7 +564,7 @@ std::expected<void, Rejection> submit(BattleGame & game, const Command & command
         // A refused order can still change something, for example the unit's target.
         if (const uint64_t after = stateHash(battlefield, game.rng); result || (after != before))
         {
-            game.commandLog->push_back({.step = step, .command = command, .hash = after});
+            game.commandLog->push_back({.step = step, .random = random, .command = command, .hash = after});
         }
     }
 
