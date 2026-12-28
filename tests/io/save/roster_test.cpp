@@ -72,7 +72,7 @@ TEST_CASE_METHOD(VeteranForce, "SaveSlot_Should_ReproduceCampaignSaveAfterReimpo
 {
     restore(force);
     const auto original = read("0.dat");
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat") == original);
 }
 

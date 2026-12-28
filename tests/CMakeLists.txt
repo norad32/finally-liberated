@@ -80,6 +80,7 @@ if(FL_BUILD_GAME)
         io/save/campaign_forces_test.cpp
         io/save/campaign_regions_test.cpp
         io/save/campaign_stage_test.cpp
+        io/save/campaign_test.cpp
         io/save/company_header_test.cpp
         io/save/detachment_header_test.cpp
         io/save/equipment_test.cpp

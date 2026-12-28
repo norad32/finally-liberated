@@ -14,7 +14,7 @@ struct PlayerSave : test_support::BattleSave
 {
     [[nodiscard]] std::string savedPlayers() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // With no companies, both 64-byte player headers immediately precede
         // the 24-byte selection and empty field and casualty lists.

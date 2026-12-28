@@ -26,7 +26,7 @@ struct PresetSave : test_support::BattleSave
 
     [[nodiscard]] std::string saved() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         return read("0.dat");
     }
 

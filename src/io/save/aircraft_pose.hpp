@@ -9,7 +9,7 @@ namespace save_io
 
 struct Writer;
 
-[[nodiscard]] bool canSaveAircraft(const Session & session, const Unit & unit, bool regional, int slot);
+[[nodiscard]] bool canSaveAircraft(const Session & session, const Unit & unit, int slot);
 void writeAircraftPose(Writer & writer, const Unit & unit);
 
 // Parked aircraft use an off-map cell. Validate the location before reading the altitude.

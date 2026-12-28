@@ -22,7 +22,7 @@ constexpr std::string_view shortSlot{"Short\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepLegacyTitleBytes_If_Autosaving", "[io][save][header]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Ignored"));
+    REQUIRE(store());
 
     constexpr std::string_view title{"AUTOSAVE\0sav\\0.dat\0NewPl", 24};
     CHECK(read("0.dat").starts_with(title));
@@ -34,7 +34,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_ZeroPadManualTitle", "[io][save][h
     game->session.armies.front().faction = faction_id::imperial;
     game->session.armies.at(1).faction = faction_id::ork;
 
-    REQUIRE(saveSlot(game.get(), 1, "Battle"));
+    REQUIRE(store(1));
     CHECK(read("1.dat").starts_with("Battle" + std::string(18, '\0')));
 }
 
@@ -42,18 +42,18 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteSharedTurnAfterSession", "[io
 {
     game->sharedTurn = 1;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(2327, 4) == std::string_view("\x01\0\0\0", 4));
 }
 
 TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_KeepBattleSaveIntact_If_SessionIsTruncated", "[io][save][header]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     const auto before = read("0.dat");
     write("1.dat", shortSlot);
 
     REQUIRE_FALSE(loadSlot(game.get(), 1));
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat") == before);
 }
 
@@ -64,7 +64,7 @@ TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_RetainPartialSessionValues_If_Menu
 
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     game->session.battle = std::move(battle);
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(36, 12) == shortSlot.substr(36, 12));
 }
 
@@ -77,6 +77,6 @@ TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_IgnorePartialSessionValues_If_Vers
 
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     game->session.battle = std::move(battle);
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(36, 8) == std::string(8, '\0'));
 }

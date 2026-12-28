@@ -4,7 +4,6 @@
 
 struct Catalog;
 struct Session;
-struct Session;
 struct Unit;
 
 namespace save_io

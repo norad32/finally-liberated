@@ -1,5 +1,4 @@
 #include "io/save/campaign_regions.hpp"
-#include "fl/battle/board.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
@@ -8,16 +7,17 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
-#include "io/save/campaign_stage.hpp"
 #include "io/save/format.hpp"
 #include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string_view>
-#include <utility>
 
 namespace save_io
 {
@@ -28,195 +28,52 @@ namespace
 namespace reg = regiment_record;
 
 constexpr int firstRegional = 0x2100;
-constexpr int stackedRegion = 0x82;
 constexpr int strategicMapWidth = 1226;
 constexpr int strategicMapHeight = 714;
 constexpr int mapExtent = 128;
-constexpr int reserveRegion = 37;
-constexpr int mobileGuard = 0x30;
-constexpr int mobileAttack = 0x10;
 
 constexpr size_t scenarioOffset = 89;
 constexpr size_t afterScenario = scenarioOffset + sizeof(uint16_t);
 constexpr int regionVersion = 0x410;
 
-/* Both regiments of a stacked region survive in the file regardless of which is selected.
-   They must share the deployment grid. */
-bool splitMobile(Session & session, const Catalog & catalog, int index, int kind)
+// The second regiment of a region is on its way. It fights before the first one and uses the same deployment places.
+bool splitMobile(Region & region, const Catalog & catalog)
 {
-    Region * region = &session.regions.at(index);
-    Reader raw = region->retained;
-    Regiment resident = {};
-    Regiment mobile = {};
+    Reader raw = region.retained;
+    Regiment resident{};
 
-    if ((region->retainedCount != stackedRegion) || !readRegiment(&raw, &resident, &catalog) || (raw.left < reg::bytes) ||
-        std::cmp_not_equal(storage::at(region->retained.remaining(), reg::region), index) ||
-        (storage::at(region->retained.remaining(), reg::actions) != 1) ||
-        std::cmp_not_equal(storage::at(raw.remaining(), reg::region), index) ||
-        std::cmp_not_equal(storage::at(raw.remaining(), reg::actions), kind) ||
-        (memcmp(region->retained.remaining().subspan(reg::grid).data(),
-                raw.remaining().subspan(reg::grid).data(),
-                reg::gridBytes) != 0))
+    if (!readRegiment(&raw, &resident, &catalog) || (raw.left < reg::bytes))
     {
         return false;
     }
 
-    region->retained.left -= raw.left;
-    region->mobile = raw;
-    region->mobileKind = kind;
+    region.retained.left -= raw.left;
+    region.mobile = raw;
+    region.mobileKind = storage::at(raw.remaining(), reg::actions);
+    Regiment mobile{};
 
     if (!readRegiment(&raw, &mobile, &catalog) || (raw.left != 0U) || (mobile.detachmentCount == 0))
     {
         return false;
     }
 
-    region->mobileCardKey = mobile.keys.at(mobile.detachmentCount - 1);
-    region->enemy = resident;
+    region.mobileCardKey = mobile.keys.at(mobile.detachmentCount - 1);
+    region.enemy = resident;
     return true;
 }
 
-bool checkCapturedRegions(const Session & session, const CampaignLoad & load)
+// Only what the Strategic Map and the battles need to stay within their bounds.
+bool isUsable(const Region & region, int index)
 {
-    for (int i = 1; (load.victory != 0U) && (i <= load.capturedTurn); i++)
-    {
-        const Region * held = &session.regions.at(offensive.at(i).region);
-        const unsigned scene = offensive.at(i).scene;
+    const auto isOutside = [](int value, int limit) { return (value < 0) || (value >= limit); };
+    const std::string_view map{region.map.data()};
+    const auto objectives = std::span{region.objectives}.first(region.objectiveCount);
 
-        if ((held->enemy.companies != 0U) || (held->retained.left != reg::bytes) ||
-            (strcmp(held->map.data(), offensive.at(i).map) != 0) || (held->garrison.p != nullptr) ||
-            ((scene != 0U) && (((session.scenes_seen & scene) == 0U) || ((session.scenes_requested & scene) == 0U))))
-        {
-            return false;
-        }
-    }
-
-    if ((load.tactical || load.captured) &&
-        ((strcmp(session.regions.at(1).map.data(), "STARPORT.MPP") != 0) ||
-         (session.regions.at(1).scenario != slot_rules::frontierScenario) || (session.regions.front().neighbors.front() != 1)))
-    {
-        return false;
-    }
-
-    if (load.captured && ((session.regions.at(1).enemy.companies != 0U) || (session.regions.at(1).garrison.p != nullptr) ||
-                          (session.regions.at(1).retained.left != reg::bytes) || ((session.scenes_seen & 2U) == 0U)))
-    {
-        return false;
-    }
-
-    if (std::cmp_not_equal(session.regions.front().scenario,
-                           load.defended ? slot_rules::defenseScenario : slot_rules::frontierScenario) ||
-        (strcmp(session.regions.front().map.data(), "INTRO1.MPP") != 0) || (session.regions.front().enemy.companies != 0U) ||
-        ((session.scenes_seen & 1U) == 0U) || (session.regions.front().retained.left != reg::bytes))
-    {
-        return false;
-    }
-
-    return true;
-}
-
-bool checkRegionNames(const Session & session)
-{
-    for (int i = 0; i < map_limits::regionCount; i++)
-    {
-        const Region * item = &session.regions.at(i);
-
-        if (((i < slot_rules::regionLimit) && ((static_cast<unsigned>(item->x) >= strategicMapWidth) ||
-                                               (static_cast<unsigned>(item->y) >= strategicMapHeight))) ||
-            (item->stacked != (binary::masked(item->retainedCount, reg::stacked) != 0)) ||
-            (item->enemies != binary::masked(item->retainedCount, reg::countMask)) ||
-            (strpbrk(item->map.data(), "/\\:") != nullptr) || (strstr(item->map.data(), "..") != nullptr))
-        {
-            return false;
-        }
-
-        for (unsigned j = 0; j < item->objectiveCount; j++)
-        {
-            if ((item->objectives.at(j).front() >= mapExtent) || (item->objectives.at(j).at(1) >= mapExtent))
-            {
-                return false;
-            }
-        }
-
-        for (int j = 0; j < board::directions; j++)
-        {
-            if ((session.regions.at(i).neighbors.at(j) < -1) ||
-                (session.regions.at(i).neighbors.at(j) >= map_limits::regionCount))
-            {
-                return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-bool restoreGarrisons(Session & session, const Catalog & catalog, const CampaignLoad & load)
-{
-    if ((session.regions.at(slot_rules::regionLimit).enemies != 0U) ||
-        (session.regions.at(reserveRegion).retainedCount != static_cast<int>(load.counter)) ||
-        (load.counter && (session.regions.at(reserveRegion).enemy.detachmentCount == 0)))
-    {
-        return false;
-    }
-
-    if (!load.defended && ((session.regions.at(slot_rules::frontier).scenario != slot_rules::defenseScenario) ||
-                           (strcmp(session.regions.at(board::fortress).map.data(), "ORKHULK1.MPP") != 0) ||
-                           (session.regions.at(board::fortress).enemy.detachmentCount == 0)))
-    {
-        return false;
-    }
-
-    /* After defending Zhukov the second reserve leaves the fortress
-       and makes one hop toward the regiment per income turn. */
-    const int garrison = load.defended || load.reserve || load.fightingGuard ? board::fortress : -1;
-    int stacked = load.counter ? session.enemyRegion : garrison;
-
-    if (load.defended && !load.counter)
-    {
-        for (int turn = slot_rules::defenseStage; std::cmp_less_equal(turn, session.stage); turn++)
-        {
-            stacked = regionHop(&session, stacked, session.targets.front());
-
-            if ((stacked < 0) || (stacked >= slot_rules::regionLimit))
-            {
-                return false;
-            }
-        }
-    }
-
-    for (int i = 0; i < slot_rules::regionLimit; i++)
-    {
-        const Region * region = &session.regions.at(i);
-
-        if (region->retainedCount != (i == stacked ? stackedRegion : 1))
-        {
-            return false;
-        }
-
-        if (region->stacked && !load.counter && !splitMobile(session, catalog, i, mobileGuard))
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-bool restoreEnemyForce(const Catalog & catalog, const CampaignLoad & load, Region * last)
-{
-    if (load.fightingGuard || load.counter)
-    {
-        /* The resident stream must survive the mobile battle for settlement. */
-        Reader raw = last->mobile;
-
-        if ((load.fightingGuard && (last->enemy.detachmentCount == 0)) || !readRegiment(&raw, &last->enemy, &catalog) ||
-            (raw.left != 0U))
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return ((index >= slot_rules::regionLimit) ||
+            (!isOutside(region.x, strategicMapWidth) && !isOutside(region.y, strategicMapHeight))) &&
+           (map.find_first_of("/\\:") == std::string_view::npos) && !map.contains("..") &&
+           std::ranges::none_of(objectives, [](const auto & place) { return std::ranges::max(place) >= mapExtent; }) &&
+           std::ranges::all_of(region.neighbors, [](int next) { return (next >= -1) && (next < map_limits::regionCount); });
 }
 
 bool transferredGarrison(const Session & session, const Region & region)
@@ -306,70 +163,24 @@ void writeCampaignRegions(Writer & writer, const Session & session)
     }
 }
 
-bool readCampaignRegions(SaveReader & reader,
-                         Session & session,
-                         Random & rng,
-                         const Catalog & catalog,
-                         const CampaignLoad & load)
+bool readCampaignRegions(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog)
 {
-    // Reading the regions draws the enemy choices. Commit the outcome only
-    // once that stream has been decoded, before restoring mobile forces.
     if (!readRegions(&reader, session.regions, &rng, &catalog))
     {
         return false;
     }
 
     session.regionCount = map_limits::regionCount;
-    session.scenario = static_cast<int>(load.scenario);
-    session.victory = load.victory != 0U;
-    session.no_leader = load.noLeader != 0U;
-    const auto map = std::string_view{load.path.data()}.substr(4);
 
-    if (load.counter)
+    for (int i = 0; i < session.regionCount; i++)
     {
-        session.enemyRegion = session.targets.front();
-    }
-    else if (load.siege)
-    {
-        session.enemyRegion = board::fortress;
-    }
-    else if (load.regional)
-    {
-        session.enemyRegion = offensive.at(load.fieldTurn).region;
-    }
-    else
-    {
-        session.enemyRegion = static_cast<int>(load.tactical || load.captured);
-    }
+        const Place place{reader, "region", i};
+        Region & region = session.regions.at(i);
 
-    Region * last = &session.regions.at(session.enemyRegion);
-
-    if (load.counter && !splitMobile(session, catalog, session.enemyRegion, mobileAttack))
-    {
-        return false;
-    }
-
-    if (!load.attacking && !(load.march && load.tactical) && ((map != last->map.data()) || (last->scenario != load.scenario)))
-    {
-        return false;
-    }
-
-    if (load.arid && !load.attacking &&
-        ((strcmp(last->map.data(), "B_ARID1.MPP") != 0) || (session.regions.at(1).neighbors.at(1) != 2) ||
-         ((load.victory != 0U) ? (last->enemy.companies != 0U) || (last->retained.left != reg::bytes)
-                               : (last->enemy.companies == 0U))))
-    {
-        return false;
-    }
-
-    if (!checkCapturedRegions(session, load) || !checkRegionNames(session))
-    {
-        return false;
-    }
-
-    if (load.defended || load.reserve || load.siege)
-    {
-        return restoreGarrisons(session, catalog, load) && restoreEnemyForce(catalog, load, last);
+        if (!isUsable(region, i) || (region.enemies > 2U) || (region.stacked && !splitMobile(region, catalog)))
+        {
+            return reader.reject(LoadFailure::Damaged, "its map, links or regiments don't fit");
+        }
     }
 
     return true;

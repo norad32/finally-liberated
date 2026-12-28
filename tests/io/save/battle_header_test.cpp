@@ -22,7 +22,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverT
     game->session.turn = 1;
     game->session.battle->phase.handOver();
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset, 8) == "\0\0\0\0\x0c\0\0\0"sv);
 }
 
@@ -30,7 +30,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFourthWeaponBankAsMask", "[io
 {
     game->session.battle->bank = 3;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset + 16, 4) == "\0\xf0\0\0"sv);
 }
 
@@ -38,14 +38,14 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepReducedZoom", "[io][save][batt
 {
     game->session.zoom = 4;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset + 40, 4) == "\x04\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_AcceptLastQuickBattleRound", "[io][save][battle]")
 {
     game->session.round = 4096;
-    CHECK(saveSlot(game.get(), 0, "Battle"));
+    CHECK(isAllowed());
 }
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveAutosave_If_QuickBattleExceedsRoundLimit", "[io][save][battle]")
@@ -53,6 +53,6 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveAutosave_If_QuickBattleExc
     write("0.dat", "previous");
     game->session.round = 4097;
 
-    REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE_FALSE(isAllowed());
     CHECK(read("0.dat") == "previous");
 }

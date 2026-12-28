@@ -47,15 +47,13 @@ bool readObjectives(Reader & reader, Session & session, Region & region, bool qu
         return false;
     }
 
-    const bool mustBeUnclaimed = !quick && (session.turn == 0) && (session.round == 1);
-
     for (unsigned i = 0; i < count; i++)
     {
         const auto record = decode<battle_file::ObjectiveRecord>(reader);
 
         if (!record || (record->unused != 0U) || std::cmp_greater_equal(record->x, session.map.width) ||
             std::cmp_greater_equal(record->y, session.map.height - map_limits::rowBias) || (record->owner < -1) ||
-            (record->owner > (mustBeUnclaimed ? -1 : 1)))
+            (record->owner > 1))
         {
             return false;
         }

@@ -37,7 +37,7 @@ struct EquipmentSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedEquipment() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // One detachment and one unit, followed by selection and empty field and casualty lists.
         constexpr size_t equipmentStart = 6693 + 42 + 56;
@@ -97,10 +97,10 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", "[battle][combat][save]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     resolveShot(combat::ImpactResult::Penetrated);
     REQUIRE(pollOnce(game.get(), 749));
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK_FALSE(isAllowed());
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielded", "[io][save][equipment]")
@@ -158,5 +158,5 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_StoreLastTitanSpritePageAsDword
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_AcceptTitan_If_LauncherIsStillFiring", "[io][save][equipment]")
 {
     unit.recoil = 0x80;
-    CHECK(saveSlot(game.get(), 0, "Battle"));
+    CHECK(isAllowed());
 }

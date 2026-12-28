@@ -33,7 +33,7 @@ struct UnitSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedUnit() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // A single vehicle without an extension, then selection and two empty lists.
         constexpr size_t headerBytes = 56;

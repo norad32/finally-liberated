@@ -40,45 +40,9 @@ TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RecordSelectedForceAfterLooseRe
     CHECK(data.substr(data.size() - 211, 5) == "Z\x01\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RejectAttack_If_SelectedRegimentStillHasAction", "[io][save][campaign]")
-{
-    session.forces.at(1).actions = 1;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
-}
-
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RejectThirdForceBeforeReinforcement", "[io][save][campaign]")
-{
-    session.forceCount = 3;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
-}
-
 TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_IncludeThirdForce_If_ReinforcementArrived", "[io][save][campaign]")
 {
     session.stage = 5;
     session.forceCount = 3;
     CHECK(autosave().substr(2379, 4) == "\x03\0\0\0"sv);
-}
-
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RejectTwoForces_If_ReinforcementIsDue", "[io][save][campaign]")
-{
-    session.stage = 5;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
-}
-
-TEST_CASE_METHOD(OffensiveSave,
-                 "SaveSlot_Should_RejectFortressAttack_If_MobileGuardIsMissingAtStageNine",
-                 "[io][save][campaign]")
-{
-    session.stage = 9;
-    session.enemyRegion = 35;
-    session.forceCount = 3;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
-}
-
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_AllowFortressAttack_If_GuardIsGoneAtStageTen", "[io][save][campaign]")
-{
-    session.stage = 10;
-    session.enemyRegion = 35;
-    session.forceCount = 3;
-    CHECK(saveSlot(game.get(), 0, "Battle"));
 }

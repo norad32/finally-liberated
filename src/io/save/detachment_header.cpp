@@ -170,21 +170,6 @@ bool restoreRuns(const battle_file::DetachmentRecord & record, DetachmentHeader 
 
 } // namespace
 
-int DetachmentHeader::missingUnitPoints() const
-{
-    int points = 0;
-
-    for (const auto & run : runs)
-    {
-        if (run.type != nullptr)
-        {
-            points += static_cast<int>(run.capacity - run.live) * run.type->price;
-        }
-    }
-
-    return points;
-}
-
 bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [side, index, experience] = context;
@@ -242,8 +227,7 @@ std::optional<DetachmentHeader> readDetachmentHeader(SaveReader & reader,
 
     if ((record->facing > slot_rules::lastHeading) || (record->rows != 1) || (record->columns != slot_rules::formationWidth) ||
         ((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U)) ||
-        std::cmp_not_equal(record->side, side) || (slot < 1) || (slot > 4) || (record->unused != 0U) ||
-        std::cmp_not_equal(record->experience, experience) || (record->losses < 0))
+        std::cmp_not_equal(record->side, side) || (slot < 1) || (slot > 4) || (record->unused != 0U) || (record->losses < 0))
     {
         return std::nullopt;
     }

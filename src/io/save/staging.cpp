@@ -7,7 +7,6 @@
 #include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle.hpp"
-#include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/save_reader.hpp"
 #include "io/save/session.hpp"
@@ -108,21 +107,8 @@ std::expected<std::unique_ptr<Game>, LoadError> stageSlot(Game & game, File file
 
 } // namespace
 
-std::expected<void, LoadError> validateSlot(Game & game, File contents, int slot)
+std::expected<void, LoadError> canLoad(Game & game, File contents)
 {
-    // A friendly move can separate a regiment from its last battlefield.
-    // Manual handover saves also need selection and pose validation.
-    const Session & session = game.session;
-    const bool checkBattle =
-        session.battle &&
-        (isHotseat(session) || ((session.forceCount != 0) && (((session.flags & session_flag::defense) != 0) ||
-                                                              ((session.flags & slot_rules::reinforcedFlag) == 0))));
-
-    if ((slot == 0) || (!checkBattle && !session.strategicMap))
-    {
-        return {};
-    }
-
     auto staged = stageSlot(game, contents, true);
 
     if (!staged)

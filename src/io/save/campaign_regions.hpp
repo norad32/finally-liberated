@@ -8,11 +8,9 @@ namespace save_io
 {
 
 class SaveReader;
-struct CampaignLoad;
 struct Writer;
 
 void writeCampaignRegions(Writer & writer, const Session & session);
-[[nodiscard]] bool
-readCampaignRegions(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog, const CampaignLoad & load);
+[[nodiscard]] bool readCampaignRegions(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog);
 
 } // namespace save_io

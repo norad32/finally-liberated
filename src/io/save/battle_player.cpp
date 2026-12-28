@@ -30,7 +30,6 @@ struct DeploymentTotals
     int deployed{};
     int detachment{};
     int points{};
-    int lostPoints{};
 };
 
 void writeCompanyDetachments(Writer & writer, const Session & session, int side, int company)
@@ -97,7 +96,7 @@ bool readCompany(SaveReader & reader,
         return false;
     }
 
-    const auto [count, heading] = *header;
+    const unsigned count = header->detachmentCount;
 
     for (unsigned j = 0; j < count; j++, totals.detachment++)
     {
@@ -122,15 +121,13 @@ bool readCompany(SaveReader & reader,
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const auto lost = readBattleDetachment(reader, session, game.catalog, game.rng, slot);
+        const bool complete = readBattleDetachment(reader, session, game.catalog, game.rng, slot);
 
-        // Earlier detachments on a regional strip may face a different direction.
-        if (!lost || ((j + 1 == count) && std::cmp_not_equal(session.armies.at(side).anchors.at(index).facing, heading)))
+        if (!complete)
         {
             return reader.reject(LoadFailure::Damaged, "its values don't fit");
         }
 
-        totals.lostPoints += *lost;
         totals.points += session.armies.at(side).baseline.at(index);
     }
 
@@ -178,8 +175,7 @@ bool validDeployment(const Session & session, int side, const PlayerHeader & hea
         return false;
     }
 
-    return (header.points >= 0) && (header.points <= totals.points) &&
-           ((session.round != 1) || (session.turn != 0) || (header.points == std::max(0, totals.points - totals.lostPoints)));
+    return header.points >= 0;
 }
 
 bool readPlayer(SaveReader & reader, Game & game, int side)
@@ -213,7 +209,7 @@ bool readPlayer(SaveReader & reader, Game & game, int side)
         return false;
     }
 
-    session.armies.at(side).points = header->points;
+    session.armies.at(side).points = std::min(header->points, totals.points);
     return !reader.failed;
 }
 

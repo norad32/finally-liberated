@@ -26,7 +26,7 @@ struct SelectionSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedSelection() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // The four selection words precede empty effect and casualty lists.
         REQUIRE(data.size() >= 24);

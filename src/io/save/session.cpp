@@ -9,6 +9,8 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/header_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/campaign_forces.hpp"
 #include "io/save/campaign_regions.hpp"
@@ -116,8 +118,7 @@ bool readPreset(SaveReader & reader, Session & session, Random & rng, const Cata
     constexpr int tutorialRegion = 39;
     const bool opening = session.flags == (session_flag::opening | session_flag::tacticalSave);
 
-    if (opening ? ((session.budget != 0) || (session.difficulty != slot_rules::campaignDifficulty))
-                : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
+    if (opening ? (session.budget != 0) : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
     {
         return false;
     }
@@ -195,16 +196,31 @@ readSessionBody(SaveReader & reader, Session & session, Random & rng, const Cata
         return Destination::Battle;
     }
 
-    CampaignLoad load{};
+    Reader saved = session.saved_session;
+    const auto progress = decode<header_file::CampaignRecord>(saved);
 
-    if (!readCampaignStage(session, scenario, load) || !readCampaignRegions(reader, session, rng, catalog, load) ||
-        !readCampaignForces(reader, session, catalog, load) || (!load.tactical && (reader.left != 0U)))
+    if (!progress || !restoreProgress(session, *progress))
+    {
+        reader.reject(LoadFailure::Damaged, "the difficulty or progress of the campaign doesn't fit");
+        return std::nullopt;
+    }
+
+    if (!readCampaignRegions(reader, session, rng, catalog) || !readCampaignForces(reader, session, catalog))
     {
         reader.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");
         return std::nullopt;
     }
 
-    return load.tactical ? Destination::Battle : Destination::StrategicMap;
+    session.scenario = static_cast<int>(scenario);
+
+    // A battle has its own record of the region.
+    if ((session.flags & session_flag::tacticalSave) != 0)
+    {
+        return Destination::Battle;
+    }
+
+    restoreLastBattlefield(session, scenario);
+    return Destination::StrategicMap;
 }
 
 } // namespace save_io

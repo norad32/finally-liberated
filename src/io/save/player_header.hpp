@@ -4,7 +4,6 @@
 
 struct Session;
 struct Position;
-struct Session;
 
 namespace save_io
 {

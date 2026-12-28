@@ -34,7 +34,7 @@ struct RosterSave : BattleSave
 
     [[nodiscard]] std::string savedRoster() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // After the first presence word, or the campaign's empty regions and force count.
         constexpr size_t quickOffset = 2335;

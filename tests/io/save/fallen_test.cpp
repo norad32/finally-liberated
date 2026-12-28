@@ -15,7 +15,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFallenInLossOrder", "[io][sav
     battle.lossOrder.front() = 1;
     battle.lossOrder.at(1) = 0;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     constexpr std::string_view tail{"\x02\0\0\0"
                                     "\x04\0\x03\0\x80\0\x60\0\x66\0\0\0\x01\x04"
                                     "\x02\0\x01\0\x40\0\x20\0\x65\0\0\0\x05\x04",
@@ -30,7 +30,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveNegativeWreckCoordinates",
     battle.recordedCount = 1;
     battle.fallen.front() = {.key = 100, .frame = 0x404, .x = 64, .y = -32, .cell = {.x = 2, .y = -1}};
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     constexpr std::string_view record{"\x02\0\xff\xff\x40\0\xe0\xff\x64\0\0\0\x04\x04", 14};
     CHECK(read("0.dat").ends_with(record));
 }

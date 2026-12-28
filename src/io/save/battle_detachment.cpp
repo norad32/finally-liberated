@@ -6,7 +6,6 @@
 #include "io/save/detachment_header.hpp"
 #include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
-#include <optional>
 
 namespace save_io
 {
@@ -40,15 +39,14 @@ void writeBattleDetachment(Writer & writer, const Session & session, int side, i
     }
 }
 
-std::optional<int>
-readBattleDetachment(SaveReader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot)
+bool readBattleDetachment(SaveReader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot)
 {
     const auto context = detachmentContext(session, slot.side, slot.index);
     const auto header = readDetachmentHeader(reader, session, catalog, context, slot.rosterIndex);
 
     if (!header)
     {
-        return std::nullopt;
+        return false;
     }
 
     int unitSlot = 0;
@@ -61,7 +59,7 @@ readBattleDetachment(SaveReader & reader, Session & session, const Catalog & cat
 
             if (!readUnit(reader, session, catalog, rng, *run.type, context, unitSlot++))
             {
-                return std::nullopt;
+                return false;
             }
         }
     }
@@ -72,9 +70,7 @@ readBattleDetachment(SaveReader & reader, Session & session, const Catalog & cat
         session.armies.at(slot.side).detachmentFlags.at(slot.index) |= detachment_flag::spent;
     }
 
-    // Quick Battle deploys every purchase. A first-turn manual save can
-    // already have casualties, including ones without wrecks.
-    return (session.flags & session_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
+    return true;
 }
 
 } // namespace save_io

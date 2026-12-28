@@ -27,7 +27,7 @@ struct ReserveSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedReserves() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // In this opening battle the lists follow an empty regiment. The force
         // index and a tactical battle with two empty players come next.

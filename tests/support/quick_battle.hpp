@@ -1,0 +1,119 @@
+#pragma once
+
+#include "fl/battle/army.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/core/input.hpp"
+#include "fl/game.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/save.hpp"
+#include "fl/session.hpp"
+#include "support/battle_files.hpp"
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <new>
+#include <string>
+
+namespace test_support
+{
+
+// A hotseat battle between two vehicles that can be saved and loaded.
+struct QuickBattle : test_support::BattleFiles
+{
+    // Version 1090: two human rosters with one company and one detachment each.
+    static constexpr size_t battleOffset = 10815;
+    static constexpr size_t zoomOffset = battleOffset + 40;
+
+    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .speed = 10};
+    UnitType aircraft{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
+    std::array<DetachmentCard, 2> cards{
+        DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
+        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&aircraft}},
+    };
+    std::unique_ptr<Game> game{new (std::nothrow) Game{}};
+
+    QuickBattle()
+    {
+        REQUIRE(game);
+        game->root = root.c_str();
+        game->saves = root.c_str();
+        game->catalog.detachmentCards = cards.data();
+        game->catalog.detachmentCardCount = cards.size();
+        auto & session = game->session;
+        session.flags = session_flag::quickBattle;
+        session.armies.at(1).human = true;
+        session.scenario = 0x1100;
+        session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
+        session.side = faction_id::imperial;
+        session.armies.front().faction = faction_id::ork;
+        session.armies.at(1).faction = faction_id::imperial;
+        session.enemyRegion = 1;
+        session.round = 1;
+        session.zoom = 8;
+        session.battle = std::make_unique<Battle>();
+        session.armies.front().companies = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.front().cards.front() = &cards.front();
+        session.armies.at(1).cards.front() = &cards.front();
+        session.armies.front().slots.front() = 1;
+        session.armies.at(1).slots.front() = 1;
+        session.armies.front().points = session.armies.at(1).points = 100;
+        session.count = 2;
+
+        for (int side = 0; side < 2; side++)
+        {
+            session.armies.at(side).roster.mask = 1;
+            session.armies.at(side).roster.serial.front() = 1;
+            session.armies.at(side).baseline.front() = 100;
+            auto & unit = session.units.at(side);
+            unit.unitType = &type;
+            unit.flags = 3; // Both players see both vehicles on the open map.
+            unit.side = side;
+            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
+            unit.position = {.x = 35, .y = side == 0 ? 60 : 10, .facing = 16};
+            unit.route.goal = unit.position;
+            unit.movement = 10;
+        }
+    }
+
+    void addActiveStrike()
+    {
+        auto & session = game->session;
+        session.armies.front().cards.at(1) = &cards.back();
+        session.armies.front().slots.at(1) = 2;
+        session.armies.front().roster.serial.at(1) = 2;
+        session.armies.front().baseline.at(1) = 100;
+        session.armies.front().detachmentFlags.at(1) = 0x200000U;
+        session.armies.front().points = 200;
+        session.count = 3;
+        auto & flight = session.units.at(2);
+        flight.unitType = &aircraft;
+        flight.detachment = 1;
+        flight.flags = unit_flag::aircraft | 0x400000U;
+        flight.id = UnitId{23};
+        flight.position = {.x = 12, .y = 40, .facing = 18};
+        flight.route.goal = flight.position;
+        flight.altitude = 256;
+        session.selected = 2;
+        session.battle->priorSelection = 0;
+        session.battle->strikeUsed = true;
+        session.battle->sortie = &flight;
+    }
+
+    void saveAndExit() const
+    {
+        REQUIRE(saveSlot(game.get(), 2, "Battle"));
+        endSession(game.get());
+        handleInput(game.get(), {.type = EventType::KeyboardFocus, .key = 1});
+    }
+
+    [[nodiscard]] std::string resave() const
+    {
+        REQUIRE(saveSlot(game.get(), 1, "Battle"));
+        return read("1.dat");
+    }
+};
+
+} // namespace test_support

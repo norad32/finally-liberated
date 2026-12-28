@@ -13,7 +13,7 @@ class SaveReader;
 struct DetachmentContext;
 struct Writer;
 
-[[nodiscard]] bool canSaveUnits(const Session & session, int slot, bool regional);
+[[nodiscard]] bool canSaveUnits(const Session & session, int slot);
 void writeUnit(Writer & writer, const Unit & unit);
 [[nodiscard]] bool readUnit(SaveReader & reader,
                             Session & session,

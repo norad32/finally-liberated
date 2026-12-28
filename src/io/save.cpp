@@ -7,7 +7,6 @@
 #include "fl/session.hpp"
 #include "fl/text.hpp"
 #include "io/save/battle.hpp"
-#include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/session.hpp"
 #include "io/save/staging.hpp"
@@ -46,7 +45,7 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
         return save_io::canSaveBattle(session, slot);
     }
 
-    if ((slot == 0) || session.battle || (session.forceCount == 0) || (session.difficulty != slot_rules::campaignDifficulty))
+    if ((slot == 0) || session.battle || (session.forceCount == 0))
     {
         return refuse(SaveFailure::Unsupported, "this campaign can't be saved");
     }
@@ -54,7 +53,31 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
     return {};
 }
 
-std::expected<void, SaveError> writeSlot(SaveFile & file, Game & game, int slot, const char * title)
+std::expected<void, SaveError> storeSlot(SaveFile & file, Game & game, int slot, const char * title)
+{
+    const auto contents = writeSave(game, slot, title);
+
+    if (!contents)
+    {
+        return std::unexpected(contents.error());
+    }
+
+    if (auto loaded = save_io::canLoad(game, contents->asFile()); !loaded)
+    {
+        return refuse(SaveFailure::NotLoadable, std::move(loaded.error().detail));
+    }
+
+    if (!file.commit(slot, contents->asFile()))
+    {
+        return refuseFile();
+    }
+
+    return {};
+}
+
+} // namespace
+
+std::expected<Asset, SaveError> writeSave(const Game & game, int slot, const char * title)
 {
     const Session & session = game.session;
     // An estimate. The writer asks for more if this isn't enough.
@@ -72,23 +95,12 @@ std::expected<void, SaveError> writeSlot(SaveFile & file, Game & game, int slot,
 
     if (writer.failed)
     {
-        return refuse(SaveFailure::NotLoadable, "a part of the battle can't be written");
+        return refuse(SaveFailure::NotLoadable, "a part of the game can't be written");
     }
 
-    if (auto loaded = save_io::validateSlot(game, writer.contents(), slot); !loaded)
-    {
-        return refuse(SaveFailure::NotLoadable, std::move(loaded.error().detail));
-    }
-
-    if (!file.commit(slot, writer.contents()))
-    {
-        return refuseFile();
-    }
-
-    return {};
+    writer.storage.size = writer.used;
+    return std::move(writer.storage);
 }
-
-} // namespace
 
 std::expected<void, LoadError> loadSlot(Game * game, int slot)
 {
@@ -128,7 +140,7 @@ std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * titl
 
         if (result == SaveFile::CreateResult::Created)
         {
-            return writeSlot(file, *game, slot, title);
+            return storeSlot(file, *game, slot, title);
         }
 
         if (result != SaveFile::CreateResult::NameInUse)

@@ -46,7 +46,7 @@ struct AircraftSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedAircraft() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         // The 56-byte unit and altitude precede the selection and two empty lists.
         const auto data = read("0.dat");
         REQUIRE(data.size() >= 60 + 24);

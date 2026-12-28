@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If the selected unit is destroyed, the game goes on with the right unit of its detachment. ([#128](https://github.com/norad32/finally-liberated/issues/128))
 - Destroyed bikes explode and smoke, and the panel shows how many models a bike squad really has. ([#129](https://github.com/norad32/finally-liberated/issues/129))
 - The arrows around the selected unit stay after return fire. ([#130](https://github.com/norad32/finally-liberated/issues/130))
+- Campaigns can be saved on every difficulty and after any order of conquests. ([#29](https://github.com/norad32/finally-liberated/issues/29))
 - Clicking a unit moves the map so that its target is visible too. ([#140](https://github.com/norad32/finally-liberated/issues/140))
 - After loading, the pointer and the hint line fit the unit below the pointer at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))
 - Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))

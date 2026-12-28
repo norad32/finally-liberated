@@ -7,7 +7,6 @@
 struct Catalog;
 struct DetachmentCard;
 struct Session;
-struct Session;
 struct UnitType;
 
 namespace save_io
@@ -36,8 +35,6 @@ struct DetachmentHeader
     int count{};
     uint32_t flags{};
     std::array<UnitRun, 4> runs{};
-
-    [[nodiscard]] int missingUnitPoints() const;
 };
 
 [[nodiscard]] bool

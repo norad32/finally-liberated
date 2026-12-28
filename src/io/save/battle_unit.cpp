@@ -115,11 +115,11 @@ bool readPoseExtension(SaveReader & reader,
     return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
 }
 
-bool checkSaveUnit(int slot, const Session * session, bool regional, const Unit * unit, UnitClass unitClass)
+bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitClass unitClass)
 {
     if (unitClass == UnitClass::Aircraft)
     {
-        const bool eligible = canSaveAircraft(*session, *unit, regional, slot);
+        const bool eligible = canSaveAircraft(*session, *unit, slot);
 
         if (!eligible || ((session->flags & session_flag::quickBattle) != 0))
         {
@@ -210,7 +210,7 @@ bool readUnit(SaveReader & reader,
     return !reader.failed;
 }
 
-bool canSaveUnits(const Session & session, int slot, bool regional)
+bool canSaveUnits(const Session & session, int slot)
 {
     for (int i = 0; i < session.count; i++)
     {
@@ -224,7 +224,7 @@ bool canSaveUnits(const Session & session, int slot, bool regional)
             continue;
         }
 
-        if (!checkSaveUnit(slot, &session, regional, unit, unitClass))
+        if (!checkSaveUnit(slot, &session, unit, unitClass))
         {
             return false;
         }

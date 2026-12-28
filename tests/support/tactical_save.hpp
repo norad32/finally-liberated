@@ -38,7 +38,7 @@ struct TacticalSave : BattleSave
 
     [[nodiscard]] std::string players() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // Empty human roster and map, then player count, two players, selection and empty lists.
         constexpr auto start = 6531;

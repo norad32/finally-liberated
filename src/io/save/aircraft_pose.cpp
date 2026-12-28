@@ -77,7 +77,7 @@ bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altit
 
 } // namespace
 
-bool canSaveAircraft(const Session & session, const Unit & unit, bool regional, int slot)
+bool canSaveAircraft(const Session & session, const Unit & unit, int slot)
 {
     if (!isStrikeCraft(unit) || !matchesType(unit))
     {
@@ -96,7 +96,7 @@ bool canSaveAircraft(const Session & session, const Unit & unit, bool regional, 
         return true;
     }
 
-    return regional && ((slot == 0) || parked);
+    return (slot == 0) || parked;
 }
 
 void writeAircraftPose(Writer & writer, const Unit & unit)
