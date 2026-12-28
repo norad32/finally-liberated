@@ -46,7 +46,7 @@ struct Orders : test_support::TwoUnits
         session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
     }
 
-    [[nodiscard]] uint64_t hash() const { return stateHash(*session, game->rng); }
+    [[nodiscard]] uint64_t hash() const { return stateHash(*session, game->random); }
     std::expected<void, Rejection> order(const BattleOrder & issuedOrder) { return submit(*game, issuedOrder); }
     [[nodiscard]] static std::expected<void, Rejection> rejected(Rejection reason) { return std::unexpected{reason}; }
 };

@@ -74,7 +74,7 @@ bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 
         if (!spark.flying && (spark.frame >= times.count))
         {
-            startFlight(battlefield.map, Dice{game.rng}, spark);
+            startFlight(battlefield.map, Dice{game.random}, spark);
             return true;
         }
 
@@ -110,7 +110,7 @@ void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon &
 
 void explode(BattleGame & game, Unit & tower)
 {
-    const int radius = 1 + (Dice{game.rng}.roll("overload_event:1") % 3);
+    const int radius = 1 + (Dice{game.random}.roll("overload_event:1") % 3);
 
     for (Unit & unit : game.battlefield.allUnits())
     {
@@ -131,7 +131,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
     const auto power =
         combat::towerPower(battlefield, dice, tower, [&](const Unit & ally) { addSpark(battlefield, dice, ally, tower); });
 

@@ -105,7 +105,7 @@ int loseSquadMember(BattleGame & game, Unit & target, bool armed)
     if (target.isSquad() && (otherSquadMembers > 0))
     {
         *loss = chargeLoss(*loss, target, 3);
-        int rank = Dice{game.rng}.roll("remove_figure:1") % otherSquadMembers;
+        int rank = Dice{game.random}.roll("remove_figure:1") % otherSquadMembers;
 
         for (int i = 0; i < 4; i++)
         {
@@ -170,7 +170,7 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
     const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     game.events(battle_event::SquadMemberLost{.unitIndex = battlefield.unitIndex(target)});
-    const int rotation = Dice{game.rng}.roll(squadMember == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
+    const int rotation = Dice{game.random}.roll(squadMember == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = target.isSquad();
     Loss & item = battle->losses.at(battle->lossCount);
     item.inSquad = squad;

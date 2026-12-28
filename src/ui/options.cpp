@@ -316,25 +316,25 @@ namespace
 void adjust(Game * game, const OptionControl * c, int y, bool drag)
 {
     int * level = value(&game->options, c->id);
-    const int pos = y - c->rect.y;
+    const int position = y - c->rect.y;
     const int at = thumb(c, *level);
 
-    if (drag || ((pos >= at) && (pos < at + scroll_bar::side)))
+    if (drag || ((position >= at) && (position < at + scroll_bar::side)))
     {
         game->session.battleView->optionsScreen.dragging = c->id;
-        *level = maxVolume - (c->count * (pos - (scroll_bar::fixedHeight / 2)) / (c->rect.h - scroll_bar::fixedHeight));
+        *level = maxVolume - (c->count * (position - (scroll_bar::fixedHeight / 2)) / (c->rect.h - scroll_bar::fixedHeight));
     }
-    else if (pos < scroll_bar::side)
+    else if (position < scroll_bar::side)
     {
         (*level)++;
     }
-    else if (pos >= c->rect.h - scroll_bar::side)
+    else if (position >= c->rect.h - scroll_bar::side)
     {
         (*level)--;
     }
     else
     {
-        *level += pos < at ? c->page : -c->page;
+        *level += position < at ? c->page : -c->page;
     }
 
     *level = std::max(*level, 0);

@@ -66,7 +66,7 @@ Unit * launchFlyer(BattleGame & game)
         for (int trial = 0; trial < positionTrials * edgeTrials; trial++)
         {
             const char * site = edge.x == board::wildcard ? "launch_aircraft:1" : "launch_aircraft:2";
-            const int axis = 10 + (Dice{game.rng}.roll(site) % 50);
+            const int axis = 10 + (Dice{game.random}.roll(site) % 50);
 
             if (edge.x == board::wildcard)
             {

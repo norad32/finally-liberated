@@ -69,16 +69,16 @@ Position scatterLanding(const Battlefield & battlefield, Dice dice, const Unit &
 {
     int steps = 1 + (dice.roll("special_attack:4") % 3);
     const int direction = dice.roll("special_attack:5") % board::directions;
-    Position dest = victim.position;
+    Position destination = victim.position;
 
     while ((steps--) != 0)
     {
-        dest = board::adjacent(dest, direction);
+        destination = board::adjacent(destination, direction);
     }
 
-    dest.x = std::clamp(dest.x, 0, battlefield.map.width - 1);
-    dest.y = std::clamp(dest.y, 0, battlefield.map.height - bottomMargin);
-    return canLand(battlefield, victim, dest.x, dest.y, direction) ? dest : victim.position;
+    destination.x = std::clamp(destination.x, 0, battlefield.map.width - 1);
+    destination.y = std::clamp(destination.y, 0, battlefield.map.height - bottomMargin);
+    return canLand(battlefield, victim, destination.x, destination.y, direction) ? destination : victim.position;
 }
 
 struct Landing
@@ -151,15 +151,15 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
     Landing landing;
     int beams = 1;
     int facing = board::facing(unitFrame(victim));
-    const bool hit = Dice{game.rng}.roll("special_attack:7") % board::dieSides <=
+    const bool hit = Dice{game.random}.roll("special_attack:7") % board::dieSides <=
                      ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? 1 : 2);
 
     if (hit)
     {
-        landing = chooseLanding(battlefield, Dice{game.rng}, attacker, victim);
+        landing = chooseLanding(battlefield, Dice{game.random}, attacker, victim);
         victim.position = victim.route.goal = landing.tile;
         victim.stripped = false;
-        facing = board::facing(facing + (((Dice{game.rng}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
+        facing = board::facing(facing + (((Dice{game.random}.roll("special_attack:6") % 2) != 0) ? 1 : -1));
         beams = std::clamp(staggeredDistance(start, targetTile) / 2, 2, combat::burstLimit);
     }
 

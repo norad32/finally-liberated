@@ -153,7 +153,7 @@ bool restoreCompany(LoadLog & log,
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const bool complete = restoreDetachment(log, saved.detachments.at(j), session, game.catalogue, game.rng, slot);
+        const bool complete = restoreDetachment(log, saved.detachments.at(j), session, game.catalogue, game.random, slot);
 
         if (!complete)
         {

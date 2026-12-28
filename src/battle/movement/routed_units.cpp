@@ -162,7 +162,7 @@ void moveRoutedUnits(BattleGame & game)
         unit.movementPoints = 2 * unit.unitType->halfMovementRate;
         battlefield.selected = i;
         battle->noSelection = false;
-        const Position goal = exitGoal(battlefield, Dice{game.rng}, unit);
+        const Position goal = exitGoal(battlefield, Dice{game.random}, unit);
 
         game.events(battle_event::RouteTraced{.site = "withdraw_actors:1", .unitIndex = i, .x = goal.x, .y = goal.y});
 

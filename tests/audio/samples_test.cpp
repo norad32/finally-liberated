@@ -48,7 +48,7 @@ TEST_CASE_METHOD(BattleFeedback, "SelectionSound_Should_SkipVariantDraw_If_Voice
     game->options.voices = 0;
     static bool rolled;
     rolled = false;
-    game->rng.observe = [](const char *, uint32_t, uint32_t, int) { rolled = true; };
+    game->random.observe = [](const char *, uint32_t, uint32_t, int) { rolled = true; };
     selectionSound(game.get(), &game->session.units.front(), false);
     CHECK_FALSE(rolled);
 }

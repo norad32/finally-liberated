@@ -209,7 +209,7 @@ struct SpritePixel
 
 // Files and decoded runs borrow the session's page storage until freePages.
 bool spritePage(Game * game, int number, File * out);
-bool cel(Game * game, int number, int index, int dir, Sprite * image);
+bool cel(Game * game, int number, int index, int direction, Sprite * image);
 void freePages(Session * session);
 bool loadSprites(Game * game);
 bool loadWalk(Game * game);

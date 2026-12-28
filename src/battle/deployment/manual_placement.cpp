@@ -73,10 +73,10 @@ bool canPlace(const Battlefield & battlefield, int x, int y)
 namespace
 {
 
-void stride(int dir, int * x, int * y)
+void stride(int direction, int * x, int * y)
 {
-    *x = step_x.at(dir) * (1 + binary::parity(dir));
-    *y = step_y.front().at(dir) + ((binary::parity(dir) != 0) ? step_y.at(1).at(dir) : 0);
+    *x = step_x.at(direction) * (1 + binary::parity(direction));
+    *y = step_y.front().at(direction) + ((binary::parity(direction) != 0) ? step_y.at(1).at(direction) : 0);
 }
 
 bool largeVehicle(const Unit & unit)
@@ -85,14 +85,14 @@ bool largeVehicle(const Unit & unit)
     return (unitClass >= UnitClass::Walker) && (unitClass <= UnitClass::Titan) && unit.unitType->isWide();
 }
 
-void arrangeFormation(std::span<Unit> units, int dir, int width)
+void arrangeFormation(std::span<Unit> units, int direction, int width)
 {
     int dx{};
     int dy{};
     int rx{};
     int ry{};
-    stride(binary::masked((dir + 4), board::directionMask), &dx, &dy);
-    stride(binary::masked((dir + 2), 3U), &rx, &ry);
+    stride(binary::masked((direction + 4), board::directionMask), &dx, &dy);
+    stride(binary::masked((direction + 2), 3U), &rx, &ry);
     int rowX = 0;
     int rowY = 0;
     int x = 0;
@@ -126,7 +126,7 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
     }
 }
 
-bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit & first)
+bool placeFormation(Battlefield & battlefield, int x, int y, int direction, const Unit & first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
     int n = 0;
@@ -144,7 +144,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
     }
 
     arrangeFormation(std::span{battlefield.units}.subspan(static_cast<size_t>(battlefield.selected), static_cast<size_t>(n)),
-                     dir,
+                     direction,
                      battlefield.lineFormation);
 
     for (int i = 0; i < n; i++)
@@ -155,7 +155,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
         if (canDeployAt(battlefield, unit, tx, ty))
         {
-            unit.position = Position{.x = tx, .y = ty, .facing = board::standing(dir)};
+            unit.position = Position{.x = tx, .y = ty, .facing = board::standing(direction)};
         }
     }
 
@@ -173,7 +173,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
             if (canDeployAt(battlefield, battlefield.units.at(battlefield.selected + i), position.x, position.y))
             {
                 battlefield.units.at(battlefield.selected + i).position =
-                    Position{.x = position.x, .y = position.y, .facing = board::standing(dir)};
+                    Position{.x = position.x, .y = position.y, .facing = board::standing(direction)};
                 break;
             }
         }

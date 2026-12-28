@@ -24,7 +24,7 @@ struct Morale : test_support::TwoUnits
 TEST_CASE_METHOD(Morale, "TestMorale_Should_StartRout_If_LossesExceedEveryRoll", "[battle][morale]")
 {
     *losses = 201;
-    testMorale(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK(isRouted());
 }
 
@@ -32,14 +32,14 @@ TEST_CASE_METHOD(Morale, "TestMorale_Should_EndRout_If_LossesAreLight", "[battle
 {
     *losses = 21;
     target->flags = routed;
-    testMorale(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK_FALSE(isRouted());
 }
 
 TEST_CASE_METHOD(Morale, "TestMorale_Should_RecoverPartOfTheLosses", "[battle][morale]")
 {
     *losses = 201;
-    testMorale(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK(*losses == 180);
 }
 
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(Morale, "TestMorale_Should_HoldTheLine_If_MoraleSupportIsNear",
     add(moraleSupport, 1, {.x = 10, .y = 16}).detachment = 1;
     *losses = 75;
     target->flags = routed;
-    testMorale(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK_FALSE(isRouted());
 }
 
@@ -57,6 +57,6 @@ TEST_CASE_METHOD(Morale, "TestMorale_Should_ClearLosses_If_DetachmentFlies", "[b
 {
     foe.flags = 0x4000U;
     *losses = 201;
-    testMorale(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK(*losses == 0);
 }

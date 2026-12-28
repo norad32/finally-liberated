@@ -312,8 +312,8 @@ void advanceWalkingSquadMember(const BattleGame & game,
         /* Switching to idle before posing preserves the squad leader's next walking frame index. */
         if ((i == board::squadLeader) && !squadMember.walking && (unit.secondHalf != 0))
         {
-            const int dir = board::facing(unit.position.facing);
-            const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
+            const int facing = board::facing(unit.position.facing);
+            const MotionStep & idle = timing.idle.at(timing.idleStart.at(facing) + frame);
 
             /* A waiting squad leader installs the idle step even with a route remaining. Its
                displacement changes the origin of the next run. A direct chain skips it. */

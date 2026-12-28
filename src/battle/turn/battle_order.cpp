@@ -536,8 +536,8 @@ std::expected<void, Rejection> submit(BattleGame & game, const BattleOrder & iss
     }
 
     const uint32_t step = battlefield.battle->step;
-    const uint64_t before = game.orderLog != nullptr ? stateHash(battlefield, game.rng) : 0;
-    const uint32_t random = game.rng.state;
+    const uint64_t before = game.orderLog != nullptr ? stateHash(battlefield, game.random) : 0;
+    const uint32_t random = game.random.state;
     // The computer gives the same orders again during playback.
     const bool byPlayer =
         isHuman(battlefield, battlefield.currentPlayer) ||
@@ -561,7 +561,7 @@ std::expected<void, Rejection> submit(BattleGame & game, const BattleOrder & iss
     if (byPlayer && (game.orderLog != nullptr))
     {
         // A refused order can still change something, for example the unit's target.
-        if (const uint64_t after = stateHash(battlefield, game.rng); result || (after != before))
+        if (const uint64_t after = stateHash(battlefield, game.random); result || (after != before))
         {
             game.orderLog->push_back({.step = step, .random = random, .order = issuedOrder, .hash = after});
         }

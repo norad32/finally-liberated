@@ -25,7 +25,7 @@ struct Volley
         game->session.battle = std::make_unique<Battle>();
         game->session.count = 1;
         game->session.units.front() = Unit{.unitType = &type, .shields = 2, .flags = unit_flag::shielded};
-        game->rng.counter = 1;
+        game->random.counter = 1;
         game->options.effects = 0;
         battle_sound::listen(*game);
         battle_effects::listen(*game);
@@ -52,13 +52,13 @@ struct Volley
     {
         static std::string draws;
         draws.clear();
-        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        game->random.observe = [](const char * site, uint32_t, uint32_t, int)
         {
             draws += site;
             draws += ';';
         };
         advanceProjectiles(*game, elapsed);
-        game->rng.observe = nullptr;
+        game->random.observe = nullptr;
         return draws;
     }
 };
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_RequestShieldSoundBeforeShie
     trace.clear();
     game->options.effects = 57;
     game->observeSample = [](const char * site, int, int, int) { trace += std::string{"play:"} + site + ';'; };
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
     launch(intercepted, 10);
     advanceProjectiles(*game, 10);
     CHECK(trace == "roll:shield_sound:1;play:shield_sound:1;roll:next_seeded:1;roll:shield_hit:1;");

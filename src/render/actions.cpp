@@ -161,7 +161,7 @@ bool readActionSteps(Game * game, Reader first, int count, int layers, int key, 
         const int number = static_cast<int16_t>(word(&first));
         const int id = word(&first);
         const int duration = word(&first);
-        const int dir = static_cast<int16_t>(word(&first));
+        const int direction = static_cast<int16_t>(word(&first));
         const int dx = static_cast<int16_t>(word(&first));
         const int dy = static_cast<int16_t>(word(&first));
         const int layer = byte(&first);
@@ -180,7 +180,7 @@ bool readActionSteps(Game * game, Reader first, int count, int layers, int key, 
             continue;
         }
 
-        if ((layer >= layers) || ((dir != 1) && (dir != -1)) || (number == INT16_MIN))
+        if ((layer >= layers) || ((direction != 1) && (direction != -1)) || (number == INT16_MIN))
         {
             return false;
         }
@@ -191,7 +191,7 @@ bool readActionSteps(Game * game, Reader first, int count, int layers, int key, 
             .dy = static_cast<int16_t>(dy),
             .z = static_cast<int16_t>(z),
             .frame = static_cast<uint16_t>(id),
-            .direction = static_cast<int8_t>(dir),
+            .direction = static_cast<int8_t>(direction),
             .layer = static_cast<uint8_t>(layer),
         };
 

@@ -37,12 +37,13 @@ void misfire(BattleGame & game, Unit & gun, const Weapon & weapon)
 void kickBack(Battlefield & battlefield, Unit & gun, int facing)
 {
     const int back = board::opposite(facing);
-    const Position dest = board::adjacent(gun.position, back);
+    const Position destination = board::adjacent(gun.position, back);
 
-    if ((mapTile(battlefield.map, dest.x, dest.y) != nullptr) && canLand(battlefield, gun, dest.x, dest.y, back))
+    if ((mapTile(battlefield.map, destination.x, destination.y) != nullptr) &&
+        canLand(battlefield, gun, destination.x, destination.y, back))
     {
-        refreshBuildings(battlefield, gun.position, dest);
-        gun.position = gun.route.goal = dest;
+        refreshBuildings(battlefield, gun.position, destination);
+        gun.position = gun.route.goal = destination;
         gun.reserved = gun.stripped = false;
     }
 }
@@ -56,7 +57,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const int count = 1 + (Dice{game.rng}.roll("special_attack:1") % 10);
+    const int count = 1 + (Dice{game.random}.roll("special_attack:1") % 10);
 
     if (count == 1)
     {
@@ -73,7 +74,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
     {
         Pixel aim = combat::tilePoint(battlefield.map, target.position);
 
-        if (Dice{game.rng}.roll("special_attack:9") % board::percent <= hitChance(battlefield, attacker, target, 0))
+        if (Dice{game.random}.roll("special_attack:9") % board::percent <= hitChance(battlefield, attacker, target, 0))
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, weapon, aim);
             result = impact.result;

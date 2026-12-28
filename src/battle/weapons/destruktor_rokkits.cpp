@@ -25,7 +25,7 @@ bool isDeflected(BattleGame & game, const Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
     return battlefield.battle->deflectorShields && combat::coveredByDeflectorShield(battlefield.map, shot.tile) &&
-           ((Dice{game.rng}.roll("launch_special:4") % 3) != 0);
+           ((Dice{game.random}.roll("launch_special:4") % 3) != 0);
 }
 
 } // namespace
@@ -34,7 +34,7 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
 {
     const Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const int strength = Dice{game.rng}.roll("launch_special:3") % strengths;
+    const int strength = Dice{game.random}.roll("launch_special:3") % strengths;
 
     if (strength == 0)
     {

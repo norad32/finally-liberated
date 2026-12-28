@@ -26,7 +26,7 @@ captureDetachment(const Session & session, int armyIndex, int index, const Detac
                                      const SavedDetachment & saved,
                                      Session & session,
                                      const Catalogue & catalogue,
-                                     Random & rng,
+                                     Random & random,
                                      DetachmentSlot slot);
 
 } // namespace save_io

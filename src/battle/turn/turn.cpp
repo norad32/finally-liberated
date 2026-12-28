@@ -101,7 +101,7 @@ void finishOrders(Battlefield & battlefield, int detachment)
    depleted shield, even after a successful roll. */
 void repairExtended(BattleGame & game, Unit & unit)
 {
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
     const int mode = unit.unitType->shield_mode;
 
     if ((mode == 4) && (unit.shieldsDown < unit.shields))
@@ -201,7 +201,7 @@ void prepareTurn(BattleGame & game)
                 continue;
             }
 
-            testMorale(battlefield, Dice{game.rng}, armyIndex, j);
+            testMorale(battlefield, Dice{game.random}, armyIndex, j);
         }
     }
 
@@ -261,7 +261,7 @@ bool refreshTurn(BattleGame & game)
             positionSquadMembers(game, f);
         }
 
-        refreshAllowance(f, battlefield.turn, Dice{game.rng});
+        refreshAllowance(f, battlefield.turn, Dice{game.random});
 
         if ((f.unitType->flags & unit_type_flag::transport) != 0U)
         {

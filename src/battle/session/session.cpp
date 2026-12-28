@@ -27,19 +27,19 @@ constexpr int opposingArmyLeader = 0x41f;
 bool loadSessionResources(Game * g)
 {
     Session * session = &g->session;
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(g->root, "spmarine.res", &res))
+    if (!readAsset(g->root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
     std::array<char, captionBytes> text{};
-    bool ok = battle_view::loadControls(g, res.asFile());
+    bool ok = battle_view::loadControls(g, resourceFile.asFile());
 
     if (ok && !session->restored)
     {
-        const Reader names = resource(res.asFile(), "PreGenStr");
+        const Reader names = resource(resourceFile.asFile(), "PreGenStr");
         const bool opening = (session->flags & session_flag::opening) != 0;
         ok = ((session->campaignRegimentCount != 0) ||
               (message(
@@ -56,7 +56,7 @@ bool loadSessionResources(Game * g)
                      opposingArmyLeader,
                      session->armies.at(nextArmy(*session, session->viewer)).armyLeader.data(),
                      sizeof session->armies.at(1).armyLeader) &&
-             message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
+             message(resource(resourceFile.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
         strcpy(session->company.front().data(), "1");
 
@@ -68,7 +68,7 @@ bool loadSessionResources(Game * g)
         }
     }
 
-    res = {};
+    resourceFile = {};
 
     if (!ok)
     {

@@ -13,7 +13,7 @@
 /* After fifty misses scan in file order, then broaden the nationality mask. Recycle the pool
    once before using the fallback. */
 std::array<char, record_size::rosterNameBytes>
-chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask)
+chooseName(Random * random, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask)
 {
     constexpr auto recordBytes = record_size::detachmentCommanderBytes;
     constexpr std::array<char, record_size::rosterNameBytes> fallback{"Eberhardt"};
@@ -32,7 +32,7 @@ chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t 
     {
         for (size_t i = 0; i < randomAttempts + count; i++)
         {
-            const size_t j = i < randomAttempts ? drawAt(rng, "add_detachment:1") % count : i - randomAttempts;
+            const size_t j = i < randomAttempts ? drawAt(random, "add_detachment:1") % count : i - randomAttempts;
             const auto row = records.subspan(recordBytes * j, recordBytes);
             Reader record = {.p = row.data(), .left = row.size(), .failed = false};
 

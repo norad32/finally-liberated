@@ -71,11 +71,11 @@ Ray startRay(int x, int y, int tx, int ty)
 void advance(Ray * r)
 {
     const int error = r->error;
-    int dir = r->both;
+    int direction = r->both;
 
     if (error != 0)
     {
-        dir = error > 0 ? r->up : r->down;
+        direction = error > 0 ? r->up : r->down;
     }
 
     if (error <= 0)
@@ -88,7 +88,7 @@ void advance(Ray * r)
         r->error -= 2 * r->fall;
     }
 
-    const Position next = board::adjacent({.x = r->x, .y = r->y}, dir);
+    const Position next = board::adjacent({.x = r->x, .y = r->y}, direction);
     r->x = next.x;
     r->y = next.y;
 }

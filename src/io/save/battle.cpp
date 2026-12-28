@@ -110,7 +110,7 @@ bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, cons
     return true;
 }
 
-void prepareRestoredUnits(Session & session, Random & rng)
+void prepareRestoredUnits(Session & session, Random & random)
 {
     // Every load prepares the units once. Entering the controller adds a second pass;
     // a reload inside the battle loop returns directly to tactical play.
@@ -118,7 +118,7 @@ void prepareRestoredUnits(Session & session, Random & rng)
     {
         for (int i = 0; i < session.count; i++)
         {
-            positionSquadMembers(session.units.at(i), CosmeticRandom{rng});
+            positionSquadMembers(session.units.at(i), CosmeticRandom{random});
         }
     }
 }
@@ -208,7 +208,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
     }
 
     selection = restoreAirStrike(log, session, saved.selection, selection);
-    prepareRestoredUnits(session, game.rng);
+    prepareRestoredUnits(session, game.random);
 
     if (!restoreMovingBarrages(game, saved.movingBarrages, header->activity))
     {

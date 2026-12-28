@@ -5,4 +5,4 @@
 struct Random;
 struct Battlefield;
 
-[[nodiscard]] uint64_t stateHash(const Battlefield & battlefield, const Random & rng);
+[[nodiscard]] uint64_t stateHash(const Battlefield & battlefield, const Random & random);

@@ -25,8 +25,7 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_record;
-constexpr size_t homeOffset = reg::companyBytes - 1;
+constexpr size_t homeOffset = regiment_record::companyBytes - 1;
 constexpr int companySlots = 4;
 constexpr int maxExperience = 2;
 

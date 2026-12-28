@@ -27,10 +27,10 @@ std::optional<size_t> playBack(Game & game, std::span<const RecordedOrder> log)
             }
         }
 
-        game.rng.state = entry.random;
+        game.random.state = entry.random;
         std::ignore = submit(game, entry.order);
 
-        if (stateHash(game.session, game.rng) != entry.hash)
+        if (stateHash(game.session, game.random) != entry.hash)
         {
             return i;
         }

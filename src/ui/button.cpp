@@ -44,17 +44,17 @@ bool readBattleButton(Button * button, const char * root, Reader * dialog, bool 
     }
 
     take(dialog, controlTailBytes);
-    const size_t len = word(dialog);
-    const uint8_t * name = take(dialog, len);
+    const size_t length = word(dialog);
+    const uint8_t * name = take(dialog, length);
     std::array<char, game_limits::messageBytes> path{};
 
-    if ((name == nullptr) || (len == 0U) || (len >= sizeof path))
+    if ((name == nullptr) || (length == 0U) || (length >= sizeof path))
     {
         return false;
     }
 
-    memcpy(path.data(), name, len);
-    path.at(len) = 0;
+    memcpy(path.data(), name, length);
+    path.at(length) = 0;
 
     if (ork && (strncmp(path.data(), "bin\\tac_", tacticalPrefixBytes) == 0))
     {

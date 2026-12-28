@@ -40,10 +40,10 @@ struct PresetSave : test_support::BattleSave
         write("1.dat", data);
         static bool observed;
         observed = false;
-        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        game->random.observe = [](const char * site, uint32_t, uint32_t, int)
         { observed = observed || (std::string_view{site} == "load_region:1"); };
         REQUIRE_FALSE(loadSlot(game.get(), 1));
-        game->rng.observe = nullptr;
+        game->random.observe = nullptr;
         return observed;
     }
 };

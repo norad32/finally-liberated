@@ -50,7 +50,7 @@ struct ArmyRequest
 
     std::vector<int16_t> keys(int armyType, int resourcePoints)
     {
-        const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, armyType, resourcePoints, rng));
+        const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, armyType, resourcePoints, random));
         const auto used = std::span{army->keys}.first(army->detachmentCount);
         return {used.begin(), used.end()};
     }
@@ -58,7 +58,7 @@ struct ArmyRequest
     std::vector<DetachmentCard> cards;
     Catalogue catalogue{};
     std::unique_ptr<Regiment> region = std::make_unique<Regiment>();
-    Random rng{};
+    Random random{};
 };
 
 struct Workshop
@@ -75,7 +75,7 @@ struct Workshop
     Catalogue catalogue{};
     UnitType type{.flags = unit_type_flag::hasOptionalWeapons};
     Unit unit{};
-    Random rng{};
+    Random random{};
 
     Workshop()
     {
@@ -89,7 +89,7 @@ struct Workshop
         type.key = static_cast<int16_t>(key);
         type.count = static_cast<uint8_t>(slots);
         std::ranges::fill(std::span{type.weapons}.first(slots), int16_t{-1});
-        armAiUnit(catalogue, unit, rng);
+        armAiUnit(catalogue, unit, random);
     }
 };
 
@@ -103,7 +103,7 @@ TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_FillEveryWeaponSlot_If_Titan", "[ba
 
 TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_EquipPair_If_Warhound", "[battle][ai]")
 {
-    rng.state = GENERATE(1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U);
+    random.state = GENERATE(1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U);
     arm(1500, 2);
     REQUIRE(unit.weaponSlots.front() != nullptr);
     CHECK(unit.weaponSlots.front() == unit.weaponSlots.at(1));
@@ -161,7 +161,7 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseImperialList_If_LargeImperialArm
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeArmy", "[battle][ai]")
 {
     region->companies = 2;
-    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, random));
     CHECK(army->detachmentCount == 8);
     CHECK(army->company == std::array<uint8_t, 16>{0, 0, 0, 0, 1, 1, 1, 1});
     CHECK(army->slots == std::array<uint8_t, 16>{1, 2, 3, 4, 1, 2, 3, 4});
@@ -170,6 +170,6 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_FillEveryRegionalCompany_If_LargeAr
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_KeepRegionalStartingPositions_If_LargeArmy", "[battle][ai]")
 {
     region->strips.front().front() = {.x = 60, .y = 12, .facing = 6};
-    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, rng));
+    const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, army_type::ork, largestRegionalArmy + 1, random));
     CHECK(army->strips.front().front().x == 60);
 }

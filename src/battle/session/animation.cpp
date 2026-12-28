@@ -24,10 +24,10 @@
 namespace
 {
 
-void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, bool entrenched, int elapsed)
+void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int facing, bool entrenched, int elapsed)
 {
     const UnitTiming & timing = squadMemberTiming(unit.timing, i);
-    int length = timing.idleCount.at(dir);
+    int length = timing.idleCount.at(facing);
 
     if (unit.entrenching)
     {
@@ -35,10 +35,10 @@ void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, boo
     }
     else if (entrenched)
     {
-        length = timing.entrenched.at(dir).count;
+        length = timing.entrenched.at(facing).count;
     }
 
-    const auto duration = [&timing, dir, entrenched, entrenching = unit.entrenching](int index)
+    const auto duration = [&timing, facing, entrenched, entrenching = unit.entrenching](int index)
     {
         if (entrenching)
         {
@@ -47,10 +47,10 @@ void tickSquadMember(const Unit & unit, UnitView & unitView, int i, int dir, boo
 
         if (entrenched)
         {
-            return timing.entrenched.at(dir).ms.at(index);
+            return timing.entrenched.at(facing).ms.at(index);
         }
 
-        return timing.idle.at(timing.idleStart.at(dir) + index).ms;
+        return timing.idle.at(timing.idleStart.at(facing) + index).ms;
     };
     int frame = unitView.poseFrame.at(i);
     int delay = unitView.poseDelay.at(i);
@@ -121,13 +121,13 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
         return;
     }
 
-    const int dir = board::facing(unit.position.facing);
+    const int facing = board::facing(unit.position.facing);
     const bool infantry = (unit.flags & unit_flag::squad) != 0U;
 
     /* A multi-layer vehicle's passengers resume their idle sequence
        after recoil too. Vehicles have no per-member delay rolls. */
     if (!infantry && ((unit.flags & unit_flag::titan) == 0U) && (unitView.poseDelay.at(4) == 0) &&
-        (unit.timing->idleCount.at(dir) <= 1))
+        (unit.timing->idleCount.at(facing) <= 1))
     {
         return;
     }
@@ -140,7 +140,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
         }
 
         const bool entrenched = infantry && (i == 4 ? unit.entrenched : unit.squadMembersEntrenched);
-        tickSquadMember(unit, unitView, i, dir, entrenched, elapsed);
+        tickSquadMember(unit, unitView, i, facing, entrenched, elapsed);
     }
 }
 

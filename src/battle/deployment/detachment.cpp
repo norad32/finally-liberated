@@ -83,10 +83,10 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
         if (strip != nullptr)
         {
-            armAiUnit(game.catalogue, unit, game.rng);
+            armAiUnit(game.catalogue, unit, game.random);
         }
 
-        equipUnit(unit, Dice{game.rng});
+        equipUnit(unit, Dice{game.random});
 
         /* Retain the strip anchor but construct strike craft on the off-map row, above its
            terrain. */
@@ -108,7 +108,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
         if (squadSize(*unit.unitType) > 1)
         {
             unit.flags |= unit_flag::squad;
-            makeSquad(unit, CosmeticRandom{game.rng});
+            makeSquad(unit, CosmeticRandom{game.random});
         }
     }
 

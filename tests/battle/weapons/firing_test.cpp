@@ -289,7 +289,7 @@ TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomKannonDestroysItself", "
     {
         Firing firing;
         firing.gun.flags = weapon_flag::effectClass | weapon_flag::kustomKannon;
-        firing.game->rng.counter = i;
+        firing.game->random.counter = i;
         firing.fire();
 
         if ((firing.shooter->flags & unit_flag::destroyed) != 0U)
@@ -312,7 +312,7 @@ TEST_CASE("FireSelected_Should_FollowTarget_If_DeflectingDragsterIsRightBesideIt
         firing.gun.flags = weapon_flag::indirectClass;
         firing.battle->deflectorShields = true;
         rebuildDeflectorShields(*firing.session);
-        firing.game->rng.counter = i;
+        firing.game->random.counter = i;
         firing.fire();
         REQUIRE(firing.battle->shotCount == 1);
 

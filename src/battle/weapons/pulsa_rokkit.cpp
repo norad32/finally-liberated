@@ -259,7 +259,7 @@ bool weapon::launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot
 
     bool & offMap = shot.data.emplace<PulsaShot>().offMap;
     int direction = tileDirection(from.x, from.y, end.x, end.y, 0);
-    traceMovingBarrage(Dice{game.rng}, offMap, map, end, range, direction);
+    traceMovingBarrage(Dice{game.random}, offMap, map, end, range, direction);
 
     if (end.y > map.height - weapon::bottomMargin)
     {
@@ -316,7 +316,7 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
         .weapon = shot.weapon,
         .centre = shot.tile,
         .owner = game.battlefield.currentPlayer,
-        .state = Dice{game.rng}.roll("pulsa_launch:1") % board::dieSides,
+        .state = Dice{game.random}.roll("pulsa_launch:1") % board::dieSides,
         .radius = 1,
         .direction = d,
         .action = (binary::masked(d, 3U) == 0) ? 3 : 1 + static_cast<int>(d >= 4),
@@ -354,7 +354,7 @@ void weapon::detonatePulsa(BattleGame & game, MovingBarrage & pulse)
 
         if (distance <= reach)
         {
-            displace(battlefield, Dice{game.rng}, pulse, i, distance, reach);
+            displace(battlefield, Dice{game.random}, pulse, i, distance, reach);
         }
     }
 
@@ -393,7 +393,7 @@ bool weapon::finishExpandingPulsa(BattleGame & game, MovingBarrage & pulse)
     }
 
     pulse.radius = 2;
-    pulse.state = Dice{game.rng}.roll("impact_event:1") % finalState;
+    pulse.state = Dice{game.random}.roll("impact_event:1") % finalState;
     pulse.stage = MovingBarrageStage::Settling;
     return true;
 }

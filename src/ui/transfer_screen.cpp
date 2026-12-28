@@ -528,22 +528,22 @@ void removeCompany(Game & game, int slot, bool store)
     }
 
     const int companyCost = transfer_list::companyCost(company);
-    int dest = 0;
+    int destination = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
     {
         if (std::cmp_not_equal(session.armies.front().company.at(i), slot))
         {
-            if (dest != i)
+            if (destination != i)
             {
-                moveCard(&session, dest, i);
+                moveCard(&session, destination, i);
             }
 
-            dest++;
+            destination++;
         }
     }
 
-    std::ranges::fill(std::span{session.armies.front().cards}.subspan(dest), nullptr);
+    std::ranges::fill(std::span{session.armies.front().cards}.subspan(destination), nullptr);
     company = {};
     army.mask &= ~binary::bit(slot);
     session.armies.front().companies--;
@@ -625,20 +625,20 @@ void assignCompany(Game & game, int slot, int index)
 
     for (int i = 0; i < source.detachmentCount; i++)
     {
-        const int dest = start + i;
+        const int destination = start + i;
         const int card = source.slots.at(i) - 1;
-        session.armies.front().cards.at(dest) = findDetachmentCard(&game.catalogue, source.keys.at(i));
-        session.armies.front().company.at(dest) = slot;
-        session.armies.front().slots.at(dest) = card + 1;
-        company.cards.at(card) = session.armies.front().cards.at(dest);
-        company.detachmentCommanders.at(card) = army.detachmentCommanders.at(dest) = source.detachmentCommanders.at(i);
-        company.serial.at(card) = army.serial.at(dest) = source.serial.at(i);
-        army.strength.at(dest) = source.strength.at(i);
-        army.experience.at(dest) = source.experience.at(i);
-        army.live.at(dest) = source.live.at(i);
-        army.tail.at(dest) = source.tail.at(i);
-        army.status.at(dest) = record.bytes.at(source.slotOffset.at(i) + transfer_record::status);
-        army.hasMissingUnits.at(dest) = record.bytes.at(source.slotOffset.at(i) + transfer_record::hasMissingUnits);
+        session.armies.front().cards.at(destination) = findDetachmentCard(&game.catalogue, source.keys.at(i));
+        session.armies.front().company.at(destination) = slot;
+        session.armies.front().slots.at(destination) = card + 1;
+        company.cards.at(card) = session.armies.front().cards.at(destination);
+        company.detachmentCommanders.at(card) = army.detachmentCommanders.at(destination) = source.detachmentCommanders.at(i);
+        company.serial.at(card) = army.serial.at(destination) = source.serial.at(i);
+        army.strength.at(destination) = source.strength.at(i);
+        army.experience.at(destination) = source.experience.at(i);
+        army.live.at(destination) = source.live.at(i);
+        army.tail.at(destination) = source.tail.at(i);
+        army.status.at(destination) = record.bytes.at(source.slotOffset.at(i) + transfer_record::status);
+        army.hasMissingUnits.at(destination) = record.bytes.at(source.slotOffset.at(i) + transfer_record::hasMissingUnits);
     }
 
     army.mask |= binary::bit(slot);

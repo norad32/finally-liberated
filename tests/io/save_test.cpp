@@ -50,7 +50,7 @@ TEST_CASE_METHOD(test_support::QuickBattle, "SaveSlot_Should_RetryTemporaryNameC
     write("00000.TMP", "occupied");
     static int draws;
     draws = 0;
-    game->rng.observe = [](const char *, uint32_t, uint32_t, int) { draws++; };
+    game->random.observe = [](const char *, uint32_t, uint32_t, int) { draws++; };
     REQUIRE(saveSlot(game.get(), 0, "Battle"));
     CHECK(draws == 2);
 }
@@ -68,7 +68,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_StopAfterFirstDraw_If_SaveDirector
     game->saves = missing.c_str();
     static int draws;
     draws = 0;
-    game->rng.observe = [](const char *, uint32_t, uint32_t, int) { draws++; };
+    game->random.observe = [](const char *, uint32_t, uint32_t, int) { draws++; };
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(draws == 1);
 }
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_RejectEmptyTitleBeforeDrawingTempo
 {
     static bool observed;
     observed = false;
-    game->rng.observe = [](const char *, uint32_t, uint32_t, int) { observed = true; };
+    game->random.observe = [](const char *, uint32_t, uint32_t, int) { observed = true; };
     REQUIRE_FALSE(saveSlot(game.get(), 0, ""));
     CHECK_FALSE(observed);
 }

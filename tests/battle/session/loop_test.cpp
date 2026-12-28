@@ -55,7 +55,7 @@ struct Barrage : test_support::TwoUnits
         // Keep the cursor off the map, which has no artwork to point at.
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
-        game->rng.counter = seed;
+        game->random.counter = seed;
         game->screen = Screen::Battle;
         battle->speed = 2;
         game->timers.schedule(battle->activityTimer, battle, 200, 0);
@@ -88,7 +88,7 @@ struct Barrage : test_support::TwoUnits
         {
             fire();
             advance(frames, 5000);
-            hashes.push_back(stateHash(*session, game->rng));
+            hashes.push_back(stateHash(*session, game->random));
         }
 
         return hashes;
@@ -130,31 +130,31 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle]
     interrupted.advance({10}, 5000);
     steady.fire();
     steady.advance({10}, 5000);
-    CHECK(stateHash(*interrupted.session, interrupted.game->rng) == stateHash(*steady.session, steady.game->rng));
+    CHECK(stateHash(*interrupted.session, interrupted.game->random) == stateHash(*steady.session, steady.game->random));
 }
 
 TEST_CASE("StateHash_Should_IgnorePoses", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
+    const auto before = stateHash(*battle.session, battle.game->random);
     battle.session->viewOf(*battle.shooter).poseFrame.fill(3);
-    CHECK(stateHash(*battle.session, battle.game->rng) == before);
+    CHECK(stateHash(*battle.session, battle.game->random) == before);
 }
 
 TEST_CASE("StateHash_Should_Change_If_SquadMemberStandsElsewhere", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
+    const auto before = stateHash(*battle.session, battle.game->random);
     battle.target->memberOffsets.front().front()++;
-    CHECK(stateHash(*battle.session, battle.game->rng) != before);
+    CHECK(stateHash(*battle.session, battle.game->random) != before);
 }
 
 TEST_CASE("StateHash_Should_Change_If_UnitIsDamaged", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
+    const auto before = stateHash(*battle.session, battle.game->random);
     battle.target->hitsTaken++;
-    CHECK(stateHash(*battle.session, battle.game->rng) != before);
+    CHECK(stateHash(*battle.session, battle.game->random) != before);
 }
 
 TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][loop]")
@@ -169,8 +169,8 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][l
     {
         plain.advance({10}, 10);
         decorated.advance({10}, 10);
-        CosmeticRandom{decorated.game->rng}.draw("test");
+        CosmeticRandom{decorated.game->random}.draw("test");
     }
 
-    CHECK(stateHash(*decorated.session, decorated.game->rng) == stateHash(*plain.session, plain.game->rng));
+    CHECK(stateHash(*decorated.session, decorated.game->random) == stateHash(*plain.session, plain.game->random));
 }

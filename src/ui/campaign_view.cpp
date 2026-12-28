@@ -89,15 +89,15 @@ void marker(const Game * game, const Region * region, int icon, int edge, int of
                 continue;
             }
 
-            uint16_t * dst = &strategicMap->scaled.at(y + top).at(x + left);
+            uint16_t * destination = &strategicMap->scaled.at(y + top).at(x + left);
 
             if ((edge != 0) && ((x == 0) || (y == 0) || (x == w - 1) || (y == h)))
             {
-                *dst = colour565(edge);
+                *destination = colour565(edge);
             }
             else if (y < h)
             {
-                *dst = storage::at(pixels, ((y * iconSide / h) * iconSide) + (x * iconSide / w));
+                *destination = storage::at(pixels, ((y * iconSide / h) * iconSide) + (x * iconSide / w));
             }
         }
     }

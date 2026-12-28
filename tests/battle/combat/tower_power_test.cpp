@@ -28,9 +28,9 @@ struct Tower : test_support::TwoUnits
     {
         for (uint32_t i = 0; i < 100; i++)
         {
-            game->rng.counter = i;
+            game->random.counter = i;
 
-            if (const auto result = combat::towerPower(*session, Dice{game->rng}, *shooter))
+            if (const auto result = combat::towerPower(*session, Dice{game->random}, *shooter))
             {
                 return *result;
             }
@@ -45,8 +45,8 @@ struct Tower : test_support::TwoUnits
 
         for (uint32_t i = 0; i < 100; i++)
         {
-            game->rng.counter = i;
-            count += combat::towerPower(*session, Dice{game->rng}, *shooter) ? 0 : 1;
+            game->random.counter = i;
+            count += combat::towerPower(*session, Dice{game->random}, *shooter) ? 0 : 1;
         }
 
         return count;

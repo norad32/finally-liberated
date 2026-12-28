@@ -28,7 +28,7 @@ constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::do
 int rateUnit(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
-    const Assessment result = assessUnit(battlefield, Dice{game.rng}, unit);
+    const Assessment result = assessUnit(battlefield, Dice{game.random}, unit);
     battlefield.ratingOf(unit) = result.rating;
     unit.target = result.target;
 

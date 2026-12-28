@@ -39,12 +39,12 @@ void initialiseStage(Game & next, const Game & game, const SaveGame & saved, boo
     static_cast<Catalogue &>(next.catalogue) = game.catalogue.asCatalogue();
     next.extra_clock_env = game.extra_clock_env;
     next.nextUnitId = game.nextUnitId;
-    next.rng = game.rng;
+    next.random = game.random;
 
     // The preflight's construction draws are not part of the running session's event stream.
     if (validating)
     {
-        next.rng.observe = nullptr;
+        next.random.observe = nullptr;
     }
 
     Session & session = next.session;
@@ -95,7 +95,7 @@ stageGame(LoadLog & log, const Game & game, const SaveGame & saved, bool validat
     }
 
     initialiseStage(*staged, game, saved, validating);
-    const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalogue);
+    const auto destination = restoreSession(log, saved, staged->session, staged->random, staged->catalogue);
 
     if (destination && ((*destination == Destination::Battle) ? (saved.battle && restoreBattle(log, *saved.battle, *staged))
                                                               : openStrategicMap(staged.get(), false)))
@@ -172,7 +172,7 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
         game.session.armies.front().roster.resourcePoints = game.editorResourcePoints;
     }
 
-    game.rng = next->rng;
+    game.random = next->random;
     game.nextUnitId += game.session.count;
 
     if (game.session.strategicMap)

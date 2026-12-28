@@ -545,14 +545,14 @@ std::span<Unit> placedTogether(Session & session)
     return session.moveInFormation ? std::span{units.begin(), end} : units.first(1);
 }
 
-void move(Game * game, int x, int y, int dir)
+void move(Game * game, int x, int y, int facing)
 {
     Session * session = &game->session;
     const auto units = placedTogether(*session);
     std::array<int, record_size::unitsPerCard> facings{};
     std::ranges::transform(units, facings.begin(), [](const Unit & unit) { return board::facing(unit.position.facing); });
 
-    if (!placeSelected(*session, x, y, dir))
+    if (!placeSelected(*session, x, y, facing))
     {
         strcpy(game->notice.data(), "Cannot deploy here.");
         session->cursor = deployment_layout::blockedCursor;
@@ -562,7 +562,7 @@ void move(Game * game, int x, int y, int dir)
     // In formation, rotating a squad sets its member offsets twice.
     for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
-        if (facings.at(i) != dir)
+        if (facings.at(i) != facing)
         {
             positionSquadMembers(*game, units.subspan(i).front());
         }
@@ -750,7 +750,7 @@ void command(Game * g, int id)
     clickSound(g);
     Session * session = &g->session;
     const Unit & selected = session->units.at(session->selected);
-    const Position pos = selected.position;
+    const Position selectedPosition = selected.position;
 
     if ((id >= deployment_id::north) && (id < deployment_id::north + board::directions))
     {
@@ -762,7 +762,7 @@ void command(Game * g, int id)
             positionSquadMembers(*g, session->units.at(session->selected));
         }
 
-        move(g, pos.x, pos.y, session->direction);
+        move(g, selectedPosition.x, selectedPosition.y, session->direction);
     }
     else if (id == deployment_id::entrench)
     {
@@ -792,12 +792,12 @@ void command(Game * g, int id)
 
         if (session->moveInFormation)
         {
-            move(g, pos.x, pos.y, board::facing(pos.facing));
+            move(g, selectedPosition.x, selectedPosition.y, board::facing(selectedPosition.facing));
         }
     }
     else if (id == deployment_id::centre)
     {
-        centreView(session, pos.x, pos.y);
+        centreView(session, selectedPosition.x, selectedPosition.y);
     }
     else if (id == deployment_id::codexButton)
     {

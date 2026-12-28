@@ -72,7 +72,7 @@ struct ReplayBattle : test_support::TwoUnits
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->root = FL_TEST_DIRECTORY;
-        game->rng.counter = seed;
+        game->random.counter = seed;
         game->screen = Screen::Battle;
         battle->speed = 2;
         game->timers.schedule(battle->activityTimer, battle, 200, 0);
@@ -151,7 +151,7 @@ TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
     original.play();
     REQUIRE(log.size() > 10);
     CHECK(original.session->turn > 1);
-    CHECK(original.game->rng.counter > 7);
+    CHECK(original.game->random.counter > 7);
 
     ReplayBattle copy;
     CHECK(playBack(*copy.game, log) == std::nullopt);
@@ -176,7 +176,7 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
             showRange(*original.game);
             original.order(battle_order::SelectBank{.bank = i % 2});
             original.order(battle_order::SetFormation{.together = i % 3 == 0});
-            original.game->rng.state++; // As if a voice had been chosen.
+            original.game->random.state++; // As if a voice had been chosen.
             original.giveOrder(i);
         }
     }
@@ -207,7 +207,7 @@ TEST_CASE("OrderLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
     replayBattle.run(20);
     REQUIRE(submit(*replayBattle.game, battle_order::StartPhase{}));
     replayBattle.run(200);
-    CHECK(replayBattle.game->rng.counter > 7);
+    CHECK(replayBattle.game->random.counter > 7);
     CHECK(log.size() == 2);
 }
 

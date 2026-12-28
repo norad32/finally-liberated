@@ -69,7 +69,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
 
     while ((shots-- > 0) && (multi || (shot.hits == 0)))
     {
-        const int roll = Dice{game.rng}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
+        const int roll = Dice{game.random}.roll(shot.hits > 0 ? "raw_attack_target:3" : "raw_attack_target:2") % board::percent;
 
         if ((roll <= chance) || (inBubble && (shot.hits == 0)))
         {

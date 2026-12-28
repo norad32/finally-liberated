@@ -71,7 +71,7 @@ int regionHop(const Session * session, int origin, int goal);
 bool openStrategicMap(Game * game, bool reinforce);
 void resumeStrategicMap(Game * game);
 void selectCampaignRegiment(Session * session, int index);
-void moveCard(Session * session, int dest, int src);
+void moveCard(Session * session, int destination, int source);
 void finishCampaignRegiment(Session * session);
 bool settleRegion(Game * game);
 bool resumeDefence(Game * game);

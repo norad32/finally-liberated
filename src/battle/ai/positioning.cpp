@@ -87,9 +87,9 @@ void objectiveGoal(Battlefield & battlefield, Unit & unit)
 int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, int radius, int minimum, int threshold)
 {
     const Map & map = battlefield.map;
-    const int idx = tileIndex(map, position.x, position.y);
+    const int index = tileIndex(map, position.x, position.y);
     int score = -pressureWeight *
-                abs(binary::masked(battlefield.search.influence.at(idx), influenceMask) - battlefield.search.pressure);
+                abs(binary::masked(battlefield.search.influence.at(index), influenceMask) - battlefield.search.pressure);
     /* The incumbent score selects the search mode. Two friendly objectives can drive pressure
        to -100, so a movement scan can hit the deployment sentinel on the next candidate. */
     const bool deployment = threshold == -1000;
@@ -101,7 +101,7 @@ int scoreTile(Battlefield & battlefield, const Unit & unit, Position position, i
         score = inward > 0 ? inward * tile_score::inwardWeight : 0;
     }
 
-    score += terrainScore(map.tiles.at(idx));
+    score += terrainScore(map.tiles.at(index));
 
     if (score + terrainMargin < threshold)
     {

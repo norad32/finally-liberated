@@ -124,7 +124,11 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     return restoreTransferList(saved, session, catalogue);
 }
 
-bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue, unsigned scenario)
+bool restorePreset(const SavedCampaign & saved,
+                   Session & session,
+                   Random & random,
+                   const Catalogue & catalogue,
+                   unsigned scenario)
 {
     constexpr unsigned tutorialSave = session_flag::tutorial | session_flag::tacticalSave;
     constexpr int tutorialDifficulty = 50;
@@ -137,7 +141,7 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
         return false;
     }
 
-    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, rng, catalogue))
+    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, random, catalogue))
     {
         return false;
     }
@@ -179,7 +183,7 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
 }
 
 std::optional<Destination>
-restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalogue & catalogue)
+restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & random, const Catalogue & catalogue)
 {
     const unsigned scenario = saved.slot.scenario;
     session.restored = true;
@@ -209,7 +213,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenceSave) &&
         (session.flags != slot_rules::reinforcedDefenceSave))
     {
-        if (!restorePreset(*saved.campaign, session, rng, catalogue, scenario))
+        if (!restorePreset(*saved.campaign, session, random, catalogue, scenario))
         {
             log.reject(LoadFailure::Damaged, "the options or army of the preset battle don't fit");
             return std::nullopt;
@@ -224,7 +228,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
         return std::nullopt;
     }
 
-    if (!restoreCampaignRegions(log, *saved.campaign, session, rng, catalogue) ||
+    if (!restoreCampaignRegions(log, *saved.campaign, session, random, catalogue) ||
         !restoreCampaignRegiments(log, *saved.campaign, session, catalogue))
     {
         log.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");

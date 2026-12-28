@@ -135,11 +135,11 @@ void startCloseCombat(BattleGame & game, Unit & attacker)
     battle->activity.fight();
     battle->markerTime = marker_state::markerAbsent;
     attacker.position.facing = board::withFacing(board::defending, board::facing(attacker.position.facing));
-    resolveCloseCombat(attacker, defender, Dice{game.rng}, battle->closeCombatScores);
+    resolveCloseCombat(attacker, defender, Dice{game.random}, battle->closeCombatScores);
 
     if (((battle->closeCombatScores.front().traits & combat::specialTrait) != 0U) &&
         (defender.unitType->unitClass() == UnitClass::Infantry) &&
-        (binary::parity(Dice{game.rng}.roll("start_assault:1")) != 0))
+        (binary::parity(Dice{game.random}.roll("start_assault:1")) != 0))
     {
         battle->closeCombatScores.at(1).score = -defeatScore;
     }
@@ -171,7 +171,7 @@ bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits
 {
     if ((traits & 2U) != 0U)
     {
-        margin += (Dice{game.rng}.roll("assault_loss:1") % board::dieSides) + 1;
+        margin += (Dice{game.random}.roll("assault_loss:1") % board::dieSides) + 1;
     }
 
     if (combat::absorbDamage(game, unit, margin) && (((traits & 4U) == 0U) || combat::absorbDamage(game, unit, 0)))

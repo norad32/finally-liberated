@@ -82,7 +82,7 @@ public:
         battle.timing.blast = {.ms = {40}, .count = 1};
         battle.lastUnitIndex = -1;
         battle.speed = 2;
-        game_.rng.counter = seed;
+        game_.random.counter = seed;
 
         for (int armyIndex = 0; armyIndex < 2; armyIndex++)
         {
@@ -123,11 +123,11 @@ public:
             if (battlefield_->turn != turn)
             {
                 turn = battlefield_->turn;
-                states.push_back(stateHash((*battlefield_), game_.rng));
+                states.push_back(stateHash((*battlefield_), game_.random));
             }
         }
 
-        states.push_back(stateHash((*battlefield_), game_.rng));
+        states.push_back(stateHash((*battlefield_), game_.random));
         return states;
     }
 };

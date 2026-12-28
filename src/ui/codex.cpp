@@ -496,18 +496,18 @@ void armourCaption(const UnitType * unitType, std::array<char, game_limits::labe
 
 } // namespace
 
-void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y)
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy, int x, int y)
 {
-    if (qty == 0)
+    if (quantity == 0)
     {
-        qty = 1;
+        quantity = 1;
     }
 
     std::array<char, codex_layout::fieldBytes> text{};
-    text::write(text, "%d", qty);
+    text::write(text, "%d", quantity);
     caption(game, x, y, text.data(), codex_id::white);
     caption(game,
-            x + (qty >= codex_layout::twoDigits ? codex_layout::twoDigitInset : codex_layout::singleDigitInset),
+            x + (quantity >= codex_layout::twoDigits ? codex_layout::twoDigitInset : codex_layout::singleDigitInset),
             y,
             (weapon != nullptr) ? weapon->name.data() : "Selected Weapon",
             codex_id::white);

@@ -35,7 +35,7 @@ bool loadSessionRegions(Game * game)
 
     Reader records = readerOf(file.asFile().contents());
 
-    if (!readRegions(&records, session->regions, &game->rng, &game->catalogue) || (records.left != 0U))
+    if (!readRegions(&records, session->regions, &game->random, &game->catalogue) || (records.left != 0U))
     {
         return false;
     }
@@ -125,7 +125,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
         }
 
         game->session = std::move(*session);
-        game->rng = next->rng;
+        game->random = next->random;
         game->screen = Screen::Briefing;
     }
     else
@@ -167,7 +167,7 @@ bool attackRegion(Game * game, int region)
 
     next->root = game->root;
     static_cast<Catalogue &>(next->catalogue) = game->catalogue.asCatalogue();
-    next->rng = game->rng;
+    next->random = game->random;
     next->extra_clock_env = game->extra_clock_env;
     Session * session = &next->session;
     session->difficulty = old->difficulty;

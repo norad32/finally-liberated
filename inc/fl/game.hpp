@@ -142,7 +142,7 @@ struct Setup
     Bitmap background;
     Bitmap scroll;
     Bitmap photo;
-    Asset res;
+    Asset resourceFile;
     Asset small_font;
     Asset article;
     Asset sets;
@@ -328,7 +328,7 @@ bool beginTutorial(Game * game);
 bool beginCampaign(Game * game);
 bool loadSessionRegions(Game * game);
 std::array<char, record_size::rosterNameBytes>
-chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
+chooseName(Random * random, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool loadSessionResources(Game * g);
 void endSession(Game * game);
 void drawSession(Game * game);
@@ -408,7 +408,7 @@ void scrollAtEdge(Game & game);
 
 bool closeCompanyScreenCodex(Game * game);
 void drawCodex(Game * game);
-void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y);
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int accuracy, int x, int y);
 void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
 void drawSlotPanel(Game * game);

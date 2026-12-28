@@ -98,7 +98,7 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
     if ((building == nullptr) || isCrater(*building))
     {
         if (centre && ((building != nullptr) || ((board::terrainKind(tile->terrain) == board::openTerrain) &&
-                                                 ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
+                                                 ((Dice{game.random}.roll("update_crater:1") % 4) == 0))))
         {
             const int index = (building != nullptr) ? static_cast<int>(building - map.objects.data()) : map.buildings;
 
@@ -121,8 +121,8 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
         return;
     }
 
-    int score = Dice{game.rng}.roll("damage_ring:1") % board::dieSides;
-    score += (Dice{game.rng}.roll("damage_ring:2") % board::dieSides) + building->resistance - (power / powerScale);
+    int score = Dice{game.random}.roll("damage_ring:1") % board::dieSides;
+    score += (Dice{game.random}.roll("damage_ring:2") % board::dieSides) + building->resistance - (power / powerScale);
 
     if (score < 2)
     {
@@ -138,7 +138,7 @@ void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
 {
     int squadMembers = unit.isSquad() ? combat::survivors(unit) : 1;
 
-    while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (squadMembers-- > 0))
+    while ((Dice{game.random}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (squadMembers-- > 0))
     {
         const auto result = combat::impact(game, nullptr, unit, *shot.weapon).result;
 
@@ -210,7 +210,7 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
 
         const int distance = staggeredDistance(centre, unit.position) + unit.altitude;
 
-        if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
+        if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.random}.roll("area_hit:1")) != 0)))
         {
             blastUnit(game, unit, projectile);
         }

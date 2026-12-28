@@ -35,7 +35,7 @@ void positionSquadMembers(Unit & unit, CosmeticRandom random)
 void positionSquadMembers(BattleGame & game, Unit & unit)
 {
     game.events(battle_event::SquadMembersPlaced{.unitIndex = game.battlefield.unitIndex(unit)});
-    positionSquadMembers(unit, CosmeticRandom{game.rng});
+    positionSquadMembers(unit, CosmeticRandom{game.random});
 }
 
 Pixel memberOffset(const Unit & unit, int squadMember)
@@ -65,10 +65,10 @@ Pixel memberOffset(const Unit & unit, int squadMember)
         },
     };
     const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.facing : unit.position.facing;
-    const int dir = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
+    const int direction = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
     const int j = (squadMember + 1) % 5;
     return {
-        .x = dx.at(dir).at(j) + unit.memberOffsets.at(squadMember).front(),
-        .y = dy.at(dir).at(j) + unit.memberOffsets.at(squadMember).at(1),
+        .x = dx.at(direction).at(j) + unit.memberOffsets.at(squadMember).front(),
+        .y = dy.at(direction).at(j) + unit.memberOffsets.at(squadMember).at(1),
     };
 }

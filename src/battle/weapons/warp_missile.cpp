@@ -10,7 +10,7 @@
 
 void weapon::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.data = WarpShot{.damage = weapon::rollPayload(Dice{game.rng})};
+    shot.data = WarpShot{.damage = weapon::rollPayload(Dice{game.random})};
     weapon::launchMissile(game, unit, shot);
 }
 

@@ -61,29 +61,29 @@ public:
     [[nodiscard]] unsigned size() const noexcept;
 };
 
-int runtimeDraw(Random * rng);
-int drawAt(Random * rng, const char * site);
-int battleDraw(Random * rng);
-int battleDrawAt(Random * rng, const char * site);
+int runtimeDraw(Random * random);
+int drawAt(Random * random, const char * site);
+int battleDraw(Random * random);
+int battleDrawAt(Random * random, const char * site);
 
 // Each roll starts from Random::counter.
 class Dice
 {
-    Random * rng_;
+    Random * random_;
 
 public:
-    explicit Dice(Random & rng) noexcept : rng_{&rng} {}
-    int roll(const char * site) const { return battleDrawAt(rng_, site); }
+    explicit Dice(Random & random) noexcept : random_{&random} {}
+    int roll(const char * site) const { return battleDrawAt(random_, site); }
 };
 
 // Each battle roll restarts this stream, so both share one Random.
 class CosmeticRandom
 {
-    Random * rng_;
+    Random * random_;
 
 public:
-    explicit CosmeticRandom(Random & rng) noexcept : rng_{&rng} {}
-    int draw(const char * site) const { return drawAt(rng_, site); }
+    explicit CosmeticRandom(Random & random) noexcept : random_{&random} {}
+    int draw(const char * site) const { return drawAt(random_, site); }
 };
 
-void shuffleTracks(Random * rng, int * playlist);
+void shuffleTracks(Random * random, int * playlist);

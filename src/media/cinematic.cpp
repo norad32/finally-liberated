@@ -156,7 +156,7 @@ int64_t seekBytes(void * context, int64_t offset, int origin)
     return position;
 }
 
-bool decoder(AVCodecContext ** ctx, const AVCodecParameters * p)
+bool decoder(AVCodecContext ** context, const AVCodecParameters * p)
 {
     const AVCodec * codec = avcodec_find_decoder(p->codec_id);
 
@@ -165,8 +165,9 @@ bool decoder(AVCodecContext ** ctx, const AVCodecParameters * p)
         return false;
     }
 
-    *ctx = avcodec_alloc_context3(codec);
-    return ((*ctx) != nullptr) && (avcodec_parameters_to_context(*ctx, p) >= 0) && (avcodec_open2(*ctx, codec, nullptr) >= 0);
+    *context = avcodec_alloc_context3(codec);
+    return ((*context) != nullptr) && (avcodec_parameters_to_context(*context, p) >= 0) &&
+           (avcodec_open2(*context, codec, nullptr) >= 0);
 }
 
 bool openCinematic(Cinematic * cinematic)
@@ -361,12 +362,12 @@ bool showFrame(Game * game, Cinematic * cinematic, const char * name, bool * ski
     for (int y = 0; y < frame->height; y++)
     {
         // A negative stride starts at the last stored row.
-        const std::span<const uint8_t> src{std::next(frame->data[0], y * stride), static_cast<size_t>(frame->width)};
+        const std::span<const uint8_t> source{std::next(frame->data[0], y * stride), static_cast<size_t>(frame->width)};
         auto & row = game->surface.rgb.at(top + y);
 
         int x = left;
 
-        for (const auto index : src)
+        for (const auto index : source)
         {
             row.at(x++) = colours.at(index);
         }
@@ -409,9 +410,9 @@ bool runCinematic(Game * game, Cinematic * cinematic, const char * name)
         }
 
         const int streamIndex = cinematic->packet->stream_index;
-        AVCodecContext * decoderCtx = streamDecoder(cinematic, streamIndex);
+        AVCodecContext * decoderContext = streamDecoder(cinematic, streamIndex);
 
-        if ((decoderCtx == nullptr) || (avcodec_send_packet(decoderCtx, cinematic->packet) < 0))
+        if ((decoderContext == nullptr) || (avcodec_send_packet(decoderContext, cinematic->packet) < 0))
         {
             return false;
         }
@@ -420,7 +421,7 @@ bool runCinematic(Game * game, Cinematic * cinematic, const char * name)
 
         while (true)
         {
-            const int received = avcodec_receive_frame(decoderCtx, cinematic->frame);
+            const int received = avcodec_receive_frame(decoderContext, cinematic->frame);
 
             if (received == AVERROR(EAGAIN))
             {

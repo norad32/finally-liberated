@@ -81,7 +81,7 @@ void useList(const Catalogue & catalogue, Regiment & army, const ArmyList & list
     }
 }
 
-int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Random & rng, const char * site)
+int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Random & random, const char * site)
 {
     std::vector<int> keys;
 
@@ -95,19 +95,19 @@ int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Rando
         }
     }
 
-    return keys.empty() ? 0 : keys.at(drawAt(&rng, site) % keys.size());
+    return keys.empty() ? 0 : keys.at(drawAt(&random, site) % keys.size());
 }
 
 } // namespace
 
-Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int resourcePoints, Random & rng)
+Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int resourcePoints, Random & random)
 {
     Regiment army = region;
 
     if (resourcePoints > largestRegionalArmy)
     {
         constexpr int step = 1000;
-        drawAt(&rng, "build_force:1"); // The result is unused, but later rolls depend on it.
+        drawAt(&random, "build_force:1"); // The result is unused, but later rolls depend on it.
         const auto & lists = armyType == army_type::ork ? orkLists : imperialLists;
         const int size = std::min((resourcePoints - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
         useList(catalogue, army, lists.at(size));
@@ -123,7 +123,7 @@ Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyTy
     return army;
 }
 
-void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & rng)
+void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & random)
 {
     const UnitType & type = *unit.unitType;
 
@@ -153,7 +153,7 @@ void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & rng)
 
         if ((i == 0) || (type.key != unit_key::warhound))
         {
-            key = rollWeapon(catalogue, *weaponSlotOptions(type.key, weaponSlot), rng, site);
+            key = rollWeapon(catalogue, *weaponSlotOptions(type.key, weaponSlot), random, site);
         }
 
         setSlotWeapon(&catalogue, unit, slots.at(weaponSlot), key);

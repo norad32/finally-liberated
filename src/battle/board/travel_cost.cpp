@@ -101,8 +101,8 @@ int footprintCost(const Battlefield & battlefield,
             continue;
         }
 
-        const int dir = wide ? i : routes::facings.at(i);
-        const Position tilePosition = board::adjacent(step.to, dir);
+        const int direction = wide ? i : routes::facings.at(i);
+        const Position tilePosition = board::adjacent(step.to, direction);
         const int cx = tilePosition.x;
         const int cy = tilePosition.y;
         const Tile * c = mapTile(battlefield.map, cx, cy);

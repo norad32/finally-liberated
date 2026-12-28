@@ -103,21 +103,21 @@ void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project)
 namespace
 {
 
-bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
+bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8_t> & scores, int index, int & total)
 {
-    if ((total > costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
+    if ((total > costLimit) || std::cmp_greater_equal(total, scores.at(index)))
     {
         return true;
     }
 
     if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalise))
     {
-        const int value = battlefield.search.influence.at(idx);
+        const int value = battlefield.search.influence.at(index);
         const int pressure = binary::masked(value, 127U);
         total += pressure > highPressure ? ((pressure - highPressureBias) / highPressureStep) + 4
                                          : (pressure + lowPressureBias) / lowPressureStep;
 
-        if (std::cmp_greater_equal(total, scores.at(idx)))
+        if (std::cmp_greater_equal(total, scores.at(index)))
         {
             return true;
         }
@@ -126,14 +126,14 @@ bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8
     return false;
 }
 
-bool foundCover(Battlefield & battlefield, Unit & unit, int idx, int nx, int ny, int total, int cost, int & fallback)
+bool foundCover(Battlefield & battlefield, Unit & unit, int index, int nx, int ny, int total, int cost, int & fallback)
 {
     const Map & map = battlefield.map;
-    const int value = battlefield.search.influence.at(idx);
+    const int value = battlefield.search.influence.at(index);
 
     if (binary::masked(value, board::inLineOfSight) != 0)
     {
-        const bool covered = coverValue(map.tiles.at(idx)) != 0;
+        const bool covered = coverValue(map.tiles.at(index)) != 0;
 
         if (covered || (fallback == 0))
         {
@@ -177,9 +177,9 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
             continue;
         }
 
-        const int idx = tileIndex(map, nx, ny);
+        const int index = tileIndex(map, nx, ny);
 
-        if (scores.at(idx) <= node.cost)
+        if (scores.at(index) <= node.cost)
         {
             continue;
         }
@@ -190,22 +190,22 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
                 : routes::movementCost(battlefield, unit, routes::toward({.x = nx, .y = ny}, board::opposite(d), mode, false));
         int total = node.cost + step;
 
-        if (rejectCost(battlefield, mode, scores, idx, total))
+        if (rejectCost(battlefield, mode, scores, index, total))
         {
             continue;
         }
 
-        if ((mode == Occupancy::Cover) && foundCover(battlefield, unit, idx, nx, ny, total, node.cost, fallback))
+        if ((mode == Occupancy::Cover) && foundCover(battlefield, unit, index, nx, ny, total, node.cost, fallback))
         {
             return true;
         }
 
-        scores.at(idx) = total;
+        scores.at(index) = total;
 
         if (reach && (battlefield.currentPlayer == battlefield.viewer) &&
             (battlefield.battle->rangeOverlay == range_overlay::fieldOfMovement) && (total <= unit.movementPoints + 1))
         {
-            map.tiles.at(idx).feature |= 1U;
+            map.tiles.at(index).feature |= 1U;
         }
 
         const int h = reach ? 0 : staggeredDistance(position.x, position.y, nx, ny);
@@ -352,11 +352,11 @@ int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, 
 bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)
 {
     const Position position = unit.position;
-    const int dir = tileDirection(position.x, position.y, goal->x, goal->y, 0);
+    const int direction = tileDirection(position.x, position.y, goal->x, goal->y, 0);
 
     while (true)
     {
-        *goal = board::adjacent(*goal, board::opposite(dir));
+        *goal = board::adjacent(*goal, board::opposite(direction));
 
         if (sameTile(*goal, position))
         {
@@ -368,7 +368,7 @@ bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)
             return true;
         }
 
-        if (tileDirection(position.x, position.y, goal->x, goal->y, 0) != dir)
+        if (tileDirection(position.x, position.y, goal->x, goal->y, 0) != direction)
         {
             break;
         }

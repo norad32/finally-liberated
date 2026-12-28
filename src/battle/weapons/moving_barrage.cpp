@@ -219,7 +219,7 @@ void pollMovingBarrages(BattleGame & game)
     }
     else if (!battle->noSelection)
     {
-        const Position pos = battlefield.units.at(battlefield.selected).position;
-        game.events(battle_event::LocationActed{.location = pos});
+        const Position position = battlefield.units.at(battlefield.selected).position;
+        game.events(battle_event::LocationActed{.location = position});
     }
 }

@@ -803,13 +803,13 @@ TEST_CASE_METHOD(Entrench, "Unentrench_Should_KeepMovementAndDice", "[battle][or
 {
     shooter->entrenched = true;
     const int movementPoints = shooter->movementPoints;
-    const auto dice = game->rng.state;
+    const auto dice = game->random.state;
     shooter->squadMembersEntrenched = true;
     CHECK(unentrench(*game, *shooter));
     CHECK_FALSE(shooter->entrenched);
     CHECK_FALSE(shooter->squadMembersEntrenched);
     CHECK(shooter->movementPoints == movementPoints);
-    CHECK(game->rng.state == dice);
+    CHECK(game->random.state == dice);
     CHECK_FALSE(unentrench(*game, *shooter));
 }
 

@@ -144,7 +144,7 @@ void reviewDetachment(Game * game,
     {
         rank = 0;
     }
-    else if ((rank == 0) || ((rank < 2) && (binary::masked(drawAt(&game->rng, "review_roster:1"), 3U) == 0)))
+    else if ((rank == 0) || ((rank < 2) && (binary::masked(drawAt(&game->random, "review_roster:1"), 3U) == 0)))
     {
         rank++;
     }
@@ -222,15 +222,15 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
 bool casualtyScreenAssets(Game * game)
 {
     Session * session = &game->session;
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(game->root, "spmarine.res", &res))
+    if (!readAsset(game->root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
-    Reader dialog = resource(res.asFile(), "Vic_Def");
-    const Reader text = resource(res.asFile(), "VICStr");
+    Reader dialog = resource(resourceFile.asFile(), "Vic_Def");
+    const Reader text = resource(resourceFile.asFile(), "VICStr");
     std::array<char, game_limits::labelBytes> label{};
     take(&dialog, casualty_screen_layout::dialogPrefix);
     const auto controlCount = dword(&dialog);
@@ -247,7 +247,7 @@ bool casualtyScreenAssets(Game * game)
 
     loadRewardLabels(game, session, text, ok);
 
-    res = {};
+    resourceFile = {};
     const char * number = ok ? strstr(label.data(), "%d") : nullptr;
 
     if (number == nullptr)
@@ -352,7 +352,7 @@ void showReport(Game * game, int viewer)
     prepareReport(session);
 
     session->view.report.track =
-        (won(session) ? 3 : casualty_screen_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
+        (won(session) ? 3 : casualty_screen_layout::loserFrame) + (drawAt(&game->random, "result_events:1") % 2);
     startTrack(game, session->view.report.track);
     game->pressed = game->focus = 0;
     game->screen = Screen::CasualtyScreen;
@@ -670,9 +670,9 @@ void drawCasualtyScreen(Game * game)
                 constexpr int bannerLeft = 310;
                 const auto & banner = session->view.report.banner;
                 const unsigned v = storage::at(banner.view(), (y * banner.width) + x - bannerLeft);
-                const uint16_t src = ((v & 0xffc0U) >> 1U) | (v & 31U) | ((v & 32U) << 10U);
-                uint16_t * dst = &out->pixels.at(casualty_screen_layout::bannerY + y).at(x);
-                *dst = composite(src, *dst);
+                const uint16_t source = ((v & 0xffc0U) >> 1U) | (v & 31U) | ((v & 32U) << 10U);
+                uint16_t * destination = &out->pixels.at(casualty_screen_layout::bannerY + y).at(x);
+                *destination = composite(source, *destination);
             }
         }
     }

@@ -266,11 +266,11 @@ bool showUnit(Game * game)
     OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
     UnitOptionalWeapons * item = &optionalWeapons->items.at(optionalWeapons->current);
     const int key = item->unitType->key;
-    int prev = optionalWeapons->current - 1;
+    int previousUnit = optionalWeapons->current - 1;
 
-    while ((prev >= 0) && (optionalWeapons->items.at(prev).unitType != item->unitType))
+    while ((previousUnit >= 0) && (optionalWeapons->items.at(previousUnit).unitType != item->unitType))
     {
-        prev--;
+        previousUnit--;
     }
 
     optionalWeapons->slots = 0;
@@ -299,8 +299,8 @@ bool showUnit(Game * game)
 
         if (item->weapons.at(i) == nullptr)
         {
-            item->weapons.at(i) =
-                prev >= 0 ? optionalWeapons->items.at(prev).weapons.at(i) : findWeapon(&game->catalogue, weaponSlot->initial);
+            item->weapons.at(i) = previousUnit >= 0 ? optionalWeapons->items.at(previousUnit).weapons.at(i)
+                                                    : findWeapon(&game->catalogue, weaponSlot->initial);
 
             if (item->weapons.at(i) == nullptr)
             {

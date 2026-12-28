@@ -19,7 +19,7 @@ struct CloseCombat
     static constexpr UnitType right{.flags = 0x8000U, .closeAssaultFactor = 4};
     Unit attacker{.unitType = &left, .engagements = 1};
     Unit defender{.unitType = &right, .engagements = 2};
-    Random rng{.counter = 7};
+    Random random{.counter = 7};
     std::array<CloseCombatScore, 2> result{};
 };
 
@@ -44,7 +44,7 @@ TEST_CASE("ResolveCloseCombat_Should_FavourAttacker_If_DefenderAlreadyFought", "
 
 TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_ApplyArmourAndPriorEngagementRolls", "[battle][combat]")
 {
-    resolveCloseCombat(attacker, defender, Dice{rng}, result);
+    resolveCloseCombat(attacker, defender, Dice{random}, result);
     CHECK(std::array{result.front().score, result.back().score} == std::array{20, 11});
 }
 
@@ -52,8 +52,8 @@ TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeA
 {
     static std::vector<std::string_view> draws;
     draws.clear();
-    rng.observe = [](const char * site, uint32_t, uint32_t, int) { draws.emplace_back(site); };
-    resolveCloseCombat(attacker, defender, Dice{rng}, result);
+    random.observe = [](const char * site, uint32_t, uint32_t, int) { draws.emplace_back(site); };
+    resolveCloseCombat(attacker, defender, Dice{random}, result);
     const std::vector<std::string_view> expected{
         "next_seeded:1",
         "assault_strength:1",

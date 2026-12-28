@@ -37,13 +37,13 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
     auto & map = game.battlefield.map;
     auto & end = shot.tile;
 
-    if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || weapon::inMovingBarrage(map, end))
+    if (((Dice{game.random}.roll("launch_special:5") % 3) != 0) || weapon::inMovingBarrage(map, end))
     {
         constexpr unsigned scatterMask = 9U;
-        const auto first = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:6") + 7);
-        const auto second = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:7"));
+        const auto first = static_cast<unsigned>(Dice{game.random}.roll("launch_special:6") + 7);
+        const auto second = static_cast<unsigned>(Dice{game.random}.roll("launch_special:7"));
         int steps = static_cast<int>((first & second & scatterMask) >> 2U);
-        const int direction = Dice{game.rng}.roll("launch_special:8") % board::directions;
+        const int direction = Dice{game.random}.roll("launch_special:8") % board::directions;
 
         if (weapon::inMovingBarrage(map, end) && (steps == 0))
         {
@@ -128,7 +128,7 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
 void vortexHits(BattleGame & game, Unit & titan, const Weapon & weapon)
 {
-    const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
+    const int rolls = 1 + (Dice{game.random}.roll("barrage_event:4") % 5);
 
     for (int i = 0; i < rolls; i++)
     {
@@ -157,8 +157,8 @@ void driftVortex(BattleGame & game, MovingBarrage & vortex)
 {
     auto & map = game.battlefield.map;
     const auto from = vortex.centre;
-    const int direction = Dice{game.rng}.roll("barrage_event:1") % board::directions;
-    const int distance = 1 + (Dice{game.rng}.roll("barrage_event:2") % 3);
+    const int direction = Dice{game.random}.roll("barrage_event:1") % board::directions;
+    const int distance = 1 + (Dice{game.random}.roll("barrage_event:2") % 3);
     weapon::snapshot(map, from, vortex.snapshot, false);
 
     for (int i = 0; i < distance; i++)
@@ -248,7 +248,7 @@ void weapon::resolveVortex(BattleGame & game, MovingBarrage & vortex)
         return;
     }
 
-    vortex.state = Dice{game.rng}.roll("barrage_event:3") % board::dieSides;
+    vortex.state = Dice{game.random}.roll("barrage_event:3") % board::dieSides;
     vortex.stage = MovingBarrageStage::Settling;
 }
 

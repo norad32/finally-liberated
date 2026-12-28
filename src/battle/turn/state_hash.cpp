@@ -152,10 +152,10 @@ void addShots(Hash & hash, const Battle & battle)
 
 } // namespace
 
-uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
+uint64_t stateHash(const Battlefield & battlefield, const Random & random)
 {
     Hash hash;
-    hash.add(rng.counter,
+    hash.add(random.counter,
              battlefield.selected,
              battlefield.currentPlayer,
              battlefield.turn,

@@ -124,7 +124,7 @@ struct CampaignBattle : test_support::QuickBattle
         }
 
         Reader reader{.p = regions.data(), .left = regions.size(), .failed = false};
-        REQUIRE(readRegions(&reader, session.regions, &game->rng, &game->catalogue));
+        REQUIRE(readRegions(&reader, session.regions, &game->random, &game->catalogue));
         session.regionCount = map_limits::regionCount;
     }
 

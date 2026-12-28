@@ -12,7 +12,7 @@ void weapon::fireChukka(BattleGame & game, const Unit & attacker, Unit & target,
 
     for (int i = 0; i < bubbles; i++)
     {
-        if ((Dice{game.rng}.roll("raw_attack_target:1") % odds) == 0)
+        if ((Dice{game.random}.roll("raw_attack_target:1") % odds) == 0)
         {
             target.flags |= unit_flag::inBubble;
         }

@@ -50,12 +50,12 @@ Pixel aimBarrage(BattleGame & game, const Unit & attacker, const Unit * target, 
                         shot.tile.y,
                         (target != nullptr) ? sightHeight(*target) : 0))
     {
-        scatterAim(game.battlefield.map, Dice{game.rng}, shot.tile);
+        scatterAim(game.battlefield.map, Dice{game.random}, shot.tile);
     }
 
     shot.redirected = battlefield.battle->deflectorShields && !attacker.isTitan() &&
                       combat::coveredByDeflectorShield(battlefield.map, shot.tile) &&
-                      ((Dice{game.rng}.roll("intercept_cell:1") % 3) != 0);
+                      ((Dice{game.random}.roll("intercept_cell:1") % 3) != 0);
     return combat::tilePoint(battlefield.map, shot.tile);
 }
 

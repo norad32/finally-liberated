@@ -155,9 +155,9 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
         unitType->flags = dword(&reader);
         unitType->category = byte(&reader);
         unitType->icon = dword(&reader);
-        const size_t len = byte(&reader);
+        const size_t length = byte(&reader);
 
-        if ((len >= sizeof unitType->name) || !copyField(&reader, unitType->name.data(), len))
+        if ((length >= sizeof unitType->name) || !copyField(&reader, unitType->name.data(), length))
         {
             return false;
         }
@@ -255,16 +255,16 @@ bool readDetachmentCards(Reader reader, CatalogueStorage * catalogue)
             icon = dword(&reader);
         }
 
-        size_t len = byte(&reader);
+        size_t length = byte(&reader);
 
-        if ((len >= sizeof card->name) || !copyField(&reader, card->name.data(), len))
+        if ((length >= sizeof card->name) || !copyField(&reader, card->name.data(), length))
         {
             return false;
         }
 
-        len = byte(&reader);
+        length = byte(&reader);
 
-        if ((len >= sizeof card->category) || !copyField(&reader, card->category.data(), len))
+        if ((length >= sizeof card->category) || !copyField(&reader, card->category.data(), length))
         {
             return false;
         }

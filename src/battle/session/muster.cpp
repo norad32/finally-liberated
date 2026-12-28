@@ -234,12 +234,12 @@ bool musterAi(Game * game, int armyIndex)
     }
 
     const Regiment & region = session->regions.at(session->enemyRegion).enemy;
-    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).resourcePoints, game->rng);
+    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).resourcePoints, game->random);
     const int first = session->count;
     session->armies.at(armyIndex).companies = army.companies;
 
     if (!regionalArmy(game, armyIndex, &army, session->armies.at(armyIndex).resourcePoints) ||
-        !deployArmy(*session, armyIndex, &game->rng, game->playMode != 0))
+        !deployArmy(*session, armyIndex, &game->random, game->playMode != 0))
     {
         return false;
     }
@@ -249,7 +249,7 @@ bool musterAi(Game * game, int armyIndex)
         unit.id = UnitId{game->nextUnitId++};
     }
 
-    session->enemyRegion = (drawAt(&game->rng, "quick_menu:2") % mapCount) + 1;
+    session->enemyRegion = (drawAt(&game->random, "quick_menu:2") % mapCount) + 1;
     return true;
 }
 

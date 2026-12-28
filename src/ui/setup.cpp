@@ -96,18 +96,18 @@ constexpr int mode = difficulty + 1;
 namespace
 {
 
-bool readName(Reader * reader, std::span<char> dest)
+bool readName(Reader * reader, std::span<char> destination)
 {
     const size_t n = word(reader);
     const uint8_t * text = take(reader, n);
 
-    if ((text == nullptr) || (n >= dest.size()))
+    if ((text == nullptr) || (n >= destination.size()))
     {
         return false;
     }
 
-    memcpy(dest.data(), text, n);
-    storage::at(dest, n) = 0;
+    memcpy(destination.data(), text, n);
+    storage::at(destination, n) = 0;
     return true;
 }
 
@@ -343,16 +343,16 @@ bool prepareQuickBattle(Game * game, Setup * d)
         return false;
     }
 
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(game->root, "spmarine.res", &res))
+    if (!readAsset(game->root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
-    const bool ok =
-        message(resource(res.asFile(), "PreGenStr"), 1038, game->session.regiment.data(), sizeof game->session.regiment);
-    res = {};
+    const bool ok = message(
+        resource(resourceFile.asFile(), "PreGenStr"), 1038, game->session.regiment.data(), sizeof game->session.regiment);
+    resourceFile = {};
 
     if (!ok)
     {
@@ -444,13 +444,13 @@ void openSetup(Game * game, Screen screen)
     const auto other = campaign ? strategic : encyclopedia;
     const auto dialog = quickBattle ? quickBattleDialog : other;
 
-    if (!readAsset(game->root, quickBattle ? "dplay.res" : "spmarine.res", &d->res))
+    if (!readAsset(game->root, quickBattle ? "dplay.res" : "spmarine.res", &d->resourceFile))
     {
         goto fail;
     }
 
-    d->strings = resource(d->res.asFile(), dialog.strings);
-    reader = resource(d->res.asFile(), dialog.controls);
+    d->strings = resource(d->resourceFile.asFile(), dialog.strings);
+    reader = resource(d->resourceFile.asFile(), dialog.controls);
     d->count = dialog.count;
 
     if (d->strings.failed || !readControls(d->controls.data(), &d->bounds, game->root, reader, d->count))

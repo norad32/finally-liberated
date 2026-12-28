@@ -124,21 +124,21 @@ TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeFlyerOffTheMap", "[battle][ai]")
 TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_ChangeNothing", "[battle][ai]")
 {
     battle->bank = weapon_bank::oneShot;
-    const uint64_t before = stateHash(*session, game->rng);
-    const Assessment assessment = assessUnit(*session, Dice{game->rng}, *target);
+    const uint64_t before = stateHash(*session, game->random);
+    const Assessment assessment = assessUnit(*session, Dice{game->random}, *target);
     CHECK(assessment.target == 0);
     CHECK(assessment.rating.score > 0);
     CHECK(target->target == -1);
     CHECK(battle->bank == weapon_bank::oneShot);
-    CHECK(stateHash(*session, game->rng) == before);
+    CHECK(stateHash(*session, game->random) == before);
 }
 
 TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_MarkUnitDone_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
 {
     target->shotsRemaining = 0;
     target->movementPoints = 0;
-    CHECK(assessUnit(*session, Dice{game->rng}, *target).total == 0);
+    CHECK(assessUnit(*session, Dice{game->random}, *target).total == 0);
     target->shotsRemaining = 1;
     session->units.front().flags |= unit_flag::destroyed;
-    CHECK(assessUnit(*session, Dice{game->rng}, *target).holds);
+    CHECK(assessUnit(*session, Dice{game->random}, *target).holds);
 }

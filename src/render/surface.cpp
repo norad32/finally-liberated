@@ -137,8 +137,9 @@ bool decode(Reader reader, Bitmap * bitmap, bool tga)
                 return false;
             }
 
-            const size_t pos = tga ? ((bitmap->height - 1 - (i / bitmap->width)) * bitmap->width) + (i % bitmap->width) : i;
-            storage::at(pixels, pos) = v;
+            const size_t position =
+                tga ? ((bitmap->height - 1 - (i / bitmap->width)) * bitmap->width) + (i % bitmap->width) : i;
+            storage::at(pixels, position) = v;
         }
     }
 

@@ -125,23 +125,23 @@ void storeCampaignRegiment(Session * session, int actions)
 
 } // namespace
 
-void moveCard(Session * session, int dest, int src)
+void moveCard(Session * session, int destination, int source)
 {
     RegimentRoster * army = &session->armies.front().roster;
     Army & player = session->armies.front();
-    player.cards.at(dest) = player.cards.at(src);
-    player.company.at(dest) = player.company.at(src);
-    player.slots.at(dest) = player.slots.at(src);
-    army->status.at(dest) = army->status.at(src);
-    army->experience.at(dest) = army->experience.at(src);
-    army->serial.at(dest) = army->serial.at(src);
-    army->strength.at(dest) = army->strength.at(src);
-    army->hasMissingUnits.at(dest) = army->hasMissingUnits.at(src);
-    army->live.at(dest) = army->live.at(src);
-    army->tail.at(dest) = army->tail.at(src);
-    memcpy(army->detachmentCommanders.at(dest).data(),
-           army->detachmentCommanders.at(src).data(),
-           sizeof army->detachmentCommanders.at(dest));
+    player.cards.at(destination) = player.cards.at(source);
+    player.company.at(destination) = player.company.at(source);
+    player.slots.at(destination) = player.slots.at(source);
+    army->status.at(destination) = army->status.at(source);
+    army->experience.at(destination) = army->experience.at(source);
+    army->serial.at(destination) = army->serial.at(source);
+    army->strength.at(destination) = army->strength.at(source);
+    army->hasMissingUnits.at(destination) = army->hasMissingUnits.at(source);
+    army->live.at(destination) = army->live.at(source);
+    army->tail.at(destination) = army->tail.at(source);
+    memcpy(army->detachmentCommanders.at(destination).data(),
+           army->detachmentCommanders.at(source).data(),
+           sizeof army->detachmentCommanders.at(destination));
 }
 
 /* Wait until the report has consumed the tactical indices. Select the vacated slot without
@@ -581,7 +581,7 @@ bool assembleReinforcements(Game * game, Session * session)
         army->currentSlot.at(i / 4) = i % 4;
         army->nextSerial.at(i / 4) = (i % 4) + 2;
         session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
-        const auto name = chooseName(&game->rng, pool, used, card->nationality);
+        const auto name = chooseName(&game->random, pool, used, card->nationality);
         text::write(army->detachmentCommanders.at(i), "%s", name.data());
     }
 
@@ -934,14 +934,14 @@ bool reserveAttack(Game * game)
         }
     }
 
-    const int dest = session->campaignRegiments.at(index).roster.region;
+    const int destination = session->campaignRegiments.at(index).roster.region;
 
-    if (static_cast<unsigned>(dest) >= strategic_map_rules::regionLimit)
+    if (static_cast<unsigned>(destination) >= strategic_map_rules::regionLimit)
     {
         return false;
     }
 
-    Region * home = &session->regions.at(dest);
+    Region * home = &session->regions.at(destination);
 
     if ((home->enemy.detachmentCount != 0) || (home->garrisonCount != 1))
     {
@@ -1006,7 +1006,7 @@ bool reserveAttack(Game * game)
 
         default:
             home->scenario =
-                strategic_map_rules::westOrder + (drawAt(&game->rng, "enemy_orders:1") % 4 * strategic_map_rules::orderStep);
+                strategic_map_rules::westOrder + (drawAt(&game->random, "enemy_orders:1") % 4 * strategic_map_rules::orderStep);
             break;
     }
 
@@ -1018,11 +1018,11 @@ bool reserveAttack(Game * game)
     home->garrisonCount = strategic_map_rules::stacked;
     reserve->enemy = Regiment{};
     reserve->garrisonCount = 0;
-    session->targets.front() = dest;
+    session->targets.front() = destination;
     session->targets.at(1) = session->targets.at(2) = 1;
     session->substep = 1;
     session->flags |= session_flag::defence;
-    session->enemyRegion = dest;
+    session->enemyRegion = destination;
     game->screen = Screen::StrategicMapAttack;
     return true;
 }
@@ -1082,14 +1082,14 @@ int advanceMobile(Session * session)
             continue;
         }
 
-        const int dest = regionHop(session, i, goal);
+        const int destination = regionHop(session, i, goal);
 
-        if ((dest < 0) || (session->regions.at(dest).garrisonCount != 1))
+        if ((destination < 0) || (session->regions.at(destination).garrisonCount != 1))
         {
             return -1;
         }
 
-        Region * region = &session->regions.at(dest);
+        Region * region = &session->regions.at(destination);
         region->mobile = std::exchange(from->mobile, {});
         region->mobileCardKey = from->mobileCardKey;
         region->mobileKind = strategic_map_rules::guard;
@@ -1097,7 +1097,7 @@ int advanceMobile(Session * session)
         from->mobileCardKey = 0;
         from->mobileKind = 0;
         from->garrisonCount = 1;
-        return dest;
+        return destination;
     }
 
     return -1;
@@ -1127,7 +1127,7 @@ void playRandomScene(Game * game)
     // Rejected duplicates still consume an RNG draw.
     while (true)
     {
-        const int choice = drawAt(&game->rng, "one_scene:1") % static_cast<int>(scenes.size());
+        const int choice = drawAt(&game->random, "one_scene:1") % static_cast<int>(scenes.size());
         const uint32_t bit = binary::bit(firstSceneBit + choice);
 
         if ((seen & bit) == 0U)

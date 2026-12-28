@@ -13,7 +13,7 @@ struct BattleGame
     Battlefield & battlefield; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members) part of Game::session
     int playMode{};
     uint32_t now{};
-    Random rng{};
+    Random random{};
     EventSink events;
     Options options{};
     CatalogueStorage catalogue;

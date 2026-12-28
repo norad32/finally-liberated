@@ -150,7 +150,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
     if (unit.unitType->shield_mode == 4)
     {
-        if (Dice{game.rng}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
+        if (Dice{game.random}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
         {
             return false;
         }
@@ -184,11 +184,11 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         const Map & map = game.battlefield.map;
         Position start = attacker->position;
         const Position end = target.position;
-        const int dir = tileDirection(start.x, start.y, end.x, end.y, 0);
+        const int direction = tileDirection(start.x, start.y, end.x, end.y, 0);
 
         for (int i = 0; (i < weaponSlotCount) && combat::coveredByDeflectorShield(map, start); i++)
         {
-            start = board::adjacent(start, dir);
+            start = board::adjacent(start, direction);
         }
 
         const bool indirect = weapon.isIndirect();
@@ -203,13 +203,13 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
             field = TilePosition{.column = end.x, .row = end.y};
         }
 
-        if (field && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        if (field && ((Dice{game.random}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
         {
             return {.result = ImpactResult::Deflected, .point = aim, .deflection = field};
         }
     }
 
-    const int armour = rollArmour(Dice{game.rng}, attacker, target, aim);
+    const int armour = rollArmour(Dice{game.random}, attacker, target, aim);
 
     if (((target.flags & shieldMask) == unit_flag::shielded) && combat::shieldHit(game, target, weapon, false))
     {
@@ -337,7 +337,7 @@ bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
         game.events(battle_event::HullDamaged{.unitIndex = game.battlefield.unitIndex(target)});
     }
 
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
 
     if (((target.unitType->flags & unit_type_flag::criticalTable) != 0U) &&
         ((dice.roll("critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(game, dice, target))

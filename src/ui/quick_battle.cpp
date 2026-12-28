@@ -147,12 +147,14 @@ bool mapPreview(const Game * game, QuickBattleSetup * quickBattleSetup, int inde
 
 bool mapControls(const Game * game, QuickBattleSetup * quickBattleSetup)
 {
-    Asset res;
+    Asset resourceFile;
     const bool ok =
-        readAsset(game->root, "map34.res", &res) &&
-        readControls(
-            quickBattleSetup->maps.data(), &quickBattleSetup->picker, game->root, resource(res.asFile(), "LoadMapGame"), 4);
-    res = {};
+        readAsset(game->root, "map34.res", &resourceFile) && readControls(quickBattleSetup->maps.data(),
+                                                                          &quickBattleSetup->picker,
+                                                                          game->root,
+                                                                          resource(resourceFile.asFile(), "LoadMapGame"),
+                                                                          4);
+    resourceFile = {};
     return ok;
 }
 
@@ -1158,8 +1160,8 @@ int buyCard(Game * game, const DetachmentCard * card)
             company->cards.at(j) = card;
             company->serial.at(j) = ++company->assigned;
             company->current = j;
-            const auto name =
-                chooseName(&game->rng, quickBattleSetup->detachmentCommanderPool, game->session.usedNames, card->nationality);
+            const auto name = chooseName(
+                &game->random, quickBattleSetup->detachmentCommanderPool, game->session.usedNames, card->nationality);
             text::write(company->detachmentCommanders.at(j), "%s", name.data());
             game->setup.resourcePoints.at(quickBattleSetup->player) -= card->cost;
 
@@ -1340,7 +1342,7 @@ void deployCompanies(Game * game,
     std::array<char, quick_battle_ui::lineBytes> text{};
     const bool ok =
         armed && (item == quickBattleSetup->optionalWeapons.count) && (detachmentCount != 0) &&
-        deployArmy(*session, armyIndex, &game->rng, game->playMode != 0) &&
+        deployArmy(*session, armyIndex, &game->random, game->playMode != 0) &&
         message(resource(quickBattleSetup->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quickBattleSetup->resources.asFile()) &&
         ((armyIndex != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true)) &&
@@ -1417,7 +1419,7 @@ bool beginArmies(Game & game)
     }
 
     strcpy(session.quick_battle_map.data(), map.data());
-    session.enemyRegion = (drawAt(&game.rng, "quick_menu:1") % quick_battle_layout::mapCount) + 1;
+    session.enemyRegion = (drawAt(&game.random, "quick_menu:1") % quick_battle_layout::mapCount) + 1;
     session.scenario = game.setup.scenario;
     assignArmies(session, game.setup);
     return prepareArmies(game, 0);

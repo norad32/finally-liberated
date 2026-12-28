@@ -68,7 +68,7 @@ void play(Game & game, const battle_event::UnitCrashed & /*event*/)
 // The original picks a sample here but never plays it.
 void play(Game & game, const battle_event::OccupantsCrushed & /*event*/)
 {
-    const CosmeticRandom random{game.rng};
+    const CosmeticRandom random{game.random};
     random.draw("collapse:1");
     random.draw("dispatch_sample:1");
 }

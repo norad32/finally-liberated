@@ -162,7 +162,7 @@ void blit(Surface * surface, const Image * image, int frame, int x, int y, bool 
 void tile(Surface * surface, Rect rect, const Image * image);
 void fill(Surface * surface, Rect rect, uint16_t ink);
 void presentRgb(Surface * surface);
-uint16_t composite(uint16_t src, uint16_t dst);
+uint16_t composite(uint16_t source, uint16_t destination);
 int textWidth(File font, const char * text);
 int briefLetter(Surface * surface, File font, unsigned char code, int x, int y, uint16_t ink, int fade);
 void paintText(Surface * surface, File font, const char * text, int x, int y, uint16_t ink);

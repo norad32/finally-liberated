@@ -58,7 +58,7 @@ void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, 
 
             if (gunnery::weaponSlotReaches(*weapon, target, &range))
             {
-                value += targetValue(game.battlefield, Dice{game.rng}, attacker, target, i);
+                value += targetValue(game.battlefield, Dice{game.random}, attacker, target, i);
             }
         }
 

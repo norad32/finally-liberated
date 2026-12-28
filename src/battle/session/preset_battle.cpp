@@ -112,7 +112,7 @@ bool presetRoster(Game * game)
     for (int i = 0; ok && (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
         const DetachmentCard * card = session->armies.front().cards.at(i);
-        const auto name = chooseName(&game->rng, reader, used, card->nationality);
+        const auto name = chooseName(&game->random, reader, used, card->nationality);
         text::write(session->armies.front().roster.detachmentCommanders.at(i), "%s", name.data());
     }
 

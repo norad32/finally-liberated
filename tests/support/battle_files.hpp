@@ -20,9 +20,9 @@ struct BattleFiles : PrivateDirectory
 {
     BattleFiles()
     {
-        for (const auto * dir : {"mpp", "til", "bin", "tga", "cel"})
+        for (const auto * directory : {"mpp", "til", "bin", "tga", "cel"})
         {
-            REQUIRE(std::filesystem::create_directory(root / dir));
+            REQUIRE(std::filesystem::create_directory(root / directory));
         }
 
         writeMap();

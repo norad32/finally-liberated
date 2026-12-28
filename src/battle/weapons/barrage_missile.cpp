@@ -21,7 +21,7 @@ constexpr int barrageShots = 7;
 
 void weapon::launchBarrageMissile(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.rng})};
+    shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.random})};
     weapon::launchMissile(game, unit, shot);
 }
 
@@ -50,7 +50,7 @@ bool weapon::landBarrageMissile(BattleGame & game, Projectile & shot)
     }
 
     hops--;
-    const int direction = Dice{game.rng}.roll("missile_flight:1") % board::directions;
+    const int direction = Dice{game.random}.roll("missile_flight:1") % board::directions;
     auto end = shot.tile;
 
     for (int i = 0; i < 3; i++)

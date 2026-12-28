@@ -255,12 +255,12 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
 
 [[nodiscard]] AudioStream openAudio()
 {
-    constexpr SDL_AudioSpec spec{.format = SDL_AUDIO_F32, .channels = channels, .freq = sampleRate_Hz};
+    constexpr SDL_AudioSpec specification{.format = SDL_AUDIO_F32, .channels = channels, .freq = sampleRate_Hz};
     AudioStream audio{nullptr, SDL_DestroyAudioStream};
 
     if (SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
-        audio.reset(SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr));
+        audio.reset(SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &specification, nullptr, nullptr));
     }
 
     return audio;

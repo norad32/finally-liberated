@@ -97,14 +97,14 @@ bool findRedirectTarget(BattleGame & game, Projectile & shot, Leg & leg)
     {
         shot.tile = leg.to;
         shot.redirected =
-            combat::coveredByDeflectorShield(map, leg.to) && ((Dice{game.rng}.roll("deflect_projectile:3") % 3) != 0);
+            combat::coveredByDeflectorShield(map, leg.to) && ((Dice{game.random}.roll("deflect_projectile:3") % 3) != 0);
         return true;
     }
 
     if (const auto field = traceField(map, leg.from, leg.to, true))
     {
         leg.to = Position{.x = field->column, .y = field->row};
-        shot.redirected = (Dice{game.rng}.roll("deflect_projectile:4") % 3) != 0;
+        shot.redirected = (Dice{game.random}.roll("deflect_projectile:4") % 3) != 0;
         return shot.redirected;
     }
 
@@ -143,7 +143,7 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
     Projectile & shot = projectile;
     const Position origin = shot.tile;
     const Position muzzle = battlefield.units.at(shot.source).position;
-    const int direction = Dice{game.rng}.roll("deflect_projectile:1") % board::directions;
+    const int direction = Dice{game.random}.roll("deflect_projectile:1") % board::directions;
     const int range = shot.weapon->range - staggeredDistance(muzzle, origin);
     const Pixel from = combat::tilePoint(battlefield.map, origin);
     Flight & flight = shot.flight;
@@ -153,7 +153,7 @@ void combat::redirectShot(BattleGame & game, Projectile & projectile)
     flight.delay = redirectDelayMs;
     shot.redirected = false;
 
-    Leg leg = traceLeg(game.battlefield.map, Dice{game.rng}, shot, direction, range);
+    Leg leg = traceLeg(game.battlefield.map, Dice{game.random}, shot, direction, range);
     const bool miss = (range < 0) || !findRedirectTarget(game, shot, leg);
 
     if (shot.redirected)

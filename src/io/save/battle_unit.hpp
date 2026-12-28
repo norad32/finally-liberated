@@ -20,7 +20,7 @@ struct DetachmentContext;
                                const SavedUnit & saved,
                                Session & session,
                                const Catalogue & catalogue,
-                               Random & rng,
+                               Random & random,
                                const UnitType & type,
                                DetachmentContext context,
                                int unitSlot);

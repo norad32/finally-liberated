@@ -46,12 +46,12 @@ Column measureColumn(const Building & building, int x, int mapHeight)
 
     while (tiles.left != 0U)
     {
-        const int col = building.x + static_cast<int16_t>(word(&tiles));
+        const int tileColumn = building.x + static_cast<int16_t>(word(&tiles));
         const int y = building.y + static_cast<int16_t>(word(&tiles));
         const int height = static_cast<int16_t>(word(&tiles)) / 2;
         word(&tiles);
 
-        if (col == x)
+        if (tileColumn == x)
         {
             column.top = std::min(column.top, y);
             column.bottom = std::max(column.bottom, y);
@@ -139,7 +139,7 @@ void show(Game & game, const battle_event::HullDamaged & event)
     constexpr int cycles = 100;
     constexpr int spread = 9;
     constexpr int bias = 5;
-    const CosmeticRandom random{game.rng};
+    const CosmeticRandom random{game.random};
     const unsigned offset = game.session.units.at(event.unitIndex).unitType->damage.front();
     HullSmoke smoke{
         .unitIndex = event.unitIndex,
@@ -458,7 +458,7 @@ void explodeDoomed(Game & game)
     // Vehicles hit by the same splash explode in the reverse order of their hits.
     for (const DoomedVehicle & vehicle : std::exchange(game.session.battleView->effects.doomed, {}) | std::views::reverse)
     {
-        explodeParts(game.session, CosmeticRandom{game.rng}, vehicle);
+        explodeParts(game.session, CosmeticRandom{game.random}, vehicle);
     }
 }
 

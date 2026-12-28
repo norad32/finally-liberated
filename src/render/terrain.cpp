@@ -168,7 +168,7 @@ struct TileRow
     int phase;
     int width;
     int step;
-    int pos;
+    int position;
     bool flipX;
     bool dark;
     bool edges;
@@ -176,7 +176,7 @@ struct TileRow
 
 void drawTileRow(Surface * surface, const TileSet * set, const Tile * tile, TileRow row, int viewWidth)
 {
-    auto [px, py, phase, width, step, pos, flipX, dark, edges] = row;
+    auto [px, py, phase, width, step, position, flipX, dark, edges] = row;
 
     for (int i = phase; i < width; i += step, px++)
     {
@@ -192,7 +192,7 @@ void drawTileRow(Surface * surface, const TileSet * set, const Tile * tile, Tile
             at = i + step - 1;
         }
 
-        const int index = pos + (flipX ? width - 1 - at : at);
+        const int index = position + (flipX ? width - 1 - at : at);
 
         if ((index < 0) || (index >= set->count * board::tileArea))
         {
@@ -219,7 +219,7 @@ struct TileSource
     bool packed;
     bool flipX;
     bool flipY;
-    int pos;
+    int position;
 };
 
 TileSource tileSource(const TileSet * set, const Tile * tile)
@@ -229,14 +229,14 @@ TileSource tileSource(const TileSet * set, const Tile * tile)
     const bool flipY = !packed && (binary::masked(code, 128U) != 0);
     const bool flipX = !packed && (binary::masked(code, 256U) != 0);
     const Shape * shape = &shapes.at(packed ? code : 0);
-    const int pos =
+    const int position =
         packed ? shape->start : (binary::masked(code, terrain_art::tileIndex) + static_cast<int>(flipY)) * board::tileArea;
     return TileSource{
         .shape = shape,
         .packed = packed,
         .flipX = flipX,
         .flipY = flipY,
-        .pos = pos,
+        .position = position,
     };
 }
 
@@ -249,7 +249,7 @@ void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, 
 {
     const auto source = tileSource(set, tile);
     const Shape * shape = source.shape;
-    int pos = source.pos;
+    int position = source.position;
     int dx = shape->x;
     int width = shape->width;
     int height = shape->y;
@@ -275,10 +275,10 @@ void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, 
 
             if (source.flipY)
             {
-                pos -= width;
+                position -= width;
             }
 
-            if ((pos < 0) || (pos + width > set->count * board::tileArea))
+            if ((position < 0) || (position + width > set->count * board::tileArea))
             {
                 return;
             }
@@ -299,7 +299,7 @@ void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, 
                                 .phase = phase,
                                 .width = width,
                                 .step = step,
-                                .pos = pos,
+                                .position = position,
                                 .flipX = source.flipX,
                                 .dark = dark,
                                 .edges = edges,
@@ -311,7 +311,7 @@ void drawTile(Surface * surface, const TileSet * set, const Tile * tile, int x, 
 
             if (!source.flipY)
             {
-                pos += width;
+                position += width;
             }
         }
     }

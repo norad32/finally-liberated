@@ -28,8 +28,6 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_record;
-
 constexpr int strategicMapWidth = 1226;
 constexpr int strategicMapHeight = 714;
 constexpr int mapExtent = 128;
@@ -40,7 +38,7 @@ bool splitMobile(Region & region, const Catalogue & catalogue)
     Reader raw = readerOf(region.garrisonData);
     Regiment garrison{};
 
-    if (!readRegiment(&raw, &garrison, &catalogue) || (raw.left < reg::bytes))
+    if (!readRegiment(&raw, &garrison, &catalogue) || (raw.left < regiment_record::bytes))
     {
         return false;
     }
@@ -48,7 +46,7 @@ bool splitMobile(Region & region, const Catalogue & catalogue)
     region.mobile.assign_range(raw.remaining());
     region.garrisonData.resize(region.garrisonData.size() - region.mobile.size());
     raw = readerOf(region.mobile);
-    region.mobileKind = storage::at(raw.remaining(), reg::actions);
+    region.mobileKind = storage::at(raw.remaining(), regiment_record::actions);
     Regiment mobile{};
 
     if (!readRegiment(&raw, &mobile, &catalogue) || (raw.left != 0U) || (mobile.detachmentCount == 0))
@@ -171,7 +169,7 @@ std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & s
     return regions;
 }
 
-bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue)
+bool restoreRegions(const SavedCampaign & saved, Session & session, Random & random, const Catalogue & catalogue)
 {
     // The campaign's data file starts with the same bytes.
     std::vector<uint8_t> bytes;
@@ -180,16 +178,16 @@ bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng
     file.repeated(saved.regions, saved.regions.size());
     Reader reader = readerOf(bytes);
     session.regionCount = map_limits::regionCount;
-    return readRegions(&reader, session.regions, &rng, &catalogue);
+    return readRegions(&reader, session.regions, &random, &catalogue);
 }
 
 bool restoreCampaignRegions(LoadLog & log,
                             const SavedCampaign & saved,
                             Session & session,
-                            Random & rng,
+                            Random & random,
                             const Catalogue & catalogue)
 {
-    if (!restoreRegions(saved, session, rng, catalogue))
+    if (!restoreRegions(saved, session, random, catalogue))
     {
         return false;
     }

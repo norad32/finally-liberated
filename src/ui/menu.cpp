@@ -75,7 +75,7 @@ constexpr int no = 14;
 namespace
 {
 
-bool menuControls(Game * game, const char * root, File res)
+bool menuControls(Game * game, const char * root, File resourceFile)
 {
     static constexpr std::array<int, 7> ids = {
         {
@@ -88,8 +88,8 @@ bool menuControls(Game * game, const char * root, File res)
             menu_id::exitGame,
         },
     };
-    const Reader strings = resource(res, "MainStr");
-    Reader dialog = resource(res, "Main_Screen");
+    const Reader strings = resource(resourceFile, "MainStr");
+    Reader dialog = resource(resourceFile, "Main_Screen");
 
     // Only the comparison host needs the original Win32 resource string.
     if ((game->background.pixels == nullptr) &&
@@ -232,32 +232,35 @@ namespace
 
 bool loadInterface(Game * game, const char * root)
 {
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(root, "spmarine.res", &res))
+    if (!readAsset(root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
-    bool valid = menuControls(game, root, res.asFile());
-    res = {};
+    bool valid = menuControls(game, root, resourceFile.asFile());
+    resourceFile = {};
 
-    if (!valid || !readAsset(root, "globstr.res", &res))
-    {
-        return false;
-    }
-
-    valid = message(resource(res.asFile(), "Strings"), menu_layout::exitMessage, game->question.data(), sizeof game->question);
-    res = {};
-
-    if (!valid || !readAsset(root, "win.res", &res))
+    if (!valid || !readAsset(root, "globstr.res", &resourceFile))
     {
         return false;
     }
 
     valid = message(
-        resource(res.asFile(), "WindowMess"), menu_layout::disabledMessage, game->disabled.data(), sizeof game->disabled);
-    res = {};
+        resource(resourceFile.asFile(), "Strings"), menu_layout::exitMessage, game->question.data(), sizeof game->question);
+    resourceFile = {};
+
+    if (!valid || !readAsset(root, "win.res", &resourceFile))
+    {
+        return false;
+    }
+
+    valid = message(resource(resourceFile.asFile(), "WindowMess"),
+                    menu_layout::disabledMessage,
+                    game->disabled.data(),
+                    sizeof game->disabled);
+    resourceFile = {};
     return valid && readAsset(root, "char1216.fnt", &game->font) &&
            ((game->background.pixels != nullptr) || imageLoad(root, "tga/mainmenu.tga", &game->background, true)) &&
            (game->background.width == canvas::width) && (game->background.height == canvas::height) &&
@@ -276,7 +279,7 @@ bool loadInterface(Game * game, const char * root)
 void startPlaylist(Game * game)
 {
     // Keep the gameplay random sequence independent of the installed music.
-    shuffleTracks(&game->rng, game->playlist.data());
+    shuffleTracks(&game->random, game->playlist.data());
     playCinematic(game, "video/SSI_log.smk");
     playCinematic(game, "video/HDIlogo2.smk");
     playCinematic(game, "video/FlIntro.smk");
@@ -295,8 +298,8 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     game->ini = ini;
     game->keyboard_focus = true;
     game->initial_counter = tick;
-    game->rng.state = 1;
-    game->rng.counter = game->now = tick;
+    game->random.state = 1;
+    game->random.counter = game->now = tick;
     game->last_column = game->last_row = -1;
     battle_sound::listen(*game);
     battle_poses::listen(*game);
@@ -1087,19 +1090,19 @@ int position(const Game & game, Rect bar)
 
 int stepAt(const Game & game, const ScrollHold & hold)
 {
-    const int pos = position(game, hold.bar);
+    const int scrollPosition = position(game, hold.bar);
     const int length = std::max(hold.bar.w, hold.bar.h);
 
-    if ((pos < side) || (pos >= length - side))
+    if ((scrollPosition < side) || (scrollPosition >= length - side))
     {
-        return pos < side ? -1 : 1;
+        return scrollPosition < side ? -1 : 1;
     }
 
     const int start = side + offset(length - fixedHeight, hold.index, hold.count);
 
-    if ((pos < start) || (pos >= start + side))
+    if ((scrollPosition < start) || (scrollPosition >= start + side))
     {
-        return pos < start ? -hold.page : hold.page;
+        return scrollPosition < start ? -hold.page : hold.page;
     }
 
     return 0;

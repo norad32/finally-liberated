@@ -166,15 +166,15 @@ void openPicker(Game * game, bool saving)
     Picker * picker = &game->picker;
     picker->parent = game->screen;
     picker->saving = saving;
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(game->root, "spmarine.res", &res))
+    if (!readAsset(game->root, "spmarine.res", &resourceFile))
     {
         return;
     }
 
-    bool ok = controls(picker, game->root, resource(res.asFile(), saving ? "SaveDlg" : "LoadDlg"));
-    res = {};
+    bool ok = controls(picker, game->root, resource(resourceFile.asFile(), saving ? "SaveDlg" : "LoadDlg"));
+    resourceFile = {};
 
     if (!ok)
     {
@@ -183,16 +183,16 @@ void openPicker(Game * game, bool saving)
 
     if (saving)
     {
-        if (!readAsset(game->root, "globstr.res", &res))
+        if (!readAsset(game->root, "globstr.res", &resourceFile))
         {
             goto fail;
         }
 
-        ok = message(resource(res.asFile(), "Strings"),
+        ok = message(resource(resourceFile.asFile(), "Strings"),
                      picker_layout::playerMessage,
                      picker->placeholder.data(),
                      sizeof picker->placeholder);
-        res = {};
+        resourceFile = {};
 
         if (!ok)
         {
@@ -300,9 +300,9 @@ void exposeRow(Game * game,
 
     for (int x = rect.x; (x < rect.x + rect.w) && (x < game->session.map.viewWidth()); x++)
     {
-        const int pos = (y * canvas::width) + x;
-        const int before = picker->owners.at(pos);
-        const int after = game->session.view.overlay.at(pos).owner;
+        const int position = (y * canvas::width) + x;
+        const int before = picker->owners.at(position);
+        const int after = game->session.view.overlay.at(position).owner;
 
         if (((before == 0) || !picker->changed.at(before - 1)) && ((after == 0) || !picker->changed.at(after - 1)))
         {
@@ -522,12 +522,12 @@ bool trySave(Game * g, Picker * picker, int slot)
         original = cannotWrite;
     }
 
-    Asset res;
+    Asset resourceFile;
     picker->problem.front() = '\0';
 
-    if (readAsset(g->root, "globstr.res", &res))
+    if (readAsset(g->root, "globstr.res", &resourceFile))
     {
-        message(resource(res.asFile(), "Strings"), original, picker->problem.data(), sizeof picker->problem);
+        message(resource(resourceFile.asFile(), "Strings"), original, picker->problem.data(), sizeof picker->problem);
     }
 
     return false;

@@ -44,12 +44,12 @@ TEST_CASE_METHOD(TwoUnits, "HitChance_Should_BeZero_If_WeaponSlotIsEmpty", "[bat
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", "[battle][targeting]")
 {
     foe.armour.front() = {100, 100, 100, 100, 100};
-    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 0);
 }
 
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_ScaleCostByHitChance", "[battle][targeting]")
 {
-    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 9200);
+    CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 9200);
 }
 
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
@@ -58,14 +58,14 @@ TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountRemainingShieldsAndHull", "[
     target->flags = unit_flag::shielded;
     target->shields = 3;
     target->shieldsDown = 1;
-    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 2300);
+    CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 2300);
 }
 
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountOneSquadMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
     target->squadMemberDelays = {1, 1, 0, 0, 1};
-    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 3066);
+    CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 3066);
 }
 
 TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
@@ -73,7 +73,7 @@ TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[b
     constexpr uint32_t titan = 0x70U;
     gun.flags = 0x4000000bU;
     foe.flags = titan;
-    CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
+    CHECK(targetValue(*session, Dice{game->random}, *shooter, *target, 0) == 0);
 }
 
 TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_FindEnemyInRange", "[battle][targeting]")
@@ -133,7 +133,7 @@ struct Tower : TwoUnits
         }
     }
 
-    int value() { return targetValue(*session, Dice{game->rng}, *shooter, *target, 0); }
+    int value() { return targetValue(*session, Dice{game->random}, *shooter, *target, 0); }
 };
 
 } // namespace

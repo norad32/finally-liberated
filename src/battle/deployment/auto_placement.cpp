@@ -94,7 +94,7 @@ struct Placement
     std::span<uint8_t> scores;
     DeploymentAreaLimit areaLimit;
     Rect strip;
-    Random * rng;
+    Random * random;
     bool ready;
 
     [[nodiscard]] bool allows(int x, int y, int cost) const
@@ -219,13 +219,13 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
         unit.entrenched = (ground != 2) && (ground != board::buildingTerrain);
     }
 
-    if (placement.rng != nullptr)
+    if (placement.random != nullptr)
     {
-        positionSquadMembers(unit, CosmeticRandom{*placement.rng});
+        positionSquadMembers(unit, CosmeticRandom{*placement.random});
     }
 
-    const bool rollsMovement = placement.ready && (placement.rng != nullptr);
-    refreshAllowance(unit, 0, rollsMovement ? std::optional{Dice{*placement.rng}} : std::nullopt);
+    const bool rollsMovement = placement.ready && (placement.random != nullptr);
+    refreshAllowance(unit, 0, rollsMovement ? std::optional{Dice{*placement.random}} : std::nullopt);
 
     if (!placement.ready)
     {
@@ -355,7 +355,7 @@ void releaseTiles(Battlefield & battlefield, int armyIndex)
 
 } // namespace
 
-bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool playMode)
+bool deployArmy(Battlefield & battlefield, int armyIndex, Random * random, bool playMode)
 {
     battlefield.deploymentAreas = deploymentAreas(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;
@@ -414,7 +414,7 @@ bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool pla
         .scores = scores,
         .areaLimit = {battlefield.deploymentAreas, armyCost},
         .strip = strip,
-        .rng = rng,
+        .random = random,
         .ready = playMode || (armyIndex == 0),
     };
 

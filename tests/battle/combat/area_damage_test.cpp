@@ -121,7 +121,7 @@ struct Gutbuster : AreaDamage
 
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_AlwaysHitNeighbours_If_BlastIsLarge", "[battle][area-damage]")
 {
-    game->rng.counter = GENERATE(range(0U, 8U));
+    game->random.counter = GENERATE(range(0U, 8U));
     explode(board::adjacent(target->position, 0));
     CHECK(destroyed());
 }
@@ -132,7 +132,7 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitSomeUnitsTwoTilesAway_
 
     for (uint32_t i = 0; i < 40; i++)
     {
-        game->rng.counter = i;
+        game->random.counter = i;
         target->flags &= ~unit_flag::destroyed;
         explode({.x = target->position.x, .y = target->position.y - 2});
         hits += static_cast<int>(destroyed());

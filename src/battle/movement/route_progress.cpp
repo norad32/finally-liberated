@@ -26,8 +26,8 @@ namespace
 
 void flightTick(Unit & unit, int elapsed)
 {
-    const int dir = board::facing(unit.position.facing);
-    const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(dir);
+    const int facing = board::facing(unit.position.facing);
+    const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(facing);
 
     if (unit.flightDelay != 0)
     {
@@ -272,7 +272,7 @@ void snapDestination(BattleGame & game, Unit & unit)
 {
     const bool entrenched = unit.squadMembersEntrenched;
     const auto places = unit.memberOffsets;
-    positionSquadMembers(unit, CosmeticRandom{game.rng});
+    positionSquadMembers(unit, CosmeticRandom{game.random});
     game.events(battle_event::SquadSnapped{
         .unitIndex = game.battlefield.unitIndex(unit),
         .squadMembersWereEntrenched = entrenched,

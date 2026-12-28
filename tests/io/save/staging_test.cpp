@@ -273,7 +273,7 @@ TEST_CASE_METHOD(StagedSave, "SaveSlot_Should_HidePreflightDrawsFromObserver", "
 {
     static std::string events;
     events.clear();
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
     REQUIRE_FALSE(saveSlot(game.get(), 1, "Campaign"));
     CHECK(events == "temporary_save:1");
 }
@@ -283,7 +283,7 @@ TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_ExposeEnemyDrawDuringActualLoad", 
     write("1.dat", autosave());
     static std::string events;
     events.clear();
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     CHECK(events == "load_region:1");
 }

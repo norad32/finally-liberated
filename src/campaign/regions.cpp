@@ -24,34 +24,34 @@
 namespace
 {
 
-namespace reg = regiment_record;
 namespace roster_file = save_io::roster_file;
 
 } // namespace
 
 /* The third presence byte, not the cursor, selects the sparse children.
    Validate even skipped armies: they share the same variable-length stream. */
-bool readRegiment(Reader * reader, Regiment * dest, const Catalogue * catalogue)
+bool readRegiment(Reader * reader, Regiment * destination, const Catalogue * catalogue)
 {
     const uint8_t * start = reader->p;
     const auto record = save_io::decode<roster_file::RegimentRecord>(*reader);
 
-    if (!record || (record->companyMask > reg::slotMask) || (std::popcount(record->companyMask) != record->companies))
+    if (!record || (record->companyMask > regiment_record::slotMask) ||
+        (std::popcount(record->companyMask) != record->companies))
     {
         return false;
     }
 
-    if (dest != nullptr)
+    if (destination != nullptr)
     {
-        dest->detachmentCount = 0;
-        dest->companies = record->companies;
+        destination->detachmentCount = 0;
+        destination->companies = record->companies;
 
         for (int i = 0; i < board::detachmentSlots; i++)
         {
             for (int j = 0; j < board::unitsPerCard; j++)
             {
                 const auto & place = record->places.at(i).at(j);
-                dest->strips.at(i).at(j) = {.x = place.x, .y = place.y, .facing = place.facing};
+                destination->strips.at(i).at(j) = {.x = place.x, .y = place.y, .facing = place.facing};
             }
         }
     }
@@ -63,7 +63,7 @@ bool readRegiment(Reader * reader, Regiment * dest, const Catalogue * catalogue)
             continue;
         }
 
-        if (!readRegionalCompany(reader, dest, i, start, catalogue))
+        if (!readRegionalCompany(reader, destination, i, start, catalogue))
         {
             return false;
         }
@@ -72,11 +72,11 @@ bool readRegiment(Reader * reader, Regiment * dest, const Catalogue * catalogue)
     return true;
 }
 
-bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint8_t * army, const Catalogue * catalogue)
+bool readRegionalCompany(Reader * reader, Regiment * destination, int index, const uint8_t * army, const Catalogue * catalogue)
 {
-    if (dest != nullptr)
+    if (destination != nullptr)
     {
-        dest->companyOffset.at(index) = static_cast<size_t>(reader->p - army);
+        destination->companyOffset.at(index) = static_cast<size_t>(reader->p - army);
     }
 
     for (int j = 0; j < 2; j++)
@@ -95,31 +95,32 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint
             return false;
         }
 
-        if (dest != nullptr)
+        if (destination != nullptr)
         {
-            memcpy(dest->labels.at(index).at(j).data(), text, length);
-            dest->labels.at(index).at(j).at(length) = 0;
+            memcpy(destination->labels.at(index).at(j).data(), text, length);
+            destination->labels.at(index).at(j).at(length) = 0;
         }
     }
 
     const auto company = save_io::decode<roster_file::CompanyRecord>(*reader);
 
-    if (!company || (company->slotMask > reg::slotMask) || (std::popcount(company->slotMask) != company->detachments))
+    if (!company || (company->slotMask > regiment_record::slotMask) ||
+        (std::popcount(company->slotMask) != company->detachments))
     {
         return false;
     }
 
-    if (dest != nullptr)
+    if (destination != nullptr)
     {
-        dest->cursor.at(index) = company->currentSlot;
-        dest->nextSerial.at(index) = company->nextSerial;
-        auto * const tail = std::ranges::copy(company->companyCommander, dest->companyCommanders.at(index).begin()).out;
+        destination->cursor.at(index) = company->currentSlot;
+        destination->nextSerial.at(index) = company->nextSerial;
+        auto * const tail = std::ranges::copy(company->companyCommander, destination->companyCommanders.at(index).begin()).out;
         std::ranges::copy(company->companyCommanderTail, tail);
     }
 
     for (int j = 0; j < 4; j++)
     {
-        if (((company->slotMask & binary::bit(j)) != 0U) && !readDetachment(reader, dest, index, j, army, catalogue))
+        if (((company->slotMask & binary::bit(j)) != 0U) && !readDetachment(reader, destination, index, j, army, catalogue))
         {
             return false;
         }
@@ -128,7 +129,7 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint
     return true;
 }
 
-bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_t * army, const Catalogue * catalogue)
+bool readDetachment(Reader * reader, Regiment * destination, int i, int j, const uint8_t * army, const Catalogue * catalogue)
 {
     const size_t offset = static_cast<size_t>(reader->p - army);
     const auto record = save_io::decode<roster_file::DetachmentRecord>(*reader);
@@ -143,25 +144,25 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
     const unsigned live = (unsigned{high} << binary::wordBits) | (unsigned{middle} << binary::byteBits) | low;
 
     if ((card == nullptr) || (std::popcount(live) != record->strength) ||
-        ((live & (binary::bit(reg::liveBits - card->count) - 1)) != 0U))
+        ((live & (binary::bit(regiment_record::liveBits - card->count) - 1)) != 0U))
     {
         return false;
     }
 
-    if (dest != nullptr)
+    if (destination != nullptr)
     {
-        const int index = dest->detachmentCount++;
-        dest->keys.at(index) = card->key;
-        dest->company.at(index) = i;
-        dest->slots.at(index) = j + 1;
-        dest->strength.at(index) = record->strength;
-        dest->live.at(index) = live;
-        dest->experience.at(index) = record->experience;
-        dest->serial.at(index) = record->serial;
-        dest->tail.at(index) = record->home;
-        dest->slotOffset.at(index) = offset;
-        std::ranges::copy(record->name, dest->detachmentCommanders.at(index).begin());
-        dest->detachmentCommanders.at(index).at(record_size::titleBytes) = 0;
+        const int index = destination->detachmentCount++;
+        destination->keys.at(index) = card->key;
+        destination->company.at(index) = i;
+        destination->slots.at(index) = j + 1;
+        destination->strength.at(index) = record->strength;
+        destination->live.at(index) = live;
+        destination->experience.at(index) = record->experience;
+        destination->serial.at(index) = record->serial;
+        destination->tail.at(index) = record->home;
+        destination->slotOffset.at(index) = offset;
+        std::ranges::copy(record->name, destination->detachmentCommanders.at(index).begin());
+        destination->detachmentCommanders.at(index).at(record_size::titleBytes) = 0;
     }
 
     return true;
@@ -170,7 +171,7 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
 namespace
 {
 
-bool region(Reader * reader, Region * item, Random * rng, const Catalogue * catalogue)
+bool region(Reader * reader, Region * item, Random * random, const Catalogue * catalogue)
 {
     const auto record = save_io::decode<roster_file::RegionRecord>(*reader);
 
@@ -218,12 +219,12 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
     }
 
     const int packed = byte(reader);
-    item->stacked = binary::masked(packed, reg::stacked) != 0;
-    item->enemies = binary::masked(packed, reg::countMask);
+    item->stacked = binary::masked(packed, regiment_record::stacked) != 0;
+    item->enemies = binary::masked(packed, regiment_record::countMask);
 
     if (item->enemies != 0U)
     {
-        item->chosen = drawAt(rng, "load_region:1") % item->enemies;
+        item->chosen = drawAt(random, "load_region:1") % item->enemies;
     }
 
     auto start = reader->remaining();
@@ -249,13 +250,13 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
         }
 
         item->garrisonData.assign_range(start.first(start.size() - reader->left));
-        mobile |= binary::masked(storage::at(army, reg::actions), reg::mobile) != 0;
+        mobile |= binary::masked(storage::at(army, regiment_record::actions), regiment_record::mobile) != 0;
         item->garrisonCount++;
     }
 
     if (mobile)
     {
-        item->garrisonCount |= reg::stacked;
+        item->garrisonCount |= regiment_record::stacked;
     }
 
     item->scenes = dword(reader);
@@ -280,7 +281,7 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalogue * cata
 
 bool readRegions(Reader * reader,
                  std::array<Region, map_limits::regionCount> & regions,
-                 Random * rng,
+                 Random * random,
                  const Catalogue * catalogue)
 {
     constexpr unsigned regionVersion = 0x410;
@@ -289,7 +290,7 @@ bool readRegions(Reader * reader,
     for (int i = 0; ok && (i < map_limits::regionCount); i++)
     {
         regions.at(i) = Region{};
-        ok = region(reader, &regions.at(i), rng, catalogue);
+        ok = region(reader, &regions.at(i), random, catalogue);
     }
 
     return ok;

@@ -143,7 +143,7 @@ std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * titl
 
     for (int attempt = 0; attempt < temporaryAttempts; attempt++)
     {
-        const int number = drawAt(&game->rng, "temporary_save:1");
+        const int number = drawAt(&game->random, "temporary_save:1");
 
         const auto result = file.tryCreate(game->saves, number);
 

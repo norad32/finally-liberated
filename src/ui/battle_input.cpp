@@ -440,7 +440,7 @@ bool fieldHover(const Game * game)
 namespace
 {
 
-bool battleTile(const Session * session, int x, int y, int * col, int * row)
+bool battleTile(const Session * session, int x, int y, int * column, int * row)
 {
     BattleView & view = *session->battleView;
 
@@ -457,7 +457,7 @@ bool battleTile(const Session * session, int x, int y, int * col, int * row)
         view.pick_y = y;
     }
 
-    *col = view.pick_col;
+    *column = view.pick_col;
     *row = view.pick_row;
     return true;
 }
@@ -705,9 +705,9 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
     return false;
 }
 
-bool hintTile(Game * game, Session * session, const Unit * unit, int col, int row, const Reader & text)
+bool hintTile(Game * game, Session * session, const Unit * unit, int column, int row, const Reader & text)
 {
-    if (tileHint(game, col, row, text))
+    if (tileHint(game, column, row, text))
     {
         return true;
     }
@@ -718,25 +718,25 @@ bool hintTile(Game * game, Session * session, const Unit * unit, int col, int ro
         return true;
     }
 
-    const Tile * tile = mapTile(session->map, col, row);
+    const Tile * tile = mapTile(session->map, column, row);
     std::array<char, battle_input_layout::labelBytes> label{};
 
     if (unit->movementPoints == 0)
     {
         if (message(text, battle_input_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
         {
-            text::write(game->notice, "(%d, %d) - Terrain type: %s", col, row, label.data());
+            text::write(game->notice, "(%d, %d) - Terrain type: %s", column, row, label.data());
         }
 
         return true;
     }
 
     const int moveCursor = session->moveInFormation ? 2 : 1;
-    session->cursor = !withinMovement(*session, col, row) ? battle_input_layout::terrainCost : moveCursor;
+    session->cursor = !withinMovement(*session, column, row) ? battle_input_layout::terrainCost : moveCursor;
 
     if (message(text, battle_input_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
     {
-        text::write(game->notice, "Move %s to %d, %d (%s terrain)", unit->unitType->name.data(), col, row, label.data());
+        text::write(game->notice, "Move %s to %d, %d (%s terrain)", unit->unitType->name.data(), column, row, label.data());
     }
 
     return false;
@@ -761,7 +761,7 @@ void hint(Game * game)
     const Unit * unit = &session->units.at(session->selected);
     const int x = game->x;
     const int y = game->y;
-    int col{};
+    int column{};
     int row{};
     session->battleView->hide_hint = false;
     session->battleView->await_hover = false;
@@ -802,9 +802,9 @@ void hint(Game * game)
         session->battleView->await_hover = session->battleView->skipHover = true;
         return;
     }
-    else if ((x < session->map.viewWidth()) && (y < viewport::height) && battleTile(session, x, y, &col, &row))
+    else if ((x < session->map.viewWidth()) && (y < viewport::height) && battleTile(session, x, y, &column, &row))
     {
-        if (hintTile(game, session, unit, col, row, text))
+        if (hintTile(game, session, unit, column, row, text))
         {
             return;
         }
@@ -821,27 +821,27 @@ void hint(Game * game)
             id = battle_input_layout::mapCommand;
         }
 
-        std::array<char, game_limits::messageBytes> buf{};
+        std::array<char, game_limits::messageBytes> buffer{};
 
-        if (!message(text, id, buf.data(), sizeof buf))
+        if (!message(text, id, buffer.data(), sizeof buffer))
         {
             return;
         }
 
-        char * slot = strstr(buf.data(), "%s");
+        char * slot = strstr(buffer.data(), "%s");
 
         if (slot == nullptr)
         {
-            strcpy(game->notice.data(), buf.data());
+            strcpy(game->notice.data(), buffer.data());
         }
         else if ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions))
         {
             *slot = 0;
             text::write(game->notice,
                         "%.40s%s%.40s",
-                        buf.data(),
+                        buffer.data(),
                         unit->unitType->name.data(),
-                        &buf.at(static_cast<size_t>(slot - buf.data()) + 2));
+                        &buffer.at(static_cast<size_t>(slot - buffer.data()) + 2));
         }
         else if (id == battle_input_id::fire)
         {
@@ -973,7 +973,7 @@ void prepareBattlePoses(Game * game, Session * session)
     {
         for (int i = 0; i < session->count; i++)
         {
-            refreshAllowance(session->units.at(i), session->turn, Dice{game->rng});
+            refreshAllowance(session->units.at(i), session->turn, Dice{game->random});
         }
     }
 
@@ -2497,11 +2497,11 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     }
 }
 
-void targetBattleTile(Game * game, Session * session, int x, int y, int & col, int & row)
+void targetBattleTile(Game * game, Session * session, int x, int y, int & column, int & row)
 {
-    if ((session->cursor == battle_input_layout::fireCursor) && battleTile(session, x, y, &col, &row))
+    if ((session->cursor == battle_input_layout::fireCursor) && battleTile(session, x, y, &column, &row))
     {
-        const Position tile = {.x = col, .y = row, .facing = 0};
+        const Position tile = {.x = column, .y = row, .facing = 0};
         std::ignore = submit(
             *game, battle_order::FireAtLocation{.unitIndex = session->selected, .bank = session->battle->bank, .tile = tile});
     }
@@ -2785,7 +2785,7 @@ bool processBattleCursor(Game * game, Input input, Session * session, Battle * b
     if (input.type == EventType::Down)
     {
         game->pressed = id;
-        int col{};
+        int column{};
         int row{};
 
         if (battle->activity.idle() && (x >= 0) && (x < session->map.viewWidth()) &&
@@ -2811,9 +2811,9 @@ bool processBattleCursor(Game * game, Input input, Session * session, Battle * b
             else if ((session->cursor == battle_input_layout::fireCursor) ||
                      (session->cursor == battle_input_layout::shiftCursor))
             {
-                targetBattleTile(game, session, x, y, col, row);
+                targetBattleTile(game, session, x, y, column, row);
             }
-            else if (!battleTile(session, x, y, &col, &row) || !orderMove(*game, {.x = col, .y = row}))
+            else if (!battleTile(session, x, y, &column, &row) || !orderMove(*game, {.x = column, .y = row}))
             {
                 session->cursor = battle_input_layout::blockedCursor;
             }

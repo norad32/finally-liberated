@@ -65,7 +65,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
 
     for (int left = eachSquadMember ? combat::survivors(unit) : 1; left > 0; left--)
     {
-        if (Dice{game.rng}.roll("sweep_cell:1") % board::percent > hitChance(battlefield, attacker, unit, 0))
+        if (Dice{game.random}.roll("sweep_cell:1") % board::percent > hitChance(battlefield, attacker, unit, 0))
         {
             continue;
         }
@@ -155,11 +155,11 @@ void burnWidely(BattleGame & game, Projectile & shot)
             addFire(battle, flank);
         }
 
-        addFireBetween(battle, Dice{game.rng}, last, flank);
+        addFireBetween(battle, Dice{game.random}, last, flank);
 
         if (rotation == turns.back())
         {
-            addFireBetween(battle, Dice{game.rng}, centre, flank);
+            addFireBetween(battle, Dice{game.random}, centre, flank);
         }
 
         burnTile(game, shot, adjacentTile);
@@ -288,7 +288,7 @@ bool advanceFire(BattleGame & game, Fire & fire, int elapsed)
         return fire.cycles != 0;
     }
 
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
     fire.embers = true;
     fire.cycles = 1 + (dice.roll("flame_spark:1") % 3);
     fire.action = dice.roll("flame_spark:2") % 3;

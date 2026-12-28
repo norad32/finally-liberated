@@ -89,7 +89,7 @@ bool restorePose(LoadLog & log,
                  const SavedUnit & saved,
                  const Session & session,
                  const Catalogue & catalogue,
-                 Random & rng,
+                 Random & random,
                  Unit * unit,
                  UnitClass unitClass,
                  const UnitHeader & header)
@@ -105,7 +105,7 @@ bool restorePose(LoadLog & log,
 
     if (size > 1)
     {
-        makeSquad(*unit, CosmeticRandom{rng});
+        makeSquad(*unit, CosmeticRandom{random});
         unit->entrenching = header.frame == board::entrenchedPose;
         unit->entrenched = binary::masked(header.frame, slot_rules::entrenchedPose) != 0;
 
@@ -128,7 +128,7 @@ bool restorePose(LoadLog & log,
     if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
-        equipUnit(*unit, Dice{rng});
+        equipUnit(*unit, Dice{random});
         return restoreEquipment(log, saved, *unit, catalogue);
     }
 
@@ -198,7 +198,7 @@ bool restoreUnit(LoadLog & log,
                  const SavedUnit & saved,
                  Session & session,
                  const Catalogue & catalogue,
-                 Random & rng,
+                 Random & random,
                  const UnitType & type,
                  DetachmentContext context,
                  int unitSlot)
@@ -223,7 +223,7 @@ bool restoreUnit(LoadLog & log,
 
     const UnitClass unitClass = type.unitClass();
 
-    if (!restorePose(log, saved, session, catalogue, rng, unit, unitClass, *header))
+    if (!restorePose(log, saved, session, catalogue, random, unit, unitClass, *header))
     {
         return log.reject(LoadFailure::Damaged, "the squad members or equipment of unit type {} don't fit", type.key);
     }

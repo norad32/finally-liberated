@@ -14,11 +14,11 @@ class LoadLog;
 inline constexpr uint32_t regionVersion = 0x410;
 
 [[nodiscard]] std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & session);
-[[nodiscard]] bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalogue & catalogue);
+[[nodiscard]] bool restoreRegions(const SavedCampaign & saved, Session & session, Random & random, const Catalogue & catalogue);
 [[nodiscard]] bool restoreCampaignRegions(LoadLog & log,
                                           const SavedCampaign & saved,
                                           Session & session,
-                                          Random & rng,
+                                          Random & random,
                                           const Catalogue & catalogue);
 
 } // namespace save_io
