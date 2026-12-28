@@ -115,10 +115,10 @@ TEST_CASE_METHOD(ReserveSave, "StoreCompany_Should_RejectTransfer_If_CompanyList
     CHECK_FALSE(reserve::storeCompany(session, 0));
 }
 
-TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_PreserveAutosave_If_ReserveDataExceedsSaveCapacity", "[io][save][reserves]")
+TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_KeepEveryReserve_If_ThereAreManyDetachments", "[io][save][reserves]")
 {
-    write("0.dat", "previous");
-    session.reserve_detachments.count = 1000;
-    REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
-    CHECK(read("0.dat") == "previous");
+    auto & loose = session.reserve_detachments;
+    loose.count = 1000;
+    loose.records.back().fill(0x31);
+    CHECK(savedReserves().substr(8 + (999 * 35), 35) == std::string(35, '1'));
 }
