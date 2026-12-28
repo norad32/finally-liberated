@@ -377,7 +377,7 @@ Result carryOut(BattleGame & game, const battle_order::ShowRange & order)
         return std::unexpected{Rejection::Refused};
     }
 
-    game.battlefield.battle->range = order.mode;
+    game.battlefield.battle->rangeOverlay = order.mode;
     game.events(battle_event::RangeRefreshed{.changed = updateRange(game.battlefield)});
     return {};
 }

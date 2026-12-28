@@ -328,7 +328,7 @@ void mark(Game & game, const battle_event::TurnStarted & event)
 
 void showRange(Game & game)
 {
-    std::ignore = submit(game, battle_order::ShowRange{.mode = game.session.battle->range});
+    std::ignore = submit(game, battle_order::ShowRange{.mode = game.session.battle->rangeOverlay});
 }
 
 void battle_markers::listen(Game & game)

@@ -31,6 +31,15 @@ inline constexpr int markerDurationMs = 450;
 
 } // namespace marker_state
 
+namespace range_overlay
+{
+
+inline constexpr int none = 0;
+inline constexpr int fieldOfMovement = 1;
+inline constexpr int fieldOfFire = 2;
+
+} // namespace range_overlay
+
 struct Battle
 {
     BattleTiming timing;
@@ -39,7 +48,7 @@ struct Battle
     int reviewLosses{};
     int speed{};
     uint32_t step{};
-    int range{};
+    int rangeOverlay{};
     int bank{};
     int markerTime{};
     int localDirection{};

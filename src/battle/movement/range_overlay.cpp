@@ -94,9 +94,9 @@ bool updateRange(Battlefield & battlefield)
     Map & map = battlefield.map;
     Battle * battle = battlefield.battle.get();
     Unit & unit = battlefield.units.at(battlefield.selected);
-    bool dirty = battle->range != 0;
+    bool dirty = battle->rangeOverlay != range_overlay::none;
 
-    if (battle->range == 2)
+    if (battle->rangeOverlay == range_overlay::fieldOfFire)
     {
         plotRange(map, unit, &battle->bank);
     }
@@ -116,7 +116,7 @@ bool updateRange(Battlefield & battlefield)
             map.tiles.at(i).feature &= ~3U;
         }
 
-        if (battle->range == 1)
+        if (battle->rangeOverlay == range_overlay::fieldOfMovement)
         {
             findRoute(battlefield, unit, unit.position.x, unit.position.y, true, false);
         }

@@ -517,7 +517,7 @@ int panelWeaponRow(Game & game, int y, bool click)
 
         std::ignore = submit(game, battle_order::SelectBank{.bank = bank});
 
-        if (session->battle->range == 2)
+        if (session->battle->rangeOverlay == range_overlay::fieldOfFire)
         {
             showRange(game);
         }
@@ -751,7 +751,7 @@ void adjustHint(Session * session, int & id)
 
     if (id == battle_input_id::rangeButton)
     {
-        id += session->battle->range;
+        id += session->battle->rangeOverlay;
     }
 }
 
@@ -1763,7 +1763,7 @@ void drawPanelButton(Game * game,
 {
     if (id == battle_input_id::rangeButton)
     {
-        frame += 3 * battle->range;
+        frame += 3 * battle->rangeOverlay;
     }
 
     if (id == battle_input_id::undo)
@@ -2209,7 +2209,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
     }
     else if (id == battle_input_id::rangeButton)
     {
-        const int mode = (battle->range + 1) % battle_order::ShowRange::modes;
+        const int mode = (battle->rangeOverlay + 1) % battle_order::ShowRange::modes;
         std::ignore = submit(*game, battle_order::ShowRange{.mode = mode});
         return;
     }
@@ -2557,7 +2557,7 @@ void selectWeaponBank(Game & game, Input input)
 
     std::ignore = submit(game, battle_order::SelectBank{.bank = bank});
 
-    if (battle->range == 2)
+    if (battle->rangeOverlay == range_overlay::fieldOfFire)
     {
         showRange(game);
     }
@@ -2711,8 +2711,9 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
                 break;
             }
 
-            const int mode = input.key == 'm' ? 1 : 2;
-            std::ignore = submit(*game, battle_order::ShowRange{.mode = battle->range == mode ? 0 : mode});
+            const int mode = input.key == 'm' ? range_overlay::fieldOfMovement : range_overlay::fieldOfFire;
+            std::ignore =
+                submit(*game, battle_order::ShowRange{.mode = battle->rangeOverlay == mode ? range_overlay::none : mode});
             break;
         }
 

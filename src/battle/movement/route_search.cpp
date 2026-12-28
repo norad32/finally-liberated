@@ -202,8 +202,8 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
         scores.at(idx) = total;
 
-        if (reach && (battlefield.currentPlayer == battlefield.viewer) && (battlefield.battle->range == 1) &&
-            (total <= unit.movementPoints + 1))
+        if (reach && (battlefield.currentPlayer == battlefield.viewer) &&
+            (battlefield.battle->rangeOverlay == range_overlay::fieldOfMovement) && (total <= unit.movementPoints + 1))
         {
             map.tiles.at(idx).feature |= 1U;
         }
