@@ -308,8 +308,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     {
         routes::stop(game, unit);
 
-        /* Movement cost the step with the squad's new facing while the squad leader still displays the preceding
-           direction. */
+        // The squad leader can still show the old facing when the new facing makes a step too costly.
         if (!animate && unit.isSquad())
         {
             unit.position.facing = board::standing(d);
@@ -325,11 +324,13 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
         return false;
     }
 
-    const int speed = binary::signExtend(unit.unitType->halfMovementRate);
-    const int movementAllowance = unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
+    const int halfMovementRate = binary::signExtend(unit.unitType->halfMovementRate);
+    const int adjustedMovementPoints =
+        unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : halfMovementRate);
 
-    if (!unit.isFlyer() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (movementAllowance < 2 * speed)) ||
-                            ((movementAllowance >= speed) && (movementAllowance - cost < speed))))
+    if (!unit.isFlyer() &&
+        ((((unit.flags & unit_flag::moveOrFire) != 0U) && (adjustedMovementPoints < 2 * halfMovementRate)) ||
+         ((adjustedMovementPoints >= halfMovementRate) && (adjustedMovementPoints - cost < halfMovementRate))))
     {
         unit.flags &= ~unit_flag::moveOrFire;
 

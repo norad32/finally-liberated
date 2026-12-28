@@ -55,7 +55,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
     }
 
     const int movementLimit =
-        (type.halfMovementRate * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
+        (type.halfMovementRate * 2) + (((type.flags & unit_type_flag::variableMovementRate) != 0U) ? board::dieSides : 0);
 
     for (const Position & place : {position, goal})
     {

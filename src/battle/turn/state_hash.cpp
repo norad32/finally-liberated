@@ -92,8 +92,9 @@ void addUnit(Hash & hash, const Unit & unit)
         hash.add(keyOf(weapon));
     }
 
-    hash.add(
-        unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementAllowance);
+    hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U,
+             unit.passengerOrder,
+             unit.initialTransportMovementPoints);
     hash.add(unit.undo.valid, unit.arrived, unit.reserved, unit.stripped);
     hash.add(unit.route.active, unit.route.rotating, unit.route.charging, unit.route.resume, unit.route.count);
 }

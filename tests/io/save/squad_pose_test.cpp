@@ -81,8 +81,8 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteOneTransportLink_If_CarrierIdI
     CHECK(savedPose().substr(38, 4) == "\x01\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_PreserveTransportMovementAllowanceBytes_If_OnFoot", "[io][save][squad]")
+TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_PreserveInitialTransportMovementPointsBytes_If_OnFoot", "[io][save][squad]")
 {
-    squad.transportMovementAllowance = -21;
+    squad.initialTransportMovementPoints = -21;
     CHECK(savedPose().substr(42, 2) == "\xeb\xff"sv);
 }

@@ -172,7 +172,7 @@ struct Unit
     int16_t secondHalf{};
     int16_t squadPose{};
     int16_t squadFlags{};
-    int16_t transportMovementAllowance{};
+    int16_t initialTransportMovementPoints{};
     std::optional<UnitId> transportId;
     int passengerOrder{};
     int transferAction{};

@@ -269,7 +269,7 @@ bool refreshTurn(BattleGame & game)
             {
                 if (battlefield.units.at(j).transportId == f.id)
                 {
-                    battlefield.units.at(j).transportMovementAllowance = static_cast<int16_t>(f.movementPoints);
+                    battlefield.units.at(j).initialTransportMovementPoints = static_cast<int16_t>(f.movementPoints);
                 }
             }
         }

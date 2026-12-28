@@ -229,7 +229,7 @@ struct SquadRecord
     int16_t pose{};
     int16_t flags{};
     uint32_t transport{};
-    int16_t transportMovementAllowance{};
+    int16_t initialTransportMovementPoints{};
     uint16_t squadMembers{};
 
     static void fields(auto & file, auto & squad)
@@ -243,7 +243,7 @@ struct SquadRecord
              squad.pose,
              squad.flags,
              squad.transport,
-             squad.transportMovementAllowance,
+             squad.initialTransportMovementPoints,
              squad.squadMembers);
     }
 };

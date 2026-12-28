@@ -61,7 +61,7 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 
     unit.movementPoints = unitType->halfMovementRate * 2;
 
-    if (dice && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
+    if (dice && ((unitType->flags & unit_type_flag::variableMovementRate) != 0U))
     {
         unit.movementPoints += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }

@@ -41,7 +41,7 @@ battle_file::SquadRecord captureSquadPose(const Unit & unit)
     record.pose = unit.squadPose;
     record.flags = unit.squadFlags;
     record.transport = unit.transportId ? std::to_underlying(*unit.transportId) + 1 : 0;
-    record.transportMovementAllowance = unit.transportMovementAllowance;
+    record.initialTransportMovementPoints = unit.initialTransportMovementPoints;
     return record;
 }
 
@@ -68,7 +68,7 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
     unit.secondHalf = record.secondHalf;
     unit.squadPose = record.pose;
     unit.squadFlags = record.flags;
-    unit.transportMovementAllowance = record.transportMovementAllowance;
+    unit.initialTransportMovementPoints = record.initialTransportMovementPoints;
 
     if ((record.transport != 0U) != ((unit.flags & unit_flag::embarked) != 0U))
     {

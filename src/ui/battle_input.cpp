@@ -974,7 +974,7 @@ void prepareBattlePoses(Game * game, Session * session)
         }
     }
 
-    /* Finish all squad jitter before rolling movement allowances. Both draw from the same
+    /* Finish all squad jitter before rolling movement points. Both draw from the same
        random stream. */
     if (!session->restored)
     {
