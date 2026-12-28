@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Quick Battle setup says when a human player is missing. ([#92](https://github.com/norad32/finally-liberated/issues/92))
 - Loading a save during a battle selects the first unit that can act, as in the original. The unit selected in the save is only kept when loading from the main menu. ([#132](https://github.com/norad32/finally-liberated/issues/132))
+- Units in the central Relief zone face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
+- The computer goes on with its other units if one of them finds no target. In the original, it can end its whole turn. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
+- The minimap shows an enemy aircraft as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
+- Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
+- The warning about too many points in a zone disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
+- Automatic deployment never places units outside their zones, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
 
 ### Fixed
 
@@ -76,7 +82,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After loading, the pointer and the hint line fit the unit below the pointer at once. ([#141](https://github.com/norad32/finally-liberated/issues/141))
 - Battles between human players no longer hang if a shot lands while a unit withdraws. ([#142](https://github.com/norad32/finally-liberated/issues/142))
 - A unit fires at its target even if an earlier shot at a tile was interrupted. ([#143](https://github.com/norad32/finally-liberated/issues/143))
-- A unit no longer waits forever for another one whose move was interrupted. ([#146](https://github.com/norad32/finally-liberated/issues/146))
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
 - Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 - Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
