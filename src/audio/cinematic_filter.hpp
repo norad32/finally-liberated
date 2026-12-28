@@ -10,11 +10,11 @@ namespace audio
 {
 
 // Smacker packets and device periods have independent boundaries. Keep
-// the DirectSound history across packets, resetting it only for a new movie.
-class MovieFilter
+// the DirectSound history across packets, resetting it only for a new cinematic.
+class CinematicFilter
 {
 public:
-    explicit MovieFilter(unsigned rate_Hz) : clock_(rate_Hz) {}
+    explicit CinematicFilter(unsigned rate_Hz) : clock_(rate_Hz) {}
 
     void beginBlock(unsigned frames) { clock_.beginBlock(frames); }
 

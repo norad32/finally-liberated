@@ -64,7 +64,7 @@ stored in the `[Options]` section of your options file:
 | `FX_Volume` | 127 | Effects volume, 0–127 |
 | `MV_Volume` | 127 | Unit voices and movement sounds, 0–127 |
 | `UseGrid` | 0 | Show the grid, 0 or 1 |
-| `DoVideo` | 1 | Play movies, 0 or 1 |
+| `DoVideo` | 1 | Play cinematics, 0 or 1 |
 | `WatchAI` | 0 | Follow the computer's units, 0 or 1 |
 | `AutoSave` | 1 | Save automatically during battles, 0 or 1 |
 

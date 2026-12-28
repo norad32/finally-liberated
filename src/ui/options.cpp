@@ -227,7 +227,7 @@ int * value(Options * options, int id)
             return &options->grid;
 
         case options_id::videoControl:
-            return &options->movies;
+            return &options->cinematics;
 
         case options_id::watch:
             return &options->watch_ai;

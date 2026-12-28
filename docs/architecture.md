@@ -10,7 +10,7 @@ The diagram leaves out links already implied by a longer path. The
 
 ## Boundaries
 
-- Only `src/app/main.cpp` includes SDL headers, and only `src/media/movie.cpp` includes FFmpeg headers.
+- Only `src/app/main.cpp` includes SDL headers, and only `src/media/cinematic.cpp` includes FFmpeg headers.
 - No library may depend on `fl_game`. Of the libraries, only `fl_media` and `fl_game` need FFmpeg.
 - `fl_battle` holds all battle rules and runs without a screen. `tests/battle/headless/` links to it alone and plays a battle between two computer armies.
 - The rules report what happens as events (`inc/fl/battle/event.hpp`). `src/battle_view/` and the battle sounds listen and run at once, because their timing affects random rolls.

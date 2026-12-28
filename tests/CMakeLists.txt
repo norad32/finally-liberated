@@ -63,7 +63,7 @@ add_game_tests(component_tests fl_audio
 target_link_libraries(component_tests PRIVATE fl_ui fl_render)
 
 if(FL_BUILD_GAME)
-    add_game_tests(media_tests fl_media media/movie_test.cpp)
+    add_game_tests(media_tests fl_media media/cinematic_test.cpp)
 
     add_game_tests(game_tests fl_game
         session_test.cpp

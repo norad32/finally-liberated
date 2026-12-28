@@ -746,7 +746,7 @@ constexpr std::array profileKeys{
     ProfileKey{.name = "FX_Volume", .field = &Options::effects},
     ProfileKey{.name = "MV_Volume", .field = &Options::voices},
     ProfileKey{.name = "UseGrid", .field = &Options::grid},
-    ProfileKey{.name = "DoVideo", .field = &Options::movies},
+    ProfileKey{.name = "DoVideo", .field = &Options::cinematics},
     ProfileKey{.name = "WatchAI", .field = &Options::watch_ai},
     ProfileKey{.name = "AutoSave", .field = &Options::autosave},
 };
@@ -836,7 +836,7 @@ bool readOptions(const char * path, Options * options)
         .effects = 127,
         .voices = 127,
         .grid = 0,
-        .movies = 1,
+        .cinematics = 1,
         .watch_ai = 0,
         .autosave = 1,
     };

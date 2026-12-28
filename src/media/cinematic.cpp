@@ -1,7 +1,7 @@
 /* Modal Smacker playback. Keep filenames, the asset reader and the host
    event pump outside the demuxer. Only the supplied file is accessible. */
-#include "fl/media/movie.hpp"
-#include "audio/movie_filter.hpp"
+#include "fl/media/cinematic.hpp"
+#include "audio/cinematic_filter.hpp"
 #include "audio/resampler.hpp"
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
@@ -49,7 +49,7 @@ constexpr int audioBlock = 2048;
 constexpr int headerBytes = 104;
 constexpr int ioBytes = 32 * 1024;
 
-struct Movie
+struct Cinematic
 {
     Asset file;
     size_t offset{};
@@ -63,16 +63,16 @@ struct Movie
     unsigned frames{};
     unsigned period_us{};
     unsigned audio_phase{};
-    std::optional<audio::MovieFilter> filter;
+    std::optional<audio::CinematicFilter> filter;
 
-    Movie() = default;
-    Movie(const Movie &) = delete;
-    Movie & operator=(const Movie &) = delete;
+    Cinematic() = default;
+    Cinematic(const Cinematic &) = delete;
+    Cinematic & operator=(const Cinematic &) = delete;
     // Input callbacks retain this object's address until the demuxer closes.
-    Movie(Movie &&) = delete;
-    Movie & operator=(Movie &&) = delete;
+    Cinematic(Cinematic &&) = delete;
+    Cinematic & operator=(Cinematic &&) = delete;
 
-    ~Movie()
+    ~Cinematic()
     {
         av_frame_free(&frame);
         av_packet_free(&packet);
@@ -91,8 +91,8 @@ struct Movie
 
 int readBytes(void * context, uint8_t * out, int count)
 {
-    Movie * movie = static_cast<Movie *>(context);
-    const size_t remaining = movie->file.size - movie->offset;
+    Cinematic * cinematic = static_cast<Cinematic *>(context);
+    const size_t remaining = cinematic->file.size - cinematic->offset;
 
     if (remaining == 0U)
     {
@@ -109,21 +109,21 @@ int readBytes(void * context, uint8_t * out, int count)
         count = static_cast<int>(remaining);
     }
 
-    memcpy(out, movie->file.view().subspan(movie->offset).data(), count);
-    movie->offset += count;
+    memcpy(out, cinematic->file.view().subspan(cinematic->offset).data(), count);
+    cinematic->offset += count;
     return count;
 }
 
 int64_t seekBytes(void * context, int64_t offset, int origin)
 {
-    Movie * movie = static_cast<Movie *>(context);
+    Cinematic * cinematic = static_cast<Cinematic *>(context);
 
-    if (!std::in_range<int64_t>(movie->file.size))
+    if (!std::in_range<int64_t>(cinematic->file.size))
     {
         return -1;
     }
 
-    const auto size = static_cast<int64_t>(movie->file.size);
+    const auto size = static_cast<int64_t>(cinematic->file.size);
     int64_t base{};
 
     switch (origin)
@@ -135,7 +135,7 @@ int64_t seekBytes(void * context, int64_t offset, int origin)
             break;
 
         case SEEK_CUR:
-            base = static_cast<int64_t>(movie->offset);
+            base = static_cast<int64_t>(cinematic->offset);
             break;
 
         case SEEK_END:
@@ -152,7 +152,7 @@ int64_t seekBytes(void * context, int64_t offset, int origin)
     }
 
     const auto position = base + offset;
-    movie->offset = static_cast<size_t>(position);
+    cinematic->offset = static_cast<size_t>(position);
     return position;
 }
 
@@ -169,9 +169,9 @@ bool decoder(AVCodecContext ** ctx, const AVCodecParameters * p)
     return ((*ctx) != nullptr) && (avcodec_parameters_to_context(*ctx, p) >= 0) && (avcodec_open2(*ctx, codec, nullptr) >= 0);
 }
 
-bool openMovie(Movie * movie)
+bool openCinematic(Cinematic * cinematic)
 {
-    Reader reader = {.p = movie->file.bytes, .left = movie->file.size, .failed = false};
+    Reader reader = {.p = cinematic->file.bytes, .left = cinematic->file.size, .failed = false};
 
     if ((reader.left < headerBytes) || (memcmp(take(&reader, 4), "SMK2", 4) != 0))
     {
@@ -191,14 +191,14 @@ bool openMovie(Movie * movie)
         return false;
     }
 
-    movie->period_us = us;
-    movie->frames = frames;
+    cinematic->period_us = us;
+    cinematic->frames = frames;
     const AVInputFormat * smk = av_find_input_format("smk");
-    movie->format = avformat_alloc_context();
-    movie->packet = av_packet_alloc();
-    movie->frame = av_frame_alloc();
+    cinematic->format = avformat_alloc_context();
+    cinematic->packet = av_packet_alloc();
+    cinematic->frame = av_frame_alloc();
 
-    if ((smk == nullptr) || (movie->format == nullptr) || (movie->packet == nullptr) || (movie->frame == nullptr))
+    if ((smk == nullptr) || (cinematic->format == nullptr) || (cinematic->packet == nullptr) || (cinematic->frame == nullptr))
     {
         return false;
     }
@@ -210,42 +210,42 @@ bool openMovie(Movie * movie)
         return false;
     }
 
-    movie->io = avio_alloc_context(buffer, ioBytes, 0, movie, readBytes, nullptr, seekBytes);
+    cinematic->io = avio_alloc_context(buffer, ioBytes, 0, cinematic, readBytes, nullptr, seekBytes);
 
-    if (movie->io == nullptr)
+    if (cinematic->io == nullptr)
     {
         av_free(buffer);
         return false;
     }
 
-    movie->format->pb = movie->io;
-    movie->format->flags =
-        static_cast<int>(static_cast<unsigned>(movie->format->flags) | static_cast<unsigned>(AVFMT_FLAG_CUSTOM_IO));
+    cinematic->format->pb = cinematic->io;
+    cinematic->format->flags =
+        static_cast<int>(static_cast<unsigned>(cinematic->format->flags) | static_cast<unsigned>(AVFMT_FLAG_CUSTOM_IO));
 
-    if ((avformat_open_input(&movie->format, nullptr, smk, nullptr) < 0) || (movie->format->nb_streams == 0U))
+    if ((avformat_open_input(&cinematic->format, nullptr, smk, nullptr) < 0) || (cinematic->format->nb_streams == 0U))
     {
         return false;
     }
 
-    const std::span streams{movie->format->streams, movie->format->nb_streams};
+    const std::span streams{cinematic->format->streams, cinematic->format->nb_streams};
     const AVCodecParameters * p = streams.front()->codecpar;
 
-    if ((p->codec_id != AV_CODEC_ID_SMACKVIDEO) || !decoder(&movie->video, p))
+    if ((p->codec_id != AV_CODEC_ID_SMACKVIDEO) || !decoder(&cinematic->video, p))
     {
         return false;
     }
 
-    if (movie->format->nb_streams > 1)
+    if (cinematic->format->nb_streams > 1)
     {
         p = storage::at(streams, 1)->codecpar;
 
         if ((p->codec_id != AV_CODEC_ID_SMACKAUDIO) || (p->sample_rate <= 0) || (p->sample_rate > inputLimit) ||
-            !decoder(&movie->audio, p))
+            !decoder(&cinematic->audio, p))
         {
             return false;
         }
 
-        movie->filter.emplace(static_cast<unsigned>(p->sample_rate));
+        cinematic->filter.emplace(static_cast<unsigned>(p->sample_rate));
     }
 
     return true;
@@ -267,18 +267,18 @@ int16_t sampleAt(std::span<const uint8_t> samples, size_t index, bool eightBit)
     return sample;
 }
 
-bool movieAudio(const Game * game, Movie * movie)
+bool cinematicAudio(const Game * game, Cinematic * cinematic)
 {
-    const AVFrame * frame = movie->frame;
+    const AVFrame * frame = cinematic->frame;
     const int channels = frame->ch_layout.nb_channels;
 
-    if (((channels != 1) && (channels != 2)) || !movie->filter || (frame->sample_rate != movie->audio->sample_rate) ||
+    if (((channels != 1) && (channels != 2)) || !cinematic->filter || (frame->sample_rate != cinematic->audio->sample_rate) ||
         (frame->sample_rate <= 0) || ((frame->format != AV_SAMPLE_FMT_S16) && (frame->format != AV_SAMPLE_FMT_U8)))
     {
         return false;
     }
 
-    if (game->movieAudio == nullptr)
+    if (game->cinematicAudio == nullptr)
     {
         return true;
     }
@@ -301,20 +301,20 @@ bool movieAudio(const Game * game, Movie * movie)
         const size_t index = static_cast<size_t>(channels) * i;
         const int16_t left = sampleAt(samples, index, eightBit);
         const int16_t right = channels == 2 ? sampleAt(samples, index + 1, eightBit) : left;
-        movie->filter->push({left, right});
-        movie->audio_phase += outputRate;
+        cinematic->filter->push({left, right});
+        cinematic->audio_phase += outputRate;
 
-        while (std::cmp_greater_equal(movie->audio_phase, frame->sample_rate))
+        while (std::cmp_greater_equal(cinematic->audio_phase, frame->sample_rate))
         {
-            movie->audio_phase -= frame->sample_rate;
+            cinematic->audio_phase -= frame->sample_rate;
 
-            const auto stereo = movie->filter->next();
+            const auto stereo = cinematic->filter->next();
             out.at(n++) = stereo.front();
             out.at(n++) = stereo.back();
 
             if (n == audioBlock)
             {
-                game->movieAudio(game->display, out.data(), n / 2);
+                game->cinematicAudio(game->display, out.data(), n / 2);
                 n = 0;
             }
         }
@@ -322,15 +322,15 @@ bool movieAudio(const Game * game, Movie * movie)
 
     if (n != 0)
     {
-        game->movieAudio(game->display, out.data(), n / 2);
+        game->cinematicAudio(game->display, out.data(), n / 2);
     }
 
     return true;
 }
 
-bool showFrame(Game * game, Movie * movie, const char * name, bool * skip)
+bool showFrame(Game * game, Cinematic * cinematic, const char * name, bool * skip)
 {
-    const AVFrame * frame = movie->frame;
+    const AVFrame * frame = cinematic->frame;
 
     if ((frame->format != AV_PIX_FMT_PAL8) || (frame->data[1] == nullptr) || (frame->width <= 0) ||
         (frame->width > canvas::width) || (frame->height <= 0) || (frame->height > canvas::height))
@@ -372,53 +372,55 @@ bool showFrame(Game * game, Movie * movie, const char * name, bool * skip)
         }
     }
 
-    movie->number++;
-    *skip = !game->movieFrame(
-        game->display, name, movie->number, static_cast<uint64_t>(movie->number) * movie->period_us / microsecondsPerMs);
+    cinematic->number++;
+    *skip = !game->cinematicFrame(game->display,
+                                  name,
+                                  cinematic->number,
+                                  static_cast<uint64_t>(cinematic->number) * cinematic->period_us / microsecondsPerMs);
     return true;
 }
 
-AVCodecContext * streamDecoder(const Movie * movie, int index)
+AVCodecContext * streamDecoder(const Cinematic * cinematic, int index)
 {
     switch (index)
     {
         case 0:
-            return movie->video;
+            return cinematic->video;
 
         case 1:
-            return movie->audio;
+            return cinematic->audio;
 
         default:
             return nullptr;
     }
 }
 
-bool runMovie(Game * game, Movie * movie, const char * name)
+bool runCinematic(Game * game, Cinematic * cinematic, const char * name)
 {
     game->surface.rgb.fill({});
 
     while (true)
     {
-        const int status = av_read_frame(movie->format, movie->packet);
+        const int status = av_read_frame(cinematic->format, cinematic->packet);
 
         if (status < 0)
         {
-            return (status == AVERROR_EOF) && (movie->number == movie->frames);
+            return (status == AVERROR_EOF) && (cinematic->number == cinematic->frames);
         }
 
-        const int streamIndex = movie->packet->stream_index;
-        AVCodecContext * decoderCtx = streamDecoder(movie, streamIndex);
+        const int streamIndex = cinematic->packet->stream_index;
+        AVCodecContext * decoderCtx = streamDecoder(cinematic, streamIndex);
 
-        if ((decoderCtx == nullptr) || (avcodec_send_packet(decoderCtx, movie->packet) < 0))
+        if ((decoderCtx == nullptr) || (avcodec_send_packet(decoderCtx, cinematic->packet) < 0))
         {
             return false;
         }
 
-        av_packet_unref(movie->packet);
+        av_packet_unref(cinematic->packet);
 
         while (true)
         {
-            const int received = avcodec_receive_frame(decoderCtx, movie->frame);
+            const int received = avcodec_receive_frame(decoderCtx, cinematic->frame);
 
             if (received == AVERROR(EAGAIN))
             {
@@ -432,12 +434,12 @@ bool runMovie(Game * game, Movie * movie, const char * name)
 
             bool skip = false;
 
-            if ((streamIndex != 0) ? !movieAudio(game, movie) : !showFrame(game, movie, name, &skip))
+            if ((streamIndex != 0) ? !cinematicAudio(game, cinematic) : !showFrame(game, cinematic, name, &skip))
             {
                 return false;
             }
 
-            av_frame_unref(movie->frame);
+            av_frame_unref(cinematic->frame);
 
             if (skip)
             {
@@ -449,23 +451,23 @@ bool runMovie(Game * game, Movie * movie, const char * name)
 
 } // namespace
 
-bool movieSkip(Input input)
+bool cinematicSkip(Input input)
 {
     constexpr int escape = 27;
     return (input.type == EventType::Down) || ((input.type == EventType::Key) && ((input.key == escape) || (input.key == ' ')));
 }
 
-bool playMovie(Game * game, const char * name)
+bool playCinematic(Game * game, const char * name)
 {
     /* Check availability even with DoVideo disabled. */
-    if (!probeAsset(game->root, name) || (game->options.movies == 0) || (game->movieFrame == nullptr))
+    if (!probeAsset(game->root, name) || (game->options.cinematics == 0) || (game->cinematicFrame == nullptr))
     {
         return false;
     }
 
-    Movie movie{};
+    Cinematic cinematic{};
 
-    if (!readAsset(game->root, name, &movie.file))
+    if (!readAsset(game->root, name, &cinematic.file))
     {
         return false;
     }
@@ -475,33 +477,33 @@ bool playMovie(Game * game, const char * name)
         game->session.battle->music.cancel();
     }
 
-    if (game->music && (game->movieDelay != nullptr))
+    if (game->music && (game->cinematicDelay != nullptr))
     {
         // Keep the device fed while the old stream fades. Even a low
         // requested volume that reaches silence early waits two seconds.
         game->fades.resumeTheme = 0;
         audio::fadeMusic(*game);
-        game->movieDelay(game->display, audio::fadeDuration_ms);
+        game->cinematicDelay(game->display, audio::fadeDuration_ms);
     }
 
     stopTrack(game);
     game->theme = 0;
 
-    if (game->movieAudio != nullptr)
+    if (game->cinematicAudio != nullptr)
     {
-        game->movieAudio(game->display, nullptr, 0);
+        game->cinematicAudio(game->display, nullptr, 0);
     }
 
-    const bool ok = openMovie(&movie) && runMovie(game, &movie, name);
+    const bool ok = openCinematic(&cinematic) && runCinematic(game, &cinematic, name);
 
-    if (game->movieAudio != nullptr)
+    if (game->cinematicAudio != nullptr)
     {
-        game->movieAudio(game->display, nullptr, 0);
+        game->cinematicAudio(game->display, nullptr, 0);
     }
 
     if (!ok)
     {
-        std::println(stderr, "Cannot play movie: {} (frame {})", name, movie.number);
+        std::println(stderr, "Cannot play movie: {} (frame {})", name, cinematic.number);
     }
 
     return ok;

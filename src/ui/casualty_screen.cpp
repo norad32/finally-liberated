@@ -755,7 +755,7 @@ bool finishReport(Game * game, Input input, Session * session)
         {
             if ((session->scenes_seen & 2U) == 0U)
             {
-                playMovie(game, "video/Scene2b.smk");
+                playCinematic(game, "video/Scene2b.smk");
             }
 
             session->scenes_seen |= 3U;
@@ -765,7 +765,7 @@ bool finishReport(Game * game, Input input, Session * session)
         /* Defeating only the mobile guard leaves the fortress in enemy hands. */
         if ((session->enemyRegion == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
         {
-            playMovie(game, session->noCompanyCommander ? "video/Scene17.smk" : "video/Scene16.smk");
+            playCinematic(game, session->noCompanyCommander ? "video/Scene17.smk" : "video/Scene16.smk");
         }
         else if ((((session->flags & session_flag::defence) == 0) || resumeDefence(game)) && openStrategicMap(game, false))
         {
@@ -794,7 +794,7 @@ bool finishReport(Game * game, Input input, Session * session)
         }
         else if (session->campaignTurn < casualty_screen_layout::defenceTurn)
         {
-            playMovie(game, "video/Scene18.smk");
+            playCinematic(game, "video/Scene18.smk");
         }
     }
 
@@ -830,7 +830,7 @@ void casualtyScreenInput(Game * game, Input input)
         {
             if ((session->scenes_seen & 1U) == 0U)
             {
-                playMovie(game, "video/Scene2a.smk");
+                playCinematic(game, "video/Scene2a.smk");
             }
 
             if (openStrategicMap(game, true))

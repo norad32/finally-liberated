@@ -2,7 +2,7 @@
 
 Press `Alt+Enter` on any screen to toggle fullscreen.
 
-- **Menus:** [Main menu](#main-menu) · [Movies](#movies) · [Codex](#codex)
+- **Menus:** [Main menu](#main-menu) · [Cinematics](#cinematics) · [Codex](#codex)
 - **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Optional weapons](#optional-weapons)
 - **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Tactical map](#tactical-map) · [Casualty Screen](#casualty-screen)
 
@@ -20,7 +20,7 @@ Press `Alt+Enter` on any screen to toggle fullscreen.
 | `Enter` | Activate highlighted choice |
 | `X` or `Esc` | Ask to quit |
 
-## Movies
+## Cinematics
 
 | Key | Action |
 | --- | --- |

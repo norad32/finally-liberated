@@ -22,7 +22,7 @@
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"                 // IWYU pragma: export
 #include "fl/io/save/moving_barrages.hpp" // IWYU pragma: export
-#include "fl/media/movie.hpp"             // IWYU pragma: export
+#include "fl/media/cinematic.hpp"         // IWYU pragma: export
 #include "fl/music.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp" // IWYU pragma: export
@@ -242,9 +242,9 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     audio::Fades fades{};
     uint64_t musicFrames{};
     void * display{};
-    void (*movieDelay)(void * display, uint32_t duration_ms){};
-    bool (*movieFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms){};
-    void (*movieAudio)(void * display, const float * samples, int frames){};
+    void (*cinematicDelay)(void * display, uint32_t duration_ms){};
+    bool (*cinematicFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms){};
+    void (*cinematicAudio)(void * display, const float * samples, int frames){};
     int last_column{};
     int last_row{};
     std::array<int, game_limits::playlistLength> playlist{};

@@ -277,9 +277,9 @@ void startPlaylist(Game * game)
 {
     // Keep the gameplay random sequence independent of the installed music.
     shuffleTracks(&game->rng, game->playlist.data());
-    playMovie(game, "video/SSI_log.smk");
-    playMovie(game, "video/HDIlogo2.smk");
-    playMovie(game, "video/FlIntro.smk");
+    playCinematic(game, "video/SSI_log.smk");
+    playCinematic(game, "video/HDIlogo2.smk");
+    playCinematic(game, "video/FlIntro.smk");
     game->x = canvas::width / 2;
     game->y = canvas::height / 2;
     game->hover = -1;
@@ -722,7 +722,7 @@ namespace
 
 void replayIntro(Game * game)
 {
-    playMovie(game, "video/FlIntro.smk");
+    playCinematic(game, "video/FlIntro.smk");
 
     if (!game->music)
     {

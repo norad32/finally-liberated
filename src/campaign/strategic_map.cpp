@@ -861,7 +861,7 @@ void resumeStrategicMap(Game * game)
     shade(session);
 }
 
-/* Play the lowest outstanding movie request first. After victory, play every request in
+/* Play the lowest outstanding cinematic request first. After victory, play every request in
    that same order. */
 void requestedScenes(Game * game, bool all)
 {
@@ -1151,7 +1151,7 @@ void finishIncome(Game * game, bool cursor, Session * session, StrategicMap * st
         session->transferDetachments.records.at(i).at(transfer_record::region) = UINT8_MAX;
     }
 
-    /* Record the scene choice even when movie playback is disabled. */
+    /* Record the scene choice even when cinematic playback is disabled. */
     if ((session->campaignTurn < strategic_map_rules::firstCinematicTurn) ||
         (session->campaignTurn > strategic_map_rules::lastCinematicTurn))
     {

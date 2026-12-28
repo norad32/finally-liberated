@@ -7,7 +7,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/media/movie.hpp"
+#include "fl/media/cinematic.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/button.hpp"
@@ -509,7 +509,7 @@ void openSlots(Game * game, bool saving)
 
 void playScene(Game * game, const char * path)
 {
-    playMovie(game, path);
+    playCinematic(game, path);
 }
 
 } // namespace campaign_view

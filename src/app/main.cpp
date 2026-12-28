@@ -301,12 +301,12 @@ public:
     Display(Game & game, SDL_AudioStream * audio) : game_(game), audio_(audio)
     {
         game_.display = this;
-        game_.movieFrame = movieFrame;
-        game_.movieAudio = movieAudio;
-        game_.movieDelay = movieDelay;
+        game_.cinematicFrame = cinematicFrame;
+        game_.cinematicAudio = cinematicAudio;
+        game_.cinematicDelay = cinematicDelay;
     }
 
-    // The movie callbacks borrow this exact address until they are detached.
+    // The cinematic callbacks borrow this exact address until they are detached.
     Display(const Display &) = delete;
     Display & operator=(const Display &) = delete;
     Display(Display &&) = delete;
@@ -314,9 +314,9 @@ public:
 
     ~Display()
     {
-        game_.movieFrame = nullptr;
-        game_.movieAudio = nullptr;
-        game_.movieDelay = nullptr;
+        game_.cinematicFrame = nullptr;
+        game_.cinematicAudio = nullptr;
+        game_.cinematicDelay = nullptr;
         game_.display = nullptr;
     }
 
@@ -324,12 +324,12 @@ public:
 
 private:
     [[nodiscard]] bool present() const;
-    void clearMovieAudio();
-    [[nodiscard]] bool waitForMovieFrame(uint32_t deadline_ms, bool fading = false);
-    [[nodiscard]] bool handleMovieEvent(const SDL_Event & event, std::optional<uint64_t> & pausedAt_ms);
-    static bool movieFrame(void * context, const char * name, unsigned number, uint32_t deadline_ms);
-    static void movieAudio(void * context, const float * samples, int frames);
-    static void movieDelay(void * context, uint32_t duration_ms);
+    void clearCinematicAudio();
+    [[nodiscard]] bool waitForCinematicFrame(uint32_t deadline_ms, bool fading = false);
+    [[nodiscard]] bool handleCinematicEvent(const SDL_Event & event, std::optional<uint64_t> & pausedAt_ms);
+    static bool cinematicFrame(void * context, const char * name, unsigned number, uint32_t deadline_ms);
+    static void cinematicAudio(void * context, const float * samples, int frames);
+    static void cinematicDelay(void * context, uint32_t duration_ms);
 
     Game & game_;
     SDL_AudioStream * audio_;
@@ -341,8 +341,8 @@ private:
                                        &game_.surface.rgb,
                                        sizeof(game_.surface.rgb.front())),
                  SDL_DestroySurface};
-    uint64_t movieStart_ms_{};
-    bool movieFrameFinished_{};
+    uint64_t cinematicStart_ms_{};
+    bool cinematicFrameFinished_{};
     bool quit_{};
 };
 
@@ -361,12 +361,12 @@ bool Display::present() const
            SDL_UpdateWindowSurface(window_.get());
 }
 
-void Display::clearMovieAudio()
+void Display::clearCinematicAudio()
 {
     // The video deadline can precede the last device period. Let the
     // stream drain, but never wait on a skip or indefinitely on a lost device.
     constexpr int drainLimit_ms = 50;
-    if (movieFrameFinished_ && SDL_FlushAudioStream(audio_))
+    if (cinematicFrameFinished_ && SDL_FlushAudioStream(audio_))
     {
         const uint64_t deadline_ms = SDL_GetTicks() + drainLimit_ms;
 
@@ -376,11 +376,11 @@ void Display::clearMovieAudio()
         }
     }
 
-    movieFrameFinished_ = false;
+    cinematicFrameFinished_ = false;
     SDL_ClearAudioStream(audio_);
 }
 
-void Display::movieAudio(void * context, const float * samples, int frames)
+void Display::cinematicAudio(void * context, const float * samples, int frames)
 {
     Display & display = *static_cast<Display *>(context);
     SDL_AudioStream * audio = display.audio_;
@@ -392,7 +392,7 @@ void Display::movieAudio(void * context, const float * samples, int frames)
 
     if (samples == nullptr)
     {
-        display.clearMovieAudio();
+        display.clearCinematicAudio();
         return;
     }
 
@@ -400,34 +400,34 @@ void Display::movieAudio(void * context, const float * samples, int frames)
     SDL_PutAudioStreamData(audio, samples, frames * bytesPerFrame);
 }
 
-bool Display::movieFrame(void * context, [[maybe_unused]] const char * name, unsigned number, uint32_t deadline_ms)
+bool Display::cinematicFrame(void * context, [[maybe_unused]] const char * name, unsigned number, uint32_t deadline_ms)
 {
     Display & display = *static_cast<Display *>(context);
 
     if (number == 1)
     {
-        display.movieStart_ms_ = SDL_GetTicks();
+        display.cinematicStart_ms_ = SDL_GetTicks();
     }
 
-    display.movieFrameFinished_ = !display.quit_ && display.present() && display.waitForMovieFrame(deadline_ms);
-    return display.movieFrameFinished_;
+    display.cinematicFrameFinished_ = !display.quit_ && display.present() && display.waitForCinematicFrame(deadline_ms);
+    return display.cinematicFrameFinished_;
 }
 
-void Display::movieDelay(void * context, uint32_t duration_ms)
+void Display::cinematicDelay(void * context, uint32_t duration_ms)
 {
     Display & display = *static_cast<Display *>(context);
-    display.movieStart_ms_ = SDL_GetTicks();
-    (void) display.waitForMovieFrame(duration_ms, true);
+    display.cinematicStart_ms_ = SDL_GetTicks();
+    (void) display.waitForCinematicFrame(duration_ms, true);
 }
 
-bool Display::waitForMovieFrame(uint32_t deadline_ms, bool fading)
+bool Display::waitForCinematicFrame(uint32_t deadline_ms, bool fading)
 {
     std::optional<uint64_t> pausedAt_ms;
 
     while (true)
     {
         const uint64_t now_ms = SDL_GetTicks();
-        const uint64_t due_ms = movieStart_ms_ + deadline_ms;
+        const uint64_t due_ms = cinematicStart_ms_ + deadline_ms;
 
         if (!pausedAt_ms && (now_ms >= due_ms))
         {
@@ -443,14 +443,14 @@ bool Display::waitForMovieFrame(uint32_t deadline_ms, bool fading)
         const int timeout_ms = pausedAt_ms ? pausedPoll_ms : static_cast<int>(std::min<uint64_t>(due_ms - now_ms, limit_ms));
         SDL_Event event{};
 
-        if (SDL_WaitEventTimeout(&event, timeout_ms) && !handleMovieEvent(event, pausedAt_ms))
+        if (SDL_WaitEventTimeout(&event, timeout_ms) && !handleCinematicEvent(event, pausedAt_ms))
         {
             return false;
         }
     }
 }
 
-bool Display::handleMovieEvent(const SDL_Event & event, std::optional<uint64_t> & pausedAt_ms)
+bool Display::handleCinematicEvent(const SDL_Event & event, std::optional<uint64_t> & pausedAt_ms)
 {
     switch (event.type)
     {
@@ -463,11 +463,11 @@ bool Display::handleMovieEvent(const SDL_Event & event, std::optional<uint64_t> 
             return present();
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            return pausedAt_ms || !movieSkip(Input{.type = EventType::Down});
+            return pausedAt_ms || !cinematicSkip(Input{.type = EventType::Down});
 
         case SDL_EVENT_KEY_DOWN:
             return pausedAt_ms || event.key.repeat || handleDisplayKey(window_.get(), event.key) ||
-                   !movieSkip(Input{.type = EventType::Key, .key = static_cast<int>(event.key.key)});
+                   !cinematicSkip(Input{.type = EventType::Key, .key = static_cast<int>(event.key.key)});
 
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             if (pausedAt_ms)
@@ -490,7 +490,7 @@ bool Display::handleMovieEvent(const SDL_Event & event, std::optional<uint64_t> 
                 return true;
             }
 
-            movieStart_ms_ += SDL_GetTicks() - *pausedAt_ms;
+            cinematicStart_ms_ += SDL_GetTicks() - *pausedAt_ms;
             pausedAt_ms.reset();
 
             if (audio_ != nullptr)
