@@ -51,11 +51,11 @@ To buy a detachment:
 
 1. Select a regiment and click a company at the bottom of the Strategic Map.
 2. Choose a detachment from the purchase list. The company commander must accept its type and have a compatible empty detachment slot. Each company holds up to four detachments.
-3. Click the purchase button to spend the listed points, then choose **Done** to return to the map.
+3. Click the purchase button to spend the listed resource points, then choose **Done** to return to the map.
 
 ### Repairs and transfer list
 
-- **Repair:** To replace all missing units, click the detachment’s repair icon and confirm the cost. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 points. Replacing two together costs 35.
+- **Repair:** To replace all missing units, click the detachment’s repair icon and confirm the cost. Pay half their combined [base cost](unit-stats.md), rounded down. Replacing one Basilisk costs 17 resource points. Replacing two together costs 35.
 - **Transfer:** Right-click a detachment or company and choose **Transfer** to put it on the transfer list for free. Right-click a compatible empty detachment slot to assign it. Transfers within the same region are immediate. Other regions must wait until next turn.
 - **Remove:** Permanently disband a detachment or company for half its point value. You must leave at least one detachment in the regiment.
 
@@ -63,7 +63,7 @@ To buy a detachment:
 
 Fight a standalone battle as the Imperials or Orks. Choose the map, scenario
 and direction of attack. Give each army 500 to 8,000 resource points.
-Give both armies the same number of resource points for an even match or give the attacker more points.
+Give both armies the same number of resource points for an even battle or give the attacker more.
 
 Choose company commanders, buy detachments and select optional weapons.
 Deploy your army and fight for objectives. The closest active unit within
@@ -74,8 +74,8 @@ If no units are in range, the last owner keeps control.
 | --- | --- |
 | Meeting Engagement | Both armies deploy within 15 tiles of opposite map edges. |
 | Assault | The attacker deploys within 15 tiles of one edge. The defender has 45 tiles on the opposite side. |
-| Flank Attack | The attacker also gets two flank areas beside the defender. Each can hold up to 25% of the army's points. |
-| Relief | The defender places 15–25% of the army's points in the centre of the map and the rest on the edge. |
+| Flank Attack | The attacker also gets two flank areas beside the defender. Each can hold up to 25% of the army's resource points. |
+| Relief | The defender places 15–25% of the army's resource points in the centre of the map and the rest on the edge. |
 
 Play against the computer or take turns on one computer in hot-seat mode.
 The computer can take any player slot. Player one attacks and moves first, so give

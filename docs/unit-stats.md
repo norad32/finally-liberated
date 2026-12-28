@@ -5,7 +5,7 @@
 
 | Column | Meaning |
 | --- | --- |
-| Points | Base cost per unit. Detachment costs can differ. |
+| Cost | Resource points per unit. Detachment costs can differ. |
 | Move | Codex movement allowance |
 | CAF | Close Assault Factor |
 | Armour | Average front/side/rear ratings |
@@ -21,7 +21,7 @@ not in the Codex list.
 
 ## Imperials
 
-| Unit | Points | Move | CAF | Armour | Hits | Shields or transport |
+| Unit | Cost | Move | CAF | Armour | Hits | Shields or transport |
 | --- | ---: | ---: | ---: | --- | ---: | --- |
 | BaneBlade | 210 | 8 | 8 | 89/70/50 | 4 | - |
 | Basilisk | 35 | 12 | 0 | 60/49/40 | - | - |
@@ -131,7 +131,7 @@ three and Warlord four. Weapon choices depend on the weapon slot.
 
 ## Orks
 
-| Unit | Points | Move | CAF | Armour | Hits | Shields or transport |
+| Unit | Cost | Move | CAF | Armour | Hits | Shields or transport |
 | --- | ---: | ---: | ---: | --- | ---: | --- |
 | Bad Moon Nobz | 25 | 8 | 4 | 20/20/20 | - | - |
 | Bad Moons | 25 | 8 | 1 | 10/10/10 | - | - |

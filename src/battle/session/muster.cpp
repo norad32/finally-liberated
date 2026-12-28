@@ -33,7 +33,7 @@ int deploymentCards(const Game * game,
                     std::array<int, map_limits::detachmentSlots> & indices)
 {
     const Session * session = &game->session;
-    int spent = 0;
+    int totalCost = 0;
     int strip = 0;
     int floor = minimumResourcePoints;
 
@@ -69,7 +69,7 @@ int deploymentCards(const Game * game,
         const auto & tiles = enemy->strips.at(strip);
 
         if ((tiles.front().x < 0) || (tiles.front().y < 0) ||
-            (spent + card->cost >= session->difficulty * availableResourcePoints / board::percent))
+            (totalCost + card->cost >= session->difficulty * availableResourcePoints / board::percent))
         {
             continue;
         }
@@ -79,7 +79,7 @@ int deploymentCards(const Game * game,
             return 0;
         }
 
-        spent += card->cost;
+        totalCost += card->cost;
         indices.at(strip++) = i;
     }
 
@@ -93,7 +93,7 @@ bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int resour
 {
     Session * session = &game->session;
     std::array<int, map_limits::detachmentSlots> indices{};
-    int spent = 0;
+    int totalCost = 0;
     const int count = deploymentCards(game, enemy, resourcePoints, indices);
 
     for (int strip = 0; strip < count; strip++)
@@ -125,12 +125,12 @@ bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int resour
         army.company.at(i) = enemy->company.at(i);
         army.detachmentSlots.at(i) = enemy->detachmentSlots.at(i);
         addDetachment(*game, armyIndex, *card, i, &tiles);
-        spent += card->cost;
+        totalCost += card->cost;
     }
 
-    session->armies.at(armyIndex).moraleScore = spent;
+    session->armies.at(armyIndex).moraleScore = totalCost;
 
-    return spent > 0;
+    return totalCost > 0;
 }
 
 } // namespace
