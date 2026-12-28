@@ -83,8 +83,7 @@ std::expected<Asset, SaveError> writeSave(const Game & game, int slot, const cha
     // An estimate. The writer asks for more if this isn't enough.
     constexpr size_t fixedBudget = 32768;
     constexpr size_t unitBudget = 152;
-    save_io::Writer writer{session.regionFile.size + fixedBudget + (structure_io::recordBytes * session.map.structures) +
-                           (unitBudget * session.count)};
+    save_io::Writer writer{fixedBudget + (structure_io::recordBytes * session.map.structures) + (unitBudget * session.count)};
     save_io::writeSlotHeader(writer, session, title, slot, game.sharedTurn);
     save_io::writeSessionBody(writer, session);
 
@@ -114,7 +113,7 @@ std::expected<void, LoadError> loadSlot(Game * game, int slot)
         return std::unexpected(LoadError{.kind = LoadFailure::Missing, .detail = std::format("cannot read {}", path.data())});
     }
 
-    return save_io::restoreSlot(*game, std::move(file));
+    return save_io::restoreSlot(*game, file.asFile());
 }
 
 std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title)

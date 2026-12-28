@@ -54,6 +54,24 @@ struct RegimentRecord
     }
 };
 
+// Followed by a garrison that joins the player, the rewards, the enemy regiments, the scenes and the objectives.
+struct RegionRecord
+{
+    Title label{};
+    int8_t income{};
+    Title text{};
+    Title map{};
+    int32_t x{};
+    int32_t y{};
+    std::array<int8_t, record_size::directions> neighbors{};
+    uint16_t scenario{};
+
+    static void fields(auto & file, auto & region)
+    {
+        file(region.label, region.income, region.text, region.map, region.x, region.y, region.neighbors, region.scenario);
+    }
+};
+
 // Follows the two labels of the company. Each label starts with its length.
 struct CompanyRecord
 {

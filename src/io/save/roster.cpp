@@ -31,7 +31,7 @@ constexpr int playerSlots = game_limits::armySlots;
 void writeImportedHeader(Writer & writer, const CampaignForce & force)
 {
     // Retain the original name, padding and grid when the regiment moves.
-    Reader reader = force.source;
+    Reader reader = readerOf(force.source);
     auto record = decode<roster_file::RegimentRecord>(reader);
 
     if (!record)
@@ -52,14 +52,14 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
 {
     const auto * force = source.force;
     const auto & roster = source.roster.get();
-    const Reader & sideSource = session.armies.at(source.side).source;
-    const Reader & packed = force != nullptr ? force->source : sideSource;
+    const auto & sideSource = session.armies.at(source.side).source;
+    const auto & packed = force != nullptr ? force->source : sideSource;
 
-    if (packed.p != nullptr)
+    if (!packed.empty())
     {
         if (force == nullptr)
         {
-            section(&writer, packed);
+            append(&writer, packed.data(), packed.size());
             return;
         }
 
@@ -109,9 +109,8 @@ bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, 
         return false;
     }
 
-    // Keep a view of the entire original roster for exact Quick Battle resaves.
-    Reader & packed = session.armies.at(side).source;
-    packed = {.p = header.data(), .left = header.size() - reader.left, .failed = false};
+    // Keep the entire original roster for exact Quick Battle resaves.
+    session.armies.at(side).source.assign_range(header.first(header.size() - reader.left));
     session.armies.at(side).companies = army.companies;
     auto & roster = session.armies.at(side).roster;
     roster.mask = present;

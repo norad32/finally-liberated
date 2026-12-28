@@ -66,9 +66,9 @@ bool canSaveMatch(const Session & session, int slot)
 bool restoreOpponent(Session & session, const Catalog & catalog)
 {
     Region & region = session.regions.at(session.enemyRegion);
-    Reader mobile = region.mobile;
+    Reader mobile = readerOf(region.mobile);
 
-    if (mobile.p != nullptr && !readRegiment(&mobile, &region.enemy, &catalog))
+    if (!region.mobile.empty() && !readRegiment(&mobile, &region.enemy, &catalog))
     {
         return false;
     }

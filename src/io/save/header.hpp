@@ -1,9 +1,9 @@
 #pragma once
 
-#include "fl/io/reader.hpp"
 #include "fl/session.hpp"
 #include <array>
 #include <cstdint>
+#include <span>
 
 namespace save_io
 {
@@ -27,7 +27,7 @@ struct SlotHeader
     int budget{};
     int side{};
     int flags{};
-    Reader savedSession{}; // Borrows the session tail from the slot file.
+    std::span<const uint8_t> progress; // Part of the file.
     unsigned sharedTurn{};
 };
 
@@ -36,6 +36,6 @@ void writeSlotHeader(Writer & writer, const Session & session, const char * titl
 
 // The final 260 bytes of a session contain the NUL-terminated map path.
 using MapPath = std::array<char, game_limits::campaignPathBytes + 1>;
-[[nodiscard]] MapPath savedPath(Reader session);
+[[nodiscard]] MapPath savedPath(std::span<const uint8_t> progress);
 
 } // namespace save_io

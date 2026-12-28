@@ -67,8 +67,8 @@ struct CampaignState
     bool no_leader{};
     std::array<std::array<char, record_size::titleBytes>, 2> company{};
     std::array<uint8_t, map_limits::leaderBytes> company_leader{};
-    Reader saved_session{};
-    Reader awarded_army{};
+    std::vector<uint8_t> savedProgress; // As in the save it came from.
+    std::vector<uint8_t> awarded_army;
     ReserveList reserves{};
     DetachmentList reserve_detachments{};
     std::array<char, game_limits::campaignPathBytes> campaign_path{};
@@ -126,7 +126,6 @@ struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple
 
         if (!retainRegions)
         {
-            regionFile = {};
             regionCount = 0;
 
             for (Region & region : regions)

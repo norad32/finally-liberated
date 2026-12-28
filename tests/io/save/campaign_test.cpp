@@ -191,7 +191,7 @@ TEST_CASE_METHOD(GuardedRegion, "LoadSlot_Should_SeparateSecondRegiment_If_Regio
 {
     reload();
     const auto & region = session.regions.at(target);
-    CHECK(region.mobile.p != nullptr);
+    CHECK(!region.mobile.empty());
     CHECK(region.mobileKind == guard);
 }
 

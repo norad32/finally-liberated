@@ -45,7 +45,7 @@ void restoreLastBattlefield(Session & session, unsigned scenario)
     }
 
     constexpr std::string_view folder = "mpp\\";
-    const MapPath stored = savedPath(session.saved_session);
+    const MapPath stored = savedPath(session.savedProgress);
     std::string_view map{stored.data()};
     map.remove_prefix(std::min(map.size(), folder.size()));
     session.enemyRegion = session.forces.at(session.force_index).roster.region;

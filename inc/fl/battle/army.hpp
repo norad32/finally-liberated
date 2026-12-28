@@ -35,7 +35,7 @@ struct Army
     int companies{};
     std::array<char, game_limits::commanderBytes> commander{};
     PlayerRoster roster{};
-    Reader source{}; // The army's record in the save it came from.
+    std::vector<uint8_t> source; // The army's record in the save it came from.
 
     // One entry per detachment. Slots count from one within each company.
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};

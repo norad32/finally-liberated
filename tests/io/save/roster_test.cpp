@@ -99,7 +99,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecon
     const std::array<uint8_t, 2> second{13, 14};
     session.viewer = 1;
     setOnlyHuman(session, 1);
-    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
+    session.armies.at(1).source.assign(second.begin(), second.end());
     CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 
@@ -108,8 +108,8 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_Playing
     const std::array<uint8_t, 3> first{11, 0, 17};
     const std::array<uint8_t, 2> second{13, 14};
     session.armies.at(1).human = true;
-    session.armies.front().source = {.p = first.data(), .left = first.size()};
-    session.armies.at(1).source = {.p = second.data(), .left = second.size()};
+    session.armies.front().source.assign(first.begin(), first.end());
+    session.armies.at(1).source.assign(second.begin(), second.end());
     CHECK(savedRoster().starts_with("\x0b\0\x11\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
 }
 
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateRegionAndActions_If_Regiment
     std::array<uint8_t, 4130> source{};
     source.at(32) = 8;
     source.at(33) = 1;
-    force.source = {.p = source.data(), .left = source.size()};
+    force.source.assign(source.begin(), source.end());
     force.roster.region = 34;
     force.actions = 0;
     CHECK(savedRoster().substr(32, 2) == "\x22\0"sv);
@@ -130,7 +130,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_PreserveImportedDeploymentGrid", "
     useCampaignForce();
     std::array<uint8_t, 4130> source{};
     source.back() = 0xf3;
-    force.source = {.p = source.data(), .left = source.size()};
+    force.source.assign(source.begin(), source.end());
     CHECK(savedRoster().substr(4129, 1) == "\xf3"sv);
 }
 
@@ -139,7 +139,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_PreserveAutosave_If_ImportedRegime
     useCampaignForce();
     write("0.dat", "previous");
     const std::array<uint8_t, 4129> source{};
-    force.source = {.p = source.data(), .left = source.size()};
+    force.source.assign(source.begin(), source.end());
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }

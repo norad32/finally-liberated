@@ -24,14 +24,8 @@ namespace
 
 struct StagedSave : test_support::CampaignSave
 {
-    // A partial region with an enemy choice but no valid enemy regiment.
-    std::array<uint8_t, 96> prefix{};
-
-    StagedSave()
-    {
-        session.regions.front().prefix = {.p = prefix.data(), .left = prefix.size()};
-        session.regions.front().retainedCount = 1;
-    }
+    // The first region announces an enemy regiment that is missing.
+    StagedSave() { session.regions.front().retainedCount = 1; }
 };
 
 using test_support::QuickBattle;

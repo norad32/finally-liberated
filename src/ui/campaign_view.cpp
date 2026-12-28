@@ -190,8 +190,7 @@ void drawRewards(Game * game, const Session * session, int j)
 
         const Region * other = &session->regions.at(region);
 
-        if ((other->enemy.detachmentCount == 0) ||
-            ((game->screen == Screen::StrategicMapAttack) && (other->mobile.p != nullptr)))
+        if ((other->enemy.detachmentCount == 0) || ((game->screen == Screen::StrategicMapAttack) && !other->mobile.empty()))
         {
             continue;
         }
@@ -208,7 +207,7 @@ void drawRewards(Game * game, const Session * session, int j)
                    0);
         }
 
-        if (other->mobile.p != nullptr)
+        if (!other->mobile.empty())
         {
             last = findDetachmentCard(&game->catalog, other->mobileCardKey);
 
@@ -399,7 +398,7 @@ void drawStrategicMap(Game * game)
     {
         const Region * r = &session->regions.at(i);
 
-        if (r->mobile.p == nullptr)
+        if (r->mobile.empty())
         {
             continue;
         }

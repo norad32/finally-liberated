@@ -92,16 +92,4 @@ inline void put32(Writer * writer, uint32_t v)
     put16(writer, v >> binary::wordBits);
 }
 
-inline void section(Writer * writer, Reader reader)
-{
-    if (reader.failed)
-    {
-        writer->failed = true;
-    }
-    else
-    {
-        append(writer, reader.p, reader.left);
-    }
-}
-
 } // namespace save_io

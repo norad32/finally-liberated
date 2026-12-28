@@ -6,7 +6,6 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
-#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <utility>
@@ -27,8 +26,9 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalog * catalog)
         return false;
     }
 
+    const auto bytes = header.first(header.size() - reader->left);
     *force = CampaignForce{
-        .source = {.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false},
+        .source = {bytes.begin(), bytes.end()},
         .actions = storage::at(header, regiment_record::actions),
         .companies = army.companies,
     };

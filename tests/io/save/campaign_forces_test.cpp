@@ -28,7 +28,7 @@ TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_KeepRegimentOrder_If_SecondForc
 {
     const auto data = autosave();
     // After 40 empty region records and the force count.
-    CHECK(data.substr(2383, 1) + data.substr(2383 + 4130, 1) == "AB");
+    CHECK(data.substr(6543, 1) + data.substr(6543 + 4130, 1) == "AB");
 }
 
 TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RecordSelectedForceAfterLooseReserves", "[io][save][campaign]")
@@ -44,5 +44,5 @@ TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_IncludeThirdForce_If_Reinforcem
 {
     session.stage = 5;
     session.forceCount = 3;
-    CHECK(autosave().substr(2379, 4) == "\x03\0\0\0"sv);
+    CHECK(autosave().substr(6539, 4) == "\x03\0\0\0"sv);
 }

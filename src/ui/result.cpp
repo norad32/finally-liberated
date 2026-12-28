@@ -169,7 +169,7 @@ bool won(const Session * session)
 
 void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
 {
-    if (ok && (session->awarded_army.p != nullptr))
+    if (ok && (!session->awarded_army.empty()))
     {
         ok = message(text,
                      result_layout::titleMessage,
@@ -189,8 +189,7 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
             {
                 constexpr size_t rewardMask = 30;
 
-                if ((storage::at(std::span{session->awarded_army.p, session->awarded_army.left}, rewardMask) &
-                     binary::bit(i)) == 0U)
+                if ((storage::at(std::span{session->awarded_army}, rewardMask) & binary::bit(i)) == 0U)
                 {
                     continue;
                 }
@@ -580,7 +579,7 @@ void drawReportDetails(Game * game, Session * session)
     {
         constexpr size_t rewardMask = 30;
 
-        if ((storage::at(session->awarded_army.remaining(), rewardMask) & binary::bit(company)) == 0U)
+        if ((storage::at(std::span{session->awarded_army}, rewardMask) & binary::bit(company)) == 0U)
         {
             continue;
         }
@@ -647,7 +646,7 @@ void drawResult(Game * game)
             }
         }
     }
-    else if (session->awarded_army.p != nullptr)
+    else if (!session->awarded_army.empty())
     {
         drawReportDetails(game, session);
     }

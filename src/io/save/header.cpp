@@ -37,14 +37,14 @@ header_file::CampaignRecord newRecord(const Session & session)
 
 void writeSession(Writer & writer, const Session & session, bool quick)
 {
-    if ((session.forceCount == 0) && (session.saved_session.p != nullptr))
+    if ((session.forceCount == 0) && !session.savedProgress.empty())
     {
-        section(&writer, session.saved_session);
+        append(&writer, session.savedProgress.data(), session.savedProgress.size());
         return;
     }
 
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
-    Reader saved = session.saved_session;
+    Reader saved = readerOf(session.savedProgress);
     auto record = decode<header_file::CampaignRecord>(saved).value_or(newRecord(session));
 
     if (session.forceCount != 0)
@@ -157,18 +157,18 @@ HeaderStatus readSlotHeader(Reader & reader, SlotHeader & header)
         return HeaderStatus::Invalid;
     }
 
-    header.savedSession = Reader{.p = tail, .left = tailBytes, .failed = false};
+    header.progress = {tail, tailBytes};
     return HeaderStatus::Complete;
 }
 
-MapPath savedPath(Reader session)
+MapPath savedPath(std::span<const uint8_t> progress)
 {
-    if (session.left < game_limits::campaignPathBytes)
+    if (progress.size() < game_limits::campaignPathBytes)
     {
         return {};
     }
 
-    return text::field<game_limits::campaignPathBytes>(std::span{session.p, session.left}.last(game_limits::campaignPathBytes));
+    return text::field<game_limits::campaignPathBytes>(progress.last(game_limits::campaignPathBytes));
 }
 
 } // namespace save_io

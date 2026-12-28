@@ -21,7 +21,7 @@ namespace save_io
 namespace
 {
 
-void initializeStage(Game & next, const Game & game, File file, const SlotHeader & header, bool validating)
+void initializeStage(Game & next, const Game & game, const SlotHeader & header, bool validating)
 {
     next.root = game.root;
     next.sharedTurn = static_cast<int>(header.sharedTurn);
@@ -41,8 +41,7 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
     }
 
     Session & session = next.session;
-    session.regionFile = Asset::borrow(file);
-    session.saved_session = header.savedSession;
+    session.savedProgress.assign_range(header.progress);
     session.budget = header.budget;
     session.side = header.side;
     session.flags = header.flags;
@@ -55,7 +54,6 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
 
 void discardStage(Game & staged)
 {
-    staged.session.regionFile = {};
     endSession(&staged);
 }
 
@@ -92,7 +90,7 @@ std::expected<std::unique_ptr<Game>, LoadError> stageSlot(Game & game, File file
         return std::unexpected(LoadError{.kind = LoadFailure::NoMemory, .detail = "no memory for the battle"});
     }
 
-    initializeStage(*staged, game, file, header, validating);
+    initializeStage(*staged, game, header, validating);
     const auto destination = readSessionBody(reader, staged->session, staged->rng, staged->catalog, header.scenario);
 
     if (destination &&
@@ -120,9 +118,9 @@ std::expected<void, LoadError> canLoad(Game & game, File contents)
     return {};
 }
 
-std::expected<void, LoadError> restoreSlot(Game & game, Asset file)
+std::expected<void, LoadError> restoreSlot(Game & game, File file)
 {
-    auto staged = stageSlot(game, file.asFile(), false);
+    auto staged = stageSlot(game, file, false);
 
     if (!staged)
     {
@@ -134,7 +132,6 @@ std::expected<void, LoadError> restoreSlot(Game & game, Asset file)
     const bool duringBattle = game.session.battle != nullptr;
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
-    next->session.regionFile = std::move(file);
     game.session = std::move(next->session);
     game.sharedTurn = next->sharedTurn;
 

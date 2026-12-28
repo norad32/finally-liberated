@@ -172,29 +172,23 @@ namespace
 
 bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalog)
 {
-    constexpr auto width = record_size::titleBytes;
-    const auto names = reader->read((3 * width) + 1);
+    const auto record = save_io::decode<roster_file::RegionRecord>(*reader);
 
-    if (!names)
+    if (!record)
     {
         return false;
     }
 
-    memcpy(item->label.data(), names->data(), width);
-    item->income = static_cast<int8_t>(storage::at(*names, width));
-    memcpy(item->text.data(), names->subspan(width + 1).data(), width);
-    memcpy(item->map.data(), names->last(width).data(), width);
-    item->x = binary::signedDword(reader);
-    item->y = binary::signedDword(reader);
-
-    for (int i = 0; i < board::directions; i++)
-    {
-        item->neighbors.at(i) = binary::signedByte(reader);
-    }
-
-    item->scenario = word(reader);
+    std::ranges::copy(record->label, item->label.begin());
+    std::ranges::copy(record->text, item->text.begin());
+    std::ranges::copy(record->map, item->map.begin());
+    item->income = record->income;
+    item->x = record->x;
+    item->y = record->y;
+    item->neighbors = record->neighbors;
+    item->scenario = record->scenario;
     const unsigned present = byte(reader);
-    const uint8_t * garrison = reader->p;
+    const auto garrison = reader->remaining();
 
     if ((present > 1) || ((present != 0U) && !readRegiment(reader, nullptr, catalog)))
     {
@@ -203,7 +197,7 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
 
     if (present != 0U)
     {
-        item->garrison = Reader{.p = garrison, .left = static_cast<size_t>(reader->p - garrison), .failed = false};
+        item->garrison.assign_range(garrison.first(garrison.size() - reader->left));
     }
 
     item->rewardCount = dword(reader);
@@ -223,7 +217,6 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
         return false;
     }
 
-    item->prefix = Reader{.p = names->data(), .left = static_cast<size_t>(reader->p - names->data()), .failed = false};
     const int packed = byte(reader);
     item->stacked = binary::masked(packed, reg::stacked) != 0;
     item->enemies = binary::masked(packed, reg::countMask);
@@ -233,12 +226,12 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
         item->chosen = drawAt(rng, "load_region:1") % item->enemies;
     }
 
-    const uint8_t * start = reader->p;
+    auto start = reader->remaining();
     bool mobile = false;
 
     for (int i = 0; std::cmp_less(i, item->enemies); i++)
     {
-        const uint8_t * army = reader->p;
+        const auto army = reader->remaining();
 
         if (!readRegiment(reader, std::cmp_equal(i, item->chosen) ? &item->enemy : nullptr, catalog))
         {
@@ -255,8 +248,8 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
             start = army;
         }
 
-        item->retained = Reader{.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false};
-        mobile |= binary::masked(storage::at(std::span{army, reg::bytes}, reg::actions), reg::mobile) != 0;
+        item->retained.assign_range(start.first(start.size() - reader->left));
+        mobile |= binary::masked(storage::at(army, reg::actions), reg::mobile) != 0;
         item->retainedCount++;
     }
 
@@ -265,7 +258,6 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
         item->retainedCount |= reg::stacked;
     }
 
-    start = reader->p;
     item->scenes = dword(reader);
     item->objectiveCount = dword(reader);
 
@@ -280,7 +272,7 @@ bool region(Reader * reader, Region * item, Random * rng, const Catalog * catalo
         item->objectives.at(i).at(1) = dword(reader);
     }
 
-    item->suffix = Reader{.p = start, .left = static_cast<size_t>(reader->p - start), .failed = false};
+    item->mapObjectives = item->objectives;
     return !reader->failed;
 }
 

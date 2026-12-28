@@ -81,7 +81,6 @@ struct BattleState
    session or shutdown. */
 struct RegionTable
 {
-    Asset regionFile;
     int regionCount{};
     std::array<Region, map_limits::regionCount> regions{};
     std::array<char, record_size::titleBytes> regiment{};

@@ -24,7 +24,7 @@ struct CompanyRecord
    and each region's arrival-ordered chain of map markers. */
 struct CampaignForce
 {
-    Reader source{};
+    std::vector<uint8_t> source; // The regiment as the save stores it.
     std::array<CompanyRecord, 4> originals{};
     PlayerRoster roster{};
     std::array<char, record_size::titleBytes> name{};

@@ -50,14 +50,11 @@ struct Region
     bool stacked;
     bool residentDefeated;
     Regiment enemy;
-    /* Validated, unchanged sections of the source v0x410 records. */
-    Reader prefix;
-    Reader garrison;
-    Reader retained;
-    Reader suffix;
-    /* A mobile regiment keeps its own companies, but borrows the
-       deployment grid of the static regiment at its current location. */
-    Reader mobile;
+    std::array<std::array<uint32_t, 2>, map_limits::objectiveSlots> mapObjectives; // A battle can reorder its own list.
+    // Regiments as the save stores them.
+    std::vector<uint8_t> garrison; // Joins the player who conquers the region.
+    std::vector<uint8_t> retained; // Always here.
+    std::vector<uint8_t> mobile;   // On its way. It fights first and deploys on the places of the one that is always here.
     int mobileCardKey;
     uint8_t mobileKind;
     uint32_t scenes;

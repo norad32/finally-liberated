@@ -6,9 +6,11 @@
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
 #include "fl/text.hpp"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -21,17 +23,17 @@ bool loadSessionRegions(Game * game)
 {
     Session * session = &game->session;
     game->sessions_begun++;
-    session->regionFile = {};
     session->regionCount = 0;
-    memset(session->regions.data(), 0, sizeof session->regions);
+    session->regions.fill({});
+    Asset file;
     memset(session->regiment.data(), 0, sizeof session->regiment);
 
-    if (!readAsset(game->root, "dat/cmpopn.dat", &session->regionFile))
+    if (!readAsset(game->root, "dat/cmpopn.dat", &file))
     {
         return false;
     }
 
-    Reader records = {.p = session->regionFile.bytes, .left = session->regionFile.size, .failed = false};
+    Reader records = readerOf(file.asFile().contents());
 
     if (!readRegions(&records, session->regions, &game->rng, &game->catalog) || (records.left != 0U))
     {
@@ -51,11 +53,10 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     {
         memcpy(session->campaign_path.data(), old->campaign_path.data(), sizeof session->campaign_path);
     }
-    else if ((old->saved_session.p != nullptr) && (old->saved_session.left >= sizeof session->campaign_path))
+    else if (old->savedProgress.size() >= session->campaign_path.size())
     {
-        memcpy(session->campaign_path.data(),
-               old->saved_session.remaining().last(session->campaign_path.size()).data(),
-               sizeof session->campaign_path);
+        const auto path = std::span{old->savedProgress}.last(session->campaign_path.size());
+        std::ranges::copy(path, session->campaign_path.begin());
     }
 
     text::write(session->campaign_path, "mpp\\%s", target->map.data());
@@ -73,7 +74,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     }
 
     session->regionCount = old->regionCount;
-    memcpy(session->regions.data(), old->regions.data(), sizeof session->regions);
+    session->regions = old->regions;
     memcpy(session->regiment.data(), old->regiment.data(), sizeof session->regiment);
     session->armies.front().roster = old->armies.front().roster;
     session->armies.front().companies = old->armies.front().companies;
@@ -94,9 +95,9 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
        the staged field so rollback never changes the strategic map's resident. */
     Region * field = &session->regions.at(region);
 
-    if (ok && !defending && (field->mobile.p != nullptr))
+    if (ok && !defending && (!field->mobile.empty()))
     {
-        Reader raw = field->mobile;
+        Reader raw = readerOf(field->mobile);
         ok = readRegiment(&raw, &field->enemy, &game->catalog) && (raw.left == 0U);
 
         if (ok)
@@ -109,7 +110,6 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
     if (ok)
     {
-        session->regionFile = std::move(old->regionFile);
         session->strategicMap = std::move(old->strategicMap);
 
         if (!defending)
@@ -188,7 +188,7 @@ bool attackRegion(Game * game, int region)
     session->scenario = target->scenario;
     session->enemyRegion = region;
     session->zoom = board::fullZoom;
-    session->saved_session = old->saved_session;
+    session->savedProgress = old->savedProgress;
 
     /* The fixed-size path survives a change of battlefield. The new
        filename overwrites only the bytes through its terminator. */

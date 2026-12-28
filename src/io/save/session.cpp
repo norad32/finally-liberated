@@ -49,7 +49,7 @@ bool readSkirmish(SaveReader & reader, Session & session, const Catalog & catalo
         return false;
     }
 
-    const auto stored = savedPath(session.saved_session);
+    const auto stored = savedPath(session.savedProgress);
     const std::string_view path{stored.data()};
     constexpr std::string_view directory = "mpp\\";
     constexpr std::string_view extension = ".MPP";
@@ -90,7 +90,7 @@ bool readPresetRegiment(SaveReader & reader, Session & session, const Catalog & 
     }
 
     // Resaves reuse the imported bytes, including padding after names.
-    session.armies.front().source = Reader{.p = header.data(), .left = header.size() - reader.left};
+    session.armies.front().source.assign_range(header.first(header.size() - reader.left));
     auto & roster = session.armies.front().roster;
     roster.mask = storage::at(header, reg::presence);
     memcpy(session.view.report.labels.data(), army.labels.data(), sizeof army.labels);
@@ -134,7 +134,7 @@ bool readPreset(SaveReader & reader, Session & session, Random & rng, const Cata
     const std::string_view map = opening ? "mpp\\INTRO1.MPP" : "mpp\\B_ARID1.MPP";
 
     if ((scenario != region.scenario) || (region.map.data() != map.substr(4)) ||
-        (savedPath(session.saved_session).data() != map))
+        (savedPath(session.savedProgress).data() != map))
     {
         return false;
     }
@@ -196,7 +196,7 @@ readSessionBody(SaveReader & reader, Session & session, Random & rng, const Cata
         return Destination::Battle;
     }
 
-    Reader saved = session.saved_session;
+    Reader saved = readerOf(session.savedProgress);
     const auto progress = decode<header_file::CampaignRecord>(saved);
 
     if (!progress || !restoreProgress(session, *progress))

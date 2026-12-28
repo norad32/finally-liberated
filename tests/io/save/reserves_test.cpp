@@ -31,7 +31,7 @@ struct ReserveSave : test_support::BattleSave
         const auto data = read("0.dat");
         // In this opening battle the lists follow an empty regiment. The force
         // index and a tactical battle with two empty players come next.
-        constexpr size_t reserveOffset = 6581;
+        constexpr size_t reserveOffset = 10741;
         constexpr size_t tailBytes = 4 + 206;
         REQUIRE(data.size() >= reserveOffset + tailBytes);
         return data.substr(reserveOffset, data.size() - reserveOffset - tailBytes);
