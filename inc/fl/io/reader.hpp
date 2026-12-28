@@ -37,6 +37,11 @@ struct Reader
     }
 };
 
+[[nodiscard]] inline Reader readerOf(std::span<const uint8_t> bytes) noexcept
+{
+    return {.p = bytes.data(), .left = bytes.size(), .failed = false};
+}
+
 const uint8_t * take(Reader * reader, size_t count);
 uint8_t byte(Reader * reader);
 uint16_t word(Reader * reader);

@@ -1,8 +1,11 @@
+#include "fl/battle/region.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "support/campaign_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
-#include <cstdint>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -13,72 +16,73 @@ using std::literals::string_view_literals::operator""sv;
 using test_support::CampaignSave;
 
 // The regional table follows the session, shared turn, difficulty and version.
-constexpr auto regions = 2339;
+constexpr size_t regions = 2339;
+// An empty region has names, a place, a scenario and empty lists.
+constexpr size_t scenarioOffset = 89;
+constexpr size_t garrisonOffset = 91;
+constexpr size_t regimentOffset = 97;
+constexpr size_t emptyRegion = 105;
+constexpr size_t stackedRegion = regions + (5 * emptyRegion) + regimentOffset;
+
+// A regiment with one company that has no detachments.
+save_io::SavedRegiment regiment(const char * company)
+{
+    save_io::SavedRegiment saved;
+    saved.regiment.companies = saved.regiment.companyMask = 1;
+    saved.companies.emplace_back().labels.front() = company;
+    return saved;
+}
 
 struct StackedSave : CampaignSave
 {
-    std::array<uint8_t, 4130> resident{};
-    std::array<uint8_t, 4133> mobile{};
+    Region & region = session.regions.at(5);
 
     StackedSave()
     {
-        resident.back() = 'R';
-        mobile.at(4129) = 'M';
-        mobile.at(4130) = 'A';
-        mobile.at(4131) = 'B';
-        mobile.at(4132) = 'C';
-        auto & region = session.regions.at(5);
+        auto resident = regiment("home");
+        resident.regiment.unknown2.back() = 7;
+        resident.regiment.places.back().back().unknown = 'R';
+        auto mobile = regiment("ABC");
+        mobile.regiment.places.back().back().unknown = 'M';
         region.retainedCount = 0x82;
-        region.retained = {.p = resident.data(), .left = resident.size()};
-        region.mobile = {.p = mobile.data(), .left = mobile.size()};
+        region.residentDefeated = true;
+        region.retained = save_io::encode(resident);
+        region.mobile = save_io::encode(mobile);
         region.mobileKind = 0x30;
     }
 
-    // Five empty regions and one stacked count precede the resident.
-    static constexpr auto mobileStart = regions + 6 + 4130;
+    static constexpr size_t mobileStart = stackedRegion + 4130;
 };
 
 } // namespace
 
-TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_ReplaceRegionalScenarioInImportedPrefix", "[io][save][campaign]")
+TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_WriteScenarioOfRegion", "[io][save][campaign]")
 {
-    std::array<uint8_t, 92> prefix{};
-    prefix.back() = 1;
-    auto & region = session.regions.front();
-    region.prefix = {.p = prefix.data(), .left = prefix.size()};
-    region.scenario = 0x2345;
-    CHECK(autosave().substr(regions + 89, 3) == "\x45\x23\x01"sv);
+    session.regions.front().scenario = 0x2345;
+    CHECK(autosave().substr(regions + scenarioOffset, 2) == "\x45\x23"sv);
 }
 
-TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepOriginalScenario_If_BelowRegionalRange", "[io][save][campaign]")
+TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepMapOrderOfObjectives_If_BattleReversedThem", "[io][save][campaign]")
 {
-    std::array<uint8_t, 91> prefix{};
-    prefix.at(89) = 0x2b;
-    prefix.back() = 3;
     auto & region = session.regions.front();
-    region.prefix = {.p = prefix.data(), .left = prefix.size()};
-    region.scenario = 0x20ff;
-    CHECK(autosave().substr(regions + 89, 2) == "\x2b\x03"sv);
+    region.objectiveCount = 2;
+    region.mapObjectives = {{{1, 2}, {3, 4}}};
+    region.objectives = {{{3, 4}, {1, 2}}};
+    CHECK(autosave().substr(regions + emptyRegion, 16) == "\x01\0\0\0\x02\0\0\0\x03\0\0\0\x04\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_OmitGarrison_If_TransferredToPlayer", "[io][save][campaign]")
+TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepGarrisonOfRegion", "[io][save][campaign]")
 {
-    std::array<uint8_t, 4133> prefix{'A', 1};
-    prefix.back() = 'B';
-    auto & region = session.regions.front();
-    region.prefix = {.p = prefix.data(), .left = prefix.size()};
-    region.garrison = {.p = &prefix.at(2), .left = 4130};
-    session.forces.front().source = region.garrison;
-    CHECK(autosave().substr(regions, 3) == "A\0B"sv);
+    const auto garrison = save_io::encode(regiment("ABC"));
+    session.regions.front().garrison = garrison;
+    const auto data = autosave();
+    CHECK(data.at(regions + garrisonOffset) == 1);
+    CHECK(data.substr(regions + garrisonOffset + 1, garrison.size()) == std::string{garrison.begin(), garrison.end()});
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_ClearDefeatedResidentCompanyCountAndMask", "[io][save][campaign]")
 {
-    resident.at(26) = 2;
-    resident.at(30) = 9;
-    resident.at(29) = 7;
-    session.regions.at(5).residentDefeated = true;
-    CHECK(autosave().substr(regions + 6 + 26, 5) == "\0\0\0\x07\0"sv);
+    CHECK(autosave().substr(stackedRegion + 26, 5) == "\0\0\0\x07\0"sv);
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_UseDestinationAndOrderForMobileRegiment", "[io][save][campaign]")
@@ -88,18 +92,18 @@ TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_UseDestinationAndOrderForMobileRe
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_BorrowResidentGridForMobileRegiment", "[io][save][campaign]")
 {
-    CHECK(autosave().at(mobileStart + 4129) == 'R');
+    CHECK(autosave().at(mobileStart + 4126) == 'R');
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_KeepMobileCompaniesAfterSharedGrid", "[io][save][campaign]")
 {
-    CHECK(autosave().substr(mobileStart + 4130, 3) == "ABC");
+    CHECK(autosave().substr(mobileStart + 4131, 3) == "ABC");
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_PreserveAutosave_If_MobileGridIsIncomplete", "[io][save][campaign]")
 {
     write("0.dat", "previous");
-    session.regions.at(5).mobile.left = 4129;
+    region.mobile.resize(4129);
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }

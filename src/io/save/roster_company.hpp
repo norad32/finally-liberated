@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include "io/save/roster_detachment.hpp"
 #include <functional>
 
@@ -17,6 +18,7 @@ struct RosterSource
     [[nodiscard]] RosterKind kind(const Session & session) const;
 };
 
-void writeRosterCompanies(Writer & writer, const Session & session, RosterSource source, unsigned present);
+[[nodiscard]] std::optional<std::vector<SavedRosterCompany>>
+captureRosterCompanies(const Session & session, RosterSource source, unsigned present);
 
 } // namespace save_io

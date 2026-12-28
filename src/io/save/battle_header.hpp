@@ -1,28 +1,26 @@
 #pragma once
 
 #include "fl/battle/phase.hpp"
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 
-struct Session;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
-// The staged session receives the other values directly. These are needed
-// while loading the map and units, before the Battle has been prepared.
+inline constexpr int longestBattle = 4096;
+
 struct BattleHeader
 {
     Phase phase;
-    unsigned fields;
     bool quick;
 };
 
-void writeBattleHeader(Writer & writer, const Session & session);
-[[nodiscard]] std::optional<BattleHeader> readBattleHeader(Reader & reader, Session & session, bool shared);
-[[nodiscard]] int combatRoundLimit(const Session & session, bool regionalAutosave);
+[[nodiscard]] battle_file::BattleRecord captureBattleHeader(const Session & session);
+[[nodiscard]] std::optional<BattleHeader>
+restoreBattleHeader(LoadLog & log, const battle_file::BattleRecord & record, Session & session);
 
 } // namespace save_io

@@ -32,7 +32,7 @@ struct SquadSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedPose() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // The only squad immediately precedes the selection and empty field and casualty lists.
         constexpr size_t poseBytes = 46;

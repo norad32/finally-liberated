@@ -22,7 +22,7 @@ struct SparseRosterSave : BattleSave
 
     [[nodiscard]] std::string lastCompanyIndex() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // The last empty company precedes the opposing player and battle tail.
         constexpr size_t fromEnd = 34 + 64 + 24;
@@ -51,7 +51,7 @@ struct CompanySave : BattleSave
 
     [[nodiscard]] std::string savedCompanies() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // Two 34-byte headers and two 42-byte detachments without units.
         constexpr size_t companyBytes = 152;

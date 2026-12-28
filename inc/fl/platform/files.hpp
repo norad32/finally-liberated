@@ -45,7 +45,7 @@ public:
     ~SaveFile();
     [[nodiscard]] CreateResult tryCreate(const char * root, int number);
     [[nodiscard]] bool create(const char * root, int number);
-    [[nodiscard]] bool commit(int slot, File contents);
+    [[nodiscard]] bool commit(int slot, std::span<const uint8_t> contents);
 };
 
 bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest);

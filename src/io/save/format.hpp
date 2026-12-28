@@ -1,6 +1,5 @@
 #pragma once
 
-// Fixed widths and bounds of the version-1090 save records.
 namespace slot_rules
 {
 

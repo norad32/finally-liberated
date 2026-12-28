@@ -1,9 +1,9 @@
 #include "io/save/company_header.hpp"
-#include "fl/io/reader.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
-#include <cstddef>
+#include "io/save/load_log.hpp"
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -11,41 +11,41 @@
 namespace save_io
 {
 
-void writeCompanyHeader(Writer & writer, const Session & session, int side, int company, std::span<const int> detachments)
+battle_file::CompanyRecord
+captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments)
 {
-    constexpr size_t leadingPadding = 8;
-    constexpr size_t trailingPadding = 14;
-
+    battle_file::CompanyRecord record;
+    record.detachments = static_cast<uint32_t>(detachments.size());
+    record.index = company;
     // On a regional strip only the final detachment sets the company heading.
-    const int heading = detachments.empty() ? 0 : session.armies.at(side).anchors.at(detachments.back()).facing;
-    put32(&writer, static_cast<uint32_t>(detachments.size()));
-    put32(&writer, company);
-    append(&writer, nullptr, leadingPadding);
-    put32(&writer, heading);
-    append(&writer, nullptr, trailingPadding);
+    record.heading = detachments.empty() ? 0 : session.armies.at(side).anchors.at(detachments.back()).facing;
+    return record;
 }
 
-std::optional<CompanyHeader> readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact)
+std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
+                                                  const battle_file::CompanyRecord & record,
+                                                  const Session & session,
+                                                  unsigned company,
+                                                  unsigned compact)
 {
     constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
-    const unsigned count = dword(&reader);
-    const unsigned index = dword(&reader);
+    const auto [count, index, unused, heading, unused2, unused3] = record;
     const unsigned firstCompanyCount = (session.flags & session_flag::opening) != 0 ? 4 : 3;
     const bool preset = (session.forceCount == 0) && ((session.flags & customRoster) == 0);
 
     // A fresh battle retains gaps in the roster. A resave numbers the same
     // companies consecutively without changing the stored roster.
-    if ((count > 4) || (preset && (count != (company == 0U ? firstCompanyCount : 0U))) ||
-        ((index != company) && (index != compact)) || (dword(&reader) != 0U) || (dword(&reader) != 0U))
+    if (!log.inRange("detachments", count, 0, 4) ||
+        (preset && !log.expect("detachments", count, company == 0U ? firstCompanyCount : 0U)) ||
+        ((index != company) && !log.expect("company number", index, compact)) ||
+        !log.inRange("heading", heading, 0, count == 0U ? 0 : slot_rules::lastHeading))
     {
         return std::nullopt;
     }
 
-    const unsigned heading = dword(&reader);
-
-    if ((heading > slot_rules::lastHeading) || ((count == 0U) && (heading != 0U)) || (dword(&reader) != 0U) ||
-        (dword(&reader) != 0U) || (dword(&reader) != 0U) || (word(&reader) != 0U))
+    if ((unused != decltype(unused){}) || (unused2 != decltype(unused2){}) || (unused3 != 0U))
     {
+        log.reject(LoadFailure::Damaged, "unused values aren't 0");
         return std::nullopt;
     }
 

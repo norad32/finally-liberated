@@ -1,20 +1,26 @@
 #include "io/save/roster.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/roster_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace save_io
 {
@@ -22,98 +28,122 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_record;
-constexpr int playerSlots = game_limits::armySlots;
-
-void writeImportedHeader(Writer & writer, const CampaignForce & force)
+std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignForce & force)
 {
-    Reader reader = force.source;
-    const auto base = reader.read(reg::bytes);
+    // Retain the original name, padding and grid when the regiment moves.
+    Reader reader = readerOf(force.source);
+    auto record = decode<roster_file::RegimentRecord>(reader);
 
-    if (!base)
+    if (!record)
     {
-        writer.failed = true;
-        return;
+        return std::nullopt;
     }
 
-    // Retain the original name, padding and grid when the regiment moves.
-    append(&writer, base->data(), reg::cursor);
-    put8(&writer, force.roster.currentCompany);
-    put8(&writer, force.companies);
-    append(&writer, base->subspan(reg::count + 1).data(), reg::presence - reg::count - 1);
-    put8(&writer, force.roster.mask);
-    put8(&writer, storage::at(*base, reg::presence + 1));
-    put8(&writer, force.roster.region);
-    put8(&writer, force.actions);
-    append(&writer, base->subspan(reg::grid).data(), reg::gridBytes);
+    record->currentCompany = force.roster.currentCompany;
+    record->companies = force.companies;
+    record->companyMask = force.roster.mask;
+    record->region = force.roster.region;
+    record->actions = force.actions;
+    return record;
 }
 
-void writeRoster(Writer & writer, const Session & session, RosterSource source)
+std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource source)
 {
     const auto * force = source.force;
     const auto & roster = source.roster.get();
-    const Reader & sideSource = session.armies.at(source.side).source;
-    const Reader & packed = force != nullptr ? force->source : sideSource;
+    const auto & sideSource = session.armies.at(source.side).source;
+    const auto & packed = force != nullptr ? force->source : sideSource;
 
-    if (packed.p != nullptr)
+    if (!packed.empty())
     {
         if (force == nullptr)
         {
-            section(&writer, packed);
-            return;
+            Reader reader = readerOf(packed);
+            return decode<SavedRegiment>(reader);
         }
 
-        writeImportedHeader(writer, *force);
-        writeRosterCompanies(writer, session, source, roster.mask);
-        return;
+        const auto header = captureImportedHeader(*force);
+        auto companies = captureRosterCompanies(session, source, roster.mask);
+
+        if (!header || !companies)
+        {
+            return std::nullopt;
+        }
+
+        return SavedRegiment{.regiment = *header, .companies = std::move(*companies)};
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
     const int count = force != nullptr ? force->companies : session.armies.at(source.side).companies;
     const unsigned present = preset ? 1 : roster.mask;
     const auto & name = force != nullptr ? force->name : session.regiment;
-    append(&writer, name.data(), record_size::titleBytes);
-    put8(&writer, 0);
-    put8(&writer, preset ? 0 : roster.currentCompany);
-    put8(&writer, preset ? 1 : count);
-    put8(&writer, 1);
-    put32(&writer, present << binary::wordBits);
-    put8(&writer, preset ? session.enemyRegion : roster.region);
-    put8(&writer, force != nullptr ? force->actions : 1);
+    roster_file::RegimentRecord record;
+    std::copy_n(name.begin(), record.name.size(), record.name.begin());
+    record.currentCompany = preset ? 0 : roster.currentCompany;
+    record.companies = preset ? 1 : count;
+    record.unknown2.front() = 1;
+    record.companyMask = present;
+    record.region = preset ? session.enemyRegion : roster.region;
+    record.actions = force != nullptr ? force->actions : 1;
 
     // Fresh rosters have an empty strategic grid, even after tactical deployment.
-    for (int i = 0; i < board::detachmentSlots * board::unitsPerCard; i++)
+    for (auto & strip : record.places)
     {
-        put32(&writer, 0);
-        put32(&writer, -2);
-        put32(&writer, 0);
-        put32(&writer, 0);
+        strip.fill({.y = -2});
     }
 
-    writeRosterCompanies(writer, session, source, present);
+    auto companies = captureRosterCompanies(session, source, present);
+
+    if (!companies)
+    {
+        return std::nullopt;
+    }
+
+    return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool readHuman(Reader & reader, Session & session, const Catalog & catalog, int side)
+bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalog & catalog)
 {
-    const auto header = reader.remaining();
+    for (const auto & company : saved.companies)
+    {
+        for (const auto & detachment : company.detachments)
+        {
+            if (findDetachmentCard(&catalog, detachment.card) == nullptr)
+            {
+                return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", detachment.card);
+            }
+        }
+    }
+
+    return true;
+}
+
+bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int side)
+{
+    if (!hasKnownDetachments(log, saved, catalog))
+    {
+        return false;
+    }
+
+    const uint8_t present = saved.regiment.companyMask;
+
+    // 0.1.0 stored an empty slot if the player had cancelled its leader list.
+    if ((saved.regiment.currentCompany >= 4) || ((present & binary::bit(saved.regiment.currentCompany)) == 0U))
+    {
+        saved.regiment.currentCompany = static_cast<uint8_t>(std::countr_zero(present));
+    }
+
+    const auto bytes = encode(saved);
+    Reader reader = readerOf(bytes);
     Regiment army{};
 
     if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "its regiment has no detachments or damaged ones");
     }
 
-    const auto cursor = storage::at(header, reg::cursor);
-    const auto present = storage::at(header, reg::presence);
-
-    if ((cursor >= 4) || ((present & binary::bit(cursor)) == 0U))
-    {
-        return false;
-    }
-
-    // Keep a view of the entire original roster for exact Quick Battle resaves.
-    Reader & packed = session.armies.at(side).source;
-    packed = {.p = header.data(), .left = header.size() - reader.left, .failed = false};
+    // Keep the entire original roster for exact Quick Battle resaves.
+    session.armies.at(side).source = bytes;
     session.armies.at(side).companies = army.companies;
     auto & roster = session.armies.at(side).roster;
     roster.mask = present;
@@ -123,78 +153,82 @@ bool readHuman(Reader & reader, Session & session, const Catalog & catalog, int 
         session.view.report.labels = army.labels;
     }
 
-    // Only the name prefix of each leader is restored into the editable roster.
     for (size_t i = 0; i < roster.leader.size(); i++)
     {
         std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
     }
 
-    return restoreQuickDetachments(session, catalog, army, side);
+    return restoreQuickDetachments(log, session, catalog, army, side);
 }
 
 } // namespace
 
-void writeCampaignRosters(Writer & writer, const Session & session)
+std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session & session)
 {
-    put32(&writer, session.forceCount != 0 ? session.forceCount : 1);
+    std::vector<SavedRegiment> regiments;
 
-    if (session.forceCount == 0)
-    {
-        writeRoster(writer, session, {.roster = session.armies.front().roster});
-        return;
-    }
-
-    for (int i = 0; i < session.forceCount; i++)
+    for (int i = 0; i < std::max(session.forceCount, 1); i++)
     {
         const auto & force = session.forces.at(i);
-        writeRoster(writer, session, {.roster = force.roster, .force = &force});
+        const RosterSource source = session.forceCount == 0 ? RosterSource{.roster = session.armies.front().roster}
+                                                            : RosterSource{.roster = force.roster, .force = &force};
+        auto regiment = captureRoster(session, source);
+
+        if (!regiment)
+        {
+            return std::nullopt;
+        }
+
+        regiments.push_back(std::move(*regiment));
     }
+
+    return regiments;
 }
 
-void writeQuickRosters(Writer & writer, const Session & session)
+bool captureQuickRosters(const Session & session, QuickRosters & players)
 {
-    // Each presence word immediately precedes its roster. AI forces
-    // appear only in the tactical records.
-    for (int side = 0; side < playerSlots; side++)
+    for (int side = 0; side < session.armyCount; side++)
     {
-        const bool human = (side < session.armyCount) && isHuman(session, side);
-        put32(&writer, static_cast<uint32_t>(human));
-
-        if (human)
+        if (isHuman(session, side))
         {
-            writeRoster(writer, session, {.roster = session.armies.at(side).roster, .side = side});
+            auto & player = players.at(side);
+            player = captureRoster(session, {.roster = session.armies.at(side).roster, .side = side});
+
+            if (!player)
+            {
+                return false;
+            }
         }
     }
+
+    return true;
 }
 
-bool readQuickRosters(Reader & reader, Session & session, const Catalog & catalog)
+bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog)
 {
-    bool anyHuman = false;
+    const auto isPresent = [](const auto & player) { return player.has_value(); };
+    const auto * const first = std::ranges::find_if(players, isPresent);
 
-    for (int side = 0; side < playerSlots; side++)
+    if (first == players.end())
     {
-        const unsigned human = dword(&reader);
-        session.armies.at(side).human = human != 0U;
+        return log.reject(LoadFailure::Damaged, "no army is played by a human");
+    }
 
-        if (human == 0U)
-        {
-            continue;
-        }
+    session.viewer = static_cast<int>(std::distance(players.begin(), first));
 
-        if (!anyHuman)
-        {
-            session.viewer = side;
-        }
+    for (size_t side = 0; side < players.size(); side++)
+    {
+        const auto & player = players.at(side);
+        const Place place{log, "army", static_cast<int>(side) + 1};
+        session.armies.at(side).human = player.has_value();
 
-        anyHuman = true;
-
-        if ((human > 1U) || !readHuman(reader, session, catalog, side))
+        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(side)))
         {
             return false;
         }
     }
 
-    return anyHuman && !reader.failed;
+    return true;
 }
 
 } // namespace save_io

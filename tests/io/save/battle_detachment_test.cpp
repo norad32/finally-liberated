@@ -67,7 +67,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_UseDefenderExperience_If_Campaig
     setOnlyHuman(session, 1);
     session.armies.at(1).roster.mask = 1;
     session.armies.at(1).roster.experience.front() = 2;
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     const auto data = read("0.dat");
     CHECK(data.at(data.size() - 24 - (2UZ * 56) - 42 + 20) == 2);
 }

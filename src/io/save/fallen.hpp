@@ -1,16 +1,16 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
+
 struct Battle;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
-void writeFallen(Writer * writer, const Battle & battle);
-// The final list consumes the rest of the slot and marks wrecks on the staged map.
-[[nodiscard]] bool readFallen(Session * session, Reader * reader);
+[[nodiscard]] std::vector<battle_file::LossRecord> captureLosses(const Battle & battle);
+void restoreLosses(LoadLog & log, Session & session, std::span<const battle_file::LossRecord> records);
 
 } // namespace save_io

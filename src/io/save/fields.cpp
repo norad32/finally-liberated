@@ -8,109 +8,82 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
-#include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
-#include <utility>
+#include <vector>
 
 namespace slot_rules
 {
 
 constexpr int pulsePage = 988;
-constexpr int vortexPage = 984;
 constexpr int lastTerrain = board::fieldTerrain;
 constexpr int maximumHeight = 15;
 
 } // namespace slot_rules
 
-Asset save_io::savePulses(const Battle & battle)
+bool save_io::isFieldSpreading(const Battle & battle)
 {
-    constexpr size_t largestRecord = 230; // Pulsa adds radius and direction to the Vortex layout.
-    save_io::Writer output(sizeof(uint32_t) + (largestRecord * static_cast<size_t>(battle.pulseCount)));
-    auto * writer = &output;
-    put32(writer, battle.pulseCount);
+    return std::ranges::any_of(std::span{battle.pulses}.first(battle.pulseCount),
+                               [](const Pulse & field) { return field.phase < PulsePhase::Settling; });
+}
 
-    for (const auto & field : std::span{battle.pulses}.first(battle.pulseCount))
+std::optional<std::vector<save_io::SavedPulse>> save_io::capturePulses(const Battle & battle)
+{
+    if (isFieldSpreading(battle))
     {
-        const auto * p = &field;
-
-        if (p->phase < PulsePhase::Settling)
-        {
-            writer->failed = true;
-        }
-
-        put32(writer, p->vortex ? slot_rules::vortexPage : slot_rules::pulsePage);
-        put32(writer, p->owner);
-
-        for (int j = 0; std::cmp_less(j, game_limits::pulseCells); j++)
-        {
-            put32(writer, p->snapshot.terrain.at(j));
-        }
-
-        for (int j = 0; std::cmp_less(j, game_limits::pulseCells); j++)
-        {
-            put32(writer, p->snapshot.height.at(j));
-        }
-
-        put32(writer, static_cast<uint32_t>(p->marked));
-        put16(writer, p->center.x);
-        put16(writer, p->center.y);
-        put32(writer, p->state);
-
-        if (!p->vortex)
-        {
-            put32(writer, p->radius);
-            put32(writer, p->direction);
-        }
-
-        put16(writer, p->weapon->key);
+        return std::nullopt;
     }
 
-    if (output.failed)
+    std::vector<SavedPulse> saved;
+
+    for (const Pulse & field : std::span{battle.pulses}.first(battle.pulseCount))
     {
-        return {};
+        SavedPulse & pulse = saved.emplace_back();
+        battle_file::PulseRecord & record = pulse.pulse;
+        record.page = field.vortex ? SavedPulse::vortexPage : slot_rules::pulsePage;
+        record.owner = field.owner;
+        std::ranges::copy(field.snapshot.terrain, record.terrain.begin());
+        std::ranges::copy(field.snapshot.height, record.height.begin());
+        record.marked = static_cast<uint32_t>(field.marked);
+        record.x = field.center.x;
+        record.y = static_cast<int16_t>(field.center.y);
+        record.state = field.state;
+        pulse.weapon = field.weapon->key;
+
+        if (!field.vortex)
+        {
+            pulse.motion = battle_file::PulseMotionRecord{.radius = field.radius, .direction = field.direction};
+        }
     }
 
-    output.storage.size = output.contents().size;
-    return std::move(output.storage);
+    return saved;
 }
 
 namespace
 {
 
-bool readSnapshot(Reader * reader, FieldSnapshot & snapshot)
+bool restoreSnapshot(const save_io::battle_file::PulseRecord & record, FieldSnapshot & snapshot)
 {
-    for (auto & terrain : snapshot.terrain)
+    if (std::ranges::any_of(record.terrain, [](uint32_t terrain) { return terrain > slot_rules::lastTerrain; }) ||
+        std::ranges::any_of(record.height, [](uint32_t height) { return height > slot_rules::maximumHeight; }))
     {
-        const unsigned value = dword(reader);
-
-        if (value > slot_rules::lastTerrain)
-        {
-            return false;
-        }
-
-        terrain = static_cast<uint8_t>(value);
+        return false;
     }
 
-    for (auto & height : snapshot.height)
-    {
-        const unsigned value = dword(reader);
-
-        if (value > slot_rules::maximumHeight)
-        {
-            return false;
-        }
-
-        height = static_cast<uint8_t>(value);
-    }
-
-    return !reader->failed;
+    const auto narrow = [](uint32_t value) { return static_cast<uint8_t>(value); };
+    std::ranges::transform(record.terrain, snapshot.terrain.begin(), narrow);
+    std::ranges::transform(record.height, snapshot.height.begin(), narrow);
+    return true;
 }
 
 bool restoreField(Map & map, Pulse & field)
@@ -143,67 +116,78 @@ bool restoreField(Map & map, Pulse & field)
 
 } // namespace
 
-bool save_io::loadPulses(Game * game, Reader * reader, Phase phase)
+bool save_io::restorePulses(Game & game, std::span<const SavedPulse> saved, Phase phase)
 {
-    Session * session = &game->session;
-    Battle * battle = session->battle.get();
-    const unsigned count = dword(reader);
+    Session & session = game.session;
+    Battle & battle = *session.battle;
 
-    if (count > battle->pulses.size())
+    if (saved.size() > battle.pulses.size())
     {
         return false;
     }
 
     bool incoming = false;
 
-    for (unsigned i = 0; i < count; i++)
+    for (size_t i = 0; i < saved.size(); i++)
     {
-        Pulse * p = &battle->pulses.at(i);
-        *p = {};
+        const auto & [record, motion, weapon] = saved.subspan(i).front();
+        Pulse & pulse = battle.pulses.at(i);
+        pulse = {};
+        pulse.vortex = record.page == SavedPulse::vortexPage;
 
-        const auto page = dword(reader);
-        p->vortex = page == slot_rules::vortexPage;
-
-        if (p->vortex ? (battle->timing.vortex.front().count == 0)
-                      : ((page != slot_rules::pulsePage) || (battle->timing.pulse.front().count == 0)))
+        if (pulse.vortex ? (battle.timing.vortex.front().count == 0)
+                         : ((record.page != slot_rules::pulsePage) || (battle.timing.pulse.front().count == 0)))
         {
             return false;
         }
 
-        p->owner = binary::signedDword(reader);
+        pulse.owner = record.owner;
 
-        if (static_cast<unsigned>(p->owner) >= game_limits::armySlots)
+        if ((static_cast<unsigned>(pulse.owner) >= game_limits::armySlots) || !restoreSnapshot(record, pulse.snapshot) ||
+            (record.marked != static_cast<uint32_t>(!pulse.vortex)))
         {
             return false;
         }
 
-        incoming |= (game->sharedTurn != 0) || (p->owner == session->turn);
+        incoming |= (game.sharedTurn != 0) || (pulse.owner == session.turn);
+        pulse.marked = !pulse.vortex;
+        pulse.center = {.x = record.x, .y = record.y};
+        pulse.state = record.state;
 
-        if (!readSnapshot(reader, p->snapshot) || (dword(reader) != static_cast<unsigned>(!p->vortex)))
+        if (motion)
         {
-            return false;
+            pulse.radius = motion->radius;
+            pulse.direction = motion->direction;
         }
 
-        p->marked = !p->vortex;
-        p->center.x = word(reader);
-        p->center.y = static_cast<int16_t>(word(reader));
-        p->state = binary::signedDword(reader);
+        pulse.weapon = findWeapon(&game.catalog, weapon);
 
-        if (!p->vortex)
-        {
-            p->radius = binary::signedDword(reader);
-            p->direction = binary::signedDword(reader);
-        }
-
-        p->weapon = findWeapon(&game->catalog, word(reader));
-
-        if (reader->failed || (mapCell(session->map, p->center.x, p->center.y) == nullptr) || (p->weapon == nullptr) ||
-            !restoreField(session->map, *p))
+        if ((mapCell(session.map, pulse.center.x, pulse.center.y) == nullptr) || (pulse.weapon == nullptr) ||
+            !restoreField(session.map, pulse))
         {
             return false;
         }
     }
 
-    battle->pulseCount = static_cast<int>(count);
-    return !reader->failed && ((phase != Phase::PulsesActive) || incoming);
+    battle.pulseCount = static_cast<int>(saved.size());
+    return (phase != Phase::PulsesActive) || incoming;
+}
+
+std::vector<uint8_t> save_io::savePulses(const Battle & battle)
+{
+    std::vector<uint8_t> bytes;
+
+    if (const auto pulses = capturePulses(battle))
+    {
+        RecordWriter{bytes}.counted<uint32_t>(*pulses);
+    }
+
+    return bytes;
+}
+
+bool save_io::loadPulses(Game * game, Reader * reader, Phase phase)
+{
+    std::vector<SavedPulse> pulses;
+    RecordReader{*reader}.counted<uint32_t>(pulses);
+    return !reader->failed && restorePulses(*game, pulses, phase);
 }

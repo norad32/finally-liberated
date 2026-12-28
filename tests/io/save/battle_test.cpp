@@ -31,51 +31,60 @@ struct QuickSave : test_support::BattleSave
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectUnrecordedLoss", "[io][save][battle]")
 {
     battle.fallenCount = 1;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK_FALSE(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringShot", "[io][save][battle]")
 {
     battle.shotCount = 1;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK_FALSE(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][save][battle]")
 {
     battle.pushCount = 1;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK_FALSE(isAllowed());
+}
+
+TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
+{
+    battle.pulseCount = 1;
+    battle.pulses.front().phase = PulsePhase::Expanding;
+    const auto saved = saveSlot(game.get(), 1, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::Busy);
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowReviewAutosaveDuringBlast", "[io][save][battle]")
 {
     battle.blastCount = 1;
     session.review = 1;
-    CHECK(saveSlot(game.get(), 0, "Battle"));
+    CHECK(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", "[io][save][battle]")
 {
     battle.blastCount = 1;
     session.review = 1;
-    CHECK_FALSE(saveSlot(game.get(), 1, "Battle"));
+    CHECK_FALSE(isAllowed(1));
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringTurnEffects", "[io][save][battle]")
 {
     battle.phase.activatePulses(false);
-    CHECK(saveSlot(game.get(), 0, "Battle"));
+    CHECK(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualSaveDuringHandover", "[io][save][battle]")
 {
     battle.phase.handOver();
-    CHECK_FALSE(saveSlot(game.get(), 1, "Battle"));
+    CHECK_FALSE(isAllowed(1));
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveInCloseCombat", "[io][save][battle]")
 {
     battle.phase.fight();
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
+    CHECK_FALSE(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewRoundInOpeningBattle", "[io][save][battle]")
@@ -84,7 +93,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewRoundInOpeningBattl
     session.difficulty = 75;
     session.round = 16;
     session.review = 1;
-    CHECK(saveSlot(game.get(), 0, "Battle"));
+    CHECK(isAllowed());
 }
 
 TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpanding", "[io][save][battle]")
@@ -102,6 +111,6 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeCa
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.pulseCount = 1;
     battle.pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").ends_with("\x1c\x04\0\0\0\0"sv));
 }

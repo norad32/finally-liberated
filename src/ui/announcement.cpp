@@ -87,6 +87,18 @@ void startTurn(Game * game, Session * session)
     std::ignore = submit(*game, battle_command::ShowRange{});
 }
 
+// Once is enough, unless an autosave worked in between.
+void reportAutosave(Game * game)
+{
+    BattleView & view = *game->session.battleView;
+
+    if ((game->screen == Screen::Battle) && view.autosaveFailed && !view.autosaveFailureShown)
+    {
+        view.autosaveFailureShown = true;
+        battle_view::showError(game, "The autosave failed. Save the game yourself to keep your progress.");
+    }
+}
+
 void handleButton(Game * game, Input input, Session * session)
 {
     if ((game->screen == Screen::Briefing) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn))
@@ -109,6 +121,7 @@ void handleButton(Game * game, Input input, Session * session)
                 game->pressed = 0;
                 session->battleView->repaint = true;
                 startTurn(game, session);
+                reportAutosave(game);
                 return;
             }
 

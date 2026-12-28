@@ -72,6 +72,7 @@ if(FL_BUILD_GAME)
         campaign/strategic_map_test.cpp
         io/save_test.cpp
         io/save/aircraft_pose_test.cpp
+        io/save/archive_test.cpp
         io/save/battle_test.cpp
         io/save/battle_detachment_test.cpp
         io/save/battle_header_test.cpp
@@ -79,7 +80,7 @@ if(FL_BUILD_GAME)
         io/save/battle_unit_test.cpp
         io/save/campaign_forces_test.cpp
         io/save/campaign_regions_test.cpp
-        io/save/campaign_stage_test.cpp
+        io/save/campaign_test.cpp
         io/save/company_header_test.cpp
         io/save/detachment_header_test.cpp
         io/save/equipment_test.cpp
@@ -88,10 +89,12 @@ if(FL_BUILD_GAME)
         io/save/header_test.cpp
         io/save/objectives_test.cpp
         io/save/player_header_test.cpp
+        io/save/repair_test.cpp
         io/save/reserves_test.cpp
         io/save/roster_test.cpp
         io/save/roster_company_test.cpp
         io/save/roster_detachment_test.cpp
+        io/save/save_game_test.cpp
         io/save/selection_test.cpp
         io/save/session_test.cpp
         io/save/squad_pose_test.cpp
@@ -102,6 +105,7 @@ if(FL_BUILD_GAME)
         ui/battle_view_test.cpp
         ui/campaign_view_test.cpp
         ui/menu_test.cpp
+        ui/quick_test.cpp
     )
 endif()
 

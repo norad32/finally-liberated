@@ -23,6 +23,7 @@
 #include <span>
 #include <stdio.h>  // NOLINT(modernize-deprecated-headers) POSIX fdopen, getline, renameat
 #include <stdlib.h> // NOLINT(modernize-deprecated-headers) POSIX mkstemp
+#include <string>
 #include <string_view>
 #include <strings.h>
 #include <sys/stat.h>
@@ -590,6 +591,36 @@ catch (const std::bad_alloc &)
     return false;
 }
 
+namespace
+{
+
+// Windows treats 1.dat and 1.DAT as the same file. Returns every spelling that exists.
+std::vector<std::string> spellings(int directory, const char * name)
+{
+    std::vector<std::string> found;
+    const int copy = openat(directory, ".", O_RDONLY | O_DIRECTORY);
+
+    if (copy < 0)
+    {
+        return found;
+    }
+
+    if (const auto dir = directoryStream(copy))
+    {
+        while (const auto * entry = readdir(dir.get()))
+        {
+            if (strcasecmp(std::data(entry->d_name), name) == 0)
+            {
+                found.emplace_back(std::data(entry->d_name));
+            }
+        }
+    }
+
+    return found;
+}
+
+} // namespace
+
 SaveFile::~SaveFile()
 {
     if (fd_ >= 0)
@@ -641,14 +672,14 @@ SaveFile::CreateResult SaveFile::tryCreate(const char * root, int number)
     return CreateResult::Created;
 }
 
-bool SaveFile::commit(int slot, File contents)
+bool SaveFile::commit(int slot, std::span<const uint8_t> contents)
 {
-    if ((fd_ < 0) || (contents.size == 0U))
+    if ((fd_ < 0) || contents.empty())
     {
         return false;
     }
 
-    auto remaining = contents.view();
+    auto remaining = std::as_bytes(contents);
 
     while (!remaining.empty())
     {
@@ -661,26 +692,42 @@ bool SaveFile::commit(int slot, File contents)
 
         if (n <= 0)
         {
+            errno = n == 0 ? EIO : errno;
             return false;
         }
 
         remaining = remaining.subspan(static_cast<size_t>(n));
     }
 
-    if (close(std::exchange(fd_, -1)) != 0)
+    // The contents must be on the disk before they replace the old save.
+    if ((fsync(fd_) != 0) || (close(std::exchange(fd_, -1)) != 0))
     {
         return false;
     }
 
-    std::array<char, record_size::temporaryNameBytes> target{};
-    text::write(target, "%d.dat", slot);
+    std::array<char, record_size::temporaryNameBytes> name{};
+    text::write(name, "%d.dat", slot);
+    const std::string usual{name.data()};
+    const std::vector<std::string> existing = spellings(directory_, usual.c_str());
+    const std::string target = existing.empty() || std::ranges::contains(existing, usual) ? usual : existing.front();
 
-    if (renameat(directory_, name_.data(), directory_, target.data()) != 0)
+    if (renameat(directory_, name_.data(), directory_, target.c_str()) != 0)
     {
         return false;
     }
 
     *name_.data() = '\0';
+
+    // A slot that exists twice can't be loaded.
+    for (const std::string & other : existing)
+    {
+        if (other != target)
+        {
+            unlinkat(directory_, other.c_str(), 0);
+        }
+    }
+
+    fsync(directory_);
     return true;
 }
 

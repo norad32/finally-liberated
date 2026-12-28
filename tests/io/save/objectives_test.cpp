@@ -17,7 +17,7 @@ constexpr size_t objectiveOffset = 6523;
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayerCountImmediatelyAfterEmptyObjectiveList", "[io][save][objectives]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(objectiveOffset, 8) == "\0\0\0\0\x02\0\0\0"sv);
 }
 
@@ -30,7 +30,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOwnersPairedWithReversedObject
     session.objectiveOwner.front() = 0;
     session.objectiveOwner.at(1) = 1;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     constexpr auto expected = "\x02\0\0\0"
                               "\0\0\0\0\x3c\0\0\0\x13\0\0\0\x01\0\0\0"
                               "\0\0\0\0\x0e\0\0\0\x1b\0\0\0\0\0\0\0"sv;
@@ -43,6 +43,6 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteAllOwnerBitsSet_If_ObjectiveI
     game->session.skirmish.objectives.front() = {8, 12};
     game->session.objectiveOwner.front() = -1;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(objectiveOffset + 16, 4) == "\xff\xff\xff\xff"sv);
 }

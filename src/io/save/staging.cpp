@@ -5,13 +5,21 @@
 #include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/header_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle.hpp"
-#include "io/save/format.hpp"
 #include "io/save/header.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/session.hpp"
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <memory>
 #include <new>
+#include <span>
 #include <utility>
 
 namespace save_io
@@ -20,10 +28,10 @@ namespace save_io
 namespace
 {
 
-void initializeStage(Game & next, const Game & game, File file, const SlotHeader & header, bool validating)
+void initializeStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
 {
     next.root = game.root;
-    next.sharedTurn = static_cast<int>(header.sharedTurn);
+    next.sharedTurn = static_cast<int>(saved.sharedTurn);
     next.font = Asset::borrow(game.font.asFile());
     next.x = game.x;
     next.y = game.y;
@@ -40,13 +48,12 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
     }
 
     Session & session = next.session;
-    session.regionFile = Asset::borrow(file);
-    session.saved_session = header.savedSession;
-    session.budget = header.budget;
-    session.side = header.side;
-    session.flags = header.flags;
+    session.savedProgress = encode(saved.progress);
+    session.budget = saved.slot.budget;
+    session.side = saved.slot.side;
+    session.flags = std::bit_cast<int>(saved.slot.flags);
     session.resumed_loop = game.session.battle && game.session.restored;
-    session.show_hint = !game.session.battle && (binary::masked(header.flags, session_flag::quickBattle) != 0) &&
+    session.show_hint = !game.session.battle && ((saved.slot.flags & session_flag::quickBattle) != 0U) &&
                         ((game.session.regionCount != 0) || (game.nextUnitId != 0U));
     // Quick Battle inherits the current difficulty.
     session.difficulty = game.session.difficulty;
@@ -54,90 +61,97 @@ void initializeStage(Game & next, const Game & game, File file, const SlotHeader
 
 void discardStage(Game & staged)
 {
-    staged.session.regionFile = {};
     endSession(&staged);
 }
 
-std::unique_ptr<Game> stageSlot(Game & game, File file, bool validating)
+// The original shows the values of a save that is too short in the menu.
+void exposeSlot(Game & game, std::span<const uint8_t> bytes)
 {
-    Reader reader{.p = file.bytes, .left = file.size};
-    SlotHeader header;
-    const auto status = readSlotHeader(reader, header);
+    Reader reader = readerOf(bytes);
+    const auto slot = decode<header_file::SlotRecord>(reader);
 
-    // A short Win32 load exposes the prefix at the menu, but never overwrites an active game.
-    if ((status == HeaderStatus::ShortSession) && !game.session.battle && !game.session.strategicMap)
+    if (slot && (slot->version == saveVersion) && (reader.left < encode(header_file::CampaignRecord{}).size()) &&
+        !game.session.battle && !game.session.strategicMap)
     {
-        game.session.budget = header.budget;
-        game.session.side = header.side;
-        game.session.flags = header.flags;
+        game.session.budget = slot->budget;
+        game.session.side = slot->side;
+        game.session.flags = std::bit_cast<int>(slot->flags);
     }
+}
 
-    if (status != HeaderStatus::Complete)
+std::expected<std::unique_ptr<Game>, LoadError>
+stageGame(LoadLog & log, const Game & game, const SaveGame & saved, bool validating)
+{
+    if (auto checked = checkSave(saved); !checked)
     {
-        return nullptr;
+        return std::unexpected(std::move(checked.error()));
     }
 
     std::unique_ptr<Game> staged{new (std::nothrow) Game{}};
 
     if (!staged)
     {
-        return nullptr;
+        return std::unexpected(LoadError{.kind = LoadFailure::NoMemory, .detail = "no memory for the battle"});
     }
 
-    initializeStage(*staged, game, file, header, validating);
-    const auto destination = readSessionBody(reader, staged->session, staged->rng, staged->catalog, header.scenario);
+    initializeStage(*staged, game, saved, validating);
+    const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalog);
 
-    if (destination &&
-        ((*destination == Destination::Battle) ? restoreBattle(reader, *staged) : openStrategicMap(staged.get(), false)))
+    if (destination && ((*destination == Destination::Battle) ? (saved.battle && restoreBattle(log, *saved.battle, *staged))
+                                                              : openStrategicMap(staged.get(), false)))
     {
         return staged;
     }
 
     discardStage(*staged);
-    return nullptr;
+    return std::unexpected(log.error());
 }
 
 } // namespace
 
-bool validateSlot(Game & game, File contents, int slot)
+std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved)
 {
-    // A friendly move can separate a regiment from its last battlefield.
-    // Manual handover saves also need selection and pose validation.
-    const Session & session = game.session;
-    const bool checkBattle =
-        session.battle &&
-        (isHotseat(session) || ((session.forceCount != 0) && (((session.flags & session_flag::defense) != 0) ||
-                                                              ((session.flags & slot_rules::reinforcedFlag) == 0))));
-
-    if ((slot == 0) || (!checkBattle && !session.strategicMap))
-    {
-        return true;
-    }
-
-    auto staged = stageSlot(game, contents, true);
+    LoadLog log;
+    auto staged = stageGame(log, game, saved, true);
 
     if (!staged)
     {
-        return false;
+        return std::unexpected(std::move(staged.error()));
     }
 
-    discardStage(*staged);
-    return true;
+    discardStage(**staged);
+    return {};
 }
 
-bool restoreSlot(Game & game, Asset file)
+std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes)
 {
-    auto next = stageSlot(game, file.asFile(), false);
+    const auto saved = decodeSave(bytes);
 
-    if (!next)
+    if (!saved)
     {
-        return false;
+        exposeSlot(game, bytes);
+        return std::unexpected(saved.error());
     }
+
+    LoadLog log;
+
+    if (const size_t used = encodeSave(*saved).size(); used < bytes.size())
+    {
+        log.repair("{} unknown bytes at the end", bytes.size() - used);
+    }
+
+    auto staged = stageGame(log, game, *saved, false);
+
+    if (!staged)
+    {
+        return std::unexpected(std::move(staged.error()));
+    }
+
+    const std::unique_ptr<Game> next = std::move(*staged);
 
     const bool duringBattle = game.session.battle != nullptr;
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
-    next->session.regionFile = std::move(file);
     game.session = std::move(next->session);
     game.sharedTurn = next->sharedTurn;
 
@@ -170,7 +184,7 @@ bool restoreSlot(Game & game, Asset file)
         enterBattle(&game);
     }
 
-    return true;
+    return log.repairs();
 }
 
 } // namespace save_io

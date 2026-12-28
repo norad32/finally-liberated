@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -7,14 +8,12 @@
 struct Catalog;
 struct DetachmentCard;
 struct Session;
-struct Reader;
-struct Session;
 struct UnitType;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
 struct DetachmentContext
 {
@@ -23,7 +22,6 @@ struct DetachmentContext
     int experience;
 };
 
-// The unit records immediately following the header form one run per type.
 struct UnitRun
 {
     const UnitType * type{};
@@ -36,13 +34,15 @@ struct DetachmentHeader
     int count{};
     uint32_t flags{};
     std::array<UnitRun, 4> runs{};
-
-    [[nodiscard]] int missingUnitPoints() const;
 };
 
-[[nodiscard]] bool
-writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card);
-[[nodiscard]] std::optional<DetachmentHeader>
-readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog, DetachmentContext context, int rosterIndex);
+[[nodiscard]] std::optional<battle_file::DetachmentRecord>
+captureDetachmentHeader(const Session & session, DetachmentContext context, const DetachmentCard & card);
+[[nodiscard]] std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
+                                                                      const battle_file::DetachmentRecord & record,
+                                                                      Session & session,
+                                                                      const Catalog & catalog,
+                                                                      DetachmentContext context,
+                                                                      int rosterIndex);
 
 } // namespace save_io

@@ -92,7 +92,7 @@ TEST_CASE_METHOD(StructureSave, "RestoreStructures_Should_RejectUnknownBuilding"
 TEST_CASE_METHOD(StructureSave, "SaveSlot_Should_ReverseRestoredStructureRecords", "[io][save][structures]")
 {
     REQUIRE(restore());
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
 
     const auto expected = std::string{"\x02\0", 2}.append(second).append(first);
     CHECK(read("0.dat").contains(expected));

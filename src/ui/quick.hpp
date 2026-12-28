@@ -188,6 +188,8 @@ void confirmRepair(Game * game, bool accept);
 int buyCard(Game * game, const DetachmentCard * card);
 void acceptArmy(Game * game);
 void finishArmy(Game * game);
+// The company on the screen, or the first one if the player cancelled its leader list.
+[[nodiscard]] int chosenCompany(const QuickGame & quick);
 bool openArmory(Game * game);
 void drawArmory(Game * game);
 void armoryInput(Game * game, Input input);

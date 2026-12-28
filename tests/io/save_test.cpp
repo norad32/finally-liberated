@@ -1,7 +1,7 @@
-#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "fl/platform/files.hpp"
 #include "support/battle_save.hpp"
+#include "support/quick_battle.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -14,15 +14,8 @@ namespace
 
 using test_support::BattleSave;
 
-struct ManualSlot : BattleSave
+struct ManualSlot : test_support::QuickBattle
 {
-    ManualSlot()
-    {
-        game->session.side = faction_id::imperial;
-        game->session.armies.front().faction = faction_id::imperial;
-        game->session.armies.at(1).faction = faction_id::ork;
-    }
-
     [[nodiscard]] SaveRow listedSlot() const
     {
         std::vector<SaveRow> rows;
@@ -51,7 +44,7 @@ TEST_CASE_METHOD(ManualSlot, "ListSlots_Should_KeepManualTitle_If_ReplacementIsR
     CHECK(std::string_view{slot.title.data()} == "Before the attack");
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_RetryTemporaryNameCollision", "[io][save][slot]")
+TEST_CASE_METHOD(test_support::QuickBattle, "SaveSlot_Should_RetryTemporaryNameCollision", "[io][save][slot]")
 {
     // A new game's first temporary filename is 00000.TMP.
     write("00000.TMP", "occupied");
@@ -62,7 +55,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_RetryTemporaryNameCollision", "[io
     CHECK(draws == 2);
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_LeaveOccupiedTemporaryFileIntact", "[io][save][slot]")
+TEST_CASE_METHOD(test_support::QuickBattle, "SaveSlot_Should_LeaveOccupiedTemporaryFileIntact", "[io][save][slot]")
 {
     write("00000.TMP", "occupied");
     REQUIRE(saveSlot(game.get(), 0, "Battle"));

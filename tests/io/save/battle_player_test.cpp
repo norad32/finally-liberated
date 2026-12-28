@@ -21,7 +21,7 @@ struct HotseatSave : TacticalSave
 
     [[nodiscard]] std::string savedCompany() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // The last company has one detachment with two unextended units.
         constexpr size_t headerBytes = 34;
@@ -35,7 +35,7 @@ struct HotseatSave : TacticalSave
 
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteTwoAsPlayerCount", "[io][save][tactical]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(6527, 4) == "\x02\0\0\0"sv);
 }
 

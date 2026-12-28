@@ -1,15 +1,18 @@
 #pragma once
 
-class Asset;
-struct File;
+#include "fl/io/save.hpp"
+#include <cstdint>
+#include <expected>
+#include <span>
+
 struct Game;
 
 namespace save_io
 {
 
-// A preflight borrows the writer's bytes. A successful load must keep the
-// backing asset alive for the restored session's regional and roster slices.
-[[nodiscard]] bool validateSlot(Game & game, File contents, int slot);
-[[nodiscard]] bool restoreSlot(Game & game, Asset file);
+struct SaveGame;
+
+[[nodiscard]] std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved);
+[[nodiscard]] std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes);
 
 } // namespace save_io

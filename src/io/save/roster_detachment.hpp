@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <cstdint>
 
 struct Catalog;
@@ -11,7 +12,7 @@ struct Regiment;
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
 enum class RosterKind : uint8_t
 {
@@ -20,11 +21,9 @@ enum class RosterKind : uint8_t
     Campaign,
 };
 
-void writeRosterDetachment(Writer & writer,
-                           const PlayerRoster & roster,
-                           const DetachmentCard & card,
-                           int index,
-                           RosterKind kind);
-[[nodiscard]] bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side);
+[[nodiscard]] roster_file::DetachmentRecord
+captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind);
+[[nodiscard]] bool
+restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side);
 
 } // namespace save_io

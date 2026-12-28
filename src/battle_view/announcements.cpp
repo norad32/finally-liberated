@@ -4,6 +4,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <print>
 #include <variant>
 
@@ -47,15 +48,47 @@ void announce(Game & game, const battle_event::ReviewEnded & /*event*/)
     battle_view::review(&game);
 }
 
-void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
+void writeAutosave(Game & game)
 {
-    if ((game.options.autosave != 0) && (game.saves != nullptr) && !saveSlot(&game, 0, "AUTOSAVE"))
+    if ((game.options.autosave == 0) || (game.saves == nullptr))
     {
-        std::println(stderr, "Could not write autosave");
+        return;
+    }
+
+    const auto saved = saveSlot(&game, 0, "AUTOSAVE");
+    BattleView & view = *game.session.battleView;
+    view.autosaveDue = !saved && (saved.error().kind == SaveFailure::Busy);
+
+    if (view.autosaveDue)
+    {
+        return;
+    }
+
+    view.autosaveFailed = !saved;
+    view.autosaveFailureShown = view.autosaveFailureShown && !saved;
+
+    if (!saved)
+    {
+        std::println(stderr, "Cannot write the autosave: {}", saved.error().detail);
     }
 }
 
+void announce(Game & game, const battle_event::AutosaveDue & /*event*/)
+{
+    // The battle was never at rest during the whole last turn.
+    game.session.battleView->autosaveFailed |= game.session.battleView->autosaveDue;
+    writeAutosave(game);
+}
+
 } // namespace
+
+void battle_announcements::writeDueAutosave(Game & game)
+{
+    if (game.session.battle && game.session.battleView->autosaveDue)
+    {
+        writeAutosave(game);
+    }
+}
 
 void battle_announcements::listen(Game & game)
 {

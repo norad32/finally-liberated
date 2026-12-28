@@ -14,12 +14,14 @@ target_sources(fl_game PRIVATE
     fallen.cpp
     fields.cpp
     header.cpp
+    load_log.cpp
     objectives.cpp
     player_header.cpp
     reserves.cpp
     roster.cpp
     roster_company.cpp
     roster_detachment.cpp
+    save_game.cpp
     selection.cpp
     session.cpp
     squad_pose.cpp

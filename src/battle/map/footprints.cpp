@@ -5,6 +5,8 @@
 #include "fl/buffer.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/text.hpp"
 #include "io/structures.hpp"
@@ -18,6 +20,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -328,6 +331,13 @@ void markWreck(Map & map, const UnitType & unitType, Position position, int dire
 
 bool restoreStructures(Reader * reader, Map & map)
 {
+    std::vector<save_io::battle_file::StructureRecord> records;
+    save_io::RecordReader{*reader}.counted<uint16_t>(records);
+    return !reader->failed && restoreStructures(records, map);
+}
+
+bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map)
+{
     for (int i = map.structures - 1; i >= 0; i--)
     {
         apply(map, &map.objects.at(i), FootprintMode::Remove);
@@ -335,7 +345,7 @@ bool restoreStructures(Reader * reader, Map & map)
 
     map.objects = {};
 
-    if (!structure_io::read(*reader, map))
+    if (!structure_io::restore(records, map))
     {
         return false;
     }

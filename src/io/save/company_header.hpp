@@ -1,15 +1,15 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 #include <span>
 
 struct Session;
-struct Reader;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
 struct CompanyHeader
 {
@@ -17,8 +17,12 @@ struct CompanyHeader
     unsigned heading;
 };
 
-void writeCompanyHeader(Writer & writer, const Session & session, int side, int company, std::span<const int> detachments);
-[[nodiscard]] std::optional<CompanyHeader>
-readCompanyHeader(Reader & reader, const Session & session, unsigned company, unsigned compact);
+[[nodiscard]] battle_file::CompanyRecord
+captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments);
+[[nodiscard]] std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
+                                                                const battle_file::CompanyRecord & record,
+                                                                const Session & session,
+                                                                unsigned company,
+                                                                unsigned compact);
 
 } // namespace save_io

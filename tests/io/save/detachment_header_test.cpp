@@ -30,7 +30,7 @@ struct DetachmentSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedDetachment() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         // Version 1090, after the empty human roster, two players and one company header.
         return read("0.dat").substr(6693, 42);
     }

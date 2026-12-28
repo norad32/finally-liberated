@@ -4,10 +4,12 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/aircraft_pose.hpp"
+#include "io/save/load_log.hpp"
 #include <cstdint>
+#include <span>
 #include <utility>
 
 namespace save_io
@@ -16,29 +18,50 @@ namespace save_io
 namespace
 {
 
-bool validWithdrawal(const Session & session)
+void restoreWithdrawal(LoadLog & log, Session & session)
 {
     constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
-    bool ready = false;
+
+    for (Unit & unit : std::span{session.units}.first(session.count))
+    {
+        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.side != session.turn))
+        {
+            continue;
+        }
+
+        log.replace("movement of a retreating unit", std::exchange(unit.movement, 0), 0);
+        log.replace("snap fire of a retreating unit", std::exchange(unit.snapFireShots, 0), 0);
+        log.replace("shots of a retreating unit", std::exchange(unit.uses, 0), 0);
+    }
+}
+
+bool isStrikeAircraft(const Unit & unit)
+{
+    return ((unit.flags & unit_flag::aircraft) != 0U) && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U);
+}
+
+int unitBeforeStrike(const Session & session, unsigned reference)
+{
+    int first = -1;
 
     for (int i = 0; i < session.count; i++)
     {
         const Unit & unit = session.units.at(i);
 
-        if ((unit.flags & withdrawMask) != withdrawMask)
+        if (isStrikeAircraft(unit) || (unit.side != session.viewer) || unit.transportId)
         {
             continue;
         }
 
-        if ((unit.side != session.turn) || (unit.movement != 0) || (unit.snapFireShots != 0) || (unit.uses != 0))
+        if ((reference != 0U) && (unit.id == UnitId{reference - 1}))
         {
-            return false;
+            return i;
         }
 
-        ready = true;
+        first = first < 0 ? i : first;
     }
 
-    return ready;
+    return first;
 }
 
 bool validSelectionSide(const Session & session, Phase phase, int side)
@@ -54,30 +77,30 @@ bool validSelectionSide(const Session & session, Phase phase, int side)
         return true;
     }
 
-    // At a handover the outgoing army is still selected.
     return (side == session.viewer) || (handover && (side != session.turn));
 }
 
 } // namespace
 
-void writeSelection(Writer & writer, const Session & session)
+battle_file::SelectionRecord captureSelection(const Session & session)
 {
-    // The file uses one-based unit IDs, not positions in the compacted unit array.
+    const auto reference = [](const Unit & unit) { return std::to_underlying(unit.id) + 1; };
     const Battle & battle = *session.battle;
-    put32(&writer, battle.noSelection ? 0 : std::to_underlying(session.units.at(session.selected).id) + 1);
-    put32(&writer, battle.laterTarget);
-    put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
-    const int prior = battle.priorSelection;
-    put32(&writer, prior < 0 ? 0 : std::to_underlying(session.units.at(prior).id) + 1);
+    const Unit & selected = session.units.at(session.selected);
+    battle_file::SelectionRecord record;
+    record.selected = battle.noSelection || selected.detached ? 0 : reference(selected);
+    record.laterTarget = battle.laterTarget;
+    record.strikeUsed = static_cast<uint32_t>(battle.strikeUsed);
+    record.priorSelection = battle.priorSelection < 0 ? 0 : reference(session.units.at(battle.priorSelection));
+    return record;
 }
 
-SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
+SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, Phase phase)
 {
-    const unsigned selected = dword(&reader);
-
-    if ((phase == Phase::Withdrawing) && (!validWithdrawal(session) || (selected != 0U)))
+    if (phase == Phase::Withdrawing)
     {
-        return SelectionStatus::Invalid;
+        restoreWithdrawal(log, session);
+        return SelectionStatus::Empty;
     }
 
     if (selected == 0U)
@@ -94,9 +117,10 @@ SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
             continue;
         }
 
+        // The last enemy unit can still be selected at the start of a turn. Then nothing is selected.
         if (unit.transportId || !validSelectionSide(session, phase, unit.side))
         {
-            return SelectionStatus::Invalid;
+            return SelectionStatus::Empty;
         }
 
         session.selected = i;
@@ -106,60 +130,56 @@ SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
     return SelectionStatus::Invalid;
 }
 
-bool readStrike(Reader & reader, Session & session, SelectionStatus selection)
+SelectionStatus
+restoreStrike(LoadLog & log, Session & session, const battle_file::SelectionRecord & record, SelectionStatus selection)
 {
-    const unsigned laterTarget = dword(&reader);
-    const unsigned used = dword(&reader);
-    const unsigned prior = dword(&reader);
-
-    if (reader.failed || (used > 1U) || ((prior != 0U) && (used == 0U)))
-    {
-        return false;
-    }
-
-    auto & battle = *session.battle;
-    battle.laterTarget = laterTarget;
-    battle.strikeUsed = used != 0U;
+    Battle & battle = *session.battle;
+    battle.laterTarget = record.laterTarget;
 
     if ((session.flags & session_flag::quickBattle) == 0)
     {
-        return !battle.strikeUsed;
+        log.replace("used air strike", record.strikeUsed, 0);
+        return selection;
     }
 
-    bool hasAircraft = false;
+    battle.strikeUsed = record.strikeUsed != 0U;
+    const int prior = unitBeforeStrike(session, record.priorSelection);
 
     for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = session.units.at(i);
+        Unit & unit = session.units.at(i);
 
-        if (((unit.flags & unit_flag::aircraft) == 0U) || ((unit.unitType->flags & unit_type_flag::strikeCraft) == 0U))
-        {
-            if ((prior != 0U) && (unit.id == UnitId{prior - 1}) && (unit.side == session.viewer) && !unit.transportId)
-            {
-                battle.priorSelection = i;
-            }
-
-            continue;
-        }
-
-        hasAircraft |= unit.side == session.viewer;
-
-        if ((unit.flags & unit_flag::destroyed) != 0U)
+        if (!isStrikeAircraft(unit) || ((unit.flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
 
-        if ((selection != SelectionStatus::Selected) || (i != session.selected) || (unit.side != session.viewer) ||
-            (prior == 0U))
+        if ((unit.side != session.viewer) || (prior < 0) || (battle.sortie != nullptr))
         {
-            return false;
+            log.repair("aircraft {} was in the air without an order", std::to_underlying(unit.id));
+            parkAircraft(session, unit);
+            continue;
         }
 
-        battle.sortie = &session.units.at(i);
+        if ((selection != SelectionStatus::Selected) || (session.selected != i))
+        {
+            log.repair("aircraft {} was in the air without being selected", std::to_underlying(unit.id));
+        }
+
+        session.selected = i;
+        selection = SelectionStatus::Selected;
+        battle.sortie = &unit;
+        battle.priorSelection = prior;
+        battle.strikeUsed = true;
+        log.replace("unit before the air strike", record.priorSelection, std::to_underlying(session.units.at(prior).id) + 1);
     }
 
-    return (!battle.strikeUsed || hasAircraft) && ((prior != 0U) == (battle.priorSelection >= 0)) &&
-           ((prior != 0U) == (battle.sortie != nullptr));
+    if ((battle.sortie == nullptr) && (record.priorSelection != 0U))
+    {
+        log.replace("unit before the air strike", record.priorSelection, 0);
+    }
+
+    return selection;
 }
 
 } // namespace save_io

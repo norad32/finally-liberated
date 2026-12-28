@@ -1381,7 +1381,7 @@ void finishArmy(Game * game)
     }
 
     PlayerRoster * army = &session->armies.at(side).roster;
-    army->currentCompany = quick->slot;
+    army->currentCompany = chosenCompany(*quick);
     army->budget = session->budget;
 
     const int first = session->count;

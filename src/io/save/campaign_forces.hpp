@@ -1,16 +1,16 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
+
 struct Catalog;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
-struct CampaignLoad;
-struct Writer;
+class LoadLog;
 
-void writeCampaignForces(Writer & writer, const Session & session);
-[[nodiscard]] bool readCampaignForces(Reader & reader, Session & session, const Catalog & catalog, const CampaignLoad & load);
+[[nodiscard]] bool
+restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalog & catalog);
 
 } // namespace save_io

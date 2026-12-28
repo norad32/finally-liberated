@@ -27,11 +27,11 @@ struct ReserveSave : test_support::BattleSave
 
     [[nodiscard]] std::string savedReserves() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // In this opening battle the lists follow an empty regiment. The force
         // index and a tactical battle with two empty players come next.
-        constexpr size_t reserveOffset = 6581;
+        constexpr size_t reserveOffset = 10741;
         constexpr size_t tailBytes = 4 + 206;
         REQUIRE(data.size() >= reserveOffset + tailBytes);
         return data.substr(reserveOffset, data.size() - reserveOffset - tailBytes);
@@ -115,10 +115,10 @@ TEST_CASE_METHOD(ReserveSave, "StoreCompany_Should_RejectTransfer_If_CompanyList
     CHECK_FALSE(reserve::storeCompany(session, 0));
 }
 
-TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_PreserveAutosave_If_ReserveDataExceedsSaveCapacity", "[io][save][reserves]")
+TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_KeepEveryReserve_If_ThereAreManyDetachments", "[io][save][reserves]")
 {
-    write("0.dat", "previous");
-    session.reserve_detachments.count = 1000;
-    REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
-    CHECK(read("0.dat") == "previous");
+    auto & loose = session.reserve_detachments;
+    loose.count = 1000;
+    loose.records.back().fill(0x31);
+    CHECK(savedReserves().substr(8 + (999 * 35), 35) == std::string(35, '1'));
 }

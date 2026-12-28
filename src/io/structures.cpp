@@ -1,71 +1,77 @@
 #include "io/structures.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
-#include "io/save/writer.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include <algorithm>
 #include <cstddef>
-#include <cstring>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace structure_io
 {
 
-// The ninth byte in Structure::name is the in-memory terminator.
-constexpr size_t nameBytes = 8;
-static_assert(map_limits::structureNameBytes == nameBytes + 1);
+using save_io::battle_file::StructureRecord;
 
 bool read(Reader & reader, Map & map)
 {
-    map.structures = word(&reader);
-
-    if (reader.failed || (static_cast<size_t>(map.structures) > reader.left / recordBytes))
-    {
-        return false;
-    }
-
-    map.objects.allocate(map.structures);
-
-    if ((map.structures != 0) && !map.objects)
-    {
-        return false;
-    }
-
-    for (int i = 0; i < map.structures; i++)
-    {
-        Structure & structure = map.objects.at(i);
-        memcpy(structure.name.data(), take(&reader, nameBytes), nameBytes);
-        structure.x = binary::signedWord(&reader);
-        structure.y = binary::signedWord(&reader);
-        structure.cost = dword(&reader);
-        structure.ruinCost = dword(&reader);
-        structure.damage = dword(&reader);
-        structure.flags = byte(&reader);
-        structure.collapseSet = dword(&reader);
-        structure.collapseAction = dword(&reader);
-        structure.resistance = byte(&reader);
-    }
-
-    return !reader.failed;
+    std::vector<StructureRecord> records;
+    save_io::RecordReader{reader}.counted<uint16_t>(records);
+    return !reader.failed && restore(records, map);
 }
 
-void write(save_io::Writer & writer, const Map & map)
+bool restore(std::span<const StructureRecord> records, Map & map)
 {
-    put16(&writer, map.structures);
+    map.structures = static_cast<int>(records.size());
+    map.objects.allocate(records.size());
+
+    if (!records.empty() && !map.objects)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < records.size(); i++)
+    {
+        const StructureRecord & record = records.subspan(i).front();
+        Structure & structure = map.objects.at(i);
+        std::ranges::copy(record.name, structure.name.begin());
+        structure.x = record.x;
+        structure.y = record.y;
+        structure.cost = record.cost;
+        structure.ruinCost = record.ruinCost;
+        structure.damage = record.damage;
+        structure.flags = record.flags;
+        structure.collapseSet = record.collapseSet;
+        structure.collapseAction = record.collapseAction;
+        structure.resistance = record.resistance;
+    }
+
+    return true;
+}
+
+std::vector<StructureRecord> capture(const Map & map)
+{
+    std::vector<StructureRecord> records;
 
     // Win32 prepends each structure when restoring the list.
     for (int i = map.structures - 1; i >= 0; i--)
     {
         const Structure & structure = map.objects.at(i);
-        append(&writer, structure.name.data(), nameBytes);
-        put16(&writer, structure.x);
-        put16(&writer, structure.y);
-        put32(&writer, structure.cost);
-        put32(&writer, structure.ruinCost);
-        put32(&writer, structure.damage);
-        put8(&writer, structure.flags);
-        put32(&writer, structure.collapseSet);
-        put32(&writer, structure.collapseAction);
-        put8(&writer, structure.resistance);
+        StructureRecord & record = records.emplace_back();
+        std::copy_n(structure.name.begin(), record.name.size(), record.name.begin());
+        record.x = structure.x;
+        record.y = structure.y;
+        record.cost = structure.cost;
+        record.ruinCost = structure.ruinCost;
+        record.damage = structure.damage;
+        record.flags = structure.flags;
+        record.collapseSet = structure.collapseSet;
+        record.collapseAction = structure.collapseAction;
+        record.resistance = structure.resistance;
     }
+
+    return records;
 }
 
 } // namespace structure_io

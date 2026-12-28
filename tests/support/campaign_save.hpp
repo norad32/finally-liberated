@@ -28,7 +28,7 @@ struct CampaignSave : BattleSave
 
     [[nodiscard]] std::string autosave() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         return read("0.dat");
     }
 };

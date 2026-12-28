@@ -3,10 +3,10 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/roster.hpp"
-#include "fl/io/reader.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 struct Battlefield;
 struct DetachmentCard;
@@ -35,7 +35,7 @@ struct Army
     int companies{};
     std::array<char, game_limits::commanderBytes> commander{};
     PlayerRoster roster{};
-    Reader source{};
+    std::vector<uint8_t> source;
 
     // One entry per detachment. Slots count from one within each company.
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};

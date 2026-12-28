@@ -72,7 +72,7 @@ struct Conquest : test_support::CampaignSave
     Conquest()
     {
         session.enemyRegion = 1;
-        region.retained = {.p = resident.data(), .left = resident.size()};
+        region.retained.assign(resident.begin(), resident.end());
         region.retainedCount = 1;
         region.enemy.companies = 1;
     }
