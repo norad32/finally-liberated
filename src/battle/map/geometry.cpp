@@ -56,7 +56,7 @@ int combat::longestSide(Pixel from, Pixel to)
     return std::max(abs(to.x - from.x), abs(to.y - from.y));
 }
 
-/* Mount and armour offsets share the same projection, including the
+/* Weapon slot and armour offsets share the same projection, including the
    separate truncations on diagonal bearings. */
 Pixel combat::project(int direction, Pixel offset)
 {

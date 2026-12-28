@@ -96,7 +96,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = (result != combat::ImpactResult::None) ? hitSpacingMs * i : 1,
-                    .height = weapon::mountHeight(attacker, 0),
+                    .height = weapon::weaponSlotHeight(attacker, 0),
                 },
         };
         shot.land(result);

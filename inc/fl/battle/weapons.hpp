@@ -3,7 +3,7 @@
 struct Unit;
 struct Weapon;
 
-struct WeaponProfile
+struct WeaponBank
 {
     int first;
     int end;
@@ -14,7 +14,7 @@ struct WeaponProfile
     int bank;
 };
 const Weapon * unitWeapon(const Unit & unit, int slot);
-[[nodiscard]] WeaponProfile weaponProfile(const Unit & unit, int bank);
+[[nodiscard]] WeaponBank weaponBank(const Unit & unit, int bank);
 
 [[nodiscard]] bool weaponDisabled(const Unit & unit, int slot);
 void weaponBounds(const Unit & unit, int * maximum, int * minimum);

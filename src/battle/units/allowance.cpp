@@ -15,7 +15,7 @@ constexpr unsigned resetOrders = initialOrders | unit_flag::routMovePending | un
 
 } // namespace
 
-// Gives a unit its movement and shots for a turn. The third bank is a single-use mount and
+// Gives a unit its movement and shots for a turn. The One Shot bank is a single-use weapon slot and
 // never allows Snap Fire.
 void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 {
@@ -48,7 +48,7 @@ void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 
         constexpr uint32_t otherClasses = weapon_flag::effectClass | weapon_flag::specialClass;
         const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
-        const bool singleShot = (i == 2) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
+        const bool singleShot = (i == weapon_bank::oneShot) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
         unit.shotsRemaining =
             static_cast<int>(static_cast<unsigned>(unit.shotsRemaining) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));

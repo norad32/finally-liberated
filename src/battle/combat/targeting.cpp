@@ -81,7 +81,7 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
     const int penalty =
         ((weapon->flags & weapon_flag::ignoresCover) != 0U) ? 0 : coverValue(*cell) + (target.entrenched ? 20 : 0);
     /* Truncate cover, formation skill and range separately to preserve hit chances. */
-    int chance = (board::percent - penalty) * attacker.unitType->second.at(slot) / board::percent;
+    int chance = (board::percent - penalty) * attacker.unitType->baseHitChance.at(slot) / board::percent;
     chance = (board::percent + (rankBonus * (detachmentExperience(battlefield, attacker.armyIndex, attacker.detachment) - 1))) *
              chance / board::percent;
 
@@ -153,7 +153,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
         if (const auto power = combat::towerPower(battlefield, dice, attacker))
         {
             preview.penetration = static_cast<int8_t>(power->strength);
-            preview.multiplier = static_cast<int8_t>(power->shots);
+            preview.rateOfFire = static_cast<int8_t>(power->shots);
             chance = power->chance;
         }
 
@@ -189,7 +189,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
     if (target.isSquad())
     {
         const int live = combat::survivors(target);
-        value = (live != 0) ? value / live * weapon->multiplier : 0;
+        value = (live != 0) ? value / live * weapon->rateOfFire : 0;
     }
 
     return value;
@@ -198,7 +198,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
 namespace
 {
 
-bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit & target, WeaponProfile profile)
+bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit & target, WeaponBank profile)
 {
     if ((profile.end < 0) || !target.isActive() || !hostile(battlefield, attacker.armyIndex, target.armyIndex))
     {
@@ -234,7 +234,7 @@ bool inRange(const Battlefield & battlefield, const Unit & attacker, const Unit 
    stops at the first eligible successor, wrapping to the current foe. */
 void chooseTarget(Battlefield & battlefield, Unit & unit, bool cycle)
 {
-    const WeaponProfile profile = weaponProfile(unit, battlefield.battle->bank);
+    const WeaponBank profile = weaponBank(unit, battlefield.battle->bank);
     battlefield.battle->bank = profile.bank;
 
     if ((unit.target >= 0) && inRange(battlefield, unit, battlefield.units.at(unit.target), profile))

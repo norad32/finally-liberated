@@ -18,6 +18,6 @@ if(FL_BUILD_GAME)
         quick.cpp
         roster.cpp
         transfer.cpp
-        armory.cpp
+        optional_weapons.cpp
     )
 endif()

@@ -1,9 +1,9 @@
 #include "fl/battle/ai_army.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
@@ -81,15 +81,15 @@ void useList(const Catalogue & catalogue, Regiment & army, const ArmyList & list
     }
 }
 
-int rollWeapon(const Catalogue & catalogue, const Mount & mount, Random & rng, const char * site)
+int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Random & rng, const char * site)
 {
     std::vector<int> keys;
 
-    for (const MountOption & option : mount.options)
+    for (const OptionalWeapon & option : weaponSlot.options)
     {
         const Weapon * weapon = findWeapon(&catalogue, option.key);
 
-        if ((weapon != nullptr) && ((weapon->flags & mount.classes) != 0U))
+        if ((weapon != nullptr) && ((weapon->flags & weaponSlot.classes) != 0U))
         {
             keys.push_back(option.key);
         }
@@ -127,7 +127,7 @@ void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & rng)
 {
     const UnitType & type = *unit.unitType;
 
-    if ((type.flags & unit_type_flag::configurable) == 0U)
+    if ((type.flags & unit_type_flag::hasOptionalWeapons) == 0U)
     {
         return;
     }
@@ -148,14 +148,14 @@ void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & rng)
 
     for (int i = 0; i < count; i++)
     {
-        // Later rolls depend on this order: larger Titans arm their second mount first.
-        const int mount = (count > 2) && (i < 2) ? 1 - i : i;
+        // Later rolls depend on this order: larger Titans arm their second weapon slot first.
+        const int weaponSlot = (count > 2) && (i < 2) ? 1 - i : i;
 
         if ((i == 0) || (type.key != unit_key::warhound))
         {
-            key = rollWeapon(catalogue, *mountOptions(type.key, mount), rng, site);
+            key = rollWeapon(catalogue, *weaponSlotOptions(type.key, weaponSlot), rng, site);
         }
 
-        mountWeapon(&catalogue, unit, slots.at(mount), key);
+        setSlotWeapon(&catalogue, unit, slots.at(weaponSlot), key);
     }
 }

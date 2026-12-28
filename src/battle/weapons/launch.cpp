@@ -31,8 +31,8 @@ addShot(Battlefield & battlefield, const Unit & unit, const Unit * target, const
 
 } // namespace
 
-/* A ground salvo has no unit target. Each mount inherits the preceding
-   mount's scattered cell, but the bank tests range against the original. */
+/* A ground salvo has no unit target. Each weapon slot inherits the preceding
+   weapon slot's scattered cell, but the bank tests range against the original. */
 void weapon::launch(BattleGame & game, Unit & attacker, Unit * target, int slot, int previous, Position * cell)
 {
     Battlefield & battlefield = game.battlefield;

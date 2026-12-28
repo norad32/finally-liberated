@@ -69,7 +69,7 @@ void routes::stop(const BattleGame & game, Unit & unit)
 
 /* The departure and arrival halves use their own tile's slope. A level crossing can still
    pass over a half-level lip. */
-int routes::stepBank(const Map & map, Position from, Position position, bool second)
+int routes::stepSlope(const Map & map, Position from, Position position, bool second)
 {
     const Cell * fromCell = mapCell(map, from.x, from.y);
     const Cell * toCell = mapCell(map, position.x, position.y);
@@ -102,19 +102,19 @@ void routes::driveHalf(const Map & map, Unit & unit, Position from, Position pos
 {
     SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
     const int d = board::heading(position.facing);
-    int bank = routes::stepBank(map, from, position, second);
+    int slope = routes::stepSlope(map, from, position, second);
 
-    if (unit.timing->drive.at(bank).at(d).count == 0)
+    if (unit.timing->drive.at(slope).at(d).count == 0)
     {
-        bank = 0;
+        slope = 0;
     }
 
-    unit.route.driveBank = bank;
+    unit.route.driveSlope = slope;
     unit.route.driveHeading = d;
     unit.route.elapsed = unit.route.frame = 0;
     squadMember.endX = squadMember.x + (step_x.at(d) * board::elevationStep);
     squadMember.endY = squadMember.y + ((position.y - from.y) * board::elevationStep) +
-                       ((binary::parity(from.x) - binary::parity(position.x)) * halfStep) + board::risePixels(bank);
+                       ((binary::parity(from.x) - binary::parity(position.x)) * halfStep) + board::risePixels(slope);
 }
 
 namespace
@@ -346,7 +346,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
         if (unit.shotsRemaining != 0)
         {
             int & bank = game.battlefield.battle->bank;
-            bank = weaponProfile(unit, bank).bank;
+            bank = weaponBank(unit, bank).bank;
         }
     }
 
@@ -507,7 +507,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     }
     else if (unit.isSquad())
     {
-        startWalk(game, unit, false, routes::stepBank(game.battlefield.map, position, route.next, false));
+        startWalk(game, unit, false, routes::stepSlope(game.battlefield.map, position, route.next, false));
     }
     else
     {
@@ -620,7 +620,7 @@ bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
     SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
-    const auto & steps = unit.timing->drive.at(route.driveBank).at(route.driveHeading);
+    const auto & steps = unit.timing->drive.at(route.driveSlope).at(route.driveHeading);
 
     if (route.elapsed != 0)
     {
@@ -788,7 +788,7 @@ bool routes::followAi(BattleGame & game, Unit & unit)
         {
             if (unit.isSquad())
             {
-                startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
+                startWalk(game, unit, true, routes::stepSlope(battlefield.map, from, unit.position, true));
             }
 
             break;

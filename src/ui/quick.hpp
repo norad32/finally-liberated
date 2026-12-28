@@ -16,13 +16,13 @@
 namespace quick_ui
 {
 
-inline constexpr size_t armoryControls = 7;
-inline constexpr size_t armoryLines = 42;
+inline constexpr size_t optionalWeaponsControls = 7;
+inline constexpr size_t optionalWeaponsLines = 42;
 inline constexpr size_t armyControls = 9;
 inline constexpr size_t lineBytes = 80;
-inline constexpr size_t mountOptions = 17;
+inline constexpr size_t weaponSlotOptions = 17;
 inline constexpr size_t rosterControls = 15;
-inline constexpr size_t loadoutSlots = map_limits::detachmentSlots * record_size::unitsPerCard;
+inline constexpr size_t optionalWeaponUnits = map_limits::detachmentSlots * record_size::unitsPerCard;
 inline constexpr int mapList = 1001;
 inline constexpr int back = mapList + 1;
 inline constexpr int continueButton = back + 1;
@@ -100,15 +100,15 @@ struct Roster
     Transfer transfer;
 };
 
-struct Loadout
+struct UnitOptionalWeapons
 {
     const UnitType * unitType;
     std::array<const Weapon *, record_size::weaponSlots> weapons;
 };
 
-struct Armory
+struct OptionalWeapons
 {
-    std::array<Loadout, quick_ui::loadoutSlots> items;
+    std::array<UnitOptionalWeapons, quick_ui::optionalWeaponUnits> items;
     int count;
     int current;
     int slot;
@@ -117,12 +117,12 @@ struct Armory
     int choices;
     int top;
     int focus;
-    std::array<const Weapon *, quick_ui::mountOptions> options;
+    std::array<const Weapon *, quick_ui::weaponSlotOptions> options;
     Rect area;
-    std::array<Rect, record_size::weaponSlots> mounts;
-    std::array<OptionControl, quick_ui::armoryControls> controls;
+    std::array<Rect, record_size::weaponSlots> weaponSlots;
+    std::array<OptionControl, quick_ui::optionalWeaponsControls> controls;
     Bitmap portrait;
-    std::array<std::array<char, quick_ui::lineBytes>, quick_ui::armoryLines> lines;
+    std::array<std::array<char, quick_ui::lineBytes>, quick_ui::optionalWeaponsLines> lines;
     int rows;
     int first;
     bool from_roster;
@@ -158,7 +158,7 @@ struct QuickGame
     int total;
     std::array<Company, 4> companies;
     Roster roster;
-    Armory armory;
+    OptionalWeapons optionalWeapons;
     std::array<char, game_limits::messageBytes> hint;
     std::array<char, game_limits::messageBytes> prompt;
 };
@@ -190,7 +190,7 @@ void acceptArmy(Game * game);
 void finishArmy(Game * game);
 // The company on the screen, or the first one if the player cancelled its list of company commanders.
 [[nodiscard]] int chosenCompany(const QuickGame & quick);
-bool openArmory(Game * game);
-void drawArmory(Game * game);
-void armoryInput(Game * game, Input input);
-void freeArmory(Armory * armory);
+bool openOptionalWeapons(Game * game);
+void drawOptionalWeapons(Game * game);
+void optionalWeaponsInput(Game * game, Input input);
+void freeOptionalWeapons(OptionalWeapons * optionalWeapons);

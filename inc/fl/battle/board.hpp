@@ -35,16 +35,16 @@ inline constexpr int entrenchedPose = 0x804;
 inline constexpr int stepDelayMs = 150;
 inline constexpr unsigned terrainMask = 7U;
 inline constexpr int elevationStep = 16;
-[[nodiscard]] constexpr int risePixels(int bank) noexcept
+[[nodiscard]] constexpr int risePixels(int slope) noexcept
 {
     constexpr int halfStep = elevationStep / 2;
 
-    if (bank == 1)
+    if (slope == 1)
     {
         return -halfStep;
     }
 
-    return bank == 2 ? halfStep : 0;
+    return slope == 2 ? halfStep : 0;
 }
 inline constexpr unsigned heightMask = 0xf0U;
 inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or influence scan.

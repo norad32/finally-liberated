@@ -10,8 +10,8 @@ struct Unit;
 namespace weapon
 {
 
-[[nodiscard]] Pixel mountOffset(const Unit & unit, int slot, int direction);
-[[nodiscard]] int mountHeight(const Unit & unit, int slot);
+[[nodiscard]] Pixel weaponSlotOffset(const Unit & unit, int slot, int direction);
+[[nodiscard]] int weaponSlotHeight(const Unit & unit, int slot);
 [[nodiscard]] Pixel muzzle(const Map & map, const Unit & unit, int slot, int direction);
 
 [[nodiscard]] int shotCount(const Unit & unit, int slot);

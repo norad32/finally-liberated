@@ -72,7 +72,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
         return unitWeapon(unit, 1);
     }
 
-    return unitWeapon(unit, type.mount.at(1) != 0 ? type.mount.at(1) : type.split);
+    return unitWeapon(unit, type.lastBankStarts.at(1) != 0 ? type.lastBankStarts.at(1) : type.split);
 }
 
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)

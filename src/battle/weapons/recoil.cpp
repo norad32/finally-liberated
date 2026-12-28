@@ -22,12 +22,12 @@ void combat::finishLaunch(Unit & unit)
     constexpr unsigned missileSlot = binary::bit(3);
     constexpr unsigned missileChannel = binary::bit(4);
 
-    if ((unit.flags & unit_flag::thirdBankUsed) == 0U)
+    if ((unit.flags & unit_flag::oneShotBankUsed) == 0U)
     {
         return;
     }
 
-    unit.flags &= ~unit_flag::thirdBankUsed;
+    unit.flags &= ~unit_flag::oneShotBankUsed;
 
     if (unit.unitType->unitClass() == UnitClass::Vehicle)
     {
@@ -107,7 +107,7 @@ void combat::startRecoil(const BattleGame & game, Unit & unit, int bank)
 {
     constexpr int recoilBit = 5;
 
-    if (bank < 3)
+    if (bank < weapon_bank::tertiary)
     {
         startPose(game, unit, recoilTimes(unit, bank), static_cast<int>(binary::bit(recoilBit + bank)));
     }

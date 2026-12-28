@@ -43,8 +43,8 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_LaunchOneShotPerWeapon", "[battle]
 TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportOneShot_If_UnitFiresTwoWeapons", "[battle][firing]")
 {
     type.count = 2;
-    type.first.at(1) = 1;
-    type.second.at(1) = 80;
+    type.weaponsInSlot.at(1) = 1;
+    type.baseHitChance.at(1) = 80;
     type.weapon.at(1) = &gun;
     recordEvents();
     fire();
@@ -171,8 +171,8 @@ struct SquadFire : Firing
     int hitsBy(uint32_t unitClass)
     {
         type.flags = unitClass;
-        type.first.front() = 4;
-        type.second.front() = 120;
+        type.weaponsInSlot.front() = 4;
+        type.baseHitChance.front() = 120;
         gun.penetration = 100;
         foe.flags = unit_type_flag::infantry;
         shooter->flags |= unit_flag::squad;
@@ -247,7 +247,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][fir
 {
     type.count = 2;
     type.weapon.at(1) = &gun;
-    type.first.at(1) = 1;
+    type.weaponsInSlot.at(1) = 1;
     shooter->disabledSlots = 1;
     fire();
     CHECK(battle->shotCount == 1);
@@ -255,17 +255,16 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][fir
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFiresIt", "[battle][firing]")
 {
-    constexpr int thirdBank = 2;
     type.key = 1504;
     type.flags = 0x70U;
     type.count = 4;
-    type.mount.front() = 3;
-    shooter->mounted.at(3) = &gun;
+    type.lastBankStarts.front() = 3;
+    shooter->weaponSlots.at(3) = &gun;
     shooter->flags |= unit_flag::titan;
-    shooter->shotsRemaining = weapon_bank::cost(thirdBank);
-    battle->bank = thirdBank;
+    shooter->shotsRemaining = weapon_bank::cost(weapon_bank::oneShot);
+    battle->bank = weapon_bank::oneShot;
     shooter->art = target->art = nullptr;
-    timing->recoil.at(thirdBank).fill({.ms = {10}, .count = 1});
+    timing->recoil.at(weapon_bank::oneShot).fill({.ms = {10}, .count = 1});
     // A zero-length idle pose would never advance.
     shooter->squadMemberDelays.fill(1);
     target->squadMemberDelays.fill(1);

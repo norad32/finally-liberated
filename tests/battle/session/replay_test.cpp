@@ -42,8 +42,8 @@ struct Match : test_support::Skirmish
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
         foe.flags = unit_type_flag::vehicle;
         foe.count = 1;
-        foe.first.front() = 1;
-        foe.second.front() = 80;
+        foe.weaponsInSlot.front() = 1;
+        foe.baseHitChance.front() = 80;
         foe.weapon.front() = &gun;
         type.limit = foe.limit = 20;
         type.halfMovementRate = foe.halfMovementRate = 4;

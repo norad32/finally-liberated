@@ -14,24 +14,24 @@ TEST_CASE("UnitWeapon_Should_ReturnReplacement_If_WeaponSlotIsConfigurable", "[b
     CHECK(unitWeapon(unit, 0) == &replacement);
 }
 
-TEST_CASE("UnitWeapon_Should_PreferMountedWeapon_If_UnitIsTitan", "[battle][weapons]")
+TEST_CASE("UnitWeapon_Should_PreferSlotWeapon_If_UnitIsTitan", "[battle][weapons]")
 {
     const Weapon standard{};
-    const Weapon mounted{};
+    const Weapon slotWeapon{};
     UnitType type{};
     type.count = 1;
     type.weapon.front() = &standard;
-    const Unit unit{.unitType = &type, .mounted = {&mounted}, .flags = unit_flag::titan};
+    const Unit unit{.unitType = &type, .weaponSlots = {&slotWeapon}, .flags = unit_flag::titan};
 
-    CHECK(unitWeapon(unit, 0) == &mounted);
+    CHECK(unitWeapon(unit, 0) == &slotWeapon);
 }
 
-TEST_CASE("UnitWeapon_Should_IgnoreMount_If_SlotIsPastWeaponCount", "[battle][weapons]")
+TEST_CASE("UnitWeapon_Should_IgnoreWeaponSlot_If_SlotIsPastWeaponCount", "[battle][weapons]")
 {
-    const Weapon mounted{};
+    const Weapon slotWeapon{};
     UnitType type{};
     type.count = 1;
-    const Unit unit{.unitType = &type, .mounted = {nullptr, &mounted}, .flags = unit_flag::titan};
+    const Unit unit{.unitType = &type, .weaponSlots = {nullptr, &slotWeapon}, .flags = unit_flag::titan};
 
     CHECK(unitWeapon(unit, 1) == nullptr);
 }

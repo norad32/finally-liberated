@@ -12,7 +12,7 @@ namespace routes
 [[nodiscard]] bool isWatched(const BattleGame & game, const Unit & unit);
 [[nodiscard]] bool isAnimated(const BattleGame & game, const Unit & unit);
 void stop(const BattleGame & game, Unit & unit);
-[[nodiscard]] int stepBank(const Map & map, Position from, Position position, bool second);
+[[nodiscard]] int stepSlope(const Map & map, Position from, Position position, bool second);
 void driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second);
 bool reachedContact(BattleGame & game, Unit & unit);
 void fight(BattleGame & game, Unit & attacker);

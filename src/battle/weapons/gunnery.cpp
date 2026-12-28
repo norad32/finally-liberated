@@ -19,9 +19,9 @@
 #include <algorithm>
 #include <utility>
 
-/* Anti-air mounts share a running distance. Each halves the distance inherited by later
-   mounts, even on a miss. */
-bool gunnery::mountReaches(const Weapon & weapon, const Unit & unit, int * range)
+/* Anti-air weapon slots share a running distance. Each halves the distance inherited by later
+   weapon slots, even on a miss. */
+bool gunnery::weaponSlotReaches(const Weapon & weapon, const Unit & unit, int * range)
 {
     if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
     {
@@ -48,9 +48,9 @@ void gunnery::spendWeapon(Unit & unit, int bank, bool isSnapFire)
     const int cost = weapon_bank::cost(bank);
     unit.flags &= ~binary::bit(static_cast<int>(binary::highByteShift) + bank);
 
-    if (bank == 2)
+    if (bank == weapon_bank::oneShot)
     {
-        unit.flags |= unit_flag::thirdBankUsed;
+        unit.flags |= unit_flag::oneShotBankUsed;
     }
 
     if (isSnapFire)
@@ -67,7 +67,7 @@ void gunnery::spendWeapon(Unit & unit, int bank, bool isSnapFire)
         return;
     }
 
-    if ((bank == 2) || (last && ((unit.flags & unit_flag::moveOrFire) != 0U)))
+    if ((bank == weapon_bank::oneShot) || (last && ((unit.flags & unit_flag::moveOrFire) != 0U)))
     {
         unit.movementPoints = 0;
     }
@@ -112,7 +112,7 @@ void gunnery::finishFiring(BattleGame & game, Unit & unit, int bank, bool isSnap
 
     if (!isSnapFire)
     {
-        battlefield.battle->bank = weaponProfile(unit, battlefield.battle->bank).bank;
+        battlefield.battle->bank = weaponBank(unit, battlefield.battle->bank).bank;
     }
 
     unit.flags |= unit_flag::acted;

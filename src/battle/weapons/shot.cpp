@@ -56,7 +56,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
 
     if (multi)
     {
-        shots *= weapon->multiplier;
+        shots *= weapon->rateOfFire;
 
         if (attacker.unitType->isInfantry())
         {

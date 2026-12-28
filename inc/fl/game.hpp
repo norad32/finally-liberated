@@ -77,7 +77,7 @@ enum class Screen : uint8_t
     Unspent,
     Roster,
     ShutdownField,
-    Loadout,
+    OptionalWeapons,
     StrategicMap,
     StrategicMapExit,
     StrategicMapTurn,

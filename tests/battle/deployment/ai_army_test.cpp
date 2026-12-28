@@ -63,7 +63,7 @@ struct ArmyRequest
 
 struct Workshop
 {
-    // Together they fit every mount of a Reaver. The last two also fit a Warhound.
+    // Together they fit every weapon slot of a Reaver. The last two also fit a Warhound.
     std::array<Weapon, 4> weapons{
         {
             {.key = 1037, .flags = 0x20000U},
@@ -73,7 +73,7 @@ struct Workshop
         },
     };
     Catalogue catalogue{};
-    UnitType type{.flags = unit_type_flag::configurable};
+    UnitType type{.flags = unit_type_flag::hasOptionalWeapons};
     Unit unit{};
     Random rng{};
 
@@ -95,25 +95,25 @@ struct Workshop
 
 } // namespace
 
-TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_FillEveryMount_If_Titan", "[battle][ai]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_FillEveryWeaponSlot_If_Titan", "[battle][ai]")
 {
     arm(1502, 3);
-    CHECK(std::ranges::none_of(std::span{unit.mounted}.first(3), [](const Weapon * weapon) { return weapon == nullptr; }));
+    CHECK(std::ranges::none_of(std::span{unit.weaponSlots}.first(3), [](const Weapon * weapon) { return weapon == nullptr; }));
 }
 
-TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_MountPair_If_Warhound", "[battle][ai]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_EquipPair_If_Warhound", "[battle][ai]")
 {
     rng.state = GENERATE(1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U);
     arm(1500, 2);
-    REQUIRE(unit.mounted.front() != nullptr);
-    CHECK(unit.mounted.front() == unit.mounted.at(1));
+    REQUIRE(unit.weaponSlots.front() != nullptr);
+    CHECK(unit.weaponSlots.front() == unit.weaponSlots.at(1));
 }
 
 TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepStandardWeapons_If_NotConfigurable", "[battle][ai]")
 {
     type.flags = 0;
     arm(1502, 3);
-    CHECK(unit.mounted.front() == nullptr);
+    CHECK(unit.weaponSlots.front() == nullptr);
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000PointsOrFewer", "[battle][ai]")

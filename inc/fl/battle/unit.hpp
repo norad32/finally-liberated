@@ -35,7 +35,7 @@ struct Route
     int elapsed;
     int heading;
     int frame;
-    int driveBank;
+    int driveSlope;
     int driveHeading;
     Position goal;
     Position next;
@@ -104,7 +104,7 @@ inline constexpr uint32_t destroyed = 0x200000U;
 inline constexpr uint32_t inactive = embarked | destroyed;
 inline constexpr uint32_t strikeCraft = 0x400000U; // Stays set in flight. Parked craft are also marked as destroyed.
 inline constexpr uint32_t acted = 0x800000U;
-inline constexpr uint32_t thirdBankUsed = 0x10000000U;
+inline constexpr uint32_t oneShotBankUsed = 0x10000000U;
 inline constexpr uint32_t alternateBank = 0x20000000U;
 
 } // namespace unit_flag
@@ -136,7 +136,7 @@ struct Unit
     const struct UnitArt * art{};
     const struct UnitTiming * timing{};
     const Weapon * replacement{};
-    std::array<const Weapon *, record_size::weaponSlots> mounted{};
+    std::array<const Weapon *, record_size::weaponSlots> weaponSlots{};
     unsigned disabledSlots{};
     unsigned markedSlots{};
     unsigned damagedChannels{};

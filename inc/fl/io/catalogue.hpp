@@ -28,7 +28,7 @@ inline constexpr uint32_t cavalry = 0x30U;
 inline constexpr uint32_t vehicle = 0x50U;
 inline constexpr uint32_t flyer = 0x90U;
 inline constexpr uint32_t criticalTable = 0x100U;
-inline constexpr uint32_t configurable = 0x200U;
+inline constexpr uint32_t hasOptionalWeapons = 0x200U;
 inline constexpr uint32_t wide = 0x800U;
 inline constexpr uint32_t variableSpeed = 0x1000U;
 inline constexpr uint32_t transport = 0x2000U;
@@ -91,6 +91,10 @@ namespace weapon_bank
 {
 
 inline constexpr unsigned all = 0xffffU;
+inline constexpr int primary = 0;
+inline constexpr int secondary = 1;
+inline constexpr int oneShot = 2;
+inline constexpr int tertiary = 3;
 inline constexpr int banks = 4;
 inline constexpr unsigned nibble = 15U;
 [[nodiscard]] constexpr unsigned shift(int bank) noexcept
@@ -110,10 +114,10 @@ inline constexpr unsigned nibble = 15U;
     return static_cast<int>(1U << shift(bank));
 }
 
-// Selection falls back to the fourth bank even if all weapons are spent.
+// Selection falls back to the Tertiary bank even if all weapons are spent.
 [[nodiscard]] constexpr int selection(int shotsRemaining) noexcept
 {
-    for (int bank = 0; bank < 3; bank++)
+    for (int bank = 0; bank < tertiary; bank++)
     {
         if (value(shotsRemaining, bank) != 0)
         {
@@ -121,7 +125,7 @@ inline constexpr unsigned nibble = 15U;
         }
     }
 
-    return 3;
+    return tertiary;
 }
 
 } // namespace weapon_bank
@@ -153,7 +157,7 @@ struct Weapon
     uint32_t flags;
     uint8_t range;
     int8_t penetration;
-    int8_t multiplier;
+    int8_t rateOfFire;
     std::array<char, record_size::weaponNameBytes> name;
 
     [[nodiscard]] constexpr WeaponEffect effect() const noexcept
@@ -221,7 +225,7 @@ struct UnitType
     int16_t type;
     int16_t price;
     int16_t split;
-    std::array<int16_t, 2> mount;
+    std::array<int16_t, 2> lastBankStarts;
     std::array<int16_t, record_size::weaponSlots> weapons;
     uint32_t flags;
     uint32_t icon;
@@ -230,8 +234,8 @@ struct UnitType
     int8_t halfMovementRate;
     int8_t movement;
     int8_t closeAssaultFactor;
-    std::array<int8_t, record_size::weaponSlots> first;
-    std::array<int8_t, record_size::weaponSlots> second;
+    std::array<int8_t, record_size::weaponSlots> weaponsInSlot;
+    std::array<int8_t, record_size::weaponSlots> baseHitChance;
     std::array<std::array<int8_t, 4>, record_size::weaponSlots> offsets;
     uint8_t category;
     std::array<std::array<uint8_t, record_size::armourRowBytes>, 4> armour;
@@ -259,7 +263,7 @@ struct UnitType
     // The first weapon slot of a bank, or zero if there is no such bank.
     [[nodiscard]] constexpr int firstSlot(int bank) const
     {
-        const std::array<int, 4> slots{0, split, mount.front(), mount.at(1)};
+        const std::array<int, 4> slots{0, split, lastBankStarts.front(), lastBankStarts.at(1)};
         return slots.at(bank);
     }
 

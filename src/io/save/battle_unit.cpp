@@ -2,10 +2,10 @@
 #include "fl/battle/attack.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
@@ -152,7 +152,7 @@ bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitCla
         return false;
     }
 
-    if ((unitClass == UnitClass::Titan) && !validMounts(*unit))
+    if ((unitClass == UnitClass::Titan) && !validWeaponSlots(*unit))
     {
         return false;
     }

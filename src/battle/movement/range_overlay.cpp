@@ -15,7 +15,7 @@
    minimum. Both sweeps include the centre column. */
 int plotRange(Map & map, const Unit & unit, int * bank)
 {
-    const WeaponProfile profile = weaponProfile(unit, *bank);
+    const WeaponBank profile = weaponBank(unit, *bank);
     *bank = profile.bank;
     const int x = unit.position.x;
     const int y = unit.position.y;

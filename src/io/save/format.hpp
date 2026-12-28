@@ -4,7 +4,7 @@ namespace slot_rules
 {
 
 inline constexpr int routeRuns = 8;
-inline constexpr int mountSlots = 6;
+inline constexpr int weaponSlots = 6;
 inline constexpr int pageSlots = 10;
 inline constexpr int lineFormation = 16;
 inline constexpr int lastHeading = 7;

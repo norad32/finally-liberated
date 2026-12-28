@@ -3,7 +3,7 @@
 Press `Alt+Enter` on any screen to toggle fullscreen.
 
 - **Menus:** [Main menu](#main-menu) · [Movies](#movies) · [Codex](#codex)
-- **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Weapon loadout](#weapon-loadout)
+- **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Optional weapons](#optional-weapons)
 - **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Battle Map](#battle-map) · [Battle report](#battle-report)
 
 ## Main menu
@@ -59,7 +59,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `Enter` | Activate highlighted control |
 | `D` | Finish army |
 
-## Weapon loadout
+## Optional weapons
 
 | Key | Action |
 | --- | --- |
@@ -119,7 +119,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | Key | Action |
 | --- | --- |
 | `1` to `4` | Select weapon bank 1 to 4 |
-| `3` again | Switch to an alternate mount if available |
+| `3` again | Switch to an alternate weapon slot if available |
 | `T` | Cycle targets |
 | `Ctrl` | Fire at selected target |
 | `Shift+click` enemy | Charge into Close Combat |

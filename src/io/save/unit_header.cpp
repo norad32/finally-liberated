@@ -3,10 +3,10 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
@@ -34,7 +34,7 @@ bool restoreReplacement(LoadLog & log, const Catalogue & catalogue, Unit & unit,
         return log.expect("replacement weapon", key, 0);
     }
 
-    return ((key <= INT16_MAX) && mountWeapon(&catalogue, unit, 1, static_cast<int>(key))) ||
+    return ((key <= INT16_MAX) && setSlotWeapon(&catalogue, unit, 1, static_cast<int>(key))) ||
            log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
 }
 

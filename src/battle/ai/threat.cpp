@@ -25,7 +25,7 @@ constexpr int objectiveWeight = 50;
 
 /* Unlike the sparse deployment fan, the AI scans every perimeter column,
    including both copies of the apex. The weighted scan omits indirect-only
-   mounts. Targeting includes them, and leaves the visited bit set. */
+   weapon slots. Targeting includes them, and leaves the visited bit set. */
 void denseSight(const Map & map, const Unit & unit, Position position, bool weighted, uint8_t * threats)
 {
     int radius = 0;

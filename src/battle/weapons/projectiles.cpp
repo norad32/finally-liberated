@@ -187,7 +187,7 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 
 void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
 {
-    /* New sprites go to the front, so the last mount resolves first on simultaneous impacts. A
+    /* New sprites go to the front, so the last weapon slot resolves first on simultaneous impacts. A
        destroyed target is then absent from earlier shots' splash damage. Compact toward the
        end to preserve launch order between ticks. */
     int first = battle.shotCount;

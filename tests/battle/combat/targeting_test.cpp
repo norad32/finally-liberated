@@ -36,7 +36,7 @@ TEST_CASE_METHOD(Skirmish, "HitChance_Should_Rise_If_DetachmentIsExperienced", "
     CHECK(hitChance(*session, *shooter, *target, 0) == 105);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_BeZero_If_MountIsEmpty", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "HitChance_Should_BeZero_If_WeaponSlotIsEmpty", "[battle][targeting]")
 {
     CHECK(hitChance(*session, *shooter, *target, 1) == 0);
 }

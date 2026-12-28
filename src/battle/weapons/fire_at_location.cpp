@@ -36,7 +36,7 @@ bool canFire(const Unit & unit, int slot, int distance)
     return ((unit.disabledSlots & binary::bit(slot)) == 0U) && weaponReaches(*unitWeapon(unit, slot), distance);
 }
 
-int mountEnd(const Unit & unit, const WeaponProfile & profile)
+int weaponSlotEnd(const Unit & unit, const WeaponBank & profile)
 {
     int end = profile.first;
 
@@ -48,11 +48,11 @@ int mountEnd(const Unit & unit, const WeaponProfile & profile)
     return end;
 }
 
-int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int distance)
+int countCellWeapons(const Unit & unit, const WeaponBank & profile, int distance)
 {
     int count = 0;
 
-    for (int i = profile.first; i < mountEnd(unit, profile); i++)
+    for (int i = profile.first; i < weaponSlotEnd(unit, profile); i++)
     {
         if (!canFire(unit, i, distance))
         {
@@ -70,7 +70,7 @@ int countCellWeapons(const Unit & unit, const WeaponProfile & profile, int dista
     return count;
 }
 
-bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponProfile & profile)
+bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, const WeaponBank & profile)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -122,7 +122,7 @@ bool fireAtLocation(BattleGame & game, Unit & unit, Position cell, int bank, con
     gunnery::spendWeapon(unit, bank, false);
     const Weapon * first = nullptr;
 
-    for (int i = profile.first; i < mountEnd(unit, profile); i++)
+    for (int i = profile.first; i < weaponSlotEnd(unit, profile); i++)
     {
         if (!canFire(unit, i, distance))
         {
@@ -155,7 +155,7 @@ bool fireAtLocation(BattleGame & game, Position cell)
 
     Unit & attacker = battlefield.units.at(battlefield.selected);
     const int bank = battle->bank;
-    const WeaponProfile profile = weaponProfile(attacker, bank);
+    const WeaponBank profile = weaponBank(attacker, bank);
 
     if (!profile.indirect || (profile.bank != battle->bank) || (attacker.armyIndex != battlefield.viewer))
     {

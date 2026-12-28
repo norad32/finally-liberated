@@ -61,7 +61,7 @@ constexpr int bankHint = 0x2755;
 constexpr int lockedHint = 0x2756;
 constexpr int alternateHint = 0x2754;
 constexpr int defaultHint = 0x2757;
-constexpr int firstBankHint = 0x271b;
+constexpr int primaryBankHint = 0x271b;
 constexpr int headerHeight = 12;
 constexpr int nameOffset = 24;
 constexpr int nameX = 514;
@@ -488,28 +488,28 @@ int panelWeaponRow(Game & game, int y, bool click)
         return 0;
     }
 
-    const std::array<int, 4> first{0, unitType->split, unitType->mount.front(), unitType->mount.at(1)};
-    int bank = 3;
+    const std::array<int, 4> first{0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.at(1)};
+    int bank = weapon_bank::tertiary;
 
     while ((bank > 0) && ((first.at(bank) == 0) || (row < first.at(bank))))
     {
         bank--;
     }
 
-    if ((bank == 0) && (unitType->weapons.at(row) == -2))
+    if ((bank == weapon_bank::primary) && (unitType->weapons.at(row) == -2))
     {
         return 0;
     }
 
-    if (click && ((bank == 2) || (bank != session->battle->bank)))
+    if (click && ((bank == weapon_bank::oneShot) || (bank != session->battle->bank)))
     {
-        if (bank == 2)
+        if (bank == weapon_bank::oneShot)
         {
             const bool alternate = (unit->flags & unit_flag::alternateBank) != 0U;
 
-            if (alternate == (row == unitType->mount.front()))
+            if (alternate == (row == unitType->lastBankStarts.front()))
             {
-                std::ignore = submit(game, battle_order::SwitchMount{.unitIndex = session->selected});
+                std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
             }
         }
 
@@ -521,11 +521,11 @@ int panelWeaponRow(Game & game, int y, bool click)
         }
     }
 
-    return tactical_layout::firstBankHint + bank;
+    return tactical_layout::primaryBankHint + bank;
 }
 
 /* Each weapon row belongs to the last bank starting at or before it. Re-selecting the
-   third bank can change its active mount. */
+   One Shot bank can change its active weapon slot. */
 int panelRow(Game & game, int x, int y, bool click)
 {
     const Session * session = &game.session;
@@ -560,7 +560,7 @@ int panelRow(Game & game, int x, int y, bool click)
 }
 
 /* A damageable structure is an implicit ground target. Shift requests the same order on
-   empty terrain. Range uses the first mount. */
+   empty terrain. Range uses the first weapon slot. */
 bool cellHint(Game * game, int x, int y, Reader text)
 {
     Session * session = &game->session;
@@ -572,7 +572,7 @@ bool cellHint(Game * game, int x, int y, Reader text)
         return false;
     }
 
-    const WeaponProfile profile = weaponProfile(*unit, battle->bank);
+    const WeaponBank profile = weaponBank(*unit, battle->bank);
 
     if (!profile.indirect || (profile.bank != battle->bank))
     {
@@ -648,7 +648,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
             return true;
         }
 
-        const WeaponProfile profile = weaponProfile(*unit, session->battle->bank);
+        const WeaponBank profile = weaponBank(*unit, session->battle->bank);
 
         if (profile.end <= profile.first)
         {
@@ -1385,41 +1385,41 @@ void drawStatus(Game * game)
 
 void formatAllowance(std::span<char> text, const UnitType & type, int movementPoints, int shotsRemaining)
 {
-    const int first = weapon_bank::value(shotsRemaining, 0);
-    const int second = weapon_bank::value(shotsRemaining, 1);
-    const int third = weapon_bank::value(shotsRemaining, 2);
-    const int fourth = weapon_bank::value(shotsRemaining, 3);
+    const int primary = weapon_bank::value(shotsRemaining, weapon_bank::primary);
+    const int secondary = weapon_bank::value(shotsRemaining, weapon_bank::secondary);
+    const int oneShot = weapon_bank::value(shotsRemaining, weapon_bank::oneShot);
+    const int tertiary = weapon_bank::value(shotsRemaining, weapon_bank::tertiary);
 
-    if (type.mount.back() != 0)
+    if (type.lastBankStarts.back() != 0)
     {
-        if (type.mount.front() != 0)
+        if (type.lastBankStarts.front() != 0)
         {
-            text::write(text, "%d move, %d/%d/%d/%d fire", movementPoints, first, second, third, fourth);
+            text::write(text, "%d move, %d/%d/%d/%d fire", movementPoints, primary, secondary, oneShot, tertiary);
         }
         else
         {
-            text::write(text, "%d move, %d/%d/%d fire", movementPoints, first, second, fourth);
+            text::write(text, "%d move, %d/%d/%d fire", movementPoints, primary, secondary, tertiary);
         }
     }
-    else if (type.mount.front() != 0)
+    else if (type.lastBankStarts.front() != 0)
     {
-        // A launcher with an empty first slot displays only the third bank.
+        // A launcher with an empty primary slot displays only the One Shot bank.
         if (type.weapons.front() == -2)
         {
-            text::write(text, "%d move, %d fire", movementPoints, third);
+            text::write(text, "%d move, %d fire", movementPoints, oneShot);
         }
         else
         {
-            text::write(text, "%d move, %d/%d/%d fire", movementPoints, first, second, third);
+            text::write(text, "%d move, %d/%d/%d fire", movementPoints, primary, secondary, oneShot);
         }
     }
     else if (type.split != 0)
     {
-        text::write(text, "%d move, %d/%d fire", movementPoints, first, second);
+        text::write(text, "%d move, %d/%d fire", movementPoints, primary, secondary);
     }
     else
     {
-        text::write(text, "%d move, %d fire", movementPoints, first);
+        text::write(text, "%d move, %d fire", movementPoints, primary);
     }
 }
 
@@ -1455,8 +1455,8 @@ void drawMovementStatus(Session * session,
     formatAllowance(text, *unitType, movementPoints, shotsRemaining);
     paintText(
         out, session->view.small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::nameY, palette::white);
-    const std::array<int, 4> slots = {{0, unitType->split, unitType->mount.front(), unitType->mount.back()}};
-    int bank = 0;
+    const std::array<int, 4> slots = {{0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.back()}};
+    int bank = weapon_bank::primary;
 
     for (int i = 0; std::cmp_less(i, unitType->count); i++)
     {
@@ -1482,7 +1482,7 @@ void drawMovementStatus(Session * session,
             ink = palette::disabled(ink);
         }
 
-        const int quantity = ((unit->flags & unit_flag::titan) != 0U) ? unit->quantity.at(i) : unitType->first.at(i);
+        const int quantity = ((unit->flags & unit_flag::titan) != 0U) ? unit->quantity.at(i) : unitType->weaponsInSlot.at(i);
         text::write(text, "%d %s", quantity, weapon->name.data());
         paintText(out,
                   session->view.small_font.asFile(),
@@ -2529,7 +2529,7 @@ void selectWeaponBank(Game & game, Input input)
 
     const Unit * unit = &session->units.at(session->selected);
     const UnitType * unitType = unit->unitType;
-    const std::array<int, 4> slots = {{1, unitType->split, unitType->mount.front(), unitType->mount.at(1)}};
+    const std::array<int, 4> slots = {{1, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.at(1)}};
     const int bank = input.key - '1';
 
     if (slots.at(bank) == 0)
@@ -2537,9 +2537,10 @@ void selectWeaponBank(Game & game, Input input)
         return;
     }
 
-    if ((bank == 2) && (battle->bank == bank) && (unitType->mount.at(1) > unitType->mount.front() + 1))
+    if ((bank == weapon_bank::oneShot) && (battle->bank == bank) &&
+        (unitType->lastBankStarts.at(1) > unitType->lastBankStarts.front() + 1))
     {
-        std::ignore = submit(game, battle_order::SwitchMount{.unitIndex = session->selected});
+        std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
     }
 
     std::ignore = submit(game, battle_order::SelectBank{.bank = bank});

@@ -3,7 +3,7 @@ target_sources(fl_battle PRIVATE
     army.cpp
     deployment_edge.cpp
     formation.cpp
-    mounts.cpp
+    weapon_slots.cpp
     pose.cpp
     squad_layout.cpp
     undo.cpp

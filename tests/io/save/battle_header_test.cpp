@@ -1,5 +1,6 @@
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -28,7 +29,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverT
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFourthWeaponBankAsMask", "[io][save][battle]")
 {
-    game->session.battle->bank = 3;
+    game->session.battle->bank = weapon_bank::tertiary;
 
     REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset + 16, 4) == "\0\xf0\0\0"sv);

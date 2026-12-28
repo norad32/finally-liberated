@@ -65,7 +65,7 @@ struct Volley
 
 } // namespace
 
-TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastMountFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastWeaponSlotFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
 {
     launch(penetrated, 10);
     launch(intercepted, 10);

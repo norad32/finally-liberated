@@ -401,7 +401,7 @@ void framePanel(Game * game, Rect rect, const Image * wall)
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
     /* Both army types use the Imperial wall inside their own border. */
-    tile(surface, rect, game->screen == Screen::Loadout ? &game->panel : wall);
+    tile(surface, rect, game->screen == Screen::OptionalWeapons ? &game->panel : wall);
 
     for (int i = 0; i < 4; i++)
     {

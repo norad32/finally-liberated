@@ -182,7 +182,7 @@ void rateWeapon(Battlefield & battlefield, Dice dice, Unit & unit, Choices & c, 
     if (weapon_bank::value(unit.shotsRemaining, bank) != 0)
     {
         c.scanned = -1;
-        const WeaponProfile profile = weaponProfile(unit, bank);
+        const WeaponBank profile = weaponBank(unit, bank);
 
         for (int j = profile.first; j < profile.end; j++)
         {

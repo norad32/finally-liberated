@@ -32,7 +32,7 @@ constexpr int lastRearHeading = 5;
 constexpr int armourBase = 75;
 constexpr int armourSpread = 51;
 constexpr int specialGun = 1026;
-constexpr int mountCount = 6;
+constexpr int weaponSlotCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
 constexpr int channels = 8;
 
@@ -186,7 +186,7 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         const Position end = target.position;
         const int dir = tileDirection(start.x, start.y, end.x, end.y, 0);
 
-        for (int i = 0; (i < mountCount) && combat::coveredByDeflectorShield(map, start); i++)
+        for (int i = 0; (i < weaponSlotCount) && combat::coveredByDeflectorShield(map, start); i++)
         {
             start = board::adjacent(start, dir);
         }
@@ -229,15 +229,15 @@ void damageChannel(const BattleGame & game, Unit & target, unsigned channel)
         battle_event::PartDestroyed{.unitIndex = game.battlefield.unitIndex(target), .channel = static_cast<int>(channel)});
 }
 
-void disableWeapon(const BattleGame & game, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool permanent, unsigned channel)
 {
-    if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
+    if ((weaponSlot < 0) || std::cmp_greater_equal(weaponSlot, target.unitType->count))
     {
         return;
     }
 
-    const Weapon * gun = unitWeapon(target, mount);
-    unsigned mask = binary::bit(mount);
+    const Weapon * gun = unitWeapon(target, weaponSlot);
+    unsigned mask = binary::bit(weaponSlot);
 
     if ((gun != nullptr) && (gun->key == specialGun))
     {
@@ -268,7 +268,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
     index += dice.roll("critical_hit:3") % board::dieSides;
     const uint32_t entry = target.unitType->damage.at(index);
     const bool permanent = (entry & 0xff00U) != 0;
-    const int mount = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
+    const int weaponSlot = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
     const unsigned channel = entry >> 24U;
 
     switch (entry & UINT8_MAX)
@@ -278,7 +278,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
             {
                 target.markedSlots |= drive_flag::destroyed;
 
-                if ((mount != 0) && (channel < channels))
+                if ((weaponSlot != 0) && (channel < channels))
                 {
                     damageChannel(game, target, channel);
                 }
@@ -288,7 +288,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
             break;
 
         case 2:
-            disableWeapon(game, target, mount, permanent, channel);
+            disableWeapon(game, target, weaponSlot, permanent, channel);
             break;
 
         case 3:

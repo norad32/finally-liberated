@@ -42,12 +42,12 @@ void setSnapFireShots(Unit & unit)
 
     if (binary::masked(snapFireShots, twoFourthShots) != 0)
     {
-        snapFireShots -= weapon_bank::cost(3);
+        snapFireShots -= weapon_bank::cost(weapon_bank::tertiary);
     }
 
     if (binary::masked(snapFireShots, twoSecondShots) != 0)
     {
-        snapFireShots -= weapon_bank::cost(1);
+        snapFireShots -= weapon_bank::cost(weapon_bank::secondary);
     }
 
     if (binary::masked(snapFireShots, 2U) != 0)

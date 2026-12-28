@@ -630,7 +630,7 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
     fill(surface, list, roster->controls.front().paper);
 
     for (int i = roster->first;
-         (game->screen != Screen::Loadout) && (i < roster->count) && (i < roster->first + roster_id::visible);
+         (game->screen != Screen::OptionalWeapons) && (i < roster->count) && (i < roster->first + roster_id::visible);
          i++)
     {
         const int y = list.y + ((i - roster->first) * roster_id::rowHeight);
@@ -648,7 +648,7 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
     scroll_bar::draw(*game,
                      game->setup.scroll,
                      roster_layout::bar,
-                     game->screen == Screen::Loadout ? 0 : roster->index,
+                     game->screen == Screen::OptionalWeapons ? 0 : roster->index,
                      roster->count,
                      focus);
 

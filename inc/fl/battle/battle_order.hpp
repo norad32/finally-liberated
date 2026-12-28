@@ -102,7 +102,7 @@ struct CycleTarget
     int bank{};
 };
 
-struct SwitchMount
+struct SwitchWeaponSlot
 {
     static constexpr bool allowedInReview = true;
     int unitIndex{};
@@ -189,7 +189,7 @@ using BattleOrder = std::variant<battle_order::Move,
                                  battle_order::Select,
                                  battle_order::CycleUnit,
                                  battle_order::CycleTarget,
-                                 battle_order::SwitchMount,
+                                 battle_order::SwitchWeaponSlot,
                                  battle_order::CallAirStrike,
                                  battle_order::RecallAirStrike,
                                  battle_order::FinishDetachment,

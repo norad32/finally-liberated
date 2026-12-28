@@ -192,7 +192,7 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     shot.data = FlameShot{};
     shot.flight.angle = direction;
     shot.flight.sheet = battle.timing.flameSheet;
-    const int height = weapon::mountHeight(attacker, 0);
+    const int height = weapon::weaponSlotHeight(attacker, 0);
     startSegment(shot.flight, muzzle, onMap ? combat::tilePoint(map, first) : aim, height, startMs);
     battle.areaFocus = shot.cell;
 

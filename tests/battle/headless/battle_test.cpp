@@ -28,7 +28,7 @@ class Arena
 {
     static constexpr int size = 24;
     static constexpr int speed = 4;
-    Weapon gun_{.primary = 5, .range = 20, .penetration = 50, .multiplier = 1};
+    Weapon gun_{.primary = 5, .range = 20, .penetration = 50, .rateOfFire = 1};
     UnitType tank_{};
     DetachmentCard card_{.price = 300, .count = 3, .unitTypes = {&tank_, &tank_, &tank_}};
     std::unique_ptr<UnitTiming> timing_ = std::make_unique<UnitTiming>();
@@ -56,8 +56,8 @@ public:
     {
         tank_.armour.front() = {4, 4, 4, 4, 4};
         tank_.count = 1;
-        tank_.first.front() = 1;
-        tank_.second.front() = 80;
+        tank_.weaponsInSlot.front() = 1;
+        tank_.baseHitChance.front() = 80;
         tank_.weapon.front() = &gun_;
         tank_.price = 100;
         tank_.limit = 20;

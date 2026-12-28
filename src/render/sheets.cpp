@@ -244,7 +244,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex,
         return false;
     }
 
-    if ((unitType->mount.front() != 0) &&
+    if ((unitType->lastBankStarts.front() != 0) &&
         !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
     {
         return false;

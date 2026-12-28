@@ -1,6 +1,6 @@
 #include "render/actions.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalogue.hpp"
@@ -127,7 +127,7 @@ bool appendLayer(Game * game, Pose * pose, int channels, const ChannelStep & ste
 
     Sprite * sprite = &pose->layers.at(pose->count++);
 
-    /* Negative sheets designate replaceable mounts. The magnitude selects the default page.
+    /* Negative sheets designate replaceable weapon slots. The magnitude selects the default page.
        Secondary channels use an absolute depth adjustment. */
     if (!cel(game, abs(step.page), step.frame, step.direction, sprite))
     {
@@ -281,9 +281,9 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
         return false;
     }
 
-    if ((unit->unitType->flags & unit_type_flag::configurable) != 0U)
+    if ((unit->unitType->flags & unit_type_flag::hasOptionalWeapons) != 0U)
     {
-        if (!validMounts(*unit))
+        if (!validWeaponSlots(*unit))
         {
             return false;
         }
@@ -297,14 +297,14 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
                 continue;
             }
 
-            const Mount * mount = mountOptions(key, button++);
+            const WeaponSlot * weaponSlot = weaponSlotOptions(key, button++);
 
-            if ((mount == nullptr) || (mount->channel < 0) || (mount->channel >= channels))
+            if ((weaponSlot == nullptr) || (weaponSlot->channel < 0) || (weaponSlot->channel >= channels))
             {
                 return false;
             }
 
-            const int channel = mount->channel;
+            const int channel = weaponSlot->channel;
             pages.at(channel) = unit->pages.at(channel);
             Sprite last{};
 

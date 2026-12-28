@@ -184,7 +184,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = firstShotMs + (shotSpacingMs * i),
-                    .height = weapon::mountHeight(tower, 0),
+                    .height = weapon::weaponSlotHeight(tower, 0),
                     .endHeight = board::elevationStep,
                 },
         };

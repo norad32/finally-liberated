@@ -4,7 +4,7 @@
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/mounts.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalogue.hpp"
@@ -946,9 +946,9 @@ void drawQuickGame(Game * game)
     auto * quick = game->quick.get();
     Surface * surface = &game->surface;
 
-    if (game->screen == Screen::Loadout)
+    if (game->screen == Screen::OptionalWeapons)
     {
-        if (quick->armory.from_roster)
+        if (quick->optionalWeapons.from_roster)
         {
             drawRoster(game);
         }
@@ -959,7 +959,7 @@ void drawQuickGame(Game * game)
             controls(game, quick->army, false);
         }
 
-        drawArmory(game);
+        drawOptionalWeapons(game);
         return;
     }
 
@@ -1232,20 +1232,20 @@ void deployCompanies(Game * game,
     {
         Unit * unit = &session->units.at(i);
 
-        if ((unit->unitType->flags & unit_type_flag::configurable) == 0U)
+        if ((unit->unitType->flags & unit_type_flag::hasOptionalWeapons) == 0U)
         {
             continue;
         }
 
         /* The editor collected in this same order, for this player.
            Consume each matching chassis once, even in a mixed company. */
-        if ((item >= quick->armory.count) || (quick->armory.items.at(item).unitType != unit->unitType))
+        if ((item >= quick->optionalWeapons.count) || (quick->optionalWeapons.items.at(item).unitType != unit->unitType))
         {
             armed = false;
             break;
         }
 
-        const Loadout * loadout = &quick->armory.items.at(item++);
+        const UnitOptionalWeapons * unitWeapons = &quick->optionalWeapons.items.at(item++);
         int button = 0;
 
         for (int j = 0; std::cmp_less(j, unit->unitType->count); j++)
@@ -1255,9 +1255,9 @@ void deployCompanies(Game * game,
                 continue;
             }
 
-            const Weapon * gun = loadout->weapons.at(button++);
+            const Weapon * gun = unitWeapons->weapons.at(button++);
 
-            if ((gun == nullptr) || !mountWeapon(&game->catalogue, *unit, j, gun->key))
+            if ((gun == nullptr) || !setSlotWeapon(&game->catalogue, *unit, j, gun->key))
             {
                 armed = false;
             }
@@ -1284,7 +1284,7 @@ void deployCompanies(Game * game,
     game->notice.front() = 0;
     std::array<char, quick_ui::lineBytes> text{};
     const bool ok =
-        armed && (item == quick->armory.count) && (detachmentCount != 0) &&
+        armed && (item == quick->optionalWeapons.count) && (detachmentCount != 0) &&
         deployForce(*session, armyIndex, &game->rng, game->playMode != 0) &&
         message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
@@ -1394,13 +1394,13 @@ void finishArmy(Game * game)
     {
         d->update.cancel();
         session->budget = d->points.at(quick->player);
-        quick->armory.from_roster = true;
+        quick->optionalWeapons.from_roster = true;
         quick->roster.active = false;
     }
 
     const int armyIndex = quick->player;
 
-    if ((game->screen != Screen::Loadout) && openArmory(game))
+    if ((game->screen != Screen::OptionalWeapons) && openOptionalWeapons(game))
     {
         return;
     }
@@ -1882,9 +1882,9 @@ void quickInput(Game * game, Input input)
         return;
     }
 
-    if (game->screen == Screen::Loadout)
+    if (game->screen == Screen::OptionalWeapons)
     {
-        armoryInput(game, input);
+        optionalWeaponsInput(game, input);
         return;
     }
 

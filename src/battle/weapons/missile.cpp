@@ -31,7 +31,7 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
     const int slot = (vortex || unit.isTitan()) ? 2 : 0;
     const Pixel muzzle = weapon::muzzle(battlefield.map, unit, slot, angle);
     Flight & flight = shot.flight;
-    flight.height = weapon::mountHeight(unit, slot);
+    flight.height = weapon::weaponSlotHeight(unit, slot);
     flight.endHeight = vortex ? board::elevationStep : flight.height + combat::missileRise;
     flight.x = muzzle.x;
     flight.y = muzzle.y;

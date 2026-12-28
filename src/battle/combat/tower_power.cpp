@@ -83,7 +83,7 @@ std::optional<combat::TowerPower> combat::towerPower(const Battlefield & battlef
 
     return TowerPower{
         .shots = shots,
-        .chance = tower.unitType->second.front() / peakTier * tier,
+        .chance = tower.unitType->baseHitChance.front() / peakTier * tier,
         .strength = strengthStep * (tier + 1),
     };
 }

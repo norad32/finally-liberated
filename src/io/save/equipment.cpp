@@ -1,7 +1,7 @@
 #include "io/save/equipment.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
@@ -22,17 +22,17 @@ namespace save_io
 namespace
 {
 
-static_assert(record_size::weaponSlots == slot_rules::mountSlots);
+static_assert(record_size::weaponSlots == slot_rules::weaponSlots);
 static_assert(game_limits::spritePages == slot_rules::pageSlots);
 
-int mountedKey(const Unit & unit, int slot)
+int slotWeaponKey(const Unit & unit, int slot)
 {
     if (std::cmp_greater_equal(slot, unit.unitType->count))
     {
         return 0;
     }
 
-    const auto * weapon = unit.mounted.at(slot);
+    const auto * weapon = unit.weaponSlots.at(slot);
     return weapon != nullptr ? weapon->key : -1;
 }
 
@@ -51,8 +51,7 @@ bool validCapacity(int capacity, const UnitType & type)
 bool validBanks(const Unit & unit)
 {
     const UnitType & type = *unit.unitType;
-    const std::array<int, 4> banks{0, type.split, type.mount.front(), type.mount.at(1)};
-    constexpr int thirdBank = 2;
+    const std::array<int, 4> banks{0, type.split, type.lastBankStarts.front(), type.lastBankStarts.at(1)};
 
     // Each bank has its own nibble. Bank three never reacts.
     for (int i = 0; std::cmp_less(i, banks.size()); i++)
@@ -61,8 +60,8 @@ bool validBanks(const Unit & unit)
         const int shots = weapon_bank::value(unit.snapFireShots, i);
         const bool empty = (i != 0) && (banks.at(i) == 0);
 
-        if ((empty && ((shotsRemaining != 0) || (shots != 0))) || (shotsRemaining > (i == thirdBank ? 1 : 2)) ||
-            (shots > (i == thirdBank ? 0 : 1)))
+        if ((empty && ((shotsRemaining != 0) || (shots != 0))) || (shotsRemaining > (i == weapon_bank::oneShot ? 1 : 2)) ||
+            (shots > (i == weapon_bank::oneShot ? 0 : 1)))
         {
             return false;
         }
@@ -84,7 +83,7 @@ void restoreDamagedChannels(Unit & unit)
             continue;
         }
 
-        // Entry zero is the smoke anchor. Only the first active layer for a mount counts.
+        // Entry zero is the smoke anchor. Only the first active layer for a weapon slot counts.
         for (size_t j = 1; j < type.damage.size(); j++)
         {
             const uint32_t layer = type.damage.at(j);
@@ -107,20 +106,20 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
         return log.reject(LoadFailure::Damaged, "other weapon counts than unit type {}", type.key);
     }
 
-    for (int i = 0; i < slot_rules::mountSlots; i++)
+    for (int i = 0; i < slot_rules::weaponSlots; i++)
     {
         const int key = record.weapons.at(i);
-        const bool configurable =
-            std::cmp_less(i, type.count) && ((type.flags & unit_type_flag::configurable) != 0U) && (type.weapons.at(i) == -1);
+        const bool hasOptionalWeapons = std::cmp_less(i, type.count) &&
+                                        ((type.flags & unit_type_flag::hasOptionalWeapons) != 0U) && (type.weapons.at(i) == -1);
 
-        if (configurable)
+        if (hasOptionalWeapons)
         {
-            if (!mountWeapon(&catalogue, unit, i, key))
+            if (!setSlotWeapon(&catalogue, unit, i, key))
             {
                 return log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
         }
-        else if (!log.expect("weapon", key, mountedKey(unit, i)))
+        else if (!log.expect("weapon", key, slotWeaponKey(unit, i)))
         {
             return false;
         }
@@ -133,7 +132,7 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
 
     std::ranges::transform(record.pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
     restoreDamagedChannels(unit);
-    return validMounts(unit);
+    return validWeaponSlots(unit);
 }
 
 } // namespace
@@ -155,9 +154,9 @@ battle_file::TitanRecord captureTitan(const Unit & unit)
     battle_file::TitanRecord titan;
     titan.quantity = unit.quantity;
 
-    for (int i = 0; i < slot_rules::mountSlots; i++)
+    for (int i = 0; i < slot_rules::weaponSlots; i++)
     {
-        titan.weapons.at(i) = mountedKey(unit, i);
+        titan.weapons.at(i) = slotWeaponKey(unit, i);
     }
 
     std::ranges::copy(unit.pages, titan.pages.begin());

@@ -49,7 +49,7 @@ bool weapon::launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projec
     Flight & flight = shot.flight;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
-    flight.height = weapon::mountHeight(unit, 0);
+    flight.height = weapon::weaponSlotHeight(unit, 0);
     flight.endHeight = board::elevationStep;
     flight.delay = rocketDelayMs;
 

@@ -29,7 +29,7 @@ namespace test_support
 struct Skirmish : BattleFeedback
 {
     static constexpr int size = 24;
-    Weapon gun{.range = 20, .penetration = 50, .multiplier = 1};
+    Weapon gun{.range = 20, .penetration = 50, .rateOfFire = 1};
     UnitType foe{.price = 100};
     std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
     std::unique_ptr<UnitTiming> timing = std::make_unique<UnitTiming>();
@@ -55,8 +55,8 @@ struct Skirmish : BattleFeedback
         session->armies.front().armyType = army_type::imperial;
         session->armies.at(1).armyType = army_type::ork;
         type.count = 1;
-        type.first.front() = 1;
-        type.second.front() = 80;
+        type.weaponsInSlot.front() = 1;
+        type.baseHitChance.front() = 80;
         type.weapon.front() = &gun;
         type.price = 100;
         shooter->position = {.x = 10, .y = 10};

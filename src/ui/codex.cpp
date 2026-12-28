@@ -21,7 +21,7 @@ namespace codex_layout
 {
 
 constexpr int infantry = 0x10;
-constexpr int mounted = 0x30;
+constexpr int weaponSlots = 0x30;
 constexpr int lightVehicle = 0x20;
 constexpr int vehicle = 0x50;
 constexpr int heavy = 0x60;
@@ -101,7 +101,7 @@ int category(const UnitType * unitType)
     switch (unitType->flags & unit_type_flag::classMask)
     {
         case codex_layout::infantry:
-        case codex_layout::mounted:
+        case codex_layout::weaponSlots:
             return 0;
 
         case codex_layout::lightVehicle:
@@ -514,7 +514,7 @@ void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int 
     const std::array<int, 4> values = {
         {
             (weapon != nullptr) && (weapon->range != 255) ? weapon->range : 0,
-            (weapon != nullptr) ? weapon->multiplier : 0,
+            (weapon != nullptr) ? weapon->rateOfFire : 0,
             (weapon != nullptr) && (weapon->penetration > 0) ? weapon->penetration : 0,
             accuracy,
         },
@@ -617,7 +617,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
             continue;
         }
 
-        weaponStats(game, unitType->weapon.at(i), unitType->first.at(i), unitType->second.at(i), x + 3, line);
+        weaponStats(game, unitType->weapon.at(i), unitType->weaponsInSlot.at(i), unitType->baseHitChance.at(i), x + 3, line);
         line += art::fontHeight(game->setup.small_font) + 2;
     }
 }

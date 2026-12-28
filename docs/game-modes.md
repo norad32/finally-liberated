@@ -65,7 +65,7 @@ Fight a standalone battle as the Imperials or Orks. Choose the map, scenario
 and direction of attack. Set a budget of 500 to 8,000 points per army.
 Use equal budgets for an even match or give the attacker more points.
 
-Choose company commanders, buy detachments and customise weapon loadouts.
+Choose company commanders, buy detachments and select optional weapons.
 Deploy your force and fight for objectives. The closest active unit within
 five tiles controls an objective. A tie between sides makes it neutral.
 If no units are in range, the last owner keeps control.

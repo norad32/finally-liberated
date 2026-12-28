@@ -173,8 +173,8 @@ TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_ReturnToIdle_If_Vehicl
 TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_LeaveMoving_If_SnapFireHitsUnitOnItsWay", "[battle][battle-activity]")
 {
     foe.count = 1;
-    foe.first.front() = 1;
-    foe.second.front() = 80;
+    foe.weaponsInSlot.front() = 1;
+    foe.baseHitChance.front() = 80;
     foe.weapon.front() = &gun;
     readyReserve();
     target->position = {.x = 10, .y = 17, .facing = board::standing(0)};

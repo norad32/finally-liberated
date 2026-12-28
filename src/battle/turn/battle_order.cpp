@@ -259,12 +259,12 @@ Result carryOut(BattleGame & game, const battle_order::CycleTarget & order)
     return {};
 }
 
-Result carryOut(BattleGame & game, const battle_order::SwitchMount & order)
+Result carryOut(BattleGame & game, const battle_order::SwitchWeaponSlot & order)
 {
     Unit & unit = select(game.battlefield, order.unitIndex);
-    const auto & mount = unit.unitType->mount;
+    const auto & lastBankStarts = unit.unitType->lastBankStarts;
 
-    if (mount.at(1) <= mount.front() + 1)
+    if (lastBankStarts.at(1) <= lastBankStarts.front() + 1)
     {
         return std::unexpected{Rejection::Refused};
     }

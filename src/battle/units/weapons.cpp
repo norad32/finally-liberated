@@ -24,7 +24,7 @@ const Weapon * unitWeapon(const Unit & unit, int slot)
 
     if (unit.isTitan())
     {
-        return unit.mounted.at(slot);
+        return unit.weaponSlots.at(slot);
     }
 
     return unitType->weapons.at(slot) == -1 ? unit.replacement : unitType->weapon.at(slot);
@@ -67,35 +67,35 @@ void weaponBounds(const Unit & unit, int * maximum, int * minimum)
 namespace
 {
 
-bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
+bool findBank(const Unit & unit, int bank, WeaponBank * profile)
 {
     const UnitType * unitType = unit.unitType;
     int start = unitType->firstSlot(bank);
     int end = unitType->count;
 
-    if ((bank != 0) && (start <= 0))
+    if ((bank != weapon_bank::primary) && (start <= 0))
     {
         return false;
     }
 
-    if ((bank == 0) && (unitType->split != 0))
+    if ((bank == weapon_bank::primary) && (unitType->split != 0))
     {
         end = unitType->split;
     }
 
-    if (bank == 1)
+    if (bank == weapon_bank::secondary)
     {
-        if (unitType->mount.front() != 0)
+        if (unitType->lastBankStarts.front() != 0)
         {
-            end = unitType->mount.front();
+            end = unitType->lastBankStarts.front();
         }
-        else if (unitType->mount.at(1) != 0)
+        else if (unitType->lastBankStarts.at(1) != 0)
         {
-            end = unitType->mount.at(1);
+            end = unitType->lastBankStarts.at(1);
         }
     }
 
-    if (bank == 2)
+    if (bank == weapon_bank::oneShot)
     {
         if ((unit.flags & unit_flag::alternateBank) != 0U)
         {
@@ -117,9 +117,9 @@ bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
 
 } // namespace
 
-WeaponProfile weaponProfile(const Unit & unit, int bank)
+WeaponBank weaponBank(const Unit & unit, int bank)
 {
-    WeaponProfile profile = {.end = -1, .bank = bank};
+    WeaponBank profile = {.end = -1, .bank = bank};
 
     if ((binary::masked(unit.shotsRemaining, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
     {

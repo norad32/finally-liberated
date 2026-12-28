@@ -36,8 +36,8 @@ struct AiTurn : test_support::Skirmish
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
         foe.flags = unit_type_flag::vehicle;
         foe.count = 1;
-        foe.first.front() = 1;
-        foe.second.front() = 80;
+        foe.weaponsInSlot.front() = 1;
+        foe.baseHitChance.front() = 80;
         foe.weapon.front() = &gun;
         foe.halfMovementRate = 4;
         target->shotsRemaining = 1;
@@ -123,13 +123,13 @@ TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeFlyerOffTheMap", "[battle][ai]")
 
 TEST_CASE_METHOD(AiTurn, "AssessUnit_Should_ChangeNothing", "[battle][ai]")
 {
-    battle->bank = 2;
+    battle->bank = weapon_bank::oneShot;
     const uint64_t before = stateHash(*session, game->rng);
     const Assessment assessment = assessUnit(*session, Dice{game->rng}, *target);
     CHECK(assessment.target == 0);
     CHECK(assessment.rating.score > 0);
     CHECK(target->target == -1);
-    CHECK(battle->bank == 2);
+    CHECK(battle->bank == weapon_bank::oneShot);
     CHECK(stateHash(*session, game->rng) == before);
 }
 

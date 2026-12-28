@@ -136,7 +136,7 @@ TEST_CASE_METHOD(Orders, "Fire_Should_RotateSquadFirst_If_TargetIsBehindIt", "[b
     shooter->flags |= unit_flag::squad;
     shooter->position.facing = board::standing(0);
     timing->idleCount.fill(1);
-    CHECK(order(Fire{.bank = 0, .target = 1}));
+    CHECK(order(Fire{.bank = weapon_bank::primary, .target = 1}));
     CHECK(battle->activity.is(BattleActivity::RotatingToFire));
     CHECK(battle->shotCount == 0);
     CHECK(shooter->shotsRemaining == 1);
@@ -147,10 +147,10 @@ TEST_CASE_METHOD(Orders, "Fire_Should_UseTargetAndBankOfCommand", "[battle][orde
     shooter->position.facing = board::standing(4);
     shooter->flags |= unit_flag::squad;
     type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
-    battle->bank = 3;
-    CHECK(order(Fire{.bank = 0, .target = 1}));
+    battle->bank = weapon_bank::tertiary;
+    CHECK(order(Fire{.bank = weapon_bank::primary, .target = 1}));
     CHECK(shooter->target == 1);
-    CHECK(battle->bank == 0);
+    CHECK(battle->bank == weapon_bank::primary);
     CHECK(shooter->shotsRemaining == 0);
 }
 
@@ -227,8 +227,8 @@ TEST_CASE_METHOD(Orders, "SelectBank_Should_BeRefused_If_BankDoesNotExist", "[ba
 {
     const int bank = GENERATE(-1, 4);
     CHECK(order(battle_order::SelectBank{.bank = bank}) == rejected(Rejection::Refused));
-    CHECK(order(battle_order::SelectBank{.bank = 3}));
-    CHECK(battle->bank == 3);
+    CHECK(order(battle_order::SelectBank{.bank = weapon_bank::tertiary}));
+    CHECK(battle->bank == weapon_bank::tertiary);
 }
 
 TEST_CASE_METHOD(Orders, "ShowRange_Should_BeRefused_If_ModeDoesNotExist", "[battle][order]")

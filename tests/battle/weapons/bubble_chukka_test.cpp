@@ -12,12 +12,12 @@ namespace
 
 struct Bubble : test_support::Impact
 {
-    Weapon chukka{.key = weapon_key::bubbleChukka, .range = 20, .multiplier = 1};
+    Weapon chukka{.key = weapon_key::bubbleChukka, .range = 20, .rateOfFire = 1};
 
     Bubble()
     {
         shooter->position.facing = board::standing(4);
-        type.first.front() = 1;
+        type.weaponsInSlot.front() = 1;
     }
 
     bool fire()
@@ -61,7 +61,7 @@ TEST_CASE_METHOD(Bubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfantry",
 
 TEST_CASE_METHOD(Bubble, "FireBank_Should_HitShooter_If_ItIsInBubble", "[battle][weapons]")
 {
-    type.second.front() = 0;
+    type.baseHitChance.front() = 0;
     shooter->flags |= unit_flag::inBubble;
     REQUIRE(fire());
     REQUIRE(battle->shotCount == 1);

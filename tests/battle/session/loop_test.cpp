@@ -21,16 +21,16 @@ namespace
 
 struct Barrage : test_support::Skirmish
 {
-    Weapon howitzer{.flags = weapon_flag::indirectClass, .range = 20, .penetration = 80, .multiplier = 6};
+    Weapon howitzer{.flags = weapon_flag::indirectClass, .range = 20, .penetration = 80, .rateOfFire = 6};
     uint32_t now{};
 
     explicit Barrage(uint32_t seed)
     {
         gun.flags = weapon_flag::indirectClass;
-        gun.multiplier = 4;
+        gun.rateOfFire = 4;
         type.count = 2;
-        type.first.at(1) = 1;
-        type.second.at(1) = 80;
+        type.weaponsInSlot.at(1) = 1;
+        type.baseHitChance.at(1) = 80;
         type.weapon.at(1) = &howitzer;
         type.offsets.at(1) = {24, -20, 0};
         session->zoom = 2;
@@ -65,7 +65,7 @@ struct Barrage : test_support::Skirmish
     void fire()
     {
         shooter->shotsRemaining = 1;
-        battle->bank = 0;
+        battle->bank = weapon_bank::primary;
         fireSelected(*game, "test");
     }
 

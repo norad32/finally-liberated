@@ -1,7 +1,7 @@
 # Unit stats
 
-- **Imperials:** [Units](#imperials) · [Weapons](#imperial-weapons) · [Loadout choices](#imperial-loadout-choices)
-- **Orks:** [Units](#orks) · [Weapons](#ork-weapons) · [Loadout choices](#ork-loadout-choices)
+- **Imperials:** [Units](#imperials) · [Weapons](#imperial-weapons) · [Optional weapons](#imperial-optional-weapons)
+- **Orks:** [Units](#orks) · [Weapons](#ork-weapons) · [Optional weapons](#ork-optional-weapons)
 
 | Column | Meaning |
 | --- | --- |
@@ -15,7 +15,7 @@
 | Pen | Armour penetration. A dash means the Codex shows no rating. |
 | Hit | Base chance to hit before modifiers |
 
-In the weapon tables, `×` gives the total quantity across all mounts. No
+In the weapon tables, `×` gives the total quantity across all weapon slots. No
 multiplier means one. Knight Paladin and Wildboyz appear in `UNIT.DAT` but
 not in the Codex list.
 
@@ -100,10 +100,10 @@ not in the Codex list.
 | Thunderer | 20 | 1 | 90 | 40% | Vindicator |
 | Volcano cannon | 40 | 1 | 80 | 50% | Shadow Sword |
 
-### Imperial loadout choices
+### Imperial optional weapons
 
-Deathstrike carries one missile. Warhound has two configurable mounts, Reaver
-three and Warlord four. Weapon choices depend on the mount.
+Deathstrike carries one missile. Warhound has two configurable weapon slots, Reaver
+three and Warlord four. Weapon choices depend on the weapon slot.
 
 | Weapon | Range | R | Pen | Hit | Compatible units |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -208,9 +208,9 @@ The Dragster has no listed weapon. The Gutbuster can fire ball or explosive roun
 | Tank bolter | 8 | 2 | 40 | 40% | Stomper ×4 |
 | Weirdboy Tower | 16 | 1 | - | 60% | Weirdboy Tower |
 
-### Ork loadout choices
+### Ork optional weapons
 
-The Great Gargant and Slasher Gargant each have one configurable mount.
+The Great Gargant and Slasher Gargant each have one configurable weapon slot.
 
 | Weapon | Range | R | Pen | Hit | Compatible units |
 | --- | ---: | ---: | ---: | ---: | --- |

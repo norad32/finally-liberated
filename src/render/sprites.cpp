@@ -617,7 +617,7 @@ namespace
 
 int previewBaseline(const Pose & first, int height)
 {
-    // Measure the whole first pose, including crew and mounts above the hull.
+    // Measure the whole first pose, including crew and weapon slots above the hull.
     int above = 0;
     int below = 0;
 
@@ -1635,7 +1635,7 @@ void chooseMobilePose(const Game * game, const MobileView & mobile, SquadMemberV
     else if ((n == 1) && unit->route.active && !unit->route.rotating && (unit->route.frame != 0))
     {
         const SquadMember * m = &unit->squadMembers.at(4);
-        pose = &art->drive.at(unit->route.driveBank).at(dir).at(unit->route.frame - 1);
+        pose = &art->drive.at(unit->route.driveSlope).at(dir).at(unit->route.frame - 1);
         // The route already advanced the hull. paintPose applies the current SET displacement.
         px = m->x - (session->left * board::tilePixels) - pose->layers.front().dx;
         py = m->y - (session->top * board::tilePixels) - pose->layers.front().dy;

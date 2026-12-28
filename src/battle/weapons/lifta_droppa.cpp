@@ -180,7 +180,7 @@ void weapon::fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, 
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = firstDelayMs + (beamSpacingMs * i),
-                    .height = weapon::mountHeight(attacker, 0),
+                    .height = weapon::weaponSlotHeight(attacker, 0),
                 },
             .data =
                 LiftBeam{

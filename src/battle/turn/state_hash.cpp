@@ -82,7 +82,7 @@ void addUnit(Hash & hash, const Unit & unit)
              unit.detached,
              unit.unplaced);
 
-    for (const Weapon * weapon : unit.mounted)
+    for (const Weapon * weapon : unit.weaponSlots)
     {
         hash.add(keyOf(weapon));
     }

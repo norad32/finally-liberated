@@ -39,7 +39,7 @@ int rateUnit(BattleGame & game, Unit & unit)
 
     if (result.weaponsRated)
     {
-        battlefield.battle->bank = 0;
+        battlefield.battle->bank = weapon_bank::primary;
     }
 
     battlefield.battle->laterTarget = result.laterTarget.value_or(battlefield.battle->laterTarget);

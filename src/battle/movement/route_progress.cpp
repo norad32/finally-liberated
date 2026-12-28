@@ -248,7 +248,7 @@ void advanceRoutes(BattleGame & game, int elapsed)
 
         if (unit.isSquad())
         {
-            startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
+            startWalk(game, unit, true, routes::stepSlope(battlefield.map, from, unit.position, true));
 
             if (route.finishing)
             {

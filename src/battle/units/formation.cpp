@@ -81,9 +81,9 @@ void equipUnit(Unit & unit, Dice dice)
     {
         if (unitType->weapon.at(i) != nullptr)
         {
-            unit.mounted.at(i) = unitType->weapon.at(i);
+            unit.weaponSlots.at(i) = unitType->weapon.at(i);
         }
 
-        unit.quantity.at(i) = binary::signExtend(unitType->first.at(i));
+        unit.quantity.at(i) = binary::signExtend(unitType->weaponsInSlot.at(i));
     }
 }

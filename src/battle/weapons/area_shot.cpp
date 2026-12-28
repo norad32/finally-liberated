@@ -40,7 +40,7 @@ void scatterAim(const Map & map, Dice dice, Position & cell)
 Pixel aimAreaShot(BattleGame & game, const Unit & attacker, const Unit * target, int slot, Projectile & shot)
 {
     const Battlefield & battlefield = game.battlefield;
-    shot.area = weapon::shotCount(attacker, slot) * shot.weapon->multiplier;
+    shot.area = weapon::shotCount(attacker, slot) * shot.weapon->rateOfFire;
 
     if (!hasLineOfSight(battlefield.map,
                         attacker.position.x,

@@ -33,17 +33,17 @@ struct Reaction
 
 void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, Reaction & best)
 {
-    // Every bank inherits the distance that anti-air mounts have halved.
+    // Every bank inherits the distance that anti-air weapon slots have halved.
     int range = combat::separation(attacker, target);
 
-    for (int bank = 0; bank < 4; bank++)
+    for (int bank = weapon_bank::primary; bank < weapon_bank::banks; bank++)
     {
-        if ((bank == 2) || (weapon_bank::value(attacker.snapFireShots, bank) == 0))
+        if ((bank == weapon_bank::oneShot) || (weapon_bank::value(attacker.snapFireShots, bank) == 0))
         {
             continue;
         }
 
-        const WeaponProfile profile = weaponProfile(attacker, bank);
+        const WeaponBank profile = weaponBank(attacker, bank);
         int value = 0;
 
         for (int i = profile.first; i < profile.end; i++)
@@ -56,7 +56,7 @@ void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, 
                 continue;
             }
 
-            if (gunnery::mountReaches(*weapon, target, &range))
+            if (gunnery::weaponSlotReaches(*weapon, target, &range))
             {
                 value += targetValue(game.battlefield, Dice{game.rng}, attacker, target, i);
             }

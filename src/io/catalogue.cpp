@@ -81,7 +81,7 @@ bool weapons(Reader reader, CatalogueStorage * catalogue)
         weapon->secondary = binary::signedWord(&reader);
         weapon->range = byte(&reader);
         weapon->penetration = binary::signedByte(&reader);
-        weapon->multiplier = binary::signedByte(&reader);
+        weapon->rateOfFire = binary::signedByte(&reader);
         byte(&reader);
 
         if (!copyField(&reader, weapon->name.data(), weapon->name.size() - 1))
@@ -96,7 +96,7 @@ bool weapons(Reader reader, CatalogueStorage * catalogue)
 
 bool connectWeapons(UnitType & unitType, const Catalogue & catalogue)
 {
-    // A negative key designates an unassigned mount with a placeholder range.
+    // A negative key designates an unassigned weapon slot with a placeholder range.
     constexpr uint8_t unassignedRange = 200;
 
     for (size_t slot = 0; slot < unitType.count; slot++)
@@ -125,7 +125,7 @@ bool connectWeapons(UnitType & unitType, const Catalogue & catalogue)
     return true;
 }
 
-/* UNIT.DAT interleaves variable-length names and parallel mount arrays. */
+/* UNIT.DAT interleaves variable-length names and parallel weapon slot arrays. */
 bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
 {
     constexpr size_t headerBytes = 13;
@@ -200,16 +200,16 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
             key = binary::signedWord(&reader);
         }
 
-        if (!copyField(&reader, unitType->first.data(), unitType->count) ||
-            !copyField(&reader, unitType->second.data(), unitType->count) ||
+        if (!copyField(&reader, unitType->weaponsInSlot.data(), unitType->count) ||
+            !copyField(&reader, unitType->baseHitChance.data(), unitType->count) ||
             !copyField(&reader, unitType->offsets.data(), unitType->count * sizeof unitType->offsets.front()))
         {
             return false;
         }
 
         unitType->split = binary::signedWord(&reader);
-        unitType->mount.front() = binary::signedWord(&reader);
-        unitType->mount.at(1) = binary::signedWord(&reader);
+        unitType->lastBankStarts.front() = binary::signedWord(&reader);
+        unitType->lastBankStarts.at(1) = binary::signedWord(&reader);
 
         if (!connectWeapons(*unitType, *catalogue))
         {

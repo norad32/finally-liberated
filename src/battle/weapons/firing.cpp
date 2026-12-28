@@ -30,7 +30,7 @@
 namespace
 {
 
-int shotLimit(const Unit & unit, const WeaponProfile & profile)
+int shotLimit(const Unit & unit, const WeaponBank & profile)
 {
     int shots = 0;
 
@@ -109,7 +109,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         releaseMisses(*battle);
     }
 
-    const WeaponProfile profile = weaponProfile(attacker, bank);
+    const WeaponBank profile = weaponBank(attacker, bank);
     bank = profile.bank;
 
     if (!gunnery::hasRoom(*battle, shotLimit(attacker, profile)))
@@ -134,7 +134,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         range = inBubble ? 0 : range;
 
         if ((weapon == nullptr) || ((attacker.disabledSlots & binary::bit(i)) != 0U) ||
-            !gunnery::mountReaches(*weapon, target, &range))
+            !gunnery::weaponSlotReaches(*weapon, target, &range))
         {
             continue;
         }

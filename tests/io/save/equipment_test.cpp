@@ -32,7 +32,7 @@ struct EquipmentSave : test_support::BattleSave
         unit.unitType = &type;
         unit.armyIndex = 1;
         unit.flags = unit_flag::shielded | unit_flag::titan;
-        unit.mounted = type.weapon;
+        unit.weaponSlots = type.weapon;
     }
 
     [[nodiscard]] std::string savedEquipment() const
@@ -103,7 +103,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", 
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielded", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanOptionalWeapons_If_OnlyShielded", "[io][save][equipment]")
 {
     type.flags = 0x60U;
     unit.flags = unit_flag::shielded;
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte",
     CHECK(savedEquipment().at(3) == '\x29');
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSeparate", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedWeaponSlotsSeparate", "[io][save][equipment]")
 {
     unit.disabledSlots = 0x4001;
     unit.markedSlots = 0x8002;
@@ -128,24 +128,24 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSepa
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_SignExtendTitanWeaponQuantities", "[io][save][equipment]")
 {
-    type.first.front() = -2;
+    type.weaponsInSlot.front() = -2;
     unit.quantity.front() = -2;
     CHECK(savedEquipment().substr(8, 4) == "\xfe\xff\xff\xff"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMountedWeaponKey", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteSlotWeaponKey", "[io][save][equipment]")
 {
     CHECK(savedEquipment().substr(36, 4) == "\x2e\x04\0\0"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMinusOne_If_TitanMountIsEmpty", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMinusOne_If_TitanWeaponSlotIsEmpty", "[io][save][equipment]")
 {
     CHECK(savedEquipment().substr(32, 4) == "\xff\xff\xff\xff"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteZero_If_MountIsBeyondDeclaredCount", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteZero_If_WeaponSlotIsBeyondDeclaredCount", "[io][save][equipment]")
 {
-    unit.mounted.at(2) = &gun;
+    unit.weaponSlots.at(2) = &gun;
     CHECK(savedEquipment().substr(40, 4) == "\0\0\0\0"sv);
 }
 

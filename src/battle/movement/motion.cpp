@@ -142,7 +142,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets new member offsets. */
-void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
+void startWalk(BattleGame & game, Unit & unit, bool second, int slope)
 {
     const Battlefield & battlefield = game.battlefield;
     unit.entrenched = false;
@@ -150,14 +150,14 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
     const Position q = unit.route.next;
     const int d = board::heading(q.facing);
 
-    if ((bank != 0) &&
-        ((unit.timing->drive.at(bank).at(d).count == 0) || (squadMemberTiming(unit.timing, 0).drive.at(bank).at(d).count == 0)))
+    if ((slope != 0) && ((unit.timing->drive.at(slope).at(d).count == 0) ||
+                         (squadMemberTiming(unit.timing, 0).drive.at(slope).at(d).count == 0)))
     {
-        bank = 0;
+        slope = 0;
     }
 
     constexpr std::array<int, 3> walkModes{16, 0x2008, 0x4008};
-    const int pose = board::withHeading(walkModes.at(bank), d);
+    const int pose = board::withHeading(walkModes.at(slope), d);
     int x = position.x * board::tilePixels;
     int y = groundY(battlefield.map, position);
     bool centred = false;
@@ -180,11 +180,11 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
 
         /* Only the midpoint follows the slope. Keep the destination at the projected tile centre
            even on an inclined walking bank. */
-        if (bank == 1)
+        if (slope == 1)
         {
             y -= board::quarterTile;
         }
-        else if (bank == 2)
+        else if (slope == 2)
         {
             y += board::quarterTile;
         }

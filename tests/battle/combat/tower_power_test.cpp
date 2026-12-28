@@ -13,7 +13,7 @@ namespace
 
 struct Tower : test_support::Skirmish
 {
-    Tower() { type.second.front() = 50; }
+    Tower() { type.baseHitChance.front() = 50; }
 
     void addSquads(int count, int armyIndex = 0, int distance = 3)
     {
