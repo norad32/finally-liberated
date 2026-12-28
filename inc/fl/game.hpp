@@ -76,7 +76,7 @@ enum class Screen : uint8_t
     Package,
     Unspent,
     CompanyScreen,
-    ShutdownField,
+    ShutdownKustomForceField,
     OptionalWeapons,
     StrategicMap,
     StrategicMapExit,
@@ -357,7 +357,7 @@ void zoomView(Session * session, bool closer);
 bool startBattle(Game * game);
 bool prepareBattle(Game * game);
 void enterBattle(Game * game);
-bool fieldHover(const Game * game);
+bool hoveringOverKustomForceField(const Game * game);
 bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);

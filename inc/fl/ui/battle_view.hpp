@@ -56,7 +56,7 @@ struct BattleView
     bool skipHover{};
     std::array<char, game_limits::messageBytes> end_question{};
     std::array<char, game_limits::messageBytes> detachmentDoneQuestion{};
-    std::array<char, game_limits::messageBytes> field_question{};
+    std::array<char, game_limits::messageBytes> kustomForceFieldPrompt{};
     std::array<char, game_limits::playerFormatBytes> player_format{};
     bool shifted{};
     bool embarking{};

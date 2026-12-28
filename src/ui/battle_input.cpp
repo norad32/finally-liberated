@@ -44,7 +44,7 @@ namespace battle_input_layout
 constexpr int titleMessage = 10016;
 constexpr int selectionMessage = 0x274f;
 constexpr int sharedSelectionMessage = 0x271f;
-constexpr int reviewMessage = 10051;
+constexpr int kustomForceFieldMessage = 10051;
 constexpr int ordersMessage = 10030;
 constexpr int maximumPercent = 85;
 constexpr int headerBytes = 20;
@@ -182,7 +182,10 @@ bool phaseMessages(const Game * game, BattleView & view)
                  game->playMode != 0 ? battle_input_layout::sharedSelectionMessage : battle_input_layout::selectionMessage,
                  view.detachmentDoneQuestion.data(),
                  sizeof view.detachmentDoneQuestion) ||
-        !message(table, battle_input_layout::reviewMessage, view.field_question.data(), sizeof view.field_question) ||
+        !message(table,
+                 battle_input_layout::kustomForceFieldMessage,
+                 view.kustomForceFieldPrompt.data(),
+                 sizeof view.kustomForceFieldPrompt) ||
         !message(table, battle_input_layout::ordersMessage, view.player_format.data(), sizeof view.player_format) ||
         (strncmp(view.player_format.data(), "%s", 2) != 0))
     {
@@ -426,7 +429,7 @@ bool panelHover(const Game * game)
            (game->y < battle_input_layout::panelBottom);
 }
 
-bool fieldHover(const Game * game)
+bool hoveringOverKustomForceField(const Game * game)
 {
     const Session * session = &game->session;
     const Unit * unit = &session->units.at(session->selected);
@@ -1080,7 +1083,7 @@ void enterBattle(Game * game)
     view.repaint = true;
     session->battleView->speed_button = 1;
 
-    if (session->restored && (game->picker.owners || fieldHover(game)))
+    if (session->restored && (game->picker.owners || hoveringOverKustomForceField(game)))
     {
         view.key_hover = battle_input_id::zoomIn;
     }
@@ -2356,17 +2359,17 @@ bool handleBattleCursor(Game * game, Input input, Session * session, const Battl
         return true;
     }
 
-    if (battle->activity.idle() && fieldHover(game))
+    if (battle->activity.idle() && hoveringOverKustomForceField(game))
     {
         if (previous != 0)
         {
             view.key_hover = previous;
         }
 
-        if ((input.type == EventType::Down) && layoutPrompt(game, view.field_question.data()))
+        if ((input.type == EventType::Down) && layoutPrompt(game, view.kustomForceFieldPrompt.data()))
         {
             game->pressed = game->focus = 0;
-            game->screen = Screen::ShutdownField;
+            game->screen = Screen::ShutdownKustomForceField;
         }
 
         return true;

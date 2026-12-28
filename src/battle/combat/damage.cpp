@@ -138,9 +138,9 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & po
 
 } // namespace
 
-/* The impact test and the later projectile callback each test the field. The original
+/* The impact test and the later projectile callback each test the shield. The original
    negates the draw before taking the remainder, so only zero fails, and an intact Kustom
-   field is never spent. */
+   Force Field is never spent. */
 bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bool apply)
 {
     if (unit.shieldsDown >= unit.shields)

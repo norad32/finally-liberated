@@ -97,7 +97,7 @@ void finishOrders(Battlefield & battlefield, int detachment)
     battlefield.detachmentActivated = 0;
 }
 
-/* Field overload uses the outgoing turn number. Regeneration rolls once per initially
+/* Kustom Force Field overload uses the outgoing turn number. Regeneration rolls once per initially
    depleted shield, even after a successful roll. */
 void repairExtended(BattleGame & game, Unit & unit)
 {

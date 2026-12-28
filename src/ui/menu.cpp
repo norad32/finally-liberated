@@ -563,9 +563,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, (battle->noSelection ? view.detachmentDoneQuestion : view.end_question).data());
     }
 
-    if (game->screen == Screen::ShutdownField)
+    if (game->screen == Screen::ShutdownKustomForceField)
     {
-        drawPrompt(game, game->session.battleView->field_question.data());
+        drawPrompt(game, game->session.battleView->kustomForceFieldPrompt.data());
     }
 
     if (game->screen == Screen::Vanquished)
@@ -700,7 +700,7 @@ void drawGame(Game * game)
         blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
-             (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
+             (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownKustomForceField) ||
              (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
              (game->screen == Screen::Options) || (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) ||
              (game->screen == Screen::HumanPhase) || (game->screen == Screen::Vanquished) || (picker && game->session.battle))
@@ -816,7 +816,7 @@ void activate(Game * game, int command)
     {
         finishTurn(*game);
     }
-    else if (game->screen == Screen::ShutdownField)
+    else if (game->screen == Screen::ShutdownKustomForceField)
     {
         Unit * unit = &game->session.units.at(game->session.selected);
 
