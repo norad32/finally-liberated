@@ -11,13 +11,24 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
 
 Pixel weapon::mountOffset(const Unit & unit, int slot, int direction)
 {
     const auto & mount = unit.unitType->offsets.at(slot);
     const Pixel offset = combat::project(direction, {.x = mount.front(), .y = mount.at(1)});
     return {.x = offset.x, .y = offset.y - mount.at(2)};
+}
+
+int weapon::mountHeight(const Unit & unit, int slot)
+{
+    return unit.unitType->offsets.at(slot).at(2);
+}
+
+Pixel weapon::muzzle(const Map & map, const Unit & unit, int slot, int direction)
+{
+    const Pixel origin = combat::tilePoint(map, unit.position);
+    const Pixel offset = mountOffset(unit, slot, direction);
+    return {.x = origin.x + offset.x, .y = origin.y + offset.y};
 }
 
 Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Position tile)
@@ -65,7 +76,7 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
     Flight & flight = shot.flight;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
-    flight.height = binary::signExtend(attacker.unitType->offsets.at(slot).at(2));
+    flight.height = mountHeight(attacker, slot);
 
     if ((shot.result == combat::ImpactResult::None) && (shot.area == 0) &&
         ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))

@@ -8,6 +8,7 @@ target_sources(fl_battle PRIVATE
     force_field.cpp
     impact.cpp
     morale.cpp
+    separation.cpp
     targeting.cpp
     tower_power.cpp
 )

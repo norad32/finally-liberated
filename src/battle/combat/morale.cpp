@@ -1,6 +1,6 @@
 #include "battle/combat/morale.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "battle/combat/targeting.hpp"
+#include "battle/combat/separation.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battlefield.hpp"

@@ -1,0 +1,117 @@
+#include "battle/weapons/gunnery.hpp"
+#include "battle/combat/combat_rules.hpp"
+#include "battle/weapons/recoil.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/attack.hpp"
+#include "fl/battle/battlefield.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/line_of_sight.hpp"
+#include "fl/battle/pose.hpp"
+#include "fl/battle/squad_layout.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
+#include "fl/io/catalog.hpp"
+#include "fl/io/reader.hpp"
+#include <algorithm>
+#include <utility>
+
+/* Anti-air mounts share a running distance. Each halves the distance inherited by later
+   mounts, even on a miss. */
+bool gunnery::mountReaches(const Weapon & weapon, const Unit & unit, int * range)
+{
+    if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
+    {
+        if ((weapon.flags & weapon_flag::antiAir) != 0U)
+        {
+            *range /= 2;
+        }
+        else if (*range > combat::strikeRange)
+        {
+            return false;
+        }
+    }
+
+    return weaponReaches(weapon, *range);
+}
+
+bool gunnery::hasRoom(const Battle & battle, int shots)
+{
+    return std::cmp_less_equal(battle.shotCount + shots, battle.shots.size());
+}
+
+void gunnery::spendWeapon(Unit & unit, int bank, bool isSnapFire)
+{
+    const int cost = weapon_bank::cost(bank);
+    unit.flags &= ~binary::bit(static_cast<int>(binary::highByteShift) + bank);
+
+    if (bank == 2)
+    {
+        unit.flags |= unit_flag::thirdBankUsed;
+    }
+
+    if (isSnapFire)
+    {
+        unit.snapFireShots -= cost;
+        return;
+    }
+
+    const bool last = weapon_bank::value(unit.uses, bank) == 1;
+    unit.uses -= cost;
+
+    if (unit.isAircraft())
+    {
+        return;
+    }
+
+    if ((bank == 2) || (last && ((unit.flags & unit_flag::moveOrFire) != 0U)))
+    {
+        unit.movement = 0;
+    }
+    else if ((unit.flags & unit_flag::fireAndMove) != 0U)
+    {
+        unit.movement -= unit.unitType->speed;
+
+        unit.movement = std::max(unit.movement, 0);
+
+        unit.flags &= ~unit_flag::fireAndMove;
+    }
+}
+
+void gunnery::spendDetachmentUses(const Unit & attacker, Battlefield & battlefield, const Weapon & weapon)
+{
+    if ((weapon.flags & weapon_flag::groupFire) == 0U)
+    {
+        return;
+    }
+
+    for (Unit & other : battlefield.allUnits())
+    {
+        if (sameDetachment(other, attacker) && !other.detached)
+        {
+            other.uses = 0;
+        }
+    }
+}
+
+void gunnery::finishFiring(Battlefield & battlefield, Unit & unit, int bank, bool isSnapFire)
+{
+    if (unit.timing->charge.front().count != 0)
+    {
+        combat::startCharge(unit, battlefield.viewOf(unit));
+    }
+    else
+    {
+        combat::startRecoil(unit, battlefield.viewOf(unit), bank);
+    }
+
+    if (!isSnapFire)
+    {
+        battlefield.battle->bank = weaponProfile(unit, battlefield.battle->bank).bank;
+    }
+
+    unit.flags |= unit_flag::acted;
+    battlefield.actionMode = 1;
+}

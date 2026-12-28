@@ -3,10 +3,12 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/unit.hpp"
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <variant>
 
@@ -59,6 +61,8 @@ struct Flight
     int height{};
     int endHeight{board::elevationStep / 2};
     int travelStep{shotStep};
+
+    [[nodiscard]] int wholeSteps() const { return std::max(std::abs(dx), std::abs(dy)) / travelStep; }
 };
 
 // A unit falls along a Flight. Each model takes the steps at its own pace.

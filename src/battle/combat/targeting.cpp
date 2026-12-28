@@ -1,5 +1,6 @@
 #include "battle/combat/targeting.hpp"
 #include "battle/combat/combat_rules.hpp"
+#include "battle/combat/separation.hpp"
 #include "battle/combat/tower_power.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
@@ -25,11 +26,6 @@ constexpr int rangeScale = 5;
 constexpr int baseChance = 25;
 
 } // namespace
-
-int combat::separation(const Unit & attacker, const Unit & target)
-{
-    return staggeredDistance(attacker.position, target.position);
-}
 
 int combat::relativeHeading(const Unit * attacker, const Unit & target)
 {

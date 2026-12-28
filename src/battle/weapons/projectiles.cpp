@@ -225,7 +225,65 @@ void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
     battle.volleyStart = previous;
 }
 
+// The others have missed and are only seen flying on.
+bool hasEffect(const Projectile & shot)
+{
+    if ((shot.result != combat::ImpactResult::None) || (shot.area != 0))
+    {
+        return true;
+    }
+
+    switch (shot.weapon->effect())
+    {
+        case WeaponEffect::BarrageMissile:
+        case WeaponEffect::WarpMissile:
+        case WeaponEffect::VortexMissile:
+        case WeaponEffect::PulsaRokkit:
+        case WeaponEffect::Flame:
+            return true; // Decided on the way or on landing.
+
+        case WeaponEffect::LiftaDroppa:
+            return shot.isLifting();
+
+        case WeaponEffect::WeirdboyTower:
+            return std::holds_alternative<TowerOverload>(shot.data);
+
+        case WeaponEffect::AreaShot:
+        case WeaponEffect::BubbleChukka:
+        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::KustomKannon:
+        case WeaponEffect::Snapper:
+        case WeaponEffect::Shot:
+            break;
+    }
+
+    return false;
+}
+
 } // namespace
+
+/* A miss can still be visible beyond the target when contact ends.
+   Keep its sprite independent of the next gunner's attack. */
+void releaseMisses(Battle & battle)
+{
+    int active = 0;
+
+    for (int i = 0; i < battle.shotCount; i++)
+    {
+        const Projectile projectile = battle.shots.at(i);
+
+        if (hasEffect(projectile))
+        {
+            battle.shots.at(active++) = projectile;
+        }
+        else
+        {
+            weapon::leaveTrail(battle, projectile);
+        }
+    }
+
+    battle.shotCount = active;
+}
 
 void advanceProjectiles(BattleGame & game, int elapsed)
 {

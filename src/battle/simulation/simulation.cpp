@@ -6,6 +6,7 @@
 #include "battle/movement/withdraw.hpp"
 #include "battle/weapons/firing.hpp"
 #include "battle/weapons/pulse_field.hpp"
+#include "battle/weapons/recoil.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
