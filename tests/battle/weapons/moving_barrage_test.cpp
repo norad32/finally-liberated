@@ -12,14 +12,14 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 namespace
 {
 
 // Every frame of an energy moving barrage lasts ten milliseconds.
-struct MovingBarrages : test_support::Skirmish
+struct MovingBarrages : test_support::TwoUnits
 {
     static constexpr int frameMs = 10;
     static constexpr int endingState = 5;

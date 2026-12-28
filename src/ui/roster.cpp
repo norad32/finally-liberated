@@ -9,7 +9,7 @@
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
-#include "ui/quick.hpp"
+#include "ui/quick_battle.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -32,7 +32,7 @@ constexpr int armyTypeStride = 1000;
 constexpr int orkFamily = 13;
 constexpr int firstImperial = 11000;
 constexpr uint32_t reservedCardFlags = 0x6000U;
-constexpr int skirmishMessage = 208;
+constexpr int quickBattleMessage = 208;
 constexpr int refreshMs = 10;
 constexpr int labelCount = 26;
 constexpr int firstLabel = 310;
@@ -142,12 +142,12 @@ namespace
 
 bool loadRoster(Game * game)
 {
-    auto * quick = game->quick.get();
-    Roster * roster = &quick->roster;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    Roster * roster = &quickBattleSetup->roster;
     const char * root = game->root;
     const bool ork = game->session.armyType == army_type::ork;
     Rect area{};
-    roster->strings = resource(quick->resources.asFile(), "DetchStr");
+    roster->strings = resource(quickBattleSetup->resources.asFile(), "DetchStr");
     roster->cards.allocate(game->catalogue.detachmentCardCount);
     roster->previews.allocate(roster_layout::candidateSlot + 1);
     game->setup.plane.allocate(size_t{roster_layout::imageWidth} * roster_layout::imageHeight);
@@ -157,7 +157,7 @@ bool loadRoster(Game * game)
            readControls(roster->controls.data(),
                         &area,
                         root,
-                        resource(quick->resources.asFile(), ork ? "OrkDtchScrn" : "ImpDtchScrn"),
+                        resource(quickBattleSetup->resources.asFile(), ork ? "OrkDtchScrn" : "ImpDtchScrn"),
                         roster->controls_count) &&
            imageLoad(root, ork ? "tga/oc1.tga" : "tga/ic1.tga", &roster->background, true) &&
            imageLoad(root, ork ? "bin/odtchbox.img" : "bin/idtchbox.img", &roster->box, false) &&
@@ -246,9 +246,9 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
    without moving the cursor. */
 void filterRoster(const Game * game, bool narrow)
 {
-    auto * quick = game->quick.get();
-    Roster * roster = &quick->roster;
-    const Company * company = &quick->companies.at(quick->slot);
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    Roster * roster = &quickBattleSetup->roster;
+    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
     collectRosterCards(game, narrow, roster, company);
 
     // Rebinding the list starts the candidate in phase with a new purchase,
@@ -263,13 +263,13 @@ void filterRoster(const Game * game, bool narrow)
     roster->repaint_list = narrow;
 }
 
-int neighbour(const QuickGame * quick, int id)
+int neighbour(const QuickBattleSetup * quickBattleSetup, int id)
 {
     const int step = id == roster_id::previous ? -1 : 1;
 
-    for (int i = quick->slot + step; (i >= 0) && (i < 4); i += step)
+    for (int i = quickBattleSetup->slot + step; (i >= 0) && (i < 4); i += step)
     {
-        if (quick->companies.at(i).companyCommander != nullptr)
+        if (quickBattleSetup->companies.at(i).companyCommander != nullptr)
         {
             return i;
         }
@@ -282,7 +282,7 @@ int shortage(const Game * game, int slot);
 
 int hitControl(const Game * game, int x, int y)
 {
-    const Roster * roster = &game->quick->roster;
+    const Roster * roster = &game->quickBattleSetup->roster;
 
     for (int i = 0; i < roster->controls_count; i++)
     {
@@ -309,23 +309,23 @@ int hitControl(const Game * game, int x, int y)
 
 void hint(const Game * game, int id)
 {
-    auto * quick = game->quick.get();
+    auto * quickBattleSetup = game->quickBattleSetup.get();
 
     if ((id >= roster_id::detachment) && (id < roster_id::buy))
     {
-        id = (game->session.strategicMap ? roster_id::detachment : roster_layout::skirmishMessage) +
-             ((quick->companies.at(quick->slot).cards.at(id - roster_id::detachment) == nullptr) ? 1 : 0);
+        id = (game->session.strategicMap ? roster_id::detachment : roster_layout::quickBattleMessage) +
+             ((quickBattleSetup->companies.at(quickBattleSetup->slot).cards.at(id - roster_id::detachment) == nullptr) ? 1 : 0);
     }
     else if ((id >= roster_id::repair) && (id < roster_id::repair + 4))
     {
         id = roster_id::repair;
     }
 
-    quick->hint.front() = 0;
+    quickBattleSetup->hint.front() = 0;
 
     if (id != 0)
     {
-        message(quick->roster.strings, id, quick->hint.data(), sizeof quick->hint);
+        message(quickBattleSetup->roster.strings, id, quickBattleSetup->hint.data(), sizeof quickBattleSetup->hint);
     }
 }
 
@@ -333,7 +333,7 @@ void hint(const Game * game, int id)
 
 void refreshRoster(Game * game)
 {
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
     filterRoster(game, false);
     roster->repaint_list = true;
     hint(game, hitControl(game, game->x, game->y));
@@ -341,25 +341,25 @@ void refreshRoster(Game * game)
 
 void openRoster(Game * game)
 {
-    auto * quick = game->quick.get();
-    Roster * roster = &quick->roster;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    Roster * roster = &quickBattleSetup->roster;
 
     if (!roster->cards && !loadRoster(game))
     {
         freeRoster(roster);
         game->screen = Screen::Army;
-        text::write(quick->hint, "%s", "Cannot load the detachment editor.");
+        text::write(quickBattleSetup->hint, "%s", "Cannot load the detachment editor.");
         return;
     }
 
-    selectRosterCompany(game, quick->slot);
+    selectRosterCompany(game, quickBattleSetup->slot);
     filterRoster(game, false);
-    quick->focus = hitControl(game, game->x, game->y);
-    hint(game, quick->focus);
+    quickBattleSetup->focus = hitControl(game, game->x, game->y);
+    hint(game, quickBattleSetup->focus);
 
-    if (game->session.strategicMap && (quick->focus == 0))
+    if (game->session.strategicMap && (quickBattleSetup->focus == 0))
     {
-        quick->focus = roster_id::listControl;
+        quickBattleSetup->focus = roster_id::listControl;
     }
 
     roster->list_selected = !game->session.strategicMap;
@@ -379,8 +379,8 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
             1, 2, 4, 7, 16, 32, 255, 8, 64, 256, 512, 1024, 2048, 3840, 1, 2, 16, 8, 4, 32, 128, 64, 12, 136, 140, 48,
         },
     };
-    const Reader table = game->quick->roster.strings;
-    std::array<char, quick_ui::lineBytes> label{};
+    const Reader table = game->quickBattleSetup->roster.strings;
+    std::array<char, quick_battle_ui::lineBytes> label{};
 
     for (int i = 0; i < roster_layout::labelCount; i++)
     {
@@ -394,7 +394,7 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
                    label.data(),
                    x + roster_layout::cardCentre,
                    y + (i < roster_layout::secondLabel ? roster_layout::firstLabelY : roster_layout::secondLabelY),
-                   quick_ui::light);
+                   quick_battle_ui::light);
         }
     }
 
@@ -406,7 +406,7 @@ void restrictions(Game * game, const CompanyCommander * companyCommander, int sl
                label.data(),
                x + roster_layout::cardCentre,
                y + roster_layout::secondLabelY,
-               quick_ui::light);
+               quick_battle_ui::light);
     }
 }
 
@@ -418,7 +418,7 @@ int shortage(const Game * game, int slot)
     {
         for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
-            if (std::cmp_equal(session->armies.front().company.at(i), game->quick->slot) &&
+            if (std::cmp_equal(session->armies.front().company.at(i), game->quickBattleSetup->slot) &&
                 (session->armies.front().slots.at(i) == slot + 1) &&
                 (session->armies.front().roster.hasMissingUnits.at(i) != 0U))
             {
@@ -439,13 +439,13 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
         return;
     }
 
-    auto & roster = game->quick->roster;
+    auto & roster = game->quickBattleSetup->roster;
     const bool candidate = slot == roster_layout::candidateSlot;
     auto & image = roster.previews.at(slot);
 
     if (image.unitType != unitType)
     {
-        // Keep the first hotseat player's deployment pages alive while browsing the second army.
+        // Keep the first hot-seat player's deployment pages alive while browsing the second army.
         roster.previewPages.swap(game->session.view.pages);
         art::loadPreview(game, image, unitType);
         roster.previewPages.swap(game->session.view.pages);
@@ -464,7 +464,7 @@ void drawCardPreview(Game * game, int slot, const UnitType * unitType)
 
 void panel(Game * game, const Company * company, int j, int x, int y)
 {
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
     const bool candidate = j < 0;
     const DetachmentCard * card = nullptr;
 
@@ -492,14 +492,14 @@ void panel(Game * game, const Company * company, int j, int x, int y)
 
         if (std::cmp_equal(j, company->current))
         {
-            fill(surface, Rect{.x = x, .y = y, .w = roster_layout::cardWidth, .h = 1}, quick_ui::highlight);
-            fill(surface, Rect{.x = x, .y = y, .w = 1, .h = roster_layout::cardHeight}, quick_ui::highlight);
+            fill(surface, Rect{.x = x, .y = y, .w = roster_layout::cardWidth, .h = 1}, quick_battle_ui::highlight);
+            fill(surface, Rect{.x = x, .y = y, .w = 1, .h = roster_layout::cardHeight}, quick_battle_ui::highlight);
             fill(surface,
                  Rect{.x = x + roster_layout::cardRight, .y = y, .w = 1, .h = roster_layout::cardHeight},
-                 quick_ui::highlight);
+                 quick_battle_ui::highlight);
             fill(surface,
                  Rect{.x = x, .y = y + roster_layout::cardBottom, .w = roster_layout::cardWidth, .h = 1},
-                 quick_ui::highlight);
+                 quick_battle_ui::highlight);
         }
 
         restrictions(game, company->companyCommander, j, x, y);
@@ -572,7 +572,7 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
 {
     Surface * surface = &game->surface;
     const File font = game->setup.small_font.asFile();
-    const int ink = selected ? static_cast<int>(quick_ui::light) : roster_id::white;
+    const int ink = selected ? static_cast<int>(quick_battle_ui::light) : roster_id::white;
     fill(surface,
          Rect{.x = x, .y = y, .w = roster_layout::entryEdge, .h = roster_layout::entryHeight},
          roster_layout::entryFill);
@@ -605,7 +605,7 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
     text::write(text, "Cost:  %d", card->cost);
     centre(game, font, text.data(), x + roster_layout::entryCentre, y + roster_layout::entryDetail, roster_id::white);
 
-    if (card->cost > game->setup.resourcePoints.at(game->quick->player))
+    if (card->cost > game->setup.resourcePoints.at(game->quickBattleSetup->player))
     {
         for (int j = y; j < y + roster_id::rowHeight; j++)
         {
@@ -617,7 +617,7 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
     }
 }
 
-void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, Surface * surface, bool focus)
+void drawRosterControls(Game * game, const QuickBattleSetup * quickBattleSetup, Roster * roster, Surface * surface, bool focus)
 {
     const Rect list = {.x = 433, .y = 12, .w = 180, .h = 150};
     const bool rowsOnly = roster->repaint_list && ((game->screen == Screen::Roster) || game->session.strategicMap);
@@ -636,12 +636,12 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
         const int y = list.y + ((i - roster->first) * roster_id::rowHeight);
         fill(surface,
              Rect{.x = list.x, .y = y, .w = list.w - roster_layout::scrollWidth, .h = roster_id::rowHeight},
-             quick_ui::paper);
+             quick_battle_ui::paper);
         cardRow(game,
                 roster->cards.at(i),
                 list.x,
                 y,
-                (i == roster->index) && (quick->focus == roster_id::listControl) && roster->list_selected);
+                (i == roster->index) && (quickBattleSetup->focus == roster_id::listControl) && roster->list_selected);
     }
 
     bevel(surface, roster_layout::bar, 1, focus);
@@ -677,10 +677,10 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
             continue;
         }
 
-        const int state = game->pressed == id ? 2 : static_cast<int>(quick->focus == id);
+        const int state = game->pressed == id ? 2 : static_cast<int>(quickBattleSetup->focus == id);
         int frame = game->screen != Screen::Roster ? 0 : state;
 
-        if (((id == roster_id::previous) || (id == roster_id::next)) && (neighbour(quick, id) < 0))
+        if (((id == roster_id::previous) || (id == roster_id::next)) && (neighbour(quickBattleSetup, id) < 0))
         {
             frame = 3;
         }
@@ -693,9 +693,9 @@ void drawRosterControls(Game * game, const QuickGame * quick, Roster * roster, S
 
 void drawRoster(Game * game)
 {
-    auto * quick = game->quick.get();
-    Roster * roster = &quick->roster;
-    const Company * company = &quick->companies.at(quick->slot);
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    Roster * roster = &quickBattleSetup->roster;
+    const Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
     Surface * surface = &game->surface;
     const bool ork = game->session.armyType == army_type::ork;
     blit(surface, &roster->background, 0, 0, 0, false);
@@ -704,7 +704,7 @@ void drawRoster(Game * game)
     std::array<char, roster_layout::fieldBytes> rank{};
     const int level = company->companyCommander->rank;
 
-    if (message(quick->strings,
+    if (message(quickBattleSetup->strings,
                 (ork ? roster_layout::orkRank : roster_layout::imperialRank) +
                     (level >= roster_layout::rankLimit ? 4 : level / 2),
                 rank.data(),
@@ -714,7 +714,7 @@ void drawRoster(Game * game)
         centre(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::rankTop, roster_id::white);
     }
 
-    companyTitle(game, quick->slot, text.data(), sizeof text);
+    companyTitle(game, quickBattleSetup->slot, text.data(), sizeof text);
     centre(game, game->font.asFile(), text.data(), roster_layout::titleX, roster_layout::nameTop, roster_id::white);
 
     for (int i = 0; i < 4; i++)
@@ -741,24 +741,26 @@ void drawRoster(Game * game)
     }
 
     blit(surface, &roster->costImage, 0, roster_layout::candidateX, roster_layout::costY, false);
-    text::write(text, "Resources: %d", game->setup.resourcePoints.at(quick->player));
-    centre(game, game->font.asFile(), text.data(), roster_layout::costCentre, roster_layout::costBaseline, quick_ui::light);
-    const bool focus = (quick->focus == roster_id::listControl) && (game->screen == Screen::Roster);
+    text::write(text, "Resources: %d", game->setup.resourcePoints.at(quickBattleSetup->player));
+    centre(
+        game, game->font.asFile(), text.data(), roster_layout::costCentre, roster_layout::costBaseline, quick_battle_ui::light);
+    const bool focus = (quickBattleSetup->focus == roster_id::listControl) && (game->screen == Screen::Roster);
     /* The list shrinks to whole rows but the scrollbar keeps its 149-pixel extent. Its frame
        overlaps the outer bevel when only the rows are repainted. */
-    drawRosterControls(game, quick, roster, surface, focus);
+    drawRosterControls(game, quickBattleSetup, roster, surface, focus);
 
     const int line = ork ? 460 : 457;
 
-    if (game->session.strategicMap && ((*quick->hint.data()) == 0))
+    if (game->session.strategicMap && ((*quickBattleSetup->hint.data()) == 0))
     {
         return;
     }
 
     fill(surface,
          Rect{.x = roster_layout::hintLeft, .y = line, .w = roster_layout::hintWidth, .h = art::fontHeight(game->font)},
-         quick_ui::paper);
-    paintText(surface, game->font.asFile(), quick->hint.data(), roster_layout::hintLeft, line, quick_ui::light);
+         quick_battle_ui::paper);
+    paintText(
+        surface, game->font.asFile(), quickBattleSetup->hint.data(), roster_layout::hintLeft, line, quick_battle_ui::light);
 }
 
 namespace
@@ -766,7 +768,7 @@ namespace
 
 void selectCard(Game * game, int index, bool page)
 {
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
 
     if (roster->count == 0)
     {
@@ -841,11 +843,11 @@ void quoteRepair(Game * game, int slot)
         return;
     }
 
-    auto * quick = game->quick.get();
+    auto * quickBattleSetup = game->quickBattleSetup.get();
     const bool enough = cost <= game->setup.resourcePoints.front();
     std::array<char, roster_layout::captionBytes> text{};
 
-    if (!message(quick->roster.strings,
+    if (!message(quickBattleSetup->roster.strings,
                  enough ? roster_layout::confirmMessage : roster_layout::insufficientMessage,
                  text.data(),
                  sizeof text))
@@ -861,15 +863,15 @@ void quoteRepair(Game * game, int slot)
     }
 
     *token = 0;
-    text::write(quick->prompt, "%s%d%s", text.data(), cost, &text.at(static_cast<size_t>(token - text.data()) + 2));
+    text::write(quickBattleSetup->prompt, "%s%d%s", text.data(), cost, &text.at(static_cast<size_t>(token - text.data()) + 2));
 
-    if (!layoutPrompt(game, quick->prompt.data()))
+    if (!layoutPrompt(game, quickBattleSetup->prompt.data()))
     {
         return;
     }
 
-    quick->roster.repairDetachment = detachment;
-    quick->roster.repairCost = cost;
+    quickBattleSetup->roster.repairDetachment = detachment;
+    quickBattleSetup->roster.repairCost = cost;
     game->focus = 0;
     game->screen = enough ? Screen::RepairQuote : Screen::EmptyArmy;
 
@@ -883,7 +885,7 @@ void quoteRepair(Game * game, int slot)
 
 void confirmRepair(Game * game, bool accept)
 {
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
 
     if (accept)
     {
@@ -903,13 +905,13 @@ void confirmRepair(Game * game, bool accept)
 }
 
 /* The Codex borrows the setup screen and the sprite page cache. A
-   second hotseat editor may already own one deployed army's sheets. */
+   second hot-seat editor may already own one deployed army's sheets. */
 namespace
 {
 
 void openCard(Game * game, const DetachmentCard * card)
 {
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
 
     if (((card != nullptr) && (card->count == 0)) || roster->parent)
     {
@@ -951,12 +953,12 @@ void openCard(Game * game, const DetachmentCard * card)
 
 bool closeRosterCodex(Game * game)
 {
-    if (!game->quick || !game->quick->roster.parent)
+    if (!game->quickBattleSetup || !game->quickBattleSetup->roster.parent)
     {
         return false;
     }
 
-    Roster * roster = &game->quick->roster;
+    Roster * roster = &game->quickBattleSetup->roster;
     freePages(&game->session);
     freeSetup(&game->setup);
     game->session.view.pages = std::move(roster->pages);
@@ -967,18 +969,18 @@ bool closeRosterCodex(Game * game)
     game->timers.schedule(game->setup.update, roster, roster_layout::refreshMs, game->now);
     game->screen = Screen::Roster;
     game->pressed = 0;
-    game->quick->focus = hitControl(game, game->x, game->y);
-    hint(game, game->quick->focus);
+    game->quickBattleSetup->focus = hitControl(game, game->x, game->y);
+    hint(game, game->quickBattleSetup->focus);
     return true;
 }
 
 namespace
 {
 
-void inspectCandidate(Game * game, const QuickGame & quick)
+void inspectCandidate(Game * game, const QuickBattleSetup & quickBattleSetup)
 {
-    const auto & roster = quick.roster;
-    const auto & cards = quick.companies.at(quick.slot).cards;
+    const auto & roster = quickBattleSetup.roster;
+    const auto & cards = quickBattleSetup.companies.at(quickBattleSetup.slot).cards;
     const auto * const first = std::ranges::find_if(cards, [](const auto * card) { return card != nullptr; });
     const auto * fallback = first == cards.end() ? nullptr : *first;
     openCard(game, roster.count > 0 ? roster.cards.at(roster.index) : fallback);
@@ -986,18 +988,18 @@ void inspectCandidate(Game * game, const QuickGame & quick)
 
 void command(Game * game, int id)
 {
-    auto * quick = game->quick.get();
-    Roster * roster = &quick->roster;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    Roster * roster = &quickBattleSetup->roster;
 
     if (id == roster_id::codexButton)
     {
-        inspectCandidate(game, *quick);
+        inspectCandidate(game, *quickBattleSetup);
     }
     else if ((id >= roster_id::repair) && (id < roster_id::repair + 4))
     {
         quoteRepair(game, id - roster_id::repair);
     }
-    else if (id == quick_ui::done)
+    else if (id == quick_battle_ui::done)
     {
         acceptArmy(game);
     }
@@ -1005,20 +1007,20 @@ void command(Game * game, int id)
     {
         game->setup.update.cancel();
         roster->active = false;
-        game->session.resourcePoints = game->setup.resourcePoints.at(quick->player);
-        quick->focus = quick_ui::add;
-        quick->hint.front() = 0;
+        game->session.resourcePoints = game->setup.resourcePoints.at(quickBattleSetup->player);
+        quickBattleSetup->focus = quick_battle_ui::add;
+        quickBattleSetup->hint.front() = 0;
         game->screen = Screen::Army;
     }
     else if ((id == roster_id::previous) || (id == roster_id::next))
     {
-        const int slot = neighbour(quick, id);
+        const int slot = neighbour(quickBattleSetup, id);
 
         if (slot < 0)
         {
             if (game->session.strategicMap && layoutPrompt(game, game->disabled.data()))
             {
-                text::write(quick->prompt, "%s", game->disabled.data());
+                text::write(quickBattleSetup->prompt, "%s", game->disabled.data());
                 game->answers.front().rect.x = (canvas::width - game->answers.front().rect.w) / 2;
                 game->focus = 0;
                 game->screen = Screen::Disabled;
@@ -1038,8 +1040,8 @@ void command(Game * game, int id)
         {
             filterRoster(game, true);
         }
-        else if (message(roster->strings, error, quick->prompt.data(), sizeof quick->prompt) &&
-                 layoutPrompt(game, quick->prompt.data()))
+        else if (message(roster->strings, error, quickBattleSetup->prompt.data(), sizeof quickBattleSetup->prompt) &&
+                 layoutPrompt(game, quickBattleSetup->prompt.data()))
         {
             game->answers.front().rect.x = (canvas::width - game->answers.front().rect.w) / 2;
             game->focus = 0;
@@ -1048,7 +1050,7 @@ void command(Game * game, int id)
     }
     else if ((id >= roster_id::detachment) && (id < roster_id::buy))
     {
-        Company * company = &quick->companies.at(quick->slot);
+        Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
 
         if (company->cards.at(id - roster_id::detachment) == nullptr)
         {
@@ -1105,8 +1107,8 @@ void pressRosterControl(Game * game, Input input, const Roster * roster, int id)
 
 void rosterInput(Game * game, Input input)
 {
-    auto * quick = game->quick.get();
-    const Roster * roster = &quick->roster;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    const Roster * roster = &quickBattleSetup->roster;
 
     if (input.type == EventType::Key)
     {
@@ -1129,7 +1131,7 @@ void rosterInput(Game * game, Input input)
                 break;
 
             case key_code::enter:
-                command(game, quick->focus);
+                command(game, quickBattleSetup->focus);
                 break;
 
             case 'b':
@@ -1141,7 +1143,7 @@ void rosterInput(Game * game, Input input)
                 break;
 
             case 'd':
-                command(game, quick_ui::done);
+                command(game, quick_battle_ui::done);
                 break;
 
             case 'r':
@@ -1188,9 +1190,9 @@ void rosterInput(Game * game, Input input)
         return;
     }
 
-    if ((id != 0) && (((id != roster_id::previous) && (id != roster_id::next)) || (neighbour(quick, id) >= 0)))
+    if ((id != 0) && (((id != roster_id::previous) && (id != roster_id::next)) || (neighbour(quickBattleSetup, id) >= 0)))
     {
-        quick->focus = id;
+        quickBattleSetup->focus = id;
     }
 
     pressRosterControl(game, input, roster, id);

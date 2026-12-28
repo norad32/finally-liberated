@@ -8,7 +8,7 @@
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -34,7 +34,7 @@ using battle_order::Move;
 using battle_order::RecallAirStrike;
 using battle_order::Select;
 
-struct Orders : test_support::Skirmish
+struct Orders : test_support::TwoUnits
 {
     Orders()
     {

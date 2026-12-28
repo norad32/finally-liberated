@@ -51,7 +51,7 @@ bool canSavePhase(const Session & session, int slot)
                                                       battle.activity.is(BattleActivity::MovingBarrages)));
 }
 
-bool canSaveMatch(const Session & session, int slot)
+bool canSaveBattleState(const Session & session, int slot)
 {
     if (((session.flags & session_flag::quickBattle) == 0) || (slot == 0))
     {
@@ -77,9 +77,9 @@ bool restoreOpponent(Session & session, const Catalogue & catalogue)
 bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, const BattleHeader & header)
 {
     Session & session = game.session;
-    Region & region = header.quick ? session.skirmish : session.regions.at(session.enemyRegion);
+    Region & region = header.quickBattle ? session.quickBattleRegion : session.regions.at(session.enemyRegion);
 
-    const char * map = header.quick ? session.quick_map.data() : region.map.data();
+    const char * map = header.quickBattle ? session.quick_battle_map.data() : region.map.data();
 
     if (!loadMap(game.root, map, session.map))
     {
@@ -91,7 +91,8 @@ bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, cons
         return log.reject(LoadFailure::Damaged, "the buildings don't fit the map");
     }
 
-    if (!restoreObjectives(log, saved.objectives, session, region, header.quick) || !restorePlayers(log, saved.players, game))
+    if (!restoreObjectives(log, saved.objectives, session, region, header.quickBattle) ||
+        !restorePlayers(log, saved.players, game))
     {
         return false;
     }
@@ -135,7 +136,7 @@ void restoreHandover(Session & session, BattleActivity activity)
 
 std::expected<void, SaveError> canSaveBattle(const Session & session, int slot)
 {
-    if (!session.battle || !canSaveMatch(session, slot))
+    if (!session.battle || !canSaveBattleState(session, slot))
     {
         return std::unexpected(SaveError{.kind = SaveFailure::Unsupported, .detail = "this battle can't be saved"});
     }

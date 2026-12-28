@@ -33,7 +33,7 @@ header_file::CampaignRecord newRecord(const Session & session)
 
 header_file::CampaignRecord captureProgress(const Session & session)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     Reader saved = readerOf(session.savedProgress);
     const auto imported = decode<header_file::CampaignRecord>(saved);
@@ -70,7 +70,7 @@ header_file::CampaignRecord captureProgress(const Session & session)
         }
     }
 
-    text::write(record.map, "mpp\\%s", quick ? session.quick_map.data() : region.map.data());
+    text::write(record.map, "mpp\\%s", quickBattle ? session.quick_battle_map.data() : region.map.data());
     return record;
 }
 
@@ -92,7 +92,7 @@ bool isValidHint(int flags, unsigned battleHint)
 
 header_file::SlotRecord captureSlot(const Session & session, const char * title, int slot)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     header_file::SlotRecord record;
 
@@ -110,7 +110,7 @@ header_file::SlotRecord captureSlot(const Session & session, const char * title,
 
     record.version = saveVersion;
     record.battle = static_cast<uint32_t>(session.battle != nullptr);
-    record.scenario = quick ? session.scenario : region.scenario;
+    record.scenario = quickBattle ? session.scenario : region.scenario;
     record.resourcePoints = session.resourcePoints;
     record.armyType = session.armyType;
     record.flags = session.battle ? session.flags | session_flag::tacticalSave : session.flags;

@@ -6,7 +6,7 @@
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
-#include "ui/quick.hpp"
+#include "ui/quick_battle.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -88,7 +88,7 @@ constexpr int tyranid = credits + 1;
 constexpr int chaos = tyranid + 1;
 constexpr int infantry = 3300;
 constexpr int other = 3303;
-constexpr int accent = quick_ui::light;
+constexpr int accent = quick_battle_ui::light;
 constexpr int white = 0x7fff;
 
 } // namespace codex_id
@@ -200,7 +200,7 @@ bool openCodex(Game * game)
         return false;
     }
 
-    const UnitType * initial = game->quick ? game->quick->roster.codex_unit : setup->codexUnit;
+    const UnitType * initial = game->quickBattleSetup ? game->quickBattleSetup->roster.codex_unit : setup->codexUnit;
 
     if ((initial != nullptr) && (category(initial) >= 0))
     {
@@ -422,7 +422,7 @@ void drawRows(Game * game)
         const int w = rect.w - 18;
         fill(surface,
              Rect{.x = rect.x, .y = y, .w = w, .h = codex_layout::rowHeight},
-             game->quick ? codex_layout::activeRow : 0);
+             game->quickBattleSetup ? codex_layout::activeRow : 0);
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = 1}, palette::highlight);
         fill(surface, Rect{.x = rect.x, .y = y + codex_layout::rowEdge, .w = w, .h = 1}, palette::dim);
         blit(surface, &icon, art::iconIndex(unitType->icon), rect.x + 2, y + codex_layout::iconTop, true);
@@ -644,7 +644,7 @@ void drawCodex(Game * game)
         art::drawPreview(game, setup->preview, codex_layout::previewBounds, art::previewWidth / 2, 0, game->now);
     }
 
-    if (game->quick)
+    if (game->quickBattleSetup)
     {
         fill(&game->surface,
              Rect{
@@ -653,7 +653,7 @@ void drawCodex(Game * game)
                  .w = codex_layout::hintWidth,
                  .h = art::fontHeight(game->font),
              },
-             quick_ui::paper);
+             quick_battle_ui::paper);
         paintText(&game->surface,
                   game->font.asFile(),
                   setup->hint.data(),

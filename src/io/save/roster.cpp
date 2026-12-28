@@ -158,7 +158,7 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
         std::copy_n(army.companyCommanders.at(i).begin(), record_size::titleBytes, roster.companyCommander.at(i).begin());
     }
 
-    return restoreQuickDetachments(log, session, catalogue, army, armyIndex);
+    return restoreQuickBattleDetachments(log, session, catalogue, army, armyIndex);
 }
 
 } // namespace
@@ -188,7 +188,7 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
     return regiments;
 }
 
-bool captureQuickRosters(const Session & session, QuickRosters & players)
+bool captureQuickBattleRosters(const Session & session, QuickBattleRosters & players)
 {
     for (int armyIndex = 0; armyIndex < session.armyCount; armyIndex++)
     {
@@ -207,7 +207,10 @@ bool captureQuickRosters(const Session & session, QuickRosters & players)
     return true;
 }
 
-bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalogue & catalogue)
+bool restoreQuickBattleRosters(LoadLog & log,
+                               const QuickBattleRosters & players,
+                               Session & session,
+                               const Catalogue & catalogue)
 {
     const auto isPresent = [](const auto & player) { return player.has_value(); };
     const auto * const first = std::ranges::find_if(players, isPresent);

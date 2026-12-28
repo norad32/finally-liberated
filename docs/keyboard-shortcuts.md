@@ -4,7 +4,7 @@ Press `Alt+Enter` on any screen to toggle fullscreen.
 
 - **Menus:** [Main menu](#main-menu) · [Movies](#movies) · [Codex](#codex)
 - **Army:** [Quick Battle setup](#quick-battle-setup) · [Regiment](#regiment) · [Company roster](#company-roster) · [Optional weapons](#optional-weapons)
-- **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Battle Map](#battle-map) · [Battle report](#battle-report)
+- **Play:** [Strategic Map](#strategic-map) · [Deployment](#deployment) · [Tactical map](#tactical-map) · [Casualty Screen](#casualty-screen)
 
 ## Main menu
 
@@ -99,7 +99,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `Q` | Finish deployment |
 | `Esc` or `Backspace` | Ask to leave |
 
-## Battle Map
+## Tactical map
 
 ### Units
 
@@ -163,7 +163,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `↑` / `↓` | Previous / next unit |
 | `D`, `Enter` or `Esc` | Close |
 
-## Battle report
+## Casualty Screen
 
 | Key | Action |
 | --- | --- |

@@ -68,7 +68,7 @@ enum class Screen : uint8_t
     Result,
     Campaign,
     Codex,
-    Quick,
+    QuickBattle,
     MapPicker,
     Army,
     EmptyArmy,
@@ -167,9 +167,9 @@ struct ReleaseAudio
     void operator()(struct Mixer * mixer) const noexcept;
 };
 
-struct ReleaseQuick
+struct ReleaseQuickBattle
 {
-    void operator()(struct QuickGame * quick) const noexcept;
+    void operator()(struct QuickBattleSetup * quickBattleSetup) const noexcept;
 };
 
 struct Game;
@@ -228,7 +228,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     const char * saves{};
     Picker picker{};
     Setup setup{};
-    std::unique_ptr<QuickGame, ReleaseQuick> quick;
+    std::unique_ptr<QuickBattleSetup, ReleaseQuickBattle> quickBattleSetup;
     int editorResourcePoints{};
     uint32_t initial_counter{};
     uint32_t nextUnitId{};
@@ -278,7 +278,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     Bitmap card_icons;
     std::array<Button, game_limits::menuButtons> buttons{};
     std::array<Button, 2> answers{};
-    std::array<Button, 2> quick_arrows{};
+    std::array<Button, 2> quick_battle_arrows{};
     Rect prompt{};
     std::array<char, game_limits::labelBytes> referenceVersion{};
     std::array<char, game_limits::messageBytes> question{};
@@ -339,7 +339,7 @@ int deploymentCards(const Game * game,
                     const Regiment * enemy,
                     int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices);
-bool startSkirmish(Game * game);
+bool startQuickBattle(Game * game);
 // Musters the AI's armies in order, up to the next human who has to buy one. After the
 // last army the battle starts.
 bool prepareArmies(Game & game, int armyIndex);
@@ -384,10 +384,10 @@ void drawSetup(Game * game);
 void setupInput(Game * game, Input input);
 bool openMaps(Game * game);
 bool editCompany(Game * game, int index);
-void closeQuick(Game * game);
+void closeQuickBattle(Game * game);
 bool editArmy(Game & game, int armyIndex);
-void quickInput(Game * game, Input input);
-void drawQuickGame(Game * game);
+void quickBattleInput(Game * game, Input input);
+void drawQuickBattleSetup(Game * game);
 bool openCodex(Game * game);
 namespace codex
 {

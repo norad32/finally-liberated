@@ -12,11 +12,11 @@ namespace save_io
 
 class LoadLog;
 
-using QuickRosters = decltype(SaveGame::players);
+using QuickBattleRosters = decltype(SaveGame::players);
 
 [[nodiscard]] std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session & session);
-[[nodiscard]] bool captureQuickRosters(const Session & session, QuickRosters & players);
+[[nodiscard]] bool captureQuickBattleRosters(const Session & session, QuickBattleRosters & players);
 [[nodiscard]] bool
-restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalogue & catalogue);
+restoreQuickBattleRosters(LoadLog & log, const QuickBattleRosters & players, Session & session, const Catalogue & catalogue);
 
 } // namespace save_io

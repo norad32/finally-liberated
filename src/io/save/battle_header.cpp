@@ -52,14 +52,14 @@ bool validCurrentPlayer(LoadLog & log, const Session & session, const battle_fil
             log.expect("current player", session.currentPlayer, session.viewer));
 }
 
-bool validRegion(LoadLog & log, const Session & session, bool quick, int region)
+bool validRegion(LoadLog & log, const Session & session, bool quickBattle, int region)
 {
-    if ((session.campaignRegimentCount == 0) && !quick)
+    if ((session.campaignRegimentCount == 0) && !quickBattle)
     {
         return log.expect("region", region, session.enemyRegion);
     }
 
-    return log.inRange("region", region, quick ? 1 : 0, board::fortress);
+    return log.inRange("region", region, quickBattle ? 1 : 0, board::fortress);
 }
 
 } // namespace
@@ -67,9 +67,9 @@ bool validRegion(LoadLog & log, const Session & session, bool quick, int region)
 std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file::BattleRecord & record, Session & session)
 {
     // Quick Battle rosters already name the humans. A campaign defender always moves second.
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
-    if (!quick)
+    if (!quickBattle)
     {
         setOnlyHuman(session, static_cast<int>((session.flags & session_flag::defence) != 0));
     }
@@ -111,7 +111,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
     session.turn = record.turn;
     session.currentPlayer = record.currentPlayer;
 
-    if (!validCurrentPlayer(log, session, record) || !validRegion(log, session, quick, record.region))
+    if (!validCurrentPlayer(log, session, record) || !validRegion(log, session, quickBattle, record.region))
     {
         return std::nullopt;
     }
@@ -131,7 +131,7 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
 
     session.review = static_cast<int>(record.review);
     session.zoom = record.zoom;
-    return BattleHeader{.activity = activity, .quick = quick};
+    return BattleHeader{.activity = activity, .quickBattle = quickBattle};
 }
 
 } // namespace save_io

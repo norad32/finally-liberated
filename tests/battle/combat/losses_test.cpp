@@ -5,7 +5,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/battle_feedback.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -14,7 +14,7 @@
 namespace
 {
 
-struct Losses : test_support::Skirmish
+struct Losses : test_support::TwoUnits
 {
     UnitType carrier{.cost = 60, .flags = unit_type_flag::transport, .category = 2};
     UnitType troops{.cost = 40, .flags = unit_type_flag::infantry};

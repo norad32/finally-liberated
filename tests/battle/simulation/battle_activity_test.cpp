@@ -9,7 +9,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/surface.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -18,7 +18,7 @@
 namespace
 {
 
-struct BattleActivities : test_support::Skirmish
+struct BattleActivities : test_support::TwoUnits
 {
     static constexpr int south = 4;
     static constexpr int reserve = 3;

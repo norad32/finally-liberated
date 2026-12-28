@@ -4,10 +4,10 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/movement.hpp"
 #include "fl/battle/unit.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", "[battle][motion]")
+TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_RotateInPlace", "[battle][motion]")
 {
     rotateSelected(*session, 3);
     CHECK(board::facing(shooter->position.facing) == 3);
@@ -16,7 +16,7 @@ TEST_CASE_METHOD(test_support::Skirmish, "RotateSelected_Should_RotateInPlace", 
     CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
-TEST_CASE_METHOD(test_support::Skirmish, "StartWalk_Should_LeaveEntrenchedPosition", "[battle][motion]")
+TEST_CASE_METHOD(test_support::TwoUnits, "StartWalk_Should_LeaveEntrenchedPosition", "[battle][motion]")
 {
     shooter->flags |= unit_flag::squad;
     shooter->entrenched = true;

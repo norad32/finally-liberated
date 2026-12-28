@@ -675,7 +675,7 @@ bool needsObjective(const Session & session)
         required += hostile(session, armyIndex, session.viewer) ? 0 : std::max(1, share);
     }
 
-    const auto owners = std::span{session.objectiveOwner}.first(session.skirmish.objectiveCount);
+    const auto owners = std::span{session.objectiveOwner}.first(session.quickBattleRegion.objectiveCount);
     return std::ranges::count(owners, session.armies.at(session.viewer).armyType - army_type::imperial) < required;
 }
 
@@ -1076,7 +1076,7 @@ bool useDeploymentTool(Session & session, Input input, const SpritePixel * picke
 
     int column{};
     int row{};
-    auto & region = session.skirmish;
+    auto & region = session.quickBattleRegion;
 
     if (pickTile(&session.map, session.left, session.top, session.zoom, input.x, input.y, &column, &row))
     {

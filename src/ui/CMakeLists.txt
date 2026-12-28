@@ -1,4 +1,4 @@
-add_fl_library(fl_ui button.cpp quick_state.cpp text_rows.cpp)
+add_fl_library(fl_ui button.cpp quick_battle_state.cpp text_rows.cpp)
 target_link_libraries(fl_ui PRIVATE fl_render fl_battle fl_io)
 
 if(FL_BUILD_GAME)
@@ -15,7 +15,7 @@ if(FL_BUILD_GAME)
         picker.cpp
         setup.cpp
         codex.cpp
-        quick.cpp
+        quick_battle.cpp
         roster.cpp
         transfer.cpp
         optional_weapons.cpp

@@ -8,7 +8,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -17,7 +17,7 @@
 namespace
 {
 
-struct Firing : test_support::Skirmish
+struct Firing : test_support::TwoUnits
 {
     Firing()
     {

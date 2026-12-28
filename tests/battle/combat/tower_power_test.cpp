@@ -2,7 +2,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -11,7 +11,7 @@
 namespace
 {
 
-struct Tower : test_support::Skirmish
+struct Tower : test_support::TwoUnits
 {
     Tower() { type.baseHitChance.front() = 50; }
 

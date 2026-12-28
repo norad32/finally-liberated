@@ -13,7 +13,7 @@
 #include <memory>
 #include <vector>
 
-namespace quick_ui
+namespace quick_battle_ui
 {
 
 inline constexpr size_t optionalWeaponsControls = 7;
@@ -36,7 +36,7 @@ inline constexpr int paper = 0x421;
 inline constexpr int dim = 0x3da6;
 inline constexpr int highlight = 0x5248;
 
-} // namespace quick_ui
+} // namespace quick_battle_ui
 
 struct CompanyCommander
 {
@@ -73,7 +73,7 @@ struct Transfer
 
 struct Roster
 {
-    std::array<OptionControl, quick_ui::rosterControls> controls;
+    std::array<OptionControl, quick_battle_ui::rosterControls> controls;
     int controls_count;
     int count;
     int index;
@@ -108,7 +108,7 @@ struct UnitOptionalWeapons
 
 struct OptionalWeapons
 {
-    std::array<UnitOptionalWeapons, quick_ui::optionalWeaponUnits> items;
+    std::array<UnitOptionalWeapons, quick_battle_ui::optionalWeaponUnits> items;
     int count;
     int current;
     int slot;
@@ -117,21 +117,21 @@ struct OptionalWeapons
     int choices;
     int top;
     int focus;
-    std::array<const Weapon *, quick_ui::weaponSlotOptions> options;
+    std::array<const Weapon *, quick_battle_ui::weaponSlotOptions> options;
     Rect area;
     std::array<Rect, record_size::weaponSlots> weaponSlots;
-    std::array<OptionControl, quick_ui::optionalWeaponsControls> controls;
+    std::array<OptionControl, quick_battle_ui::optionalWeaponsControls> controls;
     Bitmap portrait;
-    std::array<std::array<char, quick_ui::lineBytes>, quick_ui::optionalWeaponsLines> lines;
+    std::array<std::array<char, quick_battle_ui::lineBytes>, quick_battle_ui::optionalWeaponsLines> lines;
     int rows;
     int first;
     bool from_roster;
 };
 
-struct QuickGame
+struct QuickBattleSetup
 {
     std::array<OptionControl, 4> maps;
-    std::array<OptionControl, quick_ui::armyControls> army;
+    std::array<OptionControl, quick_battle_ui::armyControls> army;
     std::array<OptionControl, 3> companyCommanderControls;
     Rect picker;
     Rect chooser;
@@ -178,7 +178,7 @@ namespace transfer_list
 
 void openCompany(Game & game, int slot);
 int companyCost(const Company & company);
-void importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot);
+void importCompanyCommander(QuickBattleSetup & quickBattleSetup, const RegimentRoster & army, int slot);
 
 } // namespace transfer_list
 void drawTransfer(Game * game);
@@ -189,7 +189,7 @@ int buyCard(Game * game, const DetachmentCard * card);
 void acceptArmy(Game * game);
 void finishArmy(Game * game);
 // The company on the screen, or the first one if the player cancelled its list of company commanders.
-[[nodiscard]] int chosenCompany(const QuickGame & quick);
+[[nodiscard]] int chosenCompany(const QuickBattleSetup & quickBattleSetup);
 bool openOptionalWeapons(Game * game);
 void drawOptionalWeapons(Game * game);
 void optionalWeaponsInput(Game * game, Input input);

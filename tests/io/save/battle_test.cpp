@@ -13,12 +13,12 @@ namespace
 
 using std::literals::string_view_literals::operator""sv;
 
-struct QuickSave : test_support::BattleSave
+struct QuickBattleSave : test_support::BattleSave
 {
     Session & session = game->session;
     Battle & battle = *session.battle;
 
-    QuickSave()
+    QuickBattleSave()
     {
         session.armyType = army_type::imperial;
         session.armies.front().armyType = army_type::imperial;
@@ -28,25 +28,25 @@ struct QuickSave : test_support::BattleSave
 
 } // namespace
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectUnrecordedLoss", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_RejectUnrecordedLoss", "[io][save][battle]")
 {
     battle.lossCount = 1;
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringShot", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_RejectAutosaveDuringShot", "[io][save][battle]")
 {
     battle.shotCount = 1;
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_RejectAutosaveDuringPush", "[io][save][battle]")
 {
     battle.pushCount = 1;
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSpreading", "[io][save][battle]")
 {
     battle.movingBarrageCount = 1;
     battle.movingBarrages.front().stage = MovingBarrageStage::Expanding;
@@ -55,39 +55,39 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_SayThatActionIsRunning_If_FieldIsSp
     CHECK(saved.error().kind == SaveFailure::Busy);
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowReviewAutosaveDuringBlast", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_AllowReviewAutosaveDuringBlast", "[io][save][battle]")
 {
     battle.blastCount = 1;
     session.review = 1;
     CHECK(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_BlockManualReviewSaveDuringBlast", "[io][save][battle]")
 {
     battle.blastCount = 1;
     session.review = 1;
     CHECK_FALSE(isAllowed(1));
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowAutosaveDuringPhaseEffects", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_AllowAutosaveDuringPhaseEffects", "[io][save][battle]")
 {
     battle.activity.activateMovingBarrages(false);
     CHECK(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_BlockManualSaveDuringHandover", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_BlockManualSaveDuringHandover", "[io][save][battle]")
 {
     battle.activity.handOver();
     CHECK_FALSE(isAllowed(1));
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_RejectAutosaveInCloseCombat", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_RejectAutosaveInCloseCombat", "[io][save][battle]")
 {
     battle.activity.fight();
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewTurnInOpeningBattle", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_AllowExtraReviewTurnInOpeningBattle", "[io][save][battle]")
 {
     session.flags = session_flag::opening;
     session.difficulty = 75;
@@ -96,7 +96,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_AllowExtraReviewTurnInOpeningBattle
     CHECK(isAllowed());
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpanding", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpanding", "[io][save][battle]")
 {
     write("0.dat", "previous");
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
@@ -106,7 +106,7 @@ TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PreservePreviousSlot_If_FieldIsExpa
     CHECK(read("0.dat") == "previous");
 }
 
-TEST_CASE_METHOD(QuickSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeLossCount", "[io][save][battle]")
+TEST_CASE_METHOD(QuickBattleSave, "SaveSlot_Should_PlaceFieldWeaponImmediatelyBeforeLossCount", "[io][save][battle]")
 {
     const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
     battle.movingBarrageCount = 1;

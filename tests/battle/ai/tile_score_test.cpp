@@ -17,8 +17,8 @@ struct Objective
     Objective()
     {
         battlefield->flags = session_flag::quickBattle;
-        battlefield->skirmish.objectiveCount = 1;
-        battlefield->skirmish.objectives.front() = {20, 20};
+        battlefield->quickBattleRegion.objectiveCount = 1;
+        battlefield->quickBattleRegion.objectives.front() = {20, 20};
         battlefield->objectiveOwner.front() = 0;
     }
 

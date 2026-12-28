@@ -1142,7 +1142,7 @@ bool loadBattleSheets(Game * game, Session * session)
     {
         Unit * unit = &session->units.at(i);
 
-        /* A hotseat restart skips both deployments. Both players must
+        /* A hot-seat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
         if (hostile(*session, unit->armyIndex, session->viewer) && !(session->restored && isHuman(*session, unit->armyIndex)))
         {

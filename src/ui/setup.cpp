@@ -287,8 +287,8 @@ void closeSetup(Game * game)
     }
 
     closeRosterCodex(game);
-    const bool deployed = game->quick && (game->session.count != 0);
-    closeQuick(game);
+    const bool deployed = game->quickBattleSetup && (game->session.count != 0);
+    closeQuickBattle(game);
     freePages(&game->session);
     freeSetup(&game->setup);
 
@@ -336,7 +336,7 @@ void initialisePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & 
 namespace
 {
 
-bool prepareSkirmish(Game * game, Setup * d)
+bool prepareQuickBattle(Game * game, Setup * d)
 {
     if (!loadSessionRegions(game))
     {
@@ -428,7 +428,7 @@ void configureCampaign(Game * game, Setup * setup)
 void openSetup(Game * game, Screen screen)
 {
     Setup * d = &game->setup;
-    const bool quick = screen == Screen::Quick;
+    const bool quickBattle = screen == Screen::QuickBattle;
     const bool campaign = screen == Screen::Campaign;
     Reader reader{};
 
@@ -438,13 +438,13 @@ void openSetup(Game * game, Screen screen)
         const char * controls;
         int count;
     };
-    constexpr Dialog skirmish{.strings = "NetStr", .controls = "Quick", .count = 42};
+    constexpr Dialog quickBattleDialog{.strings = "NetStr", .controls = "Quick", .count = 42};
     constexpr Dialog strategic{.strings = "CampOptStr", .controls = "CampOptions", .count = 8};
     constexpr Dialog encyclopedia{.strings = "EncycStr", .controls = "UnitEncyc", .count = 14};
     const auto other = campaign ? strategic : encyclopedia;
-    const auto dialog = quick ? skirmish : other;
+    const auto dialog = quickBattle ? quickBattleDialog : other;
 
-    if (!readAsset(game->root, quick ? "dplay.res" : "spmarine.res", &d->res))
+    if (!readAsset(game->root, quickBattle ? "dplay.res" : "spmarine.res", &d->res))
     {
         goto fail;
     }
@@ -464,15 +464,15 @@ void openSetup(Game * game, Screen screen)
     }
     else
     {
-        if (!imageLoad(game->root, quick ? "tga/g_setup.tga" : "tga/ip1.tga", &d->background, true) ||
+        if (!imageLoad(game->root, quickBattle ? "tga/g_setup.tga" : "tga/ip1.tga", &d->background, true) ||
             !imageLoad(game->root, "bin/scroll.img", &d->scroll, false))
         {
             goto fail;
         }
 
-        if (quick)
+        if (quickBattle)
         {
-            if (!prepareSkirmish(game, d))
+            if (!prepareQuickBattle(game, d))
             {
                 goto fail;
             }
@@ -640,7 +640,7 @@ void description(Game * game, Rect rect)
     forEachTextRow(game->font.asFile(), text.data(), rect.w, paint);
 }
 
-void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)
+void selectQuickBattleFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)
 {
     if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
@@ -680,7 +680,7 @@ void drawSlider(Game & game, const OptionControl * c, int row, const Rect & rect
     blit(surface, &setup->scroll, scroll_bar::thumbFrame + (enabled ? frame : 3), x, rect.y, false);
 }
 
-void drawQuick(Game * game)
+void drawQuickBattle(Game * game)
 {
     Setup * setup = &game->setup;
     Surface * surface = &game->surface;
@@ -733,7 +733,7 @@ void drawQuick(Game * game)
         }
         else if (c->type == setup_layout::buttonType)
         {
-            selectQuickFrame(game, setup, id, row, focus, frame);
+            selectQuickBattleFrame(game, setup, id, row, focus, frame);
 
             blit(surface, &c->art, frame, rect.x, rect.y, true);
         }
@@ -791,9 +791,9 @@ void drawSetup(Game * game)
     {
         blit(&game->surface, &game->setup.background, 0, 0, 0, false);
 
-        if (game->screen == Screen::Quick)
+        if (game->screen == Screen::QuickBattle)
         {
-            drawQuick(game);
+            drawQuickBattle(game);
         }
         else
         {
@@ -827,7 +827,7 @@ void pressSetupScroll(Game & game, const OptionControl & control)
     auto & setup = game.setup;
     const int row = control.id - setup_id::sliderControl;
 
-    if ((game.screen == Screen::Quick) && (row >= 0) && (row < 4) && (setup.armyType.at(row) != 2))
+    if ((game.screen == Screen::QuickBattle) && (row >= 0) && (row < 4) && (setup.armyType.at(row) != 2))
     {
         const int index = (setup.resourcePoints.at(row) - setup_layout::minResourcePoints) / setup_layout::pointStep;
         scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectResourcePoints);
@@ -868,7 +868,7 @@ bool hasHuman(const Setup & setup)
     return false;
 }
 
-void chooseMatchOption(Game * game, Setup * setup, int id)
+void chooseBattleOption(Game * game, Setup * setup, int id)
 {
     if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
@@ -891,7 +891,7 @@ void chooseMatchOption(Game * game, Setup * setup, int id)
         setup->scenario = static_cast<int>((static_cast<unsigned>(setup->scenario) & ~(setup_layout::scenarioMask << shift)) |
                                            (selected << shift));
     }
-    else if ((id == setup_id::accept) && (game->screen == Screen::Quick))
+    else if ((id == setup_id::accept) && (game->screen == Screen::QuickBattle))
     {
         if (!hasHuman(*setup))
         {
@@ -952,7 +952,7 @@ void choose(Game * game, const OptionControl * c)
     }
     else
     {
-        chooseMatchOption(game, setup, id);
+        chooseBattleOption(game, setup, id);
     }
 }
 
@@ -977,7 +977,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
     {
         int id = hit->id;
 
-        if ((game->screen == Screen::Quick) && (input.type == EventType::Down) && (id >= setup_id::nameControl) &&
+        if ((game->screen == Screen::QuickBattle) && (input.type == EventType::Down) && (id >= setup_id::nameControl) &&
             (id < setup_id::nameControl + 4) && (setup->armyType.at(id - setup_id::nameControl) != 2))
         {
             setup->focus = id;
@@ -1022,7 +1022,7 @@ bool editArmyLeader(Game & game, int key)
     auto & setup = game.setup;
     const int row = setup.focus - setup_id::nameControl;
 
-    if ((game.screen != Screen::Quick) || (row < 0) || (row >= 4) || (key == key_code::enter))
+    if ((game.screen != Screen::QuickBattle) || (row < 0) || (row >= 4) || (key == key_code::enter))
     {
         return false;
     }

@@ -6,7 +6,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <variant>
@@ -14,7 +14,7 @@
 namespace
 {
 
-struct CloseCombat : test_support::Skirmish
+struct CloseCombat : test_support::TwoUnits
 {
     CloseCombat()
     {

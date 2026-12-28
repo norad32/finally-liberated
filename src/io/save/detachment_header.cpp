@@ -79,7 +79,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     const int index = context.index;
     Army & army = session.armies.at(armyIndex);
     const auto & companies = army.company;
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
     if (!ai)
     {
@@ -88,7 +88,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
             return false;
         }
     }
-    else if (!quick)
+    else if (!quickBattle)
     {
         const Regiment & enemy = battleRegion(session)->enemy;
 
@@ -99,7 +99,7 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
         }
     }
 
-    if ((armyIndex != 0) && quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
+    if ((armyIndex != 0) && quickBattle && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
         (slot <= army.slots.at(index - 1)))
     {
         return false;

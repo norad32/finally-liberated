@@ -3,13 +3,13 @@
 #include "fl/battle_view/effects.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 namespace
 {
 
-struct Effects : test_support::Skirmish
+struct Effects : test_support::TwoUnits
 {
     static constexpr int frameMs = 10;
 

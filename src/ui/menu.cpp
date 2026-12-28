@@ -364,7 +364,7 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
 
 void freeGame(Game * game)
 {
-    if ((game->setup.count != 0) || game->quick)
+    if ((game->setup.count != 0) || game->quickBattleSetup)
     {
         closeSetup(game);
     }
@@ -507,7 +507,7 @@ void drawPrompt(Game * game, const char * text)
 
     if (game->screen == Screen::Unspent)
     {
-        buttons = game->quick_arrows;
+        buttons = game->quick_battle_arrows;
     }
 
     if (game->screen == Screen::StrategicMapOrders)
@@ -681,12 +681,12 @@ void drawGame(Game * game)
 
         blit(surface, &game->pointer, 0, game->x, game->y, true);
     }
-    else if (game->quick && (game->screen != Screen::Codex))
+    else if (game->quickBattleSetup && (game->screen != Screen::Codex))
     {
-        drawQuickGame(game);
+        drawQuickBattleSetup(game);
         blit(surface, &game->pointer, 0, game->x, game->y, true);
     }
-    else if ((game->screen == Screen::Codex) || (game->screen == Screen::Quick))
+    else if ((game->screen == Screen::Codex) || (game->screen == Screen::QuickBattle))
     {
         drawSetup(game);
         blit(surface, &game->pointer, 0, game->x, game->y, true);
@@ -761,8 +761,8 @@ void activateMainMenu(Game * game, int command)
     }
     else if ((command == menu_layout::campaign) || (command == menu_layout::quickBattle) || (command == menu_layout::codex))
     {
-        const auto skirmish = command == menu_layout::quickBattle ? Screen::Quick : Screen::Codex;
-        openSetup(game, command == menu_layout::campaign ? Screen::Campaign : skirmish);
+        const auto setupScreen = command == menu_layout::quickBattle ? Screen::QuickBattle : Screen::Codex;
+        openSetup(game, command == menu_layout::campaign ? Screen::Campaign : setupScreen);
     }
     else if (command == menu_layout::tutorial)
     {
@@ -1270,13 +1270,13 @@ void handleInput(Game * game, Input input)
             (game->screen == Screen::Deploy) || (game->screen == Screen::Battle) || (game->screen == Screen::StrategicMap);
     }
 
-    if (game->quick && (game->screen != Screen::Codex))
+    if (game->quickBattleSetup && (game->screen != Screen::Codex))
     {
-        quickInput(game, input);
+        quickBattleInput(game, input);
         return;
     }
 
-    if ((game->screen == Screen::Campaign) || (game->screen == Screen::Quick) || (game->screen == Screen::Codex))
+    if ((game->screen == Screen::Campaign) || (game->screen == Screen::QuickBattle) || (game->screen == Screen::Codex))
     {
         setupInput(game, input);
         return;

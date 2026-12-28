@@ -3,14 +3,14 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle_view/unit_view.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 namespace
 {
 
-struct Poses : test_support::Skirmish
+struct Poses : test_support::TwoUnits
 {
     [[nodiscard]] UnitView & view() const { return session->viewOf(*shooter); }
 };

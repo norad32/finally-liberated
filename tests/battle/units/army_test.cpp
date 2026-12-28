@@ -21,30 +21,30 @@ struct TwoArmies
 
 TEST_CASE("IsHuman_Should_BeTrueOnlyForFirstArmy_If_MatchIsNew", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    CHECK(isHuman(*match, 0));
-    CHECK_FALSE(isHuman(*match, 1));
+    const auto battlefield = std::make_unique<Battlefield>();
+    CHECK(isHuman(*battlefield, 0));
+    CHECK_FALSE(isHuman(*battlefield, 1));
 }
 
 TEST_CASE("SetOnlyHuman_Should_HandOtherArmiesToAi", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    setOnlyHuman(*match, 1);
-    CHECK_FALSE(isHuman(*match, 0));
-    CHECK(isHuman(*match, 1));
+    const auto battlefield = std::make_unique<Battlefield>();
+    setOnlyHuman(*battlefield, 1);
+    CHECK_FALSE(isHuman(*battlefield, 0));
+    CHECK(isHuman(*battlefield, 1));
 }
 
 TEST_CASE("IsHotseat_Should_BeFalse_If_OneHumanPlays", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    CHECK_FALSE(isHotseat(*match));
+    const auto battlefield = std::make_unique<Battlefield>();
+    CHECK_FALSE(isHotseat(*battlefield));
 }
 
 TEST_CASE("IsHotseat_Should_BeTrue_If_HumansAreNotNeighbours", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    match->armies.at(3).human = true;
-    CHECK(isHotseat(*match));
+    const auto battlefield = std::make_unique<Battlefield>();
+    battlefield->armies.at(3).human = true;
+    CHECK(isHotseat(*battlefield));
 }
 
 TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeTrue_If_ArmyTypesDiffer", "[battle][army]")
@@ -60,10 +60,10 @@ TEST_CASE_METHOD(TwoArmies, "Hostile_Should_BeFalse_If_ArmiesShareArmyType", "[b
 
 TEST_CASE("NextArmy_Should_ReturnToFirstArmy_If_LastArmyIsDone", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    match->armyCount = 3;
-    CHECK(nextArmy(*match, 1) == 2);
-    CHECK(nextArmy(*match, 2) == 0);
+    const auto battlefield = std::make_unique<Battlefield>();
+    battlefield->armyCount = 3;
+    CHECK(nextArmy(*battlefield, 1) == 2);
+    CHECK(nextArmy(*battlefield, 2) == 0);
 }
 
 TEST_CASE_METHOD(TwoArmies, "SideMoraleScore_Should_IgnoreEnemies", "[battle][army]")
@@ -106,9 +106,9 @@ struct FourArmies : TwoArmies
 
 TEST_CASE("PreviousArmy_Should_ReturnToLastArmy_If_FirstArmyMoves", "[battle][army]")
 {
-    const auto match = std::make_unique<Battlefield>();
-    match->armyCount = 3;
-    CHECK(previousArmy(*match, 0) == 2);
+    const auto battlefield = std::make_unique<Battlefield>();
+    battlefield->armyCount = 3;
+    CHECK(previousArmy(*battlefield, 0) == 2);
 }
 
 TEST_CASE_METHOD(FourArmies, "FirstHuman_Should_SkipAiArmies", "[battle][army]")

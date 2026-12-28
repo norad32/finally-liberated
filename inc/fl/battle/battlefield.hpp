@@ -48,7 +48,7 @@ struct BattleState
     int scenario{};
     int enemyRegion{};
     int campaignRegimentCount{};
-    Region skirmish{};
+    Region quickBattleRegion{};
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;
     Map map;
@@ -86,6 +86,6 @@ struct Battlefield : RegionTable, BattleState // NOLINT(misc-multiple-inheritanc
 
 inline const Region * battleRegion(const Battlefield & battlefield)
 {
-    return ((battlefield.flags & session_flag::quickBattle) != 0) ? &battlefield.skirmish
+    return ((battlefield.flags & session_flag::quickBattle) != 0) ? &battlefield.quickBattleRegion
                                                                   : &battlefield.regions.at(battlefield.enemyRegion);
 }

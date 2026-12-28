@@ -49,10 +49,10 @@ bool restoreParkedPose(const Session & session, Unit & unit, int frame, uint32_t
 
     // Recalled craft retain their return pose independently of logical facing.
     constexpr int east = 2;
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
-    const int returning = board::standing(quick && !defends(session, unit.armyIndex) ? board::west : east);
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
+    const int returning = board::standing(quickBattle && !defends(session, unit.armyIndex) ? board::west : east);
 
-    if ((frame == returning) && (quick || (session.turn >= 2)) && (altitude == board::cruiseAltitude))
+    if ((frame == returning) && (quickBattle || (session.turn >= 2)) && (altitude == board::cruiseAltitude))
     {
         unit.recallFrame = frame;
         return true;
@@ -73,9 +73,9 @@ bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altit
         return true;
     }
 
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const bool opening = (session.flags & session_flag::opening) != 0;
-    return (altitude != 0U) && (quick || (opening && (altitude < board::cruiseAltitude)));
+    return (altitude != 0U) && (quickBattle || (opening && (altitude < board::cruiseAltitude)));
 }
 
 } // namespace

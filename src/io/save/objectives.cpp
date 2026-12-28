@@ -35,14 +35,14 @@ bool restoreObjectives(LoadLog & log,
                        std::span<const battle_file::ObjectiveRecord> records,
                        Session & session,
                        Region & region,
-                       bool quick)
+                       bool quickBattle)
 {
     const size_t count = records.size();
 
     const auto saved = static_cast<int64_t>(count);
 
-    if (quick ? !log.inRange("number of objectives", saved, 0, map_limits::objectiveSlots)
-              : !log.expect("number of objectives", saved, region.objectiveCount))
+    if (quickBattle ? !log.inRange("number of objectives", saved, 0, map_limits::objectiveSlots)
+                    : !log.expect("number of objectives", saved, region.objectiveCount))
     {
         return false;
     }

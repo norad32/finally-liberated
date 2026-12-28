@@ -77,7 +77,7 @@ If no units are in range, the last owner keeps control.
 | Flank Attack | The attacker also gets two flank areas beside the defender. Each can hold up to 25% of the army's points. |
 | Relief | The defender places 15–25% of the army's points in the centre of the map and the rest on the edge. |
 
-Play against the computer or take turns on one computer in hotseat mode.
+Play against the computer or take turns on one computer in hot-seat mode.
 The computer can take any slot. Player one attacks and moves first, so give
 that slot to the computer to defend against it. At least one player must be human.
 Network play is unavailable.

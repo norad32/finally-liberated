@@ -2,7 +2,7 @@
 #include "fl/battle/selection.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -10,7 +10,7 @@
 namespace
 {
 
-struct Selection : test_support::Skirmish
+struct Selection : test_support::TwoUnits
 {
     Unit * second = &add(type, 0, {.x = 6, .y = 6});
 

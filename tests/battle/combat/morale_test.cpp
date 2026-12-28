@@ -1,7 +1,7 @@
 #include "battle/combat/morale.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 
@@ -10,7 +10,7 @@ namespace
 
 constexpr unsigned routed = 0x10U;
 
-struct Morale : test_support::Skirmish
+struct Morale : test_support::TwoUnits
 {
     int16_t * losses = &session->armies.at(1).losses.front();
 

@@ -36,13 +36,13 @@ bool validArmyType(const Session & session, int armyIndex)
 }
 
 // Quick setup leaves the last human's unspent points in the session.
-// In hotseat each player also retains a separate roster resource points.
-void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool quick, int resourcePoints)
+// In hot-seat each player also retains a separate roster resource points.
+void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool quickBattle, int resourcePoints)
 {
     Army & army = session.armies.at(armyIndex);
-    int used = quick ? session.resourcePoints : defaultResourcePoints;
+    int used = quickBattle ? session.resourcePoints : defaultResourcePoints;
 
-    if (quick && !isHuman(session, armyIndex))
+    if (quickBattle && !isHuman(session, armyIndex))
     {
         used = army.resourcePoints = std::clamp(resourcePoints, minimumAiResourcePoints, slot_rules::maxResourcePoints);
     }
@@ -60,11 +60,11 @@ void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool
 
 battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyIndex, Position edge)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Army & army = session.armies.at(armyIndex);
     int resourcePoints = defaultResourcePoints;
 
-    if (quick)
+    if (quickBattle)
     {
         const int remaining = isHotseat(session) ? army.roster.resourcePoints : session.resourcePoints;
         resourcePoints = army.human ? remaining : army.resourcePoints;
@@ -78,7 +78,7 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyI
     record.controller = isHuman(session, armyIndex) ? 0 : computer;
     record.armyType = army.armyType;
     record.resourcePoints = resourcePoints;
-    record.map = quick ? session.scenario : slot_rules::defaultMap;
+    record.map = quickBattle ? session.scenario : slot_rules::defaultMap;
     record.moraleScore = army.moraleScore;
     record.armyLeader = army.armyLeader;
     return record;
@@ -87,14 +87,14 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyI
 std::optional<PlayerHeader>
 restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int armyIndex)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const bool ai = !isHuman(session, armyIndex);
     Army & army = session.armies.at(armyIndex);
-    unsigned expected = quick || (session.campaignRegimentCount != 0) ? static_cast<unsigned>(army.companies) : 1;
+    unsigned expected = quickBattle || (session.campaignRegimentCount != 0) ? static_cast<unsigned>(army.companies) : 1;
 
     if (ai)
     {
-        expected = quick ? record.companies : battleRegion(session)->enemy.companies;
+        expected = quickBattle ? record.companies : battleRegion(session)->enemy.companies;
     }
 
     if (!log.inRange("companies", record.companies, 1, 4) || !log.expect("companies", record.companies, expected))
@@ -123,8 +123,8 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     }
 
     log.replace("second army number", record.secondArmyIndex, armyIndex);
-    log.replace("scenario", record.map, quick ? session.scenario : slot_rules::defaultMap);
-    restoreResourcePoints(log, session, armyIndex, quick, record.resourcePoints);
+    log.replace("scenario", record.map, quickBattle ? session.scenario : slot_rules::defaultMap);
+    restoreResourcePoints(log, session, armyIndex, quickBattle, record.resourcePoints);
 
     // Win32 saves can contain nonzero bytes after the terminator.
     army.armyLeader = record.armyLeader;
@@ -135,7 +135,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
         army.armyLeader.back() = '\0';
     }
 
-    return PlayerHeader{.companies = record.companies, .moraleScore = record.moraleScore, .quick = quick, .ai = ai};
+    return PlayerHeader{.companies = record.companies, .moraleScore = record.moraleScore, .quickBattle = quickBattle, .ai = ai};
 }
 
 } // namespace save_io

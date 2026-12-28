@@ -8,7 +8,7 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/surface.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -20,14 +20,14 @@ namespace
 {
 
 // Two units on each side, against the computer.
-struct Match : test_support::Skirmish
+struct ReplayBattle : test_support::TwoUnits
 {
     DetachmentCard card{.cost = 100, .count = 2, .unitTypes = {&foe, &foe}};
     DetachmentCard own{.cost = 100, .count = 2, .unitTypes = {&type, &type}};
 
     int rejected{};
 
-    explicit Match(uint32_t seed = 7)
+    explicit ReplayBattle(uint32_t seed = 7)
     {
         constexpr size_t tiles = size_t{size} * size;
         std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
@@ -146,21 +146,21 @@ struct Match : test_support::Skirmish
 TEST_CASE("PlayBack_Should_LeadToTheSameStates", "[battle][replay]")
 {
     OrderLog log;
-    Match original;
+    ReplayBattle original;
     original.game->orderLog = &log;
     original.play();
     REQUIRE(log.size() > 10);
     CHECK(original.session->turn > 1);
     CHECK(original.game->rng.counter > 7);
 
-    Match copy;
+    ReplayBattle copy;
     CHECK(playBack(*copy.game, log) == std::nullopt);
 }
 
 TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
 {
     OrderLog log;
-    Match original;
+    ReplayBattle original;
     original.game->orderLog = &log;
 
     for (int i = 0; i < 40; i++)
@@ -182,40 +182,40 @@ TEST_CASE("PlayBack_Should_RepeatChangesOfTheInterface", "[battle][replay]")
     }
 
     REQUIRE(log.size() > 10);
-    Match copy;
+    ReplayBattle copy;
     CHECK(playBack(*copy.game, log) == std::nullopt);
 }
 
 TEST_CASE("PlayBack_Should_ReportFirstDifference_If_DiceDiffer", "[battle][replay]")
 {
     OrderLog log;
-    Match original;
+    ReplayBattle original;
     original.game->orderLog = &log;
     original.play();
 
-    Match copy{8};
+    ReplayBattle copy{8};
     CHECK(playBack(*copy.game, log) == 0);
 }
 
 TEST_CASE("OrderLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
 {
     OrderLog log;
-    Match match;
-    match.game->orderLog = &log;
-    REQUIRE(submit(*match.game, battle_order::EndPhase{}));
-    REQUIRE(match.session->currentPlayer == 1);
-    match.run(20);
-    REQUIRE(submit(*match.game, battle_order::StartPhase{}));
-    match.run(200);
-    CHECK(match.game->rng.counter > 7);
+    ReplayBattle replayBattle;
+    replayBattle.game->orderLog = &log;
+    REQUIRE(submit(*replayBattle.game, battle_order::EndPhase{}));
+    REQUIRE(replayBattle.session->currentPlayer == 1);
+    replayBattle.run(20);
+    REQUIRE(submit(*replayBattle.game, battle_order::StartPhase{}));
+    replayBattle.run(200);
+    CHECK(replayBattle.game->rng.counter > 7);
     CHECK(log.size() == 2);
 }
 
 TEST_CASE("OrderLog_Should_LeaveOutRejectedOrders", "[battle][replay]")
 {
     OrderLog log;
-    Match match;
-    match.game->orderLog = &log;
-    CHECK_FALSE(submit(*match.game, battle_order::MarkUnitDone{.unitIndex = 1}));
+    ReplayBattle replayBattle;
+    replayBattle.game->orderLog = &log;
+    CHECK_FALSE(submit(*replayBattle.game, battle_order::MarkUnitDone{.unitIndex = 1}));
     CHECK(log.empty());
 }

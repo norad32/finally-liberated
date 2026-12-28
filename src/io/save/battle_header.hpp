@@ -16,7 +16,7 @@ inline constexpr int longestBattle = 4096;
 struct BattleHeader
 {
     BattleActivity activity;
-    bool quick;
+    bool quickBattle;
 };
 
 [[nodiscard]] battle_file::BattleRecord captureBattleHeader(const Session & session);

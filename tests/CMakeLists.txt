@@ -105,7 +105,7 @@ if(FL_BUILD_GAME)
         ui/battle_view_test.cpp
         ui/campaign_view_test.cpp
         ui/menu_test.cpp
-        ui/quick_test.cpp
+        ui/quick_battle_test.cpp
     )
 endif()
 

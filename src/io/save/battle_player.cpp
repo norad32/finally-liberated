@@ -69,9 +69,9 @@ std::optional<SavedCompany> captureCompany(const Session & session, int armyInde
 
 std::optional<SavedPlayer> capturePlayer(const Session & session, int armyIndex)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const bool editable =
-        (quick && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && (armyIndex == session.viewer));
+        (quickBattle && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && (armyIndex == session.viewer));
     SavedPlayer saved{.player = capturePlayerHeader(session, armyIndex, armyEdge(session, armyIndex))};
 
     // Loading compacts the tactical companies, not the original roster.
@@ -174,7 +174,8 @@ bool restoreCompanies(LoadLog & log,
                       DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse = (header.quick && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && !header.ai);
+    const bool sparse =
+        (header.quickBattle && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && !header.ai);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)
@@ -285,10 +286,10 @@ std::optional<std::vector<SavedPlayer>> capturePlayers(const Session & session)
 bool restorePlayers(LoadLog & log, std::span<const SavedPlayer> players, Game & game)
 {
     Session & session = game.session;
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const size_t armies = players.size();
 
-    if ((armies < 2) || (armies > (quick ? session.armies.size() : 2)))
+    if ((armies < 2) || (armies > (quickBattle ? session.armies.size() : 2)))
     {
         return log.reject(LoadFailure::Damaged, "{} armies", armies);
     }

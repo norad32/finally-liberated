@@ -31,24 +31,25 @@ namespace save_io
 namespace
 {
 
-bool restoreSkirmish(LoadLog & log,
-                     const QuickRosters & players,
-                     Session & session,
-                     const Catalogue & catalogue,
-                     unsigned scenario)
+bool restoreQuickBattle(LoadLog & log,
+                        const QuickBattleRosters & players,
+                        Session & session,
+                        const Catalogue & catalogue,
+                        unsigned scenario)
 {
-    constexpr unsigned quickSave = session_flag::quickBattle | session_flag::tacticalSave;
-    constexpr unsigned firstSkirmish = 0x1000;
-    constexpr unsigned pastSkirmish = 0x5000;
+    constexpr unsigned quickBattleSave = session_flag::quickBattle | session_flag::tacticalSave;
+    constexpr unsigned firstQuickBattle = 0x1000;
+    constexpr unsigned pastQuickBattle = 0x5000;
     constexpr unsigned scenarioMask = 255U;
     const unsigned edge = scenario >> 8U & 15U;
 
-    if ((session.flags != quickSave) || ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)))
+    if ((session.flags != quickBattleSave) ||
+        ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)))
     {
         return log.reject(LoadFailure::Damaged, "flags {:#x} with army type {}", session.flags, session.armyType);
     }
 
-    if ((scenario < firstSkirmish) || (scenario >= pastSkirmish) || ((scenario & scenarioMask) != 0U) || (edge < 1) ||
+    if ((scenario < firstQuickBattle) || (scenario >= pastQuickBattle) || ((scenario & scenarioMask) != 0U) || (edge < 1) ||
         (edge > 4))
     {
         return log.reject(LoadFailure::Damaged, "scenario {:#x}", scenario);
@@ -71,15 +72,15 @@ bool restoreSkirmish(LoadLog & log,
 
     const auto name = path.substr(directory.size());
 
-    if ((name.size() <= extension.size()) || (name.size() >= session.quick_map.size()) ||
+    if ((name.size() <= extension.size()) || (name.size() >= session.quick_battle_map.size()) ||
         (name.find_first_of("/\\:") != std::string_view::npos))
     {
         return log.reject(LoadFailure::Damaged, "map {}", path);
     }
 
-    memcpy(session.quick_map.data(), name.data(), name.size() + 1);
+    memcpy(session.quick_battle_map.data(), name.data(), name.size() + 1);
     session.scenario = static_cast<int>(scenario);
-    return restoreQuickRosters(log, players, session, catalogue);
+    return restoreQuickBattleRosters(log, players, session, catalogue);
 }
 
 bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const Catalogue & catalogue, bool opening)
@@ -188,7 +189,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
 
     if ((session.flags & session_flag::quickBattle) != 0)
     {
-        if (!restoreSkirmish(log, saved.players, session, catalogue, scenario))
+        if (!restoreQuickBattle(log, saved.players, session, catalogue, scenario))
         {
             log.reject(LoadFailure::Damaged, "the settings or armies of the Quick Battle don't fit");
             return std::nullopt;

@@ -5,54 +5,54 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 
-using test_support::Skirmish;
+using test_support::TwoUnits;
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_RiseAtCloseRange", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "HitChance_Should_RiseAtCloseRange", "[battle][targeting]")
 {
     CHECK(hitChance(*session, *shooter, *target, 0) == 92);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_FallAtLongRange", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "HitChance_Should_FallAtLongRange", "[battle][targeting]")
 {
     shooter->position.y = 0;
     target->position.y = 15;
     CHECK(hitChance(*session, *shooter, *target, 0) == 70);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetIsEntrenched", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "HitChance_Should_Drop_If_TargetIsEntrenched", "[battle][targeting]")
 {
     target->entrenched = true;
     CHECK(hitChance(*session, *shooter, *target, 0) == 73);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_Rise_If_DetachmentIsExperienced", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "HitChance_Should_Rise_If_DetachmentIsExperienced", "[battle][targeting]")
 {
     session->campaignRegimentCount = 1;
     session->armies.front().roster.experience.front() = 2;
     CHECK(hitChance(*session, *shooter, *target, 0) == 105);
 }
 
-TEST_CASE_METHOD(Skirmish, "HitChance_Should_BeZero_If_WeaponSlotIsEmpty", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "HitChance_Should_BeZero_If_WeaponSlotIsEmpty", "[battle][targeting]")
 {
     CHECK(hitChance(*session, *shooter, *target, 1) == 0);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", "[battle][targeting]")
 {
     foe.armour.front() = {100, 100, 100, 100, 100};
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScaleCostByHitChance", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_ScaleCostByHitChance", "[battle][targeting]")
 {
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 9200);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
 {
     foe.hits = 2;
     target->flags = unit_flag::shielded;
@@ -61,14 +61,14 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 2300);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneSquadMember_If_TargetIsSquad", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_CountOneSquadMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
     target->squadMemberDelays = {1, 1, 0, 0, 1};
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 3066);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
 {
     constexpr uint32_t titan = 0x70U;
     gun.flags = 0x4000000bU;
@@ -76,13 +76,13 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_IgnoreTitans_If_WeaponLifts", "[b
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_FindEnemyInRange", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_FindEnemyInRange", "[battle][targeting]")
 {
     chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == 1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange", "[battle][targeting]")
 {
     gun.range = 3;
     shooter->target = 1;
@@ -90,14 +90,14 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ClearTarget_If_EnemyLeavesRange"
     CHECK(shooter->target == -1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_SkipAllies", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_SkipAllies", "[battle][targeting]")
 {
     session->armies.at(1).armyType = army_type::imperial;
     chooseTarget(*session, *shooter, false);
     CHECK(shooter->target == -1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_KeepTarget_If_StillInRange", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_KeepTarget_If_StillInRange", "[battle][targeting]")
 {
     add(foe, 1, {.x = 10, .y = 8});
     shooter->target = 1;
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_KeepTarget_If_StillInRange", "[b
     CHECK(shooter->target == 1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_MoveToNextEnemy_If_Cycling", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_MoveToNextEnemy_If_Cycling", "[battle][targeting]")
 {
     add(foe, 1, {.x = 10, .y = 8});
     shooter->target = 1;
@@ -117,7 +117,7 @@ namespace
 {
 
 // A power tower draws its strength from allies within six tiles.
-struct Tower : Skirmish
+struct Tower : TwoUnits
 {
     Tower()
     {
@@ -149,7 +149,7 @@ TEST_CASE_METHOD(Tower, "TargetValue_Should_Rise_If_SquadsPowerTheTower", "[batt
     CHECK(value() == 1152);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantFlyer_If_WeaponIsNotAntiAir", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_IgnoreDistantFlyer_If_WeaponIsNotAntiAir", "[battle][targeting]")
 {
     foe.flags = 0x4000U;
     target->position.y = 18;
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantFlyer_If_WeaponIsNo
     CHECK(shooter->target == -1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ReachTwiceAsFar_If_AntiAirAimsAtFlyer", "[battle][targeting]")
+TEST_CASE_METHOD(TwoUnits, "ChooseTarget_Should_ReachTwiceAsFar_If_AntiAirAimsAtFlyer", "[battle][targeting]")
 {
     foe.flags = 0x4000U;
     gun.flags = 0x10U;

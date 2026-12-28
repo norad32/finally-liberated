@@ -15,7 +15,7 @@ constexpr int east = 2;
 constexpr int south = 4;
 
 // Quick Battle codes hold the battle type in the top digit and the edge below it.
-constexpr int firstQuickCode = 0x1000;
+constexpr int firstQuickBattleCode = 0x1000;
 constexpr unsigned scenarioTypeMask = 0xf000U;
 constexpr unsigned edgeMask = 0xf00U;
 constexpr int assault = 0x2000;
@@ -110,7 +110,7 @@ int deploymentFacing(int scenario, int armyIndex)
 {
     int facing = east;
 
-    switch (scenario < firstQuickCode ? scenario : binary::masked(scenario, edgeMask))
+    switch (scenario < firstQuickBattleCode ? scenario : binary::masked(scenario, edgeMask))
     {
         case westRegion:
         case westEdge:
@@ -154,7 +154,7 @@ DeploymentAreas deploymentAreas(int scenario, int armyIndex)
 {
     const int facing = deploymentFacing(scenario, armyIndex);
     const auto edge = static_cast<size_t>(facing) / 2;
-    const int type = scenario < firstQuickCode ? 0 : binary::masked(scenario, scenarioTypeMask);
+    const int type = scenario < firstQuickBattleCode ? 0 : binary::masked(scenario, scenarioTypeMask);
     const bool defender = armyIndex != 0;
 
     DeploymentAreas areas{

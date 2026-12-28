@@ -147,7 +147,7 @@ bool pollTimers(Game * game, uint32_t now, bool single)
         pollHover(game, now);
     }
 
-    if ((game->screen != Screen::Deploy) && (game->screen != Screen::Quick) && (game->screen != Screen::Roster))
+    if ((game->screen != Screen::Deploy) && (game->screen != Screen::QuickBattle) && (game->screen != Screen::Roster))
     {
         return false;
     }

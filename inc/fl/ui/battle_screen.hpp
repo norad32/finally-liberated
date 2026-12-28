@@ -23,7 +23,7 @@ inline constexpr size_t warningBytes = 256;
 
 } // namespace game_limits
 
-struct MatchView
+struct BattleScreen
 {
     int edgeTicks{};
     bool pointerOnMap{};

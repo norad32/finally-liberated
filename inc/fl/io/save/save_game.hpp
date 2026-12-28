@@ -201,9 +201,9 @@ struct SaveGame
     static void fields(auto & file, auto & saved)
     {
         file(saved.slot, saved.progress, saved.playMode);
-        const bool quick = (saved.slot.flags & session_flag::quickBattle) != 0U;
+        const bool quickBattleSetup = (saved.slot.flags & session_flag::quickBattle) != 0U;
 
-        if (quick)
+        if (quickBattleSetup)
         {
             for (auto & player : saved.players)
             {
@@ -211,8 +211,8 @@ struct SaveGame
             }
         }
 
-        file.optional(saved.campaign, !quick);
-        file.optional(saved.battle, quick || ((saved.slot.flags & session_flag::tacticalSave) != 0U));
+        file.optional(saved.campaign, !quickBattleSetup);
+        file.optional(saved.battle, quickBattleSetup || ((saved.slot.flags & session_flag::tacticalSave) != 0U));
     }
 };
 

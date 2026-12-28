@@ -90,9 +90,9 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
         .progress = save_io::captureProgress(session),
         .playMode = static_cast<uint32_t>(game.playMode),
     };
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
-    if (!quick)
+    if (!quickBattle)
     {
         saved.campaign = save_io::captureCampaign(session);
     }
@@ -102,7 +102,7 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
         saved.battle = save_io::captureBattle(session);
     }
 
-    if ((quick && !save_io::captureQuickRosters(session, saved.players)) || (!quick && !saved.campaign) ||
+    if ((quickBattle && !save_io::captureQuickBattleRosters(session, saved.players)) || (!quickBattle && !saved.campaign) ||
         (session.battle && !saved.battle))
     {
         return refuse(SaveFailure::NotLoadable, "a part of the game can't be saved");

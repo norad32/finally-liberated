@@ -5,7 +5,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -17,7 +17,7 @@ namespace
 constexpr unsigned done = 0x80U;
 
 // The human's army faces two Ork armies of the AI. Each has one unit.
-struct ThreeArmies : test_support::Skirmish
+struct ThreeArmies : test_support::TwoUnits
 {
     DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&foe}};
     Unit * third = &add(foe, 2, {.x = 14, .y = 14});
@@ -39,7 +39,7 @@ struct ThreeArmies : test_support::Skirmish
     // Place an objective next to a unit.
     void contest(const Unit & unit) const
     {
-        Region & region = session->skirmish;
+        Region & region = session->quickBattleRegion;
         region.objectives.front() = {static_cast<uint32_t>(unit.position.x), static_cast<uint32_t>(unit.position.y)};
         region.objectiveCount = 1;
         session->objectiveOwner.front() = -1;

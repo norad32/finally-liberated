@@ -118,10 +118,11 @@ int score(const Battlefield & battlefield,
     int value = centreWeight -
                 abs(((binary::masked(battlefield.deploymentAreas.entries.front().facing, 2U) != 0) ? x : y) - board::wildcard);
     const Position position{.x = x, .y = y};
-    const bool quick = (battlefield.flags & session_flag::quickBattle) != 0;
-    value = (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapTile(battlefield.map, x, y)) +
-            spacingScore(battlefield, sample, position, 0) +
-            objectiveScore(battlefield, armyIndex, position, quick ? OwnObjectives::CountLess : OwnObjectives::CountFully);
+    const bool quickBattle = (battlefield.flags & session_flag::quickBattle) != 0;
+    value =
+        (value < 0 ? 0 : value * tile_score::inwardWeight) + terrainScore(*mapTile(battlefield.map, x, y)) +
+        spacingScore(battlefield, sample, position, 0) +
+        objectiveScore(battlefield, armyIndex, position, quickBattle ? OwnObjectives::CountLess : OwnObjectives::CountFully);
 
     if (value >= minimumWeight)
     {
@@ -327,11 +328,11 @@ bool deployMatchingUnits(Battlefield & battlefield,
 
         if (((battlefield.flags & session_flag::quickBattle) != 0) && (markers != 0) &&
             (lastDetachment != candidate.detachment) &&
-            (battlefield.skirmish.objectiveCount < battlefield.skirmish.objectives.size()))
+            (battlefield.quickBattleRegion.objectiveCount < battlefield.quickBattleRegion.objectives.size()))
         {
-            const auto index = battlefield.skirmish.objectiveCount++;
-            battlefield.skirmish.objectives.at(index).front() = candidate.position.x;
-            battlefield.skirmish.objectives.at(index).at(1) = candidate.position.y;
+            const auto index = battlefield.quickBattleRegion.objectiveCount++;
+            battlefield.quickBattleRegion.objectives.at(index).front() = candidate.position.x;
+            battlefield.quickBattleRegion.objectives.at(index).at(1) = candidate.position.y;
             battlefield.objectiveOwner.at(index) = battlefield.armies.at(armyIndex).armyType - army_type::imperial;
             markers--;
         }

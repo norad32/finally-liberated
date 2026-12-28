@@ -8,7 +8,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,7 @@ namespace
 {
 
 // The AI moves the Orks. Its only gunner has the human's unit in range.
-struct AiTurn : test_support::Skirmish
+struct AiTurn : test_support::TwoUnits
 {
     DetachmentCard cheap{.cost = 100, .count = 1, .unitTypes = {&foe}};
     DetachmentCard expensive{.cost = 200, .count = 1, .unitTypes = {&foe}};

@@ -15,7 +15,7 @@
 #include "fl/surface.hpp"
 #include "fl/ui/battle_view.hpp"
 #include "support/patrol.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -29,7 +29,7 @@ namespace
 {
 
 // The selected vehicle faces north with open ground ahead.
-struct Orders : test_support::Skirmish
+struct Orders : test_support::TwoUnits
 {
     Orders()
     {

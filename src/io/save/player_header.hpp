@@ -15,7 +15,7 @@ struct PlayerHeader
 {
     unsigned companies;
     int moraleScore;
-    bool quick;
+    bool quickBattle;
     bool ai;
 };
 

@@ -6,7 +6,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -21,7 +21,7 @@ namespace
 
 constexpr int finalPulse = 5;
 
-struct AreaDamage : test_support::Skirmish
+struct AreaDamage : test_support::TwoUnits
 {
     AreaDamage()
     {

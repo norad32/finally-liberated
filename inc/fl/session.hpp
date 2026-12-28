@@ -14,8 +14,8 @@
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_screen.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/match_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -77,7 +77,7 @@ struct CampaignState
     std::array<CampaignRegiment, game_limits::campaignRegimentSlots> campaignRegiments{};
     int campaignRegimentIndex{};
     int last_pending{};
-    std::array<char, record_size::mapPathBytes> quick_map{};
+    std::array<char, record_size::mapPathBytes> quick_battle_map{};
     storage::Buffer<uint8_t> usedNames; // Detachment commanders can't serve in two armies.
 };
 
@@ -109,7 +109,7 @@ struct ScreenState
 
 struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
 {
-    MatchView view;
+    BattleScreen view;
 
     [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
     [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }

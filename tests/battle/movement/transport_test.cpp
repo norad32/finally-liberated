@@ -6,7 +6,7 @@
 #include "fl/battle/transport.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@ namespace
 {
 
 // A vehicle with room for one squad faces north. The squad stands behind it.
-struct Embarking : test_support::Skirmish
+struct Embarking : test_support::TwoUnits
 {
     UnitType carrier{.flags = unit_type_flag::transport, .halfMovementRate = 5, .category = 1};
     UnitType infantry{.flags = unit_type_flag::infantry};

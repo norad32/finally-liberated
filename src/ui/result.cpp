@@ -829,12 +829,12 @@ void resultInput(Game * game, Input input)
             return;
         }
 
-        const bool quick = (game->session.flags & session_flag::quickBattle) != 0;
+        const bool quickBattleSetup = (game->session.flags & session_flag::quickBattle) != 0;
         const int armies = session->armyCount;
         endSession(game);
 
         // The original leaves the first vacant slot selected.
-        if (quick)
+        if (quickBattleSetup)
         {
             game->session.viewer = armies;
         }

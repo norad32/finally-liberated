@@ -5,7 +5,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <cstdint>
 
@@ -13,7 +13,7 @@ namespace test_support
 {
 
 // Shots land on the target with the next tick.
-struct Impact : Skirmish
+struct Impact : TwoUnits
 {
     UnitType titan{.cost = 500, .flags = 0x70U, .hits = 10};
 

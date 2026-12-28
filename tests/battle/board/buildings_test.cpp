@@ -2,7 +2,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -11,7 +11,7 @@ namespace
 {
 
 // A one-storey building covers the tile of the human's unit.
-struct BuildingFixture : test_support::Skirmish
+struct BuildingFixture : test_support::TwoUnits
 {
     static constexpr std::array<uint8_t, 8> footprint{0, 0, 0, 0, 2, 0, 0, 0};
 

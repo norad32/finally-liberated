@@ -19,7 +19,7 @@
 namespace test_support
 {
 
-// A hotseat battle between two vehicles that can be saved and loaded.
+// A hot-seat battle between two vehicles that can be saved and loaded.
 struct QuickBattle : test_support::BattleFiles
 {
     // Version 1090: two human rosters with one company and one detachment each.
@@ -45,7 +45,7 @@ struct QuickBattle : test_support::BattleFiles
         session.flags = session_flag::quickBattle;
         session.armies.at(1).human = true;
         session.scenario = 0x1100;
-        session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
+        session.quick_battle_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
         session.armyType = army_type::imperial;
         session.armies.front().armyType = army_type::ork;
         session.armies.at(1).armyType = army_type::imperial;

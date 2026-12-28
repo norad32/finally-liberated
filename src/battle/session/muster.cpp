@@ -253,7 +253,7 @@ bool musterAi(Game * game, int armyIndex)
     return true;
 }
 
-bool startSkirmish(Game * game)
+bool startQuickBattle(Game * game)
 {
     Session * session = &game->session;
     session->viewer = firstHuman(*session);
@@ -281,5 +281,5 @@ bool prepareArmies(Game & game, int armyIndex)
         }
     }
 
-    return startSkirmish(&game);
+    return startQuickBattle(&game);
 }

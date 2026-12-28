@@ -26,7 +26,7 @@ namespace test_support
 {
 
 // An Imperial unit faces an Ork unit four tiles away on open ground.
-struct Skirmish : BattleFeedback
+struct TwoUnits : BattleFeedback
 {
     static constexpr int size = 24;
     Weapon gun{.range = 20, .penetration = 50, .rateOfFire = 1};
@@ -40,7 +40,7 @@ struct Skirmish : BattleFeedback
     uint32_t nextId{};
     std::vector<Event> events;
 
-    Skirmish()
+    TwoUnits()
     {
         battle_poses::listen(*game);
         battle_effects::listen(*game);

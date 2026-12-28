@@ -8,7 +8,7 @@
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
-#include "ui/quick.hpp"
+#include "ui/quick_battle.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -82,7 +82,7 @@ bool optionOrder(const Weapon * weapon, const Weapon * b)
    previous weapon. */
 void preview(Game * game, int index)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
 
     if ((index < 0) || (index >= optionalWeapons->choices))
     {
@@ -111,7 +111,7 @@ void preview(Game * game, int index)
     optionalWeapons->first = optionalWeapons->rows = 0;
     size_t start = 0;
 
-    while ((start < file.size) && std::cmp_less(optionalWeapons->rows, quick_ui::optionalWeaponsLines))
+    while ((start < file.size) && std::cmp_less(optionalWeapons->rows, quick_battle_ui::optionalWeaponsLines))
     {
         auto & line = optionalWeapons->lines.at(optionalWeapons->rows++);
         int n = 0;
@@ -155,7 +155,7 @@ void preview(Game * game, int index)
 
 bool selectWeaponSlot(Game * game, int slot)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
     const UnitOptionalWeapons * item = &optionalWeapons->items.at(optionalWeapons->current);
     const WeaponSlot * weaponSlot = weaponSlotOptions(item->unitType->key, slot);
 
@@ -176,7 +176,7 @@ bool selectWeaponSlot(Game * game, int slot)
 
         const Weapon * weapon = findWeapon(&game->catalogue, option.key);
 
-        if ((weapon == nullptr) || std::cmp_greater_equal(optionalWeapons->choices, quick_ui::weaponSlotOptions))
+        if ((weapon == nullptr) || std::cmp_greater_equal(optionalWeapons->choices, quick_battle_ui::weaponSlotOptions))
         {
             return false;
         }
@@ -217,7 +217,7 @@ bool visible(const OptionalWeapons * optionalWeapons, int id)
         return optionalWeapons->current + 1 < optionalWeapons->count;
     }
 
-    if (id == quick_ui::done)
+    if (id == quick_battle_ui::done)
     {
         return optionalWeapons->current + 1 == optionalWeapons->count;
     }
@@ -246,7 +246,7 @@ OptionalWeaponsHit hit(const OptionalWeapons * optionalWeapons, int x, int y)
         }
     }
 
-    for (int i = 2; std::cmp_less(i, quick_ui::optionalWeaponsControls); i++)
+    for (int i = 2; std::cmp_less(i, quick_battle_ui::optionalWeaponsControls); i++)
     {
         const OptionControl * c = &optionalWeapons->controls.at(i);
 
@@ -263,7 +263,7 @@ OptionalWeaponsHit hit(const OptionalWeapons * optionalWeapons, int x, int y)
    edits on both units. */
 bool showUnit(Game * game)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
     UnitOptionalWeapons * item = &optionalWeapons->items.at(optionalWeapons->current);
     const int key = item->unitType->key;
     int prev = optionalWeapons->current - 1;
@@ -329,11 +329,11 @@ bool showUnit(Game * game)
 
 void unavailable(Game * game)
 {
-    auto * quick = game->quick.get();
-    freeOptionalWeapons(&quick->optionalWeapons);
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    freeOptionalWeapons(&quickBattleSetup->optionalWeapons);
     game->screen = Screen::Army;
-    quick->focus = quick_ui::done;
-    strcpy(quick->hint.data(), "Cannot prepare this unit's weapon choices.");
+    quickBattleSetup->focus = quick_battle_ui::done;
+    strcpy(quickBattleSetup->hint.data(), "Cannot prepare this unit's weapon choices.");
 }
 
 } // namespace
@@ -342,14 +342,14 @@ void unavailable(Game * game)
    their shield capacities. */
 bool openOptionalWeapons(Game * game)
 {
-    auto * quick = game->quick.get();
-    OptionalWeapons * optionalWeapons = &quick->optionalWeapons;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    OptionalWeapons * optionalWeapons = &quickBattleSetup->optionalWeapons;
 
     for (int i = 0; i < 4; i++)
     {
         for (int j = 0; j < 4; j++)
         {
-            const DetachmentCard * card = quick->companies.at(i).cards.at(j);
+            const DetachmentCard * card = quickBattleSetup->companies.at(i).cards.at(j);
 
             if (card == nullptr)
             {
@@ -376,8 +376,8 @@ bool openOptionalWeapons(Game * game)
     if (!readControls(optionalWeapons->controls.data(),
                       &optionalWeapons->area,
                       game->root,
-                      resource(quick->resources.asFile(), "ChoseWeapon"),
-                      static_cast<int>(quick_ui::optionalWeaponsControls)) ||
+                      resource(quickBattleSetup->resources.asFile(), "ChoseWeapon"),
+                      static_cast<int>(quick_battle_ui::optionalWeaponsControls)) ||
         !showUnit(game))
     {
         unavailable(game);
@@ -394,7 +394,7 @@ namespace
 
 void list(Game * game, const OptionControl * c)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
     Surface * surface = &game->surface;
     const bool info = c->id == optional_weapons_id::info;
     const bool focus = c->id == optionalWeapons->focus;
@@ -408,7 +408,7 @@ void list(Game * game, const OptionControl * c)
         bar.h++;
     }
 
-    fill(surface, rect, quick_ui::paper);
+    fill(surface, rect, quick_battle_ui::paper);
     const int first = info ? optionalWeapons->first : optionalWeapons->top;
 
     for (int i = first; (i < count) && (i < first + (rect.h / optional_weapons_layout::rowPitch)); i++)
@@ -422,7 +422,7 @@ void list(Game * game, const OptionControl * c)
                       optionalWeapons->lines.at(i).data(),
                       rect.x + optional_weapons_layout::textInset,
                       y,
-                      i == selected ? optional_weapons_id::white : static_cast<int>(quick_ui::light));
+                      i == selected ? optional_weapons_id::white : static_cast<int>(quick_battle_ui::light));
         }
         else
         {
@@ -442,13 +442,13 @@ void list(Game * game, const OptionControl * c)
                      .w = textWidth(game->font.asFile(), text),
                      .h = optional_weapons_layout::rowPitch,
                  },
-                 quick_ui::paper);
+                 quick_battle_ui::paper);
             paintText(surface,
                       game->font.asFile(),
                       text,
                       rect.x,
                       y,
-                      i == selected ? static_cast<int>(quick_ui::light) : optional_weapons_id::white);
+                      i == selected ? static_cast<int>(quick_battle_ui::light) : optional_weapons_id::white);
         }
     }
 
@@ -465,16 +465,16 @@ void well(Surface * surface, Rect rect)
     bevel(surface, rect, 1, true);
     fill(surface, Rect{.x = rect.x + rect.w, .y = rect.y, .w = 1, .h = rect.h + 1}, palette::bevelCorner);
     fill(surface, Rect{.x = rect.x, .y = rect.y + rect.h, .w = rect.w, .h = 1}, palette::bevelCorner);
-    fill(surface, Rect{.x = rect.x - 1, .y = rect.y + rect.h, .w = 1, .h = 1}, quick_ui::dim);
-    fill(surface, Rect{.x = rect.x + rect.w, .y = rect.y - 1, .w = 1, .h = 1}, quick_ui::dim);
+    fill(surface, Rect{.x = rect.x - 1, .y = rect.y + rect.h, .w = 1, .h = 1}, quick_battle_ui::dim);
+    fill(surface, Rect{.x = rect.x + rect.w, .y = rect.y - 1, .w = 1, .h = 1}, quick_battle_ui::dim);
 }
 
 } // namespace
 
 void drawOptionalWeapons(Game * game)
 {
-    auto * quick = game->quick.get();
-    OptionalWeapons * optionalWeapons = &quick->optionalWeapons;
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    OptionalWeapons * optionalWeapons = &quickBattleSetup->optionalWeapons;
     const UnitOptionalWeapons * item = &optionalWeapons->items.at(optionalWeapons->current);
     Surface * surface = &game->surface;
     framePanel(game, optionalWeapons->area, game->session.armyType == army_type::ork ? &game->ork_panel : &game->panel);
@@ -484,8 +484,8 @@ void drawOptionalWeapons(Game * game)
     const Rect stats = {.x = 423, .y = 223, .w = 200, .h = 60};
     fill(surface, stats, 0);
     well(surface, stats);
-    std::array<char, quick_ui::lineBytes> text{};
-    const Reader labels = resource(quick->resources.asFile(), "ChWpnStr");
+    std::array<char, quick_battle_ui::lineBytes> text{};
+    const Reader labels = resource(quickBattleSetup->resources.asFile(), "ChWpnStr");
 
     for (int i = 0; i < 2; i++)
     {
@@ -496,7 +496,7 @@ void drawOptionalWeapons(Game * game)
                       text.data(),
                       optional_weapons_layout::labelLeft,
                       optional_weapons_layout::labelTop + (optional_weapons_layout::labelPitch * i),
-                      quick_ui::light);
+                      quick_battle_ui::light);
         }
     }
 
@@ -523,7 +523,7 @@ void drawOptionalWeapons(Game * game)
          optional_weapons_layout::lineColour);
     const std::array<int, 5> keys = {{1040, 1050, 1045, 1060, 1070}};
     const std::array<int, 5> x = {{426, 531, 561, 575, 604}};
-    const Reader columns = resource(quick->resources.asFile(), "EncycStr");
+    const Reader columns = resource(quickBattleSetup->resources.asFile(), "EncycStr");
 
     for (int i = 0; i < optional_weapons_layout::columnCount; i++)
     {
@@ -534,7 +534,7 @@ void drawOptionalWeapons(Game * game)
                       text.data(),
                       x.at(i),
                       optional_weapons_layout::columnTop,
-                      quick_ui::light);
+                      quick_battle_ui::light);
         }
     }
 
@@ -549,7 +549,7 @@ void drawOptionalWeapons(Game * game)
            optionalWeapons->controls.front().label.front().data(),
            optional_weapons_layout::centre,
            optional_weapons_layout::titleTop,
-           quick_ui::light);
+           quick_battle_ui::light);
     strcpy(text.data(), optionalWeapons->controls.at(1).label.front().data());
     const char * last = strrchr(text.data(), ' ');
 
@@ -561,7 +561,7 @@ void drawOptionalWeapons(Game * game)
                &suffix,
                optional_weapons_layout::centre,
                optional_weapons_layout::suffixTop,
-               quick_ui::light);
+               quick_battle_ui::light);
         suffix = 0;
     }
 
@@ -570,9 +570,9 @@ void drawOptionalWeapons(Game * game)
            text.data(),
            optional_weapons_layout::centre,
            optional_weapons_layout::captionTop,
-           quick_ui::light);
+           quick_battle_ui::light);
 
-    for (int i = 2; std::cmp_less(i, quick_ui::optionalWeaponsControls); i++)
+    for (int i = 2; std::cmp_less(i, quick_battle_ui::optionalWeaponsControls); i++)
     {
         const OptionControl * c = &optionalWeapons->controls.at(i);
 
@@ -601,13 +601,13 @@ void drawOptionalWeapons(Game * game)
                  .w = width,
                  .h = optional_weapons_layout::rowPitch,
              },
-             quick_ui::paper);
+             quick_battle_ui::paper);
         centre(game,
                game->font.asFile(),
                label,
                rect.x + optional_weapons_layout::weaponSlotCentre,
                rect.y + 4,
-               i == optionalWeapons->slot ? quick_ui::light : quick_ui::dim);
+               i == optionalWeapons->slot ? quick_battle_ui::light : quick_battle_ui::dim);
     }
 }
 
@@ -616,7 +616,7 @@ namespace
 
 void activate(Game * game, int id)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
 
     if (id == optional_weapons_id::optionsButton)
     {
@@ -633,7 +633,7 @@ void activate(Game * game, int id)
     }
     else if (visible(optionalWeapons, id))
     {
-        if (id == quick_ui::done)
+        if (id == quick_battle_ui::done)
         {
             finishArmy(game);
         }
@@ -651,7 +651,7 @@ void activate(Game * game, int id)
 
 void pressOptionalWeaponsList(Game & game, int id, Rect rect)
 {
-    auto & optionalWeapons = game.quick->optionalWeapons;
+    auto & optionalWeapons = game.quickBattleSetup->optionalWeapons;
     const bool info = id == optional_weapons_id::info;
 
     if (game.x >= rect.x + rect.w - optional_weapons_layout::scrollInsetWithBorder)
@@ -665,7 +665,7 @@ void pressOptionalWeaponsList(Game & game, int id, Rect rect)
                               optionalWeapons.first,
                               optionalWeapons.rows - optional_weapons_layout::visibleRows + 1,
                               optional_weapons_layout::visibleRows,
-                              [](Game & owner, int row) { owner.quick->optionalWeapons.first = row; });
+                              [](Game & owner, int row) { owner.quickBattleSetup->optionalWeapons.first = row; });
         }
         else
         {
@@ -693,7 +693,7 @@ void pressOptionalWeaponsList(Game & game, int id, Rect rect)
 
 void optionalWeaponsInput(Game * game, Input input)
 {
-    OptionalWeapons * optionalWeapons = &game->quick->optionalWeapons;
+    OptionalWeapons * optionalWeapons = &game->quickBattleSetup->optionalWeapons;
 
     if (input.type == EventType::Key)
     {
@@ -728,7 +728,7 @@ void optionalWeaponsInput(Game * game, Input input)
                 break;
 
             case 'd':
-                activate(game, quick_ui::done);
+                activate(game, quick_battle_ui::done);
                 break;
 
             default:
