@@ -7,7 +7,7 @@
 bool canEntrench(const Map & map, int x, int y)
 {
     const Tile * tile = mapTile(map, x, y);
-    return !map.city && (tile != nullptr) && (board::terrainKind(tile->terrain) != 2) &&
+    return !map.city && (tile != nullptr) && (board::terrainKind(tile->terrain) != board::roadTerrain) &&
            (board::terrainKind(tile->terrain) != board::buildingTerrain);
 }
 

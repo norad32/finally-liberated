@@ -63,8 +63,8 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
     end.x = std::clamp(end.x, 0, map.width - 1);
     end.y = end.y < -1 ? -map_limits::rowBias : std::min(end.y, bottom);
     // The original snapshots terrain at launch, before other shots can change it.
-    vortex.ground.terrain.fill(board::fieldTerrain);
-    vortex.ground.height.fill(board::fieldTerrain);
+    vortex.ground.terrain.fill(board::barrageTerrain);
+    vortex.ground.height.fill(board::barrageTerrain);
     weapon::snapshot(map, end, vortex.ground, true);
 }
 

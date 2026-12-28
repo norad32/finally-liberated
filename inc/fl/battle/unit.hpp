@@ -185,8 +185,8 @@ struct Unit
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> memberOffsets{};
     std::array<SquadMember, game_limits::squadMembers> squadMembers{};
     bool arrived{};
-    bool reserved{};
-    bool stripped{};
+    bool reserved{}; // The current anchor carries a reservation during movement.
+    bool stripped{}; // Rebuilding occupancy temporarily omits squad and sight markings.
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool entrenching{};
     bool entrenched{};

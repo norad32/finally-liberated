@@ -27,7 +27,7 @@ struct BattleActivities : test_support::TwoUnits
     BattleActivities()
     {
         // Paved ground keeps blasts from leaving craters.
-        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = board::difficultTerrain});
         session->search.routeCosts.allocate(size_t{size} * size);
         REQUIRE(session->search.routeCosts);
         add(foe, 1, {.x = 20, .y = 20});

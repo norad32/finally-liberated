@@ -66,7 +66,7 @@ TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_ApplyLastCost_If_Footpri
     REQUIRE(restore());
     const Tile * tile = mapTile(map, 2, -1);
     REQUIRE(tile != nullptr);
-    CHECK(board::terrainKind(tile->terrain) == 6);
+    CHECK(board::terrainKind(tile->terrain) == board::buildingTerrain);
 }
 
 TEST_CASE_METHOD(BuildingSave, "RestoreBuildings_Should_FindDamageableBuildingUnderRuin", "[io][buildings]")

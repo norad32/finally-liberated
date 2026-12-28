@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -54,7 +55,7 @@ struct Deployment
         {
             for (int y = 0; y < tiles; y++)
             {
-                tile(x, y).terrain = 4;
+                tile(x, y).terrain = board::impassableToFoot;
             }
         }
     }

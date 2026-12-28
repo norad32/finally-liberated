@@ -399,7 +399,7 @@ void drawTerrain(Surface * surface, const Map * map, int left, int top, int zoom
 
             /* Draw the field sign into the backing plane before buildings and filters. Its offset is
                independent of zoom. */
-            if ((font.size >= 4) && ((board::terrainKind(tile->terrain) == board::fieldTerrain) ||
+            if ((font.size >= 4) && ((board::terrainKind(tile->terrain) == board::barrageTerrain) ||
                                      (binary::masked(tile->feature, terrain_art::fieldBit) != 0)))
             {
                 clippedText(surface,

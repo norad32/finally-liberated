@@ -60,9 +60,14 @@ inline constexpr unsigned inLineOfSight = 128U; // In a map filled by a sight or
     return static_cast<int>(standingBit | static_cast<unsigned>(direction));
 }
 
-inline constexpr int blockedTerrain = 5;
+inline constexpr int openTerrain = 0;
+inline constexpr int difficultTerrain = 1;
+inline constexpr int roadTerrain = 2;
+inline constexpr int impassableToVehicles = 3;
+inline constexpr int impassableToFoot = 4;
+inline constexpr int impassableTerrain = 5;
 inline constexpr int buildingTerrain = 6;
-inline constexpr int fieldTerrain = 7;
+inline constexpr int barrageTerrain = 7;
 
 // The low three bits select a facing; higher bits carry pose flags.
 [[nodiscard]] constexpr int facing(int pose) noexcept

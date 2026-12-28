@@ -40,7 +40,7 @@ struct Tile
     bool outside;
     bool sealed;
     bool objective;
-    bool reserved;
+    bool reserved;         // A unit has claimed this tile for the second half of its step.
     uint16_t retainedTags; /* bits 20..31 left by a displaced footprint */
 };
 

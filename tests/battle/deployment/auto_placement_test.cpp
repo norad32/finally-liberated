@@ -46,7 +46,7 @@ TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepSecondAllyInItsStrip", "[bat
     // Cover makes every tile worth defending.
     for (Tile & tile : session->map.tiles.view())
     {
-        tile.terrain = 1;
+        tile.terrain = board::difficultTerrain;
     }
 
     REQUIRE(deployArmy(*session, 2));

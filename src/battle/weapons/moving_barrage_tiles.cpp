@@ -19,7 +19,7 @@ constexpr unsigned fieldHeight = 0x20U;
 bool weapon::inMovingBarrage(const Map & map, Position position)
 {
     const Tile * tile = mapTile(map, position.x, position.y);
-    return (tile != nullptr) && (board::terrainKind(tile->terrain) == board::fieldTerrain);
+    return (tile != nullptr) && (board::terrainKind(tile->terrain) == board::barrageTerrain);
 }
 
 /* Overlapping fields keep the earlier snapshot for any tile already marked. Store just the
@@ -37,13 +37,13 @@ void weapon::snapshot(Map & map, Position position, MovingBarrageSnapshot & save
             continue;
         }
 
-        if (save && (board::terrainKind(tile->terrain) != board::fieldTerrain))
+        if (save && (board::terrainKind(tile->terrain) != board::barrageTerrain))
         {
             saved.terrain.at(i) = board::terrainKind(tile->terrain);
             saved.height.at(i) = tile->feature >> 4U;
         }
 
-        if (!save && (saved.terrain.at(i) != board::fieldTerrain))
+        if (!save && (saved.terrain.at(i) != board::barrageTerrain))
         {
             tile->terrain = (tile->terrain & ~board::terrainMask) | saved.terrain.at(i);
             tile->feature = (tile->feature & featureMask) | (static_cast<unsigned>(saved.height.at(i)) << 4U);

@@ -32,7 +32,7 @@ void crushOccupants(BattleGame & game, const Building * building)
 {
     game.events(battle_event::BuildingCollapsed{.building = building});
 
-    if ((building->cost != board::blockedTerrain) && (building->cost != board::buildingTerrain))
+    if ((building->cost != board::impassableTerrain) && (building->cost != board::buildingTerrain))
     {
         return;
     }
@@ -97,8 +97,8 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 
     if ((building == nullptr) || isCrater(*building))
     {
-        if (centre && ((building != nullptr) ||
-                       ((board::terrainKind(tile->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
+        if (centre && ((building != nullptr) || ((board::terrainKind(tile->terrain) == board::openTerrain) &&
+                                                 ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
         {
             const int index = (building != nullptr) ? static_cast<int>(building - map.objects.data()) : map.buildings;
 

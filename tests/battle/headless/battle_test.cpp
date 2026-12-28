@@ -69,7 +69,7 @@ public:
         constexpr size_t tiles = size_t{size} * size;
         battlefield.map.width = battlefield.map.height = size;
         battlefield.map.tiles.allocate(tiles);
-        std::ranges::fill(battlefield.map.tiles.view(), Tile{.terrain = 1});
+        std::ranges::fill(battlefield.map.tiles.view(), Tile{.terrain = board::difficultTerrain});
         battlefield.search.routeCosts.allocate(tiles);
         battlefield.search.influence.allocate(tiles);
         battlefield.flags = session_flag::quickBattle;

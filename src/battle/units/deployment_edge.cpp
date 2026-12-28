@@ -34,7 +34,7 @@ constexpr int lastRow = 73;
 bool isExitTile(const Tile * tile)
 {
     return (tile != nullptr) && ((tile->feature >> 4U) == exitHeight) &&
-           (board::terrainKind(tile->terrain) == board::blockedTerrain);
+           (board::terrainKind(tile->terrain) == board::impassableTerrain);
 }
 
 Position boundaryTile(const Battlefield & battlefield, Position goal)
@@ -54,7 +54,7 @@ Position boundaryTile(const Battlefield & battlefield, Position goal)
     {
         while (const Tile * tile = mapTile(battlefield.map, goal.x, goal.y))
         {
-            if (isExitTile(tile) || ((goal.y >= lastRow) && (board::terrainKind(tile->terrain) == board::blockedTerrain)))
+            if (isExitTile(tile) || ((goal.y >= lastRow) && (board::terrainKind(tile->terrain) == board::impassableTerrain)))
             {
                 break;
             }

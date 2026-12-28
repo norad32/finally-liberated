@@ -30,7 +30,7 @@ struct ReplayBattle : test_support::TwoUnits
     explicit ReplayBattle(uint32_t seed = 7)
     {
         constexpr size_t tiles = size_t{size} * size;
-        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = board::difficultTerrain});
         session->search.routeCosts.allocate(tiles);
         session->search.influence.allocate(tiles);
         session->flags = session_flag::quickBattle;

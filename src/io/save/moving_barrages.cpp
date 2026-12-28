@@ -26,7 +26,7 @@ namespace slot_rules
 {
 
 constexpr int pulsePage = 988;
-constexpr int lastTerrain = board::fieldTerrain;
+constexpr int lastTerrain = board::barrageTerrain;
 constexpr int maximumHeight = 15;
 
 } // namespace slot_rules

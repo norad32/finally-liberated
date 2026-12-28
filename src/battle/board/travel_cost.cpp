@@ -63,13 +63,13 @@ bool canClearFlank(const Tile & tile, bool wide, UnitClass unitClass)
 
     const int ground = board::terrainKind(tile.terrain);
 
-    if ((ground == board::blockedTerrain) &&
+    if ((ground == board::impassableTerrain) &&
         (binary::masked(tile.feature, board::heightMask) == static_cast<int>(board::heightMask)))
     {
         return true;
     }
 
-    return (ground < board::blockedTerrain) || ((unitClass == UnitClass::Titan) && (ground == board::fieldTerrain));
+    return (ground < board::impassableTerrain) || ((unitClass == UnitClass::Titan) && (ground == board::barrageTerrain));
 }
 
 void report(const Unit ** blocker, const Unit * unit)

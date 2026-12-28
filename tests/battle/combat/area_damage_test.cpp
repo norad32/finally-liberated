@@ -1,4 +1,5 @@
 #include "battle/weapons/pulsa_rokkit.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
@@ -26,7 +27,7 @@ struct AreaDamage : test_support::TwoUnits
     AreaDamage()
     {
         target->flags |= 1U;
-        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = board::difficultTerrain});
     }
 
     void land(Push push)

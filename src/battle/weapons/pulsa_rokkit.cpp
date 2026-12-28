@@ -321,8 +321,8 @@ void weapon::landPulsaRokkit(BattleGame & game, const Projectile & shot)
         .direction = d,
         .action = (binary::masked(d, 3U) == 0) ? 3 : 1 + static_cast<int>(d >= 4),
     };
-    pulse.snapshot.terrain.fill(board::fieldTerrain);
-    pulse.snapshot.height.fill(board::fieldTerrain);
+    pulse.snapshot.terrain.fill(board::barrageTerrain);
+    pulse.snapshot.height.fill(board::barrageTerrain);
 }
 
 void markMovingBarrageNeighbours(Map & map, Position centre)

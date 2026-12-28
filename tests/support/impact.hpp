@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
@@ -20,7 +21,7 @@ struct Impact : TwoUnits
     Impact()
     {
         // Paved ground keeps blasts from leaving craters.
-        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = 1});
+        std::ranges::fill(session->map.tiles.view(), Tile{.terrain = board::difficultTerrain});
         target->flags |= 1U;
     }
 

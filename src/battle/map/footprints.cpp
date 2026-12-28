@@ -128,7 +128,7 @@ void apply(Map & map, Building * building, FootprintMode mode)
         constexpr unsigned crossingFlag = 0x8000U;
         tile->crossings = static_cast<uint16_t>(static_cast<unsigned>(crossings) | crossingFlag);
         tile->terrain = (tile->terrain & ~board::terrainMask) |
-                        ((binary::masked(crossings, crossingMask) != 0) ? building->cost : board::blockedTerrain);
+                        ((binary::masked(crossings, crossingMask) != 0) ? building->cost : board::impassableTerrain);
     }
 }
 

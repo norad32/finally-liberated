@@ -43,8 +43,8 @@ struct MovingBarrages : test_support::TwoUnits
         MovingBarrage & barrage = battle->movingBarrages.at(battle->movingBarrageCount++);
         barrage =
             MovingBarrage{.weapon = &gun, .centre = centre, .owner = owner, .state = endingState, .radius = 1, .stage = stage};
-        barrage.snapshot.terrain.fill(board::fieldTerrain);
-        barrage.snapshot.height.fill(board::fieldTerrain);
+        barrage.snapshot.terrain.fill(board::barrageTerrain);
+        barrage.snapshot.height.fill(board::barrageTerrain);
         return barrage;
     }
 
@@ -99,18 +99,18 @@ TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLea
 TEST_CASE_METHOD(MovingBarrages, "MarkVortex_Should_CoverCentreAndNeighbours", "[battle][weapons]")
 {
     weapon::markVortex(session->map, centre);
-    CHECK(terrain(centre) == board::fieldTerrain);
+    CHECK(terrain(centre) == board::barrageTerrain);
 
     for (int direction = 0; direction < board::directions; direction++)
     {
-        CHECK(terrain(board::adjacent(centre, direction)) == board::fieldTerrain);
+        CHECK(terrain(board::adjacent(centre, direction)) == board::barrageTerrain);
     }
 }
 
 TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_CoverGround_If_MovingBarrageDetonates", "[battle][weapons]")
 {
     detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
-    CHECK(terrain(centre) == board::fieldTerrain);
+    CHECK(terrain(centre) == board::barrageTerrain);
 }
 
 TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreGround_If_MovingBarrageCollapses", "[battle][weapons]")
