@@ -110,6 +110,7 @@ void routes::driveHalf(const Map & map, Unit & unit, Position from, Position pos
     }
 
     unit.route.driveBank = bank;
+    unit.route.driveHeading = d;
     unit.route.elapsed = unit.route.frame = 0;
     member.endX = member.x + (step_x.at(d) * board::elevationStep);
     member.endY = member.y + ((position.y - from.y) * board::elevationStep) +
@@ -627,7 +628,7 @@ bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
     Member & member = unit.members.at(board::leader);
-    const auto & steps = unit.timing->drive.at(route.driveBank).at(board::heading(unit.position.facing));
+    const auto & steps = unit.timing->drive.at(route.driveBank).at(route.driveHeading);
 
     if (route.elapsed != 0)
     {

@@ -215,6 +215,14 @@ TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][command]")
     CHECK(shooter->transportId);
 }
 
+TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[battle][command]")
+{
+    shooter->route.active = true;
+    const uint64_t before = hash();
+    CHECK(order(Face{.heading = 3}) == rejected(Rejection::Busy));
+    CHECK(hash() == before);
+}
+
 TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_HeadingDoesNotExist", "[battle][command]")
 {
     const int heading = GENERATE(-1, 8, 100);

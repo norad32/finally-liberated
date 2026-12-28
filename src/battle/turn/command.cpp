@@ -131,6 +131,12 @@ Result carryOut(BattleGame & game, const battle_command::Face & face)
         return std::unexpected{Rejection::Refused};
     }
 
+    // After Snap Fire a vehicle can still be driving to its next tile.
+    if (const Unit & vehicle = game.battlefield.units.at(face.unitIndex); vehicle.route.active && !vehicle.isSquad())
+    {
+        return std::unexpected{Rejection::Busy};
+    }
+
     Unit & unit = select(game.battlefield, face.unitIndex);
     unit.position.facing = board::standing(face.heading);
     scatterSquadMembers(game, unit);

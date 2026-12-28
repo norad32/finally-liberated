@@ -86,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 - Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 - A squad no longer stops on a tile where another unit stands. ([#159](https://github.com/norad32/finally-liberated/issues/159))
+- Turning a vehicle that Snap Fire stopped between two tiles no longer makes the battle hang. ([#160](https://github.com/norad32/finally-liberated/issues/160))
 - Undo takes back a whole move in formation, even if the formation button is off by then. Two units no longer end up on the same tile. ([#155](https://github.com/norad32/finally-liberated/issues/155), original)
 - Undo also returns an aircraft to its old altitude. ([#156](https://github.com/norad32/finally-liberated/issues/156), original)
 

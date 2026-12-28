@@ -83,6 +83,27 @@ TEST_CASE_METHOD(Orders, "BeginStep_Should_EndMove_If_DriveIsDestroyedOnTheWay",
     CHECK(shooter->movement == 6);
 }
 
+TEST_CASE_METHOD(Orders, "DriveTick_Should_ReachNextTile_If_VehicleWasTurned", "[battle][orders]")
+{
+    for (int heading = 0; heading < board::directions; heading++)
+    {
+        auto & drive = timing->drive.front().at(heading);
+        drive.count = 1;
+        drive.steps.front() = {.ms = 10, .dx = heading == 2 ? 2 : 0, .dy = heading == 0 ? -2 : 0};
+    }
+
+    REQUIRE(advance());
+    shooter->position.facing = board::standing(2);
+    int ticks = 0;
+
+    while (!routes::driveTick(*shooter, 10) && (ticks < 100))
+    {
+        ticks++;
+    }
+
+    CHECK(ticks < 100);
+}
+
 TEST_CASE_METHOD(Orders, "IssueOrder_Should_BeRefused_If_UnitIsDugIn", "[battle][orders]")
 {
     shooter->dugIn = true;

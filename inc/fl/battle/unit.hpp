@@ -36,6 +36,7 @@ struct Route
     int heading;
     int frame;
     int driveBank;
+    int driveHeading; // The direction of a vehicle's current half step.
     Position goal;
     Position next;
     bool active;
