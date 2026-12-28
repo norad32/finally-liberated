@@ -10,7 +10,7 @@
 
 int detachmentExperience(const Battlefield & battlefield, int armyIndex, int detachment)
 {
-    return (armyIndex == battlefield.viewer) && (battlefield.forceCount != 0)
+    return (armyIndex == battlefield.viewer) && (battlefield.campaignRegimentCount != 0)
                ? battlefield.armies.at(armyIndex).roster.experience.at(detachment)
                : 1;
 }

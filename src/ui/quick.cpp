@@ -445,12 +445,12 @@ void importRegiment(QuickGame & quick, const Session & session)
 
 void commitRegiment(Session & session)
 {
-    auto & force = session.forces.at(session.force_index);
-    force.roster = session.armies.front().roster;
-    force.companies = session.armies.front().companies;
-    force.cards = session.armies.front().cards;
-    force.company = session.armies.front().company;
-    force.slots = session.armies.front().slots;
+    auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
+    campaignRegiment.roster = session.armies.front().roster;
+    campaignRegiment.companies = session.armies.front().companies;
+    campaignRegiment.cards = session.armies.front().cards;
+    campaignRegiment.company = session.armies.front().company;
+    campaignRegiment.slots = session.armies.front().slots;
 }
 
 } // namespace
@@ -614,8 +614,9 @@ void controls(Game * game, std::span<const OptionControl> items, bool active)
         }
 
         const auto & session = game->session;
-        if (((c->id == quick_layout::previous) && (!session.strategicMap || (session.force_index == 0))) ||
-            ((c->id == quick_layout::next) && (!session.strategicMap || (session.force_index + 1 >= session.forceCount))) ||
+        if (((c->id == quick_layout::previous) && (!session.strategicMap || (session.campaignRegimentIndex == 0))) ||
+            ((c->id == quick_layout::next) &&
+             (!session.strategicMap || (session.campaignRegimentIndex + 1 >= session.campaignRegimentCount))) ||
             ((c->id == quick_layout::transfer) && (!session.strategicMap || session.reserves.records.empty())))
         {
             frame = 3;
@@ -925,7 +926,7 @@ void regimentCards(Game * game)
            y + quick_layout::titleOffset,
            quick_ui::light);
     std::array<char, game_limits::labelBytes> label{};
-    text::write(label, "Regiment %d", game->session.strategicMap ? game->session.force_index + 1 : 1);
+    text::write(label, "Regiment %d", game->session.strategicMap ? game->session.campaignRegimentIndex + 1 : 1);
     centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::regimentY, palette::white);
     text::write(label, "%d available", game->setup.points.at(quick->player));
     centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::detailTop, palette::white);
@@ -1285,7 +1286,7 @@ void deployCompanies(Game * game,
     std::array<char, quick_ui::lineBytes> text{};
     const bool ok =
         armed && (item == quick->optionalWeapons.count) && (detachmentCount != 0) &&
-        deployForce(*session, armyIndex, &game->rng, game->playMode != 0) &&
+        deployArmy(*session, armyIndex, &game->rng, game->playMode != 0) &&
         message(resource(quick->resources.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
         (strncmp(text.data(), "%s", 2) == 0) && loadDeployment(game, quick->resources.asFile()) &&
         ((armyIndex != firstHuman(*session)) || imageLoad(game->root, "tga/batt_1.tga", &session->view.announcement, true)) &&
@@ -1473,12 +1474,12 @@ namespace
 
 void changeRegiment(Session & session, QuickGame & quick, int direction)
 {
-    const int index = session.force_index + direction;
+    const int index = session.campaignRegimentIndex + direction;
 
-    if (session.strategicMap && (index >= 0) && (index < session.forceCount))
+    if (session.strategicMap && (index >= 0) && (index < session.campaignRegimentCount))
     {
         commitRegiment(session);
-        selectForce(&session, index);
+        selectCampaignRegiment(&session, index);
         importRegiment(quick, session);
     }
 }

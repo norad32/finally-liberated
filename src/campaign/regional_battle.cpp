@@ -63,14 +63,14 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     session->armies.front().source = old->armies.front().source;
     session->reserves = old->reserves;
     session->reserve_detachments = old->reserve_detachments;
-    session->forceCount = old->forceCount;
-    session->force_index = old->force_index;
-    session->forces = old->forces;
+    session->campaignRegimentCount = old->campaignRegimentCount;
+    session->campaignRegimentIndex = old->campaignRegimentIndex;
+    session->campaignRegiments = old->campaignRegiments;
     const bool defending = (session->flags & session_flag::defence) != 0;
 
     if (!defending)
     {
-        session->forces.at(session->force_index).actions--;
+        session->campaignRegiments.at(session->campaignRegimentIndex).actions--;
     }
 
     session->regionCount = old->regionCount;

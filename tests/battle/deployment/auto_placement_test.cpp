@@ -10,31 +10,31 @@
 using test_support::Deployment;
 using test_support::Muster;
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_FaceUnitAlongItsDeploymentArea_If_HomeEdgeIsBlocked", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_FaceUnitAlongItsDeploymentArea_If_HomeEdgeIsBlocked", "[battle][deployment]")
 {
     session->scenario = flankAttack;
     blockHomeEdge();
-    REQUIRE(deployForce(*session, 0));
+    REQUIRE(deployArmy(*session, 0));
     const auto & position = session->units.front().position;
     REQUIRE(position.x >= 50);
     CHECK(board::facing(position.facing) == (position.y < 10 ? 4 : 0));
 }
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_LeaveFlankUnshaded_If_PlayerLeadsFlankAttack", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_LeaveFlankUnshaded_If_PlayerLeadsFlankAttack", "[battle][deployment]")
 {
     session->scenario = flankAttack;
-    REQUIRE(deployForce(*session, 0));
+    REQUIRE(deployArmy(*session, 0));
     CHECK_FALSE(tile(60, 5).outside);
 }
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_ShadeGapBetweenDeploymentAreas", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_ShadeGapBetweenDeploymentAreas", "[battle][deployment]")
 {
     session->scenario = flankAttack;
-    REQUIRE(deployForce(*session, 0));
+    REQUIRE(deployArmy(*session, 0));
     CHECK(tile(60, 35).outside);
 }
 
-TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepSecondAllyInItsStrip", "[battle][deployment]")
 {
     session->scenario = 0x1200;
     session->armyCount = 3;
@@ -49,24 +49,24 @@ TEST_CASE_METHOD(Deployment, "DeployForce_Should_KeepSecondAllyInItsStrip", "[ba
         tile.terrain = 1;
     }
 
-    REQUIRE(deployForce(*session, 2));
+    REQUIRE(deployArmy(*session, 2));
     CHECK(session->units.front().position.y >= 35);
 }
 
-TEST_CASE_METHOD(Muster, "DeployForce_Should_RespectFlankLimits", "[battle][deployment]")
+TEST_CASE_METHOD(Muster, "DeployArmy_Should_RespectFlankLimits", "[battle][deployment]")
 {
     session->scenario = flankAttack;
     enlist(8, 10);
-    REQUIRE(deployForce(*session, 0));
+    REQUIRE(deployArmy(*session, 0));
     CHECK(withinDeploymentAreaLimits(*session, 0));
 }
 
-TEST_CASE_METHOD(Muster, "DeployForce_Should_UseHomeEdge_If_UnitExceedsEveryLimit", "[battle][deployment]")
+TEST_CASE_METHOD(Muster, "DeployArmy_Should_UseHomeEdge_If_UnitExceedsEveryLimit", "[battle][deployment]")
 {
     session->scenario = relief;
     enlist(1, 100);
     session->units.front().armyIndex = 1;
     session->armies.at(1).cards.front() = &card;
-    REQUIRE(deployForce(*session, 1));
+    REQUIRE(deployArmy(*session, 1));
     CHECK(session->units.front().position.x >= 55);
 }

@@ -541,9 +541,9 @@ void removeCompany(Game & game, int slot, bool store)
     army.companyCommander.at(slot) = {};
     army.nextSerial.at(slot) = 0;
     army.currentSlot.at(slot) = 0;
-    auto & force = session.forces.at(session.force_index);
-    force.originals.at(slot) = {};
-    force.labels.at(slot) = session.view.report.labels.at(slot) = {};
+    auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
+    campaignRegiment.originals.at(slot) = {};
+    campaignRegiment.labels.at(slot) = session.view.report.labels.at(slot) = {};
 
     if (!store)
     {
@@ -634,7 +634,7 @@ void assignCompany(Game & game, int slot, int index)
     army.mask |= binary::bit(slot);
     quick.slot = army.currentCompany = slot;
     session.armies.front().companies++;
-    auto & force = session.forces.at(session.force_index);
+    auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
     // insert_company renumbers the first label. The second label and
     // opaque company commander bytes travel with the company.
     auto & labels = source.labels.at(slot);
@@ -644,9 +644,9 @@ void assignCompany(Game & game, int slot, int index)
     record.bytes.insert(record.bytes.begin() + 1, static_cast<uint8_t>('1' + slot));
     record.bytes.front() = 1;
     record.header = record.header + 1 - oldLength;
-    session.view.report.labels.at(slot) = force.labels.at(slot) = source.labels.at(slot);
+    session.view.report.labels.at(slot) = campaignRegiment.labels.at(slot) = source.labels.at(slot);
     record.bytes.resize(record.header + regiment_record::companyBytes);
-    force.originals.at(slot) = std::move(record);
+    campaignRegiment.originals.at(slot) = std::move(record);
     records.erase(records.begin() + index);
 }
 

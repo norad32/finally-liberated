@@ -46,7 +46,7 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
         return save_io::canSaveBattle(session, slot);
     }
 
-    if ((slot == 0) || session.battle || (session.forceCount == 0))
+    if ((slot == 0) || session.battle || (session.campaignRegimentCount == 0))
     {
         return refuse(SaveFailure::Unsupported, "this campaign can't be saved");
     }

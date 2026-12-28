@@ -2,7 +2,7 @@
 
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "fl/campaign/forces.hpp" // IWYU pragma: export
+#include "fl/campaign/regiments.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/surface.hpp"
@@ -70,9 +70,9 @@ struct StrategicMap
 int regionHop(const Session * session, int origin, int goal);
 bool openStrategicMap(Game * game, bool reinforce);
 void resumeStrategicMap(Game * game);
-void selectForce(Session * session, int index);
+void selectCampaignRegiment(Session * session, int index);
 void moveCard(Session * session, int dest, int src);
-void finishForce(Session * session);
+void finishCampaignRegiment(Session * session);
 bool settleRegion(Game * game);
 bool resumeDefence(Game * game);
 void requestedScenes(Game * game, bool all);

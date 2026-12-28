@@ -42,7 +42,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 {
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
-    const bool unused = (unit.armyIndex != session.viewer) && (session.forceCount != 0) && (session.turn == 1) &&
+    const bool unused = (unit.armyIndex != session.viewer) && (session.campaignRegimentCount != 0) && (session.turn == 1) &&
                         (unitSlot > 0) && (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) &&
                         (strip.at(unitSlot).facing == 0);
     const Position & position = unit.position;
@@ -99,8 +99,8 @@ bool keepsFacing(const Session & session, const Unit & unit, int frame, bool tur
     }
 
     // A vehicle can finish its last run in advancing mode with an idle pose.
-    const bool arrived =
-        (session.forceCount != 0) && sameTile(unit.route.goal, unit.position) && (frame == board::facing(unit.position.facing));
+    const bool arrived = (session.campaignRegimentCount != 0) && sameTile(unit.route.goal, unit.position) &&
+                         (frame == board::facing(unit.position.facing));
     return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || turning);
 }
 
@@ -113,7 +113,8 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
     constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::flyer | unit_flag::squad;
     const Route & route = unit.route;
 
-    if ((session.forceCount == 0) || (session.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))
+    if ((session.campaignRegimentCount == 0) || (session.stage == 0U) || (route.count != 1) ||
+        ((unit.flags & invalidRouteFlags) != 0U))
     {
         return false;
     }

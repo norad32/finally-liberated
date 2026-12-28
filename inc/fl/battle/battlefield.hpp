@@ -47,7 +47,7 @@ struct BattleState
     int review{};
     int scenario{};
     int enemyRegion{};
-    int forceCount{};
+    int campaignRegimentCount{};
     Region skirmish{};
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;

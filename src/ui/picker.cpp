@@ -142,8 +142,8 @@ void selectInitialSlot(const Game * game, bool saving, Picker * picker)
 {
     picker->count = static_cast<int>(picker->rows.size());
     picker->editing = (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
-                                  ((game->session.forceCount != 0) && !game->session.restored) || (picker->count == 1) ||
-                                  ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
+                                  ((game->session.campaignRegimentCount != 0) && !game->session.restored) ||
+                                  (picker->count == 1) || ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
                       (!saving && (picker->count != 0) &&
                        (((game->session.flags & session_flag::quickBattle) != 0) ||
                         ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));

@@ -7,7 +7,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
-#include "fl/campaign/forces.hpp" // IWYU pragma: export
+#include "fl/campaign/regiments.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
@@ -31,7 +31,7 @@ namespace game_limits
 inline constexpr size_t campaignPathBytes = 260;
 inline constexpr size_t departureSlots = 16;
 inline constexpr size_t detachmentBytes = regiment_record::detachmentBytes;
-inline constexpr size_t forceSlots = 16;
+inline constexpr size_t campaignRegimentSlots = 16;
 inline constexpr size_t reserveEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
 
@@ -74,8 +74,8 @@ struct CampaignState
     ReserveList reserves{};
     DetachmentList reserve_detachments{};
     std::array<char, game_limits::campaignPathBytes> campaign_path{};
-    std::array<CampaignForce, game_limits::forceSlots> forces{};
-    int force_index{};
+    std::array<CampaignRegiment, game_limits::campaignRegimentSlots> campaignRegiments{};
+    int campaignRegimentIndex{};
     int last_pending{};
     std::array<char, record_size::mapPathBytes> quick_map{};
     storage::Buffer<uint8_t> usedNames; // Detachment commanders can't serve in two armies.

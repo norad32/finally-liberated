@@ -21,15 +21,15 @@ struct ReserveSave : test_support::BattleSave
         session.flags = session_flag::opening;
         session.difficulty = 75;
         session.armies.front().roster.region = 17;
-        session.forces.front().labels.front().front() = {'R', 'e', 'd'};
-        session.forces.front().labels.front().back() = {'I', 'V'};
+        session.campaignRegiments.front().labels.front().front() = {'R', 'e', 'd'};
+        session.campaignRegiments.front().labels.front().back() = {'I', 'V'};
     }
 
     [[nodiscard]] std::string savedReserves() const
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // In this opening battle the lists follow an empty regiment. The force
+        // In this opening battle the lists follow an empty regiment. The regiment
         // index and a tactical battle with two empty players come next.
         constexpr size_t reserveOffset = 10741;
         constexpr size_t tailBytes = 4 + 206;
@@ -54,7 +54,7 @@ TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_CountOnlyCompaniesInFirstReserveL
 
 TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_PreserveCompanyTransferOrder", "[io][save][reserves]")
 {
-    session.forces.front().labels.at(2).front() = {'B'};
+    session.campaignRegiments.front().labels.at(2).front() = {'B'};
     REQUIRE(reserve::storeCompany(session, 2));
     REQUIRE(reserve::storeCompany(session, 0));
     const auto records = savedReserves();
@@ -70,7 +70,7 @@ TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_KeepOriginalHome_If_RegimentMoves
 
 TEST_CASE_METHOD(ReserveSave, "SaveSlot_Should_RetainImportedCompanyPadding", "[io][save][reserves]")
 {
-    auto & original = session.forces.front().originals.front();
+    auto & original = session.campaignRegiments.front().originals.front();
     original.header = 2;
     original.bytes.resize(68);
     original.bytes.at(12) = 0xab;

@@ -41,7 +41,7 @@ bool loadSessionResources(Game * g)
     {
         const Reader names = resource(res.asFile(), "PreGenStr");
         const bool opening = (session->flags & session_flag::opening) != 0;
-        ok = ((session->forceCount != 0) ||
+        ok = ((session->campaignRegimentCount != 0) ||
               (message(
                    names, opening ? openingRegiment : tutorialRegiment, session->regiment.data(), sizeof session->regiment) &&
                message(names,

@@ -22,7 +22,7 @@ struct CompanyRecord
 
 /* Strategic reserve order is independent of the tactical player table
    and each region's arrival-ordered chain of map markers. */
-struct CampaignForce
+struct CampaignRegiment
 {
     std::vector<uint8_t> source; // The regiment as the save stores it.
     std::array<CompanyRecord, 4> originals{};
@@ -36,5 +36,5 @@ struct CampaignForce
     std::array<const DetachmentCard *, map_limits::detachmentSlots> cards{};
 };
 
-// The decoded force borrows its source bytes and detachment cards from the caller.
-[[nodiscard]] bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalogue);
+// The decoded regiment borrows its source bytes and detachment cards from the caller.
+[[nodiscard]] bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, const Catalogue * catalogue);

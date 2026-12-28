@@ -1,6 +1,6 @@
-#include "io/save/campaign_forces.hpp"
+#include "io/save/campaign_regiments.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/campaign/forces.hpp"
+#include "fl/campaign/regiments.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
@@ -18,25 +18,26 @@
 namespace save_io
 {
 
-bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
+bool restoreCampaignRegiments(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalogue & catalogue)
 {
     const size_t count = saved.regiments.size();
 
-    if ((count < 1) || (count > session.forces.size()))
+    if ((count < 1) || (count > session.campaignRegiments.size()))
     {
         return log.reject(LoadFailure::Damaged, "{} regiments", count);
     }
 
-    session.forceCount = static_cast<int>(count);
+    session.campaignRegimentCount = static_cast<int>(count);
 
-    for (int i = 0; i < session.forceCount; i++)
+    for (int i = 0; i < session.campaignRegimentCount; i++)
     {
         const Place place{log, "regiment", i + 1};
-        CampaignForce & force = session.forces.at(i);
+        CampaignRegiment & campaignRegiment = session.campaignRegiments.at(i);
         const auto bytes = encode(saved.regiments.at(i));
         Reader reader = readerOf(bytes);
 
-        if (!readForce(&force, &reader, &catalogue) || (force.roster.region >= slot_rules::regionLimit))
+        if (!readCampaignRegiment(&campaignRegiment, &reader, &catalogue) ||
+            (campaignRegiment.roster.region >= slot_rules::regionLimit))
         {
             return log.reject(LoadFailure::Damaged, "its companies or region don't fit");
         }
@@ -54,17 +55,17 @@ bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session &
         return log.reject(LoadFailure::Damaged, "the selected regiment doesn't exist");
     }
 
-    selectForce(&session, static_cast<int>(index));
+    selectCampaignRegiment(&session, static_cast<int>(index));
 
     if ((session.flags & session_flag::defence) != 0)
     {
-        const CampaignForce & force = session.forces.at(index);
+        const CampaignRegiment & campaignRegiment = session.campaignRegiments.at(index);
         Army & defender = session.armies.at(1);
-        defender.roster = force.roster;
-        defender.companies = force.companies;
-        defender.cards = force.cards;
-        defender.company = force.company;
-        defender.slots = force.slots;
+        defender.roster = campaignRegiment.roster;
+        defender.companies = campaignRegiment.companies;
+        defender.cards = campaignRegiment.cards;
+        defender.company = campaignRegiment.company;
+        defender.slots = campaignRegiment.slots;
         session.armies.front().cards.fill(nullptr);
     }
 

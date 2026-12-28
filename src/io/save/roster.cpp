@@ -28,10 +28,10 @@ namespace save_io
 namespace
 {
 
-std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignForce & force)
+std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignRegiment & campaignRegiment)
 {
     // Retain the original name, padding and grid when the regiment moves.
-    Reader reader = readerOf(force.source);
+    Reader reader = readerOf(campaignRegiment.source);
     auto record = decode<roster_file::RegimentRecord>(reader);
 
     if (!record)
@@ -39,30 +39,30 @@ std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignF
         return std::nullopt;
     }
 
-    record->currentCompany = force.roster.currentCompany;
-    record->companies = force.companies;
-    record->companyMask = force.roster.mask;
-    record->region = force.roster.region;
-    record->actions = force.actions;
+    record->currentCompany = campaignRegiment.roster.currentCompany;
+    record->companies = campaignRegiment.companies;
+    record->companyMask = campaignRegiment.roster.mask;
+    record->region = campaignRegiment.roster.region;
+    record->actions = campaignRegiment.actions;
     return record;
 }
 
 std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource source)
 {
-    const auto * force = source.force;
+    const auto * campaignRegiment = source.campaignRegiment;
     const auto & roster = source.roster.get();
     const auto & armySource = session.armies.at(source.armyIndex).source;
-    const auto & packed = force != nullptr ? force->source : armySource;
+    const auto & packed = campaignRegiment != nullptr ? campaignRegiment->source : armySource;
 
     if (!packed.empty())
     {
-        if (force == nullptr)
+        if (campaignRegiment == nullptr)
         {
             Reader reader = readerOf(packed);
             return decode<SavedRegiment>(reader);
         }
 
-        const auto header = captureImportedHeader(*force);
+        const auto header = captureImportedHeader(*campaignRegiment);
         auto companies = captureRosterCompanies(session, source, roster.mask);
 
         if (!header || !companies)
@@ -74,9 +74,9 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
-    const int count = force != nullptr ? force->companies : session.armies.at(source.armyIndex).companies;
+    const int count = campaignRegiment != nullptr ? campaignRegiment->companies : session.armies.at(source.armyIndex).companies;
     const unsigned present = preset ? 1 : roster.mask;
-    const auto & name = force != nullptr ? force->name : session.regiment;
+    const auto & name = campaignRegiment != nullptr ? campaignRegiment->name : session.regiment;
     roster_file::RegimentRecord record;
     std::copy_n(name.begin(), record.name.size(), record.name.begin());
     record.currentCompany = preset ? 0 : roster.currentCompany;
@@ -84,7 +84,7 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     record.unknown2.front() = 1;
     record.companyMask = present;
     record.region = preset ? session.enemyRegion : roster.region;
-    record.actions = force != nullptr ? force->actions : 1;
+    record.actions = campaignRegiment != nullptr ? campaignRegiment->actions : 1;
 
     // Fresh rosters have an empty strategic grid, even after tactical deployment.
     for (auto & strip : record.places)
@@ -167,11 +167,14 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
 {
     std::vector<SavedRegiment> regiments;
 
-    for (int i = 0; i < std::max(session.forceCount, 1); i++)
+    for (int i = 0; i < std::max(session.campaignRegimentCount, 1); i++)
     {
-        const auto & force = session.forces.at(i);
-        const RosterSource source = session.forceCount == 0 ? RosterSource{.roster = session.armies.front().roster}
-                                                            : RosterSource{.roster = force.roster, .force = &force};
+        const auto & campaignRegiment = session.campaignRegiments.at(i);
+        const RosterSource source = session.campaignRegimentCount == 0 ? RosterSource{.roster = session.armies.front().roster}
+                                                                       : RosterSource{
+                                                                             .roster = campaignRegiment.roster,
+                                                                             .campaignRegiment = &campaignRegiment,
+                                                                         };
         auto regiment = captureRoster(session, source);
 
         if (!regiment)

@@ -4,7 +4,7 @@
 #include "io/save/roster_detachment.hpp"
 #include <functional>
 
-struct CampaignForce;
+struct CampaignRegiment;
 
 namespace save_io
 {
@@ -12,7 +12,7 @@ namespace save_io
 struct RosterSource
 {
     std::reference_wrapper<const RegimentRoster> roster;
-    const CampaignForce * force{};
+    const CampaignRegiment * campaignRegiment{};
     int armyIndex{};
 
     [[nodiscard]] RosterKind kind(const Session & session) const;

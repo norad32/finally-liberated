@@ -54,7 +54,7 @@ bool validCurrentPlayer(LoadLog & log, const Session & session, const battle_fil
 
 bool validRegion(LoadLog & log, const Session & session, bool quick, int region)
 {
-    if ((session.forceCount == 0) && !quick)
+    if ((session.campaignRegimentCount == 0) && !quick)
     {
         return log.expect("region", region, session.enemyRegion);
     }

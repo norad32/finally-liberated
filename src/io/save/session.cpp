@@ -11,7 +11,7 @@
 #include "fl/io/save/roster_file.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
-#include "io/save/campaign_forces.hpp"
+#include "io/save/campaign_regiments.hpp"
 #include "io/save/campaign_regions.hpp"
 #include "io/save/campaign_stage.hpp"
 #include "io/save/format.hpp"
@@ -171,7 +171,7 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
         .regionVersion = regionVersion,
         .regions = std::move(*regions),
         .regiments = std::move(*regiments),
-        .selectedRegiment = static_cast<uint32_t>(session.force_index),
+        .selectedRegiment = static_cast<uint32_t>(session.campaignRegimentIndex),
     };
     return captureReserves(session, saved) ? std::optional{std::move(saved)} : std::nullopt;
 }
@@ -223,7 +223,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     }
 
     if (!restoreCampaignRegions(log, *saved.campaign, session, rng, catalogue) ||
-        !restoreCampaignForces(log, *saved.campaign, session, catalogue))
+        !restoreCampaignRegiments(log, *saved.campaign, session, catalogue))
     {
         log.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");
         return std::nullopt;

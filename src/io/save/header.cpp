@@ -21,7 +21,8 @@ namespace
 header_file::CampaignRecord newRecord(const Session & session)
 {
     header_file::CampaignRecord record;
-    const uint8_t unset = (session.forceCount != 0) || ((session.flags & session_flag::opening) != 0) ? UINT8_MAX : 0;
+    const uint8_t unset =
+        (session.campaignRegimentCount != 0) || ((session.flags & session_flag::opening) != 0) ? UINT8_MAX : 0;
     record.targets.fill(unset);
     record.strength = slot_rules::initialStrength;
     record.substep = unset;
@@ -37,14 +38,14 @@ header_file::CampaignRecord captureProgress(const Session & session)
     Reader saved = readerOf(session.savedProgress);
     const auto imported = decode<header_file::CampaignRecord>(saved);
 
-    if (imported && (session.forceCount == 0))
+    if (imported && (session.campaignRegimentCount == 0))
     {
         return *imported;
     }
 
     auto record = imported.value_or(newRecord(session));
 
-    if (session.forceCount != 0)
+    if (session.campaignRegimentCount != 0)
     {
         record.scenesSeen = session.scenes_seen;
         record.scenesRequested = session.scenes_requested;

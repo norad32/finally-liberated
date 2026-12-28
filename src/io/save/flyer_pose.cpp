@@ -109,8 +109,8 @@ battle_file::FlyerRecord captureFlyerPose(const Unit & unit)
 
 bool isParkedFlyer(const Session & session, const Unit & unit)
 {
-    const bool enemyForce = (unit.armyIndex != session.viewer) && (session.forceCount != 0);
-    return (((session.flags & session_flag::quickBattle) != 0) || enemyForce) && isStrikeCraft(unit) &&
+    const bool enemyArmy = (unit.armyIndex != session.viewer) && (session.campaignRegimentCount != 0);
+    return (((session.flags & session_flag::quickBattle) != 0) || enemyArmy) && isStrikeCraft(unit) &&
            ((unit.flags & unit_flag::destroyed) != 0U);
 }
 

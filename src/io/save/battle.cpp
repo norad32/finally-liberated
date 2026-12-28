@@ -71,7 +71,7 @@ bool restoreOpponent(Session & session, const Catalogue & catalogue)
         return false;
     }
 
-    return (session.forceCount == 0) || (region.enemy.detachmentCount != 0);
+    return (session.campaignRegimentCount == 0) || (region.enemy.detachmentCount != 0);
 }
 
 bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, const BattleHeader & header)

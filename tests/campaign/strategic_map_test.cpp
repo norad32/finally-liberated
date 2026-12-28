@@ -37,9 +37,9 @@ struct CampaignTurn : test_support::CampaignSave
         session.strategicMap->work.allocate(pixels + 2);
         REQUIRE(session.strategicMap->work);
         session.stage = 2;
-        session.forceCount = 2;
-        session.forces.front().companies = 1;
-        session.forces.front().roster.mask = 1;
+        session.campaignRegimentCount = 2;
+        session.campaignRegiments.front().companies = 1;
+        session.campaignRegiments.front().roster.mask = 1;
         session.budget = 100;
         session.regions.front().income = 15;
         session.regions.front().text = {'h', 'o', 'm', 'e'};
@@ -57,7 +57,7 @@ struct CampaignTurn : test_support::CampaignSave
         // Start the next offensive with the first regiment's action spent.
         session.strategicMap.reset();
         session.enemyRegion = 1;
-        session.forces.front().actions = 0;
+        session.campaignRegiments.front().actions = 0;
         session.battle = std::make_unique<Battle>();
         session.battle->noSelection = true;
         return autosave();

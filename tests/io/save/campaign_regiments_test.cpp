@@ -13,25 +13,25 @@ struct OffensiveSave : test_support::CampaignSave
     OffensiveSave()
     {
         session.stage = 4;
-        session.forceCount = 2;
-        session.force_index = 1;
-        session.forces.front().name.front() = 'A';
-        session.forces.front().actions = 1;
-        session.forces.at(1).name.front() = 'B';
+        session.campaignRegimentCount = 2;
+        session.campaignRegimentIndex = 1;
+        session.campaignRegiments.front().name.front() = 'A';
+        session.campaignRegiments.front().actions = 1;
+        session.campaignRegiments.at(1).name.front() = 'B';
         session.regions.front().retainedCount = 1;
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_KeepRegimentOrder_If_SecondForceAttacks", "[io][save][campaign]")
+TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_KeepRegimentOrder_If_SecondRegimentAttacks", "[io][save][campaign]")
 {
     const auto data = autosave();
-    // After 40 empty region records and the force count.
+    // After 40 empty region records and the regiment count.
     CHECK(data.substr(6543, 1) + data.substr(6543 + 4130, 1) == "AB");
 }
 
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RecordSelectedForceAfterLooseReserves", "[io][save][campaign]")
+TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RecordSelectedRegimentAfterLooseReserves", "[io][save][campaign]")
 {
     session.reserve_detachments.count = 1;
     session.reserve_detachments.records.front().back() = 'Z';
@@ -40,9 +40,9 @@ TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_RecordSelectedForceAfterLooseRe
     CHECK(data.substr(data.size() - 211, 5) == "Z\x01\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_IncludeThirdForce_If_ReinforcementArrived", "[io][save][campaign]")
+TEST_CASE_METHOD(OffensiveSave, "SaveSlot_Should_IncludeThirdRegiment_If_ReinforcementArrived", "[io][save][campaign]")
 {
     session.stage = 5;
-    session.forceCount = 3;
+    session.campaignRegimentCount = 3;
     CHECK(autosave().substr(6539, 4) == "\x03\0\0\0"sv);
 }

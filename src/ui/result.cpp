@@ -94,7 +94,7 @@ void reviewDetachment(Game * game,
 {
     RegimentRoster * army = &session->armies.at(session->viewer).roster;
     int alive = 0;
-    const int count = (session->forceCount != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
+    const int count = (session->campaignRegimentCount != 0) ? army->strength.at(detachment) : cards.at(detachment)->count;
     unsigned live = 0;
 
     for (int i = 0; i < session->count; i++)
@@ -124,7 +124,7 @@ void reviewDetachment(Game * game,
         }
     }
 
-    if (session->forceCount != 0)
+    if (session->campaignRegimentCount != 0)
     {
         army->strength.at(detachment) = alive;
         army->live.at(detachment) = live;
@@ -283,7 +283,7 @@ bool resultAssets(Game * game)
 void prepareReport(Session * session)
 {
     if (((session->flags & session_flag::quickBattle) != 0) ||
-        ((((session->flags & session_flag::opening) != 0) || (session->forceCount != 0)) && won(session)))
+        ((((session->flags & session_flag::opening) != 0) || (session->campaignRegimentCount != 0)) && won(session)))
     {
         if (((session->flags & session_flag::opening) != 0) && !session->restored)
         {
@@ -321,7 +321,7 @@ void showReport(Game * game, int viewer)
     session->view.report.selected = session->view.report.first = session->view.report.count = 0;
     session->victory = won(session);
 
-    if ((session->forceCount != 0) && session->victory)
+    if ((session->campaignRegimentCount != 0) && session->victory)
     {
         session->noCompanyCommander = true;
 
@@ -336,7 +336,7 @@ void showReport(Game * game, int viewer)
         }
     }
 
-    if (((session->forceCount != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
+    if (((session->campaignRegimentCount != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
     {
         endSession(game);
         game->hover = -1;
@@ -431,7 +431,7 @@ void companyRow(Game * game, int company, int y, bool selected)
           y + result_layout::lineGap,
           text.data(),
           ink);
-    const int number = (session->restored && !isHotseat(*session)) || (session->forceCount != 0)
+    const int number = (session->restored && !isHotseat(*session)) || (session->campaignRegimentCount != 0)
                            ? static_cast<int>(strtol(session->view.report.labels.at(company).front().data(), nullptr, 10))
                            : company + 1;
     text::write(text, "Company %d    %s", number, session->view.report.labels.at(company).at(1).data());
@@ -719,9 +719,9 @@ void handleReportPointer(Game * game, Input input, const Rect & rect, bool & dis
 
 bool finishReport(Game * game, Input input, Session * session)
 {
-    if ((input.type != EventType::Quit) && (session->forceCount != 0) && won(session))
+    if ((input.type != EventType::Quit) && (session->campaignRegimentCount != 0) && won(session))
     {
-        finishForce(session);
+        finishCampaignRegiment(session);
         requestedScenes(game, true);
 
         if ((session->flags & result_layout::reinforced) != 0)
@@ -746,17 +746,19 @@ bool finishReport(Game * game, Input input, Session * session)
         }
     }
 
-    if ((input.type != EventType::Quit) && (session->forceCount != 0) && !won(session))
+    if ((input.type != EventType::Quit) && (session->campaignRegimentCount != 0) && !won(session))
     {
         /* Reserve order and other units' actions survive the return to the map. */
-        session->forceCount--;
-        const auto remaining = std::span{session->forces}.first(session->forceCount + 1).subspan(session->force_index);
+        session->campaignRegimentCount--;
+        const auto remaining = std::span{session->campaignRegiments}
+                                   .first(session->campaignRegimentCount + 1)
+                                   .subspan(session->campaignRegimentIndex);
         std::ranges::move(remaining.subspan(1), remaining.begin());
         remaining.back() = {};
 
-        if (session->forceCount != 0)
+        if (session->campaignRegimentCount != 0)
         {
-            selectForce(session, 0);
+            selectCampaignRegiment(session, 0);
 
             if (openStrategicMap(game, false))
             {

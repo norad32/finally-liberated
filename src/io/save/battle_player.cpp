@@ -71,7 +71,7 @@ std::optional<SavedPlayer> capturePlayer(const Session & session, int armyIndex)
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const bool editable =
-        (quick && isHuman(session, armyIndex)) || ((session.forceCount != 0) && (armyIndex == session.viewer));
+        (quick && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && (armyIndex == session.viewer));
     SavedPlayer saved{.player = capturePlayerHeader(session, armyIndex, armyEdge(session, armyIndex))};
 
     // Loading compacts the tactical companies, not the original roster.
@@ -174,7 +174,7 @@ bool restoreCompanies(LoadLog & log,
                       DeploymentTotals & totals)
 {
     const Session & session = game.session;
-    const bool sparse = (header.quick && isHuman(session, armyIndex)) || ((session.forceCount != 0) && !header.ai);
+    const bool sparse = (header.quick && isHuman(session, armyIndex)) || ((session.campaignRegimentCount != 0) && !header.ai);
     unsigned compact = 0;
 
     for (unsigned i = 0; i < 4; i++)
@@ -237,7 +237,7 @@ bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int ar
 
     DeploymentTotals totals;
 
-    if (header->ai && (session.forceCount != 0))
+    if (header->ai && (session.campaignRegimentCount != 0))
     {
         // Use deployed strength, not the surviving score. In a counterattack
         // the AI buys first, before the human contributes to the cap.

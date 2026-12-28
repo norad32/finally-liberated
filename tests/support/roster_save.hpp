@@ -13,7 +13,7 @@ namespace test_support
 struct RosterSave : BattleSave
 {
     Session & session = game->session;
-    CampaignForce & force = session.forces.front();
+    CampaignRegiment & campaignRegiment = session.campaignRegiments.front();
 
     void useOpeningBattle()
     {
@@ -21,22 +21,22 @@ struct RosterSave : BattleSave
         session.difficulty = 75;
     }
 
-    void useCampaignForce()
+    void useCampaignRegiment()
     {
         session.flags = 0;
         session.difficulty = 75;
         session.scenes_seen = 3;
-        session.forceCount = 1;
+        session.campaignRegimentCount = 1;
         session.armies.front().companies = 1;
-        force.companies = 1;
-        force.roster.mask = 1;
+        campaignRegiment.companies = 1;
+        campaignRegiment.roster.mask = 1;
     }
 
     [[nodiscard]] std::string savedRoster() const
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // After the first presence word, or the campaign's empty regions and force count.
+        // After the first presence word, or the campaign's empty regions and regiment count.
         constexpr size_t quickOffset = 2335;
         constexpr size_t campaignOffset = 6543;
         return data.substr(session.flags == session_flag::quickBattle ? quickOffset : campaignOffset);

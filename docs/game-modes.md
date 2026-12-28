@@ -2,13 +2,13 @@
 
 ## Tutorial
 
-Practise with a preset Imperial force against the Orks. Deploy your units,
+Practise with a preset Imperial army against the Orks. Deploy your units,
 move them into cover and try ranged fire and Close Combat.
 
 ## Campaign
 
 Win the opening battle at Zhukov to reach the Strategic Map. Your goal is
-to capture the Ork fortress in Lutov's Wastes. If a mobile force guards the
+to capture the Ork fortress in Lutov's Wastes. If a mobile regiment guards the
 fortress, defeat it first, then attack again to beat the garrison.
 
 ### Difficulty
@@ -66,7 +66,7 @@ and direction of attack. Set a budget of 500 to 8,000 points per army.
 Use equal budgets for an even match or give the attacker more points.
 
 Choose company commanders, buy detachments and select optional weapons.
-Deploy your force and fight for objectives. The closest active unit within
+Deploy your army and fight for objectives. The closest active unit within
 five tiles controls an objective. A tie between sides makes it neutral.
 If no units are in range, the last owner keeps control.
 
@@ -102,5 +102,5 @@ Campaign and Quick Battle offer two play modes.
 
 | Mode | How phases work |
 | --- | --- |
-| Whole Regiment | Move and fire with your entire force before the other side acts. |
+| Whole Regiment | Move and fire with your entire army before the other side acts. |
 | Detachment | Alternate after each detachment. Finish its orders before passing play. |

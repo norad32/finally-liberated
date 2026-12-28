@@ -28,46 +28,46 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UseBothPresetCompanyLabels_If_Open
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepSlotMaskSparse_If_CompanyHasEmptySlots", "[io][save][roster]")
 {
-    useCampaignForce();
+    useCampaignRegiment();
     const DetachmentCard card{.key = 100, .count = 1};
-    force.cards.front() = &card;
-    force.cards.at(1) = &card;
-    force.slots.front() = 1;
-    force.slots.at(1) = 4;
+    campaignRegiment.cards.front() = &card;
+    campaignRegiment.cards.at(1) = &card;
+    campaignRegiment.slots.front() = 1;
+    campaignRegiment.slots.at(1) = 4;
     CHECK(savedRoster().substr(4132 + 29, 1) == "\x09"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepNextSerial_If_CampaignCompanyLostDetachments", "[io][save][roster]")
 {
-    useCampaignForce();
-    force.roster.nextSerial.front() = 19;
+    useCampaignRegiment();
+    campaignRegiment.roster.nextSerial.front() = 19;
     CHECK(savedRoster().at(4132 + 63) == 19);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_StartSerialAtOne_If_NewCampaignCompanyIsEmpty", "[io][save][roster]")
 {
-    useCampaignForce();
+    useCampaignRegiment();
     CHECK(savedRoster().at(4132 + 63) == 1);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepImportedCompanyCommanderBytesAfterTerminator", "[io][save][roster]")
 {
-    useCampaignForce();
-    auto & original = force.originals.front();
+    useCampaignRegiment();
+    auto & original = campaignRegiment.originals.front();
     original.header = 2;
     original.bytes.resize(68);
     original.bytes.at(20) = 0xa1;
-    force.roster.companyCommander.front().at(18) = 5;
+    campaignRegiment.roster.companyCommander.front().at(18) = 5;
     CHECK(savedRoster().substr(4132 + 18, 1) == "\xa1"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateImportedCursorAfterVariableLengthLabels", "[io][save][roster]")
 {
-    useCampaignForce();
-    auto & original = force.originals.front();
+    useCampaignRegiment();
+    auto & original = campaignRegiment.originals.front();
     original.header = 7;
     original.bytes = {2, 'I', 'V', 3, 'R', 'e', 'd'};
     original.bytes.resize(73);
-    force.roster.currentSlot.front() = 3;
+    campaignRegiment.roster.currentSlot.front() = 3;
     CHECK(savedRoster().at(4137 + 25) == 3);
 }

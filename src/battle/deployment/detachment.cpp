@@ -66,7 +66,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
     {
         /* The campaign retains the card's nominal order. Only marked
            slots allocate units, consume sprite draws and add points. */
-        if ((strip == nullptr) && (battlefield.forceCount != 0) &&
+        if ((strip == nullptr) && (battlefield.campaignRegimentCount != 0) &&
             ((battlefield.armies.at(armyIndex).roster.live.at(detachment) & regiment_record::unitBit(j)) == 0U))
         {
             continue;

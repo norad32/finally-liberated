@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/campaign/forces.hpp"
+#include "fl/campaign/regiments.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/game.hpp"
@@ -67,7 +67,7 @@ struct CampaignBattle : test_support::QuickBattle
     static constexpr int target = 5;
     static constexpr int guard = 0x30;
     Bytes regions;
-    std::vector<Bytes> forces;
+    std::vector<Bytes> campaignRegiments;
     Session & session = game->session;
 
     explicit CampaignBattle(bool stacked = false, bool defended = true)
@@ -79,16 +79,16 @@ struct CampaignBattle : test_support::QuickBattle
         session.stage = 3;
         session.enemyRegion = target;
         session.scenario = 800;
-        session.forceCount = 2;
-        forces = {regiment(2, true, 1), regiment(4, true, 0)};
+        session.campaignRegimentCount = 2;
+        campaignRegiments = {regiment(2, true, 1), regiment(4, true, 0)};
 
-        for (size_t i = 0; i < forces.size(); i++)
+        for (size_t i = 0; i < campaignRegiments.size(); i++)
         {
-            Reader reader{.p = forces.at(i).data(), .left = forces.at(i).size(), .failed = false};
-            REQUIRE(readForce(&session.forces.at(i), &reader, &game->catalogue));
+            Reader reader{.p = campaignRegiments.at(i).data(), .left = campaignRegiments.at(i).size(), .failed = false};
+            REQUIRE(readCampaignRegiment(&session.campaignRegiments.at(i), &reader, &game->catalogue));
         }
 
-        selectForce(&session, 1);
+        selectCampaignRegiment(&session, 1);
         session.armies.front().armyType = army_type::imperial;
         session.armies.at(1).armyType = army_type::ork;
         session.armies.at(1).human = false;
@@ -161,8 +161,8 @@ TEST_CASE_METHOD(CampaignBattle,
     reload();
     CHECK(std::cmp_equal(session.stage, stage));
     CHECK(session.noCompanyCommander);
-    CHECK(session.forceCount == 2);
-    CHECK(session.force_index == 1);
+    CHECK(session.campaignRegimentCount == 2);
+    CHECK(session.campaignRegimentIndex == 1);
 }
 
 TEST_CASE_METHOD(CampaignBattle, "SaveSlot_Should_KeepEveryByteOfLoadedCampaign", "[io][save][campaign][roundtrip]")

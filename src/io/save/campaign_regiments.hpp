@@ -11,6 +11,6 @@ namespace save_io
 class LoadLog;
 
 [[nodiscard]] bool
-restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalogue & catalogue);
+restoreCampaignRegiments(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalogue & catalogue);
 
 } // namespace save_io

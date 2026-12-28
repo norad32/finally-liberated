@@ -1,4 +1,4 @@
-#include "fl/campaign/forces.hpp"
+#include "fl/campaign/regiments.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
@@ -12,7 +12,7 @@
 
 /* A newly awarded garrison has a template region byte. Its caller
    supplies the new location; imported player records are checked on load. */
-bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalogue)
+bool readCampaignRegiment(CampaignRegiment * campaignRegiment, Reader * reader, const Catalogue * catalogue)
 {
     Regiment army = {};
     const auto header = reader->remaining();
@@ -27,14 +27,14 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalog
     }
 
     const auto bytes = header.first(header.size() - reader->left);
-    *force = CampaignForce{
+    *campaignRegiment = CampaignRegiment{
         .source = {bytes.begin(), bytes.end()},
         .actions = storage::at(header, regiment_record::actions),
         .companies = army.companies,
     };
-    memcpy(force->name.data(), start, sizeof force->name);
-    memcpy(force->labels.data(), army.labels.data(), sizeof force->labels);
-    RegimentRoster * roster = &force->roster;
+    memcpy(campaignRegiment->name.data(), start, sizeof campaignRegiment->name);
+    memcpy(campaignRegiment->labels.data(), army.labels.data(), sizeof campaignRegiment->labels);
+    RegimentRoster * roster = &campaignRegiment->roster;
     roster->region = storage::at(header, regiment_record::region);
     roster->currentCompany = storage::at(header, regiment_record::cursor);
     roster->mask = storage::at(header, regiment_record::presence);
@@ -47,7 +47,7 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalog
         }
 
         const auto record = header.subspan(army.companyOffset.at(slot));
-        auto & original = force->originals.at(slot);
+        auto & original = campaignRegiment->originals.at(slot);
         original.header = record.front() + 2U + storage::at(record, record.front() + 1U);
         const auto prefix = record.first(original.header + regiment_record::companyBytes);
         original.bytes.assign(prefix.begin(), prefix.end());
@@ -80,9 +80,9 @@ bool readForce(CampaignForce * force, Reader * reader, const Catalogue * catalog
             }
         }
 
-        force->cards.at(i) = card;
-        force->company.at(i) = army.company.at(i);
-        force->slots.at(i) = army.slots.at(i);
+        campaignRegiment->cards.at(i) = card;
+        campaignRegiment->company.at(i) = army.company.at(i);
+        campaignRegiment->slots.at(i) = army.slots.at(i);
         roster->strength.at(i) = army.strength.at(i);
         roster->status.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::status);
         roster->hasMissingUnits.at(i) = storage::at(header, army.slotOffset.at(i) + reserve_record::hasMissingUnits);

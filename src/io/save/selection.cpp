@@ -69,8 +69,9 @@ bool validSelectionArmy(const Session & session, BattleActivity activity, int ar
     // The AI's outgoing selection can survive into the last zero-point
     // handover. Reviews also allow skipped phases.
     const bool handover = activity == BattleActivity::Handover;
-    const bool terminal = (session.review != 0) || ((session.forceCount != 0) && (session.currentPlayer != session.viewer) &&
-                                                    (session.armies.at(session.currentPlayer).points == 0));
+    const bool terminal =
+        (session.review != 0) || ((session.campaignRegimentCount != 0) && (session.currentPlayer != session.viewer) &&
+                                  (session.armies.at(session.currentPlayer).points == 0));
 
     if (handover && terminal)
     {

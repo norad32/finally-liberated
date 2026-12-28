@@ -5,7 +5,7 @@ target_sources(fl_game PRIVATE
     battle_header.cpp
     battle_player.cpp
     battle_unit.cpp
-    campaign_forces.cpp
+    campaign_regiments.cpp
     campaign_regions.cpp
     campaign_stage.cpp
     company_header.cpp

@@ -228,14 +228,14 @@ void drawStrategicMapControls(Game * game,
                               StrategicMap * a,
                               Surface * out,
                               int selected,
-                              const CampaignForce * force,
+                              const CampaignRegiment * campaignRegiment,
                               const Region * home)
 {
     for (int i = 0; i < strategic_map_rules::buttonCount; i++)
     {
         const Button * button = &a->controls.at(i);
         const bool disabled = ((button->command == 100) && !a->back_enabled) ||
-                              ((button->command == 101) && (selected + 1 >= session->forceCount));
+                              ((button->command == 101) && (selected + 1 >= session->campaignRegimentCount));
         const bool focused = (game->screen == Screen::StrategicMap) && (a->focus == button->command);
         const int state = game->pressed == button->command ? 2 : static_cast<int>(focused);
         const int frame = disabled ? 3 : state;
@@ -278,7 +278,7 @@ void drawStrategicMapControls(Game * game,
     const int ink = (a->actions != 0) ? 0x738e : 0x39c7;
     paintText(out,
               session->view.small_font.asFile(),
-              force->name.data(),
+              campaignRegiment->name.data(),
               strategic_map_rules::companyLeft,
               strategic_map_rules::statusBaseline,
               ink);
@@ -318,12 +318,12 @@ void drawStrategicMapControls(Game * game,
              palette::paper);
     }
 
-    for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        const int left = 57 + (99 * force->company.at(i)) + (21 * (force->slots.at(i) - 1));
+        const int left = 57 + (99 * campaignRegiment->company.at(i)) + (21 * (campaignRegiment->slots.at(i) - 1));
         blit(out,
              &icons,
-             art::iconIndex(force->cards.at(i)->unitTypes.front()->icon),
+             art::iconIndex(campaignRegiment->cards.at(i)->unitTypes.front()->icon),
              left,
              strategic_map_rules::companyTop,
              true);
@@ -363,15 +363,15 @@ void drawStrategicMap(Game * game)
 
     /* Refresh regiment zero before paying income. The attack prompt still covers that view
        after the defender is selected. */
-    const int selected = game->screen == Screen::StrategicMapAttack ? 0 : session->force_index;
-    const CampaignForce * force = &session->forces.at(selected);
-    const Region * home = &session->regions.at(force->roster.region);
+    const int selected = game->screen == Screen::StrategicMapAttack ? 0 : session->campaignRegimentIndex;
+    const CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(selected);
+    const Region * home = &session->regions.at(campaignRegiment->roster.region);
     std::array<int, map_limits::regionCount> offsets = {};
 
-    for (int j = 0; j < session->forceCount; j++)
+    for (int j = 0; j < session->campaignRegimentCount; j++)
     {
         const int i = a->marker_order.at(j);
-        const int region = session->forces.at(i).roster.region;
+        const int region = session->campaignRegiments.at(i).roster.region;
         marker(game,
                &session->regions.at(region),
                0,
@@ -417,7 +417,7 @@ void drawStrategicMap(Game * game)
 
     memcpy(&out->pixels.at(strategic_map_layout::top), a->scaled.data(), sizeof a->scaled);
 
-    drawStrategicMapControls(game, session, a, out, selected, force, home);
+    drawStrategicMapControls(game, session, a, out, selected, campaignRegiment, home);
 }
 
 namespace campaign_view

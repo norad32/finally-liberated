@@ -354,7 +354,7 @@ void releaseTiles(Battlefield & battlefield, int armyIndex)
 
 } // namespace
 
-bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng, bool playMode)
+bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool playMode)
 {
     battlefield.deploymentAreas = deploymentAreas(battlefield.scenario, static_cast<int>(defends(battlefield, armyIndex)));
     battlefield.placementProgress = 0;

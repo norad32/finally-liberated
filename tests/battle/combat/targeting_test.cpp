@@ -31,7 +31,7 @@ TEST_CASE_METHOD(Skirmish, "HitChance_Should_Drop_If_TargetIsEntrenched", "[batt
 
 TEST_CASE_METHOD(Skirmish, "HitChance_Should_Rise_If_DetachmentIsExperienced", "[battle][targeting]")
 {
-    session->forceCount = 1;
+    session->campaignRegimentCount = 1;
     session->armies.front().roster.experience.front() = 2;
     CHECK(hitChance(*session, *shooter, *target, 0) == 105);
 }

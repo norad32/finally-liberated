@@ -116,7 +116,7 @@ int deploymentPoints(Session & session,
                      bool ai,
                      DetachmentHeader & header)
 {
-    if (ai || (session.forceCount == 0))
+    if (ai || (session.campaignRegimentCount == 0))
     {
         return card.price;
     }
@@ -261,8 +261,9 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
 
     constexpr unsigned flyerMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
     constexpr unsigned strikeCraftFlags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
-    const bool parkedStrikeCraft = ((ai && (session.forceCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
-                                   ((card->unitTypes.front()->flags & flyerMask) == strikeCraftFlags);
+    const bool parkedStrikeCraft =
+        ((ai && (session.campaignRegimentCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
+        ((card->unitTypes.front()->flags & flyerMask) == strikeCraftFlags);
 
     if (((header.flags & detachment_flag::parked) != 0U) != parkedStrikeCraft)
     {

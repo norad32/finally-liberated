@@ -48,7 +48,7 @@ void restoreLastBattlefield(Session & session, unsigned scenario)
     const MapPath stored = savedPath(session.savedProgress);
     std::string_view map{stored.data()};
     map.remove_prefix(std::min(map.size(), folder.size()));
-    session.enemyRegion = session.forces.at(session.force_index).roster.region;
+    session.enemyRegion = session.campaignRegiments.at(session.campaignRegimentIndex).roster.region;
     int best = 0;
 
     for (int i = 0; i < map_limits::regionCount; i++)
@@ -60,8 +60,10 @@ void restoreLastBattlefield(Session & session, unsigned scenario)
             continue;
         }
 
-        const auto stands = [i](const CampaignForce & force) { return std::cmp_equal(force.roster.region, i); };
-        const bool visited = std::ranges::any_of(std::span{session.forces}.first(session.forceCount), stands);
+        const auto stands = [i](const CampaignRegiment & campaignRegiment)
+        { return std::cmp_equal(campaignRegiment.roster.region, i); };
+        const bool visited =
+            std::ranges::any_of(std::span{session.campaignRegiments}.first(session.campaignRegimentCount), stands);
         const int match = 1 + static_cast<int>(region.enemy.companies == 0U) + static_cast<int>(visited);
 
         if (match > best)

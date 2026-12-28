@@ -1008,7 +1008,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
     if (!session->restored)
     {
-        session->show_hint = session->forceCount != 0;
+        session->show_hint = session->campaignRegimentCount != 0;
     }
 
     const Position first = session->units.at(session->selected).position;
@@ -1066,7 +1066,7 @@ void enterBattle(Game * game)
         session->armies.front().armyType = session->armyType;
         session->armies.at(1).armyType = session->armyType + 1;
 
-        if (session->forceCount == 0)
+        if (session->campaignRegimentCount == 0)
         {
             session->armies.front().companies = 1;
         }
@@ -1431,7 +1431,7 @@ void drawMovementStatus(Session * session,
                         int shotsRemaining,
                         std::array<char, tactical_layout::captionBytes> & text)
 {
-    if (session->forceCount != 0)
+    if (session->campaignRegimentCount != 0)
     {
         const int rank = detachmentExperience(*session, unit->armyIndex, unit->detachment);
         const int base = session->armies.at(unit->armyIndex).armyType == army_type::imperial ? 0 : 2;

@@ -165,11 +165,11 @@ bool reserve::storeCompany(Session & session, int slot)
         return false;
     }
 
-    auto & force = session.forces.at(session.force_index);
-    force.cards = session.armies.front().cards;
-    force.company = session.armies.front().company;
-    force.slots = session.armies.front().slots;
-    const save_io::RosterSource source{.roster = session.armies.front().roster, .force = &force};
+    auto & campaignRegiment = session.campaignRegiments.at(session.campaignRegimentIndex);
+    campaignRegiment.cards = session.armies.front().cards;
+    campaignRegiment.company = session.armies.front().company;
+    campaignRegiment.slots = session.armies.front().slots;
+    const save_io::RosterSource source{.roster = session.armies.front().roster, .campaignRegiment = &campaignRegiment};
     auto companies = save_io::captureRosterCompanies(session, source, binary::bit(slot));
 
     if (!companies || companies->empty())

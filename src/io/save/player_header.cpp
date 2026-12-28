@@ -89,7 +89,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const bool ai = !isHuman(session, armyIndex);
     Army & army = session.armies.at(armyIndex);
-    unsigned expected = quick || (session.forceCount != 0) ? static_cast<unsigned>(army.companies) : 1;
+    unsigned expected = quick || (session.campaignRegimentCount != 0) ? static_cast<unsigned>(army.companies) : 1;
 
     if (ai)
     {

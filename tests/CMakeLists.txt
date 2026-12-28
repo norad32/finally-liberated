@@ -41,7 +41,7 @@ add_game_tests(io_tests fl_io
 add_game_tests(battle_tests fl_battle)
 
 add_game_tests(campaign_tests fl_campaign
-    campaign/forces_test.cpp
+    campaign/regiments_test.cpp
     campaign/regions_test.cpp
 )
 
@@ -78,7 +78,7 @@ if(FL_BUILD_GAME)
         io/save/battle_header_test.cpp
         io/save/battle_player_test.cpp
         io/save/battle_unit_test.cpp
-        io/save/campaign_forces_test.cpp
+        io/save/campaign_regiments_test.cpp
         io/save/campaign_regions_test.cpp
         io/save/campaign_test.cpp
         io/save/company_header_test.cpp

@@ -22,7 +22,7 @@ namespace save_io
 
 RosterKind RosterSource::kind(const Session & session) const
 {
-    if (force != nullptr)
+    if (campaignRegiment != nullptr)
     {
         return RosterKind::Campaign;
     }
@@ -43,13 +43,14 @@ struct CompanySlots
 const auto & rosterCards(const Session & session, RosterSource source)
 {
     const auto & armyCards = session.armies.at(source.armyIndex).cards;
-    return source.force != nullptr ? source.force->cards : armyCards;
+    return source.campaignRegiment != nullptr ? source.campaignRegiment->cards : armyCards;
 }
 
 CompanySlots collectSlots(const Session & session, RosterSource source, int company)
 {
     const auto & cards = rosterCards(session, source);
-    const auto & companies = source.force != nullptr ? source.force->company : session.armies.at(source.armyIndex).company;
+    const auto & companies =
+        source.campaignRegiment != nullptr ? source.campaignRegiment->company : session.armies.at(source.armyIndex).company;
     CompanySlots slots;
 
     // The mask uses one-based roster slots, but records follow the compact card order.
@@ -61,7 +62,7 @@ CompanySlots collectSlots(const Session & session, RosterSource source, int comp
         }
 
         const int active = session.armies.at(source.armyIndex).slots.at(i);
-        const int slot = source.force != nullptr ? source.force->slots.at(i) : active;
+        const int slot = source.campaignRegiment != nullptr ? source.campaignRegiment->slots.at(i) : active;
         slots.mask |= binary::bit(slot - 1);
         slots.indices.at(slots.count++) = i;
     }
@@ -76,7 +77,7 @@ std::array<std::string, 2> captureLabels(const Session & session, RosterSource s
         return {std::string(1, static_cast<char>('1' + company)), {}};
     }
 
-    const auto & labels = source.force != nullptr ? source.force->labels.at(company) : session.company;
+    const auto & labels = source.campaignRegiment != nullptr ? source.campaignRegiment->labels.at(company) : session.company;
     return {labels.front().data(), labels.back().data()};
 }
 
@@ -88,10 +89,10 @@ captureCompany(const Session & session, RosterSource source, int company, const 
     const auto & roster = source.roster.get();
     const auto nextSerial = roster.nextSerial.at(company);
 
-    if ((source.force != nullptr) && !source.force->originals.at(company).bytes.empty())
+    if ((source.campaignRegiment != nullptr) && !source.campaignRegiment->originals.at(company).bytes.empty())
     {
         // Imported labels and padding follow the company, not its previous slot.
-        const auto & original = source.force->originals.at(company);
+        const auto & original = source.campaignRegiment->originals.at(company);
         Reader bytes = readerOf(original.bytes);
         RecordReader imported{bytes};
         imported.text(saved.labels.front());

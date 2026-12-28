@@ -17,11 +17,11 @@ struct RosterDetachmentSave : test_support::RosterSave
 
     RosterDetachmentSave()
     {
-        useCampaignForce();
-        force.cards.front() = &card;
-        force.slots.front() = 2;
-        force.roster.strength.front() = 2;
-        force.roster.live.front() = 0xa00000U;
+        useCampaignRegiment();
+        campaignRegiment.cards.front() = &card;
+        campaignRegiment.slots.front() = 2;
+        campaignRegiment.roster.strength.front() = 2;
+        campaignRegiment.roster.live.front() = 0xa00000U;
     }
 
     [[nodiscard]] std::string savedCard() const
@@ -51,22 +51,22 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepReducedStrengthInCam
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_KeepRosterNameBytesAfterTerminator", "[io][save][roster]")
 {
-    force.roster.detachmentCommanders.front().at(23) = 'Q';
+    campaignRegiment.roster.detachmentCommanders.front().at(23) = 'Q';
     CHECK(savedCard().at(25) == 'Q');
 }
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_PreserveDetachmentStatusBytes", "[io][save][roster]")
 {
-    force.roster.status.front() = 1;
-    force.roster.hasMissingUnits.front() = 2;
-    force.roster.tail.front() = 0xee;
+    campaignRegiment.roster.status.front() = 1;
+    campaignRegiment.roster.hasMissingUnits.front() = 2;
+    campaignRegiment.roster.tail.front() = 0xee;
     CHECK(savedCard().ends_with("\x01\x02\xee"sv));
 }
 
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_QuickBattle", "[io][save][roster]")
 {
     session.flags = session_flag::quickBattle;
-    session.forceCount = 0;
+    session.campaignRegimentCount = 0;
     session.armies.front().roster.mask = 1;
     session.armies.front().cards.front() = &card;
     session.armies.front().slots.front() = 1;
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseCardExperience_If_Qui
 TEST_CASE_METHOD(RosterDetachmentSave, "SaveSlot_Should_UseOneBasedRosterPositionForPresetSerial", "[io][save][roster]")
 {
     useOpeningBattle();
-    session.forceCount = 0;
+    session.campaignRegimentCount = 0;
     session.armies.front().companies = 0;
     session.armies.front().cards.at(2) = &card;
     session.armies.front().slots.at(2) = 1;

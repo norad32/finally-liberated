@@ -31,7 +31,7 @@ std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
     constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
     const auto [count, index, unused, facing, unused2, unused3] = record;
     const unsigned firstCompanyCount = (session.flags & session_flag::opening) != 0 ? 4 : 3;
-    const bool preset = (session.forceCount == 0) && ((session.flags & customRoster) == 0);
+    const bool preset = (session.campaignRegimentCount == 0) && ((session.flags & customRoster) == 0);
 
     // A fresh battle retains gaps in the roster. A resave numbers the same
     // companies consecutively without changing the stored roster.
