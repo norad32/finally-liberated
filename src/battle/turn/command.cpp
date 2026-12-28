@@ -12,6 +12,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/selection.hpp"
@@ -92,7 +93,7 @@ Result carryOut(BattleGame & game, const battle_command::Fire & fire)
         return fired(game, heading, fireSelected(game, "battle_dispatch:2"));
     }
 
-    if (fire.target >= game.battlefield.count)
+    if ((fire.target < 0) || (fire.target >= game.battlefield.count))
     {
         return std::unexpected{Rejection::WrongUnit};
     }
@@ -126,6 +127,11 @@ Result carryOut(BattleGame & game, const battle_command::ChangeAltitude & order)
 
 Result carryOut(BattleGame & game, const battle_command::Face & face)
 {
+    if ((face.heading < 0) || (face.heading >= board::directions))
+    {
+        return std::unexpected{Rejection::Refused};
+    }
+
     Unit & unit = select(game.battlefield, face.unitIndex);
     unit.position.facing = board::standing(face.heading);
     scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
@@ -180,7 +186,16 @@ Result carryOut(BattleGame & game, const battle_command::Embark & order)
         return std::unexpected{Rejection::NoTransport};
     }
 
-    return embark(game.battlefield, select(game.battlefield, order.unitIndex), game.battlefield.units.at(order.transport));
+    const Result result =
+        embark(game.battlefield, select(game.battlefield, order.unitIndex), game.battlefield.units.at(order.transport));
+
+    if (result)
+    {
+        // Neither can go back without the other.
+        cancelUndo(game.battlefield);
+    }
+
+    return result;
 }
 
 Result carryOut(BattleGame & game, const battle_command::Disembark & order)
