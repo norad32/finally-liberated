@@ -6,6 +6,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/contact.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -33,7 +34,7 @@ void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
     battlefield.moveInFormation = false;
     battlefield.battle->phase.move();
 
-    if (battlefield.turn == battlefield.viewer)
+    if ((battlefield.turn == battlefield.viewer) && inContact(attacker, target))
     {
         routes::reachedContact(game, attacker);
     }

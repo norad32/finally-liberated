@@ -1,5 +1,4 @@
 #include "battle/movement/route_progress.hpp"
-#include "battle/combat/close_combat.hpp"
 #include "battle/movement/motion.hpp"
 #include "battle/movement/step.hpp"
 #include "battle/weapons/firing.hpp"
@@ -235,8 +234,19 @@ void advanceRoutes(BattleGame & game, int elapsed)
             continue;
         }
 
+        if (routes::isOverrunning(battlefield, unit) && !routes::finishOverrun(game, unit))
+        {
+            continue;
+        }
+
         const Position from = unit.position;
         routes::midpoint(battlefield, unit);
+
+        if (!routes::isAnimated(game, unit))
+        {
+            routes::continueUnseen(game, unit);
+            continue;
+        }
 
         if (unit.isSquad())
         {
@@ -461,9 +471,14 @@ void pollRoutes(BattleGame & game)
         return;
     }
 
+    if (selected.route.charging && (selected.flightDelta != 0))
+    {
+        return;
+    }
+
     if (battlefield.battle->phase.is(Phase::FacingEnemy))
     {
-        startCloseCombat(game, selected);
+        routes::fight(game, selected);
         return;
     }
 

@@ -399,34 +399,136 @@ TEST_CASE_METHOD(WatchedMove, "AiMove_Should_MoveStepByStep_If_PlayerSeesTheUnit
     CHECK(shooter->position.y > 7);
 }
 
-TEST_CASE_METHOD(Orders, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoaded", "[battle][orders]")
+namespace
 {
-    constexpr int south = 4;
-    add(foe, 1, {.x = 20, .y = 20});
-    shooter->art = target->art = nullptr;
-    shooter->position.facing = board::standing(south);
-    shooter->target = 1;
-    type.closeAssaultFactor = 20;
-    timing->idle.fill({.ms = 100});
-    timing->closeCombat.front().fill({.ms = {10}, .count = 1});
-    timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
-    session->zoom = 2; // The whole map fits, so the view never pans.
-    game->x = canvas::width - 1;
-    game->y = canvas::height - 1;
-    game->screen = Screen::Battle;
-    battle->speed = 1;
-    game->timers.schedule(battle->phaseTimer, battle, 200, 0);
-    game->timers.schedule(battle->animation, battle, 10, 0);
-    chargeTarget(*game, *shooter, *target);
 
-    const auto isLost = [this] { return (target->flags & unit_flag::destroyed) != 0U; };
+// The unit charges south while the battle runs.
+struct Charge : Orders
+{
+    static constexpr int south = 4;
+
+    Charge()
+    {
+        add(foe, 1, {.x = 20, .y = 20});
+        shooter->art = target->art = nullptr;
+        shooter->position.facing = board::standing(south);
+        shooter->target = 1;
+        type.closeAssaultFactor = 20;
+        timing->idle.fill({.ms = 100});
+        timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+        timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
+        timing->altitude.back().at(south) = {.ms = 10, .dy = 1};
+        session->zoom = 2; // The whole map fits, so the view never pans.
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        game->screen = Screen::Battle;
+        battle->speed = 1;
+        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->animation, battle, 10, 0);
+    }
+
+    void run()
+    {
+        chargeTarget(*game, *shooter, *target);
+
+        for (uint32_t now = 10; now <= 5000; now += 10)
+        {
+            pollGame(game.get(), now);
+        }
+    }
+
+    [[nodiscard]] bool isLost() const { return (target->flags & unit_flag::destroyed) != 0U; }
+
+    void fly(int levels)
+    {
+        shooter->flags |= unit_flag::aircraft;
+        shooter->altitude = levels * board::elevationStep;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndInCloseCombat_If_NoArtworkIsLoaded", "[battle][orders]")
+{
+    run();
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LandForCloseCombat_If_UnitIsFlying", "[battle][orders]")
+{
+    fly(3);
+    run();
+    CHECK(shooter->altitude == board::elevationStep);
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LandBesideTarget_If_UnitIsAlreadyThere", "[battle][orders]")
+{
+    fly(3);
+    target->position = {.x = 10, .y = 11};
+    run();
+    CHECK(shooter->altitude == board::elevationStep);
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_FlyOntoTile_If_FlyingUnitBeatsSquad", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    run();
+    CHECK(isLost());
+    CHECK(sameTile(shooter->position, target->position));
+    CHECK(battle->phase.idle());
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_LoseFlyingUnit_If_SquadIsStronger", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    type.closeAssaultFactor = 0;
+    foe.closeAssaultFactor = 20;
+    run();
+    CHECK((shooter->flags & unit_flag::destroyed) != 0U);
+    CHECK_FALSE(isLost());
+    CHECK_FALSE(battle->phase.is(Phase::CloseCombat));
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_ArriveAtOnce_If_NobodyIsLeftToSeeTheUnit", "[battle][orders]")
+{
+    fly(1);
+    target->flags |= unit_flag::squad;
+    session->units.at(2).flags |= unit_flag::destroyed;
+    shooter->flags |= 2U;
+    session->viewer = 1;
+    game->options.watch_ai = 1;
+    chargeTarget(*game, *shooter, *target);
 
     for (uint32_t now = 10; (now <= 5000) && !isLost(); now += 10)
     {
         pollGame(game.get(), now);
     }
 
+    REQUIRE(isLost());
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_StayBesideSquad_If_UnitIsOnTheGround", "[battle][orders]")
+{
+    target->flags |= unit_flag::squad;
+    run();
     CHECK(isLost());
+    CHECK_FALSE(sameTile(shooter->position, target->position));
+}
+
+TEST_CASE_METHOD(Charge, "ChargeTarget_Should_EndCharge_If_GroundIsTooHighToLand", "[battle][orders]")
+{
+    fly(4);
+    target->position = {.x = 10, .y = 11};
+    mapCell(session->map, 10, 10)->feature = 2U * board::elevationStep;
+    run();
+    CHECK(shooter->altitude == 4 * board::elevationStep);
+    CHECK_FALSE(shooter->route.charging);
+    CHECK_FALSE(isLost());
 }
 
 namespace

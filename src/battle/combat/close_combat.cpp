@@ -195,6 +195,8 @@ bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits
     return true;
 }
 
+} // namespace
+
 void finishCloseCombat(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
@@ -224,8 +226,6 @@ void finishCloseCombat(BattleGame & game)
         battle->phase.pause(contactDelayMs);
     }
 }
-
-} // namespace
 
 /* Only the attacker's callback resolves the duel. A surviving defender can finish before
    or after it. */
@@ -271,7 +271,10 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
         }
     }
 
-    if ((battle->poseTime.front() == 0) && (battle->poseTime.at(1) == 0) && battle->phase.is(Phase::CloseCombat))
+    const bool attackerMoves = battlefield.units.at(battle->combatant.front()).route.active;
+
+    if ((battle->poseTime.front() == 0) && (battle->poseTime.at(1) == 0) && !attackerMoves &&
+        battle->phase.is(Phase::CloseCombat))
     {
         battle->phase.rest();
         game.events(battle_event::OrdersChanged{});

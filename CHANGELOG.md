@@ -78,6 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A unit fires at its target even if an earlier shot at a tile was interrupted. ([#143](https://github.com/norad32/finally-liberated/issues/143))
 - A unit no longer waits forever for another one whose move was interrupted. ([#146](https://github.com/norad32/finally-liberated/issues/146))
 - Vehicles, bikes and Titans are heard when they fight in Close Combat. ([#94](https://github.com/norad32/finally-liberated/issues/94))
+- Land Speeders come down to fight in Close Combat, and fly on to the tile of a squad they beat. ([#149](https://github.com/norad32/finally-liberated/issues/149))
+- Units that go out of sight halfway through a step arrive at once and can be hit by Snap Fire. ([#149](https://github.com/norad32/finally-liberated/issues/149))
 
 ## [0.1.0] - 2026-12-25
 
