@@ -50,9 +50,9 @@ constexpr int maximumVolume = 127;
 constexpr int corner = 16;
 constexpr int borderPitch = 24;
 constexpr int footerHeight = 60;
-constexpr int hintLeft = 15;
-constexpr int hintTop = 456;
-constexpr int hintWidth = 450;
+constexpr int messageBarLeft = 15;
+constexpr int messageBarTop = 456;
+constexpr int messageBarWidth = 450;
 constexpr int tutorialMessage = 10050;
 constexpr int load = 2098;
 constexpr int intro = 104;
@@ -616,7 +616,7 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
     blit(surface, &game->background, 0, 0, 0, false);
     drawButtons(game, game->buttons, menu_layout::buttonCount, game->screen == Screen::Menu);
 
-    // The desktop PNG has a baked-in label. Cover it even when Win32 would leave the hint strip untouched.
+    // The message bar covers the label baked into the menu image.
     const bool desktop = game->referenceVersion.front() == '\0';
 
     if (desktop || (game->hover != -2))
@@ -625,17 +625,17 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
         const char * hint = game->hover < 0 ? label : game->buttons.at(game->hover).hint.data();
         fill(surface,
              Rect{
-                 .x = menu_layout::hintLeft,
-                 .y = menu_layout::hintTop,
-                 .w = menu_layout::hintWidth,
+                 .x = menu_layout::messageBarLeft,
+                 .y = menu_layout::messageBarTop,
+                 .w = menu_layout::messageBarWidth,
                  .h = art::fontHeight(game->font),
              },
              palette::paper);
         paintText(surface,
                   game->font.asFile(),
                   ((*game->notice.data()) != 0) ? game->notice.data() : hint,
-                  menu_layout::hintLeft,
-                  menu_layout::hintTop,
+                  menu_layout::messageBarLeft,
+                  menu_layout::messageBarTop,
                   palette::light);
     }
 
