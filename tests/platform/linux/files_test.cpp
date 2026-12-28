@@ -119,3 +119,30 @@ TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_PreservePreviousSlot_If_SaveIs
     REQUIRE_FALSE(save.commit(1, {}));
     CHECK(read("1.dat") == "previous");
 }
+
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplaceSlot_If_ItsNameIsInUpperCase", "[platform][save]")
+{
+    write("1.DAT", "previous");
+    write("2.DAT", "other");
+    SaveFile save;
+    REQUIRE(save.create(root.c_str(), 7));
+    std::array<uint8_t, 3> bytes{'n', 'e', 'w'};
+
+    REQUIRE(save.commit(1, {.bytes = bytes.data(), .size = bytes.size()}));
+    CHECK(read("1.DAT") == "new");
+    CHECK_FALSE(std::filesystem::exists(root / "1.dat"));
+    CHECK(read("2.DAT") == "other");
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_LeaveOneFile_If_SlotExistsTwice", "[platform][save]")
+{
+    write("1.DAT", "older");
+    write("1.dat", "newer");
+    SaveFile save;
+    REQUIRE(save.create(root.c_str(), 7));
+    std::array<uint8_t, 3> bytes{'n', 'e', 'w'};
+
+    REQUIRE(save.commit(1, {.bytes = bytes.data(), .size = bytes.size()}));
+    CHECK(read("1.dat") == "new");
+    CHECK_FALSE(std::filesystem::exists(root / "1.DAT"));
+}
