@@ -5,9 +5,13 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "io/save/format.hpp"
 #include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -99,18 +103,16 @@ void restoreDamagedChannels(Unit & unit)
 bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
 {
     const UnitType & type = *unit.unitType;
+    const auto record = decode<battle_file::TitanRecord>(reader);
 
-    for (const int quantity : unit.quantity)
+    if (!record || (record->quantity != unit.quantity))
     {
-        if (dword(&reader) != static_cast<uint32_t>(quantity))
-        {
-            return false;
-        }
+        return false;
     }
 
     for (int i = 0; i < slot_rules::mountSlots; i++)
     {
-        const int key = binary::signedDword(&reader);
+        const int key = record->weapons.at(i);
         const bool configurable =
             std::cmp_less(i, type.count) && ((type.flags & unit_type_flag::configurable) != 0U) && (type.weapons.at(i) == -1);
 
@@ -118,7 +120,7 @@ bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalo
         {
             if (!mountWeapon(&catalog, unit, i, key))
             {
-                return false;
+                return reader.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
         }
         else if (key != mountedKey(unit, i))
@@ -128,64 +130,63 @@ bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalo
     }
 
     // The saved pages override mount defaults. Art loading validates the SET page IDs.
-    for (auto & page : unit.pages)
+    if (std::ranges::any_of(record->pages, [](uint32_t page) { return page > INT16_MAX; }))
     {
-        const uint32_t saved = dword(&reader);
-
-        if (saved > INT16_MAX)
-        {
-            return false;
-        }
-
-        page = static_cast<int16_t>(saved);
+        return false;
     }
 
+    std::ranges::transform(record->pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
     restoreDamagedChannels(unit);
-    return !reader.failed && validMounts(unit);
+    return validMounts(unit);
 }
 
 } // namespace
 
 void writeEquipment(Writer & writer, const Unit & unit)
 {
-    put8(&writer, unit.capacity);
-    put8(&writer, unit.shieldsDown);
-    put8(&writer, unit.damage);
-    put8(&writer, unit.equipmentReserved);
-    put16(&writer, unit.disabledSlots);
-    put16(&writer, unit.markedSlots);
+    battle_file::EquipmentRecord record;
+    record.capacity = unit.capacity;
+    record.shieldsDown = unit.shieldsDown;
+    record.damage = unit.damage;
+    record.reserved = unit.equipmentReserved;
+    record.disabledSlots = unit.disabledSlots;
+    record.markedSlots = unit.markedSlots;
+    write(writer, record);
 
     if ((unit.flags & unit_flag::titan) == 0U)
     {
         return;
     }
 
-    for (const int quantity : unit.quantity)
-    {
-        put32(&writer, quantity);
-    }
+    battle_file::TitanRecord titan;
+    titan.quantity = unit.quantity;
 
     for (int i = 0; i < slot_rules::mountSlots; i++)
     {
-        put32(&writer, mountedKey(unit, i));
+        titan.weapons.at(i) = mountedKey(unit, i);
     }
 
-    for (const auto page : unit.pages)
-    {
-        put32(&writer, page);
-    }
+    std::ranges::copy(unit.pages, titan.pages.begin());
+    write(writer, titan);
 }
 
 bool readEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
 {
     constexpr unsigned driveMask = 0xc000U;
     const UnitType & type = *unit.unitType;
-    unit.capacity = byte(&reader);
-    unit.shieldsDown = byte(&reader);
-    unit.damage = byte(&reader);
-    unit.equipmentReserved = byte(&reader);
-    unit.disabledSlots = word(&reader);
-    unit.markedSlots = word(&reader);
+    const auto record = decode<battle_file::EquipmentRecord>(reader);
+
+    if (!record)
+    {
+        return false;
+    }
+
+    unit.capacity = record->capacity;
+    unit.shieldsDown = record->shieldsDown;
+    unit.damage = record->damage;
+    unit.equipmentReserved = record->reserved;
+    unit.disabledSlots = record->disabledSlots;
+    unit.markedSlots = record->markedSlots;
 
     const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
 
@@ -197,7 +198,7 @@ bool readEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
 
     if ((unit.flags & unit_flag::titan) == 0U)
     {
-        return !reader.failed;
+        return true;
     }
 
     return validBanks(unit) && readTitanEquipment(reader, unit, catalog);

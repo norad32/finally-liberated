@@ -1,5 +1,4 @@
 #include "fl/campaign/regions.hpp"
-#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
@@ -8,9 +7,13 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -22,19 +25,7 @@ namespace
 {
 
 namespace reg = regiment_record;
-
-int population(unsigned mask)
-{
-    int count = 0;
-
-    while (mask != 0U)
-    {
-        mask &= mask - 1;
-        count++;
-    }
-
-    return count;
-}
+namespace roster_file = save_io::roster_file;
 
 } // namespace
 
@@ -42,10 +33,10 @@ int population(unsigned mask)
    Validate even skipped armies: they share the same variable-length stream. */
 bool readRegiment(Reader * reader, Regiment * dest, const Catalog * catalog)
 {
-    const auto army = reader->read(reg::bytes);
+    const uint8_t * start = reader->p;
+    const auto record = save_io::decode<roster_file::RegimentRecord>(*reader);
 
-    if ((!army) || (storage::at(*army, reg::presence) > reg::slotMask) ||
-        (population(storage::at(*army, reg::presence)) != storage::at(*army, reg::count)))
+    if (!record || (record->companyMask > reg::slotMask) || (std::popcount(record->companyMask) != record->companies))
     {
         return false;
     }
@@ -53,30 +44,26 @@ bool readRegiment(Reader * reader, Regiment * dest, const Catalog * catalog)
     if (dest != nullptr)
     {
         dest->detachmentCount = 0;
-        dest->companies = storage::at(*army, reg::count);
-        Reader grid = {.p = army->subspan(reg::grid).data(), .left = reg::gridBytes, .failed = false};
+        dest->companies = record->companies;
 
         for (int i = 0; i < board::detachmentSlots; i++)
         {
             for (int j = 0; j < board::unitsPerCard; j++)
             {
-                Position * position = &dest->strips.at(i).at(j);
-                position->x = binary::signedDword(&grid);
-                position->y = binary::signedDword(&grid);
-                position->facing = binary::signedDword(&grid);
-                dword(&grid);
+                const auto & place = record->places.at(i).at(j);
+                dest->strips.at(i).at(j) = {.x = place.x, .y = place.y, .facing = place.facing};
             }
         }
     }
 
     for (int i = 0; i < 4; i++)
     {
-        if ((storage::at(*army, reg::presence) & binary::bit(i)) == 0)
+        if ((record->companyMask & binary::bit(i)) == 0U)
         {
             continue;
         }
 
-        if (!readRegionalCompany(reader, dest, i, army->data(), catalog))
+        if (!readRegionalCompany(reader, dest, i, start, catalog))
         {
             return false;
         }
@@ -115,27 +102,24 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint
         }
     }
 
-    const auto company = reader->read(reg::companyBytes);
+    const auto company = save_io::decode<roster_file::CompanyRecord>(*reader);
 
-    if ((!company) || (storage::at(*company, reg::companyMask) > reg::slotMask) ||
-        (population(storage::at(*company, reg::companyMask)) != storage::at(*company, reg::count)))
+    if (!company || (company->slotMask > reg::slotMask) || (std::popcount(company->slotMask) != company->detachments))
     {
         return false;
     }
 
     if (dest != nullptr)
     {
-        dest->cursor.at(index) = storage::at(*company, reg::cursor);
-        dest->nextSerial.at(index) = storage::at(*company, reg::serial);
-        const auto leader = std::span{dest->leaders.at(index)};
-        memcpy(leader.data(), company->data(), reg::cursor);
-        memcpy(leader.subspan(reg::cursor).data(), company->subspan(reg::leaderTail).data(), reg::leaderTailBytes);
+        dest->cursor.at(index) = company->currentSlot;
+        dest->nextSerial.at(index) = company->nextSerial;
+        auto * const tail = std::ranges::copy(company->leader, dest->leaders.at(index).begin()).out;
+        std::ranges::copy(company->leaderTail, tail);
     }
 
     for (int j = 0; j < 4; j++)
     {
-        if (((storage::at(*company, reg::companyMask) & binary::bit(j)) != 0) &&
-            !readDetachment(reader, dest, index, j, army, catalog))
+        if (((company->slotMask & binary::bit(j)) != 0U) && !readDetachment(reader, dest, index, j, army, catalog))
         {
             return false;
         }
@@ -146,22 +130,19 @@ bool readRegionalCompany(Reader * reader, Regiment * dest, int index, const uint
 
 bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_t * army, const Catalog * catalog)
 {
-    const auto slot = reader->read(reg::detachmentBytes);
+    const size_t offset = static_cast<size_t>(reader->p - army);
+    const auto record = save_io::decode<roster_file::DetachmentRecord>(*reader);
 
-    if (!slot)
+    if (!record)
     {
         return false;
     }
 
-    const DetachmentCard * card =
-        findDetachmentCard(catalog,
-                           static_cast<int>(storage::at(*slot, reserve_record::keyLow) |
-                                            (unsigned{storage::at(*slot, reserve_record::keyHigh)} << binary::byteBits)));
-    const unsigned live = (unsigned{storage::at(*slot, reserve_record::high)} << binary::wordBits) |
-                          (unsigned{storage::at(*slot, reserve_record::middle)} << binary::byteBits) |
-                          storage::at(*slot, reserve_record::low);
+    const DetachmentCard * card = findDetachmentCard(catalog, record->card);
+    const auto [high, middle, low] = record->live;
+    const unsigned live = (unsigned{high} << binary::wordBits) | (unsigned{middle} << binary::byteBits) | low;
 
-    if ((card == nullptr) || (population(live) != storage::at(*slot, reserve_record::strength)) ||
+    if ((card == nullptr) || (std::popcount(live) != record->strength) ||
         ((live & (binary::bit(reg::liveBits - card->count) - 1)) != 0U))
     {
         return false;
@@ -173,13 +154,13 @@ bool readDetachment(Reader * reader, Regiment * dest, int i, int j, const uint8_
         dest->keys.at(index) = card->key;
         dest->company.at(index) = i;
         dest->slots.at(index) = j + 1;
-        dest->strength.at(index) = storage::at(*slot, reserve_record::strength);
+        dest->strength.at(index) = record->strength;
         dest->live.at(index) = live;
-        dest->experience.at(index) = slot->front();
-        dest->serial.at(index) = storage::at(*slot, 1);
-        dest->tail.at(index) = storage::at(*slot, reserve_record::region);
-        dest->slotOffset.at(index) = static_cast<size_t>(slot->data() - army);
-        memcpy(dest->names.at(index).data(), slot->subspan(reserve_record::name).data(), record_size::titleBytes);
+        dest->experience.at(index) = record->experience;
+        dest->serial.at(index) = record->serial;
+        dest->tail.at(index) = record->home;
+        dest->slotOffset.at(index) = offset;
+        std::ranges::copy(record->name, dest->names.at(index).begin());
         dest->names.at(index).at(record_size::titleBytes) = 0;
     }
 

@@ -4,7 +4,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"
 #include <cstdint>
@@ -62,20 +62,19 @@ bool validSelectionSide(const Session & session, Phase phase, int side)
 
 void writeSelection(Writer & writer, const Session & session)
 {
-    // The file uses one-based unit IDs, not positions in the compacted unit array.
+    const auto reference = [](const Unit & unit) { return std::to_underlying(unit.id) + 1; };
     const Battle & battle = *session.battle;
     const Unit & selected = session.units.at(session.selected);
-    put32(&writer, battle.noSelection || selected.detached ? 0 : std::to_underlying(selected.id) + 1);
-    put32(&writer, battle.laterTarget);
-    put32(&writer, static_cast<uint32_t>(battle.strikeUsed));
-    const int prior = battle.priorSelection;
-    put32(&writer, prior < 0 ? 0 : std::to_underlying(session.units.at(prior).id) + 1);
+    battle_file::SelectionRecord record;
+    record.selected = battle.noSelection || selected.detached ? 0 : reference(selected);
+    record.laterTarget = battle.laterTarget;
+    record.strikeUsed = static_cast<uint32_t>(battle.strikeUsed);
+    record.priorSelection = battle.priorSelection < 0 ? 0 : reference(session.units.at(battle.priorSelection));
+    write(writer, record);
 }
 
-SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
+SelectionStatus restoreSelection(Session & session, unsigned selected, Phase phase)
 {
-    const unsigned selected = dword(&reader);
-
     if ((phase == Phase::Withdrawing) && (!validWithdrawal(session) || (selected != 0U)))
     {
         return SelectionStatus::Invalid;
@@ -108,19 +107,18 @@ SelectionStatus readSelection(Reader & reader, Session & session, Phase phase)
     return SelectionStatus::Invalid;
 }
 
-bool readStrike(Reader & reader, Session & session, SelectionStatus selection)
+bool restoreStrike(Session & session, const battle_file::SelectionRecord & record, SelectionStatus selection)
 {
-    const unsigned laterTarget = dword(&reader);
-    const unsigned used = dword(&reader);
-    const unsigned prior = dword(&reader);
+    const unsigned used = record.strikeUsed;
+    const unsigned prior = record.priorSelection;
 
-    if (reader.failed || (used > 1U) || ((prior != 0U) && (used == 0U)))
+    if ((used > 1U) || ((prior != 0U) && (used == 0U)))
     {
         return false;
     }
 
     auto & battle = *session.battle;
-    battle.laterTarget = laterTarget;
+    battle.laterTarget = record.laterTarget;
     battle.strikeUsed = used != 0U;
 
     if ((session.flags & session_flag::quickBattle) == 0)

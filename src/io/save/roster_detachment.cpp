@@ -3,10 +3,12 @@
 #include "fl/battle/region.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"
+#include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace save_io
@@ -20,20 +22,22 @@ void writeRosterDetachment(Writer & writer,
 {
     const bool campaign = kind == RosterKind::Campaign;
     const int startingExperience = kind == RosterKind::QuickBattle ? card.experience : 1;
-    put8(&writer, campaign ? roster.experience.at(index) : startingExperience);
-    put8(&writer, kind == RosterKind::Preset ? index + 1 : roster.serial.at(index));
-    append(&writer, roster.names.at(index).data(), record_size::titleBytes);
-    put8(&writer, campaign ? roster.strength.at(index) : card.count);
-
-    // Only the three-byte survivor mask is big-endian. The card key is little-endian.
+    roster_file::DetachmentRecord record;
+    record.experience = campaign ? roster.experience.at(index) : startingExperience;
+    record.serial = kind == RosterKind::Preset ? index + 1 : roster.serial.at(index);
+    std::copy_n(roster.names.at(index).begin(), record.name.size(), record.name.begin());
+    record.strength = campaign ? roster.strength.at(index) : card.count;
     const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
-    put8(&writer, live >> binary::wordBits);
-    put8(&writer, live >> binary::byteBits);
-    put8(&writer, live);
-    put16(&writer, card.key);
-    put8(&writer, roster.status.at(index));
-    put8(&writer, roster.understrength.at(index));
-    put8(&writer, roster.tail.at(index));
+    record.live = {
+        static_cast<uint8_t>(live >> binary::wordBits),
+        static_cast<uint8_t>(live >> binary::byteBits),
+        static_cast<uint8_t>(live),
+    };
+    record.card = card.key;
+    record.status = roster.status.at(index);
+    record.understrength = roster.understrength.at(index);
+    record.home = roster.tail.at(index);
+    write(writer, record);
 }
 
 bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side)

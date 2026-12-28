@@ -2,10 +2,12 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/regiment_record.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_detachment.hpp"
 #include "io/save/writer.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -28,8 +30,6 @@ RosterKind RosterSource::kind(const Session & session) const
 
 namespace
 {
-
-namespace reg = regiment_record;
 
 struct CompanySlots
 {
@@ -96,27 +96,38 @@ void writeCompany(Writer & writer, const Session & session, RosterSource source,
     {
         // Imported labels and padding follow the company, not its previous slot.
         const auto & original = source.force->originals.at(company);
-        auto header = original.bytes;
-        header.at(original.header + reg::cursor) = roster.currentSlot.at(company);
-        header.at(original.header + reg::count) = static_cast<uint8_t>(slots.count);
-        header.at(original.header + reg::companyMask) = static_cast<uint8_t>(slots.mask);
-        header.at(original.header + reg::serial) = nextSerial;
-        append(&writer, header.data(), original.header + reg::companyBytes);
+        Reader imported{.p = original.bytes.data(), .left = original.bytes.size(), .failed = false};
+        append(&writer, take(&imported, original.header), original.header);
+        auto record = decode<roster_file::CompanyRecord>(imported);
+
+        if (!record)
+        {
+            writer.failed = true;
+            return;
+        }
+
+        record->currentSlot = roster.currentSlot.at(company);
+        record->detachments = static_cast<uint8_t>(slots.count);
+        record->slotMask = static_cast<uint8_t>(slots.mask);
+        record->nextSerial = nextSerial;
+        write(writer, *record);
         return;
     }
 
     writeLabels(writer, session, source, company);
     const auto kind = source.kind(session);
     const bool preset = kind == RosterKind::Preset;
-    const auto & leader = preset ? session.company_leader : roster.leader.at(company);
-    append(&writer, leader.data(), reg::cursor);
-    put8(&writer, preset ? 3 : roster.currentSlot.at(company));
-    put8(&writer, slots.count);
-    put32(&writer, slots.mask << binary::wordBits);
-    append(&writer, std::span{leader}.subspan(reg::cursor).data(), reg::leaderTailBytes);
-    put8(&writer, ((kind == RosterKind::Campaign) && (nextSerial != 0U)) ? nextSerial : slots.count + 1);
-    put8(&writer, 0);
-    put8(&writer, UINT8_MAX);
+    const auto leader = std::span{preset ? session.company_leader : roster.leader.at(company)};
+    roster_file::CompanyRecord record;
+    std::ranges::copy(leader.first(record.leader.size()), record.leader.begin());
+    std::ranges::copy(leader.subspan(record.leader.size()), record.leaderTail.begin());
+    record.currentSlot = preset ? 3 : roster.currentSlot.at(company);
+    record.detachments = static_cast<uint8_t>(slots.count);
+    record.slotMask = static_cast<uint8_t>(slots.mask);
+    record.nextSerial =
+        static_cast<uint8_t>(((kind == RosterKind::Campaign) && (nextSerial != 0U)) ? nextSerial : slots.count + 1);
+    record.home = UINT8_MAX;
+    write(writer, record);
 }
 
 } // namespace

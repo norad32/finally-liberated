@@ -3,9 +3,12 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/header_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -34,39 +37,21 @@ int offensiveTurn(const char * map)
     return 0;
 }
 
-bool readStrategicMapHeader(Session & session, Reader & tail)
+bool restoreProgress(Session & session, const header_file::CampaignRecord & record)
 {
-    session.scenes_requested = dword(&tail);
-    const auto flags = tail.read(session.unlocks.size());
-
-    if (!flags)
+    if ((record.strength != slot_rules::initialStrength) ||
+        std::ranges::any_of(record.unlocks, [](uint8_t unlocked) { return unlocked > 1; }))
     {
         return false;
     }
 
-    for (int i = 0; i < 3; i++)
-    {
-        session.targets.at(i) = byte(&tail);
-    }
-
-    if (word(&tail) != slot_rules::initialStrength)
-    {
-        return false;
-    }
-
-    for (const auto flag : *flags)
-    {
-        if (flag > 1)
-        {
-            return false;
-        }
-    }
-
-    memcpy(session.unlocks.data(), flags->data(), flags->size());
-    session.stage = byte(&tail);
-    session.substep = byte(&tail);
-
-    return tail.left == game_limits::campaignPathBytes + sizeof(uint32_t);
+    session.scenes_seen = record.scenesSeen;
+    session.scenes_requested = record.scenesRequested;
+    session.unlocks = record.unlocks;
+    session.targets = record.targets;
+    session.stage = record.stage;
+    session.substep = record.substep;
+    return true;
 }
 
 bool checkCounterStage(const Session & session, bool defended)
@@ -181,12 +166,12 @@ bool checkCampaignStage(const Session & session, unsigned scenario, const Campai
     return session.substep == UINT8_MAX;
 }
 
-bool readOutcome(Reader & tail, CampaignLoad & load)
+bool restoreOutcome(const header_file::CampaignRecord & record, CampaignLoad & load)
 {
-    load.victory = byte(&tail);
-    load.noLeader = byte(&tail);
+    load.victory = record.victory;
+    load.noLeader = record.noLeader;
 
-    if ((load.victory > 1) || (load.noLeader > 1) || (word(&tail) != 0U) || (load.attacking && (load.victory == 0U)))
+    if ((load.victory > 1) || (load.noLeader > 1) || (record.unused != 0U) || (load.attacking && (load.victory == 0U)))
     {
         return false;
     }
@@ -206,15 +191,15 @@ bool readCampaignStage(Session & session, unsigned scenario, CampaignLoad & load
 {
     load.scenario = scenario;
     load.tactical = (session.flags & session_flag::tacticalSave) != 0;
-    Reader tail = session.saved_session;
-    session.scenes_seen = dword(&tail);
+    Reader saved = session.saved_session;
+    const auto record = decode<header_file::CampaignRecord>(saved);
 
-    if (!readStrategicMapHeader(session, tail))
+    if (!record || !restoreProgress(session, *record))
     {
         return false;
     }
 
-    load.path = savedPath(tail);
+    load.path = savedPath(session.saved_session);
     const std::string_view path{load.path.data()};
 
     if (!path.starts_with("mpp\\") || (path.size() == game_limits::campaignPathBytes))
@@ -227,7 +212,7 @@ bool readCampaignStage(Session & session, unsigned scenario, CampaignLoad & load
     const char * map = path.substr(4).data();
 
     return identifyCampaign(session, scenario, map, load) && identifyOffensive(session, scenario, map, load) &&
-           checkCampaignStage(session, scenario, load) && readOutcome(tail, load);
+           checkCampaignStage(session, scenario, load) && restoreOutcome(*record, load);
 }
 
 bool isRegionalBattle(const Session & session)

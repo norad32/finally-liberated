@@ -575,3 +575,22 @@ TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_KeepOldSave_If_NewOneCannotBeLoad
     CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::NotLoadable);
     CHECK(read("2.dat") == "previous");
 }
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SurviveDamagedBytes", "[io][save][staging]")
+{
+    const auto intact = read("2.dat");
+
+    // Prime steps reach every kind of field without trying all bytes.
+    for (size_t offset = 0; offset < intact.size(); offset += offset < battleOffset ? 211 : 3)
+    {
+        auto damaged = intact;
+        damaged.at(offset) = static_cast<char>(UINT8_MAX - static_cast<uint8_t>(damaged.at(offset)));
+        write("2.dat", damaged);
+        const auto loaded = loadSlot(game.get(), 2);
+        CHECK((loaded || !loaded.error().detail.empty()));
+        endSession(game.get());
+    }
+
+    write("2.dat", intact);
+    CHECK(loadSlot(game.get(), 2));
+}

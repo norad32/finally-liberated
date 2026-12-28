@@ -3,9 +3,10 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/writer.hpp"
-#include <cstdint>
 #include <utility>
 
 namespace save_io
@@ -19,10 +20,12 @@ void writeObjectives(Writer & writer, const Session & session, const Region & re
     // the saved region suffix retains the strategic coordinate order.
     for (int i = static_cast<int>(region.objectiveCount) - 1; i >= 0; i--)
     {
-        put32(&writer, 0);
-        put32(&writer, region.objectives.at(i).front());
-        put32(&writer, region.objectives.at(i).at(1));
-        put32(&writer, session.objectiveOwner.at(i));
+        const auto [x, y] = region.objectives.at(i);
+        battle_file::ObjectiveRecord record;
+        record.x = x;
+        record.y = y;
+        record.owner = session.objectiveOwner.at(i);
+        write(writer, record);
     }
 }
 
@@ -48,24 +51,17 @@ bool readObjectives(Reader & reader, Session & session, Region & region, bool qu
 
     for (unsigned i = 0; i < count; i++)
     {
-        if (dword(&reader) != 0U)
+        const auto record = decode<battle_file::ObjectiveRecord>(reader);
+
+        if (!record || (record->unused != 0U) || std::cmp_greater_equal(record->x, session.map.width) ||
+            std::cmp_greater_equal(record->y, session.map.height - map_limits::rowBias) || (record->owner < -1) ||
+            (record->owner > (mustBeUnclaimed ? -1 : 1)))
         {
             return false;
         }
 
-        const unsigned x = dword(&reader);
-        const unsigned y = dword(&reader);
-        const unsigned owner = dword(&reader);
-
-        if (std::cmp_greater_equal(x, session.map.width) ||
-            std::cmp_greater_equal(y, session.map.height - map_limits::rowBias) ||
-            ((owner != UINT32_MAX) && (mustBeUnclaimed || (owner > 1))))
-        {
-            return false;
-        }
-
-        session.objectiveOwner.at(i) = owner == UINT32_MAX ? -1 : static_cast<int>(owner);
-        region.objectives.at(i) = {x, y};
+        session.objectiveOwner.at(i) = record->owner;
+        region.objectives.at(i) = {record->x, record->y};
     }
 
     return !reader.failed;

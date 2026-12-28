@@ -11,6 +11,8 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
 #include "io/save/writer.hpp"
@@ -28,12 +30,14 @@ void writeFallen(Writer * writer, const Battle & battle)
     for (int i = 0; i < battle.recordedCount; i++)
     {
         const Fallen & item = battle.fallen.at(battle.lossOrder.at(i));
-        put16(writer, item.cell.x);
-        put16(writer, item.cell.y);
-        put16(writer, item.x);
-        put16(writer, item.y);
-        put32(writer, item.key);
-        put16(writer, item.frame);
+        battle_file::LossRecord record;
+        record.column = item.cell.x;
+        record.row = static_cast<int16_t>(item.cell.y);
+        record.x = item.x;
+        record.y = static_cast<int16_t>(item.y);
+        record.unitType = item.key;
+        record.frame = item.frame;
+        write(*writer, record);
     }
 }
 
@@ -115,16 +119,6 @@ void subtractSurvivors(const Session * session, LossLedger & ledger, int unitTyp
     }
 }
 
-void readLoss(Reader * reader, Fallen & item)
-{
-    item.cell.x = word(reader);
-    item.cell.y = static_cast<int16_t>(word(reader));
-    item.x = word(reader);
-    item.y = static_cast<int16_t>(word(reader));
-    item.key = binary::signedDword(reader);
-    item.frame = word(reader);
-}
-
 const UnitType * accountLoss(const Session * session, const Fallen & item, LossLedger & ledger, int unitTypeCount)
 {
     constexpr unsigned wreckVariation = 0x1007U;
@@ -188,7 +182,18 @@ bool readFallen(Session * session, Reader * reader)
     {
         Fallen & item = session->battle->fallen.at(i);
         session->battle->lossOrder.at(i) = i;
-        readLoss(reader, item);
+        const auto record = decode<battle_file::LossRecord>(*reader);
+
+        if (!record)
+        {
+            return false;
+        }
+
+        item.cell = {.x = record->column, .y = record->row};
+        item.x = record->x;
+        item.y = record->y;
+        item.key = record->unitType;
+        item.frame = record->frame;
         const UnitType * unitType = accountLoss(session, item, ledger, unitTypeCount);
 
         if (unitType == nullptr)

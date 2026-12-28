@@ -6,6 +6,8 @@
 #include "fl/battle/state.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
@@ -23,17 +25,18 @@ namespace save_io
 
 void writeBattleHeader(Writer & writer, const Session & session)
 {
-    put32(&writer, session.viewer);
-    put32(&writer, session.battle->phase.code());
-    put32(&writer, session.actionMode);
-    put32(&writer, 0);
-    put32(&writer, weapon_bank::mask(session.battle->bank));
-    put32(&writer, session.round);
-    put32(&writer, session.turn);
-    put32(&writer, static_cast<uint32_t>(session.battle->forceFields));
-    put32(&writer, session.enemyRegion);
-    put32(&writer, session.review);
-    put32(&writer, session.zoom);
+    battle_file::BattleRecord record;
+    record.viewer = session.viewer;
+    record.phase = session.battle->phase.code();
+    record.actionMode = session.actionMode;
+    record.bankMask = weapon_bank::mask(session.battle->bank);
+    record.round = session.round;
+    record.turn = session.turn;
+    record.forceFields = static_cast<uint32_t>(session.battle->forceFields);
+    record.region = session.enemyRegion;
+    record.review = session.review;
+    record.zoom = session.zoom;
+    write(writer, record);
 }
 
 // Points end combat. Bound the work of importing a long offensive: shield
@@ -126,7 +129,13 @@ bool validReview(const Session & session, unsigned review)
 
 std::optional<BattleHeader> readBattleHeader(SaveReader & reader, Session & session, bool shared)
 {
-    const unsigned viewer = dword(&reader);
+    const auto record = decode<battle_file::BattleRecord>(reader);
+
+    if (!record)
+    {
+        return std::nullopt;
+    }
+
     // Quick Battle rosters already name the humans. A campaign defender always moves second.
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
 
@@ -135,71 +144,46 @@ std::optional<BattleHeader> readBattleHeader(SaveReader & reader, Session & sess
         setOnlyHuman(session, static_cast<int>((session.flags & session_flag::defense) != 0));
     }
 
-    if ((viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(viewer)))
+    if ((record->viewer >= session.armies.size()) || !isHuman(session, static_cast<int>(record->viewer)))
     {
         return std::nullopt;
     }
 
-    session.viewer = static_cast<int>(viewer);
-    const unsigned number = dword(&reader);
+    session.viewer = static_cast<int>(record->viewer);
     constexpr std::array saved = {Phase::Idle, Phase::PulsesActive, Phase::Withdrawing, Phase::Handover};
 
-    if (!std::ranges::contains(saved, number, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }))
+    if (!std::ranges::contains(saved, record->phase, [](Phase phase) { return unsigned{std::to_underlying(phase)}; }) ||
+        (record->actionMode > 1U) || (record->unused != 0U))
     {
         return std::nullopt;
     }
 
-    const auto phase = static_cast<Phase>(number);
+    const auto phase = static_cast<Phase>(record->phase);
+    session.actionMode = static_cast<int>(record->actionMode);
 
-    session.actionMode = binary::signedDword(&reader);
-
-    if ((static_cast<unsigned>(session.actionMode) > 1) || (dword(&reader) != 0U))
-    {
-        return std::nullopt;
-    }
-
-    const unsigned mask = dword(&reader);
-
-    while ((session.saved_bank < weaponBanks) && (mask != weapon_bank::mask(session.saved_bank)))
+    while ((session.saved_bank < weaponBanks) && (record->bankMask != weapon_bank::mask(session.saved_bank)))
     {
         session.saved_bank++;
     }
 
-    session.round = binary::signedDword(&reader);
-    session.turn = binary::signedDword(&reader);
-    const unsigned fields = dword(&reader);
+    session.round = record->round;
+    session.turn = record->turn;
 
-    if (!validTurn(session, phase, fields, shared))
+    if (!validTurn(session, phase, record->forceFields, shared) || !validBattleMap(session, quick, record->region))
     {
         return std::nullopt;
     }
 
-    const int regionId = binary::signedDword(&reader);
+    session.enemyRegion = record->region;
 
-    if (!validBattleMap(session, quick, regionId))
+    if (!validReview(session, record->review) || ((record->zoom != board::fullZoom) && (record->zoom != 4)))
     {
         return std::nullopt;
     }
 
-    session.enemyRegion = regionId;
-    const unsigned review = dword(&reader);
-
-    if (!validReview(session, review))
-    {
-        return std::nullopt;
-    }
-
-    session.review = static_cast<int>(review);
-    // A short high word can still leave a valid zoom. Preserve the sticky
-    // read error for the structure list after map loading.
-    session.zoom = binary::signedDword(&reader);
-
-    if ((session.zoom != board::fullZoom) && (session.zoom != 4))
-    {
-        return std::nullopt;
-    }
-
-    return BattleHeader{.phase = phase, .fields = fields, .quick = quick};
+    session.review = static_cast<int>(record->review);
+    session.zoom = record->zoom;
+    return BattleHeader{.phase = phase, .fields = record->forceFields, .quick = quick};
 }
 
 } // namespace save_io

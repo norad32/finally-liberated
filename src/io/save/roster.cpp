@@ -8,6 +8,8 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
@@ -28,25 +30,22 @@ constexpr int playerSlots = game_limits::armySlots;
 
 void writeImportedHeader(Writer & writer, const CampaignForce & force)
 {
+    // Retain the original name, padding and grid when the regiment moves.
     Reader reader = force.source;
-    const auto base = reader.read(reg::bytes);
+    auto record = decode<roster_file::RegimentRecord>(reader);
 
-    if (!base)
+    if (!record)
     {
         writer.failed = true;
         return;
     }
 
-    // Retain the original name, padding and grid when the regiment moves.
-    append(&writer, base->data(), reg::cursor);
-    put8(&writer, force.roster.currentCompany);
-    put8(&writer, force.companies);
-    append(&writer, base->subspan(reg::count + 1).data(), reg::presence - reg::count - 1);
-    put8(&writer, force.roster.mask);
-    put8(&writer, storage::at(*base, reg::presence + 1));
-    put8(&writer, force.roster.region);
-    put8(&writer, force.actions);
-    append(&writer, base->subspan(reg::grid).data(), reg::gridBytes);
+    record->currentCompany = force.roster.currentCompany;
+    record->companies = force.companies;
+    record->companyMask = force.roster.mask;
+    record->region = force.roster.region;
+    record->actions = force.actions;
+    write(writer, *record);
 }
 
 void writeRoster(Writer & writer, const Session & session, RosterSource source)
@@ -73,24 +72,22 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
     const int count = force != nullptr ? force->companies : session.armies.at(source.side).companies;
     const unsigned present = preset ? 1 : roster.mask;
     const auto & name = force != nullptr ? force->name : session.regiment;
-    append(&writer, name.data(), record_size::titleBytes);
-    put8(&writer, 0);
-    put8(&writer, preset ? 0 : roster.currentCompany);
-    put8(&writer, preset ? 1 : count);
-    put8(&writer, 1);
-    put32(&writer, present << binary::wordBits);
-    put8(&writer, preset ? session.enemyRegion : roster.region);
-    put8(&writer, force != nullptr ? force->actions : 1);
+    roster_file::RegimentRecord record;
+    std::copy_n(name.begin(), record.name.size(), record.name.begin());
+    record.currentCompany = preset ? 0 : roster.currentCompany;
+    record.companies = preset ? 1 : count;
+    record.unknown2.front() = 1;
+    record.companyMask = present;
+    record.region = preset ? session.enemyRegion : roster.region;
+    record.actions = force != nullptr ? force->actions : 1;
 
     // Fresh rosters have an empty strategic grid, even after tactical deployment.
-    for (int i = 0; i < board::detachmentSlots * board::unitsPerCard; i++)
+    for (auto & strip : record.places)
     {
-        put32(&writer, 0);
-        put32(&writer, -2);
-        put32(&writer, 0);
-        put32(&writer, 0);
+        strip.fill({.y = -2});
     }
 
+    write(writer, record);
     writeRosterCompanies(writer, session, source, present);
 }
 

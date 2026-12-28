@@ -11,6 +11,8 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/io/save/fields.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
@@ -232,7 +234,14 @@ bool restoreBattle(SaveReader & reader, Game & game)
         return false;
     }
 
-    const auto selection = readSelection(reader, session, header->phase);
+    const auto saved = decode<battle_file::SelectionRecord>(reader);
+
+    if (!saved)
+    {
+        return false;
+    }
+
+    const auto selection = restoreSelection(session, saved->selected, header->phase);
 
     if (selection == SelectionStatus::Invalid)
     {
@@ -244,7 +253,7 @@ bool restoreBattle(SaveReader & reader, Game & game)
         return reader.reject(LoadFailure::ContentMissing, "cannot load the pictures of the battle");
     }
 
-    if (!readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
+    if (!restoreStrike(session, *saved, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
         !save_io::loadPulses(&game, &reader, header->phase) || !readFallen(&session, &reader))
     {
         return reader.reject(LoadFailure::Damaged, "the aircraft, pulse fields or losses don't fit");

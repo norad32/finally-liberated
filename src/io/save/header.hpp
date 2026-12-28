@@ -22,7 +22,7 @@ enum class HeaderStatus : uint8_t
 
 struct SlotHeader
 {
-    unsigned version{};
+    int version{};
     unsigned scenario{};
     int budget{};
     int side{};

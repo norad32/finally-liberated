@@ -8,13 +8,15 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/aircraft_pose.hpp"
 #include "io/save/format.hpp"
 #include "io/save/save_reader.hpp"
 #include "io/save/writer.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -130,70 +132,73 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
 
 void writeUnitHeader(Writer & writer, const Unit & unit, int frame)
 {
-    put16(&writer, unit.position.x);
-    put16(&writer, unit.position.y);
-    put32(&writer, unit.flags);
-    put16(&writer, unit.movement);
-    put16(&writer, unit.uses);
-    put16(&writer, unit.snapFireShots);
-    put16(&writer, unit.position.facing);
-    put16(&writer, unit.formationX);
-    put16(&writer, unit.formationY);
-    put16(&writer, unit.route.goal.x);
-    put16(&writer, unit.route.goal.y);
-    put32(&writer, unit.route.count);
+    battle_file::UnitRecord record;
+    record.x = static_cast<int16_t>(unit.position.x);
+    record.y = static_cast<int16_t>(unit.position.y);
+    record.flags = unit.flags;
+    record.movement = unit.movement;
+    record.uses = unit.uses;
+    record.snapFireShots = unit.snapFireShots;
+    record.facing = unit.position.facing;
+    record.formationX = unit.formationX;
+    record.formationY = unit.formationY;
+    record.goalX = static_cast<int16_t>(unit.route.goal.x);
+    record.goalY = static_cast<int16_t>(unit.route.goal.y);
+    record.runCount = unit.route.count;
 
     // All eight pairs are persisted, including unused bytes after arrival.
-    for (const Run run : unit.route.runs)
+    for (size_t i = 0; i < record.runs.size(); i++)
     {
-        put8(&writer, run.length);
-        put8(&writer, run.direction);
+        const Run run = unit.route.runs.at(i);
+        record.runs.at(i) = {.length = run.length, .direction = run.direction};
     }
 
-    put32(&writer, unit.replacement != nullptr ? unit.replacement->key : 0);
-    put16(&writer, frame);
-    put32(&writer, std::to_underlying(unit.id));
-    // The position fraction holds prior Close Combat engagements until the next refresh.
-    put16(&writer, unit.engagements);
+    record.replacement = unit.replacement != nullptr ? unit.replacement->key : 0;
+    record.frame = frame;
+    record.id = std::to_underlying(unit.id);
+    record.engagements = unit.engagements;
+    write(writer, record);
 }
 
 std::optional<UnitHeader>
 readUnitHeader(SaveReader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot)
 {
-    unit.position.x = binary::signedWord(&reader);
-    unit.position.y = binary::signedWord(&reader);
-    unit.flags = dword(&reader);
-    unit.movement = word(&reader);
-    unit.uses = word(&reader);
-    unit.snapFireShots = word(&reader);
-    unit.position.facing = word(&reader);
-    unit.formationX = binary::signedWord(&reader);
-    unit.formationY = binary::signedWord(&reader);
-    unit.route.goal.x = binary::signedWord(&reader);
-    unit.route.goal.y = binary::signedWord(&reader);
-    const uint32_t runs = dword(&reader);
+    const auto record = decode<battle_file::UnitRecord>(reader);
 
-    unit.route.count = runs == 1U ? 1 : 0;
-
-    for (auto & run : unit.route.runs)
-    {
-        run.length = byte(&reader);
-        run.direction = byte(&reader);
-    }
-
-    if (!restoreReplacement(reader, catalog, unit, dword(&reader)))
+    if (!record)
     {
         return std::nullopt;
     }
 
-    const int frame = word(&reader);
-    unit.id = UnitId{dword(&reader)};
-    unit.engagements = word(&reader);
+    unit.position = {.x = record->x, .y = record->y, .facing = record->facing};
+    unit.flags = record->flags;
+    unit.movement = record->movement;
+    unit.uses = record->uses;
+    unit.snapFireShots = record->snapFireShots;
+    unit.formationX = record->formationX;
+    unit.formationY = record->formationY;
+    unit.route.goal = {.x = record->goalX, .y = record->goalY};
+    unit.route.count = record->runCount == 1U ? 1 : 0;
+
+    for (size_t i = 0; i < record->runs.size(); i++)
+    {
+        const auto [length, direction] = record->runs.at(i);
+        unit.route.runs.at(i) = Run{.length = length, .direction = direction};
+    }
+
+    if (!restoreReplacement(reader, catalog, unit, record->replacement))
+    {
+        return std::nullopt;
+    }
+
+    const int frame = record->frame;
+    unit.id = UnitId{record->id};
+    unit.engagements = record->engagements;
     const bool parked = isParkedAircraft(session, unit);
     // A walk that was interrupted can leave this flag behind.
     unit.flags &= ~unit_flag::inTransit;
 
-    if ((unit.engagements > board::detachmentSlots * board::unitsPerCard) || reader.failed || (unit.id == UnitId{UINT32_MAX}) ||
+    if ((unit.engagements > board::detachmentSlots * board::unitsPerCard) || (unit.id == UnitId{UINT32_MAX}) ||
         !validLocation(session, unit, unitSlot, parked))
     {
         return std::nullopt;

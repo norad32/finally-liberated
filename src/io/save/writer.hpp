@@ -2,6 +2,7 @@
 
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -65,6 +66,13 @@ inline void append(Writer * writer, const void * data, size_t n)
     {
         std::ranges::fill(field, 0);
     }
+}
+
+template <typename Record>
+void write(Writer & writer, const Record & record)
+{
+    const auto bytes = encode(record);
+    append(&writer, bytes.data(), bytes.size());
 }
 
 inline void put8(Writer * writer, uint8_t v)
