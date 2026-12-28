@@ -54,7 +54,7 @@ finally-liberated "$game" "$profile/epic.ini" "$profile/SAV"
 
 For the AppImage, replace `finally-liberated` with the path to the file.
 
-The [player guide](docs/playing.md) covers original saves, settings,
+The [player guide](docs/playing.md) covers original saves, options,
 troubleshooting and known issues.
 
 ## Build from source

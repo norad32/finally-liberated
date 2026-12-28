@@ -135,7 +135,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | `C` | Centre on unit |
 | `G` | Toggle grid |
 | `P` | Toggle building transparency |
-| `V` | Toggle side panel |
+| `V` | Toggle interface panel |
 | `Z` / `X` | Zoom in / out |
 | `H` | Open the Codex |
 | Right-click a unit | Open its Codex entry |

@@ -46,7 +46,7 @@ struct BattleView
     int speed_button{};
     int displayedHover{};
     int displayedPassengerCount{};
-    Settings settings;
+    OptionsScreen optionsScreen;
     std::array<Button, 2> arrows;
     std::array<char, game_limits::orderBytes> order_error{};
     bool autosaveDue{}; // Written once no action is running any more.

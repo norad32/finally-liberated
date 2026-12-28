@@ -133,7 +133,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
         captureSquadPositions(battlefield, unit);
     }
 
-    // The compass and requested facing change immediately, the pose on the next route poll.
+    // The facing dial and requested facing change immediately, the pose on the next route poll.
     const int facing = board::facing(unitFrame(unit));
     unit.position.facing = board::withFacing(unit.position.facing, direction);
     unit.route = Route{.facing = facing, .goal = unit.position, .rotating = true, .inPlace = true};

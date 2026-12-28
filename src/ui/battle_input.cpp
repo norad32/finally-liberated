@@ -38,7 +38,7 @@
 #include <tuple>
 #include <utility>
 
-namespace tactical_layout
+namespace battle_input_layout
 {
 
 constexpr int titleMessage = 10016;
@@ -138,9 +138,9 @@ constexpr int entrenchError = 0x2724;
 constexpr int blockedPointer = 9;
 constexpr int heightStep = 16;
 
-} // namespace tactical_layout
+} // namespace battle_input_layout
 
-namespace tactical_id
+namespace battle_input_id
 {
 
 constexpr int zoomIn = 1030;
@@ -165,7 +165,7 @@ constexpr int rangeButton = 3210;
 constexpr int undo = 3220;
 constexpr int buttons = 26;
 
-} // namespace tactical_id
+} // namespace battle_input_id
 
 /* A word wrapping onto the next line leaves the preceding space in the first row's
    measured width. */
@@ -177,13 +177,13 @@ bool phaseMessages(const Game * game, BattleView & view)
     const Reader table = resource(game->session.view.messages.asFile(), "MouseMess");
     std::array<char, game_limits::messageBytes> text{};
 
-    if (!message(table, tactical_layout::titleMessage, text.data(), sizeof text) ||
+    if (!message(table, battle_input_layout::titleMessage, text.data(), sizeof text) ||
         !message(table,
-                 game->playMode != 0 ? tactical_layout::sharedSelectionMessage : tactical_layout::selectionMessage,
+                 game->playMode != 0 ? battle_input_layout::sharedSelectionMessage : battle_input_layout::selectionMessage,
                  view.detachmentDoneQuestion.data(),
                  sizeof view.detachmentDoneQuestion) ||
-        !message(table, tactical_layout::reviewMessage, view.field_question.data(), sizeof view.field_question) ||
-        !message(table, tactical_layout::ordersMessage, view.player_format.data(), sizeof view.player_format) ||
+        !message(table, battle_input_layout::reviewMessage, view.field_question.data(), sizeof view.field_question) ||
+        !message(table, battle_input_layout::ordersMessage, view.player_format.data(), sizeof view.player_format) ||
         (strncmp(view.player_format.data(), "%s", 2) != 0))
     {
         return false;
@@ -209,7 +209,7 @@ bool phaseMessages(const Game * game, BattleView & view)
             const std::array<char, 2> glyph{text.at(end), 0};
             width += textWidth(game->font.asFile(), glyph.data());
 
-            if (width > canvas::width * tactical_layout::maximumPercent / board::percent)
+            if (width > canvas::width * battle_input_layout::maximumPercent / board::percent)
             {
                 if ((text.at(end) != ' ') && (space != line))
                 {
@@ -249,13 +249,13 @@ bool phaseMessages(const Game * game, BattleView & view)
 
 bool loadPanelControls(const Game * game, BattleView & view, Reader & reader, bool ork)
 {
-    for (int i = 0; i < tactical_id::buttons; i++)
+    for (int i = 0; i < battle_input_id::buttons; i++)
     {
         if (i == 2)
         {
             for (int j = 0; j < battle_order::SetSpeed::fastest; j++)
             {
-                if ((dword(&reader) != 1) || (dword(&reader) != static_cast<unsigned>(tactical_id::speedButton + j + 1)))
+                if ((dword(&reader) != 1) || (dword(&reader) != static_cast<unsigned>(battle_input_id::speedButton + j + 1)))
                 {
                     return false;
                 }
@@ -272,14 +272,14 @@ bool loadPanelControls(const Game * game, BattleView & view, Reader & reader, bo
                     return false;
                 }
 
-                take(&reader, tactical_layout::headerBytes);
+                take(&reader, battle_input_layout::headerBytes);
             }
         }
 
         Reader alternate = reader;
 
         if (!readButton(&view.buttons.at(i), game->root, &reader) ||
-            (ork && !readTacticalButton(&view.ork_buttons.at(i), game->root, &alternate, true)))
+            (ork && !readBattleButton(&view.ork_buttons.at(i), game->root, &alternate, true)))
         {
             return false;
         }
@@ -296,9 +296,9 @@ bool controls(const Game * game)
     const bool ork =
         ((session->flags & session_flag::quickBattle) != 0) &&
         std::ranges::any_of(session->armies, [](const Army & army) { return army.human && (army.armyType == army_type::ork); });
-    take(&reader, tactical_layout::dialogBytes);
+    take(&reader, battle_input_layout::dialogBytes);
 
-    if (word(&reader) != tactical_id::buttons + battle_order::SetSpeed::fastest)
+    if (word(&reader) != battle_input_id::buttons + battle_order::SetSpeed::fastest)
     {
         return false;
     }
@@ -313,15 +313,16 @@ bool controls(const Game * game)
         Bitmap * art = &view.arrows.at(i).art;
 
         if (!imageLoad(game->root, (i != 0) ? "bin/left.img" : "bin/right.img", art, false) ||
-            (art->width != tactical_layout::buttonSize) || (art->height != tactical_layout::buttonSize) || (art->frames < 3))
+            (art->width != battle_input_layout::buttonSize) || (art->height != battle_input_layout::buttonSize) ||
+            (art->frames < 3))
         {
             return false;
         }
     }
 
-    return imageLoad(game->root, "bin/grnvet.img", &view.badges, false) && (view.badges.width == tactical_layout::badgeWidth) &&
-           (view.badges.height == tactical_layout::badgeHeight) && (view.badges.frames == 4) &&
-           imageLoad(game->root, "tga/tactical.tga", &view.background, true) &&
+    return imageLoad(game->root, "bin/grnvet.img", &view.badges, false) &&
+           (view.badges.width == battle_input_layout::badgeWidth) && (view.badges.height == battle_input_layout::badgeHeight) &&
+           (view.badges.frames == 4) && imageLoad(game->root, "tga/tactical.tga", &view.background, true) &&
            (!ork || imageLoad(game->root, "tga/ork_tact.tga", &view.ork_background, true));
 }
 
@@ -347,7 +348,7 @@ void endBattle(Game * game)
     battle->animation.cancel();
     battle->music.cancel();
     audio::fadeMusic(*game);
-    freeSettings(&game->session.battleView->settings);
+    freeOptions(&game->session.battleView->optionsScreen);
 
     for (int i = 0; i < game->session.count; i++)
     {
@@ -379,12 +380,12 @@ int commandAt(const Game * game)
 
         if ((game->x >= rect.x) && (game->x < rect.x + rect.w) && (game->y >= rect.y) && (game->y < rect.y + rect.h))
         {
-            return tactical_id::speedButton + i + 1;
+            return battle_input_id::speedButton + i + 1;
         }
     }
 
     const bool ork = game->session.armies.at(game->session.viewer).armyType == army_type::ork;
-    return buttonAt((ork ? view.ork_buttons : view.buttons).data(), tactical_id::buttons, game->x, game->y);
+    return buttonAt((ork ? view.ork_buttons : view.buttons).data(), battle_input_id::buttons, game->x, game->y);
 }
 
 } // namespace
@@ -421,7 +422,8 @@ bool map_input::deferBattleMotion(Game & game, Input input)
 bool panelHover(const Game * game)
 {
     return !game->session.map.fullWidth && (game->session.review == 0) && (game->x >= viewport::mapLeft) &&
-           (game->x < viewport::mapRight) && (game->y >= tactical_layout::panelY) && (game->y < tactical_layout::panelBottom);
+           (game->x < viewport::mapRight) && (game->y >= battle_input_layout::panelY) &&
+           (game->y < battle_input_layout::panelBottom);
 }
 
 bool fieldHover(const Game * game)
@@ -429,7 +431,7 @@ bool fieldHover(const Game * game)
     const Session * session = &game->session;
     const Unit * unit = &session->units.at(session->selected);
     return !session->map.fullWidth && (game->x >= viewport::mapLeft) && (game->x < viewport::mapRight) &&
-           (game->y >= tactical_layout::orderY) && (game->y < tactical_layout::footerY) && (session->review == 0) &&
+           (game->y >= battle_input_layout::orderY) && (game->y < battle_input_layout::footerY) && (session->review == 0) &&
            ((unit->flags & unit_flag::shielded) != 0U) && (unit->unitType->shield_mode == 4);
 }
 
@@ -465,19 +467,19 @@ int panelWeaponRow(Game & game, int y, bool click)
     const Session * session = &game.session;
     const Unit * unit = &session->units.at(session->selected);
 
-    if (y >= tactical_layout::bankBottom)
+    if (y >= battle_input_layout::bankBottom)
     {
         if ((unit->flags & unit_flag::shielded) != 0U)
         {
-            return tactical_layout::bankHint;
+            return battle_input_layout::bankHint;
         }
 
         if ((unit->flags & unit_flag::squad) != 0U)
         {
-            return tactical_layout::lockedHint;
+            return battle_input_layout::lockedHint;
         }
 
-        return ((unit->flags & unit_flag::flyer) != 0U) ? tactical_layout::alternateHint : tactical_layout::defaultHint;
+        return ((unit->flags & unit_flag::flyer) != 0U) ? battle_input_layout::alternateHint : battle_input_layout::defaultHint;
     }
 
     const UnitType * unitType = unit->unitType;
@@ -521,7 +523,7 @@ int panelWeaponRow(Game & game, int y, bool click)
         }
     }
 
-    return tactical_layout::primaryBankHint + bank;
+    return battle_input_layout::primaryBankHint + bank;
 }
 
 /* Each weapon row belongs to the last bank starting at or before it. Re-selecting the
@@ -531,29 +533,29 @@ int panelRow(Game & game, int x, int y, bool click)
     const Session * session = &game.session;
     const Unit * unit = &session->units.at(session->selected);
 
-    if ((y < tactical_layout::headerHeight) || ((y < tactical_layout::nameOffset) && (x < tactical_layout::nameX)))
+    if ((y < battle_input_layout::headerHeight) || ((y < battle_input_layout::nameOffset) && (x < battle_input_layout::nameX)))
     {
-        return tactical_layout::unitHint;
+        return battle_input_layout::unitHint;
     }
 
-    if (y < tactical_layout::nameOffset)
+    if (y < battle_input_layout::nameOffset)
     {
-        return tactical_layout::nameHint;
+        return battle_input_layout::nameHint;
     }
 
-    if (y >= tactical_layout::footerOffset)
+    if (y >= battle_input_layout::footerOffset)
     {
-        return tactical_layout::footerHint;
+        return battle_input_layout::footerHint;
     }
 
-    if (y >= tactical_layout::orderOffset)
+    if (y >= battle_input_layout::orderOffset)
     {
         if ((unit->flags & unit_flag::shielded) == 0U)
         {
-            return tactical_layout::orderHint;
+            return battle_input_layout::orderHint;
         }
 
-        return unit->unitType->shield_mode == 4 ? tactical_layout::reviewHint : tactical_layout::statusHint;
+        return unit->unitType->shield_mode == 4 ? battle_input_layout::reviewHint : battle_input_layout::statusHint;
     }
 
     return panelWeaponRow(game, y, click);
@@ -597,19 +599,19 @@ bool tileHint(Game * game, int x, int y, Reader text)
 
     if (!weaponReaches(*weapon, d))
     {
-        session->pointer = tactical_layout::shiftPointer;
+        session->pointer = battle_input_layout::shiftPointer;
         message(text,
-                std::cmp_greater(d, weapon->range) ? tactical_layout::rangeHint : tactical_layout::targetHint,
+                std::cmp_greater(d, weapon->range) ? battle_input_layout::rangeHint : battle_input_layout::targetHint,
                 game->notice.data(),
                 sizeof game->notice);
     }
     else
     {
-        session->pointer = tactical_layout::firePointer;
+        session->pointer = battle_input_layout::firePointer;
 
         if (building)
         {
-            message(text, tactical_layout::fireHint, game->notice.data(), sizeof game->notice);
+            message(text, battle_input_layout::fireHint, game->notice.data(), sizeof game->notice);
         }
         else
         {
@@ -626,7 +628,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 
     if ((hit == unit) && ((unit->flags & unit_flag::flyer) != 0U))
     {
-        session->pointer = picked->shadow ? tactical_layout::shadowPointer : tactical_layout::targetPointer;
+        session->pointer = picked->shadow ? battle_input_layout::shadowPointer : battle_input_layout::targetPointer;
         return true;
     }
 
@@ -660,21 +662,21 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 
         if (distance < profile.minimum)
         {
-            reason = tactical_layout::actionBlocked;
+            reason = battle_input_layout::actionBlocked;
         }
         else if (distance > profile.maximum)
         {
-            reason = tactical_layout::moveBlocked;
+            reason = battle_input_layout::moveBlocked;
         }
         else if (!profile.indirect && !hasLineOfSight(session->map, *unit, *hit))
         {
-            reason = tactical_layout::targetBlocked;
+            reason = battle_input_layout::targetBlocked;
         }
 
         if (reason != 0)
         {
             message(text, reason, game->notice.data(), sizeof game->notice);
-            session->pointer = tactical_layout::shiftPointer;
+            session->pointer = battle_input_layout::shiftPointer;
         }
         else
         {
@@ -683,7 +685,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
                         unit->unitType->name.data(),
                         hit->unitType->name.data(),
                         hitChance(*session, *unit, *hit, profile.first));
-            session->pointer = tactical_layout::firePointer;
+            session->pointer = battle_input_layout::firePointer;
         }
 
         return true;
@@ -691,7 +693,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 
     if (session->battleView->embarking)
     {
-        session->pointer = tactical_layout::embarkingPointer;
+        session->pointer = battle_input_layout::embarkingPointer;
     }
 
     text::write(game->notice,
@@ -712,16 +714,16 @@ bool hintTile(Game * game, Session * session, const Unit * unit, int col, int ro
 
     if (unit->entrenched)
     {
-        message(text, tactical_layout::entrenchedHint, game->notice.data(), sizeof game->notice);
+        message(text, battle_input_layout::entrenchedHint, game->notice.data(), sizeof game->notice);
         return true;
     }
 
     const Tile * tile = mapTile(session->map, col, row);
-    std::array<char, tactical_layout::labelBytes> label{};
+    std::array<char, battle_input_layout::labelBytes> label{};
 
     if (unit->movementPoints == 0)
     {
-        if (message(text, tactical_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
+        if (message(text, battle_input_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
         {
             text::write(game->notice, "(%d, %d) - Terrain type: %s", col, row, label.data());
         }
@@ -730,9 +732,9 @@ bool hintTile(Game * game, Session * session, const Unit * unit, int col, int ro
     }
 
     const int movePointer = session->moveInFormation ? 2 : 1;
-    session->pointer = !withinMovement(*session, col, row) ? tactical_layout::terrainCost : movePointer;
+    session->pointer = !withinMovement(*session, col, row) ? battle_input_layout::terrainCost : movePointer;
 
-    if (message(text, tactical_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
+    if (message(text, battle_input_layout::firstTerrain + board::terrainKind(tile->terrain), label.data(), sizeof label))
     {
         text::write(game->notice, "Move %s to %d, %d (%s terrain)", unit->unitType->name.data(), col, row, label.data());
     }
@@ -742,12 +744,12 @@ bool hintTile(Game * game, Session * session, const Unit * unit, int col, int ro
 
 void adjustHint(Session * session, int & id)
 {
-    if (id == tactical_id::detachment)
+    if (id == battle_input_id::detachment)
     {
         id += static_cast<int>(session->moveInFormation);
     }
 
-    if (id == tactical_id::rangeButton)
+    if (id == battle_input_id::rangeButton)
     {
         id += session->battle->range;
     }
@@ -791,8 +793,8 @@ void hint(Game * game)
     }
     else if ((x < session->map.viewWidth()) && (y < viewport::height) && session->battleView->embarking)
     {
-        session->pointer = tactical_layout::embarkingPointer;
-        message(text, tactical_layout::embarkingHint, game->notice.data(), sizeof game->notice);
+        session->pointer = battle_input_layout::embarkingPointer;
+        message(text, battle_input_layout::embarkingHint, game->notice.data(), sizeof game->notice);
     }
     else if (session->restored && !session->painted && (x < session->map.viewWidth()) && (y < viewport::height))
     {
@@ -816,7 +818,7 @@ void hint(Game * game)
         if (!session->map.fullWidth && (x >= viewport::mapLeft) && (x < viewport::mapRight) && (y >= viewport::mapTop) &&
             (y < viewport::mapBottom))
         {
-            id = tactical_layout::mapCommand;
+            id = battle_input_layout::mapCommand;
         }
 
         std::array<char, game_limits::messageBytes> buf{};
@@ -832,7 +834,7 @@ void hint(Game * game)
         {
             strcpy(game->notice.data(), buf.data());
         }
-        else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
+        else if ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions))
         {
             *slot = 0;
             text::write(game->notice,
@@ -841,9 +843,9 @@ void hint(Game * game)
                         unit->unitType->name.data(),
                         &buf.at(static_cast<size_t>(slot - buf.data()) + 2));
         }
-        else if (id == tactical_id::fire)
+        else if (id == battle_input_id::fire)
         {
-            message(text, tactical_layout::fireButtonHint, game->notice.data(), sizeof game->notice);
+            message(text, battle_input_layout::fireButtonHint, game->notice.data(), sizeof game->notice);
         }
     }
 }
@@ -1080,7 +1082,7 @@ void enterBattle(Game * game)
 
     if (session->restored && (game->picker.owners || fieldHover(game)))
     {
-        view.key_hover = tactical_id::zoomIn;
+        view.key_hover = battle_input_id::zoomIn;
     }
 
     // In Quick Battle, buildings and trees still react to the allies seen during deployment.
@@ -1129,12 +1131,12 @@ void enterBattle(Game * game)
     prepareBattleUnits(game, session, b);
 
     boundView(session);
-    game->timers.schedule(session->overview_timer, &session->map, tactical_layout::mapMs, game->now);
-    game->timers.schedule(b->activityTimer, b, tactical_layout::activityIntervalMs, game->now);
-    game->timers.schedule(b->animation, b, tactical_layout::animationMs, game->now);
+    game->timers.schedule(session->overview_timer, &session->map, battle_input_layout::mapMs, game->now);
+    game->timers.schedule(b->activityTimer, b, battle_input_layout::activityIntervalMs, game->now);
+    game->timers.schedule(b->animation, b, battle_input_layout::animationMs, game->now);
     /* The playlist keeps a one-second timer even at zero volume. */
     startTrack(game, game->playlist.at(game->track_index));
-    game->timers.schedule(b->music, game->playlist.data(), tactical_layout::listMs, game->now);
+    game->timers.schedule(b->music, game->playlist.data(), battle_input_layout::listMs, game->now);
     game->screen = Screen::Battle;
     game->pressed = 0;
 
@@ -1162,7 +1164,7 @@ bool reviewing(const Session * session)
 
 void drawUnitStatus(Game * game, bool dismissed);
 
-void drawScores(const Game * game, Session * session, Surface * out, std::array<char, tactical_layout::captionBytes> & text)
+void drawScores(const Game * game, Session * session, Surface * out, std::array<char, battle_input_layout::captionBytes> & text)
 {
     for (int i = 0; i < session->armyCount; i++)
     {
@@ -1187,9 +1189,9 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::scoreX + (i % 2 * tactical_layout::scorePitch) -
+                  battle_input_layout::scoreX + (i % 2 * battle_input_layout::scorePitch) -
                       textWidth(session->view.small_font.asFile(), text.data()),
-                  tactical_layout::scoreY + (i / 2 * tactical_layout::scoreRow),
+                  battle_input_layout::scoreY + (i / 2 * battle_input_layout::scoreRow),
                   palette::armies.at(i));
     }
 }
@@ -1203,18 +1205,18 @@ bool keepsRemotePanel(const Session & session)
 bool drawPhaseStatus(Game * game,
                      Session * session,
                      Surface * out,
-                     std::array<char, tactical_layout::captionBytes> & text,
+                     std::array<char, battle_input_layout::captionBytes> & text,
                      bool dismissed)
 {
     const Reader table = resource(session->view.messages.asFile(), "MouseMess");
 
-    if (message(table, tactical_layout::ownerMessage, text.data(), sizeof text))
+    if (message(table, battle_input_layout::ownerMessage, text.data(), sizeof text))
     {
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::titleY,
+                  battle_input_layout::textX,
+                  battle_input_layout::titleY,
                   palette::light);
     }
 
@@ -1224,17 +1226,17 @@ bool drawPhaseStatus(Game * game,
     paintText(out,
               game->font.asFile(),
               session->armies.at(armyIndex).armyLeader.data(),
-              tactical_layout::textX,
-              tactical_layout::nameY,
+              battle_input_layout::textX,
+              battle_input_layout::nameY,
               palette::armies.at(armyIndex));
 
-    if (message(table, tactical_layout::scoreMessage, text.data(), sizeof text))
+    if (message(table, battle_input_layout::scoreMessage, text.data(), sizeof text))
     {
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::scoreTitleY,
+                  battle_input_layout::textX,
+                  battle_input_layout::scoreTitleY,
                   palette::light);
     }
 
@@ -1254,13 +1256,13 @@ bool drawPhaseStatus(Game * game,
         paintText(out,
                   game->font.asFile(),
                   text.data(),
-                  tactical_layout::columnX + (tactical_layout::columnPitch * (i % 2)) - width,
-                  tactical_layout::valueY + (i / 2 * tactical_layout::remoteScoreRow),
+                  battle_input_layout::columnX + (battle_input_layout::columnPitch * (i % 2)) - width,
+                  battle_input_layout::valueY + (i / 2 * battle_input_layout::remoteScoreRow),
                   palette::armies.at(i));
     }
 
     text::write(text, "Turn %d", session->turn);
-    paintText(out, game->font.asFile(), text.data(), tactical_layout::textX, tactical_layout::totalY, palette::light);
+    paintText(out, game->font.asFile(), text.data(), battle_input_layout::textX, battle_input_layout::totalY, palette::light);
 
     /* Closing the modal restores only its saved rectangle. A remote
        label may extend beyond the right edge of the announcement. */
@@ -1273,22 +1275,22 @@ bool drawPhaseStatus(Game * game,
             return true;
         }
 
-        right = std::min(right, tactical_layout::panelRight);
+        right = std::min(right, battle_input_layout::panelRight);
 
-        std::array<std::array<uint16_t, tactical_layout::panelWidth>, tactical_layout::panelHeight> edge{};
+        std::array<std::array<uint16_t, battle_input_layout::panelWidth>, battle_input_layout::panelHeight> edge{};
         const size_t bytes = (628 - right) * sizeof(uint16_t);
 
-        for (int j = 0; j < tactical_layout::panelHeight; j++)
+        for (int j = 0; j < battle_input_layout::panelHeight; j++)
         {
-            memcpy(edge.at(j).data(), &out->pixels.at(tactical_layout::panelY + j).at(right), bytes);
+            memcpy(edge.at(j).data(), &out->pixels.at(battle_input_layout::panelY + j).at(right), bytes);
         }
 
         fill(out,
              Rect{
                  .x = viewport::mapLeft,
-                 .y = tactical_layout::panelY,
-                 .w = tactical_layout::panelWidth,
-                 .h = tactical_layout::panelHeight,
+                 .y = battle_input_layout::panelY,
+                 .w = battle_input_layout::panelWidth,
+                 .h = battle_input_layout::panelHeight,
              },
              palette::paper);
 
@@ -1297,9 +1299,9 @@ bool drawPhaseStatus(Game * game,
             drawUnitStatus(game, true);
         }
 
-        for (int j = 0; j < tactical_layout::panelHeight; j++)
+        for (int j = 0; j < battle_input_layout::panelHeight; j++)
         {
-            memcpy(&out->pixels.at(tactical_layout::panelY + j).at(right), edge.at(j).data(), bytes);
+            memcpy(&out->pixels.at(battle_input_layout::panelY + j).at(right), edge.at(j).data(), bytes);
         }
     }
 
@@ -1310,13 +1312,13 @@ void drawStatus(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
-    std::array<char, tactical_layout::captionBytes> text{};
+    std::array<char, battle_input_layout::captionBytes> text{};
     fill(out,
          Rect{
-             .x = tactical_layout::scoreLeft,
-             .y = tactical_layout::scoreTop,
-             .w = tactical_layout::scoreWidth,
-             .h = tactical_layout::scoreHeight,
+             .x = battle_input_layout::scoreLeft,
+             .y = battle_input_layout::scoreTop,
+             .w = battle_input_layout::scoreWidth,
+             .h = battle_input_layout::scoreHeight,
          },
          palette::paper);
 
@@ -1325,9 +1327,9 @@ void drawStatus(Game * game)
     fill(out,
          Rect{
              .x = viewport::mapLeft,
-             .y = tactical_layout::panelY,
-             .w = tactical_layout::panelWidth,
-             .h = tactical_layout::panelHeight,
+             .y = battle_input_layout::panelY,
+             .w = battle_input_layout::panelWidth,
+             .h = battle_input_layout::panelHeight,
          },
          palette::paper);
     const bool dismissed = (game->screen == Screen::Battle) && reviewing(session);
@@ -1349,18 +1351,19 @@ void drawStatus(Game * game)
 
         char * last = strrchr(text.data(), ' ');
 
-        if ((last != nullptr) && (textWidth(game->font.asFile(), text.data()) > tactical_layout::panelWidth))
+        if ((last != nullptr) && (textWidth(game->font.asFile(), text.data()) > battle_input_layout::panelWidth))
         {
             *last = 0;
             paintText(out,
                       game->font.asFile(),
                       &text.at(static_cast<size_t>(last - text.data()) + 1),
-                      tactical_layout::textX,
-                      tactical_layout::secondLine,
+                      battle_input_layout::textX,
+                      battle_input_layout::secondLine,
                       palette::light);
         }
 
-        paintText(out, game->font.asFile(), text.data(), tactical_layout::textX, tactical_layout::detailY, palette::light);
+        paintText(
+            out, game->font.asFile(), text.data(), battle_input_layout::textX, battle_input_layout::detailY, palette::light);
         return;
     }
 
@@ -1429,7 +1432,7 @@ void drawMovementStatus(Session * session,
                         const UnitType * unitType,
                         int movementPoints,
                         int shotsRemaining,
-                        std::array<char, tactical_layout::captionBytes> & text)
+                        std::array<char, battle_input_layout::captionBytes> & text)
 {
     if (session->campaignRegimentCount != 0)
     {
@@ -1442,7 +1445,7 @@ void drawMovementStatus(Session * session,
                  &session->battleView->badges,
                  base + static_cast<int>(rank == 2),
                  viewport::mapLeft,
-                 tactical_layout::panelY,
+                 battle_input_layout::panelY,
                  true);
         }
     }
@@ -1450,11 +1453,19 @@ void drawMovementStatus(Session * session,
     const int slot = session->armies.at(unit->armyIndex).slots.at(unit->detachment);
     text::write(
         text, "%c%d %s", 'A' + session->armies.at(unit->armyIndex).company.at(unit->detachment), slot, unitType->name.data());
-    paintText(
-        out, session->view.small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::titleY, palette::white);
+    paintText(out,
+              session->view.small_font.asFile(),
+              text.data(),
+              battle_input_layout::nameX,
+              battle_input_layout::titleY,
+              palette::white);
     formatAllowance(text, *unitType, movementPoints, shotsRemaining);
-    paintText(
-        out, session->view.small_font.asFile(), text.data(), tactical_layout::nameX, tactical_layout::nameY, palette::white);
+    paintText(out,
+              session->view.small_font.asFile(),
+              text.data(),
+              battle_input_layout::nameX,
+              battle_input_layout::nameY,
+              palette::white);
     const std::array<int, 4> slots = {{0, unitType->split, unitType->lastBankStarts.front(), unitType->lastBankStarts.back()}};
     int bank = weapon_bank::primary;
 
@@ -1487,8 +1498,8 @@ void drawMovementStatus(Session * session,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::detailY + (i * tactical_layout::linePitch),
+                  battle_input_layout::textX,
+                  battle_input_layout::detailY + (i * battle_input_layout::linePitch),
                   ink);
     }
 }
@@ -1498,7 +1509,7 @@ void drawDefenceStatus(bool dismissed,
                        Surface * out,
                        const Unit * unit,
                        const UnitType * unitType,
-                       std::array<char, tactical_layout::captionBytes> & text)
+                       std::array<char, battle_input_layout::captionBytes> & text)
 {
     if ((unit->flags & unit_flag::shielded) != 0U)
     {
@@ -1506,10 +1517,10 @@ void drawDefenceStatus(bool dismissed,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::statusY,
+                  battle_input_layout::textX,
+                  battle_input_layout::statusY,
                   palette::light);
-        int x = tactical_layout::textX + textWidth(session->view.small_font.asFile(), text.data());
+        int x = battle_input_layout::textX + textWidth(session->view.small_font.asFile(), text.data());
 
         for (int i = 0; i < 2; i++)
         {
@@ -1519,13 +1530,13 @@ void drawDefenceStatus(bool dismissed,
                       session->view.small_font.asFile(),
                       status,
                       x,
-                      tactical_layout::statusY,
+                      battle_input_layout::statusY,
                       disabled ? palette::light : palette::white);
 
             if (i == 0)
             {
                 x += textWidth(session->view.small_font.asFile(), status);
-                paintText(out, session->view.small_font.asFile(), "/Sys ", x, tactical_layout::statusY, palette::light);
+                paintText(out, session->view.small_font.asFile(), "/Sys ", x, battle_input_layout::statusY, palette::light);
                 x += textWidth(session->view.small_font.asFile(), "/Sys ");
             }
         }
@@ -1543,8 +1554,8 @@ void drawDefenceStatus(bool dismissed,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::statusY,
+                  battle_input_layout::textX,
+                  battle_input_layout::statusY,
                   palette::light);
     }
     else if ((unit->flags & unit_flag::flyer) != 0U)
@@ -1554,8 +1565,8 @@ void drawDefenceStatus(bool dismissed,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::statusY,
+                  battle_input_layout::textX,
+                  battle_input_layout::statusY,
                   palette::light);
     }
 
@@ -1579,8 +1590,8 @@ void drawDefenceStatus(bool dismissed,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::orderY,
+                  battle_input_layout::textX,
+                  battle_input_layout::orderY,
                   palette::light);
     }
     else if (losses != 0)
@@ -1589,8 +1600,8 @@ void drawDefenceStatus(bool dismissed,
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::orderY,
+                  battle_input_layout::textX,
+                  battle_input_layout::orderY,
                   palette::light);
     }
 }
@@ -1603,11 +1614,11 @@ void drawUnitStatus(Game * game, bool dismissed)
     const UnitType * unitType = unit->unitType;
     const int movementPoints = dismissed ? session->battle->reviewMovementPoints : unit->movementPoints;
     const int shotsRemaining = dismissed ? session->battle->reviewShotsRemaining : unit->shotsRemaining;
-    std::array<char, tactical_layout::captionBytes> text{};
+    std::array<char, battle_input_layout::captionBytes> text{};
     Image icon = game->unit_icons.asImage();
-    icon.frames = icon.height / tactical_layout::iconSide;
-    icon.height = tactical_layout::iconSide;
-    blit(out, &icon, art::iconIndex(unitType->icon), viewport::mapLeft, tactical_layout::panelY, false);
+    icon.frames = icon.height / battle_input_layout::iconSide;
+    icon.height = battle_input_layout::iconSide;
+    blit(out, &icon, art::iconIndex(unitType->icon), viewport::mapLeft, battle_input_layout::panelY, false);
 
     /* Green and veteran badges share the portrait's origin. The opening preset explicitly
        promotes all its recruits to regular. */
@@ -1639,8 +1650,8 @@ void drawUnitStatus(Game * game, bool dismissed)
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
-                  tactical_layout::textX,
-                  tactical_layout::footerY,
+                  battle_input_layout::textX,
+                  battle_input_layout::footerY,
                   palette::light);
     }
 }
@@ -1688,7 +1699,8 @@ void restoreExposedArea(Game * game, const Session * session, Battle * battle)
 
     if (view.repaint && !view.zoom_changed && view.refresh_hint && (game->screen == Screen::Battle))
     {
-        if ((session->pointer != tactical_layout::targetPointer) && (session->pointer != tactical_layout::shadowPointer))
+        if ((session->pointer != battle_input_layout::targetPointer) &&
+            (session->pointer != battle_input_layout::shadowPointer))
         {
             hint(game);
         }
@@ -1734,7 +1746,8 @@ void selectCompassFrame(const Session * session,
         facing = 0;
     }
 
-    if (((facing >= 0) && (id == tactical_id::north + facing)) || ((id == tactical_id::detachment) && session->moveInFormation))
+    if (((facing >= 0) && (id == battle_input_id::north + facing)) ||
+        ((id == battle_input_id::detachment) && session->moveInFormation))
     {
         frame += 3;
     }
@@ -1749,12 +1762,12 @@ void drawPanelButton(Game * game,
                      int id,
                      int & frame)
 {
-    if (id == tactical_id::rangeButton)
+    if (id == battle_input_id::rangeButton)
     {
         frame += 3 * battle->range;
     }
 
-    if (id == tactical_id::undo)
+    if (id == battle_input_id::undo)
     {
         bool enabled = unit->undo.valid;
 
@@ -1785,7 +1798,7 @@ void drawPanelButton(Game * game,
 
     if (restore)
     {
-        if ((id < tactical_id::north) || (id >= tactical_id::north + board::directions))
+        if ((id < battle_input_id::north) || (id >= battle_input_id::north + board::directions))
         {
             return;
         }
@@ -1836,18 +1849,18 @@ void drawPanelControls(Game * game,
 {
     BattleView & view = *session->battleView;
 
-    for (int i = 0; i < tactical_id::buttons * (detached ? 2 : 1); i++)
+    for (int i = 0; i < battle_input_id::buttons * (detached ? 2 : 1); i++)
     {
-        /* The remote panel keeps the compass in dialog traversal order. The local panel repaints
+        /* The remote panel keeps the facing dial in dialog traversal order. The local panel repaints
            in ascending control ID order. */
         const bool remote = ((session->currentPlayer != session->viewer) && (session->review == 0) &&
                              (!battle->activity.is(BattleActivity::Handover) || (game->screen != Screen::Battle))) ||
                             ((game->screen == Screen::Vanquished) && keepsRemotePanel(*session));
-        const bool restore = i >= tactical_id::buttons;
+        const bool restore = i >= battle_input_id::buttons;
         const bool reverse = detached || (remote && !battle->activity.is(BattleActivity::MovingRoutedUnits) &&
                                           !battle->activity.is(BattleActivity::MovingBarrages));
-        const int initial = reverse ? tactical_id::buttons - 1 - i : i;
-        const int index = restore ? i - tactical_id::buttons : initial;
+        const int initial = reverse ? battle_input_id::buttons - 1 - i : i;
+        const int index = restore ? i - battle_input_id::buttons : initial;
         const Button * button = &(ork ? view.ork_buttons : view.buttons).at(index);
 
         if (session->map.fullWidth && (button->rect.y < viewport::height))
@@ -1859,7 +1872,7 @@ void drawPanelControls(Game * game,
         int frame = game->pressed == id ? 2 : static_cast<int>(hover == id);
         selectCompassFrame(session, battle, unit, detached, remote, restore, id, frame);
 
-        if ((id == tactical_id::panel) && session->map.fullWidth && (frame != 2))
+        if ((id == battle_input_id::panel) && session->map.fullWidth && (frame != 2))
         {
             frame += 3;
         }
@@ -1894,7 +1907,7 @@ void drawBattle(Game * game)
 
     const bool detached = reviewing(session);
 
-    /* The dialog restores the covered part of the compass in local
+    /* The dialog restores the covered part of the facing dial in local
        radio order. The uncovered rows still have the remote paint order. */
     view.displayedHover = hover;
     drawPanelControls(game, session, battle, unit, ork, hover, detached);
@@ -1909,7 +1922,7 @@ void drawBattle(Game * game)
     {
         fill(&game->surface,
              view.speeds.at(i),
-             view.speed_button == i + 1 ? tactical_layout::activeSpeed : tactical_layout::inactiveSpeed);
+             view.speed_button == i + 1 ? battle_input_layout::activeSpeed : battle_input_layout::inactiveSpeed);
     }
 
     drawStatus(game);
@@ -1967,7 +1980,7 @@ void orderError(Game * game, int messageId, int number = 0)
         return;
     }
 
-    view.errorKeepsHint = (messageId == 0) || (messageId == tactical_layout::entrenchError);
+    view.errorKeepsHint = (messageId == 0) || (messageId == battle_input_layout::entrenchError);
 }
 
 int messageFor(Rejection reason)
@@ -1975,21 +1988,21 @@ int messageFor(Rejection reason)
     switch (reason)
     {
         case Rejection::NoTransport:
-            return tactical_layout::noTransportError;
+            return battle_input_layout::noTransportError;
         case Rejection::TransportFull:
-            return tactical_layout::transportFullError;
+            return battle_input_layout::transportFullError;
         case Rejection::TooFar:
-            return tactical_layout::tooFarError;
+            return battle_input_layout::tooFarError;
         case Rejection::TooTired:
-            return tactical_layout::tooTiredError;
+            return battle_input_layout::tooTiredError;
         case Rejection::WrongGround:
-            return tactical_layout::wrongGroundError;
+            return battle_input_layout::wrongGroundError;
         case Rejection::AirStrikeUsed:
-            return tactical_layout::airStrikeUsedError;
+            return battle_input_layout::airStrikeUsedError;
         case Rejection::NoFlyer:
-            return tactical_layout::noFlyerError;
+            return battle_input_layout::noFlyerError;
         case Rejection::TransportAirborne:
-            return tactical_layout::airborneError;
+            return battle_input_layout::airborneError;
         default:
             return 0;
     }
@@ -2075,7 +2088,7 @@ void toggleEmbarking(Game * game, const Unit * unit)
     if ((unit->flags & unit_flag::squad) != 0U)
     {
         view.embarking = !view.embarking;
-        session->pointer = view.embarking ? tactical_layout::embarkingPointer : 0;
+        session->pointer = view.embarking ? battle_input_layout::embarkingPointer : 0;
     }
     else if ((unit->unitType->flags & unit_type_flag::transport) != 0U)
     {
@@ -2086,23 +2099,23 @@ void toggleEmbarking(Game * game, const Unit * unit)
 
 bool blockedDuringReview(int id)
 {
-    return (id == tactical_id::fire) || (id == tactical_id::markUnitDone) || (id == tactical_id::entrenchButton) ||
-           (id == tactical_id::undo) || (id == tactical_id::transport) || (id == tactical_id::airStrike) ||
-           ((id >= tactical_id::north) && (id < tactical_id::north + board::directions));
+    return (id == battle_input_id::fire) || (id == battle_input_id::markUnitDone) || (id == battle_input_id::entrenchButton) ||
+           (id == battle_input_id::undo) || (id == battle_input_id::transport) || (id == battle_input_id::airStrike) ||
+           ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions));
 }
 
 bool changeFieldView(Session & session, int id)
 {
     BattleView & view = *session.battleView;
 
-    if (id == tactical_id::panel)
+    if (id == battle_input_id::panel)
     {
         session.map.fullWidth = !session.map.fullWidth;
         boundView(&session);
         view.terrain_dirty = true;
         view.picked = false;
     }
-    else if (id == tactical_id::buildings)
+    else if (id == battle_input_id::buildings)
     {
         session.map.markAllBuildings = !session.map.markAllBuildings;
         view.terrain_dirty |= checkBuildings(session);
@@ -2121,12 +2134,12 @@ bool finishSelected(Game * game, int id)
 {
     const int unitIndex = game->session.selected;
 
-    if (id == tactical_id::next)
+    if (id == battle_input_id::next)
     {
         return true;
     }
 
-    if (id == tactical_id::markUnitDone)
+    if (id == battle_input_id::markUnitDone)
     {
         std::ignore = submit(*game, battle_order::MarkUnitDone{.unitIndex = unitIndex});
         return true;
@@ -2136,11 +2149,11 @@ bool finishSelected(Game * game, int id)
 
     if (!result && (result.error() == Rejection::WrongGround))
     {
-        orderError(game, tactical_layout::wrongGroundError);
+        orderError(game, battle_input_layout::wrongGroundError);
     }
     else if (!result && (result.error() == Rejection::TooTired))
     {
-        orderError(game, tactical_layout::entrenchError, game->session.units.at(unitIndex).unitType->halfMovementRate);
+        orderError(game, battle_input_layout::entrenchError, game->session.units.at(unitIndex).unitType->halfMovementRate);
     }
 
     return result.has_value();
@@ -2148,7 +2161,7 @@ bool finishSelected(Game * game, int id)
 
 void issueBattleOrder(Game * game, int id, Session * session, const Battle * battle, const Unit * unit)
 {
-    if (id == tactical_id::codexButton)
+    if (id == battle_input_id::codexButton)
     {
         codex::openFromMap(*game, battle->noSelection ? nullptr : unit->unitType);
         return;
@@ -2160,24 +2173,24 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
         return;
     }
 
-    if (id == tactical_id::airStrike)
+    if (id == battle_input_id::airStrike)
     {
         callAirStrike(game);
     }
-    else if (id == tactical_id::optionsButton)
+    else if (id == battle_input_id::optionsButton)
     {
-        openSettings(game);
+        openOptions(game);
     }
-    else if (id == tactical_id::fire)
+    else if (id == battle_input_id::fire)
     {
         std::ignore = submit(*game, battle_order::Fire{.unitIndex = session->selected, .bank = battle->bank});
     }
-    else if (id == tactical_id::aim)
+    else if (id == battle_input_id::aim)
     {
         std::ignore = submit(*game, battle_order::CycleTarget{.unitIndex = session->selected, .bank = battle->bank});
         centreOnTarget(session, unit);
     }
-    else if (id == tactical_id::finish)
+    else if (id == battle_input_id::finish)
     {
         returnFromAirStrike(game);
         endBattlePhase(game, session);
@@ -2187,25 +2200,25 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
             return;
         }
     }
-    else if (id == tactical_id::detachment)
+    else if (id == battle_input_id::detachment)
     {
         std::ignore = submit(*game, battle_order::SetFormation{.together = !session->moveInFormation});
     }
-    else if ((id == tactical_id::transport) && !battle->noSelection)
+    else if ((id == battle_input_id::transport) && !battle->noSelection)
     {
         toggleEmbarking(game, unit);
     }
-    else if (id == tactical_id::rangeButton)
+    else if (id == battle_input_id::rangeButton)
     {
         const int mode = (battle->range + 1) % battle_order::ShowRange::modes;
         std::ignore = submit(*game, battle_order::ShowRange{.mode = mode});
         return;
     }
-    else if ((id == tactical_id::entrenchButton) && unit->entrenched)
+    else if ((id == battle_input_id::entrenchButton) && unit->entrenched)
     {
         std::ignore = submit(*game, battle_order::Unentrench{.unitIndex = session->selected});
     }
-    else if ((id == tactical_id::next) || (id == tactical_id::entrenchButton) || (id == tactical_id::markUnitDone))
+    else if ((id == battle_input_id::next) || (id == battle_input_id::entrenchButton) || (id == battle_input_id::markUnitDone))
     {
         if (!finishSelected(game, id))
         {
@@ -2214,13 +2227,13 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
 
         std::ignore = submit(*game, battle_order::CycleUnit{});
     }
-    else if (id == tactical_id::undo)
+    else if (id == battle_input_id::undo)
     {
         orderOrExplain(game, battle_order::Undo{.unitIndex = session->selected});
     }
-    else if ((id >= tactical_id::north) && (id < tactical_id::north + board::directions))
+    else if ((id >= battle_input_id::north) && (id < battle_input_id::north + board::directions))
     {
-        std::ignore = submit(*game, battle_order::Face{.unitIndex = session->selected, .facing = id - tactical_id::north});
+        std::ignore = submit(*game, battle_order::Face{.unitIndex = session->selected, .facing = id - battle_input_id::north});
     }
     else if (id != 0)
     {
@@ -2232,7 +2245,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
 
 void command(Game * game, int id)
 {
-    if ((id != tactical_id::optionsButton) && (id != tactical_id::fire))
+    if ((id != battle_input_id::optionsButton) && (id != battle_input_id::fire))
     {
         clickSound(game);
     }
@@ -2242,28 +2255,28 @@ void command(Game * game, int id)
     BattleView & view = *session->battleView;
     const Unit * unit = &session->units.at(session->selected);
 
-    if ((id == tactical_id::zoomIn) || (id == tactical_id::zoomOut))
+    if ((id == battle_input_id::zoomIn) || (id == battle_input_id::zoomOut))
     {
-        if (session->zoom == (id == tactical_id::zoomIn ? board::fullZoom : 4))
+        if (session->zoom == (id == battle_input_id::zoomIn ? board::fullZoom : 4))
         {
             return;
         }
 
-        zoomView(session, id == tactical_id::zoomIn);
+        zoomView(session, id == battle_input_id::zoomIn);
         view.repaint = true;
         view.zoom_changed = true;
     }
-    else if (id == tactical_id::centre)
+    else if (id == battle_input_id::centre)
     {
         centreView(session, unit->position.x, unit->position.y);
     }
-    else if ((id > tactical_id::speedButton) && (id <= tactical_id::speedButton + battle_order::SetSpeed::fastest))
+    else if ((id > battle_input_id::speedButton) && (id <= battle_input_id::speedButton + battle_order::SetSpeed::fastest))
     {
-        view.speed_button = id - tactical_id::speedButton;
+        view.speed_button = id - battle_input_id::speedButton;
         std::ignore = submit(*game, battle_order::SetSpeed{.speed = view.speed_button});
     }
 
-    else if (battle->activity.idle() || ((session->review != 0) && (id == tactical_id::finish)))
+    else if (battle->activity.idle() || ((session->review != 0) && (id == battle_input_id::finish)))
     {
         if ((session->review != 0) && blockedDuringReview(id))
         {
@@ -2364,7 +2377,7 @@ bool handleBattlePointer(Game * game, Input input, Session * session, const Batt
 
         if (input.type == EventType::Down)
         {
-            panelRow(*game, x, y - tactical_layout::panelY, true);
+            panelRow(*game, x, y - battle_input_layout::panelY, true);
         }
 
         hint(game);
@@ -2384,7 +2397,7 @@ bool handlePendingPointer(Game * game, Input input, Session * session, const Bat
     {
         if (input.type != EventType::Up)
         {
-            session->pointer = tactical_layout::blockedPointer;
+            session->pointer = battle_input_layout::blockedPointer;
         }
 
         if (input.type == EventType::Up)
@@ -2430,7 +2443,7 @@ void selectFriendlyUnit(Game * game, Session * session, int unitIndex)
     if ((unitIndex >= 0) && (session->units.at(unitIndex).armyIndex == session->viewer) &&
         orderOrExplain(game, battle_order::Embark{.unitIndex = session->selected, .transport = unitIndex}))
     {
-        command(game, tactical_id::next);
+        command(game, battle_input_id::next);
         session->battleView->board_clicked = true;
         view.hide_hint = false;
         view.await_hover = false;
@@ -2445,16 +2458,16 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     if ((unitIndex == session->selected) && (session->review == 0) &&
         ((session->units.at(unitIndex).flags & unit_flag::flyer) != 0U))
     {
-        const int change = picked->shadow ? -tactical_layout::heightStep : tactical_layout::heightStep;
+        const int change = picked->shadow ? -battle_input_layout::heightStep : battle_input_layout::heightStep;
         std::ignore = submit(*game, battle_order::ChangeAltitude{.unitIndex = unitIndex, .change = change});
     }
     else if ((session->units.at(unitIndex).armyIndex != session->viewer) && (session->review == 0) && (session->pointer == 3))
     {
         std::ignore = submit(*game, battle_order::Charge{.unitIndex = session->selected, .target = unitIndex});
-        session->pointer = session->battleView->shifted ? tactical_layout::shiftPointer : 0;
+        session->pointer = session->battleView->shifted ? battle_input_layout::shiftPointer : 0;
     }
     else if ((session->units.at(unitIndex).armyIndex != session->viewer) && (session->review == 0) &&
-             (session->pointer == tactical_layout::firePointer))
+             (session->pointer == battle_input_layout::firePointer))
     {
         std::ignore =
             submit(*game, battle_order::Fire{.unitIndex = session->selected, .bank = battle->bank, .target = unitIndex});
@@ -2487,14 +2500,14 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
 
 void targetBattleTile(Game * game, Session * session, int x, int y, int & col, int & row)
 {
-    if ((session->pointer == tactical_layout::firePointer) && battleTile(session, x, y, &col, &row))
+    if ((session->pointer == battle_input_layout::firePointer) && battleTile(session, x, y, &col, &row))
     {
         const Position tile = {.x = col, .y = row, .facing = 0};
         std::ignore = submit(
             *game, battle_order::FireAtLocation{.unitIndex = session->selected, .bank = session->battle->bank, .tile = tile});
     }
 
-    session->pointer = session->battleView->shifted ? tactical_layout::shiftPointer : 0;
+    session->pointer = session->battleView->shifted ? battle_input_layout::shiftPointer : 0;
 }
 
 void pressBattleControl(Game * game, Session * session, const Battle * battle, int id)
@@ -2558,7 +2571,7 @@ void changeAltitude(Game * game, Input input, const Battle * battle)
     if (battle->activity.idle() && (session->review == 0) && !battle->noSelection)
     {
         const bool down = (input.key == ',') || (input.key == '<');
-        const int change = down ? -tactical_layout::heightStep : tactical_layout::heightStep;
+        const int change = down ? -battle_input_layout::heightStep : battle_input_layout::heightStep;
         std::ignore = submit(*game, battle_order::ChangeAltitude{.unitIndex = session->selected, .change = change});
     }
 }
@@ -2585,15 +2598,15 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
     switch (input.key)
     {
         case 'a':
-            command(game, tactical_id::airStrike);
+            command(game, battle_input_id::airStrike);
             break;
 
         case 'h':
-            command(game, tactical_id::codexButton);
+            command(game, battle_input_id::codexButton);
             break;
 
         case 'p':
-            command(game, tactical_id::buildings);
+            command(game, battle_input_id::buildings);
             break;
 
         case 'o':
@@ -2605,39 +2618,39 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
                 view.key_hover = commandAt(game);
             }
 
-            command(game, tactical_id::optionsButton);
+            command(game, battle_input_id::optionsButton);
             break;
 
         case 'v':
-            command(game, tactical_id::panel);
+            command(game, battle_input_id::panel);
             break;
 
         case 'q':
             /* The modal prompt takes the next idle poll. A queued map
                hover must not be delivered on return from the AI phase. */
             view.await_hover = false;
-            view.key_hover = tactical_id::finish;
+            view.key_hover = battle_input_id::finish;
             view.rejectedOrderHint = false;
-            command(game, tactical_id::finish);
+            command(game, battle_input_id::finish);
             break;
 
         case 'n':
-            view.key_hover = tactical_id::next;
-            command(game, tactical_id::next);
+            view.key_hover = battle_input_id::next;
+            command(game, battle_input_id::next);
             break;
 
         case 't':
-            view.key_hover = tactical_id::aim;
-            command(game, tactical_id::aim);
+            view.key_hover = battle_input_id::aim;
+            command(game, battle_input_id::aim);
             break;
 
         case 'b':
-            view.key_hover = tactical_id::transport;
-            command(game, tactical_id::transport);
+            view.key_hover = battle_input_id::transport;
+            command(game, battle_input_id::transport);
             break;
 
         case key_code::keyFire:
-            command(game, tactical_id::fire);
+            command(game, battle_input_id::fire);
             break;
 
         case ',':
@@ -2655,7 +2668,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
             break;
 
         case ' ':
-            command(game, tactical_id::markUnitDone);
+            command(game, battle_input_id::markUnitDone);
             break;
 
         case 'g':
@@ -2664,31 +2677,31 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
             break;
 
         case 'i':
-            view.key_hover = tactical_id::detachment;
-            command(game, tactical_id::detachment);
+            view.key_hover = battle_input_id::detachment;
+            command(game, battle_input_id::detachment);
             break;
 
         case 'u':
-            command(game, tactical_id::undo);
+            command(game, battle_input_id::undo);
             break;
 
         case 'c':
-            command(game, tactical_id::centre);
+            command(game, battle_input_id::centre);
             break;
 
         case 'e':
-            view.key_hover = tactical_id::entrenchButton;
-            command(game, tactical_id::entrenchButton);
+            view.key_hover = battle_input_id::entrenchButton;
+            command(game, battle_input_id::entrenchButton);
             break;
 
         case 'x':
-            view.key_hover = tactical_id::zoomOut;
-            command(game, tactical_id::zoomOut);
+            view.key_hover = battle_input_id::zoomOut;
+            command(game, battle_input_id::zoomOut);
             break;
 
         case 'z':
-            view.key_hover = tactical_id::zoomIn;
-            command(game, tactical_id::zoomIn);
+            view.key_hover = battle_input_id::zoomIn;
+            command(game, battle_input_id::zoomIn);
             break;
 
         case 'm':
@@ -2707,7 +2720,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
         case '-':
             if (battle->speed > 1)
             {
-                command(game, tactical_id::speedButton + battle->speed - 1);
+                command(game, battle_input_id::speedButton + battle->speed - 1);
             }
 
             break;
@@ -2716,7 +2729,7 @@ void handleBattleKey(Game * game, Input input, Session * session, const Battle *
         case '=':
             if (battle->speed < battle_order::SetSpeed::fastest)
             {
-                command(game, tactical_id::speedButton + battle->speed + 1);
+                command(game, battle_input_id::speedButton + battle->speed + 1);
             }
 
             break;
@@ -2795,20 +2808,21 @@ bool processBattlePointer(Game * game, Input input, Session * session, Battle * 
             {
                 handlePickedUnit(game, session, battle, picked, unitIndex);
             }
-            else if ((session->pointer == tactical_layout::firePointer) || (session->pointer == tactical_layout::shiftPointer))
+            else if ((session->pointer == battle_input_layout::firePointer) ||
+                     (session->pointer == battle_input_layout::shiftPointer))
             {
                 targetBattleTile(game, session, x, y, col, row);
             }
             else if (!battleTile(session, x, y, &col, &row) || !orderMove(*game, {.x = col, .y = row}))
             {
-                session->pointer = tactical_layout::blockedPointer;
+                session->pointer = battle_input_layout::blockedPointer;
             }
 
             /* Restore the modifier cursor after any tile order, including movement with a spent
                launcher. */
             else
             {
-                session->pointer = view.shifted ? tactical_layout::shiftPointer : 0;
+                session->pointer = view.shifted ? battle_input_layout::shiftPointer : 0;
             }
         }
     }

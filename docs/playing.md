@@ -21,7 +21,7 @@ finally-liberated DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]
 | Argument | Purpose | If omitted |
 | --- | --- | --- |
 | `DATA_ROOT` | Original installation | Required |
-| `OPTIONS_INI` | Settings file. It must already exist, but can be empty. | Default settings, and changes are lost on exit |
+| `OPTIONS_INI` | Options file. It must already exist, but can be empty. | Default options, and changes are lost on exit |
 | `PRIVATE_SAVE_DIR` | Folder for saves. It must exist and can't be a symbolic link. | Saving and loading are unavailable |
 
 `finally-liberated --version` prints the version.
@@ -53,10 +53,10 @@ To continue a game from the Windows version:
 2. Name it in lower case with an unused number, for example `1.dat`.
 3. Press `L` at the main menu and choose the slot.
 
-## Settings
+## Options
 
-Change settings from the options screen in a campaign or battle. They are
-stored in the `[Options]` section of your settings file:
+Choose options on the Options screen in a campaign or battle. They are
+stored in the `[Options]` section of your options file:
 
 | Key | Default | Setting |
 | --- | ---: | --- |
@@ -81,7 +81,7 @@ stored in the `[Options]` section of your settings file:
 ## Known issues
 
 - **Upper-case save names:** if a slot's file is named `1.DAT`, saving to that slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
-- **Long lines in the settings file:** a line over 255 characters can be misread as a setting. Keep comments short.
+- **Long lines in the options file:** a line over 255 characters can be misread as a setting. Keep comments short.
 - **Missing modes:** network play is unavailable.
 
 For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).

@@ -70,7 +70,7 @@ TEST_CASE_METHOD(Dialog, "ReadButton_Should_UseNamedArtwork", "[ui][button]")
 
 TEST_CASE_METHOD(Dialog, "ReadTacticalButton_Should_UseOrkArtwork_If_ArmyTypeIsOrk", "[ui][button]")
 {
-    REQUIRE(readTacticalButton(&button, root.c_str(), &reader, true));
+    REQUIRE(readBattleButton(&button, root.c_str(), &reader, true));
     CHECK(buttonAt(&button, 1, 10, 20) == 0);
 }
 

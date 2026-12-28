@@ -568,9 +568,9 @@ void submitSlot(Game * g, Picker * picker)
             g->strategicMapTitleFocus = (picker->parent == Screen::StrategicMap) && picker->editing;
             closePicker(g);
 
-            if (g->screen == Screen::Settings)
+            if (g->screen == Screen::Options)
             {
-                settingsInput(g, Input{.type = EventType::Key, .key = key_code::escape, .x = 0, .y = 0});
+                optionsInput(g, Input{.type = EventType::Key, .key = key_code::escape, .x = 0, .y = 0});
             }
 
             return;

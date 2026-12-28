@@ -446,7 +446,7 @@ bool showVictory(Game * game, const std::array<char, battle_layout::captionBytes
 
 } // namespace
 
-void announceResult(Game * game, const Army * winner)
+void announceCasualtyScreen(Game * game, const Army * winner)
 {
     std::array<char, battle_layout::captionBytes> text{};
     std::array<char, battle_layout::winnerBytes> name{};

@@ -173,7 +173,7 @@ symbol=component</panel_attributes>
       <h>60</h>
     </coordinates>
     <panel_attributes>*fl_platform*
-files, settings, saves
+files, options, saves
 bg=#e6e1f5
 fg=#35215c
 transparency=0

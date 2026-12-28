@@ -23,7 +23,7 @@ void announce(Game & game, const battle_event::PhaseAnnounced & /*event*/)
 
 void announce(Game & game, const battle_event::BattleDecided & event)
 {
-    battle_view::announceResult(&game, event.winner ? &game.session.armies.at(*event.winner) : nullptr);
+    battle_view::announceCasualtyScreen(&game, event.winner ? &game.session.armies.at(*event.winner) : nullptr);
     game.session.battle->awaitingAnswer = game.screen == Screen::Vanquished;
 }
 

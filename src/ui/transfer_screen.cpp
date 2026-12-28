@@ -19,7 +19,7 @@
 #include <span>
 #include <utility>
 
-namespace transfer_layout
+namespace transfer_screen_layout
 {
 
 constexpr int removeMessage = 908;
@@ -62,9 +62,9 @@ constexpr int badgeSize = 20;
 constexpr unsigned badgeCount = 8;
 constexpr unsigned firstBadge = 0x10000U;
 
-} // namespace transfer_layout
+} // namespace transfer_screen_layout
 
-namespace transfer_id
+namespace transfer_screen_id
 {
 
 constexpr int remove = 222;
@@ -72,7 +72,7 @@ constexpr int transferButton = 223;
 constexpr int listControl = 997;
 constexpr int row = 23;
 
-} // namespace transfer_id
+} // namespace transfer_screen_id
 
 namespace
 {
@@ -89,8 +89,8 @@ void notice(Game * game, int key)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
 
-    const Reader strings = quickBattleSetup->roster.active ? quickBattleSetup->roster.strings
-                                                           : resource(quickBattleSetup->resources.asFile(), "RegStr");
+    const Reader strings = quickBattleSetup->companyScreen.active ? quickBattleSetup->companyScreen.strings
+                                                                  : resource(quickBattleSetup->resources.asFile(), "RegStr");
 
     if (!message(strings, key, quickBattleSetup->prompt.data(), sizeof quickBattleSetup->prompt) ||
         !layoutPrompt(game, quickBattleSetup->prompt.data()))
@@ -103,13 +103,13 @@ void notice(Game * game, int key)
     game->screen = Screen::EmptyArmy;
 }
 
-void closeTransfer(Game * game)
+void closeTransferScreen(Game * game)
 {
-    Transfer * transfer = &game->quickBattleSetup->roster.transfer;
-    const bool refresh = transfer->wholeCompany && transfer->choosing;
-    freeControls(transfer->controls.data(), transfer->count);
-    *transfer = Transfer{};
-    game->screen = game->quickBattleSetup->roster.active ? Screen::Roster : Screen::Army;
+    TransferScreen * transferScreen = &game->quickBattleSetup->companyScreen.transferScreen;
+    const bool refresh = transferScreen->wholeCompany && transferScreen->choosing;
+    freeControls(transferScreen->controls.data(), transferScreen->count);
+    *transferScreen = TransferScreen{};
+    game->screen = game->quickBattleSetup->companyScreen.active ? Screen::CompanyScreen : Screen::Army;
     game->pressed = 0;
 
     if (refresh)
@@ -121,11 +121,11 @@ void closeTransfer(Game * game)
 void openDialog(Game * game, int slot, bool choosing, bool wholeCompany)
 {
     auto & quickBattleSetup = *game->quickBattleSetup;
-    Transfer & transfer = quickBattleSetup.roster.transfer;
-    transfer = Transfer{
+    TransferScreen & transferScreen = quickBattleSetup.companyScreen.transferScreen;
+    transferScreen = TransferScreen{
         .count = choosing && !wholeCompany ? 3 : 4,
         .slot = slot,
-        .focus = choosing ? transfer_id::listControl : transfer_id::remove,
+        .focus = choosing ? transfer_screen_id::listControl : transfer_screen_id::remove,
         .choosing = choosing,
         .wholeCompany = wholeCompany,
     };
@@ -133,15 +133,15 @@ void openDialog(Game * game, int slot, bool choosing, bool wholeCompany)
     const char * name = choosing ? chooser : "ImpRemTrans";
     const Reader dialog = resource(quickBattleSetup.resources.asFile(), name);
 
-    if (!readControls(transfer.controls.data(), &transfer.bounds, game->root, dialog, transfer.count) ||
-        (choosing && ((transfer.controls.front().type != transfer_layout::listType) ||
-                      (transfer.controls.front().rect.h < 3 * transfer_id::row))))
+    if (!readControls(transferScreen.controls.data(), &transferScreen.bounds, game->root, dialog, transferScreen.count) ||
+        (choosing && ((transferScreen.controls.front().type != transfer_screen_layout::listType) ||
+                      (transferScreen.controls.front().rect.h < 3 * transfer_screen_id::row))))
     {
-        closeTransfer(game);
+        closeTransferScreen(game);
         return;
     }
 
-    fitPanel(&transfer.bounds);
+    fitPanel(&transferScreen.bounds);
     game->screen = choosing ? Screen::TransferCard : Screen::RemoveCard;
 }
 
@@ -158,12 +158,12 @@ void transfer_list::openCompany(Game & game, int slot)
 
         if (!choosing &&
             message(quickBattleSetup.strings,
-                    transfer_layout::confirmRemoval,
+                    transfer_screen_layout::confirmRemoval,
                     quickBattleSetup.prompt.data(),
                     sizeof quickBattleSetup.prompt) &&
             layoutPrompt(&game, quickBattleSetup.prompt.data()))
         {
-            quickBattleSetup.roster.transfer.slot = slot;
+            quickBattleSetup.companyScreen.transferScreen.slot = slot;
             game.focus = 0;
             game.screen = Screen::RemoveCard;
         }
@@ -210,7 +210,7 @@ int transfer_list::companyCost(const Company & company)
     return companyCost;
 }
 
-void openTransfer(Game * game, int slot)
+void openTransferScreen(Game * game, int slot)
 {
     Session * session = &game->session;
     auto * quickBattleSetup = game->quickBattleSetup.get();
@@ -218,7 +218,7 @@ void openTransfer(Game * game, int slot)
 
     if ((session->flags & session_flag::opening) != 0)
     {
-        notice(game, transfer_layout::removeMessage);
+        notice(game, transfer_screen_layout::removeMessage);
         return;
     }
 
@@ -231,12 +231,12 @@ void openTransfer(Game * game, int slot)
             company->current = slot;
         }
         else if (message(quickBattleSetup->strings,
-                         transfer_layout::confirmRemoval,
+                         transfer_screen_layout::confirmRemoval,
                          quickBattleSetup->prompt.data(),
                          sizeof quickBattleSetup->prompt) &&
                  layoutPrompt(game, quickBattleSetup->prompt.data()))
         {
-            quickBattleSetup->roster.transfer.slot = slot;
+            quickBattleSetup->companyScreen.transferScreen.slot = slot;
             game->focus = 0;
             game->screen = Screen::RemoveCard;
         }
@@ -255,7 +255,7 @@ void openTransfer(Game * game, int slot)
     }
     else if (session->armies.front().cards.at(1) == nullptr)
     {
-        notice(game, transfer_layout::lockedMessage);
+        notice(game, transfer_screen_layout::lockedMessage);
         return;
     }
 
@@ -268,7 +268,7 @@ void openTransfer(Game * game, int slot)
 namespace
 {
 
-bool removeCard(Game * game, int slot, bool transfer)
+bool removeCard(Game * game, int slot, bool transferScreen)
 {
     Session * session = &game->session;
     RegimentRoster * army = &session->armies.front().roster;
@@ -291,7 +291,7 @@ bool removeCard(Game * game, int slot, bool transfer)
 
     const DetachmentCard * card = session->armies.front().cards.at(i);
 
-    if (transfer)
+    if (transferScreen)
     {
         DetachmentList * list = &session->transferDetachments;
 
@@ -330,7 +330,7 @@ bool removeCard(Game * game, int slot, bool transfer)
     company->cards.at(slot) = nullptr;
     company->current = army->currentSlot.at(quickBattleSetup->slot) = slot;
 
-    while ((i < transfer_layout::lastSlot) && (session->armies.front().cards.at(i + 1) != nullptr))
+    while ((i < transfer_screen_layout::lastSlot) && (session->armies.front().cards.at(i + 1) != nullptr))
     {
         moveCard(session, i, i + 1);
         i++;
@@ -356,29 +356,29 @@ int assignCard(Game * game, int slot, unsigned index)
     Company * company = &quickBattleSetup->companies.at(quickBattleSetup->slot);
 
     if ((index >= list->count) || (company->cards.at(slot) != nullptr) ||
-        (session->armies.front().cards.at(transfer_layout::lastSlot) != nullptr) ||
-        (company->assigned >= transfer_layout::serialLimit))
+        (session->armies.front().cards.at(transfer_screen_layout::lastSlot) != nullptr) ||
+        (company->assigned >= transfer_screen_layout::serialLimit))
     {
-        return transfer_layout::noSpace;
+        return transfer_screen_layout::noSpace;
     }
 
     const auto & item = list->records.at(index);
 
     if (!allowed(session, item))
     {
-        return transfer_layout::locked;
+        return transfer_screen_layout::locked;
     }
 
     const DetachmentCard * card = findDetachmentCard(&game->catalogue, detachmentCardKey(item));
 
     if ((card == nullptr) || ((card->nationality & company->companyCommander->nationality.at(slot)) == 0U))
     {
-        return transfer_layout::incompatibleNationality;
+        return transfer_screen_layout::incompatibleNationality;
     }
 
     if ((card->class_mask & company->companyCommander->category.at(slot)) == 0U)
     {
-        return transfer_layout::wrongClass;
+        return transfer_screen_layout::wrongClass;
     }
 
     company->cards.at(slot) = card;
@@ -391,7 +391,7 @@ int assignCard(Game * game, int slot, unsigned index)
     {
         company->cards.at(slot) = nullptr;
         company->assigned--;
-        return transfer_layout::noSpace;
+        return transfer_screen_layout::noSpace;
     }
 
     RegimentRoster * army = &session->armies.front().roster;
@@ -409,21 +409,21 @@ int assignCard(Game * game, int slot, unsigned index)
     return 0;
 }
 
-void selectItem(Transfer * transfer, int index, int total)
+void selectItem(TransferScreen * transferScreen, int index, int total)
 {
     if ((index < 0) || (index >= total))
     {
         return;
     }
 
-    const int rows = transfer->controls.front().rect.h / transfer_id::row;
-    transfer->index = index;
+    const int rows = transferScreen->controls.front().rect.h / transfer_screen_id::row;
+    transferScreen->index = index;
 
-    transfer->first = std::min(index, transfer->first);
+    transferScreen->first = std::min(index, transferScreen->first);
 
-    if (index >= transfer->first + rows)
+    if (index >= transferScreen->first + rows)
     {
-        transfer->first = index - rows + 1;
+        transferScreen->first = index - rows + 1;
     }
 }
 
@@ -432,7 +432,7 @@ void selectItem(Transfer * transfer, int index, int total)
 namespace
 {
 
-void transferKey(Input input, Transfer * transfer, int & command, int total)
+void transferKey(Input input, TransferScreen * transferScreen, int & command, int total)
 {
     if ((input.key == key_code::escape) || (input.key == 'c'))
     {
@@ -441,34 +441,34 @@ void transferKey(Input input, Transfer * transfer, int & command, int total)
 
     if (input.key == key_code::enter)
     {
-        command = transfer->focus;
+        command = transferScreen->focus;
     }
 
-    if (transfer->choosing)
+    if (transferScreen->choosing)
     {
         if ((input.key == key_code::keyDown) || (input.key == key_code::keyUp))
         {
-            selectItem(transfer, transfer->index + (input.key == key_code::keyUp ? -1 : 1), total);
+            selectItem(transferScreen, transferScreen->index + (input.key == key_code::keyUp ? -1 : 1), total);
         }
 
         if ((input.key == key_code::keyHome) || (input.key == key_code::keyEnd))
         {
-            selectItem(transfer, input.key == key_code::keyHome ? 0 : total - 1, total);
+            selectItem(transferScreen, input.key == key_code::keyHome ? 0 : total - 1, total);
         }
     }
     else if ((input.key == 'r') || (input.key == 't'))
     {
-        command = input.key == 'r' ? transfer_id::remove : transfer_id::transferButton;
+        command = input.key == 'r' ? transfer_screen_id::remove : transfer_screen_id::transferButton;
     }
 }
 
-void transferPointer(Game * game, Input input, Transfer * transfer, int & command, int total)
+void transferPointer(Game * game, Input input, TransferScreen * transferScreen, int & command, int total)
 {
     int hit = 0;
 
-    for (int i = 0; i < transfer->count; i++)
+    for (int i = 0; i < transferScreen->count; i++)
     {
-        const OptionControl * control = &transfer->controls.at(i);
+        const OptionControl * control = &transferScreen->controls.at(i);
         const Rect rect = control->rect;
 
         if ((control->type == 2) || (input.x < rect.x) || (input.x >= rect.x + rect.w) || (input.y < rect.y) ||
@@ -477,23 +477,24 @@ void transferPointer(Game * game, Input input, Transfer * transfer, int & comman
             continue;
         }
 
-        hit = transfer->focus = control->id;
+        hit = transferScreen->focus = control->id;
 
-        if ((hit == transfer_id::listControl) && (input.type == EventType::Down))
+        if ((hit == transfer_screen_id::listControl) && (input.type == EventType::Down))
         {
-            if (input.x >= rect.x + rect.w - transfer_layout::scrollWidth)
+            if (input.x >= rect.x + rect.w - transfer_screen_layout::scrollWidth)
             {
-                scroll_bar::press(*game,
-                                  scroll_bar::listBar(rect),
-                                  transfer->index,
-                                  total,
-                                  rect.h / transfer_id::row,
-                                  [](Game & owner, int row)
-                                  { selectItem(&owner.quickBattleSetup->roster.transfer, row, owner.scrollHold.count); });
+                scroll_bar::press(
+                    *game,
+                    scroll_bar::listBar(rect),
+                    transferScreen->index,
+                    total,
+                    rect.h / transfer_screen_id::row,
+                    [](Game & owner, int row)
+                    { selectItem(&owner.quickBattleSetup->companyScreen.transferScreen, row, owner.scrollHold.count); });
             }
             else
             {
-                selectItem(transfer, transfer->first + ((input.y - rect.y) / transfer_id::row), total);
+                selectItem(transferScreen, transferScreen->first + ((input.y - rect.y) / transfer_screen_id::row), total);
             }
         }
     }
@@ -505,7 +506,7 @@ void transferPointer(Game * game, Input input, Transfer * transfer, int & comman
 
     if (input.type == EventType::Up)
     {
-        if ((hit != transfer_id::listControl) && (hit == game->pressed))
+        if ((hit != transfer_screen_id::listControl) && (hit == game->pressed))
         {
             command = hit;
         }
@@ -659,15 +660,16 @@ void assignCompany(Game & game, int slot, int index)
     records.erase(records.begin() + index);
 }
 
-void transferCompany(Game * game, const Transfer & transfer, int command)
+void transferCompany(Game * game, const TransferScreen & transferScreen, int command)
 {
-    if (transfer.choosing && ((command == quick_battle_ui::done) || (command == transfer_id::listControl)))
+    if (transferScreen.choosing && ((command == quick_battle_ui::done) || (command == transfer_screen_id::listControl)))
     {
-        assignCompany(*game, transfer.slot, transfer.index);
+        assignCompany(*game, transferScreen.slot, transferScreen.index);
     }
-    else if (!transfer.choosing && ((command == transfer_id::remove) || (command == transfer_id::transferButton)))
+    else if (!transferScreen.choosing &&
+             ((command == transfer_screen_id::remove) || (command == transfer_screen_id::transferButton)))
     {
-        removeCompany(*game, transfer.slot, command == transfer_id::transferButton);
+        removeCompany(*game, transferScreen.slot, command == transfer_screen_id::transferButton);
     }
     else
     {
@@ -676,28 +678,28 @@ void transferCompany(Game * game, const Transfer & transfer, int command)
 
     if (game->screen != Screen::EmptyArmy)
     {
-        closeTransfer(game);
+        closeTransferScreen(game);
     }
 }
 
-void transferCommand(Game * game, const Transfer * transfer, int command)
+void transferCommand(Game * game, const TransferScreen * transferScreen, int command)
 {
     if (command == quick_battle_ui::cancel)
     {
-        closeTransfer(game);
+        closeTransferScreen(game);
     }
-    else if (transfer->wholeCompany)
+    else if (transferScreen->wholeCompany)
     {
-        transferCompany(game, *transfer, command);
+        transferCompany(game, *transferScreen, command);
     }
-    else if (transfer->choosing && ((command == quick_battle_ui::done) || (command == transfer_id::listControl)))
+    else if (transferScreen->choosing && ((command == quick_battle_ui::done) || (command == transfer_screen_id::listControl)))
     {
-        const int error = assignCard(game, transfer->slot, transfer->index);
+        const int error = assignCard(game, transferScreen->slot, transferScreen->index);
 
-        if (error != transfer_layout::locked)
+        if (error != transfer_screen_layout::locked)
         {
-            closeTransfer(game);
-            refreshRoster(game);
+            closeTransferScreen(game);
+            refreshCompanyScreen(game);
         }
 
         if (error != 0)
@@ -705,31 +707,32 @@ void transferCommand(Game * game, const Transfer * transfer, int command)
             notice(game, error);
         }
     }
-    else if (!transfer->choosing && ((command == transfer_id::remove) || (command == transfer_id::transferButton)))
+    else if (!transferScreen->choosing &&
+             ((command == transfer_screen_id::remove) || (command == transfer_screen_id::transferButton)))
     {
-        const bool ok = removeCard(game, transfer->slot, command == transfer_id::transferButton);
-        closeTransfer(game);
+        const bool ok = removeCard(game, transferScreen->slot, command == transfer_screen_id::transferButton);
+        closeTransferScreen(game);
 
         if (ok)
         {
-            refreshRoster(game);
+            refreshCompanyScreen(game);
         }
 
         if (!ok)
         {
-            notice(game, transfer_layout::noSpace);
+            notice(game, transfer_screen_layout::noSpace);
         }
     }
 }
 
 } // namespace
 
-void transferInput(Game * game, Input input)
+void transferScreenInput(Game * game, Input input)
 {
-    Transfer * transfer = &game->quickBattleSetup->roster.transfer;
+    TransferScreen * transferScreen = &game->quickBattleSetup->companyScreen.transferScreen;
     int command = 0;
-    const int total = transfer->wholeCompany ? static_cast<int>(game->session.transferList.records.size())
-                                             : static_cast<int>(game->session.transferDetachments.count);
+    const int total = transferScreen->wholeCompany ? static_cast<int>(game->session.transferList.records.size())
+                                                   : static_cast<int>(game->session.transferDetachments.count);
 
     if ((input.type == EventType::Move) || (input.type == EventType::Down) || (input.type == EventType::Up))
     {
@@ -762,14 +765,14 @@ void transferInput(Game * game, Input input)
 
     if (input.type == EventType::Key)
     {
-        transferKey(input, transfer, command, total);
+        transferKey(input, transferScreen, command, total);
     }
     else
     {
-        transferPointer(game, input, transfer, command, total);
+        transferPointer(game, input, transferScreen, command, total);
     }
 
-    transferCommand(game, transfer, command);
+    transferCommand(game, transferScreen, command);
 }
 
 namespace
@@ -796,8 +799,8 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
 
     for (int slot = 0; slot < 4; slot++)
     {
-        const int x = 400 + (transfer_layout::previewPitch * (slot / 2));
-        const int y = 168 + (transfer_layout::previewRow * (slot % 2));
+        const int x = 400 + (transfer_screen_layout::previewPitch * (slot / 2));
+        const int y = 168 + (transfer_screen_layout::previewRow * (slot % 2));
         const unsigned mask = dword(&badges);
 
         if ((next < company.detachmentCount) && (company.slots.at(next) == slot + 1))
@@ -807,61 +810,68 @@ void drawCompanyPreview(Game * game, const CompanyRecord & record)
             icon(game, game->unit_icons.asImage(), index, x, y);
             std::array<char, record_size::titleBytes> count{};
             text::write(count, "%d", company.strength.at(next++));
-            paintText(&game->surface, game->font.asFile(), count.data(), x + transfer_layout::strengthX, y + 4, ink);
+            paintText(&game->surface, game->font.asFile(), count.data(), x + transfer_screen_layout::strengthX, y + 4, ink);
         }
         else
         {
             unsigned badge = 0;
 
-            while ((badge < transfer_layout::badgeCount) && (mask != (transfer_layout::firstBadge << badge)))
+            while ((badge < transfer_screen_layout::badgeCount) && (mask != (transfer_screen_layout::firstBadge << badge)))
             {
                 badge++;
             }
 
-            if (badge < transfer_layout::badgeCount)
+            if (badge < transfer_screen_layout::badgeCount)
             {
                 icon(game, game->quickBattleSetup->badges.asImage(), badge, x, y);
             }
             else
             {
-                constexpr int size = transfer_layout::badgeSize;
+                constexpr int size = transfer_screen_layout::badgeSize;
                 fill(&game->surface, Rect{.x = x, .y = y, .w = size, .h = size}, quick_battle_ui::paper);
             }
 
-            paintText(&game->surface, game->font.asFile(), "-", x + transfer_layout::emptyX, y + 4, ink);
+            paintText(&game->surface, game->font.asFile(), "-", x + transfer_screen_layout::emptyX, y + 4, ink);
         }
     }
 }
 
-void drawChoices(Game * game, const Transfer * t)
+void drawChoices(Game * game, const TransferScreen * t)
 {
     const DetachmentList * list = &game->session.transferDetachments;
     const auto & companies = game->session.transferList.records;
     const int total = t->wholeCompany ? static_cast<int>(companies.size()) : static_cast<int>(list->count);
     Surface * out = &game->surface;
     const Rect rect = t->controls.front().rect;
-    const bool focus = (t->focus == transfer_id::listControl) && (game->screen == Screen::TransferCard);
+    const bool focus = (t->focus == transfer_screen_id::listControl) && (game->screen == Screen::TransferCard);
     fill(out, rect, quick_battle_ui::paper);
     bevel(out, rect, 1, focus);
 
-    for (int i = t->first; (i < total) && (i < t->first + (rect.h / transfer_id::row)); i++)
+    for (int i = t->first; (i < total) && (i < t->first + (rect.h / transfer_screen_id::row)); i++)
     {
         const bool selected = i == t->index;
         const int availableInk = selected ? quick_battle_ui::highlight : quick_battle_ui::dim;
         const bool available =
             t->wholeCompany ? eligible(game->session, companies.at(i)) : allowed(&game->session, list->records.at(i));
         const int ink = available ? availableInk : 0x1ce7;
-        const int y = rect.y + ((i - t->first) * transfer_id::row);
+        const int y = rect.y + ((i - t->first) * transfer_screen_id::row);
         fill(out,
-             Rect{.x = rect.x, .y = y, .w = rect.w - transfer_layout::scrollWidth, .h = transfer_id::row},
-             selected ? transfer_layout::activeRow : quick_battle_ui::paper);
-        fill(out, Rect{.x = rect.x, .y = y, .w = rect.w - transfer_layout::scrollWidth, .h = 1}, ink);
-        fill(out, Rect{.x = rect.x, .y = y + transfer_id::row - 1, .w = rect.w - transfer_layout::scrollWidth, .h = 1}, ink);
+             Rect{.x = rect.x, .y = y, .w = rect.w - transfer_screen_layout::scrollWidth, .h = transfer_screen_id::row},
+             selected ? transfer_screen_layout::activeRow : quick_battle_ui::paper);
+        fill(out, Rect{.x = rect.x, .y = y, .w = rect.w - transfer_screen_layout::scrollWidth, .h = 1}, ink);
+        fill(out,
+             Rect{.x = rect.x, .y = y + transfer_screen_id::row - 1, .w = rect.w - transfer_screen_layout::scrollWidth, .h = 1},
+             ink);
         std::array<char, record_size::rosterNameBytes> name = {};
         const auto * label = t->wholeCompany ? &companies.at(i).bytes.at(companies.at(i).header)
                                              : &list->records.at(i).at(transfer_record::name);
         memcpy(name.data(), label, record_size::titleBytes);
-        paintText(out, game->font.asFile(), name.data(), rect.x + transfer_layout::textLeft, y + transfer_layout::textTop, ink);
+        paintText(out,
+                  game->font.asFile(),
+                  name.data(),
+                  rect.x + transfer_screen_layout::textLeft,
+                  y + transfer_screen_layout::textTop,
+                  ink);
         icon(game, game->card_icons.asImage(), 0, rect.x, y + 2);
     }
 
@@ -885,42 +895,53 @@ void drawChoices(Game * game, const Transfer * t)
 
     const int x = t->bounds.x + 264;
     const int y = t->bounds.y + ((t->bounds.h - 200) / 2);
-    blit(out, &game->quickBattleSetup->roster.box, 0, x, y, false);
+    blit(out, &game->quickBattleSetup->companyScreen.box, 0, x, y, false);
     /* The transfer window clears its own 156x78 preview rectangle
        before the preview timer starts. It is centred on the dialog's
        unit origin, independently of the frame artwork. */
     fill(out,
          Rect{
-             .x = x + transfer_layout::imageLeft,
-             .y = y + transfer_layout::imageTop,
-             .w = transfer_layout::imageWidth,
-             .h = transfer_layout::imageHeight,
+             .x = x + transfer_screen_layout::imageLeft,
+             .y = y + transfer_screen_layout::imageTop,
+             .w = transfer_screen_layout::imageWidth,
+             .h = transfer_screen_layout::imageHeight,
          },
          0);
     const File font = game->setup.small_font.asFile();
-    std::array<char, transfer_layout::captionBytes> text{};
+    std::array<char, transfer_screen_layout::captionBytes> text{};
     text::write(text, "Detachment %d", static_cast<int8_t>(item.at(1)));
-    centre(game, font, text.data(), x + transfer_layout::centre, y + 3, transfer_layout::captionColour);
-    centre(game, font, card->name.data(), x + transfer_layout::centre, y + transfer_layout::nameTop, palette::white);
-    centre(game, font, card->category.data(), x + transfer_layout::centre, y + transfer_layout::categoryTop, palette::white);
+    centre(game, font, text.data(), x + transfer_screen_layout::centre, y + 3, transfer_screen_layout::captionColour);
+    centre(
+        game, font, card->name.data(), x + transfer_screen_layout::centre, y + transfer_screen_layout::nameTop, palette::white);
+    centre(game,
+           font,
+           card->category.data(),
+           x + transfer_screen_layout::centre,
+           y + transfer_screen_layout::categoryTop,
+           palette::white);
     memcpy(text.data(), &item.at(transfer_record::name), record_size::titleBytes);
     text.at(record_size::titleBytes) = 0;
-    centre(game, font, text.data(), x + transfer_layout::centre, y + transfer_layout::descriptionTop, palette::white);
+    centre(game,
+           font,
+           text.data(),
+           x + transfer_screen_layout::centre,
+           y + transfer_screen_layout::descriptionTop,
+           palette::white);
 
     for (int i = 0; i < 2; i++)
     {
         icon(game,
              game->card_icons.asImage(),
-             card->icons.at(i) / transfer_layout::iconBytes,
-             x + transfer_layout::iconsLeft + (transfer_layout::iconPitch * i),
-             y + transfer_layout::iconsTop);
+             card->icons.at(i) / transfer_screen_layout::iconBytes,
+             x + transfer_screen_layout::iconsLeft + (transfer_screen_layout::iconPitch * i),
+             y + transfer_screen_layout::iconsTop);
     }
 
     icon(game,
          game->unit_icons.asImage(),
-         card->unitTypes.front()->icon / transfer_layout::iconBytes,
-         x + transfer_layout::lastIcon,
-         y + transfer_layout::iconsTop);
+         card->unitTypes.front()->icon / transfer_screen_layout::iconBytes,
+         x + transfer_screen_layout::lastIcon,
+         y + transfer_screen_layout::iconsTop);
     const bool detachmentHasMissingUnits = std::cmp_less(item.at(transfer_record::strength), card->count);
 
     if (detachmentHasMissingUnits)
@@ -935,32 +956,32 @@ void drawChoices(Game * game, const Transfer * t)
     centre(game,
            font,
            text.data(),
-           x + (detachmentHasMissingUnits ? transfer_layout::shortCountLeft : transfer_layout::countLeft),
-           y + transfer_layout::iconsTop,
+           x + (detachmentHasMissingUnits ? transfer_screen_layout::shortCountLeft : transfer_screen_layout::countLeft),
+           y + transfer_screen_layout::iconsTop,
            palette::white);
 }
 
 } // namespace
 
-void drawTransfer(Game * game)
+void drawTransferScreen(Game * game)
 {
-    const Transfer * transfer = &game->quickBattleSetup->roster.transfer;
-    drawPanel(game, transfer->bounds);
+    const TransferScreen * transferScreen = &game->quickBattleSetup->companyScreen.transferScreen;
+    drawPanel(game, transferScreen->bounds);
 
-    if (transfer->choosing)
+    if (transferScreen->choosing)
     {
-        drawChoices(game, transfer);
+        drawChoices(game, transferScreen);
     }
 
-    for (int i = 0; i < transfer->count; i++)
+    for (int i = 0; i < transferScreen->count; i++)
     {
-        const OptionControl * control = &transfer->controls.at(i);
+        const OptionControl * control = &transferScreen->controls.at(i);
         const Rect rect = control->rect;
 
         if (control->type == 2)
         {
-            const auto font =
-                transfer->wholeCompany && transfer->choosing ? game->setup.small_font.asFile() : game->font.asFile();
+            const auto font = transferScreen->wholeCompany && transferScreen->choosing ? game->setup.small_font.asFile()
+                                                                                       : game->font.asFile();
             centre(game,
                    font,
                    control->label.front().data(),
@@ -969,9 +990,9 @@ void drawTransfer(Game * game)
                    palette::white);
         }
 
-        if (control->type == transfer_layout::buttonType)
+        if (control->type == transfer_screen_layout::buttonType)
         {
-            const int frame = game->pressed == control->id ? 2 : static_cast<int>(transfer->focus == control->id);
+            const int frame = game->pressed == control->id ? 2 : static_cast<int>(transferScreen->focus == control->id);
             blit(&game->surface, &control->art, frame, rect.x, rect.y, true);
         }
     }

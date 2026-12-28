@@ -21,7 +21,7 @@ inline constexpr size_t optionalWeaponsLines = 42;
 inline constexpr size_t armyControls = 9;
 inline constexpr size_t lineBytes = 80;
 inline constexpr size_t weaponSlotOptions = 17;
-inline constexpr size_t rosterControls = 15;
+inline constexpr size_t companyScreenControls = 15;
 inline constexpr size_t optionalWeaponUnits = map_limits::detachmentSlots * record_size::unitsPerCard;
 inline constexpr int mapList = 1001;
 inline constexpr int back = mapList + 1;
@@ -58,7 +58,7 @@ struct Company
     uint8_t assigned;
 };
 
-struct Transfer
+struct TransferScreen
 {
     std::array<OptionControl, 4> controls;
     Rect bounds;
@@ -71,9 +71,9 @@ struct Transfer
     bool wholeCompany;
 };
 
-struct Roster
+struct CompanyScreen
 {
-    std::array<OptionControl, quick_battle_ui::rosterControls> controls;
+    std::array<OptionControl, quick_battle_ui::companyScreenControls> controls;
     int controls_count;
     int count;
     int index;
@@ -97,7 +97,7 @@ struct Roster
     std::list<Page> pages;
     std::list<DeploymentArt> sheets;
     const UnitType * codex_unit;
-    Transfer transfer;
+    TransferScreen transferScreen;
 };
 
 struct UnitOptionalWeapons
@@ -157,7 +157,7 @@ struct QuickBattleSetup
     std::array<CompanyCommander, 4> imported;
     int total;
     std::array<Company, 4> companies;
-    Roster roster;
+    CompanyScreen companyScreen;
     OptionalWeapons optionalWeapons;
     std::array<char, game_limits::messageBytes> hint;
     std::array<char, game_limits::messageBytes> prompt;
@@ -165,14 +165,14 @@ struct QuickBattleSetup
 
 void centre(Game * game, File font, const char * text, int x, int y, int ink);
 void icon(Game * game, Image sheet, uint32_t index, int x, int y);
-void freeRoster(Roster * roster);
-void openRoster(Game * game);
+void freeCompanyScreen(CompanyScreen * companyScreen);
+void openCompanyScreen(Game * game);
 void selectRosterCompany(Game * game, int slot);
 void companyTitle(const Game * game, int slot, char * text, size_t size);
-void drawRoster(Game * game);
-void rosterInput(Game * game, Input input);
-void refreshRoster(Game * game);
-void openTransfer(Game * game, int slot);
+void drawCompanyScreen(Game * game);
+void companyScreenInput(Game * game, Input input);
+void refreshCompanyScreen(Game * game);
+void openTransferScreen(Game * game, int slot);
 namespace transfer_list
 {
 
@@ -181,8 +181,8 @@ int companyCost(const Company & company);
 void importCompanyCommander(QuickBattleSetup & quickBattleSetup, const RegimentRoster & army, int slot);
 
 } // namespace transfer_list
-void drawTransfer(Game * game);
-void transferInput(Game * game, Input input);
+void drawTransferScreen(Game * game);
+void transferScreenInput(Game * game, Input input);
 int insertCard(Game * game, const Company * c, int slot);
 void confirmRepair(Game * game, bool accept);
 int buyCard(Game * game, const DetachmentCard * card);

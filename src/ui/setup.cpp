@@ -286,7 +286,7 @@ void closeSetup(Game * game)
         return;
     }
 
-    closeRosterCodex(game);
+    closeCompanyScreenCodex(game);
     const bool deployed = game->quickBattleSetup && (game->session.count != 0);
     closeQuickBattle(game);
     freePages(&game->session);
@@ -486,7 +486,7 @@ void openSetup(Game * game, Screen screen)
     game->screen = screen;
     return;
 fail:
-    if (closeRosterCodex(game))
+    if (closeCompanyScreenCodex(game))
     {
         return;
     }
@@ -920,7 +920,7 @@ void choose(Game * game, const OptionControl * c)
 
     if ((id == setup_id::back) || (id == setup_id::cancel) || ((game->screen == Screen::Codex) && (id == setup_id::accept)))
     {
-        if (!closeRosterCodex(game))
+        if (!closeCompanyScreenCodex(game))
         {
             closeSetup(game);
 
@@ -1069,7 +1069,7 @@ void setupInput(Game * game, Input input)
         ((input.type == EventType::Key) &&
          ((input.key == key_code::escape) || ((game->screen == Screen::Codex) && (input.key == 'd')))))
     {
-        if (!closeRosterCodex(game))
+        if (!closeCompanyScreenCodex(game))
         {
             closeSetup(game);
         }

@@ -852,7 +852,7 @@ void resumeStrategicMap(Game * game)
        only the keyboard since loading. */
     strategicMap->clear_hint = strategicMap->briefing = false;
     strategicMap->hover =
-        (game->pointer_moved || (game->screen == Screen::Result)) ? controlAt(strategicMap, game->x, game->y) : 0;
+        (game->pointer_moved || (game->screen == Screen::CasualtyScreen)) ? controlAt(strategicMap, game->x, game->y) : 0;
     strategicMap->focus = (strategicMap->hover == strategic_map_rules::mapControl) || (strategicMap->hover == 0)
                               ? firstControl(session)
                               : strategicMap->hover;

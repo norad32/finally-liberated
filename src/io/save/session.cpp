@@ -191,7 +191,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     {
         if (!restoreQuickBattle(log, saved.players, session, catalogue, scenario))
         {
-            log.reject(LoadFailure::Damaged, "the settings or armies of the Quick Battle don't fit");
+            log.reject(LoadFailure::Damaged, "the options or armies of the Quick Battle don't fit");
             return std::nullopt;
         }
 
@@ -211,7 +211,7 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     {
         if (!restorePreset(*saved.campaign, session, rng, catalogue, scenario))
         {
-            log.reject(LoadFailure::Damaged, "the settings or army of the preset battle don't fit");
+            log.reject(LoadFailure::Damaged, "the options or army of the preset battle don't fit");
             return std::nullopt;
         }
 

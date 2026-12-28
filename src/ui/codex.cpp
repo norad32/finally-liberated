@@ -200,7 +200,7 @@ bool openCodex(Game * game)
         return false;
     }
 
-    const UnitType * initial = game->quickBattleSetup ? game->quickBattleSetup->roster.codex_unit : setup->codexUnit;
+    const UnitType * initial = game->quickBattleSetup ? game->quickBattleSetup->companyScreen.codex_unit : setup->codexUnit;
 
     if ((initial != nullptr) && (category(initial) >= 0))
     {

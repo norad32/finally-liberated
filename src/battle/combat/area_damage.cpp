@@ -81,7 +81,7 @@ namespace
 {
 
 /* The centre can create or deepen a crater. Neighbouring buildings still take half power,
-   in compass order. */
+   in facing dial order. */
 void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 {
     Battlefield & battlefield = game.battlefield;

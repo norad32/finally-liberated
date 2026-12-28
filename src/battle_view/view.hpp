@@ -40,7 +40,7 @@ void clearSelectionMarker(Game * game);
 void announcePlayer(Game * game);
 void showError(Game * game, const char * text);
 
-void announceResult(Game * game, const Army * winner);
+void announceCasualtyScreen(Game * game, const Army * winner);
 void review(Game * game);
 
 } // namespace battle_view

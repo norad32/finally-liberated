@@ -1,5 +1,5 @@
-#include "fl/buffer.hpp"
 #include "fl/core/options.hpp"
+#include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
@@ -27,7 +27,7 @@ constexpr int controlCount = 17;
 
 } // namespace option_kind
 
-namespace settings_id
+namespace options_id
 {
 
 constexpr int back = 102;
@@ -42,7 +42,7 @@ constexpr int load = 2098;
 constexpr int exit = 2102;
 constexpr int save = 2105;
 
-} // namespace settings_id
+} // namespace options_id
 
 namespace
 {
@@ -90,7 +90,7 @@ bool readControl(OptionControl * c, const char * root, Reader * reader)
         c->count = binary::signedDword(reader);
         c->page = binary::signedDword(reader);
 
-        if ((c->id < settings_id::musicControl) || (c->id > settings_id::voices) || (c->count != maxVolume + 1) ||
+        if ((c->id < options_id::musicControl) || (c->id > options_id::voices) || (c->count != maxVolume + 1) ||
             (c->rect.h <= scroll_bar::fixedHeight) || (c->page < 1) || (c->page >= c->count))
         {
             return false;
@@ -124,9 +124,9 @@ bool readControl(OptionControl * c, const char * root, Reader * reader)
     return !reader->failed;
 }
 
-bool loadSettings(Settings * settings, const char * root, Reader reader)
+bool loadOptions(OptionsScreen * optionsScreen, const char * root, Reader reader)
 {
-    Rect * rect = &settings->bounds;
+    Rect * rect = &optionsScreen->bounds;
     rect->x = word(&reader);
     rect->y = word(&reader);
     rect->w = word(&reader);
@@ -143,7 +143,7 @@ bool loadSettings(Settings * settings, const char * root, Reader reader)
 
     for (int i = 0; i < option_kind::controlCount; i++)
     {
-        OptionControl * c = &settings->controls.at(i);
+        OptionControl * c = &optionsScreen->controls.at(i);
 
         if (!readControl(c, root, &reader))
         {
@@ -156,19 +156,19 @@ bool loadSettings(Settings * settings, const char * root, Reader reader)
 
 } // namespace
 
-void freeSettings(Settings * settings)
+void freeOptions(OptionsScreen * optionsScreen)
 {
     for (int i = 0; i < option_kind::controlCount; i++)
     {
-        settings->controls.at(i).art = {};
+        optionsScreen->controls.at(i).art = {};
     }
 
-    *settings = Settings{};
+    *optionsScreen = OptionsScreen{};
 }
 
-void openSettings(Game * game)
+void openOptions(Game * game)
 {
-    Settings * settings = &game->session.battleView->settings;
+    OptionsScreen * optionsScreen = &game->session.battleView->optionsScreen;
     Asset file;
 
     if (!readAsset(game->root, "spmarine.res", &file))
@@ -176,19 +176,19 @@ void openSettings(Game * game)
         return;
     }
 
-    const bool ok = loadSettings(settings, game->root, resource(file.asFile(), "Options"));
+    const bool ok = loadOptions(optionsScreen, game->root, resource(file.asFile(), "Options"));
     file = {};
 
     if (!ok)
     {
-        freeSettings(settings);
+        freeOptions(optionsScreen);
         strcpy(game->notice.data(), "Cannot load Options.");
         return;
     }
 
-    game->screen = Screen::Settings;
+    game->screen = Screen::Options;
     game->pressed = 0;
-    settings->focus = settings_id::musicControl;
+    optionsScreen->focus = options_id::musicControl;
 }
 
 void bevel(Surface * surface, Rect rect, int n, bool raised)
@@ -214,25 +214,25 @@ int * value(Options * options, int id)
 {
     switch (id)
     {
-        case settings_id::musicControl:
+        case options_id::musicControl:
             return &options->music;
 
-        case settings_id::effects:
+        case options_id::effects:
             return &options->effects;
 
-        case settings_id::voices:
+        case options_id::voices:
             return &options->voices;
 
-        case settings_id::grid:
+        case options_id::grid:
             return &options->grid;
 
-        case settings_id::videoControl:
+        case options_id::videoControl:
             return &options->movies;
 
-        case settings_id::watch:
+        case options_id::watch:
             return &options->watch_ai;
 
-        case settings_id::autosave:
+        case options_id::autosave:
             return &options->autosave;
 
         default:
@@ -247,17 +247,17 @@ int thumb(const OptionControl * c, int level)
 
 } // namespace
 
-void drawSettings(Game * game)
+void drawOptions(Game * game)
 {
-    const Settings * settings = &game->session.battleView->settings;
+    const OptionsScreen * optionsScreen = &game->session.battleView->optionsScreen;
     Surface * surface = &game->surface;
-    drawPanel(game, settings->bounds);
+    drawPanel(game, optionsScreen->bounds);
 
     for (int i = 0; i < option_kind::controlCount; i++)
     {
-        const OptionControl * c = &settings->controls.at(i);
+        const OptionControl * c = &optionsScreen->controls.at(i);
         const Rect rect = c->rect;
-        const bool focus = c->id == settings->focus;
+        const bool focus = c->id == optionsScreen->focus;
         const bool pressed = c->id == game->pressed;
         const int * v = value(&game->options, c->id);
 
@@ -275,7 +275,7 @@ void drawSettings(Game * game)
                  false);
             blit(surface,
                  bar,
-                 scroll_bar::thumbFrame + (settings->dragging == c->id ? 2 : static_cast<int>(focus)),
+                 scroll_bar::thumbFrame + (optionsScreen->dragging == c->id ? 2 : static_cast<int>(focus)),
                  rect.x,
                  rect.y + thumb(c, *v),
                  false);
@@ -321,7 +321,7 @@ void adjust(Game * game, const OptionControl * c, int y, bool drag)
 
     if (drag || ((pos >= at) && (pos < at + scroll_bar::side)))
     {
-        game->session.battleView->settings.dragging = c->id;
+        game->session.battleView->optionsScreen.dragging = c->id;
         *level = maxVolume - (c->count * (pos - (scroll_bar::fixedHeight / 2)) / (c->rect.h - scroll_bar::fixedHeight));
     }
     else if (pos < scroll_bar::side)
@@ -341,7 +341,7 @@ void adjust(Game * game, const OptionControl * c, int y, bool drag)
 
     *level = std::min(*level, maxVolume);
 
-    if (c->id == settings_id::musicControl)
+    if (c->id == options_id::musicControl)
     {
         // Muting changes the gain; the stream and playlist clock continue.
         audio::setMusicLevel(*game, *level);
@@ -352,39 +352,39 @@ void activate(Game * game, int id)
 {
     clickSound(game);
 
-    if ((id == settings_id::back) || (id == settings_id::exit))
+    if ((id == options_id::back) || (id == options_id::exit))
     {
         if (!writeOptions(game->ini, &game->options))
         {
-            std::println(stderr, "Could not write the settings profile");
+            std::println(stderr, "Could not write the options profile");
             return;
         }
 
-        freeSettings(&game->session.battleView->settings);
+        freeOptions(&game->session.battleView->optionsScreen);
         game->screen = Screen::Battle;
         /* Let the normal map hover timer refresh the pointer and hint.
            Closing a modal dialog is not an immediate tile inspection. */
         handleInput(game, Input{.type = EventType::Move, .key = 0, .x = game->x, .y = game->y});
 
-        if (id == settings_id::exit)
+        if (id == options_id::exit)
         {
             battleInput(game, Input{.type = EventType::Key, .key = key_code::backspace, .x = 0, .y = 0});
         }
     }
-    else if ((id == settings_id::load) || (id == settings_id::save))
+    else if ((id == options_id::load) || (id == options_id::save))
     {
-        openPicker(game, id == settings_id::save);
+        openPicker(game, id == options_id::save);
     }
     else
     {
         int * v = value(&game->options, id);
 
-        if ((v != nullptr) && ((id < settings_id::musicControl) || (id > settings_id::voices)))
+        if ((v != nullptr) && ((id < options_id::musicControl) || (id > options_id::voices)))
         {
             *v = static_cast<int>((*v) == 0);
         }
 
-        if (id == settings_id::grid)
+        if (id == options_id::grid)
         {
             game->session.battleView->repaint = true;
         }
@@ -395,31 +395,31 @@ void handleShortcut(Game * game, Input input)
 {
     if ((input.type == EventType::Quit) || (input.key == 'x'))
     {
-        activate(game, settings_id::exit);
+        activate(game, options_id::exit);
     }
     else if (input.key == key_code::escape)
     {
-        activate(game, settings_id::back);
+        activate(game, options_id::back);
     }
     else if (input.key == 's')
     {
-        activate(game, settings_id::save);
+        activate(game, options_id::save);
     }
     else if (input.key == 'l')
     {
-        activate(game, settings_id::load);
+        activate(game, options_id::load);
     }
     else if (input.key == key_code::enter)
     {
-        activate(game, game->session.battleView->settings.focus);
+        activate(game, game->session.battleView->optionsScreen.focus);
     }
 }
 
 } // namespace
 
-void settingsInput(Game * game, Input input)
+void optionsInput(Game * game, Input input)
 {
-    Settings * settings = &game->session.battleView->settings;
+    OptionsScreen * optionsScreen = &game->session.battleView->optionsScreen;
 
     if ((input.type == EventType::Quit) || (input.type == EventType::Key))
     {
@@ -433,12 +433,12 @@ void settingsInput(Game * game, Input input)
 
     for (int i = 0; i < option_kind::controlCount; i++)
     {
-        const OptionControl * c = &settings->controls.at(i);
+        const OptionControl * c = &optionsScreen->controls.at(i);
         const Rect rect = c->rect;
 
-        if (settings->dragging != 0)
+        if (optionsScreen->dragging != 0)
         {
-            if ((settings->dragging == c->id) && (input.type == EventType::Move))
+            if ((optionsScreen->dragging == c->id) && (input.type == EventType::Move))
             {
                 adjust(game, c, game->y, true);
             }
@@ -446,7 +446,7 @@ void settingsInput(Game * game, Input input)
         else if ((c->type != option_kind::iconControl) && (game->x >= rect.x) && (game->x < rect.x + rect.w) &&
                  (game->y >= rect.y) && (game->y < rect.y + rect.h))
         {
-            hit = settings->focus = c->id;
+            hit = optionsScreen->focus = c->id;
 
             if ((input.type == EventType::Down) && (c->type == option_kind::sliderControl))
             {
@@ -462,7 +462,7 @@ void settingsInput(Game * game, Input input)
 
     if (input.type == EventType::Up)
     {
-        settings->dragging = 0;
+        optionsScreen->dragging = 0;
 
         if ((hit != 0) && (hit == game->pressed))
         {

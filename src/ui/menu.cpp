@@ -533,9 +533,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
 {
     drawSession(game);
 
-    if ((game->screen == Screen::Settings) || (picker && (game->picker.parent == Screen::Settings)))
+    if ((game->screen == Screen::Options) || (picker && (game->picker.parent == Screen::Options)))
     {
-        drawSettings(game);
+        drawOptions(game);
     }
 
     if (picker)
@@ -691,15 +691,15 @@ void drawGame(Game * game)
         drawSetup(game);
         blit(surface, &game->pointer, 0, game->x, game->y, true);
     }
-    else if (game->screen == Screen::Result)
+    else if (game->screen == Screen::CasualtyScreen)
     {
-        drawResult(game);
+        drawCasualtyScreen(game);
         blit(surface, &game->pointer, 0, game->x, game->y, true);
     }
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
              (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
              (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
-             (game->screen == Screen::Settings) || (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) ||
+             (game->screen == Screen::Options) || (game->screen == Screen::EndPhase) || (game->screen == Screen::AiPhase) ||
              (game->screen == Screen::HumanPhase) || (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawSessionScreen(game, surface, picker);
@@ -875,9 +875,9 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if (game->screen == Screen::Settings)
+    if (game->screen == Screen::Options)
     {
-        settingsInput(game, input);
+        optionsInput(game, input);
         return true;
     }
 
@@ -1004,7 +1004,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
 bool handleRightButton(Game & game, Input input)
 {
     if (((input.type != EventType::Down) && (input.type != EventType::Up)) ||
-        (binary::masked(input.key, pointer_button::pointerRight) == 0) || (game.screen == Screen::Roster) ||
+        (binary::masked(input.key, pointer_button::pointerRight) == 0) || (game.screen == Screen::CompanyScreen) ||
         (game.screen == Screen::Army))
     {
         return false;
@@ -1052,7 +1052,7 @@ bool handleRightButton(Game & game, Input input)
     }
     else if (direction != board::facing(unit.position.facing))
     {
-        // The compass repaints on right-down, the old button highlight on the next hover poll.
+        // The facing dial repaints on right-down, the old button highlight on the next hover poll.
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
         session.battleView->panel_direction = direction;
@@ -1196,7 +1196,7 @@ void cancel(Game & game)
 
     if (game.session.battle)
     {
-        game.session.battleView->settings.dragging = 0;
+        game.session.battleView->optionsScreen.dragging = 0;
     }
 }
 
@@ -1282,9 +1282,9 @@ void handleInput(Game * game, Input input)
         return;
     }
 
-    if (game->screen == Screen::Result)
+    if (game->screen == Screen::CasualtyScreen)
     {
-        resultInput(game, input);
+        casualtyScreenInput(game, input);
         return;
     }
 

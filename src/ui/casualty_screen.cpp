@@ -22,7 +22,7 @@
 #include <span>
 #include <utility>
 
-namespace result_layout
+namespace casualty_screen_layout
 {
 
 constexpr int titleMessage = 112;
@@ -80,7 +80,7 @@ constexpr int detailTop = 85;
 constexpr unsigned reinforced = 16U;
 constexpr int defenceTurn = 10;
 
-} // namespace result_layout
+} // namespace casualty_screen_layout
 
 /* A new detachment starts at its purchased experience. Only survivors still at rank one
    after attrition make a promotion draw. */
@@ -173,7 +173,7 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
     if (ok && (!session->awarded_army.empty()))
     {
         ok = message(text,
-                     result_layout::titleMessage,
+                     casualty_screen_layout::titleMessage,
                      session->view.report.reward_title.data(),
                      sizeof session->view.report.reward_title);
         Asset strings;
@@ -197,11 +197,11 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
 
                 const auto & companyCommander = session->view.report.reward.companyCommanders.at(i);
                 const int level = companyCommander.at(record_size::titleBytes);
-                std::array<char, result_layout::rankBytes> rank{};
+                std::array<char, casualty_screen_layout::rankBytes> rank{};
                 ok = message(ranks,
-                             ((companyCommander.at(record_size::titleBytes + 3) != 0U) ? result_layout::imperialRank
-                                                                                       : result_layout::orkRank) +
-                                 (level >= result_layout::rankLimit ? 4 : level / 2),
+                             ((companyCommander.at(record_size::titleBytes + 3) != 0U) ? casualty_screen_layout::imperialRank
+                                                                                       : casualty_screen_layout::orkRank) +
+                                 (level >= casualty_screen_layout::rankLimit ? 4 : level / 2),
                              rank.data(),
                              sizeof rank);
 
@@ -219,7 +219,7 @@ void loadRewardLabels(const Game * game, Session * session, const Reader & text,
     }
 }
 
-bool resultAssets(Game * game)
+bool casualtyScreenAssets(Game * game)
 {
     Session * session = &game->session;
     Asset res;
@@ -232,15 +232,18 @@ bool resultAssets(Game * game)
     Reader dialog = resource(res.asFile(), "Vic_Def");
     const Reader text = resource(res.asFile(), "VICStr");
     std::array<char, game_limits::labelBytes> label{};
-    take(&dialog, result_layout::dialogPrefix);
+    take(&dialog, casualty_screen_layout::dialogPrefix);
     const auto controlCount = dword(&dialog);
-    bool ok =
-        (controlCount == result_layout::controlCount) && (dword(&dialog) == result_layout::listControl) &&
-        (take(&dialog, result_layout::dialogTail) != nullptr) && readButton(&session->view.report.done, game->root, &dialog) &&
-        (session->view.report.done.command == result_layout::accept) &&
-        message(
-            text, result_layout::reportHeadingMessage, session->view.report.title.data(), sizeof session->view.report.title) &&
-        message(text, result_layout::labelMessage, label.data(), sizeof label);
+    bool ok = (controlCount == casualty_screen_layout::controlCount) &&
+              (dword(&dialog) == casualty_screen_layout::listControl) &&
+              (take(&dialog, casualty_screen_layout::dialogTail) != nullptr) &&
+              readButton(&session->view.report.done, game->root, &dialog) &&
+              (session->view.report.done.command == casualty_screen_layout::accept) &&
+              message(text,
+                      casualty_screen_layout::reportHeadingMessage,
+                      session->view.report.title.data(),
+                      sizeof session->view.report.title) &&
+              message(text, casualty_screen_layout::labelMessage, label.data(), sizeof label);
 
     loadRewardLabels(game, session, text, ok);
 
@@ -271,8 +274,8 @@ bool resultAssets(Game * game)
     }
 
     if (!won(session) && (!imageLoad(game->root, "bin/defeat.img", &session->view.report.banner, false) ||
-                          (session->view.report.banner.width != result_layout::bannerWidth) ||
-                          (session->view.report.banner.height != result_layout::bannerHeight)))
+                          (session->view.report.banner.width != casualty_screen_layout::bannerWidth) ||
+                          (session->view.report.banner.height != casualty_screen_layout::bannerHeight)))
     {
         return false;
     }
@@ -336,7 +339,7 @@ void showReport(Game * game, int viewer)
         }
     }
 
-    if (((session->campaignRegimentCount != 0) && session->victory && !settleRegion(game)) || !resultAssets(game))
+    if (((session->campaignRegimentCount != 0) && session->victory && !settleRegion(game)) || !casualtyScreenAssets(game))
     {
         endSession(game);
         game->hover = -1;
@@ -348,10 +351,11 @@ void showReport(Game * game, int viewer)
 
     prepareReport(session);
 
-    session->view.report.track = (won(session) ? 3 : result_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
+    session->view.report.track =
+        (won(session) ? 3 : casualty_screen_layout::loserFrame) + (drawAt(&game->rng, "result_events:1") % 2);
     startTrack(game, session->view.report.track);
     game->pressed = game->focus = 0;
-    game->screen = Screen::Result;
+    game->screen = Screen::CasualtyScreen;
 }
 
 } // namespace
@@ -386,14 +390,14 @@ void label(Game * game, int x, int y, const char * text, int ink)
 
 void shadeCompanyRow(int y, bool selected, Surface * out, int j)
 {
-    for (int i = result_layout::listInset; i < result_layout::listRight; i++)
+    for (int i = casualty_screen_layout::listInset; i < casualty_screen_layout::listRight; i++)
     {
         uint16_t * p = &out->pixels.at(j).at(i);
-        *p = composite(selected ? result_layout::selectedShade : result_layout::rowShade, *p);
+        *p = composite(selected ? casualty_screen_layout::selectedShade : casualty_screen_layout::rowShade, *p);
 
-        if (j < y + result_layout::headerBand)
+        if (j < y + casualty_screen_layout::headerBand)
         {
-            *p = composite(selected ? result_layout::selectedHeader : result_layout::headerShade, *p);
+            *p = composite(selected ? casualty_screen_layout::selectedHeader : casualty_screen_layout::headerShade, *p);
         }
     }
 }
@@ -405,14 +409,20 @@ void companyRow(Game * game, int company, int y, bool selected)
     Surface * out = &game->surface;
     Session * session = &game->session;
 
-    for (int j = y; j < y + result_layout::rowHeight; j++)
+    for (int j = y; j < y + casualty_screen_layout::rowHeight; j++)
     {
         shadeCompanyRow(y, selected, out, j);
     }
 
-    fill(out, Rect{.x = result_layout::listInset, .y = y, .w = result_layout::rowWidth, .h = 1}, palette::highlight);
-    fill(out, Rect{.x = result_layout::listInset, .y = y, .w = 1, .h = result_layout::rowHeight}, palette::highlight);
-    fill(out, Rect{.x = result_layout::rightEdge, .y = y, .w = 1, .h = result_layout::rowHeight}, palette::dim);
+    fill(out,
+         Rect{.x = casualty_screen_layout::listInset, .y = y, .w = casualty_screen_layout::rowWidth, .h = 1},
+         palette::highlight);
+    fill(out,
+         Rect{.x = casualty_screen_layout::listInset, .y = y, .w = 1, .h = casualty_screen_layout::rowHeight},
+         palette::highlight);
+    fill(out,
+         Rect{.x = casualty_screen_layout::rightEdge, .y = y, .w = 1, .h = casualty_screen_layout::rowHeight},
+         palette::dim);
 
     if (company < 0)
     {
@@ -424,11 +434,11 @@ void companyRow(Game * game, int company, int y, bool selected)
     const int ink = selected ? palette::light : palette::half(palette::white);
     const RegimentRoster * army = &session->armies.at(session->viewer).roster;
     const auto name = text::field<record_size::titleBytes>(army->companyCommander.at(company));
-    std::array<char, result_layout::captionBytes> text{};
+    std::array<char, casualty_screen_layout::captionBytes> text{};
     text::write(text, "%s", name.data());
     label(game,
-          result_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
-          y + result_layout::lineGap,
+          casualty_screen_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
+          y + casualty_screen_layout::lineGap,
           text.data(),
           ink);
     const int number = (session->restored && !isHotseat(*session)) || (session->campaignRegimentCount != 0)
@@ -436,11 +446,11 @@ void companyRow(Game * game, int company, int y, bool selected)
                            : company + 1;
     text::write(text, "Company %d    %s", number, session->view.report.labels.at(company).at(1).data());
     label(game,
-          result_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
-          y + result_layout::detailOffset,
+          casualty_screen_layout::rowCentre - (textWidth(game->font.asFile(), text.data()) / 2),
+          y + casualty_screen_layout::detailOffset,
           text.data(),
           ink);
-    y += result_layout::headerHeight;
+    y += casualty_screen_layout::headerHeight;
     const auto & cards = session->armies.at(session->viewer).cards;
 
     for (int i = 0; (i < board::detachmentSlots) && (cards.at(i) != nullptr); i++)
@@ -451,11 +461,11 @@ void companyRow(Game * game, int company, int y, bool selected)
         }
 
         text::write(text, "Detachment %d", static_cast<int8_t>(army->serial.at(i)));
-        outline(out, session->view.small_font.asFile(), result_layout::unitX, y, text.data(), ink);
+        outline(out, session->view.small_font.asFile(), casualty_screen_layout::unitX, y, text.data(), ink);
         outline(out,
                 session->view.small_font.asFile(),
-                result_layout::unitX,
-                y + result_layout::secondLine,
+                casualty_screen_layout::unitX,
+                y + casualty_screen_layout::secondLine,
                 army->detachmentCommanders.at(i).data(),
                 ink);
         const int lost = session->view.report.lost.at(i);
@@ -471,11 +481,11 @@ void companyRow(Game * game, int company, int y, bool selected)
 
         outline(out,
                 session->view.small_font.asFile(),
-                result_layout::detailX,
-                y + result_layout::detailOffset,
+                casualty_screen_layout::detailX,
+                y + casualty_screen_layout::detailOffset,
                 text.data(),
                 selected ? palette::white : ink);
-        y += result_layout::unitPitch;
+        y += casualty_screen_layout::unitPitch;
     }
 }
 
@@ -485,10 +495,10 @@ void companyList(Game * game)
     Surface * out = &game->surface;
     bevel(out,
           Rect{
-              .x = result_layout::listInset,
-              .y = result_layout::listInset,
-              .w = result_layout::listWidth,
-              .h = result_layout::listHeight,
+              .x = casualty_screen_layout::listInset,
+              .y = casualty_screen_layout::listInset,
+              .w = casualty_screen_layout::listWidth,
+              .h = casualty_screen_layout::listHeight,
           },
           1,
           true);
@@ -498,14 +508,18 @@ void companyList(Game * game)
         const int index = session->view.report.first + row;
         companyRow(game,
                    session->view.report.rows.at(index),
-                   result_layout::listInset + (row * result_layout::rowHeight),
+                   casualty_screen_layout::listInset + (row * casualty_screen_layout::rowHeight),
                    index == session->view.report.selected);
     }
 
-    bevel(out, result_layout::bar, 1, true);
-    fill(out, result_layout::bar, palette::paper);
-    scroll_bar::draw(
-        *game, session->view.scroll, result_layout::bar, session->view.report.selected, session->view.report.count, true);
+    bevel(out, casualty_screen_layout::bar, 1, true);
+    fill(out, casualty_screen_layout::bar, palette::paper);
+    scroll_bar::draw(*game,
+                     session->view.scroll,
+                     casualty_screen_layout::bar,
+                     session->view.report.selected,
+                     session->view.report.count,
+                     true);
 }
 
 void selectReportRow(Game & game, int index)
@@ -546,19 +560,20 @@ void selectCompany(Game & game, Input input)
             index = session->view.report.count - 1;
         }
     }
-    else if ((input.type == EventType::Down) && (input.x >= result_layout::listInset) &&
-             (input.x < result_layout::scrollRight) && (input.y >= result_layout::listInset) &&
-             (input.y < result_layout::listBottom))
+    else if ((input.type == EventType::Down) && (input.x >= casualty_screen_layout::listInset) &&
+             (input.x < casualty_screen_layout::scrollRight) && (input.y >= casualty_screen_layout::listInset) &&
+             (input.y < casualty_screen_layout::listBottom))
     {
-        if (input.x < result_layout::listRight)
+        if (input.x < casualty_screen_layout::listRight)
         {
-            index = session->view.report.first + ((input.y - result_layout::listInset) / result_layout::rowHeight);
+            index = session->view.report.first +
+                    ((input.y - casualty_screen_layout::listInset) / casualty_screen_layout::rowHeight);
         }
         else
         {
             game.x = input.x;
             game.y = input.y;
-            scroll_bar::press(game, result_layout::bar, index, session->view.report.count, 2, selectReportRow);
+            scroll_bar::press(game, casualty_screen_layout::bar, index, session->view.report.count, 2, selectReportRow);
             return;
         }
     }
@@ -574,9 +589,13 @@ namespace
 void drawReportDetails(Game * game, Session * session)
 {
     const int line = art::fontHeight(game->font);
-    label(game, result_layout::summaryX, result_layout::summaryY, session->view.report.reward_title.data(), palette::red);
+    label(game,
+          casualty_screen_layout::summaryX,
+          casualty_screen_layout::summaryY,
+          session->view.report.reward_title.data(),
+          palette::red);
     const Regiment * reward = &session->view.report.reward;
-    int y = result_layout::firstCompanyY + line;
+    int y = casualty_screen_layout::firstCompanyY + line;
 
     for (int company = 0; company < 4; company++)
     {
@@ -587,8 +606,12 @@ void drawReportDetails(Game * game, Session * session)
             continue;
         }
 
-        label(game, result_layout::summaryX, y, session->view.report.rewardCompanyCommander.at(company).data(), palette::red);
-        y += line + result_layout::lineGap;
+        label(game,
+              casualty_screen_layout::summaryX,
+              y,
+              session->view.report.rewardCompanyCommander.at(company).data(),
+              palette::red);
+        y += line + casualty_screen_layout::lineGap;
 
         for (int i = 0; i < reward->detachmentCount; i++)
         {
@@ -601,7 +624,7 @@ void drawReportDetails(Game * game, Session * session)
 
             if (card != nullptr)
             {
-                label(game, result_layout::companyX, y, card->name.data(), palette::red);
+                label(game, casualty_screen_layout::companyX, y, card->name.data(), palette::red);
             }
 
             y += line;
@@ -611,7 +634,7 @@ void drawReportDetails(Game * game, Session * session)
 
 } // namespace
 
-void drawResult(Game * game)
+void drawCasualtyScreen(Game * game)
 {
     Session * session = &game->session;
     Surface * out = &game->surface;
@@ -622,29 +645,33 @@ void drawResult(Game * game)
         companyList(game);
     }
 
-    label(game, result_layout::scoreX, result_layout::titleTop, session->view.report.title.data(), palette::bevelCorner);
+    label(game,
+          casualty_screen_layout::scoreX,
+          casualty_screen_layout::titleTop,
+          session->view.report.title.data(),
+          palette::bevelCorner);
 
     for (int i = 0; i < session->armyCount; i++)
     {
-        std::array<char, result_layout::scoreBytes> score{};
+        std::array<char, casualty_screen_layout::scoreBytes> score{};
         const int y = 60 + (i * 15);
         const int ink = palette::armies.at(i);
-        label(game, result_layout::scoreX, y, session->view.report.players.at(i).data(), ink);
+        label(game, casualty_screen_layout::scoreX, y, session->view.report.players.at(i).data(), ink);
         text::write(score, "%d", session->armies.at(i).moraleScore);
-        label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
+        label(game, casualty_screen_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
     }
 
     if (!won(session))
     {
-        for (int y = 0; y < result_layout::bannerHeight; y++)
+        for (int y = 0; y < casualty_screen_layout::bannerHeight; y++)
         {
-            for (int x = result_layout::bannerLeft; x < canvas::width; x++)
+            for (int x = casualty_screen_layout::bannerLeft; x < canvas::width; x++)
             {
                 constexpr int bannerLeft = 310;
                 const auto & banner = session->view.report.banner;
                 const unsigned v = storage::at(banner.view(), (y * banner.width) + x - bannerLeft);
                 const uint16_t src = ((v & 0xffc0U) >> 1U) | (v & 31U) | ((v & 32U) << 10U);
-                uint16_t * dst = &out->pixels.at(result_layout::bannerY + y).at(x);
+                uint16_t * dst = &out->pixels.at(casualty_screen_layout::bannerY + y).at(x);
                 *dst = composite(src, *dst);
             }
         }
@@ -655,11 +682,11 @@ void drawResult(Game * game)
     }
     else if (session->view.report.count == 0)
     {
-        std::array<char, result_layout::captionBytes> text{};
+        std::array<char, casualty_screen_layout::captionBytes> text{};
         text::write(text, "Company %s    %s", session->company.front().data(), session->company.at(1).data());
         label(game,
-              result_layout::titleCentre - (textWidth(game->font.asFile(), text.data()) / 2),
-              result_layout::titleTop,
+              casualty_screen_layout::titleCentre - (textWidth(game->font.asFile(), text.data()) / 2),
+              casualty_screen_layout::titleTop,
               text.data(),
               palette::light);
 
@@ -669,16 +696,16 @@ void drawResult(Game * game)
             paintText(out,
                       session->view.small_font.asFile(),
                       text.data(),
-                      result_layout::unitX,
-                      result_layout::unitTop + (i * result_layout::unitPitch),
+                      casualty_screen_layout::unitX,
+                      casualty_screen_layout::unitTop + (i * casualty_screen_layout::unitPitch),
                       palette::light);
             text::write(
                 text, "Lost %d units - %s.", session->view.report.lost.at(i), session->armies.front().cards.at(i)->name.data());
             paintText(out,
                       session->view.small_font.asFile(),
                       text.data(),
-                      result_layout::detailX,
-                      result_layout::detailTop + (i * result_layout::unitPitch),
+                      casualty_screen_layout::detailX,
+                      casualty_screen_layout::detailTop + (i * casualty_screen_layout::unitPitch),
                       palette::white);
         }
     }
@@ -724,7 +751,7 @@ bool finishReport(Game * game, Input input, Session * session)
         finishCampaignRegiment(session);
         requestedScenes(game, true);
 
-        if ((session->flags & result_layout::reinforced) != 0)
+        if ((session->flags & casualty_screen_layout::reinforced) != 0)
         {
             if ((session->scenes_seen & 2U) == 0U)
             {
@@ -732,7 +759,7 @@ bool finishReport(Game * game, Input input, Session * session)
             }
 
             session->scenes_seen |= 3U;
-            session->flags &= ~result_layout::reinforced;
+            session->flags &= ~casualty_screen_layout::reinforced;
         }
 
         /* Defeating only the mobile guard leaves the fortress in enemy hands. */
@@ -765,7 +792,7 @@ bool finishReport(Game * game, Input input, Session * session)
                 return true;
             }
         }
-        else if (session->campaignTurn < result_layout::defenceTurn)
+        else if (session->campaignTurn < casualty_screen_layout::defenceTurn)
         {
             playMovie(game, "video/Scene18.smk");
         }
@@ -776,7 +803,7 @@ bool finishReport(Game * game, Input input, Session * session)
 
 } // namespace
 
-void resultInput(Game * game, Input input)
+void casualtyScreenInput(Game * game, Input input)
 {
     if (game->session.view.report.count != 0)
     {

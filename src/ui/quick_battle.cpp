@@ -41,7 +41,7 @@ constexpr int iconSide = 20;
 constexpr int buttonType = 7;
 constexpr int previous = 100;
 constexpr int next = 101;
-constexpr int transfer = 223;
+constexpr int transferScreen = 223;
 constexpr int inset = 10;
 constexpr int rankBytes = 32;
 constexpr int selected = 0x1800;
@@ -360,9 +360,9 @@ bool openArmy(Game * game)
     game->screen = Screen::Army;
     const Input hover{.type = EventType::Move, .x = game->x, .y = game->y};
 
-    if (quickBattleSetup->roster.transfer.count != 0)
+    if (quickBattleSetup->companyScreen.transferScreen.count != 0)
     {
-        transferInput(game, hover);
+        transferScreenInput(game, hover);
     }
     else
     {
@@ -483,9 +483,9 @@ bool editCompany(Game * game, int index)
     {
         importRegiment(*quickBattleSetup, *session);
         quickBattleSetup->slot = index;
-        openRoster(game);
+        openCompanyScreen(game);
 
-        if (game->screen == Screen::Roster)
+        if (game->screen == Screen::CompanyScreen)
         {
             return true;
         }
@@ -626,7 +626,7 @@ void controls(Game * game, std::span<const OptionControl> items, bool active)
         if (((c->id == quick_battle_layout::previous) && (!session.strategicMap || (session.campaignRegimentIndex == 0))) ||
             ((c->id == quick_battle_layout::next) &&
              (!session.strategicMap || (session.campaignRegimentIndex + 1 >= session.campaignRegimentCount))) ||
-            ((c->id == quick_battle_layout::transfer) && (!session.strategicMap || session.transferList.records.empty())))
+            ((c->id == quick_battle_layout::transferScreen) && (!session.strategicMap || session.transferList.records.empty())))
         {
             frame = 3;
         }
@@ -1000,7 +1000,7 @@ void drawQuickBattleSetup(Game * game)
     {
         if (quickBattleSetup->optionalWeapons.from_roster)
         {
-            drawRoster(game);
+            drawCompanyScreen(game);
         }
         else
         {
@@ -1013,17 +1013,17 @@ void drawQuickBattleSetup(Game * game)
         return;
     }
 
-    if (quickBattleSetup->roster.active)
+    if (quickBattleSetup->companyScreen.active)
     {
-        drawRoster(game);
+        drawCompanyScreen(game);
 
-        if (quickBattleSetup->roster.transfer.count != 0)
+        if (quickBattleSetup->companyScreen.transferScreen.count != 0)
         {
-            drawTransfer(game);
+            drawTransferScreen(game);
         }
 
-        if ((game->screen != Screen::Roster) &&
-            ((quickBattleSetup->roster.transfer.count == 0) || (game->screen == Screen::EmptyArmy)))
+        if ((game->screen != Screen::CompanyScreen) &&
+            ((quickBattleSetup->companyScreen.transferScreen.count == 0) || (game->screen == Screen::EmptyArmy)))
         {
             drawPrompt(game, quickBattleSetup->prompt.data());
         }
@@ -1061,9 +1061,9 @@ void drawQuickBattleSetup(Game * game)
     regimentCards(game);
     controls(game, quickBattleSetup->army, game->screen == Screen::Army);
 
-    if (quickBattleSetup->roster.transfer.count != 0)
+    if (quickBattleSetup->companyScreen.transferScreen.count != 0)
     {
-        drawTransfer(game);
+        drawTransferScreen(game);
     }
 
     if ((*quickBattleSetup->hint.data()) != 0)
@@ -1189,7 +1189,7 @@ void purchase(Game * game, bool defaults)
 
     if (!defaults)
     {
-        openRoster(game);
+        openCompanyScreen(game);
         return;
     }
 
@@ -1445,12 +1445,12 @@ void finishArmy(Game * game)
         return;
     }
 
-    if (quickBattleSetup->roster.active)
+    if (quickBattleSetup->companyScreen.active)
     {
         d->update.cancel();
         session->resourcePoints = d->resourcePoints.at(quickBattleSetup->player);
         quickBattleSetup->optionalWeapons.from_roster = true;
-        quickBattleSetup->roster.active = false;
+        quickBattleSetup->companyScreen.active = false;
     }
 
     const int armyIndex = quickBattleSetup->player;
@@ -1489,8 +1489,8 @@ void acceptArmy(Game * game)
     }
 
     // The regiment dialog checks the published balance before applying a disband refund.
-    const int balance = quickBattleSetup->roster.active ? game->setup.resourcePoints.at(quickBattleSetup->player)
-                                                        : game->session.resourcePoints;
+    const int balance = quickBattleSetup->companyScreen.active ? game->setup.resourcePoints.at(quickBattleSetup->player)
+                                                               : game->session.resourcePoints;
 
     if (!empty && (balance <= quick_battle_layout::resourcePointsThreshold))
     {
@@ -1498,9 +1498,9 @@ void acceptArmy(Game * game)
         return;
     }
 
-    const Reader messages =
-        resource(quickBattleSetup->resources.asFile(), empty && !quickBattleSetup->roster.active ? "RegStr" : "DetchStr");
-    const int emptyMessage = quickBattleSetup->roster.active ? 913 : 131;
+    const Reader messages = resource(quickBattleSetup->resources.asFile(),
+                                     empty && !quickBattleSetup->companyScreen.active ? "RegStr" : "DetchStr");
+    const int emptyMessage = quickBattleSetup->companyScreen.active ? 913 : 131;
     const int key = empty ? emptyMessage : 910;
 
     if (!message(messages, key, quickBattleSetup->prompt.data(), sizeof quickBattleSetup->prompt) ||
@@ -1561,7 +1561,7 @@ bool handleCompanyCommand(int id, Game * game, QuickBattleSetup * quickBattleSet
         return true;
     }
 
-    if ((id == quick_battle_layout::transfer) && game->session.strategicMap)
+    if ((id == quick_battle_layout::transferScreen) && game->session.strategicMap)
     {
         const int slot = firstVacancy(*quickBattleSetup);
 
@@ -1591,7 +1591,7 @@ bool handleCompanyCommand(int id, Game * game, QuickBattleSetup * quickBattleSet
 
         if (quickBattleSetup->companies.at(slot).companyCommander != nullptr)
         {
-            openRoster(game);
+            openCompanyScreen(game);
             return true;
         }
 
@@ -1648,10 +1648,10 @@ bool handlePurchaseCommand(int id, Game * game, QuickBattleSetup * quickBattleSe
 
 void refundPurchase(Game * game, QuickBattleSetup & quickBattleSetup)
 {
-    const int slot = quickBattleSetup.roster.transfer.slot;
+    const int slot = quickBattleSetup.companyScreen.transferScreen.slot;
     auto & resourcePoints = game->setup.resourcePoints.at(quickBattleSetup.player);
 
-    if (!quickBattleSetup.roster.active)
+    if (!quickBattleSetup.companyScreen.active)
     {
         auto & company = quickBattleSetup.companies.at(slot);
         game->session.resourcePoints += transfer_list::companyCost(company);
@@ -1665,7 +1665,7 @@ void refundPurchase(Game * game, QuickBattleSetup & quickBattleSetup)
     resourcePoints += card->cost;
     card = nullptr;
     company.current = slot;
-    refreshRoster(game);
+    refreshCompanyScreen(game);
 }
 
 void command(Game * game, int id)
@@ -1710,7 +1710,7 @@ void command(Game * game, int id)
     }
     else if ((game->screen == Screen::RemoveCard) && !game->session.strategicMap)
     {
-        game->screen = quickBattleSetup->roster.active ? Screen::Roster : Screen::Army;
+        game->screen = quickBattleSetup->companyScreen.active ? Screen::CompanyScreen : Screen::Army;
 
         if (id == affirmative)
         {
@@ -1725,9 +1725,9 @@ void command(Game * game, int id)
     {
         finishArmy(game);
     }
-    else if (quickBattleSetup->roster.active)
+    else if (quickBattleSetup->companyScreen.active)
     {
-        game->screen = Screen::Roster;
+        game->screen = Screen::CompanyScreen;
     }
     else
     {
@@ -1951,15 +1951,15 @@ void quickBattleInput(Game * game, Input input)
         return;
     }
 
-    if (game->screen == Screen::Roster)
+    if (game->screen == Screen::CompanyScreen)
     {
-        rosterInput(game, input);
+        companyScreenInput(game, input);
         return;
     }
 
-    if (quickBattleSetup->roster.transfer.count != 0)
+    if (quickBattleSetup->companyScreen.transferScreen.count != 0)
     {
-        transferInput(game, input);
+        transferScreenInput(game, input);
 
         if ((game->screen == Screen::Army) && (input.type == EventType::Up))
         {

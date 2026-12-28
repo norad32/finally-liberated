@@ -34,7 +34,7 @@ struct PresetSave : test_support::BattleSave
         return read("0.dat");
     }
 
-    // Whether the settings are accepted. The regiments that follow are empty, so no save loads completely.
+    // Whether the options are accepted. The regiments that follow are empty, so no save loads completely.
     [[nodiscard]] bool reachesEnemyDraw(const std::string & data) const
     {
         write("1.dat", data);

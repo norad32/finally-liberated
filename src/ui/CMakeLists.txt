@@ -9,15 +9,15 @@ if(FL_BUILD_GAME)
         map_input.cpp
         menu.cpp
         deployment.cpp
-        tactical.cpp
-        result.cpp
-        settings.cpp
+        battle_input.cpp
+        casualty_screen.cpp
+        options.cpp
         picker.cpp
         setup.cpp
         codex.cpp
         quick_battle.cpp
-        roster.cpp
-        transfer.cpp
+        company_screen.cpp
+        transfer_screen.cpp
         optional_weapons.cpp
     )
 endif()

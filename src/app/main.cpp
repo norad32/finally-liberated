@@ -548,10 +548,10 @@ int Display::run(const char * dataRoot, const char * options)
             return startupOrDisplayFailure;
         }
 
-        const bool needsPolling = (audio_ != nullptr) || (game_.scrollHold.select != nullptr) ||
-                                  (game_.screen == Screen::Deploy) || (game_.screen == Screen::Battle) ||
-                                  (game_.screen == Screen::StrategicMap) || (game_.screen == Screen::Codex) ||
-                                  (game_.screen == Screen::Roster) || (static_cast<bool>(game_.picker.owners)) || editing;
+        const bool needsPolling =
+            (audio_ != nullptr) || (game_.scrollHold.select != nullptr) || (game_.screen == Screen::Deploy) ||
+            (game_.screen == Screen::Battle) || (game_.screen == Screen::StrategicMap) || (game_.screen == Screen::Codex) ||
+            (game_.screen == Screen::CompanyScreen) || (static_cast<bool>(game_.picker.owners)) || editing;
         SDL_Event event{};
 
         if (needsPolling)

@@ -57,7 +57,7 @@ enum class Screen : uint8_t
     Leave,
     Battle,
     Disabled,
-    Settings,
+    Options,
     LoadSlot,
     SaveSlot,
     SlotError,
@@ -65,7 +65,7 @@ enum class Screen : uint8_t
     AiPhase,
     HumanPhase,
     Vanquished,
-    Result,
+    CasualtyScreen,
     Campaign,
     Codex,
     QuickBattle,
@@ -75,7 +75,7 @@ enum class Screen : uint8_t
     CompanyCommander,
     Package,
     Unspent,
-    Roster,
+    CompanyScreen,
     ShutdownField,
     OptionalWeapons,
     StrategicMap,
@@ -363,8 +363,8 @@ void endBattle(Game * game);
 void battleInput(Game * game, Input input);
 void requestEndPhase(Game * game);
 void reviewResult(Game * game);
-void drawResult(Game * game);
-void resultInput(Game * game, Input input);
+void drawCasualtyScreen(Game * game);
+void casualtyScreenInput(Game * game, Input input);
 bool attackRegion(Game * game, int region);
 
 void drawBattle(Game * game);
@@ -406,16 +406,16 @@ void scrollAtEdge(Game & game);
 
 } // namespace map_input
 
-bool closeRosterCodex(Game * game);
+bool closeCompanyScreenCodex(Game * game);
 void drawCodex(Game * game);
 void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y);
 void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
 void drawSlotPanel(Game * game);
-void openSettings(Game * game);
-void drawSettings(Game * game);
-void settingsInput(Game * game, Input input);
-void freeSettings(Settings * settings);
+void openOptions(Game * game);
+void drawOptions(Game * game);
+void optionsInput(Game * game, Input input);
+void freeOptions(OptionsScreen * optionsScreen);
 void bevel(Surface * surface, Rect rect, int n, bool raised);
 void openPicker(Game * game, bool saving);
 void pickerInput(Game * game, Input input);

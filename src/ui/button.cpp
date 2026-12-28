@@ -17,10 +17,10 @@ bool ui::loadButton(Button * button, const char * root, const char * name)
 
 bool readButton(Button * button, const char * root, Reader * dialog)
 {
-    return readTacticalButton(button, root, dialog, false);
+    return readBattleButton(button, root, dialog, false);
 }
 
-bool readTacticalButton(Button * button, const char * root, Reader * dialog, bool ork)
+bool readBattleButton(Button * button, const char * root, Reader * dialog, bool ork)
 {
     constexpr int buttonType = 7;
     constexpr int controlTailBytes = 14;
