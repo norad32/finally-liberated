@@ -20,7 +20,7 @@ void combat::finishLaunch(Unit & unit)
 {
     constexpr unsigned spentLauncher = unit_flag::done | unit_flag::embarked;
     constexpr unsigned missileSlot = binary::bit(3);
-    constexpr unsigned missileChannel = binary::bit(4);
+    constexpr unsigned missileSystem = binary::bit(4);
 
     if ((unit.flags & unit_flag::oneShotBankUsed) == 0U)
     {
@@ -37,7 +37,7 @@ void combat::finishLaunch(Unit & unit)
     {
         unit.disabledSlots |= missileSlot;
         unit.markedSlots |= missileSlot;
-        unit.damagedChannels |= missileChannel;
+        unit.damagedSystems |= missileSystem;
     }
 }
 

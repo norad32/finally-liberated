@@ -139,10 +139,10 @@ struct Unit
     std::array<const Weapon *, record_size::weaponSlots> weaponSlots{};
     unsigned disabledSlots{};
     unsigned markedSlots{};
-    unsigned damagedChannels{};
-    int capacity{};
+    unsigned damagedSystems{};
+    int shields{};
     int shieldsDown{};
-    int damage{};
+    int hitsTaken{};
     std::array<int, record_size::weaponSlots> quantity{};
     uint8_t equipmentReserved{};
     std::array<int16_t, game_limits::spritePages> pages{};

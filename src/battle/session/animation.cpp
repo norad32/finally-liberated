@@ -110,7 +110,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
     constexpr unsigned skipIdle = unit_flag::destroyed | unit_flag::inTransit;
 
     /* A second shot can pan the camera before its first animation tick.
-       Until then the previously installed channels still supply the image. */
+       Until then the previously installed layers still supply the image. */
     unitView.displayedRecoil = unit.recoil;
     unitView.displayedTime = unit.recoilTime;
     unitView.displayedMemberOffsets = unit.memberOffsets;
@@ -124,7 +124,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
     const int dir = board::heading(unit.position.facing);
     const bool infantry = (unit.flags & unit_flag::squad) != 0U;
 
-    /* A multi-channel vehicle's passengers resume their idle sequence
+    /* A multi-layer vehicle's passengers resume their idle sequence
        after recoil too. Vehicles have no per-member delay rolls. */
     if (!infantry && ((unit.flags & unit_flag::titan) == 0U) && (unitView.poseDelay.at(4) == 0) &&
         (unit.timing->idleCount.at(dir) <= 1))

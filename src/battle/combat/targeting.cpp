@@ -178,7 +178,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
 
     if ((target.flags & unit_flag::shielded) != 0U)
     {
-        const int left = target.capacity - target.shieldsDown + target.unitType->limit - target.damage;
+        const int left = target.shields - target.shieldsDown + target.unitType->hits - target.hitsTaken;
 
         if (left > 1)
         {

@@ -15,7 +15,7 @@ namespace test_support
 // Shots land on the target with the next tick.
 struct Impact : Skirmish
 {
-    UnitType titan{.price = 500, .flags = 0x70U, .limit = 10};
+    UnitType titan{.price = 500, .flags = 0x70U, .hits = 10};
 
     Impact()
     {

@@ -257,18 +257,18 @@ struct FlyerRecord
 
 struct EquipmentRecord
 {
-    uint8_t capacity{};
+    uint8_t shields{};
     uint8_t shieldsDown{};
-    uint8_t damage{};
+    uint8_t hitsTaken{};
     uint8_t reserved{};
     uint16_t disabledSlots{};
     uint16_t markedSlots{};
 
     static void fields(auto & file, auto & equipment)
     {
-        file(equipment.capacity,
+        file(equipment.shields,
              equipment.shieldsDown,
-             equipment.damage,
+             equipment.hitsTaken,
              equipment.reserved,
              equipment.disabledSlots,
              equipment.markedSlots);

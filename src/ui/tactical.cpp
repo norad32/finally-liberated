@@ -1502,7 +1502,7 @@ void drawDefenceStatus(bool dismissed,
 {
     if ((unit->flags & unit_flag::shielded) != 0U)
     {
-        text::write(text, "%d/%d hits/Move ", unitType->limit - unit->damage, unitType->limit);
+        text::write(text, "%d/%d hits/Move ", unitType->hits - unit->hitsTaken, unitType->hits);
         paintText(out,
                   session->view.small_font.asFile(),
                   text.data(),
@@ -1563,17 +1563,17 @@ void drawDefenceStatus(bool dismissed,
         lossPercent(dismissed ? session->battle->reviewLosses : session->armies.at(unit->armyIndex).losses.at(unit->detachment),
                     session->armies.at(unit->armyIndex).baseline.at(unit->detachment));
 
-    if (((unit->flags & unit_flag::shielded) != 0U) && (unitType->capacity != 0U))
+    if (((unit->flags & unit_flag::shielded) != 0U) && (unitType->shields != 0U))
     {
-        const int up = unit->capacity - unit->shieldsDown;
+        const int up = unit->shields - unit->shieldsDown;
 
         if (losses != 0)
         {
-            text::write(text, "%d/%d Shlds/%d%% Suppress", up, unit->capacity, losses);
+            text::write(text, "%d/%d Shlds/%d%% Suppress", up, unit->shields, losses);
         }
         else
         {
-            text::write(text, "%d/%d Shields", up, unit->capacity);
+            text::write(text, "%d/%d Shields", up, unit->shields);
         }
 
         paintText(out,

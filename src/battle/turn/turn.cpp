@@ -104,7 +104,7 @@ void repairExtended(BattleGame & game, Unit & unit)
     const Dice dice{game.rng};
     const int mode = unit.unitType->shield_mode;
 
-    if ((mode == 4) && (unit.shieldsDown < unit.capacity))
+    if ((mode == 4) && (unit.shieldsDown < unit.shields))
     {
         int total = 0;
 
@@ -119,12 +119,12 @@ void repairExtended(BattleGame & game, Unit & unit)
 
             if (failure != 0)
             {
-                unit.shieldsDown = unit.capacity;
+                unit.shieldsDown = unit.shields;
             }
 
             if (failure == 2)
             {
-                unit.damage = 1 + (dice.roll("repair_extended:2") % 3);
+                unit.hitsTaken = 1 + (dice.roll("repair_extended:2") % 3);
             }
         }
     }

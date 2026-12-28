@@ -45,7 +45,7 @@ struct Match : test_support::Skirmish
         foe.weaponsInSlot.front() = 1;
         foe.baseHitChance.front() = 80;
         foe.weapon.front() = &gun;
-        type.limit = foe.limit = 20;
+        type.hits = foe.hits = 20;
         type.halfMovementRate = foe.halfMovementRate = 4;
         shooter->movementPoints = 4;
         shooter->position.facing = board::standing(0);

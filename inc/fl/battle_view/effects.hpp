@@ -61,7 +61,7 @@ struct HullSmoke
     int frame{};
     int delay{};
     int cycles{};
-    int channel{-1};
+    int layer{-1};
     bool bursting{};
 };
 

@@ -44,7 +44,7 @@ struct ChannelStep
     int16_t z;
     uint16_t frame;
     int8_t direction;
-    uint8_t channel;
+    uint8_t layer;
 };
 
 struct Sprite
@@ -148,7 +148,7 @@ struct UnitArt
     int entrenched_frames{};
     std::array<int, game_limits::idleBanks> start{};
     std::array<int, game_limits::idleBanks> frames{};
-    int channels{};
+    int layers{};
     std::unique_ptr<UnitArt> squadMembers;
 };
 

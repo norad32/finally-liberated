@@ -73,7 +73,7 @@ void mark(const Game & game, const battle_event::MovePlanned & event)
     view.pre_pan_top = game.session.top;
 }
 
-// The pan repaints the old channels before the pose changes and the marker departs.
+// The pan repaints the old layers before the pose changes and the marker departs.
 void mark(Game & game, const battle_event::FirstStepTaken & event)
 {
     Session & session = game.session;

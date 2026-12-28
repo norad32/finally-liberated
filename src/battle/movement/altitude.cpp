@@ -8,7 +8,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/reader.hpp"
 
-/* The logical height changes immediately. Both channels retain the original height until
+/* The logical height changes immediately. Both layers retain the original height until
    the first SET step. */
 bool adjustFlight(BattleGame & game, Unit & unit, int change)
 {

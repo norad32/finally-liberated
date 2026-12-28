@@ -20,7 +20,7 @@ struct Shields : test_support::BattleFeedback
     Shields()
     {
         auto & target = game->session.units.front();
-        target.capacity = 2;
+        target.shields = 2;
         target.flags = unit_flag::shielded;
     }
 
@@ -113,19 +113,19 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DestroyTitan_If_ReactorFails", "[
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_ShowDamagedPart_If_WeaponIsLost", "[battle][damage]")
 {
     roll(2U | permanent | (3U << 16U) | (2U << 24U));
-    CHECK(target->damagedChannels == (1U << 2U));
+    CHECK(target->damagedSystems == (1U << 2U));
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DamageHull_If_TableListsNoPart", "[battle][damage]")
 {
     roll(0U);
-    CHECK(target->damage >= 3);
+    CHECK(target->hitsTaken >= 3);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DoNothingElse_If_TableListsLuckyEscape", "[battle][damage]")
 {
     roll(4U);
-    CHECK(((target->damage == 1) && (target->disabledSlots == 0U)));
+    CHECK(((target->hitsTaken == 1) && (target->disabledSlots == 0U)));
 }
 
 // The original reads the tile's column and row as pixels.

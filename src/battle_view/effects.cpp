@@ -147,7 +147,7 @@ void show(Game & game, const battle_event::HullDamaged & event)
         .cycles = cycles,
     };
     smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (random.draw("critical_hit:1") % spread) - 4;
-    /* The one-pixel offset forces a refresh of the first channel. */
+    /* The one-pixel offset forces a refresh of the first layer. */
     smoke.dx = static_cast<int8_t>(offset >> binary::byteBits) + (random.draw("critical_hit:2") % spread) - bias;
     game.session.battleView->effects.hullSmoke.push_back(smoke);
 }
@@ -157,7 +157,7 @@ void show(Game & game, const battle_event::PartDestroyed & event)
     game.session.battleView->effects.hullSmoke.push_back(HullSmoke{
         .unitIndex = event.unitIndex,
         .cycles = smokeCycles,
-        .channel = event.channel,
+        .layer = event.systemIndex,
         .bursting = true,
     });
 }
@@ -440,7 +440,7 @@ void explodeParts(Session & session, CosmeticRandom random, const DoomedVehicle 
     const UnitArt & art = *unit.art;
     const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
 
-    for (int i = 1; i < art.channels; i++)
+    for (int i = 1; i < art.layers; i++)
     {
         const Sprite & part = pose.layers.at(i);
         const int delay = 100 + (random.draw("death_event:1") % 200);

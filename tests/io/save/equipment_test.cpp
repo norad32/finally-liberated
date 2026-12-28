@@ -54,10 +54,10 @@ struct ImpactSave : EquipmentSave
     ImpactSave()
     {
         type.flags = 0x60U;
-        type.limit = 5;
+        type.hits = 5;
         unit.flags = unit_flag::shielded;
         unit.timing = &timing;
-        unit.damage = 2;
+        unit.hitsTaken = 2;
         game->screen = Screen::Battle;
         auto & battle = *game->session.battle;
         battle.speed = 1;
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetrati
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
 {
-    unit.capacity = 4;
+    unit.shields = 4;
     unit.shieldsDown = 1;
     resolveShot(combat::ImpactResult::Intercepted);
     REQUIRE(pollOnce(game.get(), 750));
@@ -107,9 +107,9 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanOptionalWeapons_If_Onl
 {
     type.flags = 0x60U;
     unit.flags = unit_flag::shielded;
-    unit.capacity = 4;
+    unit.shields = 4;
     unit.shieldsDown = 3;
-    unit.damage = 2;
+    unit.hitsTaken = 2;
     CHECK(savedEquipment() == "\x04\x03\x02\0\0\0\0\0"sv);
 }
 

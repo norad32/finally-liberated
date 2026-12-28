@@ -571,11 +571,11 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
         heading = y + codex_layout::longHeading;
     }
 
-    if ((unitType->capacity != 0U) || (static_cast<int8_t>(unitType->limit) > 1))
+    if ((unitType->shields != 0U) || (static_cast<int8_t>(unitType->hits) > 1))
     {
-        if (unitType->capacity != 0U)
+        if (unitType->shields != 0U)
         {
-            const int shields = binary::signExtend(unitType->capacity);
+            const int shields = binary::signExtend(unitType->shields);
             const char * kind = "Power Fields";
 
             if (unitType->shield_mode == 1)
@@ -591,7 +591,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
             caption(game, x + codex_layout::middleColumn, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         }
 
-        text::write(text, "%d Hits", static_cast<int8_t>(unitType->limit));
+        text::write(text, "%d Hits", static_cast<int8_t>(unitType->hits));
         caption(game, -x - codex_layout::rightEdge, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         heading = y + codex_layout::longHeading;
     }

@@ -16,7 +16,7 @@ struct WeaponSlot
     int x;
     int y;
     int initial;
-    int channel;
+    int layer;
     unsigned classes;
     std::span<const OptionalWeapon> options;
 };

@@ -100,7 +100,7 @@ struct HullDamaged
 struct PartDestroyed
 {
     int unitIndex{};
-    int channel{};
+    int systemIndex{};
     bool operator==(const PartDestroyed &) const = default;
 };
 
@@ -451,10 +451,10 @@ struct SquadMemberFell
     bool operator==(const SquadMemberFell &) const = default;
 };
 
-struct ChannelDamaged
+struct SystemDamaged
 {
     int unitIndex{};
-    bool operator==(const ChannelDamaged &) const = default;
+    bool operator==(const SystemDamaged &) const = default;
 };
 
 struct FlyerLaunched
@@ -545,7 +545,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::SquadLeaderWaited,
                            battle_event::RecoilStarted,
                            battle_event::SquadMemberFell,
-                           battle_event::ChannelDamaged,
+                           battle_event::SystemDamaged,
                            battle_event::FlyerLaunched,
                            battle_event::FlyerRecalled>;
 

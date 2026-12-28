@@ -34,7 +34,7 @@ constexpr int armourSpread = 51;
 constexpr int specialGun = 1026;
 constexpr int weaponSlotCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
-constexpr int channels = 8;
+constexpr int systems = 8;
 
 void varyOffset(Dice dice, int heading, int & x, int & y)
 {
@@ -143,7 +143,7 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & po
    field is never spent. */
 bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bool apply)
 {
-    if (unit.shieldsDown >= unit.capacity)
+    if (unit.shieldsDown >= unit.shields)
     {
         return false;
     }
@@ -159,7 +159,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
     {
         if (weapon.key == specialGun)
         {
-            unit.shieldsDown = unit.capacity;
+            unit.shieldsDown = unit.shields;
         }
         else
         {
@@ -222,14 +222,16 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
 namespace
 {
 
-void damageChannel(const BattleGame & game, Unit & target, unsigned channel)
+void damageSystem(const BattleGame & game, Unit & target, unsigned systemIndex)
 {
-    target.damagedChannels |= binary::bit(channel);
-    game.events(
-        battle_event::PartDestroyed{.unitIndex = game.battlefield.unitIndex(target), .channel = static_cast<int>(channel)});
+    target.damagedSystems |= binary::bit(systemIndex);
+    game.events(battle_event::PartDestroyed{
+        .unitIndex = game.battlefield.unitIndex(target),
+        .systemIndex = static_cast<int>(systemIndex),
+    });
 }
 
-void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool permanent, unsigned channel)
+void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool permanent, unsigned systemIndex)
 {
     if ((weaponSlot < 0) || std::cmp_greater_equal(weaponSlot, target.unitType->count))
     {
@@ -253,13 +255,13 @@ void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool 
 
     target.markedSlots |= mask;
 
-    if (channel >= channels)
+    if (systemIndex >= systems)
     {
         return;
     }
 
-    damageChannel(game, target, channel);
-    game.events(battle_event::ChannelDamaged{.unitIndex = game.battlefield.unitIndex(target)});
+    damageSystem(game, target, systemIndex);
+    game.events(battle_event::SystemDamaged{.unitIndex = game.battlefield.unitIndex(target)});
 }
 
 bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
@@ -269,7 +271,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
     const uint32_t entry = target.unitType->damage.at(index);
     const bool permanent = (entry & 0xff00U) != 0;
     const int weaponSlot = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
-    const unsigned channel = entry >> 24U;
+    const unsigned systemIndex = entry >> 24U;
 
     switch (entry & UINT8_MAX)
     {
@@ -278,9 +280,9 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
             {
                 target.markedSlots |= drive_flag::destroyed;
 
-                if ((weaponSlot != 0) && (channel < channels))
+                if ((weaponSlot != 0) && (systemIndex < systems))
                 {
-                    damageChannel(game, target, channel);
+                    damageSystem(game, target, systemIndex);
                 }
             }
 
@@ -288,13 +290,13 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
             break;
 
         case 2:
-            disableWeapon(game, target, weaponSlot, permanent, channel);
+            disableWeapon(game, target, weaponSlot, permanent, systemIndex);
             break;
 
         case 3:
             if (permanent)
             {
-                target.damage = target.unitType->limit;
+                target.hitsTaken = target.unitType->hits;
                 return false;
             }
 
@@ -305,7 +307,7 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
             break;
 
         default:
-            if (std::cmp_greater_equal(++target.damage, target.unitType->limit))
+            if (std::cmp_greater_equal(++target.hitsTaken, target.unitType->hits))
             {
                 return false;
             }
@@ -323,9 +325,9 @@ bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
         return false;
     }
 
-    target.damage += damage;
+    target.hitsTaken += damage;
 
-    if (std::cmp_greater_equal(target.damage, target.unitType->limit))
+    if (std::cmp_greater_equal(target.hitsTaken, target.unitType->hits))
     {
         return false;
     }

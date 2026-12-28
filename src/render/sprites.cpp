@@ -208,7 +208,7 @@ bool markHalfCoverage(int dx, int n, int py, int & px, const Battle * battle, Ba
 
     if ((battle != nullptr) && odd)
     {
-        /* Runs are sorted on unscaled X, newest channel first
+        /* Runs are sorted on unscaled X, newest layer first
 
            for a tie. An odd-phase start delays every equal-X
            run behind it until the next sampled column. */
@@ -1450,7 +1450,7 @@ void drawLeaks(Game * game, const Pose & pose, int i, int px, int py)
         const Pose & step = smoke.bursting ? view.collapse.at(2).at(smoke.frame) : view.hull_smoke.at(smoke.frame);
         Sprite puff = step.layers.front();
 
-        if (smoke.channel < 0)
+        if (smoke.layer < 0)
         {
             puff.depth += smoke.depth;
             paint(game, puff, px + smoke.dx, py + smoke.dy, -1, 0, 0);
@@ -1459,7 +1459,7 @@ void drawLeaks(Game * game, const Pose & pose, int i, int px, int py)
 
         for (const auto & layer : std::span{pose.layers}.first(pose.count))
         {
-            if (std::cmp_equal(layer.ordinary.channel, smoke.channel))
+            if (std::cmp_equal(layer.ordinary.layer, smoke.layer))
             {
                 const auto & anchor = layer.damaged.page != 0 ? layer.damaged : layer.ordinary;
                 // Each attachment starts one pixel to the left. The smoke

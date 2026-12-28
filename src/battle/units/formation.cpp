@@ -62,12 +62,12 @@ void equipUnit(Unit & unit, Dice dice)
     }
 
     unit.flags |= unit_flag::shielded;
-    unit.capacity = binary::signExtend(unitType->capacity);
+    unit.shields = binary::signExtend(unitType->shields);
 
-    if (unit.capacity < 0)
+    if (unit.shields < 0)
     {
         const char * site = unitClass == UnitClass::Titan ? "make_titan:1" : "make_shielded:1";
-        unit.capacity = 1 - unit.capacity + (dice.roll(site) % board::dieSides);
+        unit.shields = 1 - unit.shields + (dice.roll(site) % board::dieSides);
     }
 
     if (unitClass != UnitClass::Titan)

@@ -54,9 +54,9 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScalePriceByHitChance", "[battle]
 
 TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
 {
-    foe.limit = 2;
+    foe.hits = 2;
     target->flags = unit_flag::shielded;
-    target->capacity = 3;
+    target->shields = 3;
     target->shieldsDown = 1;
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 2300);
 }

@@ -53,13 +53,13 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_WearDownTitan"
 {
     makeTitan();
     hit();
-    CHECK((!destroyed() && (target->damage == 1)));
+    CHECK((!destroyed() && (target->hitsTaken == 1)));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyTitan_If_HullIsSpent", "[battle][weapons]")
 {
     makeTitan();
-    target->damage = 9;
+    target->hitsTaken = 9;
     hit();
     CHECK(destroyed());
 }

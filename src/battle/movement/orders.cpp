@@ -285,7 +285,7 @@ bool issueOrder(BattleGame & game, int x, int y)
         game.events(battle_event::MoveOrdered{.direction = turned ? board::heading(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
-           installs its first channel. Keep the previous air pose until then. */
+           installs its first layer. Keep the previous air pose until then. */
         if (lead.isFlyer())
         {
             battlefield.battle->rotationPending = true;

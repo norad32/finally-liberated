@@ -75,14 +75,14 @@ TEST_CASE_METHOD(CloseCombat, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeA
 
 TEST_CASE("ChargeLoss_Should_ApportionLossAcrossHits_If_UnitIsShielded", "[battle][combat]")
 {
-    const UnitType type{.price = 145, .limit = 2};
+    const UnitType type{.price = 145, .hits = 2};
     const Unit unit{.unitType = &type, .flags = unit_flag::shielded};
     CHECK(chargeLoss(31, unit, 3) == 43);
 }
 
 TEST_CASE("ChargeLoss_Should_ChargeFullShare_If_UnitIsUnshielded", "[battle][combat]")
 {
-    const UnitType type{.price = 145, .limit = 2};
+    const UnitType type{.price = 145, .hits = 2};
     const Unit unit{.unitType = &type};
     CHECK(chargeLoss(31, unit, 3) == 79);
 }

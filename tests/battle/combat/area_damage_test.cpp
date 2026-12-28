@@ -80,7 +80,7 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "
 {
     target->flags |= unit_flag::titan | unit_flag::shielded;
     foe.flags = 0x70U;
-    target->capacity = 1;
+    target->shields = 1;
     land({.state = 0});
     CHECK(heard("shield_sound:1"));
 }
@@ -89,9 +89,9 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayArmourSound_If_TitanTakesDamag
 {
     target->flags |= unit_flag::titan | unit_flag::shielded;
     foe.flags = 0x70U;
-    foe.limit = 10;
+    foe.hits = 10;
     land({.state = 0});
-    CHECK((heard("impact_sound:1") && (target->damage == 1)));
+    CHECK((heard("impact_sound:1") && (target->hitsTaken == 1)));
 }
 
 namespace

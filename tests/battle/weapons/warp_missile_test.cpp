@@ -17,7 +17,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DamageTitanByP
     makeTitan();
     land(warp).data = WarpShot{.damage = 4};
     resolve();
-    CHECK(target->damage == 4);
+    CHECK(target->hitsTaken == 4);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_IgnoreWreck_If_WarpMissileHits", "[battle][weapons]")

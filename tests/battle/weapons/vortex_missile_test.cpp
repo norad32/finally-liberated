@@ -29,13 +29,13 @@ TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_WearDownTitan", "[ba
 {
     makeTitan();
     weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
-    CHECK(((target->damage > 0) && !destroyed()));
+    CHECK(((target->hitsTaken > 0) && !destroyed()));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_DestroyTitan_If_HullIsSpent", "[battle][weapons]")
 {
     makeTitan();
-    target->damage = 9;
+    target->hitsTaken = 9;
     weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
     CHECK(destroyed());
 }

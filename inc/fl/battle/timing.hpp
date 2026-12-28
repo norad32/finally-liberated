@@ -77,7 +77,7 @@ struct UnitTiming
     std::array<int, idleBanks> idleCount{};
     Directions entrenched{};
     FrameTimes<idleBanks> entrenchAnimation{};
-    int channels{};
+    int layers{};
     std::unique_ptr<UnitTiming> squadMembers; // Null if they move like their squad leader.
 };
 

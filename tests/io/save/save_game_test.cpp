@@ -39,7 +39,7 @@ save_io::SavedBattle battle()
     };
     detachment.units.at(1).squad.emplace().transport = 7;
     detachment.units.at(2).flyer.emplace().altitude = 32;
-    detachment.units.at(3).equipment.emplace().capacity = 4;
+    detachment.units.at(3).equipment.emplace().shields = 4;
     detachment.units.at(4).equipment.emplace();
     detachment.units.at(4).titan.emplace().pages.back() = 9;
 

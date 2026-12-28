@@ -819,7 +819,7 @@ void activate(Game * game, int command)
 
         if (command == menu_id::yes)
         {
-            unit->shieldsDown = unit->capacity;
+            unit->shieldsDown = unit->shields;
         }
 
         message(resource(game->session.view.messages.asFile(), "MouseMess"),

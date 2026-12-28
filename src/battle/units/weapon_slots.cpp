@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <utility>
 
-/* The weapon slot index in a set of optional weapons and the channel in its SET are independent. Keep the
+/* The weapon slot index in a set of optional weapons and the layer in its SET are independent. Keep the
    choices shared by the editor and slot reader. */
 const WeaponSlot * weaponSlotOptions(int key, int slot)
 {
@@ -96,15 +96,15 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
     static const auto layouts = std::to_array<WeaponSlotLayout>({
         {
             .chassis = unit_key::deathstrike,
-            .weaponSlots = {{{.x = 112, .y = 100, .initial = 1003, .channel = -1, .classes = 0x80000, .options = missiles}}},
+            .weaponSlots = {{{.x = 112, .y = 100, .initial = 1003, .layer = -1, .classes = 0x80000, .options = missiles}}},
         },
         {
             .chassis = unit_key::warhound,
             .weaponSlots =
                 {
                     {
-                        {.x = 52, .y = 170, .initial = 1067, .channel = 2, .classes = 0x50000, .options = scout},
-                        {.x = 172, .y = 200, .initial = 1067, .channel = 3, .classes = 0x50000, .options = scout},
+                        {.x = 52, .y = 170, .initial = 1067, .layer = 2, .classes = 0x50000, .options = scout},
+                        {.x = 172, .y = 200, .initial = 1067, .layer = 3, .classes = 0x50000, .options = scout},
                     },
                 },
         },
@@ -113,9 +113,9 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
             .weaponSlots =
                 {
                     {
-                        {.x = 172, .y = 200, .initial = 1036, .channel = 3, .classes = 0x50000, .options = reaver},
-                        {.x = 52, .y = 170, .initial = 1014, .channel = 2, .classes = 0x20000, .options = fists},
-                        {.x = 112, .y = 100, .initial = 1045, .channel = 4, .classes = 0x190000, .options = reaver},
+                        {.x = 172, .y = 200, .initial = 1036, .layer = 3, .classes = 0x50000, .options = reaver},
+                        {.x = 52, .y = 170, .initial = 1014, .layer = 2, .classes = 0x20000, .options = fists},
+                        {.x = 112, .y = 100, .initial = 1045, .layer = 4, .classes = 0x190000, .options = reaver},
                     },
                 },
         },
@@ -124,20 +124,20 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
             .weaponSlots =
                 {
                     {
-                        {.x = 172, .y = 170, .initial = 1036, .channel = 3, .classes = 0x50000, .options = warlord},
-                        {.x = 52, .y = 200, .initial = 1014, .channel = 2, .classes = 0x20000, .options = warlordFists},
-                        {.x = 172, .y = 110, .initial = 1045, .channel = 5, .classes = 0x110000, .options = warlord},
-                        {.x = 52, .y = 140, .initial = 1069, .channel = 4, .classes = 0x80000, .options = warlord},
+                        {.x = 172, .y = 170, .initial = 1036, .layer = 3, .classes = 0x50000, .options = warlord},
+                        {.x = 52, .y = 200, .initial = 1014, .layer = 2, .classes = 0x20000, .options = warlordFists},
+                        {.x = 172, .y = 110, .initial = 1045, .layer = 5, .classes = 0x110000, .options = warlord},
+                        {.x = 52, .y = 140, .initial = 1069, .layer = 4, .classes = 0x80000, .options = warlord},
                     },
                 },
         },
         {
             .chassis = 3502,
-            .weaponSlots = {{{.x = 112, .y = 100, .initial = 1040, .channel = 6, .classes = 0x20000, .options = great}}},
+            .weaponSlots = {{{.x = 112, .y = 100, .initial = 1040, .layer = 6, .classes = 0x20000, .options = great}}},
         },
         {
             .chassis = 3504,
-            .weaponSlots = {{{.x = 172, .y = 200, .initial = 1062, .channel = 5, .classes = 0x50000, .options = slasher}}},
+            .weaponSlots = {{{.x = 172, .y = 200, .initial = 1062, .layer = 5, .classes = 0x50000, .options = slasher}}},
         },
     });
 
@@ -163,7 +163,7 @@ const WeaponSlot * weaponSlotOptions(int key, int slot)
 namespace
 {
 
-const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon * gun, int * channel)
+const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon * gun, int * layer)
 {
     if ((gun == nullptr) || ((unitType.flags & unit_type_flag::hasOptionalWeapons) == 0U) || (slot < 0) ||
         std::cmp_greater_equal(slot, unitType.count) || (unitType.weapons.at(slot) != -1))
@@ -187,7 +187,7 @@ const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon 
         return nullptr;
     }
 
-    *channel = weaponSlot->channel;
+    *layer = weaponSlot->layer;
 
     for (const auto & option : weaponSlot->options)
     {
@@ -209,23 +209,23 @@ const OptionalWeapon * choice(const UnitType & unitType, int slot, const Weapon 
 
 bool setSlotWeapon(const Catalogue * catalogue, Unit & unit, int slot, int key)
 {
-    int channel{};
+    int layer{};
     const Weapon * gun = findWeapon(catalogue, key);
-    const OptionalWeapon * option = choice(*unit.unitType, slot, gun, &channel);
+    const OptionalWeapon * option = choice(*unit.unitType, slot, gun, &layer);
 
     if (option == nullptr)
     {
         return false;
     }
 
-    if (channel < 0)
+    if (layer < 0)
     {
         unit.replacement = gun;
     }
     else
     {
         unit.weaponSlots.at(slot) = gun;
-        unit.pages.at(channel) = static_cast<int16_t>(option->page);
+        unit.pages.at(layer) = static_cast<int16_t>(option->page);
     }
 
     return true;
@@ -257,10 +257,10 @@ bool validWeaponSlots(const Unit & unit)
             return false;
         }
 
-        int channel{};
-        const OptionalWeapon * option = choice(*unitType, i, unit.weaponSlots.at(i), &channel);
+        int layer{};
+        const OptionalWeapon * option = choice(*unitType, i, unit.weaponSlots.at(i), &layer);
 
-        if ((option == nullptr) || (channel < 0) || (unit.pages.at(channel) != option->page))
+        if ((option == nullptr) || (layer < 0) || (unit.pages.at(layer) != option->page))
         {
             return false;
         }

@@ -95,9 +95,9 @@ TEST_CASE_METHOD(Flame, "Flame_Should_HitLargeUnitOnce_If_ItCoversSeveralTiles",
 
     for (int i = 0; i < 20; i++)
     {
-        target->damage = 0;
+        target->hitsTaken = 0;
         fire();
-        most = std::max(most, target->damage);
+        most = std::max(most, target->hitsTaken);
     }
 
     CHECK(most == 1);

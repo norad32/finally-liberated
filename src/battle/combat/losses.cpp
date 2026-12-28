@@ -227,7 +227,7 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
         game.events(battle_event::BikeDestroyed{.x = item.x, .y = item.y});
     }
 
-    if (!item.inSquad && (target.timing->channels > 1))
+    if (!item.inSquad && (target.timing->layers > 1))
     {
         game.events(
             battle_event::VehicleWrecked{.unitIndex = battlefield.unitIndex(target), .lossIndex = battle->lossCount - 1});

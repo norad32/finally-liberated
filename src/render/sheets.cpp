@@ -211,7 +211,7 @@ bool driveActions(Game * game,
 
 bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex, const UnitType * unitType)
 {
-    if (!sprite_art::readChannels(set, key, art->channels))
+    if (!sprite_art::readLayers(set, key, art->layers))
     {
         return false;
     }
@@ -933,7 +933,7 @@ UnitTiming unitTiming(const UnitArt & art)
         .idleCount = art.frames,
         .entrenched = directionTimes(art.entrenched),
         .entrenchAnimation = frameTimes(art.entrenchAnimation),
-        .channels = art.channels,
+        .layers = art.layers,
     };
     std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
     std::ranges::transform(art.entrenchedRecoil, times.entrenchedRecoil.begin(), directionTimes);

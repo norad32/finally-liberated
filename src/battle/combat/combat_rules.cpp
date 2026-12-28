@@ -27,7 +27,7 @@ constexpr int weightLimit = 10;
 int16_t chargeLoss(int16_t losses, const Unit & unit, int mode)
 {
     int price = unit.unitType->price;
-    const int hits = binary::signExtend(unit.unitType->limit);
+    const int hits = binary::signExtend(unit.unitType->hits);
 
     if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::shielded) != 0U)))
     {

@@ -54,7 +54,7 @@ TEST_CASE_METHOD(Effects, "Advance_Should_LetWreckBurnOut", "[battle_view][effec
 
 TEST_CASE_METHOD(Effects, "Advance_Should_ExplodeEachPart_If_VehicleIsWrecked", "[battle_view][effects]")
 {
-    art->channels = 3;
+    art->layers = 3;
     game->events(battle_event::VehicleWrecked{.unitIndex = 1, .lossIndex = 0});
     battle_effects::advance(*game, frameMs);
     CHECK(effects().explosions.size() == 2);

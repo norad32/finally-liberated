@@ -242,8 +242,8 @@ struct UnitType
     uint8_t voice;
     uint8_t count;
     uint8_t shield_mode;
-    uint8_t capacity;
-    uint8_t limit;
+    uint8_t shields;
+    uint8_t hits;
     std::array<uint8_t, record_size::directions> facing;
     uint8_t combined_mask;
     std::array<uint8_t, 2> range;

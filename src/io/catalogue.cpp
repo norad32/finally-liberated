@@ -180,8 +180,8 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
         }
 
         unitType->shield_mode = byte(&reader);
-        unitType->capacity = byte(&reader);
-        unitType->limit = byte(&reader);
+        unitType->shields = byte(&reader);
+        unitType->hits = byte(&reader);
         unitType->price = binary::signedWord(&reader);
 
         for (auto & facing : unitType->facing)

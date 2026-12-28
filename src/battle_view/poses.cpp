@@ -131,7 +131,7 @@ void pose(Game & game, const battle_event::SquadMemberFell & event)
     game.session.unitViews.at(event.unitIndex).lossIndices.at(event.squadMember) = event.lossIndex + 1;
 }
 
-void pose(Game & game, const battle_event::ChannelDamaged & event)
+void pose(Game & game, const battle_event::SystemDamaged & event)
 {
     const Unit & unit = game.session.units.at(event.unitIndex);
     UnitView & unitView = game.session.viewOf(unit);

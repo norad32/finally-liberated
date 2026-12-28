@@ -36,16 +36,16 @@ int slotWeaponKey(const Unit & unit, int slot)
     return weapon != nullptr ? weapon->key : -1;
 }
 
-bool validCapacity(int capacity, const UnitType & type)
+bool validShields(int shields, const UnitType & type)
 {
-    const int base = binary::signExtend(type.capacity);
+    const int base = binary::signExtend(type.shields);
 
     if (base >= 0)
     {
-        return capacity == base;
+        return shields == base;
     }
 
-    return (capacity > -base) && (capacity <= board::dieSides - base);
+    return (shields > -base) && (shields <= board::dieSides - base);
 }
 
 bool validBanks(const Unit & unit)
@@ -70,10 +70,10 @@ bool validBanks(const Unit & unit)
     return true;
 }
 
-void restoreDamagedChannels(Unit & unit)
+void restoreDamagedSystems(Unit & unit)
 {
     constexpr unsigned layerMask = 0xff00U;
-    constexpr unsigned channelMask = 31U;
+    constexpr unsigned systemMask = 31U;
     const UnitType & type = *unit.unitType;
 
     for (int i = 0; std::cmp_less(i, type.count); i++)
@@ -90,7 +90,7 @@ void restoreDamagedChannels(Unit & unit)
 
             if (((layer & layerMask) != 0U) && (static_cast<int8_t>(layer >> binary::wordBits) == i))
             {
-                unit.damagedChannels |= binary::bit((layer >> binary::highByteShift) & channelMask);
+                unit.damagedSystems |= binary::bit((layer >> binary::highByteShift) & systemMask);
                 break;
             }
         }
@@ -131,7 +131,7 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
     }
 
     std::ranges::transform(record.pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
-    restoreDamagedChannels(unit);
+    restoreDamagedSystems(unit);
     return validWeaponSlots(unit);
 }
 
@@ -140,9 +140,9 @@ bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit &
 battle_file::EquipmentRecord captureEquipment(const Unit & unit)
 {
     battle_file::EquipmentRecord record;
-    record.capacity = unit.capacity;
+    record.shields = unit.shields;
     record.shieldsDown = unit.shieldsDown;
-    record.damage = unit.damage;
+    record.hitsTaken = unit.hitsTaken;
     record.reserved = unit.equipmentReserved;
     record.disabledSlots = unit.disabledSlots;
     record.markedSlots = unit.markedSlots;
@@ -174,28 +174,28 @@ bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const
         return false;
     }
 
-    unit.capacity = record->capacity;
+    unit.shields = record->shields;
     unit.shieldsDown = record->shieldsDown;
-    unit.damage = record->damage;
+    unit.hitsTaken = record->hitsTaken;
     unit.equipmentReserved = record->reserved;
     unit.disabledSlots = record->disabledSlots;
     unit.markedSlots = record->markedSlots;
 
     const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
 
-    if (!validCapacity(unit.capacity, type))
+    if (!validShields(unit.shields, type))
     {
-        return log.reject(LoadFailure::Damaged, "{} shields for unit type {}", unit.capacity, type.key);
+        return log.reject(LoadFailure::Damaged, "{} shields for unit type {}", unit.shields, type.key);
     }
 
-    if ((unit.shieldsDown > unit.capacity) || std::cmp_greater_equal(unit.damage, type.limit))
+    if ((unit.shieldsDown > unit.shields) || std::cmp_greater_equal(unit.hitsTaken, type.hits))
     {
         return log.reject(LoadFailure::Damaged,
                           "{} of {} shields down, damage {} of {}",
                           unit.shieldsDown,
-                          unit.capacity,
-                          unit.damage,
-                          type.limit);
+                          unit.shields,
+                          unit.hitsTaken,
+                          type.hits);
     }
 
     if (((unit.markedSlots | unit.disabledSlots) & ~allowedSlots) != 0U)

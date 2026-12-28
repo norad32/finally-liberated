@@ -14,7 +14,7 @@ namespace
 struct Volley
 {
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
-    UnitType type{.shield_mode = 4, .limit = 5};
+    UnitType type{.shield_mode = 4, .hits = 5};
     Weapon weapon{};
     static constexpr auto intercepted = combat::ImpactResult::Intercepted;
     static constexpr auto penetrated = combat::ImpactResult::Penetrated;
@@ -24,7 +24,7 @@ struct Volley
         REQUIRE(game);
         game->session.battle = std::make_unique<Battle>();
         game->session.count = 1;
-        game->session.units.front() = Unit{.unitType = &type, .capacity = 2, .flags = unit_flag::shielded};
+        game->session.units.front() = Unit{.unitType = &type, .shields = 2, .flags = unit_flag::shielded};
         game->rng.counter = 1;
         game->options.effects = 0;
         battle_sound::listen(*game);
