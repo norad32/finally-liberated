@@ -16,13 +16,13 @@ namespace
 
 struct Losses : test_support::TwoUnits
 {
-    UnitType carrier{.cost = 60, .flags = unit_type_flag::transport, .category = 2};
+    UnitType transportType{.cost = 60, .flags = unit_type_flag::transport, .category = 2};
     UnitType troops{.cost = 40, .flags = unit_type_flag::infantry};
 
     Losses()
     {
         session->armies.front().moraleScore = 200;
-        shooter->unitType = &carrier;
+        shooter->unitType = &transportType;
     }
 
     Unit & board(int order)
@@ -83,7 +83,7 @@ TEST_CASE_METHOD(Losses, "RoutLoss_Should_LeaveNoBody", "[battle][losses]")
 TEST_CASE_METHOD(Losses, "RoutLoss_Should_LosePassengersOfCarriedTransport", "[battle][losses]")
 {
     Unit & inner = board(1);
-    inner.unitType = &carrier;
+    inner.unitType = &transportType;
     Unit & squad = board(1);
     squad.transportId = inner.id;
     routLoss(*game, *shooter);

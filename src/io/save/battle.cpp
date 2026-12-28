@@ -149,7 +149,8 @@ std::expected<void, SaveError> canSaveBattle(const Session & session, int saveSl
 
     if (!canSaveUnits(session, saveSlotNumber))
     {
-        return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "a unit is boarding or in the air"});
+        return std::unexpected(
+            SaveError{.kind = SaveFailure::Busy, .detail = "a unit is embarking, disembarking or in the air"});
     }
 
     return {};

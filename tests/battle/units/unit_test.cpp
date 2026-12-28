@@ -61,7 +61,7 @@ TEST_CASE_METHOD(Walkers, "AreSquadMembersWalking_Should_IgnoreDeadSquadMembers"
     CHECK_FALSE(unit.areSquadMembersWalking());
 }
 
-TEST_CASE("IsActive_Should_BeFalse_If_AboardOrDestroyed", "[battle][unit]")
+TEST_CASE("IsActive_Should_BeFalse_If_EmbarkedOrDestroyed", "[battle][unit]")
 {
     CHECK(Unit{}.isActive());
     CHECK_FALSE(Unit{.flags = unit_flag::embarked}.isActive());
