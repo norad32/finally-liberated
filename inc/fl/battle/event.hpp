@@ -346,10 +346,10 @@ struct AiDecides
     bool operator==(const AiDecides &) const = default;
 };
 
-struct TurnStarted
+struct ReviewCursorRequested
 {
     bool blocked{};
-    bool operator==(const TurnStarted &) const = default;
+    bool operator==(const ReviewCursorRequested &) const = default;
 };
 
 struct PhaseAnnounced
@@ -531,7 +531,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ImpactAwaited,
                            battle_event::PhaseEnding,
                            battle_event::AiDecides,
-                           battle_event::TurnStarted,
+                           battle_event::ReviewCursorRequested,
                            battle_event::PhaseAnnounced,
                            battle_event::PhaseStarted,
                            battle_event::PhasePassed,

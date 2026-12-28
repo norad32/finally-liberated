@@ -345,7 +345,7 @@ void handOverTurn(BattleGame & game, bool movingRoutedUnits)
         const bool blocked = battle->noSelection ||
                              (battlefield.units.at(battlefield.selected).armyIndex == battlefield.viewer) ||
                              (battlefield.restored && (battlefield.armies.at(1).moraleScore == 0));
-        game.events(battle_event::TurnStarted{.blocked = blocked});
+        game.events(battle_event::ReviewCursorRequested{.blocked = blocked});
     }
 
     game.events(battle_event::PhasePassed{});

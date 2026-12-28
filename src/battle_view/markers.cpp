@@ -310,7 +310,7 @@ void mark(Game & game, const battle_event::AiDecides & /*event*/)
     game.session.cursor = 0;
 }
 
-void mark(Game & game, const battle_event::TurnStarted & event)
+void mark(Game & game, const battle_event::ReviewCursorRequested & event)
 {
     constexpr int blockedCursor = 8;
     BattleView & view = *game.session.battleView;
