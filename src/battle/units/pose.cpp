@@ -33,42 +33,42 @@ int unitFrame(const Unit & unit)
 
     if (unit.flightDelta != 0)
     {
-        return board::withHeading(unit.flightDelta > 0 ? climbing : descending, board::heading(unit.position.facing));
+        return board::withFacing(unit.flightDelta > 0 ? climbing : descending, board::facing(unit.position.facing));
     }
 
     const bool walking = unit.isSquad() && unit.route.active;
 
     if (unit.route.rotating)
     {
-        return walking ? board::standing(unit.route.heading) : unit.route.heading;
+        return walking ? board::standing(unit.route.facing) : unit.route.facing;
     }
 
     if (unit.route.active && !unit.isSquad())
     {
-        return board::standing(board::heading(unit.position.facing));
+        return board::standing(board::facing(unit.position.facing));
     }
 
     if (unit.recoil != 0)
     {
-        const bool addDugIn =
-            unit.dugIn && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::dugIn)) == 0);
-        return board::withHeading(unit.recoil + (addDugIn ? board::dugIn : 0), board::heading(unit.position.facing));
+        const bool addEntrenched =
+            unit.entrenched && unit.isSquad() && (binary::masked(unit.recoil, static_cast<unsigned>(board::entrenched)) == 0);
+        return board::withFacing(unit.recoil + (addEntrenched ? board::entrenched : 0), board::facing(unit.position.facing));
     }
 
-    if (unit.digging)
+    if (unit.entrenching)
     {
-        return board::digPose;
+        return board::entrenchedPose;
     }
 
-    if (unit.dugIn)
+    if (unit.entrenched)
     {
-        return board::withHeading(board::dugIn, board::heading(unit.position.facing));
+        return board::withFacing(board::entrenched, board::facing(unit.position.facing));
     }
 
     if (walking)
     {
-        return unit.members.at(board::leader).action;
+        return unit.squadMembers.at(board::squadLeader).action;
     }
 
-    return board::heading(unit.position.facing);
+    return board::facing(unit.position.facing);
 }

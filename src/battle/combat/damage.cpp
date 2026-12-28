@@ -1,6 +1,6 @@
 #include "battle/combat/damage.hpp"
 #include "battle/combat/combat_rules.hpp"
-#include "battle/combat/force_field.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/targeting.hpp"
 #include "battle/map/sight.hpp"
 #include "fl/battle/army.hpp"
@@ -15,7 +15,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
@@ -28,15 +28,15 @@
 namespace
 {
 
-constexpr int lastRearHeading = 5;
+constexpr int lastRearFacing = 5;
 constexpr int armourBase = 75;
 constexpr int armourSpread = 51;
 constexpr int specialGun = 1026;
-constexpr int mountCount = 6;
+constexpr int weaponSlotCount = 6;
 constexpr unsigned shieldMask = 0x8400U;
-constexpr int channels = 8;
+constexpr int systems = 8;
 
-void varyOffset(Dice dice, int heading, int & x, int & y)
+void varyOffset(Dice dice, int facing, int & x, int & y)
 {
     static const std::array<const char *, 16> sites = {
         {
@@ -69,23 +69,23 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
         y = 1;
     }
 
-    const int n = dice.roll(sites.at(size_t{2} * heading));
-    const int sign = (binary::parity(dice.roll(sites.at((2 * heading) + 1))) != 0) ? -1 : 1;
+    const int n = dice.roll(sites.at(size_t{2} * facing));
+    const int sign = (binary::parity(dice.roll(sites.at((2 * facing) + 1))) != 0) ? -1 : 1;
 
-    if (binary::parity(heading) != 0)
+    if (binary::parity(facing) != 0)
     {
         x -= n % x;
 
-        if (heading < 4)
+        if (facing < 4)
         {
             x = -x;
         }
     }
-    else if (binary::masked(heading, 2U) != 0)
+    else if (binary::masked(facing, 2U) != 0)
     {
         y = (y - (n % y)) * sign;
 
-        if (heading == 2)
+        if (facing == 2)
         {
             x = -x;
         }
@@ -95,7 +95,7 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
         x = (n % x) * sign;
     }
 
-    if ((heading >= 3) && (heading <= lastRearHeading))
+    if ((facing >= 3) && (facing <= lastRearFacing))
     {
         y = -y;
     }
@@ -103,7 +103,7 @@ void varyOffset(Dice dice, int heading, int & x, int & y)
 
 int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & point)
 {
-    const int heading = combat::relativeHeading(attacker, target);
+    const int facing = combat::relativeFacing(attacker, target);
     const int hit = 1 + (dice.roll("roll_armor:1") % 5);
     int row = 0;
 
@@ -118,39 +118,39 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & po
     const int u = static_cast<int16_t>(word(&reader));
     const int v = static_cast<int16_t>(word(&reader));
     const int z = static_cast<int16_t>(word(&reader));
-    const int facing = board::heading(unitFrame(target));
-    Pixel offset = combat::project(facing, {.x = u, .y = v});
+    const int targetFacing = board::facing(unitFrame(target));
+    Pixel offset = combat::project(targetFacing, {.x = u, .y = v});
 
-    if (binary::masked(facing, 3U) == 2)
+    if (binary::masked(targetFacing, 3U) == 2)
     {
-        varyOffset(dice, heading, offset.y, offset.x);
+        varyOffset(dice, facing, offset.y, offset.x);
     }
     else
     {
-        varyOffset(dice, heading, offset.x, offset.y);
+        varyOffset(dice, facing, offset.x, offset.y);
     }
 
     point.x += offset.x;
     point.y += offset.y - z;
-    return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(*target.unitType, row, heading) /
+    return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(*target.unitType, row, facing) /
            board::percent;
 }
 
 } // namespace
 
-/* The impact test and the later projectile callback each test the field. The original
+/* The impact test and the later projectile callback each test the shield. The original
    negates the draw before taking the remainder, so only zero fails, and an intact Kustom
-   field is never spent. */
+   Force Field is never spent. */
 bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bool apply)
 {
-    if (unit.shieldsDown >= unit.capacity)
+    if (unit.shieldsDown >= unit.shields)
     {
         return false;
     }
 
-    if (unit.unitType->shield_mode == 4)
+    if (unit.unitType->shieldType == shield_type::kustomForceField)
     {
-        if (Dice{game.rng}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
+        if (Dice{game.random}.roll(apply ? "shield_hit:1" : "shield_hit:2") == 0)
         {
             return false;
         }
@@ -159,7 +159,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
     {
         if (weapon.key == specialGun)
         {
-            unit.shieldsDown = unit.capacity;
+            unit.shieldsDown = unit.shields;
         }
         else
         {
@@ -169,7 +169,7 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
     if (apply)
     {
-        int16_t * loss = &game.battlefield.armies.at(unit.side).losses.at(unit.detachment);
+        int16_t * loss = &game.battlefield.armies.at(unit.armyIndex).losses.at(unit.detachment);
         *loss = chargeLoss(*loss, unit, 1);
         game.events(battle_event::ShieldHeld{.unitIndex = game.battlefield.unitIndex(unit)});
     }
@@ -179,39 +179,39 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
 combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & target, const Weapon & weapon, Pixel aim)
 {
-    if ((attacker != nullptr) && game.battlefield.battle->forceFields && !target.isTitan())
+    if ((attacker != nullptr) && game.battlefield.battle->deflectorShields && !target.isTitan())
     {
         const Map & map = game.battlefield.map;
         Position start = attacker->position;
         const Position end = target.position;
-        const int dir = tileDirection(start.x, start.y, end.x, end.y, 0);
+        const int direction = tileDirection(start.x, start.y, end.x, end.y, 0);
 
-        for (int i = 0; (i < mountCount) && combat::coveredByForceField(map, start); i++)
+        for (int i = 0; (i < weaponSlotCount) && combat::coveredByDeflectorShield(map, start); i++)
         {
-            start = board::adjacent(start, dir);
+            start = board::adjacent(start, direction);
         }
 
         const bool indirect = weapon.isIndirect();
-        std::optional<Tile> field;
+        std::optional<TilePosition> shieldTile;
 
         if (!indirect)
         {
-            field = traceField(map, start, end, true);
+            shieldTile = traceShotObstruction(map, start, end, true);
         }
-        else if (combat::coveredByForceField(map, end))
+        else if (combat::coveredByDeflectorShield(map, end))
         {
-            field = Tile{.column = end.x, .row = end.y};
+            shieldTile = TilePosition{.column = end.x, .row = end.y};
         }
 
-        if (field && ((Dice{game.rng}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
+        if (shieldTile && ((Dice{game.random}.roll(indirect ? "resolve_impact:1" : "resolve_impact:2") % 3) != 0))
         {
-            return {.result = ImpactResult::Deflected, .point = aim, .deflection = field};
+            return {.result = ImpactResult::Deflected, .point = aim, .deflection = shieldTile};
         }
     }
 
-    const int armour = rollArmour(Dice{game.rng}, attacker, target, aim);
+    const int armour = rollArmour(Dice{game.random}, attacker, target, aim);
 
-    if (((target.flags & shieldMask) == unit_flag::shielded) && combat::shieldHit(game, target, weapon, false))
+    if (((target.flags & shieldMask) == unit_flag::multipleHits) && combat::shieldHit(game, target, weapon, false))
     {
         return {.result = ImpactResult::Intercepted, .point = aim};
     }
@@ -222,44 +222,46 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
 namespace
 {
 
-void damageChannel(const BattleGame & game, Unit & target, unsigned channel)
+void damageSystem(const BattleGame & game, Unit & target, unsigned systemIndex)
 {
-    target.damagedChannels |= binary::bit(channel);
-    game.events(
-        battle_event::PartDestroyed{.unitIndex = game.battlefield.unitIndex(target), .channel = static_cast<int>(channel)});
+    target.damagedSystems |= binary::bit(systemIndex);
+    game.events(battle_event::PartDestroyed{
+        .unitIndex = game.battlefield.unitIndex(target),
+        .systemIndex = static_cast<int>(systemIndex),
+    });
 }
 
-void disableWeapon(const BattleGame & game, Unit & target, int mount, bool permanent, unsigned channel)
+void disableWeapon(const BattleGame & game, Unit & target, int weaponSlot, bool permanent, unsigned systemIndex)
 {
-    if ((mount < 0) || std::cmp_greater_equal(mount, target.unitType->count))
+    if ((weaponSlot < 0) || std::cmp_greater_equal(weaponSlot, target.unitType->count))
     {
         return;
     }
 
-    const Weapon * gun = unitWeapon(target, mount);
-    unsigned mask = binary::bit(mount);
+    const Weapon * gun = unitWeapon(target, weaponSlot);
+    unsigned mask = binary::bit(weaponSlot);
 
     if ((gun != nullptr) && (gun->key == specialGun))
     {
         mask |= mask << 1U;
     }
 
-    target.disabledSlots |= mask;
+    target.disabledWeaponSlotsAndDrive |= mask;
 
     if (!permanent)
     {
         return;
     }
 
-    target.markedSlots |= mask;
+    target.markedWeaponSlotsAndDrive |= mask;
 
-    if (channel >= channels)
+    if (systemIndex >= systems)
     {
         return;
     }
 
-    damageChannel(game, target, channel);
-    game.events(battle_event::ChannelDamaged{.unitIndex = game.battlefield.unitIndex(target)});
+    damageSystem(game, target, systemIndex);
+    game.events(battle_event::SystemDamaged{.unitIndex = game.battlefield.unitIndex(target)});
 }
 
 bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
@@ -268,44 +270,44 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
     index += dice.roll("critical_hit:3") % board::dieSides;
     const uint32_t entry = target.unitType->damage.at(index);
     const bool permanent = (entry & 0xff00U) != 0;
-    const int mount = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
-    const unsigned channel = entry >> 24U;
+    const int weaponSlot = binary::signExtend(static_cast<uint8_t>(entry >> 16U));
+    const unsigned systemIndex = entry >> 24U;
 
     switch (entry & UINT8_MAX)
     {
         case 1:
             if (permanent)
             {
-                target.markedSlots |= drive_flag::destroyed;
+                target.markedWeaponSlotsAndDrive |= drive_flag::destroyed;
 
-                if ((mount != 0) && (channel < channels))
+                if ((weaponSlot != 0) && (systemIndex < systems))
                 {
-                    damageChannel(game, target, channel);
+                    damageSystem(game, target, systemIndex);
                 }
             }
 
-            target.disabledSlots |= drive_flag::destroyed;
+            target.disabledWeaponSlotsAndDrive |= drive_flag::destroyed;
             break;
 
         case 2:
-            disableWeapon(game, target, mount, permanent, channel);
+            disableWeapon(game, target, weaponSlot, permanent, systemIndex);
             break;
 
         case 3:
             if (permanent)
             {
-                target.damage = target.unitType->limit;
+                target.hitsTaken = target.unitType->hits;
                 return false;
             }
 
-            target.disabledSlots |= drive_flag::damaged;
+            target.disabledWeaponSlotsAndDrive |= drive_flag::damaged;
             break;
 
         case 4:
             break;
 
         default:
-            if (std::cmp_greater_equal(++target.damage, target.unitType->limit))
+            if (std::cmp_greater_equal(++target.hitsTaken, target.unitType->hits))
             {
                 return false;
             }
@@ -318,14 +320,14 @@ bool resolveCritical(const BattleGame & game, Dice dice, Unit & target)
 
 bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
 {
-    if ((target.flags & unit_flag::shielded) == 0U)
+    if ((target.flags & unit_flag::multipleHits) == 0U)
     {
         return false;
     }
 
-    target.damage += damage;
+    target.hitsTaken += damage;
 
-    if (std::cmp_greater_equal(target.damage, target.unitType->limit))
+    if (std::cmp_greater_equal(target.hitsTaken, target.unitType->hits))
     {
         return false;
     }
@@ -335,7 +337,7 @@ bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
         game.events(battle_event::HullDamaged{.unitIndex = game.battlefield.unitIndex(target)});
     }
 
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
 
     if (((target.unitType->flags & unit_type_flag::criticalTable) != 0U) &&
         ((dice.roll("critical_hit:1") % 3 == 0) || (damage == 0)) && !resolveCritical(game, dice, target))
@@ -343,7 +345,7 @@ bool combat::absorbDamage(BattleGame & game, Unit & target, int damage)
         return false;
     }
 
-    int16_t * loss = &game.battlefield.armies.at(target.side).losses.at(target.detachment);
+    int16_t * loss = &game.battlefield.armies.at(target.armyIndex).losses.at(target.detachment);
     *loss = chargeLoss(*loss, target, 2);
     return true;
 }

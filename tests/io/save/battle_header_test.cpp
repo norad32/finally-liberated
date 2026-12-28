@@ -1,5 +1,6 @@
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -19,8 +20,8 @@ constexpr size_t battleOffset = 6477;
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverToAi", "[io][save][battle]")
 {
     game->session.viewer = 0;
-    game->session.turn = 1;
-    game->session.battle->phase.handOver();
+    game->session.currentPlayer = 1;
+    game->session.battle->activity.handOver();
 
     REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset, 8) == "\0\0\0\0\x0c\0\0\0"sv);
@@ -28,7 +29,7 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOutgoingViewer_If_HandingOverT
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteFourthWeaponBankAsMask", "[io][save][battle]")
 {
-    game->session.battle->bank = 3;
+    game->session.battle->bank = weapon_bank::tertiary;
 
     REQUIRE(store());
     CHECK(read("0.dat").substr(battleOffset + 16, 4) == "\0\xf0\0\0"sv);
@@ -42,16 +43,16 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepReducedZoom", "[io][save][batt
     CHECK(read("0.dat").substr(battleOffset + 40, 4) == "\x04\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_AcceptLastQuickBattleRound", "[io][save][battle]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_AcceptLastQuickBattleTurn", "[io][save][battle]")
 {
-    game->session.round = 4096;
+    game->session.turn = 4096;
     CHECK(isAllowed());
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveAutosave_If_QuickBattleExceedsRoundLimit", "[io][save][battle]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_PreserveAutosave_If_QuickBattleExceedsTurnLimit", "[io][save][battle]")
 {
     write("0.dat", "previous");
-    game->session.round = 4097;
+    game->session.turn = 4097;
 
     REQUIRE_FALSE(isAllowed());
     CHECK(read("0.dat") == "previous");

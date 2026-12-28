@@ -8,7 +8,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -39,19 +39,19 @@ struct Column
     int high{1};
 };
 
-Column measureColumn(const Structure & structure, int x, int mapHeight)
+Column measureColumn(const Building & building, int x, int mapHeight)
 {
     Column column{.top = mapHeight};
-    Reader cells = structure.footprint;
+    Reader tiles = building.footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const int col = structure.x + static_cast<int16_t>(word(&cells));
-        const int y = structure.y + static_cast<int16_t>(word(&cells));
-        const int height = static_cast<int16_t>(word(&cells)) / 2;
-        word(&cells);
+        const int tileColumn = building.x + static_cast<int16_t>(word(&tiles));
+        const int y = building.y + static_cast<int16_t>(word(&tiles));
+        const int height = static_cast<int16_t>(word(&tiles)) / 2;
+        word(&tiles);
 
-        if (col == x)
+        if (tileColumn == x)
         {
             column.top = std::min(column.top, y);
             column.bottom = std::max(column.bottom, y);
@@ -62,19 +62,19 @@ Column measureColumn(const Structure & structure, int x, int mapHeight)
     return column;
 }
 
-/* Project one cloud at each roof cell, then fill the front of the column down to ground
+/* Project one cloud at each roof tile, then fill the front of the column down to ground
    level. Even a gap gets a base cloud. */
-void raiseDust(const Session & session, const Structure & structure)
+void raiseDust(const Session & session, const Building & building)
 {
     std::vector<Cloud> & dust = session.battleView->effects.dust;
     int left = session.map.width;
     int right = -1;
-    Reader cells = structure.footprint;
+    Reader tiles = building.footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const int x = structure.x + static_cast<int16_t>(word(&cells));
-        take(&cells, footprintBytes);
+        const int x = building.x + static_cast<int16_t>(word(&tiles));
+        take(&tiles, footprintBytes);
         left = std::min(x, left);
         right = std::max(x, right);
     }
@@ -84,8 +84,8 @@ void raiseDust(const Session & session, const Structure & structure)
 
     for (int x = left; x <= right; x++)
     {
-        const auto [top, bottom, high] = measureColumn(structure, x, session.map.height);
-        const int shift = static_cast<int>((binary::parity(structure.x) == 0) && (binary::parity(x) != 0));
+        const auto [top, bottom, high] = measureColumn(building, x, session.map.height);
+        const int shift = static_cast<int>((binary::parity(building.x) == 0) && (binary::parity(x) != 0));
         const int roof = bottom >= top ? bottom - top + 1 : 0;
 
         for (int i = 0; i < roof + high; i++)
@@ -93,7 +93,7 @@ void raiseDust(const Session & session, const Structure & structure)
             const int y = bottom + shift - (i < roof ? i : 0);
             const int rise = board::tilePixels * (i < roof ? high : high - 1 - (i - roof));
 
-            if (mapCell(session.map, x, y) == nullptr)
+            if (mapTile(session.map, x, y) == nullptr)
             {
                 continue;
             }
@@ -108,7 +108,7 @@ void raiseDust(const Session & session, const Structure & structure)
                 .x = point.x,
                 .y = point.y - rise,
                 .height = rise,
-                .action = static_cast<int>(structure.collapseAction),
+                .action = static_cast<int>(building.collapseAction),
             });
         }
     }
@@ -128,7 +128,7 @@ void show(Game & game, const battle_event::ShieldHeld & event)
     game.session.battleView->effects.shields.push_back(ShieldFlash{.unitIndex = event.unitIndex, .bank = bank});
 }
 
-void show(Game & game, const battle_event::ForceFieldLost & event)
+void show(Game & game, const battle_event::DeflectorShieldLost & event)
 {
     game.session.battleView->effects.shields.push_back(
         ShieldFlash{.unitIndex = event.unitIndex, .bank = ShieldFlash::dragster});
@@ -139,7 +139,7 @@ void show(Game & game, const battle_event::HullDamaged & event)
     constexpr int cycles = 100;
     constexpr int spread = 9;
     constexpr int bias = 5;
-    const CosmeticRandom random{game.rng};
+    const CosmeticRandom random{game.random};
     const unsigned offset = game.session.units.at(event.unitIndex).unitType->damage.front();
     HullSmoke smoke{
         .unitIndex = event.unitIndex,
@@ -147,7 +147,7 @@ void show(Game & game, const battle_event::HullDamaged & event)
         .cycles = cycles,
     };
     smoke.dy = static_cast<int8_t>(offset >> binary::wordBits) + (random.draw("critical_hit:1") % spread) - 4;
-    /* The one-pixel offset forces a refresh of the first channel. */
+    /* The one-pixel offset forces a refresh of the first layer. */
     smoke.dx = static_cast<int8_t>(offset >> binary::byteBits) + (random.draw("critical_hit:2") % spread) - bias;
     game.session.battleView->effects.hullSmoke.push_back(smoke);
 }
@@ -157,20 +157,19 @@ void show(Game & game, const battle_event::PartDestroyed & event)
     game.session.battleView->effects.hullSmoke.push_back(HullSmoke{
         .unitIndex = event.unitIndex,
         .cycles = smokeCycles,
-        .channel = event.channel,
+        .layer = event.systemIndex,
         .bursting = true,
     });
 }
 
 void show(Game & game, const battle_event::VehicleWrecked & event)
 {
-    game.session.battleView->effects.doomed.push_back({.unitIndex = event.unitIndex, .fallenIndex = event.fallenIndex});
+    game.session.battleView->effects.doomed.push_back({.unitIndex = event.unitIndex, .lossIndex = event.lossIndex});
 }
 
 void show(Game & game, const battle_event::WreckIgnited & event)
 {
-    game.session.battleView->effects.wreckFires.push_back(
-        {.fallenIndex = event.fallenIndex, .animation = {.cycles = smokeCycles}});
+    game.session.battleView->effects.wreckFires.push_back({.lossIndex = event.lossIndex, .animation = {.cycles = smokeCycles}});
 }
 
 void show(Game & game, const battle_event::BikeDestroyed & event)
@@ -192,13 +191,13 @@ void show(Game & game, const battle_event::VehicleSwallowed & event)
     });
 }
 
-void show(const Game & game, const battle_event::StructureCollapsed & event)
+void show(const Game & game, const battle_event::BuildingCollapsed & event)
 {
     constexpr int collapsePage = 999;
 
-    if ((event.structure->collapseSet == collapsePage) && (event.structure->collapseAction < game_limits::collapseStages))
+    if ((event.building->collapseSet == collapsePage) && (event.building->collapseAction < game_limits::collapseStages))
     {
-        raiseDust(game.session, *event.structure);
+        raiseDust(game.session, *event.building);
     }
 }
 
@@ -436,12 +435,12 @@ void explodeParts(Session & session, CosmeticRandom random, const DoomedVehicle 
 {
     constexpr int flashOffset = 10;
     std::vector<Blast> & explosions = session.battleView->effects.explosions;
-    const Fallen & wreck = session.battle->fallen.at(doomed.fallenIndex);
+    const Loss & wreck = session.battle->losses.at(doomed.lossIndex);
     const Unit & unit = session.units.at(doomed.unitIndex);
     const UnitArt & art = *unit.art;
-    const Pose & pose = art.idle.at(art.start.at(board::heading(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
+    const Pose & pose = art.idle.at(art.start.at(board::facing(unitFrame(unit))) + session.viewOf(unit).poseFrame.at(4));
 
-    for (int i = 1; i < art.channels; i++)
+    for (int i = 1; i < art.layers; i++)
     {
         const Sprite & part = pose.layers.at(i);
         const int delay = 100 + (random.draw("death_event:1") % 200);
@@ -459,7 +458,7 @@ void explodeDoomed(Game & game)
     // Vehicles hit by the same splash explode in the reverse order of their hits.
     for (const DoomedVehicle & vehicle : std::exchange(game.session.battleView->effects.doomed, {}) | std::views::reverse)
     {
-        explodeParts(game.session, CosmeticRandom{game.rng}, vehicle);
+        explodeParts(game.session, CosmeticRandom{game.random}, vehicle);
     }
 }
 
@@ -471,16 +470,16 @@ void battle_effects::listen(Game & game)
                     { std::visit([&game](const auto & occurred) { show(game, occurred); }, event); });
 }
 
-void battle_effects::beforePulses(const Game & game, int elapsed)
+void battle_effects::beforeMovingBarrages(const Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceShields(view, elapsed);
     advanceFires(view, elapsed);
 }
 
-// A pulse can start effects that already move in the same tick.
+// A moving barrage can start effects that already move in the same tick.
 // Those of a shot start with the next one.
-void battle_effects::afterPulses(Game & game, int elapsed)
+void battle_effects::afterMovingBarrages(Game & game, int elapsed)
 {
     BattleView & view = *game.session.battleView;
     advanceDust(view, elapsed);
@@ -497,14 +496,14 @@ void battle_effects::afterShots(Game & game)
 void battle_effects::advance(Game & game, int elapsed)
 {
     const Battle & battle = *game.session.battle;
-    beforePulses(game, elapsed);
+    beforeMovingBarrages(game, elapsed);
 
-    if ((battle.pulseCount != 0) || (battle.pushCount != 0))
+    if ((battle.movingBarrageCount != 0) || (battle.pushCount != 0))
     {
-        advancePulses(game, elapsed);
+        advanceMovingBarrages(game, elapsed);
     }
 
-    afterPulses(game, elapsed);
+    afterMovingBarrages(game, elapsed);
     advanceProjectiles(game, elapsed);
     afterShots(game);
 }

@@ -39,7 +39,7 @@ TEST_CASE_METHOD(MapView, "DrawStrategicMap_Should_ShowPannedOriginAtTopOfViewpo
     CHECK(game->surface.pixels.at(83).front() == 0x4321);
 }
 
-TEST_CASE_METHOD(MapView, "DrawStrategicMap_Should_UseDisabledFrame_If_NoPreviousForce", "[ui][feedback]")
+TEST_CASE_METHOD(MapView, "DrawStrategicMap_Should_UseDisabledFrame_If_NoPreviousRegiment", "[ui][feedback]")
 {
     auto & previous = game->session.strategicMap->controls.front();
     previous.command = 100;

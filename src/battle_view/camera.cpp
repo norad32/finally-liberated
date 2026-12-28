@@ -21,9 +21,9 @@ void watch(Game & game, const battle_event::UnitActed & event)
                         event.atTarget ? battle_view::Framing::IncludeTarget : battle_view::Framing::UnitOnly);
 }
 
-void watch(Game & game, const battle_event::CellActed & event)
+void watch(Game & game, const battle_event::LocationActed & event)
 {
-    battle_view::center(&game.session, event.cell);
+    battle_view::centre(&game.session, event.location);
 }
 
 void watch(Game & game, const battle_event::ImpactAwaited & event)
@@ -33,7 +33,7 @@ void watch(Game & game, const battle_event::ImpactAwaited & event)
 
 void watch(Game & game, const battle_event::CraterChanged & event)
 {
-    paintCrater(&game, event.structureIndex);
+    paintCrater(&game, event.buildingIndex);
 }
 
 void watch(const Game & game, const battle_event::TerrainChanged & /*event*/)

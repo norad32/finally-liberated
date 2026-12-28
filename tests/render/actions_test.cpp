@@ -21,9 +21,9 @@ TEST_CASE_METHOD(SpriteFiles, "LoadPreview_Should_PaintOrdinaryLayer_If_DamagedV
     CHECK(pixel(0) == 0xf800);
 }
 
-TEST_CASE_METHOD(SpriteFiles, "LoadPreview_Should_ApplyDepthOffsetToSecondaryChannel", "[render][actions]")
+TEST_CASE_METHOD(SpriteFiles, "LoadPreview_Should_ApplyDepthOffsetToSecondaryLayer", "[render][actions]")
 {
-    preview({{.key = 19, .steps = {{}, {.frame = 1, .channel = 1, .depth = 2}}}}, 2);
+    preview({{.key = 19, .steps = {{}, {.frame = 1, .layer = 1, .depth = 2}}}}, 2);
     CHECK(pixel(0) == 0x001f);
 }
 

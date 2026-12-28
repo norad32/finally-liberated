@@ -78,11 +78,12 @@ std::expected<SaveGame, LoadError> decodeSave(std::span<const uint8_t> bytes)
 {
     Reader start = readerOf(bytes);
 
-    if (const auto slot = decode<header_file::SlotRecord>(start); slot && (slot->version != saveVersion))
+    if (const auto saveSlotRecord = decode<header_file::SlotRecord>(start);
+        saveSlotRecord && (saveSlotRecord->version != saveVersion))
     {
         return std::unexpected(LoadError{
             .kind = LoadFailure::UnknownVersion,
-            .detail = std::format("version {} instead of {}", slot->version, saveVersion),
+            .detail = std::format("version {} instead of {}", saveSlotRecord->version, saveVersion),
         });
     }
 
@@ -125,7 +126,7 @@ std::expected<void, LoadError> checkSave(const SaveGame & game)
 {
     LoadLog log;
 
-    if ((game.sharedTurn > 1U) || !isValidHint(std::bit_cast<int>(game.slot.flags), game.slot.battle))
+    if ((game.playMode > 1U) || !isValidHint(std::bit_cast<int>(game.saveSlotRecord.flags), game.saveSlotRecord.battle))
     {
         log.reject(LoadFailure::Damaged, "the header doesn't fit");
         return std::unexpected(log.error());

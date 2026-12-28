@@ -2,7 +2,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <cstdint>
@@ -11,29 +11,28 @@
 namespace
 {
 
-constexpr unsigned resetOrders = initialOrders | unit_flag::withdrawing | unit_flag::inCloseCombat | unit_flag::noOrders;
+constexpr unsigned resetOrders = initialOrders | unit_flag::routMovePending | unit_flag::inCloseCombat | unit_flag::done;
 
 } // namespace
 
-// Gives a unit its movement and shots for a round. The third bank is a single-use mount and
-// never allows Snap Fire.
-void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice)
+void refreshAllowance(Unit & unit, int turn, std::optional<Dice> dice)
 {
     const UnitType * unitType = unit.unitType;
-    unit.uses = 0;
+    unit.shotsRemaining = 0;
 
-    if (round == 1)
+    if (turn == 1)
     {
         unit.flags |= weapon_bank::nibble << binary::highByteShift;
         unit.snapFireShots = 0;
     }
 
-    for (int i = 0; i < 4; i++)
+    for (int i = weapon_bank::primary; i < weapon_bank::banks; i++)
     {
-        const int index = unitType->firstSlot(i);
+        const int index = unitType->firstWeaponSlot(i);
         const Weapon * weapon = unitWeapon(unit, index);
 
-        if (((i != 0) && (index == 0)) || (weapon == nullptr) || ((unit.disabledSlots & binary::bit(index)) != 0U))
+        if (((i != weapon_bank::primary) && (index == 0)) || (weapon == nullptr) ||
+            ((unit.disabledWeaponSlotsAndDrive & binary::bit(index)) != 0U))
         {
             continue;
         }
@@ -48,30 +47,32 @@ void refreshAllowance(Unit & unit, int round, std::optional<Dice> dice)
 
         constexpr uint32_t otherClasses = weapon_flag::effectClass | weapon_flag::specialClass;
         const bool barrage = ((weapon->flags & weapon_flag::indirectClass) != 0U) && ((weapon->flags & otherClasses) == 0U);
-        const bool singleShot = (i == 2) || ((unit.disabledSlots & drive_flag::damaged) != 0U) ||
+        const bool singleShot = (i == weapon_bank::oneShot) ||
+                                ((unit.disabledWeaponSlotsAndDrive & drive_flag::damaged) != 0U) ||
                                 ((unitType->flags & unit_type_flag::strikeCraft) != 0U) || barrage;
-        unit.uses = static_cast<int>(static_cast<unsigned>(unit.uses) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
+        unit.shotsRemaining =
+            static_cast<int>(static_cast<unsigned>(unit.shotsRemaining) | ((singleShot ? 1U : 2U) << weapon_bank::shift(i)));
 
-        if (!singleShot && (round == 1))
+        if (!singleShot && (turn == 1))
         {
             unit.snapFireShots = static_cast<int>(static_cast<unsigned>(unit.snapFireShots) | (1U << weapon_bank::shift(i)));
         }
     }
 
-    unit.movement = unitType->speed * 2;
+    unit.movementPoints = unitType->halfMovementRate * 2;
 
-    if (dice && ((unitType->flags & unit_type_flag::variableSpeed) != 0U))
+    if (dice && ((unitType->flags & unit_type_flag::variableMovementRate) != 0U))
     {
-        unit.movement += (dice->roll("update_pose:1") % board::dieSides) + 1;
+        unit.movementPoints += (dice->roll("update_pose:1") % board::dieSides) + 1;
     }
 
-    if ((unit.disabledSlots & drive_flag::destroyed) != 0U)
+    if ((unit.disabledWeaponSlotsAndDrive & drive_flag::destroyed) != 0U)
     {
-        unit.movement = 0;
+        unit.movementPoints = 0;
     }
-    else if ((unit.disabledSlots & drive_flag::damaged) != 0U)
+    else if ((unit.disabledWeaponSlotsAndDrive & drive_flag::damaged) != 0U)
     {
-        unit.movement /= 2;
+        unit.movementPoints /= 2;
     }
 
     unit.flags = (unit.flags & ~resetOrders) | initialOrders;

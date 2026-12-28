@@ -7,6 +7,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/reader.hpp"
@@ -33,7 +34,7 @@ constexpr int priorityLimit = 254;
 int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y, int preferred, bool project)
 {
     const auto & scores = battlefield.search.routeCosts;
-    const int here = scores.at(cellIndex(battlefield.map, x, y));
+    const int here = scores.at(tileIndex(battlefield.map, x, y));
 
     if (here <= 1)
     {
@@ -43,20 +44,21 @@ int chooseStep(const Battlefield & battlefield, const Unit & unit, int x, int y,
     for (int i = (preferred >= 0) && (preferred < board::directions) ? -1 : 0; i < board::directions; i++)
     {
         const int index = i < 0 ? preferred : i;
-        const int d = routes::headings.at(index);
+        const int d = routes::facings.at(index);
         const Position next = board::adjacent({.x = x, .y = y}, d);
 
-        if (mapCell(battlefield.map, next.x, next.y) == nullptr)
+        if (mapTile(battlefield.map, next.x, next.y) == nullptr)
         {
             continue;
         }
 
-        const int value = scores.at(cellIndex(battlefield.map, next.x, next.y));
+        const int value = scores.at(tileIndex(battlefield.map, next.x, next.y));
 
         if ((value != 0) && (value < here) &&
-            (value + routes::price(battlefield,
-                                   unit,
-                                   routes::toward({.x = x, .y = y}, d, project ? Occupancy::Vacate : Occupancy::Live, false)) ==
+            (value + routes::movementCost(
+                         battlefield,
+                         unit,
+                         routes::toward({.x = x, .y = y}, d, project ? Occupancy::Vacate : Occupancy::Live, false)) ==
              here))
         {
             return index;
@@ -82,7 +84,7 @@ void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project)
             return;
         }
 
-        const int d = routes::headings.at(step);
+        const int d = routes::facings.at(step);
 
         if ((route.count == first) || std::cmp_not_equal(route.runs.at(route.count - 1).direction, d))
         {
@@ -102,21 +104,21 @@ void encodeRoute(const Battlefield & battlefield, Unit & unit, bool project)
 namespace
 {
 
-bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8_t> & scores, int idx, int & total)
+bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8_t> & scores, int index, int & total)
 {
-    if ((total > costLimit) || std::cmp_greater_equal(total, scores.at(idx)))
+    if ((total > costLimit) || std::cmp_greater_equal(total, scores.at(index)))
     {
         return true;
     }
 
-    if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalize))
+    if ((mode == Occupancy::Cover) || (mode == Occupancy::Penalise))
     {
-        const int value = battlefield.search.influence.at(idx);
+        const int value = battlefield.search.influence.at(index);
         const int pressure = binary::masked(value, 127U);
         total += pressure > highPressure ? ((pressure - highPressureBias) / highPressureStep) + 4
                                          : (pressure + lowPressureBias) / lowPressureStep;
 
-        if (std::cmp_greater_equal(total, scores.at(idx)))
+        if (std::cmp_greater_equal(total, scores.at(index)))
         {
             return true;
         }
@@ -125,14 +127,14 @@ bool rejectCost(Battlefield & battlefield, Occupancy mode, storage::Buffer<uint8
     return false;
 }
 
-bool foundCover(Battlefield & battlefield, Unit & unit, int idx, int nx, int ny, int total, int cost, int & fallback)
+bool foundCover(Battlefield & battlefield, Unit & unit, int index, int nx, int ny, int total, int cost, int & fallback)
 {
     const Map & map = battlefield.map;
-    const int value = battlefield.search.influence.at(idx);
+    const int value = battlefield.search.influence.at(index);
 
     if (binary::masked(value, board::inLineOfSight) != 0)
     {
-        const bool covered = coverValue(map.cells.at(idx)) != 0;
+        const bool covered = coverValue(map.tiles.at(index)) != 0;
 
         if (covered || (fallback == 0))
         {
@@ -166,44 +168,45 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
     for (int i = 0; i < board::directions; i++)
     {
-        const int d = routes::headings.at(i);
+        const int d = routes::facings.at(i);
         const Position next = board::adjacent({.x = x, .y = y}, d);
         const int nx = next.x;
         const int ny = next.y;
 
-        if (mapCell(map, nx, ny) == nullptr)
+        if (mapTile(map, nx, ny) == nullptr)
         {
             continue;
         }
 
-        const int idx = cellIndex(map, nx, ny);
+        const int index = tileIndex(map, nx, ny);
 
-        if (scores.at(idx) <= node.cost)
+        if (scores.at(index) <= node.cost)
         {
             continue;
         }
 
         const int step =
-            reach ? routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, d, mode))
-                  : routes::price(battlefield, unit, routes::toward({.x = nx, .y = ny}, board::opposite(d), mode, false));
+            reach
+                ? routes::movementCost(battlefield, unit, routes::toward({.x = x, .y = y}, d, mode))
+                : routes::movementCost(battlefield, unit, routes::toward({.x = nx, .y = ny}, board::opposite(d), mode, false));
         int total = node.cost + step;
 
-        if (rejectCost(battlefield, mode, scores, idx, total))
+        if (rejectCost(battlefield, mode, scores, index, total))
         {
             continue;
         }
 
-        if ((mode == Occupancy::Cover) && foundCover(battlefield, unit, idx, nx, ny, total, node.cost, fallback))
+        if ((mode == Occupancy::Cover) && foundCover(battlefield, unit, index, nx, ny, total, node.cost, fallback))
         {
             return true;
         }
 
-        scores.at(idx) = total;
+        scores.at(index) = total;
 
-        if (reach && (battlefield.turn == battlefield.viewer) && (battlefield.battle->range == 1) &&
-            (total <= unit.movement + 1))
+        if (reach && (battlefield.currentPlayer == battlefield.viewer) &&
+            (battlefield.battle->rangeOverlay == range_overlay::fieldOfMovement) && (total <= unit.movementPoints + 1))
         {
-            map.cells.at(idx).feature |= 1U;
+            map.tiles.at(index).feature |= 1U;
         }
 
         const int h = reach ? 0 : staggeredDistance(position.x, position.y, nx, ny);
@@ -226,14 +229,14 @@ bool expandRoute(Battlefield & battlefield, Unit & unit, const RouteNode & node,
 
 } // namespace
 
-/* Cost one at the goal, reverse search for a path, forward flood for the range display.
+/* Cost one at the goal, reverse search for a route, forward flood for the range display.
    The queued coordinates are signed bytes. */
 int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool reach, Occupancy mode)
 {
     const Map & map = battlefield.map;
     const Position position = unit.position;
 
-    if ((mapCell(map, tx, ty) == nullptr) || (mapCell(map, position.x, position.y) == nullptr))
+    if ((mapTile(map, tx, ty) == nullptr) || (mapTile(map, position.x, position.y) == nullptr))
     {
         return 0;
     }
@@ -242,9 +245,9 @@ int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool 
     memset(scores.data(), UINT8_MAX, static_cast<size_t>(map.width) * map.height);
     RouteHeap * heap = &battlefield.search.heap;
     heap->count = 0;
-    const int start = cellIndex(map, position.x, position.y);
+    const int start = tileIndex(map, position.x, position.y);
     const int h = reach ? 0 : staggeredDistance(position.x, position.y, tx, ty);
-    scores.at(cellIndex(map, tx, ty)) = 1;
+    scores.at(tileIndex(map, tx, ty)) = 1;
     pushRoute(heap,
               RouteNode{
                   .priority = static_cast<uint8_t>(h + 1),
@@ -271,7 +274,7 @@ int routes::search(Battlefield & battlefield, Unit & unit, int tx, int ty, bool 
             continue;
         }
 
-        if (reach && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit.movement))
+        if (reach && (mode != Occupancy::Cover) && std::cmp_greater(node.cost, unit.movementPoints))
         {
             break;
         }
@@ -350,11 +353,11 @@ int findRoute(Battlefield & battlefield, Unit & unit, int x, int y, bool reach, 
 bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)
 {
     const Position position = unit.position;
-    const int dir = tileDirection(position.x, position.y, goal->x, goal->y, 0);
+    const int direction = tileDirection(position.x, position.y, goal->x, goal->y, 0);
 
     while (true)
     {
-        *goal = board::adjacent(*goal, board::opposite(dir));
+        *goal = board::adjacent(*goal, board::opposite(direction));
 
         if (sameTile(*goal, position))
         {
@@ -366,7 +369,7 @@ bool routes::backtrack(Battlefield & battlefield, Unit & unit, Position * goal)
             return true;
         }
 
-        if (tileDirection(position.x, position.y, goal->x, goal->y, 0) != dir)
+        if (tileDirection(position.x, position.y, goal->x, goal->y, 0) != direction)
         {
             break;
         }

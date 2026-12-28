@@ -18,7 +18,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmbarkationInProgress", "[
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsBoarding", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_ProtectAutosave_If_SecondUnitIsEmbarking", "[io][save][tactical]")
 {
     write("0.dat", "previous");
     second.transferAction = 1;
@@ -53,7 +53,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_AcceptVehicleRecoil_If_QuickBatt
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalCombatantIsAutosaved", "[io][save][tactical]")
 {
     session.flags = 0;
-    session.forceCount = 1;
+    session.campaignRegimentCount = 1;
     session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;
@@ -68,8 +68,8 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepContactFrame_If_RegionalComb
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_PlaceEquipmentBeforeNextUnitHeader", "[io][save][tactical]")
 {
     type.flags = 0x40U;
-    first.flags = unit_flag::shielded;
-    second.flags = unit_flag::shielded;
+    first.flags = unit_flag::multipleHits;
+    second.flags = unit_flag::multipleHits;
     second.position.x = 27;
     // Both shield records add eight bytes to their 56-byte unit headers.
     CHECK(players().at(64 + 64 + 34 + 42 + 64) == 27);

@@ -1,12 +1,12 @@
 #include "io/save/selection.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/phase.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/aircraft_pose.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "io/save/load_log.hpp"
 #include <cstdint>
 #include <span>
@@ -18,29 +18,29 @@ namespace save_io
 namespace
 {
 
-void restoreWithdrawal(LoadLog & log, Session & session)
+void restoreRoutedUnits(LoadLog & log, Session & session)
 {
-    constexpr unsigned withdrawMask = unit_flag::retreating | unit_flag::withdrawing;
+    constexpr unsigned routMask = unit_flag::routed | unit_flag::routMovePending;
 
     for (Unit & unit : std::span{session.units}.first(session.count))
     {
-        if (((unit.flags & withdrawMask) != withdrawMask) || (unit.side != session.turn))
+        if (((unit.flags & routMask) != routMask) || (unit.armyIndex != session.currentPlayer))
         {
             continue;
         }
 
-        log.replace("movement of a retreating unit", std::exchange(unit.movement, 0), 0);
-        log.replace("snap fire of a retreating unit", std::exchange(unit.snapFireShots, 0), 0);
-        log.replace("shots of a retreating unit", std::exchange(unit.uses, 0), 0);
+        log.replace("movement points of a routed unit", std::exchange(unit.movementPoints, 0), 0);
+        log.replace("snap fire of a routed unit", std::exchange(unit.snapFireShots, 0), 0);
+        log.replace("shots of a routed unit", std::exchange(unit.shotsRemaining, 0), 0);
     }
 }
 
-bool isStrikeAircraft(const Unit & unit)
+bool isStrikeFlyer(const Unit & unit)
 {
-    return ((unit.flags & unit_flag::aircraft) != 0U) && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U);
+    return ((unit.flags & unit_flag::flyer) != 0U) && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U);
 }
 
-int unitBeforeStrike(const Session & session, unsigned reference)
+int unitBeforeAirStrike(const Session & session, unsigned reference)
 {
     int first = -1;
 
@@ -48,7 +48,7 @@ int unitBeforeStrike(const Session & session, unsigned reference)
     {
         const Unit & unit = session.units.at(i);
 
-        if (isStrikeAircraft(unit) || (unit.side != session.viewer) || unit.transportId)
+        if (isStrikeFlyer(unit) || (unit.armyIndex != session.viewer) || unit.transportId)
         {
             continue;
         }
@@ -64,20 +64,21 @@ int unitBeforeStrike(const Session & session, unsigned reference)
     return first;
 }
 
-bool validSelectionSide(const Session & session, Phase phase, int side)
+bool validSelectionArmy(const Session & session, BattleActivity activity, int armyIndex)
 {
-    // The AI's outgoing selection can survive into the last zero-point
-    // handover. Reviews also allow skipped turns.
-    const bool handover = phase == Phase::Handover;
-    const bool terminal = (session.review != 0) || ((session.forceCount != 0) && (session.turn != session.viewer) &&
-                                                    (session.armies.at(session.turn).points == 0));
+    // The computer's outgoing selection can survive into the last zero-point
+    // handover. Reviews also allow skipped phases.
+    const bool handover = activity == BattleActivity::Handover;
+    const bool terminal =
+        (session.review != 0) || ((session.campaignRegimentCount != 0) && (session.currentPlayer != session.viewer) &&
+                                  (session.armies.at(session.currentPlayer).moraleScore == 0));
 
     if (handover && terminal)
     {
         return true;
     }
 
-    return (side == session.viewer) || (handover && (side != session.turn));
+    return (armyIndex == session.viewer) || (handover && (armyIndex != session.currentPlayer));
 }
 
 } // namespace
@@ -90,16 +91,16 @@ battle_file::SelectionRecord captureSelection(const Session & session)
     battle_file::SelectionRecord record;
     record.selected = battle.noSelection || selected.detached ? 0 : reference(selected);
     record.laterTarget = battle.laterTarget;
-    record.strikeUsed = static_cast<uint32_t>(battle.strikeUsed);
+    record.airStrikeUsed = static_cast<uint32_t>(battle.airStrikeUsed);
     record.priorSelection = battle.priorSelection < 0 ? 0 : reference(session.units.at(battle.priorSelection));
     return record;
 }
 
-SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, Phase phase)
+SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, BattleActivity activity)
 {
-    if (phase == Phase::Withdrawing)
+    if (activity == BattleActivity::MovingRoutedUnits)
     {
-        restoreWithdrawal(log, session);
+        restoreRoutedUnits(log, session);
         return SelectionStatus::Empty;
     }
 
@@ -117,8 +118,8 @@ SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned sele
             continue;
         }
 
-        // The last enemy unit can still be selected at the start of a turn. Then nothing is selected.
-        if (unit.transportId || !validSelectionSide(session, phase, unit.side))
+        // The last enemy unit can still be selected at the start of a phase. Then nothing is selected.
+        if (unit.transportId || !validSelectionArmy(session, activity, unit.armyIndex))
         {
             return SelectionStatus::Empty;
         }
@@ -131,50 +132,50 @@ SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned sele
 }
 
 SelectionStatus
-restoreStrike(LoadLog & log, Session & session, const battle_file::SelectionRecord & record, SelectionStatus selection)
+restoreAirStrike(LoadLog & log, Session & session, const battle_file::SelectionRecord & record, SelectionStatus selection)
 {
     Battle & battle = *session.battle;
     battle.laterTarget = record.laterTarget;
 
     if ((session.flags & session_flag::quickBattle) == 0)
     {
-        log.replace("used air strike", record.strikeUsed, 0);
+        log.replace("used air strike", record.airStrikeUsed, 0);
         return selection;
     }
 
-    battle.strikeUsed = record.strikeUsed != 0U;
-    const int prior = unitBeforeStrike(session, record.priorSelection);
+    battle.airStrikeUsed = record.airStrikeUsed != 0U;
+    const int prior = unitBeforeAirStrike(session, record.priorSelection);
 
     for (int i = 0; i < session.count; i++)
     {
         Unit & unit = session.units.at(i);
 
-        if (!isStrikeAircraft(unit) || ((unit.flags & unit_flag::destroyed) != 0U))
+        if (!isStrikeFlyer(unit) || ((unit.flags & unit_flag::destroyed) != 0U))
         {
             continue;
         }
 
-        if ((unit.side != session.viewer) || (prior < 0) || (battle.sortie != nullptr))
+        if ((unit.armyIndex != session.viewer) || (prior < 0) || (battle.airStrikeUnit != nullptr))
         {
-            log.repair("aircraft {} was in the air without an order", std::to_underlying(unit.id));
-            parkAircraft(session, unit);
+            log.repair("flyer {} was in the air without an order", std::to_underlying(unit.id));
+            parkFlyer(session, unit);
             continue;
         }
 
         if ((selection != SelectionStatus::Selected) || (session.selected != i))
         {
-            log.repair("aircraft {} was in the air without being selected", std::to_underlying(unit.id));
+            log.repair("flyer {} was in the air without being selected", std::to_underlying(unit.id));
         }
 
         session.selected = i;
         selection = SelectionStatus::Selected;
-        battle.sortie = &unit;
+        battle.airStrikeUnit = &unit;
         battle.priorSelection = prior;
-        battle.strikeUsed = true;
+        battle.airStrikeUsed = true;
         log.replace("unit before the air strike", record.priorSelection, std::to_underlying(session.units.at(prior).id) + 1);
     }
 
-    if ((battle.sortie == nullptr) && (record.priorSelection != 0U))
+    if ((battle.airStrikeUnit == nullptr) && (record.priorSelection != 0U))
     {
         log.replace("unit before the air strike", record.priorSelection, 0);
     }

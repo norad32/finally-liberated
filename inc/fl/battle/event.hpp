@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-struct Structure;
+struct Building;
 struct Weapon;
 
 namespace battle_event
@@ -36,11 +36,11 @@ struct ShotFired
     bool operator==(const ShotFired &) const = default;
 };
 
-struct CloseCombatStrike
+struct CloseCombatHit
 {
     int unitIndex{};
     const Weapon * weapon{};
-    bool operator==(const CloseCombatStrike &) const = default;
+    bool operator==(const CloseCombatHit &) const = default;
 };
 
 struct TowerDischarged
@@ -67,10 +67,10 @@ struct BlastLanded
     bool operator==(const BlastLanded &) const = default;
 };
 
-struct MemberLost
+struct SquadMemberLost
 {
     int unitIndex{};
-    bool operator==(const MemberLost &) const = default;
+    bool operator==(const SquadMemberLost &) const = default;
 };
 
 struct UnitCrashed
@@ -85,10 +85,10 @@ struct ShieldHeld
     bool operator==(const ShieldHeld &) const = default;
 };
 
-struct ForceFieldLost
+struct DeflectorShieldLost
 {
     int unitIndex{};
-    bool operator==(const ForceFieldLost &) const = default;
+    bool operator==(const DeflectorShieldLost &) const = default;
 };
 
 struct HullDamaged
@@ -100,7 +100,7 @@ struct HullDamaged
 struct PartDestroyed
 {
     int unitIndex{};
-    int channel{};
+    int systemIndex{};
     bool operator==(const PartDestroyed &) const = default;
 };
 
@@ -114,13 +114,13 @@ struct BikeDestroyed
 struct VehicleWrecked
 {
     int unitIndex{};
-    int fallenIndex{};
+    int lossIndex{};
     bool operator==(const VehicleWrecked &) const = default;
 };
 
 struct WreckIgnited
 {
-    int fallenIndex{};
+    int lossIndex{};
     bool operator==(const WreckIgnited &) const = default;
 };
 
@@ -130,10 +130,10 @@ struct VehicleSwallowed
     bool operator==(const VehicleSwallowed &) const = default;
 };
 
-struct StructureCollapsed
+struct BuildingCollapsed
 {
-    const Structure * structure{};
-    bool operator==(const StructureCollapsed &) const = default;
+    const Building * building{};
+    bool operator==(const BuildingCollapsed &) const = default;
 };
 
 struct OccupantsCrushed
@@ -166,15 +166,18 @@ struct UnitActed
     bool operator==(const UnitActed &) const = default;
 };
 
-struct CellActed
+struct LocationActed
 {
-    Position cell;
-    bool operator==(const CellActed & other) const { return (cell.x == other.cell.x) && (cell.y == other.cell.y); }
+    Position location;
+    bool operator==(const LocationActed & other) const
+    {
+        return (location.x == other.location.x) && (location.y == other.location.y);
+    }
 };
 
 struct CraterChanged
 {
-    int structureIndex{};
+    int buildingIndex{};
     bool operator==(const CraterChanged &) const = default;
 };
 
@@ -210,7 +213,7 @@ struct RangeRefreshed
 
 struct MoveOrdered
 {
-    int direction{};
+    int facing{};
     bool operator==(const MoveOrdered &) const = default;
 };
 
@@ -286,16 +289,16 @@ struct ScoresSettled
     bool operator==(const ScoresSettled &) const = default;
 };
 
-struct DigInStarted
+struct EntrenchStarted
 {
     int unitIndex{};
-    bool operator==(const DigInStarted &) const = default;
+    bool operator==(const EntrenchStarted &) const = default;
 };
 
-struct CoverLeft
+struct Unentrenched
 {
     int unitIndex{};
-    bool operator==(const CoverLeft &) const = default;
+    bool operator==(const Unentrenched &) const = default;
 };
 
 struct TargetFound
@@ -315,10 +318,10 @@ struct UnitSelected
     bool operator==(const UnitSelected &) const = default;
 };
 
-struct StrikeEnded
+struct AirStrikeEnded
 {
     int unitIndex{};
-    bool operator==(const StrikeEnded &) const = default;
+    bool operator==(const AirStrikeEnded &) const = default;
 };
 
 struct MoveInterrupted
@@ -333,9 +336,9 @@ struct ImpactAwaited
     bool operator==(const ImpactAwaited & other) const { return (tile.x == other.tile.x) && (tile.y == other.tile.y); }
 };
 
-struct TurnEnding
+struct PhaseEnding
 {
-    bool operator==(const TurnEnding &) const = default;
+    bool operator==(const PhaseEnding &) const = default;
 };
 
 struct AiDecides
@@ -343,25 +346,25 @@ struct AiDecides
     bool operator==(const AiDecides &) const = default;
 };
 
-struct RoundStarted
+struct ReviewCursorRequested
 {
     bool blocked{};
-    bool operator==(const RoundStarted &) const = default;
+    bool operator==(const ReviewCursorRequested &) const = default;
 };
 
-struct TurnAnnounced
+struct PhaseAnnounced
 {
-    bool operator==(const TurnAnnounced &) const = default;
+    bool operator==(const PhaseAnnounced &) const = default;
 };
 
-struct TurnStarted
+struct PhaseStarted
 {
-    bool operator==(const TurnStarted &) const = default;
+    bool operator==(const PhaseStarted &) const = default;
 };
 
-struct TurnPassed
+struct PhasePassed
 {
-    bool operator==(const TurnPassed &) const = default;
+    bool operator==(const PhasePassed &) const = default;
 };
 
 struct AutosaveDue
@@ -396,16 +399,16 @@ struct RouteTraced
     bool operator==(const RouteTraced &) const = default;
 };
 
-struct ModelsPlaced
+struct SquadMembersPlaced
 {
     int unitIndex{};
-    bool operator==(const ModelsPlaced &) const = default;
+    bool operator==(const SquadMembersPlaced &) const = default;
 };
 
 struct SquadSnapped
 {
     int unitIndex{};
-    bool followersWereDugIn{};
+    bool squadMembersWereEntrenched{};
     std::array<std::array<int8_t, 2>, board::squadMembers> previousPlaces{};
     bool operator==(const SquadSnapped &) const = default;
 };
@@ -422,17 +425,17 @@ struct TileEntered
     bool operator==(const TileEntered &) const = default;
 };
 
-struct LeaderStopped
+struct SquadLeaderStopped
 {
     int unitIndex{};
     int frame{};
-    bool operator==(const LeaderStopped &) const = default;
+    bool operator==(const SquadLeaderStopped &) const = default;
 };
 
-struct LeaderWaited
+struct SquadLeaderWaited
 {
     int unitIndex{};
-    bool operator==(const LeaderWaited &) const = default;
+    bool operator==(const SquadLeaderWaited &) const = default;
 };
 
 struct RecoilStarted
@@ -443,34 +446,34 @@ struct RecoilStarted
     bool operator==(const RecoilStarted &) const = default;
 };
 
-struct ModelFell
+struct SquadMemberFell
 {
     int unitIndex{};
-    int member{};
-    int fallenIndex{};
-    bool operator==(const ModelFell &) const = default;
+    int squadMember{};
+    int lossIndex{};
+    bool operator==(const SquadMemberFell &) const = default;
 };
 
-struct ChannelDamaged
+struct SystemDamaged
 {
     int unitIndex{};
-    bool operator==(const ChannelDamaged &) const = default;
+    bool operator==(const SystemDamaged &) const = default;
 };
 
-struct AircraftLaunched
+struct FlyerLaunched
 {
     int unitIndex{};
-    bool operator==(const AircraftLaunched &) const = default;
+    bool operator==(const FlyerLaunched &) const = default;
 };
 
 // It is off the map at once, but still seen leaving.
-struct AircraftRecalled
+struct FlyerRecalled
 {
     int unitIndex{};
     int x{};
     int ground{};
     int distance{};
-    bool operator==(const AircraftRecalled &) const = default;
+    bool operator==(const FlyerRecalled &) const = default;
 };
 
 } // namespace battle_event
@@ -478,27 +481,27 @@ struct AircraftRecalled
 using Event = std::variant<battle_event::MotionStarted,
                            battle_event::MotionStopped,
                            battle_event::ShotFired,
-                           battle_event::CloseCombatStrike,
+                           battle_event::CloseCombatHit,
                            battle_event::TowerDischarged,
                            battle_event::ShieldHit,
                            battle_event::ArmourHit,
                            battle_event::BlastLanded,
-                           battle_event::MemberLost,
+                           battle_event::SquadMemberLost,
                            battle_event::UnitCrashed,
                            battle_event::ShieldHeld,
-                           battle_event::ForceFieldLost,
+                           battle_event::DeflectorShieldLost,
                            battle_event::HullDamaged,
                            battle_event::PartDestroyed,
                            battle_event::BikeDestroyed,
                            battle_event::VehicleWrecked,
                            battle_event::WreckIgnited,
                            battle_event::VehicleSwallowed,
-                           battle_event::StructureCollapsed,
+                           battle_event::BuildingCollapsed,
                            battle_event::OccupantsCrushed,
                            battle_event::SmokeTrailed,
                            battle_event::BlastSpread,
                            battle_event::UnitActed,
-                           battle_event::CellActed,
+                           battle_event::LocationActed,
                            battle_event::CraterChanged,
                            battle_event::TerrainChanged,
                            battle_event::ChargeOrdered,
@@ -518,36 +521,36 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::OrdersChanged,
                            battle_event::ObjectiveTaken,
                            battle_event::ScoresSettled,
-                           battle_event::DigInStarted,
-                           battle_event::CoverLeft,
+                           battle_event::EntrenchStarted,
+                           battle_event::Unentrenched,
                            battle_event::TargetFound,
                            battle_event::SelectionLeft,
                            battle_event::UnitSelected,
-                           battle_event::StrikeEnded,
+                           battle_event::AirStrikeEnded,
                            battle_event::MoveInterrupted,
                            battle_event::ImpactAwaited,
-                           battle_event::TurnEnding,
+                           battle_event::PhaseEnding,
                            battle_event::AiDecides,
-                           battle_event::RoundStarted,
-                           battle_event::TurnAnnounced,
-                           battle_event::TurnStarted,
-                           battle_event::TurnPassed,
+                           battle_event::ReviewCursorRequested,
+                           battle_event::PhaseAnnounced,
+                           battle_event::PhaseStarted,
+                           battle_event::PhasePassed,
                            battle_event::AutosaveDue,
                            battle_event::BattleDecided,
                            battle_event::ReviewEnded,
                            battle_event::ActionTraced,
                            battle_event::RouteTraced,
-                           battle_event::ModelsPlaced,
+                           battle_event::SquadMembersPlaced,
                            battle_event::SquadSnapped,
                            battle_event::ArrivedUnseen,
                            battle_event::TileEntered,
-                           battle_event::LeaderStopped,
-                           battle_event::LeaderWaited,
+                           battle_event::SquadLeaderStopped,
+                           battle_event::SquadLeaderWaited,
                            battle_event::RecoilStarted,
-                           battle_event::ModelFell,
-                           battle_event::ChannelDamaged,
-                           battle_event::AircraftLaunched,
-                           battle_event::AircraftRecalled>;
+                           battle_event::SquadMemberFell,
+                           battle_event::SystemDamaged,
+                           battle_event::FlyerLaunched,
+                           battle_event::FlyerRecalled>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;

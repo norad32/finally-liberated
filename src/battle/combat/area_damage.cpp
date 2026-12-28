@@ -1,8 +1,8 @@
 #include "battle/combat/area_damage.hpp"
 #include "battle/board/occupancy.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/map/footprints.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -15,7 +15,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <utility>
@@ -23,41 +23,40 @@
 namespace
 {
 
-constexpr unsigned sideMask = 0xf000000U;
+constexpr unsigned armyMask = 0xf000000U;
 constexpr int powerScale = 10;
 constexpr int damageThreshold = 9;
 constexpr int areaScale = 10;
 
-void crushOccupants(BattleGame & game, const Structure * structure)
+void crushOccupants(BattleGame & game, const Building * building)
 {
-    game.events(battle_event::StructureCollapsed{.structure = structure});
+    game.events(battle_event::BuildingCollapsed{.building = building});
 
-    if ((structure->cost != board::blockedTerrain) && (structure->cost != board::buildingTerrain))
+    if ((building->cost != board::impassableTerrain) && (building->cost != board::buildingTerrain))
     {
         return;
     }
 
     Battlefield & battlefield = game.battlefield;
-    Reader cells = structure->footprint;
+    Reader tiles = building->footprint;
 
-    while (cells.left != 0U)
+    while (tiles.left != 0U)
     {
-        const FootprintTile tile = nextFootprintTile(*structure, cells);
+        const FootprintTile tile = nextFootprintTile(*building, tiles);
 
         for (int i = 0; i < battlefield.count; i++)
         {
             Unit & unit = battlefield.units.at(i);
 
-            if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) & sideMask) == 0U)
+            if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) & armyMask) == 0U)
             {
                 continue;
             }
 
-            /* One casualty call removes the entire squad. Only that
-               call, not each individual falling pose, is journaled. */
+            /* The loss of the entire squad is recorded as one action. */
             game.events(battle_event::ActionTraced{.site = "collapse_hits:1", .unitIndex = i});
 
-            combat::removeAllMembers(game, unit, true);
+            combat::removeAllSquadMembers(game, unit, true);
 
             break;
         }
@@ -68,11 +67,11 @@ void crushOccupants(BattleGame & game, const Structure * structure)
 
 } // namespace
 
-void combat::collapse(BattleGame & game, Structure * structure)
+void combat::collapse(BattleGame & game, Building * building)
 {
-    crushOccupants(game, structure);
+    crushOccupants(game, building);
 
-    if (damageObject(game.battlefield.map, structure))
+    if (damageObject(game.battlefield.map, building))
     {
         game.events(battle_event::TerrainChanged{});
     }
@@ -81,65 +80,65 @@ void combat::collapse(BattleGame & game, Structure * structure)
 namespace
 {
 
-/* The center can create or deepen a crater. Neighboring structures still take half power,
-   in compass order. */
-void damageRing(BattleGame & game, int x, int y, int power, bool center)
+/* The centre can create or deepen a crater. Neighbouring buildings still take half power,
+   in facing dial order. */
+void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 {
     Battlefield & battlefield = game.battlefield;
     Map & map = battlefield.map;
-    const Cell * cell = mapCell(map, x, y);
+    const Tile * tile = mapTile(map, x, y);
 
-    if (cell == nullptr)
+    if (tile == nullptr)
     {
         return;
     }
 
-    Structure * structure = findStructure(map, x, y);
+    Building * building = findBuilding(map, x, y);
 
-    if ((structure == nullptr) || isCrater(*structure))
+    if ((building == nullptr) || isCrater(*building))
     {
-        if (center && ((structure != nullptr) ||
-                       ((board::terrainKind(cell->terrain) == 0) && ((Dice{game.rng}.roll("update_crater:1") % 4) == 0))))
+        if (centre && ((building != nullptr) || ((board::terrainKind(tile->terrain) == board::openTerrain) &&
+                                                 ((Dice{game.random}.roll("update_crater:1") % 4) == 0))))
         {
-            const int index = (structure != nullptr) ? static_cast<int>(structure - map.objects.data()) : map.structures;
+            const int index = (building != nullptr) ? static_cast<int>(building - map.objects.data()) : map.buildings;
 
-            if (updateCrater(map, x, y, structure, map.city ? 'B' : 'A'))
+            if (updateCrater(map, x, y, building, map.city ? 'B' : 'A'))
             {
-                game.events(battle_event::CraterChanged{.structureIndex = index});
+                game.events(battle_event::CraterChanged{.buildingIndex = index});
             }
         }
 
         return;
     }
 
-    if (structure->damage == 0U)
+    if (building->damage == 0U)
     {
-        structure = findDamageable(map, x, y);
+        building = findDamageable(map, x, y);
     }
 
-    if (structure == nullptr)
+    if (building == nullptr)
     {
         return;
     }
 
-    int score = Dice{game.rng}.roll("damage_ring:1") % board::dieSides;
-    score += (Dice{game.rng}.roll("damage_ring:2") % board::dieSides) + structure->resistance - (power / powerScale);
+    int score = Dice{game.random}.roll("damage_ring:1") % board::dieSides;
+    score += (Dice{game.random}.roll("damage_ring:2") % board::dieSides) + building->resistance - (power / powerScale);
 
     if (score < 2)
     {
-        combat::collapse(game, structure);
+        combat::collapse(game, building);
     }
-    else if ((score < damageThreshold) && (structure->resistance != 0U))
+    else if ((score < damageThreshold) && (building->resistance != 0U))
     {
-        structure->resistance--;
+        building->resistance--;
     }
 }
 
 void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
 {
-    int members = unit.isSquad() ? combat::survivors(unit) : 1;
+    int squadMembers = unit.isSquad() ? combat::survivors(unit) : 1;
 
-    while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
+    while ((Dice{game.random}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (squadMembers-- > 0))
     {
         const auto result = combat::impact(game, nullptr, unit, *shot.weapon).result;
 
@@ -159,26 +158,26 @@ void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
     }
 }
 
-void flash(Battlefield & battlefield, Position center)
+void flash(Battlefield & battlefield, Position centre)
 {
     Battle & battle = *battlefield.battle;
 
     if (std::cmp_less(battle.blastCount, battle.blasts.size()))
     {
-        const Pixel point = combat::tilePoint(battlefield.map, center);
+        const Pixel point = combat::tilePoint(battlefield.map, centre);
         battle.blasts.at(battle.blastCount++) = Blast{.x = point.x, .y = point.y};
     }
 }
 
 } // namespace
 
-void combat::damageGround(BattleGame & game, Position center, int power, int radius)
+void combat::damageGround(BattleGame & game, Position centre, int power, int radius)
 {
-    damageRing(game, center.x, center.y, power, true);
+    damageRing(game, centre.x, centre.y, power, true);
 
-    for (int i = 0; i < (radius == 2 ? combat::outerCells : board::directions); i++)
+    for (int i = 0; i < (radius == 2 ? combat::outerTiles : board::directions); i++)
     {
-        const Position tile = ringCell(center, binary::parity(center.x), i);
+        const Position tile = ringTile(centre, binary::parity(centre.x), i);
         const bool inner = (radius == 2) && (i < 8);
         damageRing(game, tile.x, tile.y, inner ? power : power / 2, inner);
     }
@@ -187,16 +186,16 @@ void combat::damageGround(BattleGame & game, Position center, int power, int rad
 void combat::areaHit(BattleGame & game, const Projectile & projectile)
 {
     Battlefield & battlefield = game.battlefield;
-    const Position center = projectile.cell;
-    const bool large = projectile.weapon->key == weapon_key::explosiveGutbuster;
+    const Position centre = projectile.tile;
+    const bool large = projectile.weapon->key == weapon_key::gutbusterExplosion;
     const int radius = large ? 2 : 1;
-    flash(battlefield, center);
+    flash(battlefield, centre);
 
     for (int d = 1; large && (d < board::directions); d += 2)
     {
-        const Position tile = board::adjacent(center, d);
+        const Position tile = board::adjacent(centre, d);
 
-        if (mapCell(battlefield.map, tile.x, tile.y) != nullptr)
+        if (mapTile(battlefield.map, tile.x, tile.y) != nullptr)
         {
             flash(battlefield, tile);
         }
@@ -209,14 +208,14 @@ void combat::areaHit(BattleGame & game, const Projectile & projectile)
             continue;
         }
 
-        const int distance = staggeredDistance(center, unit.position) + unit.altitude;
+        const int distance = staggeredDistance(centre, unit.position) + unit.altitude;
 
-        if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.rng}.roll("area_hit:1")) != 0)))
+        if ((distance < radius) || ((distance == radius) && (binary::parity(Dice{game.random}.roll("area_hit:1")) != 0)))
         {
             blastUnit(game, unit, projectile);
         }
     }
 
-    damageGround(game, center, projectile.weapon->penetration, radius);
+    damageGround(game, centre, projectile.weapon->penetration, radius);
     game.events(battle_event::BlastLanded{.weapon = projectile.weapon});
 }

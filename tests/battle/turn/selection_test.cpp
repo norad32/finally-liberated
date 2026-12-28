@@ -2,7 +2,7 @@
 #include "fl/battle/selection.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -10,13 +10,13 @@
 namespace
 {
 
-struct Selection : test_support::Skirmish
+struct Selection : test_support::TwoUnits
 {
     Unit * second = &add(type, 0, {.x = 6, .y = 6});
 
     Selection()
     {
-        second->uses = 1;
+        second->shotsRemaining = 1;
         recordEvents();
     }
 
@@ -36,20 +36,20 @@ TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReportNextUnit", "[battle][selecti
 
 TEST_CASE_METHOD(Selection, "CycleUnit_Should_KeepSelection_If_NoOtherUnitCanAct", "[battle][selection]")
 {
-    second->uses = 0;
+    second->shotsRemaining = 0;
     cycleUnit(*game, 0);
     CHECK(session->selected == 0);
     CHECK(events.empty());
 }
 
-TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReturnToEarlierUnit_If_StrikeEnds", "[battle][selection]")
+TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReturnToEarlierUnit_If_AirStrikeEnds", "[battle][selection]")
 {
-    battle->sortie = &add(type, 0, {.x = 2, .y = 2});
+    battle->airStrikeUnit = &add(type, 0, {.x = 2, .y = 2});
     battle->priorSelection = 0;
     session->selected = 3;
     cycleUnit(*game, 3);
     CHECK(session->selected == 0);
-    CHECK(reported(battle_event::StrikeEnded{.unitIndex = 0}));
+    CHECK(reported(battle_event::AirStrikeEnded{.unitIndex = 0}));
     CHECK(battle->markerTime == marker_state::markerDue);
 }
 

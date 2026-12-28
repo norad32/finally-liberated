@@ -2,19 +2,19 @@
 #include "fl/battle/attack.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/formation.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/battle/weapon_slots.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
-#include "io/save/aircraft_pose.hpp"
 #include "io/save/detachment_header.hpp"
 #include "io/save/equipment.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "io/save/format.hpp"
 #include "io/save/load_log.hpp"
 #include "io/save/squad_pose.hpp"
@@ -30,12 +30,12 @@ namespace
 {
 
 constexpr int launcherUnit = 3122;
-constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::aircraft;
+constexpr unsigned oneShotMask = weapon_bank::cost(weapon_bank::oneShot);
+constexpr unsigned extensionMask = unit_flag::squad | unit_flag::multipleHits | unit_flag::titan | unit_flag::flyer;
 
 unsigned unitExtension(int size, UnitClass unitClass)
 {
-    constexpr unsigned titanVehicle = unit_flag::shielded | unit_flag::titan;
+    constexpr unsigned titanVehicle = unit_flag::multipleHits | unit_flag::titan;
 
     if (size > 1)
     {
@@ -49,19 +49,18 @@ unsigned unitExtension(int size, UnitClass unitClass)
 
         case UnitClass::Walker:
         case UnitClass::SuperHeavy:
-            return unit_flag::shielded;
+            return unit_flag::multipleHits;
 
-        case UnitClass::Aircraft:
-            return unit_flag::aircraft;
+        case UnitClass::Flyer:
+            return unit_flag::flyer;
 
         default:
             return 0;
     }
 }
 
-// An expendable launcher stays in its detachment without being shown. Its third weapon and its
-// movement are refreshed next turn even though it cannot act.
-void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
+// Even hidden launchers refresh their movement points and One Shot bank next phase.
+void restoreExpendedLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
 {
     if ((unit.flags & unit_flag::embarked) == 0U)
     {
@@ -77,19 +76,19 @@ void restoreSpentLauncher(LoadLog & log, Unit & unit, UnitClass unitClass)
         return;
     }
 
-    const bool finished = (unit.flags & unit_flag::noOrders) != 0U;
-    const int uses = finished ? 0 : binary::masked(unit.uses, thirdShot);
-    const int movement = finished ? 0 : unit.movement;
+    const bool finished = (unit.flags & unit_flag::done) != 0U;
+    const int shotsRemaining = finished ? 0 : binary::masked(unit.shotsRemaining, oneShotMask);
+    const int movementPoints = finished ? 0 : unit.movementPoints;
     log.replace("snap fire of a launcher", std::exchange(unit.snapFireShots, 0), 0);
-    log.replace("shots of a launcher", std::exchange(unit.uses, uses), uses);
-    log.replace("movement of a launcher", std::exchange(unit.movement, movement), movement);
+    log.replace("shots of a launcher", std::exchange(unit.shotsRemaining, shotsRemaining), shotsRemaining);
+    log.replace("movement points of a launcher", std::exchange(unit.movementPoints, movementPoints), movementPoints);
 }
 
 bool restorePose(LoadLog & log,
                  const SavedUnit & saved,
                  const Session & session,
-                 const Catalog & catalog,
-                 Random & rng,
+                 const Catalogue & catalogue,
+                 Random & random,
                  Unit * unit,
                  UnitClass unitClass,
                  const UnitHeader & header)
@@ -105,9 +104,9 @@ bool restorePose(LoadLog & log,
 
     if (size > 1)
     {
-        makeSquad(*unit, CosmeticRandom{rng});
-        unit->digging = header.frame == board::digPose;
-        unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
+        makeSquad(*unit, CosmeticRandom{random});
+        unit->entrenching = header.frame == board::entrenchedPose;
+        unit->entrenched = binary::masked(header.frame, slot_rules::entrenchedPose) != 0;
 
         if (!saved.squad)
         {
@@ -118,28 +117,28 @@ bool restorePose(LoadLog & log,
         return true;
     }
 
-    restoreSpentLauncher(log, *unit, unitClass);
+    restoreExpendedLauncher(log, *unit, unitClass);
 
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        return saved.aircraft && restoreAircraftPose(log, *saved.aircraft, session, *unit, header.frame, header.parked);
+        return saved.flyer && restoreFlyerPose(log, *saved.flyer, session, *unit, header.frame, header.parked);
     }
 
     if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
-        equipUnit(*unit, Dice{rng});
-        return restoreEquipment(log, saved, *unit, catalog);
+        equipUnit(*unit, Dice{random});
+        return restoreEquipment(log, saved, *unit, catalogue);
     }
 
     return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
 }
 
-bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitClass unitClass)
+bool checkSaveUnit(int saveSlotNumber, const Session * session, const Unit * unit, UnitClass unitClass)
 {
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        const bool eligible = canSaveAircraft(*session, *unit, slot);
+        const bool eligible = canSaveFlyer(*session, *unit, saveSlotNumber);
 
         if (!eligible || ((session->flags & session_flag::quickBattle) != 0))
         {
@@ -152,7 +151,7 @@ bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitCla
         return false;
     }
 
-    if ((unitClass == UnitClass::Titan) && !validMounts(*unit))
+    if ((unitClass == UnitClass::Titan) && !validWeaponSlots(*unit))
     {
         return false;
     }
@@ -172,12 +171,12 @@ SavedUnit captureUnit(const Unit & unit)
     const auto has = [&unit](uint32_t flag) { return (unit.flags & flag) != 0U; };
     SavedUnit saved{.unit = captureUnitHeader(unit, unitFrame(unit))};
 
-    if (has(unit_flag::aircraft))
+    if (has(unit_flag::flyer))
     {
-        saved.aircraft = captureAircraftPose(unit);
+        saved.flyer = captureFlyerPose(unit);
     }
 
-    if (has(unit_flag::shielded))
+    if (has(unit_flag::multipleHits))
     {
         saved.equipment = captureEquipment(unit);
 
@@ -197,8 +196,8 @@ SavedUnit captureUnit(const Unit & unit)
 bool restoreUnit(LoadLog & log,
                  const SavedUnit & saved,
                  Session & session,
-                 const Catalog & catalog,
-                 Random & rng,
+                 const Catalogue & catalogue,
+                 Random & random,
                  const UnitType & type,
                  DetachmentContext context,
                  int unitSlot)
@@ -211,10 +210,10 @@ bool restoreUnit(LoadLog & log,
     Unit * unit = &session.units.at(session.count);
     unit->unitType = &type;
     unit->target = -1;
-    unit->side = context.side;
+    unit->armyIndex = context.armyIndex;
     unit->detachment = context.index;
 
-    const auto header = restoreUnitHeader(log, saved.unit, session, catalog, *unit, unitSlot);
+    const auto header = restoreUnitHeader(log, saved.unit, session, catalogue, *unit, unitSlot);
 
     if (!header)
     {
@@ -223,9 +222,9 @@ bool restoreUnit(LoadLog & log,
 
     const UnitClass unitClass = type.unitClass();
 
-    if (!restorePose(log, saved, session, catalog, rng, unit, unitClass, *header))
+    if (!restorePose(log, saved, session, catalogue, random, unit, unitClass, *header))
     {
-        return log.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
+        return log.reject(LoadFailure::Damaged, "the squad members or equipment of unit type {} don't fit", type.key);
     }
 
     if (unitClass == UnitClass::Titan)
@@ -237,7 +236,7 @@ bool restoreUnit(LoadLog & log,
     return true;
 }
 
-bool canSaveUnits(const Session & session, int slot)
+bool canSaveUnits(const Session & session, int saveSlotNumber)
 {
     for (int i = 0; i < session.count; i++)
     {
@@ -249,7 +248,7 @@ bool canSaveUnits(const Session & session, int slot)
             continue;
         }
 
-        if (!checkSaveUnit(slot, &session, unit, unitClass))
+        if (!checkSaveUnit(saveSlotNumber, &session, unit, unitClass))
         {
             return false;
         }

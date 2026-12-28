@@ -1,7 +1,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -27,19 +27,19 @@ struct EquipmentSave : test_support::BattleSave
         auto & session = game->session;
         session.armies.at(1).companies = 1;
         session.armies.at(1).cards.front() = &card;
-        session.armies.at(1).slots.front() = 1;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
-        unit.side = 1;
-        unit.flags = unit_flag::shielded | unit_flag::titan;
-        unit.mounted = type.weapon;
+        unit.armyIndex = 1;
+        unit.flags = unit_flag::multipleHits | unit_flag::titan;
+        unit.weaponSlots = type.weapon;
     }
 
     [[nodiscard]] std::string savedEquipment() const
     {
         REQUIRE(store());
         const auto data = read("0.dat");
-        // One detachment and one unit, followed by selection and empty field and casualty lists.
+        // One detachment and one unit, followed by selection and empty field and loss lists.
         constexpr size_t equipmentStart = 6693 + 42 + 56;
         constexpr size_t tailBytes = 24;
         REQUIRE(data.size() >= equipmentStart + tailBytes);
@@ -54,10 +54,10 @@ struct ImpactSave : EquipmentSave
     ImpactSave()
     {
         type.flags = 0x60U;
-        type.limit = 5;
-        unit.flags = unit_flag::shielded;
+        type.hits = 5;
+        unit.flags = unit_flag::multipleHits;
         unit.timing = &timing;
-        unit.damage = 2;
+        unit.hitsTaken = 2;
         game->screen = Screen::Battle;
         auto & battle = *game->session.battle;
         battle.speed = 1;
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetrati
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RecordShieldLossWithoutHullDamage_If_HitIsIntercepted", "[battle][combat][save]")
 {
-    unit.capacity = 4;
+    unit.shields = 4;
     unit.shieldsDown = 1;
     resolveShot(combat::ImpactResult::Intercepted);
     REQUIRE(pollOnce(game.get(), 750));
@@ -103,13 +103,13 @@ TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_RejectAutosaveDuringImpactPause", 
     CHECK_FALSE(isAllowed());
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanLoadout_If_OnlyShielded", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_OmitTitanOptionalWeapons_If_UnitIsSuperHeavy", "[io][save][equipment]")
 {
     type.flags = 0x60U;
-    unit.flags = unit_flag::shielded;
-    unit.capacity = 4;
+    unit.flags = unit_flag::multipleHits;
+    unit.shields = 4;
     unit.shieldsDown = 3;
-    unit.damage = 2;
+    unit.hitsTaken = 2;
     CHECK(savedEquipment() == "\x04\x03\x02\0\0\0\0\0"sv);
 }
 
@@ -119,33 +119,33 @@ TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_PreserveReservedEquipmentByte",
     CHECK(savedEquipment().at(3) == '\x29');
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedMountsSeparate", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_KeepDisabledAndMarkedWeaponSlotsSeparate", "[io][save][equipment]")
 {
-    unit.disabledSlots = 0x4001;
-    unit.markedSlots = 0x8002;
+    unit.disabledWeaponSlotsAndDrive = 0x4001;
+    unit.markedWeaponSlotsAndDrive = 0x8002;
     CHECK(savedEquipment().substr(4, 4) == "\x01\x40\x02\x80"sv);
 }
 
 TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_SignExtendTitanWeaponQuantities", "[io][save][equipment]")
 {
-    type.first.front() = -2;
+    type.weaponsInSlot.front() = -2;
     unit.quantity.front() = -2;
     CHECK(savedEquipment().substr(8, 4) == "\xfe\xff\xff\xff"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMountedWeaponKey", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteSlotWeaponKey", "[io][save][equipment]")
 {
     CHECK(savedEquipment().substr(36, 4) == "\x2e\x04\0\0"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMinusOne_If_TitanMountIsEmpty", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteMinusOne_If_TitanWeaponSlotIsEmpty", "[io][save][equipment]")
 {
     CHECK(savedEquipment().substr(32, 4) == "\xff\xff\xff\xff"sv);
 }
 
-TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteZero_If_MountIsBeyondDeclaredCount", "[io][save][equipment]")
+TEST_CASE_METHOD(EquipmentSave, "SaveSlot_Should_WriteZero_If_WeaponSlotIsBeyondDeclaredCount", "[io][save][equipment]")
 {
-    unit.mounted.at(2) = &gun;
+    unit.weaponSlots.at(2) = &gun;
     CHECK(savedEquipment().substr(40, 4) == "\0\0\0\0"sv);
 }
 

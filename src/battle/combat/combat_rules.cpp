@@ -4,7 +4,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
@@ -26,26 +26,26 @@ constexpr int weightLimit = 10;
 /* Losses include the low update bit, even in the percentage calculation. */
 int16_t chargeLoss(int16_t losses, const Unit & unit, int mode)
 {
-    int price = unit.unitType->price;
-    const int hits = binary::signExtend(unit.unitType->limit);
+    int cost = unit.unitType->cost;
+    const int hits = binary::signExtend(unit.unitType->hits);
 
-    if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::shielded) != 0U)))
+    if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::multipleHits) != 0U)))
     {
-        price = (hits != 0) ? price / (2 * hits) : 0;
+        cost = (hits != 0) ? cost / (2 * hits) : 0;
     }
 
     if (mode == 3)
     {
-        price /= 3;
+        cost /= 3;
     }
 
     if ((mode != 0) && (mode != 2) && (mode != 3))
     {
-        price = 0;
+        cost = 0;
     }
 
     // The saved loss counter wraps at 16 bits, including its update flag.
-    const unsigned total = (static_cast<unsigned>(losses) & ~1U) + static_cast<unsigned>(price);
+    const unsigned total = (static_cast<unsigned>(losses) & ~1U) + static_cast<unsigned>(cost);
     return static_cast<int16_t>(total | 1U);
 }
 
@@ -149,7 +149,7 @@ int closeCombatValue(const Unit & left, const Unit & right)
 {
     static constexpr std::array<int, 11> gain = {{0, 2, 8, 16, 27, 41, 58, 72, 83, 91, 97}};
 
-    if (right.isAircraft() && (right.altitude > board::elevationStep))
+    if (right.isFlyer() && (right.altitude > board::elevationStep))
     {
         return -invalidScore;
     }
@@ -165,17 +165,17 @@ int closeCombatValue(const Unit & left, const Unit & right)
 
     if (weight > weightLimit)
     {
-        return board::percent * right.unitType->price;
+        return board::percent * right.unitType->cost;
     }
 
-    return (right.unitType->price * gain.at(weight)) - (left.unitType->price * gain.at(weightLimit - weight));
+    return (right.unitType->cost * gain.at(weight)) - (left.unitType->cost * gain.at(weightLimit - weight));
 }
 
-int coverValue(const Cell & cell)
+int coverValue(const Tile & tile)
 {
     /* Four index bits reach the adjacent descending-level table. */
     static constexpr std::array<int, 16> cover = {{0, 10, 0, 10, 0, 0, 20, 0, 102, 85, 68, 51, 34, 17, 9, 6}};
-    return cover.at(binary::masked(cell.flags, board::setMask));
+    return cover.at(binary::masked(tile.flags, board::setMask));
 }
 
 bool weaponReaches(const Weapon & weapon, int distance)

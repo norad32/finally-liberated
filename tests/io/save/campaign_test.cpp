@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/campaign/forces.hpp"
+#include "fl/campaign/regiments.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/game.hpp"
@@ -54,7 +54,7 @@ Bytes regiment(int region, bool manned, int actions)
     {
         constexpr uint16_t card = 123;
         bytes.insert(bytes.end(), {1, 'A', 0});
-        append(bytes, roster_file::CompanyRecord{.detachments = 1, .slotMask = 1, .nextSerial = 2});
+        append(bytes, roster_file::CompanyRecord{.detachments = 1, .detachmentSlotMask = 1, .nextSerial = 2});
         append(bytes, roster_file::DetachmentRecord{.serial = 1, .strength = 1, .live = {0x80, 0, 0}, .card = card});
     }
 
@@ -67,32 +67,32 @@ struct CampaignBattle : test_support::QuickBattle
     static constexpr int target = 5;
     static constexpr int guard = 0x30;
     Bytes regions;
-    std::vector<Bytes> forces;
+    std::vector<Bytes> campaignRegiments;
     Session & session = game->session;
 
     explicit CampaignBattle(bool stacked = false, bool defended = true)
     {
         writeRegions(stacked, defended);
         session.flags = 0;
-        session.side = faction_id::imperial;
+        session.armyType = army_type::imperial;
         session.difficulty = 100;
-        session.stage = 3;
+        session.campaignTurn = 3;
         session.enemyRegion = target;
         session.scenario = 800;
-        session.forceCount = 2;
-        forces = {regiment(2, true, 1), regiment(4, true, 0)};
+        session.campaignRegimentCount = 2;
+        campaignRegiments = {regiment(2, true, 1), regiment(4, true, 0)};
 
-        for (size_t i = 0; i < forces.size(); i++)
+        for (size_t i = 0; i < campaignRegiments.size(); i++)
         {
-            Reader reader{.p = forces.at(i).data(), .left = forces.at(i).size(), .failed = false};
-            REQUIRE(readForce(&session.forces.at(i), &reader, &game->catalog));
+            Reader reader{.p = campaignRegiments.at(i).data(), .left = campaignRegiments.at(i).size(), .failed = false};
+            REQUIRE(readCampaignRegiment(&session.campaignRegiments.at(i), &reader, &game->catalogue));
         }
 
-        selectForce(&session, 1);
-        session.armies.front().faction = faction_id::imperial;
-        session.armies.at(1).faction = faction_id::ork;
+        selectCampaignRegiment(&session, 1);
+        session.armies.front().armyType = army_type::imperial;
+        session.armies.at(1).armyType = army_type::ork;
         session.armies.at(1).human = false;
-        session.armies.front().slots.front() = 1;
+        session.armies.front().detachmentSlots.front() = 1;
         session.units.front().flags |= unit_flag::acted;
     }
 
@@ -109,7 +109,7 @@ struct CampaignBattle : test_support::QuickBattle
             append(regions,
                    std::array<int8_t, 8>{static_cast<int8_t>((i + 1) % map_limits::regionCount), -1, -1, -1, -1, -1, -1, -1});
             append(regions, uint16_t{800});
-            append(regions, uint8_t{0});  // No garrison
+            append(regions, uint8_t{0});  // No reward regiment
             append(regions, uint32_t{0}); // or rewards
             const bool both = stacked && (i == target);
             append(regions, static_cast<uint8_t>(both ? 0x82 : 1));
@@ -124,7 +124,7 @@ struct CampaignBattle : test_support::QuickBattle
         }
 
         Reader reader{.p = regions.data(), .left = regions.size(), .failed = false};
-        REQUIRE(readRegions(&reader, session.regions, &game->rng, &game->catalog));
+        REQUIRE(readRegions(&reader, session.regions, &game->random, &game->catalogue));
         session.regionCount = map_limits::regionCount;
     }
 
@@ -155,14 +155,14 @@ TEST_CASE_METHOD(CampaignBattle,
                  "LoadSlot_Should_RestoreCampaignBattle_If_OrderOfConquestsIsFree",
                  "[io][save][campaign][roundtrip]")
 {
-    const int stage = GENERATE(0, 3, 7);
-    session.stage = static_cast<uint8_t>(stage);
-    session.no_leader = true;
+    const int campaignTurn = GENERATE(0, 3, 7);
+    session.campaignTurn = static_cast<uint8_t>(campaignTurn);
+    session.noCompanyCommander = true;
     reload();
-    CHECK(std::cmp_equal(session.stage, stage));
-    CHECK(session.no_leader);
-    CHECK(session.forceCount == 2);
-    CHECK(session.force_index == 1);
+    CHECK(std::cmp_equal(session.campaignTurn, campaignTurn));
+    CHECK(session.noCompanyCommander);
+    CHECK(session.campaignRegimentCount == 2);
+    CHECK(session.campaignRegimentIndex == 1);
 }
 
 TEST_CASE_METHOD(CampaignBattle, "SaveSlot_Should_KeepEveryByteOfLoadedCampaign", "[io][save][campaign][roundtrip]")

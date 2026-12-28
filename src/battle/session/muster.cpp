@@ -3,13 +3,13 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
@@ -20,7 +20,7 @@
 namespace
 {
 
-constexpr int minimumBudget = 250;
+constexpr int minimumResourcePoints = 250;
 constexpr int mapCount = 35;
 
 } // namespace
@@ -29,13 +29,13 @@ constexpr int mapCount = 35;
    Equality with the spending cap is refused. */
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
-                    int budget,
+                    int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices)
 {
     const Session * session = &game->session;
-    int spent = 0;
+    int totalCost = 0;
     int strip = 0;
-    int floor = minimumBudget;
+    int floor = minimumResourcePoints;
 
     if ((session->flags & session_flag::quickBattle) == 0)
     {
@@ -50,7 +50,7 @@ int deploymentCards(const Game * game,
         }
     }
 
-    const int points = budget < floor ? floor : budget;
+    const int availableResourcePoints = resourcePoints < floor ? floor : resourcePoints;
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
@@ -59,17 +59,17 @@ int deploymentCards(const Game * game,
             continue;
         }
 
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, enemy->keys.at(i));
 
         if (card == nullptr)
         {
             return 0;
         }
 
-        const auto & cells = enemy->strips.at(strip);
+        const auto & tiles = enemy->strips.at(strip);
 
-        if ((cells.front().x < 0) || (cells.front().y < 0) ||
-            (spent + card->price >= session->difficulty * points / board::percent))
+        if ((tiles.front().x < 0) || (tiles.front().y < 0) ||
+            (totalCost + card->cost >= session->difficulty * availableResourcePoints / board::percent))
         {
             continue;
         }
@@ -79,7 +79,7 @@ int deploymentCards(const Game * game,
             return 0;
         }
 
-        spent += card->price;
+        totalCost += card->cost;
         indices.at(strip++) = i;
     }
 
@@ -89,48 +89,48 @@ int deploymentCards(const Game * game,
 namespace
 {
 
-bool regionalForce(Game * game, int side, const Regiment * enemy, int budget)
+bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int resourcePoints)
 {
     Session * session = &game->session;
     std::array<int, map_limits::detachmentSlots> indices{};
-    int spent = 0;
-    const int count = deploymentCards(game, enemy, budget, indices);
+    int totalCost = 0;
+    const int count = deploymentCards(game, enemy, resourcePoints, indices);
 
     for (int strip = 0; strip < count; strip++)
     {
         const int i = indices.at(strip);
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, enemy->keys.at(i));
-        const auto & cells = enemy->strips.at(strip);
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, enemy->keys.at(i));
+        const auto & tiles = enemy->strips.at(strip);
 
-        if (session->forceCount != 0)
+        if (session->campaignRegimentCount != 0)
         {
             for (int j = 0; j < card->count; j++)
             {
-                if ((cells.at(j).x == 0) && (cells.at(j).y == -2) && (cells.at(j).facing == 0))
+                if ((tiles.at(j).x == 0) && (tiles.at(j).y == -2) && (tiles.at(j).facing == 0))
                 {
                     continue;
                 }
 
-                if ((static_cast<unsigned>(cells.at(j).x) >= static_cast<unsigned>(session->map.width)) ||
-                    (static_cast<unsigned>(cells.at(j).y) >= static_cast<unsigned>(session->map.height)) ||
-                    (static_cast<unsigned>(cells.at(j).facing) >= board::directions) ||
-                    (mapCell(session->map, cells.at(j).x, cells.at(j).y) == nullptr))
+                if ((static_cast<unsigned>(tiles.at(j).x) >= static_cast<unsigned>(session->map.width)) ||
+                    (static_cast<unsigned>(tiles.at(j).y) >= static_cast<unsigned>(session->map.height)) ||
+                    (static_cast<unsigned>(tiles.at(j).facing) >= board::directions) ||
+                    (mapTile(session->map, tiles.at(j).x, tiles.at(j).y) == nullptr))
                 {
                     return false;
                 }
             }
         }
 
-        Army & army = session->armies.at(side);
+        Army & army = session->armies.at(armyIndex);
         army.company.at(i) = enemy->company.at(i);
-        army.slots.at(i) = enemy->slots.at(i);
-        addDetachment(*game, side, *card, i, &cells);
-        spent += card->price;
+        army.detachmentSlots.at(i) = enemy->detachmentSlots.at(i);
+        addDetachment(*game, armyIndex, *card, i, &tiles);
+        totalCost += card->cost;
     }
 
-    session->armies.at(side).points = spent;
+    session->armies.at(armyIndex).moraleScore = totalCost;
 
-    return spent > 0;
+    return totalCost > 0;
 }
 
 } // namespace
@@ -139,48 +139,48 @@ bool deployArmies(Game * game, const Regiment * enemy)
 {
     Session * session = &game->session;
 
-    /* On a counterattack the AI builds first, against the empty player's minimum budget.
+    /* On a counterattack the computer builds first, against the empty player's minimum resource points.
        Both armies auto-place. */
-    if ((session->flags & session_flag::defense) != 0)
+    if ((session->flags & session_flag::defence) != 0)
     {
         session->viewer = 1;
         setOnlyHuman(*session, session->viewer);
-        session->armies.front().faction = faction_id::ork;
-        session->armies.at(1).faction = faction_id::imperial;
-        const CampaignForce * force = &session->forces.at(session->force_index);
-        session->armies.at(1).roster = force->roster;
+        session->armies.front().armyType = army_type::ork;
+        session->armies.at(1).armyType = army_type::imperial;
+        const CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(session->campaignRegimentIndex);
+        session->armies.at(1).roster = campaignRegiment->roster;
         session->armies.front().companies = enemy->companies;
-        session->armies.at(1).companies = force->companies;
+        session->armies.at(1).companies = campaignRegiment->companies;
         session->armies.front().cards.fill(nullptr);
 
-        if (!regionalForce(game, 0, enemy, 0) || !deployForce(*session, 0))
+        if (!regionalArmy(game, 0, enemy, 0) || !deployArmy(*session, 0))
         {
             return false;
         }
 
         for (int i = 0; i < session->count; i++)
         {
-            scatterSquadMembers(*game, session->units.at(i));
+            positionSquadMembers(*game, session->units.at(i));
         }
 
         session->selected = session->count;
 
-        for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
+        for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
         {
             Army & army = session->armies.at(1);
-            army.company.at(i) = force->company.at(i);
-            army.slots.at(i) = force->slots.at(i);
-            addDetachment(*game, 1, *force->cards.at(i), i, nullptr);
+            army.company.at(i) = campaignRegiment->company.at(i);
+            army.detachmentSlots.at(i) = campaignRegiment->detachmentSlots.at(i);
+            addDetachment(*game, 1, *campaignRegiment->cards.at(i), i, nullptr);
         }
 
-        if ((session->selected == session->count) || !deployForce(*session, 1))
+        if ((session->selected == session->count) || !deployArmy(*session, 1))
         {
             return false;
         }
 
         for (int i = session->selected; i < session->count; i++)
         {
-            scatterSquadMembers(*game, session->units.at(i));
+            positionSquadMembers(*game, session->units.at(i));
         }
 
         return true;
@@ -191,17 +191,17 @@ bool deployArmies(Game * game, const Regiment * enemy)
         addDetachment(*game, 0, *session->armies.front().cards.at(i), i, nullptr);
     }
 
-    if (!deployForce(*session, 0))
+    if (!deployArmy(*session, 0))
     {
         return false;
     }
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(*game, session->units.at(i));
+        positionSquadMembers(*game, session->units.at(i));
     }
 
-    if (!regionalForce(game, 1, enemy, session->armies.front().points))
+    if (!regionalArmy(game, 1, enemy, session->armies.front().moraleScore))
     {
         return false;
     }
@@ -210,36 +210,36 @@ bool deployArmies(Game * game, const Regiment * enemy)
        grid. */
     if (binary::masked(battleRegion(*session)->mobileKind, regiment_record::mobile) != 0)
     {
-        const DeploymentZones zones = session->zones;
+        const DeploymentAreas savedDeploymentAreas = session->deploymentAreas;
 
-        if (!deployForce(*session, 1))
+        if (!deployArmy(*session, 1))
         {
             return false;
         }
 
-        session->zones = zones;
+        session->deploymentAreas = savedDeploymentAreas;
     }
 
     return true;
 }
 
-bool musterAi(Game * game, int side)
+bool musterAi(Game * game, int armyIndex)
 {
     Session * session = &game->session;
-    const int faction = session->armies.at(side).faction;
+    const int armyType = session->armies.at(armyIndex).armyType;
 
-    if ((faction != faction_id::ork) && (faction != faction_id::imperial))
+    if ((armyType != army_type::ork) && (armyType != army_type::imperial))
     {
         return false;
     }
 
     const Regiment & region = session->regions.at(session->enemyRegion).enemy;
-    const Regiment army = aiArmy(game->catalog, region, faction, session->armies.at(side).budget, game->rng);
+    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).resourcePoints, game->random);
     const int first = session->count;
-    session->armies.at(side).companies = army.companies;
+    session->armies.at(armyIndex).companies = army.companies;
 
-    if (!regionalForce(game, side, &army, session->armies.at(side).budget) ||
-        !deployForce(*session, side, &game->rng, game->sharedTurn != 0))
+    if (!regionalArmy(game, armyIndex, &army, session->armies.at(armyIndex).resourcePoints) ||
+        !deployArmy(*session, armyIndex, &game->random, game->playMode != 0))
     {
         return false;
     }
@@ -249,37 +249,37 @@ bool musterAi(Game * game, int side)
         unit.id = UnitId{game->nextUnitId++};
     }
 
-    session->enemyRegion = (drawAt(&game->rng, "quick_menu:2") % mapCount) + 1;
+    session->enemyRegion = (drawAt(&game->random, "quick_menu:2") % mapCount) + 1;
     return true;
 }
 
-bool startSkirmish(Game * game)
+bool startQuickBattle(Game * game)
 {
     Session * session = &game->session;
     session->viewer = firstHuman(*session);
 
     for (int i = 0; i < session->count; i++)
     {
-        scatterSquadMembers(*game, session->units.at(i));
+        positionSquadMembers(*game, session->units.at(i));
     }
 
     return battle_view::start(game);
 }
 
-bool prepareArmies(Game & game, int side)
+bool prepareArmies(Game & game, int armyIndex)
 {
-    for (; side < game.session.armyCount; side++)
+    for (; armyIndex < game.session.armyCount; armyIndex++)
     {
-        if (isHuman(game.session, side))
+        if (isHuman(game.session, armyIndex))
         {
-            return editArmy(game, side);
+            return editArmy(game, armyIndex);
         }
 
-        if (!musterAi(&game, side))
+        if (!musterAi(&game, armyIndex))
         {
             return false;
         }
     }
 
-    return startSkirmish(&game);
+    return startQuickBattle(&game);
 }

@@ -5,10 +5,10 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -19,22 +19,22 @@
 namespace
 {
 
-struct Barrage : test_support::Skirmish
+struct Barrage : test_support::TwoUnits
 {
-    Weapon howitzer{.flags = weapon_flag::indirectClass, .range = 20, .penetration = 80, .multiplier = 6};
+    Weapon howitzer{.flags = weapon_flag::indirectClass, .range = 20, .penetration = 80, .rateOfFire = 6};
     uint32_t now{};
 
     explicit Barrage(uint32_t seed)
     {
         gun.flags = weapon_flag::indirectClass;
-        gun.multiplier = 4;
+        gun.rateOfFire = 4;
         type.count = 2;
-        type.first.at(1) = 1;
-        type.second.at(1) = 80;
+        type.weaponsInSlot.at(1) = 1;
+        type.baseHitChance.at(1) = 80;
         type.weapon.at(1) = &howitzer;
         type.offsets.at(1) = {24, -20, 0};
         session->zoom = 2;
-        session->pointer = 0;
+        session->cursor = 0;
         shooter->target = 1;
         shooter->position.facing = board::standing(4);
 
@@ -48,24 +48,24 @@ struct Barrage : test_support::Skirmish
 
         for (int i = 0; i < session->count; i++)
         {
-            session->units.at(i).memberDelays.fill(1);
+            session->units.at(i).squadMemberDelays.fill(1);
         }
 
         game->root = FL_TEST_DIRECTORY;
-        // Keep the pointer off the map, which has no artwork to point at.
+        // Keep the cursor off the map, which has no artwork to point at.
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
-        game->rng.counter = seed;
+        game->random.counter = seed;
         game->screen = Screen::Battle;
         battle->speed = 2;
-        game->timers.schedule(battle->phaseTimer, battle, 200, 0);
+        game->timers.schedule(battle->activityTimer, battle, 200, 0);
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
     void fire()
     {
-        shooter->uses = 1;
-        battle->bank = 0;
+        shooter->shotsRemaining = 1;
+        battle->bank = weapon_bank::primary;
         fireSelected(*game, "test");
     }
 
@@ -88,7 +88,7 @@ struct Barrage : test_support::Skirmish
         {
             fire();
             advance(frames, 5000);
-            hashes.push_back(stateHash(*session, game->rng));
+            hashes.push_back(stateHash(*session, game->random));
         }
 
         return hashes;
@@ -112,9 +112,9 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_GameStutters", "[battle][loop]")
 TEST_CASE("PollGame_Should_NotRushBattle_If_StutterIsLong", "[battle][loop]")
 {
     const Barrage stutter{1};
-    stutter.battle->phase.pause(10000);
+    stutter.battle->activity.pause(10000);
     pollGame(stutter.game.get(), 60000);
-    CHECK(stutter.battle->phase.delay() > 9000);
+    CHECK(stutter.battle->activity.delay() > 9000);
 }
 
 TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle][loop]")
@@ -124,37 +124,37 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle]
     Barrage interrupted{seed};
     interrupted.fire();
     interrupted.advance({10}, 20);
-    interrupted.game->screen = Screen::EndTurn;
+    interrupted.game->screen = Screen::EndPhase;
     interrupted.advance({10}, 3000);
     interrupted.game->screen = Screen::Battle;
     interrupted.advance({10}, 5000);
     steady.fire();
     steady.advance({10}, 5000);
-    CHECK(stateHash(*interrupted.session, interrupted.game->rng) == stateHash(*steady.session, steady.game->rng));
+    CHECK(stateHash(*interrupted.session, interrupted.game->random) == stateHash(*steady.session, steady.game->random));
 }
 
 TEST_CASE("StateHash_Should_IgnorePoses", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
+    const auto before = stateHash(*battle.session, battle.game->random);
     battle.session->viewOf(*battle.shooter).poseFrame.fill(3);
-    CHECK(stateHash(*battle.session, battle.game->rng) == before);
+    CHECK(stateHash(*battle.session, battle.game->random) == before);
 }
 
 TEST_CASE("StateHash_Should_Change_If_SquadMemberStandsElsewhere", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
-    battle.target->scatter.front().front()++;
-    CHECK(stateHash(*battle.session, battle.game->rng) != before);
+    const auto before = stateHash(*battle.session, battle.game->random);
+    battle.target->memberOffsets.front().front()++;
+    CHECK(stateHash(*battle.session, battle.game->random) != before);
 }
 
 TEST_CASE("StateHash_Should_Change_If_UnitIsDamaged", "[battle][loop]")
 {
     Barrage battle{1};
-    const auto before = stateHash(*battle.session, battle.game->rng);
-    battle.target->damage++;
-    CHECK(stateHash(*battle.session, battle.game->rng) != before);
+    const auto before = stateHash(*battle.session, battle.game->random);
+    battle.target->hitsTaken++;
+    CHECK(stateHash(*battle.session, battle.game->random) != before);
 }
 
 TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][loop]")
@@ -169,8 +169,8 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][l
     {
         plain.advance({10}, 10);
         decorated.advance({10}, 10);
-        CosmeticRandom{decorated.game->rng}.draw("test");
+        CosmeticRandom{decorated.game->random}.draw("test");
     }
 
-    CHECK(stateHash(*decorated.session, decorated.game->rng) == stateHash(*plain.session, plain.game->rng));
+    CHECK(stateHash(*decorated.session, decorated.game->random) == stateHash(*plain.session, plain.game->random));
 }

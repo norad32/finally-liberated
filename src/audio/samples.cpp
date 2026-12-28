@@ -4,7 +4,7 @@
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/music_filter.hpp"
 #include "fl/platform/files.hpp"
@@ -133,7 +133,7 @@ namespace
     return (sample.low >= 1) && (sample.low <= maximumRate_Hz) && (sample.high >= 0) && (sample.high <= maximumRate_Hz);
 }
 
-[[nodiscard]] bool loadSample(const char * root, int key, Sample & slot)
+[[nodiscard]] bool loadSample(const char * root, int key, Sample & sampleSlot)
 {
     constexpr size_t maxSampleBytes = 1'500'000;
     std::array<char, sizeof("bnk/99999999.mel")> path{};
@@ -160,7 +160,7 @@ namespace
         return false;
     }
 
-    slot = std::move(sample);
+    sampleSlot = std::move(sample);
     return true;
 }
 
@@ -229,11 +229,11 @@ namespace
 
 unsigned requestSample(Game & game, const char * site, int key, int level)
 {
-    constexpr int centerPan = 64;
+    constexpr int centrePan = 64;
 
     if (game.observeSample != nullptr)
     {
-        game.observeSample(site, key, level, centerPan);
+        game.observeSample(site, key, level, centrePan);
     }
 
     return audio::playSample(game, key, level);
@@ -241,7 +241,7 @@ unsigned requestSample(Game & game, const char * site, int key, int level)
 
 unsigned bindBuffer(Mixer & mixer, Voice & voice)
 {
-    // Initializing the first free handle releases its old buffer. The
+    // Initialising the first free handle releases its old buffer. The
     // last device buffer fills the hole, changing the float mix order.
     auto buffers = std::span{mixer.buffers}.first(mixer.attached);
     const auto prior = std::ranges::find(buffers, &voice);
@@ -293,7 +293,7 @@ unsigned audio::playSample(Game & game, int key, int level)
     if (rate == randomPitch)
     {
         const int range = std::max(1, sample->high - sample->low);
-        rate = sample->low + (CosmeticRandom{game.rng}.draw("dispatch_sample:1") % range);
+        rate = sample->low + (CosmeticRandom{game.random}.draw("dispatch_sample:1") % range);
     }
 
     Mixer & mixer = *game.mixer;
@@ -582,7 +582,7 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
 
     if ((game->options.voices != 0) && (soundGroup != 0) && (soundGroup < speech.size()))
     {
-        const int key = selectVariant(CosmeticRandom{game->rng}, "selection_voice:1", speech.at(soundGroup));
+        const int key = selectVariant(CosmeticRandom{game->random}, "selection_voice:1", speech.at(soundGroup));
         requestSample(*game, "selection_voice:1", key, game->options.voices);
     }
 
@@ -591,13 +591,13 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
         return;
     }
 
-    const WeaponProfile profile = weaponProfile(*unit, game->session.battle->bank);
+    const WeaponBank profile = weaponBank(*unit, game->session.battle->bank);
 
-    for (int slot = profile.first; slot < profile.end; slot++)
+    for (int weaponSlotIndex = profile.first; weaponSlotIndex < profile.end; weaponSlotIndex++)
     {
-        if ((unit->disabledSlots & (1U << static_cast<unsigned>(slot))) == 0)
+        if ((unit->disabledWeaponSlotsAndDrive & (1U << static_cast<unsigned>(weaponSlotIndex))) == 0)
         {
-            weaponSound(game, unitWeapon(*unit, slot), true);
+            weaponSound(game, unitWeapon(*unit, weaponSlotIndex), true);
             break;
         }
     }
@@ -619,7 +619,7 @@ void motionSound(Game * game, const Unit * unit)
     const MotionSound sound = motion.at(soundGroup);
     int key = sound.loop;
     // The fifth squad member does not participate in movement sound selection.
-    const auto rolls = std::span{unit->memberDelays}.first<4>();
+    const auto rolls = std::span{unit->squadMemberDelays}.first<4>();
 
     if ((soundGroup <= lastRollGroup) && std::ranges::any_of(rolls, [](uint8_t roll) { return roll != 0; }))
     {
@@ -737,10 +737,10 @@ namespace
 
 [[nodiscard]] Variants lossVariants(const Game & game, const Unit & unit)
 {
-    constexpr int imperialFaction = 1'700;
-    constexpr unsigned shieldedKind = 6;
+    constexpr int imperialArmyType = 1'700;
+    constexpr unsigned superHeavyKind = 6;
     constexpr unsigned titanKind = 7;
-    constexpr unsigned aircraftKind = 9;
+    constexpr unsigned flyerKind = 9;
     constexpr unsigned kindMask = 0xFU;
     const unsigned kind = (unit.unitType->flags >> 4U) & kindMask;
 
@@ -749,18 +749,18 @@ namespace
         case 1:
         case 3:
         {
-            const int faction = game.session.armies.at(unit.side).faction;
-            return (faction == imperialFaction) ? losses.front() : losses.at(1);
+            const int armyType = game.session.armies.at(unit.armyIndex).armyType;
+            return (armyType == imperialArmyType) ? losses.front() : losses.at(1);
         }
 
         case 4:
-        case shieldedKind:
+        case superHeavyKind:
             return losses.at(4);
 
         case titanKind:
             return titanLoss(unit.unitType->key);
 
-        case aircraftKind:
+        case flyerKind:
             return losses.back();
 
         default:
@@ -777,7 +777,7 @@ void lossSound(Game * game, const Unit * unit)
         return;
     }
 
-    const int key = selectVariant(CosmeticRandom{game->rng}, "loss_sound:1", lossVariants(*game, *unit));
+    const int key = selectVariant(CosmeticRandom{game->random}, "loss_sound:1", lossVariants(*game, *unit));
     requestSample(*game, "loss_sound:3", key, game->options.effects);
 }
 
@@ -802,7 +802,7 @@ void impactSound(Game * game, bool shield)
     }
 
     const char * site = shield ? "shield_sound:1" : "impact_sound:1";
-    const int key = selectVariant(CosmeticRandom{game->rng}, site, shield ? shields : impacts);
+    const int key = selectVariant(CosmeticRandom{game->random}, site, shield ? shields : impacts);
     requestSample(*game, site, key, game->options.effects);
 }
 
@@ -817,6 +817,6 @@ void areaSound(Game * game, const Weapon * weapon)
     }
 
     const int key = selectVariant(
-        CosmeticRandom{game->rng}, "area_hit:1", (weapon->key == weapon_key::explosiveGutbuster) ? fixed : blasts);
+        CosmeticRandom{game->random}, "area_hit:1", (weapon->key == weapon_key::gutbusterExplosion) ? fixed : blasts);
     requestSample(*game, "area_hit:1", key, game->options.effects);
 }

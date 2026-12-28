@@ -1,16 +1,16 @@
 #include "fl/battle/projectiles.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/combat/impact.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/landing.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -62,7 +62,7 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
 {
     const auto & times = battle.timing.blast.ms;
 
-    /* Each center flash owns its callback. An active casualty keeps its completion delay even
+    /* Each centre flash owns its callback. A loss in progress keeps its completion delay even
        if the flash ends first. */
     int active = 0;
 
@@ -90,9 +90,9 @@ void advanceFlashes(int elapsed, Battle & battle, const EventSink & events)
         {
             battle.blasts.at(active++) = blast;
         }
-        else if (!battle.phase.is(Phase::UnitDone) && !battle.phase.is(Phase::Barrage))
+        else if (!battle.activity.is(BattleActivity::UnitDone) && !battle.activity.is(BattleActivity::Barrage))
         {
-            battle.phase.pause(impactDelayMs);
+            battle.activity.pause(impactDelayMs);
         }
     }
 
@@ -187,7 +187,7 @@ bool advanceShot(BattleGame & game, Projectile & shot, int first, int elapsed)
 
 void advanceVolley(BattleGame & game, int elapsed, Battle & battle)
 {
-    /* New sprites go to the front, so the last mount resolves first on simultaneous impacts. A
+    /* New sprites go to the front, so the last weapon slot resolves first on simultaneous impacts. A
        destroyed target is then absent from earlier shots' splash damage. Compact toward the
        end to preserve launch order between ticks. */
     int first = battle.shotCount;
@@ -243,9 +243,9 @@ bool hasEffect(const Projectile & shot)
         case WeaponEffect::WeirdboyTower:
             return std::holds_alternative<TowerOverload>(shot.data);
 
-        case WeaponEffect::AreaShot:
+        case WeaponEffect::Barrage:
         case WeaponEffect::BubbleChukka:
-        case WeaponEffect::DestroyerRockets:
+        case WeaponEffect::DestruktorRokkits:
         case WeaponEffect::KustomKannon:
         case WeaponEffect::Snapper:
         case WeaponEffect::Shot:
@@ -289,9 +289,9 @@ void advanceProjectiles(BattleGame & game, int elapsed)
 
     /* Impacted units advance after projectiles. Vehicles hit by the same splash finish newest
        sprite first, reversing the hit order. */
-    for (int i = battle->fallenCount - 1; i >= 0; i--)
+    for (int i = battle->lossCount - 1; i >= 0; i--)
     {
-        Fallen & item = battle->fallen.at(i);
+        Loss & item = battle->losses.at(i);
 
         if (item.crashingUnit != 0)
         {

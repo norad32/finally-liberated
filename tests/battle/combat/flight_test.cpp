@@ -35,7 +35,7 @@ TEST_CASE("ProjectilePosition_Should_PreserveRoundingOnWestboundFlight", "[battl
     CHECK(position(shot, 1) == std::array{-3, -14, 15});
 }
 
-TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]")
+TEST_CASE("ProjectilePosition_Should_UseMovingBarrageHeightAndStride", "[battle][flight]")
 {
     const Flight shot{
         .x = 10,
@@ -44,7 +44,7 @@ TEST_CASE("ProjectilePosition_Should_UsePulseHeightAndStride", "[battle][flight]
         .dy = -50,
         .height = 30,
         .endHeight = 16,
-        .travelStep = Flight::pulseStep,
+        .travelStep = Flight::movingBarrageStep,
     };
     CHECK(position(shot, 1) == std::array{20, 50, 23});
 }
@@ -72,11 +72,11 @@ TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
     CHECK_FALSE(advanceDrop(unit, flight, drop, 1));
 }
 
-TEST_CASE("AdvanceDrop_Should_LandWithLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
+TEST_CASE("AdvanceDrop_Should_LandWithSquadLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
 {
     UnitTiming timing;
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
-    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
+    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .squadMemberDelays = {8, 0, 0, 0, 1}};
     Flight flight{.steps = 2};
     Drop drop{.delay = {}};
     REQUIRE(advanceDrop(unit, flight, drop, 21));

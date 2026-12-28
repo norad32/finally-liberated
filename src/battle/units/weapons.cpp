@@ -1,6 +1,6 @@
 #include "fl/battle/weapons.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <array>
@@ -13,26 +13,28 @@ constexpr int pulsaMinimum = 12;
 
 } // namespace
 
-const Weapon * unitWeapon(const Unit & unit, int slot)
+const Weapon * unitWeapon(const Unit & unit, int weaponSlotIndex)
 {
     const UnitType * unitType = unit.unitType;
 
-    if ((slot < 0) || std::cmp_greater_equal(slot, unitType->count) || (unitType->weapons.at(slot) == -2))
+    if ((weaponSlotIndex < 0) || std::cmp_greater_equal(weaponSlotIndex, unitType->count) ||
+        (unitType->weapons.at(weaponSlotIndex) == -2))
     {
         return nullptr;
     }
 
     if (unit.isTitan())
     {
-        return unit.mounted.at(slot);
+        return unit.weaponSlots.at(weaponSlotIndex);
     }
 
-    return unitType->weapons.at(slot) == -1 ? unit.replacement : unitType->weapon.at(slot);
+    return unitType->weapons.at(weaponSlotIndex) == -1 ? unit.replacement : unitType->weapon.at(weaponSlotIndex);
 }
 
-bool weaponDisabled(const Unit & unit, int slot)
+bool weaponDisabled(const Unit & unit, int weaponSlotIndex)
 {
-    return ((unit.flags & unit_flag::shielded) != 0U) && ((unit.disabledSlots & binary::bit(slot)) != 0U);
+    return ((unit.flags & unit_flag::multipleHits) != 0U) &&
+           ((unit.disabledWeaponSlotsAndDrive & binary::bit(weaponSlotIndex)) != 0U);
 }
 
 void weaponBounds(const Unit & unit, int * maximum, int * minimum)
@@ -67,37 +69,37 @@ void weaponBounds(const Unit & unit, int * maximum, int * minimum)
 namespace
 {
 
-bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
+bool findBank(const Unit & unit, int bank, WeaponBank * profile)
 {
     const UnitType * unitType = unit.unitType;
-    int start = unitType->firstSlot(bank);
+    int start = unitType->firstWeaponSlot(bank);
     int end = unitType->count;
 
-    if ((bank != 0) && (start <= 0))
+    if ((bank != weapon_bank::primary) && (start <= 0))
     {
         return false;
     }
 
-    if ((bank == 0) && (unitType->split != 0))
+    if ((bank == weapon_bank::primary) && (unitType->split != 0))
     {
         end = unitType->split;
     }
 
-    if (bank == 1)
+    if (bank == weapon_bank::secondary)
     {
-        if (unitType->mount.front() != 0)
+        if (unitType->lastBankStarts.front() != 0)
         {
-            end = unitType->mount.front();
+            end = unitType->lastBankStarts.front();
         }
-        else if (unitType->mount.at(1) != 0)
+        else if (unitType->lastBankStarts.at(1) != 0)
         {
-            end = unitType->mount.at(1);
+            end = unitType->lastBankStarts.at(1);
         }
     }
 
-    if (bank == 2)
+    if (bank == weapon_bank::oneShot)
     {
-        if ((unit.flags & unit_flag::alternateBank) != 0U)
+        if ((unit.flags & unit_flag::alternateWeaponSlot) != 0U)
         {
             start++;
         }
@@ -117,18 +119,18 @@ bool findBank(const Unit & unit, int bank, WeaponProfile * profile)
 
 } // namespace
 
-WeaponProfile weaponProfile(const Unit & unit, int bank)
+WeaponBank weaponBank(const Unit & unit, int bank)
 {
-    WeaponProfile profile = {.end = -1, .bank = bank};
+    WeaponBank profile = {.end = -1, .bank = bank};
 
-    if ((binary::masked(unit.uses, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= 4))
+    if ((binary::masked(unit.shotsRemaining, weapon_bank::all) == 0) || (static_cast<unsigned>(bank) >= weapon_bank::banks))
     {
         return profile;
     }
 
-    while (weapon_bank::value(unit.uses, bank) == 0)
+    while (weapon_bank::value(unit.shotsRemaining, bank) == 0)
     {
-        bank = (bank + 1) % 4;
+        bank = (bank + 1) % weapon_bank::banks;
     }
 
     profile.bank = bank;

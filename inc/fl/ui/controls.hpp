@@ -10,7 +10,7 @@ namespace game_limits
 {
 
 inline constexpr size_t labelBytes = 64;
-inline constexpr size_t settingsControls = 17;
+inline constexpr size_t optionsControls = 17;
 
 } // namespace game_limits
 
@@ -27,10 +27,10 @@ struct OptionControl
     Bitmap art;
 };
 
-struct Settings
+struct OptionsScreen
 {
     Rect bounds{};
-    std::array<OptionControl, game_limits::settingsControls> controls;
+    std::array<OptionControl, game_limits::optionsControls> controls;
     int focus{};
     int dragging{};
 };

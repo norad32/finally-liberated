@@ -13,5 +13,5 @@ bool hasLineOfSight(const Map & map, int x, int y, int z, int tx, int ty, int tz
 void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit);
 
 int sightHeight(const Unit & unit);
-void clearLinesOfSight(Battlefield & battlefield, unsigned sides);
+void clearLinesOfSight(Battlefield & battlefield, unsigned armies);
 storage::Buffer<uint8_t> createSight(int width, int height);

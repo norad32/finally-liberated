@@ -2,7 +2,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"
@@ -28,10 +28,10 @@ namespace save_io
 namespace
 {
 
-std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignForce & force)
+std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignRegiment & campaignRegiment)
 {
     // Retain the original name, padding and grid when the regiment moves.
-    Reader reader = readerOf(force.source);
+    Reader reader = readerOf(campaignRegiment.source);
     auto record = decode<roster_file::RegimentRecord>(reader);
 
     if (!record)
@@ -39,30 +39,30 @@ std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignF
         return std::nullopt;
     }
 
-    record->currentCompany = force.roster.currentCompany;
-    record->companies = force.companies;
-    record->companyMask = force.roster.mask;
-    record->region = force.roster.region;
-    record->actions = force.actions;
+    record->currentCompany = campaignRegiment.roster.currentCompany;
+    record->companies = campaignRegiment.companies;
+    record->companyMask = campaignRegiment.roster.mask;
+    record->region = campaignRegiment.roster.region;
+    record->actions = campaignRegiment.actions;
     return record;
 }
 
 std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource source)
 {
-    const auto * force = source.force;
+    const auto * campaignRegiment = source.campaignRegiment;
     const auto & roster = source.roster.get();
-    const auto & sideSource = session.armies.at(source.side).source;
-    const auto & packed = force != nullptr ? force->source : sideSource;
+    const auto & armySource = session.armies.at(source.armyIndex).source;
+    const auto & packed = campaignRegiment != nullptr ? campaignRegiment->source : armySource;
 
     if (!packed.empty())
     {
-        if (force == nullptr)
+        if (campaignRegiment == nullptr)
         {
             Reader reader = readerOf(packed);
             return decode<SavedRegiment>(reader);
         }
 
-        const auto header = captureImportedHeader(*force);
+        const auto header = captureImportedHeader(*campaignRegiment);
         auto companies = captureRosterCompanies(session, source, roster.mask);
 
         if (!header || !companies)
@@ -74,9 +74,9 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
-    const int count = force != nullptr ? force->companies : session.armies.at(source.side).companies;
+    const int count = campaignRegiment != nullptr ? campaignRegiment->companies : session.armies.at(source.armyIndex).companies;
     const unsigned present = preset ? 1 : roster.mask;
-    const auto & name = force != nullptr ? force->name : session.regiment;
+    const auto & name = campaignRegiment != nullptr ? campaignRegiment->name : session.regiment;
     roster_file::RegimentRecord record;
     std::copy_n(name.begin(), record.name.size(), record.name.begin());
     record.currentCompany = preset ? 0 : roster.currentCompany;
@@ -84,7 +84,7 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     record.unknown2.front() = 1;
     record.companyMask = present;
     record.region = preset ? session.enemyRegion : roster.region;
-    record.actions = force != nullptr ? force->actions : 1;
+    record.actions = campaignRegiment != nullptr ? campaignRegiment->actions : 1;
 
     // Fresh rosters have an empty strategic grid, even after tactical deployment.
     for (auto & strip : record.places)
@@ -102,13 +102,13 @@ std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource
     return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalog & catalog)
+bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catalogue & catalogue)
 {
     for (const auto & company : saved.companies)
     {
         for (const auto & detachment : company.detachments)
         {
-            if (findDetachmentCard(&catalog, detachment.card) == nullptr)
+            if (findDetachmentCard(&catalogue, detachment.card) == nullptr)
             {
                 return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", detachment.card);
             }
@@ -118,16 +118,16 @@ bool hasKnownDetachments(LoadLog & log, const SavedRegiment & saved, const Catal
     return true;
 }
 
-bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalog & catalog, int side)
+bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const Catalogue & catalogue, int armyIndex)
 {
-    if (!hasKnownDetachments(log, saved, catalog))
+    if (!hasKnownDetachments(log, saved, catalogue))
     {
         return false;
     }
 
     const uint8_t present = saved.regiment.companyMask;
 
-    // 0.1.0 stored an empty slot if the player had cancelled its leader list.
+    // 0.1.0 stored an empty company slot if the player cancelled the list of company commanders.
     if ((saved.regiment.currentCompany >= 4) || ((present & binary::bit(saved.regiment.currentCompany)) == 0U))
     {
         saved.regiment.currentCompany = static_cast<uint8_t>(std::countr_zero(present));
@@ -137,28 +137,28 @@ bool restoreHuman(LoadLog & log, SavedRegiment saved, Session & session, const C
     Reader reader = readerOf(bytes);
     Regiment army{};
 
-    if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
+    if (!readRegiment(&reader, &army, &catalogue) || (army.detachmentCount == 0))
     {
         return log.reject(LoadFailure::Damaged, "its regiment has no detachments or damaged ones");
     }
 
     // Keep the entire original roster for exact Quick Battle resaves.
-    session.armies.at(side).source = bytes;
-    session.armies.at(side).companies = army.companies;
-    auto & roster = session.armies.at(side).roster;
+    session.armies.at(armyIndex).source = bytes;
+    session.armies.at(armyIndex).companies = army.companies;
+    auto & roster = session.armies.at(armyIndex).roster;
     roster.mask = present;
 
-    if (side == session.viewer)
+    if (armyIndex == session.viewer)
     {
-        session.view.report.labels = army.labels;
+        session.view.casualtyScreen.labels = army.labels;
     }
 
-    for (size_t i = 0; i < roster.leader.size(); i++)
+    for (size_t i = 0; i < roster.companyCommander.size(); i++)
     {
-        std::copy_n(army.leaders.at(i).begin(), record_size::titleBytes, roster.leader.at(i).begin());
+        std::copy_n(army.companyCommanders.at(i).begin(), record_size::titleBytes, roster.companyCommander.at(i).begin());
     }
 
-    return restoreQuickDetachments(log, session, catalog, army, side);
+    return restoreQuickBattleDetachments(log, session, catalogue, army, armyIndex);
 }
 
 } // namespace
@@ -167,11 +167,14 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
 {
     std::vector<SavedRegiment> regiments;
 
-    for (int i = 0; i < std::max(session.forceCount, 1); i++)
+    for (int i = 0; i < std::max(session.campaignRegimentCount, 1); i++)
     {
-        const auto & force = session.forces.at(i);
-        const RosterSource source = session.forceCount == 0 ? RosterSource{.roster = session.armies.front().roster}
-                                                            : RosterSource{.roster = force.roster, .force = &force};
+        const auto & campaignRegiment = session.campaignRegiments.at(i);
+        const RosterSource source = session.campaignRegimentCount == 0 ? RosterSource{.roster = session.armies.front().roster}
+                                                                       : RosterSource{
+                                                                             .roster = campaignRegiment.roster,
+                                                                             .campaignRegiment = &campaignRegiment,
+                                                                         };
         auto regiment = captureRoster(session, source);
 
         if (!regiment)
@@ -185,14 +188,14 @@ std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session &
     return regiments;
 }
 
-bool captureQuickRosters(const Session & session, QuickRosters & players)
+bool captureQuickBattleRosters(const Session & session, QuickBattleRosters & players)
 {
-    for (int side = 0; side < session.armyCount; side++)
+    for (int armyIndex = 0; armyIndex < session.armyCount; armyIndex++)
     {
-        if (isHuman(session, side))
+        if (isHuman(session, armyIndex))
         {
-            auto & player = players.at(side);
-            player = captureRoster(session, {.roster = session.armies.at(side).roster, .side = side});
+            auto & player = players.at(armyIndex);
+            player = captureRoster(session, {.roster = session.armies.at(armyIndex).roster, .armyIndex = armyIndex});
 
             if (!player)
             {
@@ -204,7 +207,10 @@ bool captureQuickRosters(const Session & session, QuickRosters & players)
     return true;
 }
 
-bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog)
+bool restoreQuickBattleRosters(LoadLog & log,
+                               const QuickBattleRosters & players,
+                               Session & session,
+                               const Catalogue & catalogue)
 {
     const auto isPresent = [](const auto & player) { return player.has_value(); };
     const auto * const first = std::ranges::find_if(players, isPresent);
@@ -216,13 +222,13 @@ bool restoreQuickRosters(LoadLog & log, const QuickRosters & players, Session & 
 
     session.viewer = static_cast<int>(std::distance(players.begin(), first));
 
-    for (size_t side = 0; side < players.size(); side++)
+    for (size_t armyIndex = 0; armyIndex < players.size(); armyIndex++)
     {
-        const auto & player = players.at(side);
-        const Place place{log, "army", static_cast<int>(side) + 1};
-        session.armies.at(side).human = player.has_value();
+        const auto & player = players.at(armyIndex);
+        const Place place{log, "army", static_cast<int>(armyIndex) + 1};
+        session.armies.at(armyIndex).human = player.has_value();
 
-        if (player && !restoreHuman(log, *player, session, catalog, static_cast<int>(side)))
+        if (player && !restoreHuman(log, *player, session, catalogue, static_cast<int>(armyIndex)))
         {
             return false;
         }

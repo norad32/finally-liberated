@@ -1,8 +1,8 @@
 #include "fl/game.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_StartRecoilWithoutSpendingTime", "[battle][animation]")
+TEST_CASE_METHOD(test_support::TwoUnits, "PollGame_Should_StartRecoilWithoutSpendingTime", "[battle][animation]")
 {
     game->screen = Screen::Battle;
     game->timers.schedule(battle->animation, battle, 10, 0);
@@ -15,18 +15,18 @@ TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_StartRecoilWithoutSpen
     CHECK(shooter->recoilTime < 500);
 }
 
-TEST_CASE_METHOD(test_support::Skirmish, "PollGame_Should_CloseBattle_If_LastUnitDiesDuringReview", "[battle][animation]")
+TEST_CASE_METHOD(test_support::TwoUnits, "PollGame_Should_CloseBattle_If_LastUnitDiesDuringReview", "[battle][animation]")
 {
     game->root = FL_TEST_DIRECTORY;
     game->screen = Screen::Battle;
     game->timers.schedule(battle->animation, battle, 10, 0);
     session->armyCount = 2;
-    session->turn = session->viewer = 1;
+    session->currentPlayer = session->viewer = 1;
     session->review = 1;
     session->selected = 1;
     target->detached = true;
     target->flags |= unit_flag::destroyed;
-    battle->phase.finishUnit(1);
+    battle->activity.finishUnit(1);
     pollGame(game.get(), 100);
     CHECK(session->battle == nullptr);
 }

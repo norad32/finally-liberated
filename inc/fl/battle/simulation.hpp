@@ -4,7 +4,7 @@
 
 struct BattleGame;
 
-enum class PhaseResult : uint8_t
+enum class BattleActivityResult : uint8_t
 {
     Continue,
     Stop,
@@ -24,8 +24,8 @@ public:
     virtual ~StepView() = default;
 
     virtual void begin(int /*ms*/) {}
-    virtual void beforePulses(int /*ms*/) {}
-    virtual void afterPulses(int /*ms*/) {} // A field can start effects that already move in this step.
+    virtual void beforeMovingBarrages(int /*ms*/) {}
+    virtual void afterMovingBarrages(int /*ms*/) {} // A moving barrage can start effects that already move in this step.
     virtual void afterShots() {}
     virtual void beforeUnits(int /*ms*/) {}
     virtual void afterUnits(int /*ms*/) {}
@@ -33,7 +33,7 @@ public:
 
 bool stepBattle(BattleGame & game, int ms, StepView & view);
 
-PhaseResult dispatchPhase(BattleGame & game);
-PhaseResult giveAiOrder(BattleGame & game);
+BattleActivityResult dispatchActivity(BattleGame & game);
+BattleActivityResult giveAiOrder(BattleGame & game);
 
 bool advanceBattle(BattleGame & game);

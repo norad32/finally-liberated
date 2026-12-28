@@ -13,10 +13,10 @@ using test_support::BattleSave;
 
 // A version-1090 tactical save ending immediately after the session flags.
 // It advertises a 2500-point Imperial Quick Battle.
-constexpr std::string_view shortSlot{"Short\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
-                                     "\x42\x04\0\0\x01\0\0\0\x20\x03\0\0"
-                                     "\xc4\x09\0\0\xa4\x06\0\0\x06\0\0\0",
-                                     48};
+constexpr std::string_view shortSaveSlot{"Short\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
+                                         "\x42\x04\0\0\x01\0\0\0\x20\x03\0\0"
+                                         "\xc4\x09\0\0\xa4\x06\0\0\x06\0\0\0",
+                                         48};
 
 } // namespace
 
@@ -30,17 +30,17 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepLegacyTitleBytes_If_Autosaving
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_ZeroPadManualTitle", "[io][save][header]")
 {
-    game->session.side = faction_id::imperial;
-    game->session.armies.front().faction = faction_id::imperial;
-    game->session.armies.at(1).faction = faction_id::ork;
+    game->session.armyType = army_type::imperial;
+    game->session.armies.front().armyType = army_type::imperial;
+    game->session.armies.at(1).armyType = army_type::ork;
 
     REQUIRE(store(1));
     CHECK(read("1.dat").starts_with("Battle" + std::string(18, '\0')));
 }
 
-TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteSharedTurnAfterSession", "[io][save][header]")
+TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayModeAfterSession", "[io][save][header]")
 {
-    game->sharedTurn = 1;
+    game->playMode = 1;
 
     REQUIRE(store());
     CHECK(read("0.dat").substr(2327, 4) == std::string_view("\x01\0\0\0", 4));
@@ -50,7 +50,7 @@ TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_KeepBattleSaveIntact_If_SessionIsT
 {
     REQUIRE(store());
     const auto before = read("0.dat");
-    write("1.dat", shortSlot);
+    write("1.dat", shortSaveSlot);
 
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     REQUIRE(store());
@@ -60,18 +60,18 @@ TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_KeepBattleSaveIntact_If_SessionIsT
 TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_RetainPartialSessionValues_If_MenuLoadIsShort", "[io][save][header]")
 {
     auto battle = std::move(game->session.battle);
-    write("1.dat", shortSlot);
+    write("1.dat", shortSaveSlot);
 
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     game->session.battle = std::move(battle);
     REQUIRE(store());
-    CHECK(read("0.dat").substr(36, 12) == shortSlot.substr(36, 12));
+    CHECK(read("0.dat").substr(36, 12) == shortSaveSlot.substr(36, 12));
 }
 
 TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_IgnorePartialSessionValues_If_VersionIsUnsupported", "[io][save][header]")
 {
     auto battle = std::move(game->session.battle);
-    std::string older{shortSlot};
+    std::string older{shortSaveSlot};
     older.at(24) = '\x41';
     write("1.dat", older);
 

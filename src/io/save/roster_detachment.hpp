@@ -3,10 +3,10 @@
 #include "fl/io/save/save_game.hpp"
 #include <cstdint>
 
-struct Catalog;
+struct Catalogue;
 struct DetachmentCard;
 struct Session;
-struct PlayerRoster;
+struct RegimentRoster;
 struct Regiment;
 
 namespace save_io
@@ -22,8 +22,11 @@ enum class RosterKind : uint8_t
 };
 
 [[nodiscard]] roster_file::DetachmentRecord
-captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind);
-[[nodiscard]] bool
-restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side);
+captureRosterDetachment(const RegimentRoster & roster, const DetachmentCard & card, int index, RosterKind kind);
+[[nodiscard]] bool restoreQuickBattleDetachments(LoadLog & log,
+                                                 Session & session,
+                                                 const Catalogue & catalogue,
+                                                 const Regiment & army,
+                                                 int armyIndex);
 
 } // namespace save_io

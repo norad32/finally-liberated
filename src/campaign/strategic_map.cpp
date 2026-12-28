@@ -6,11 +6,11 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
-#include "fl/campaign/forces.hpp"
+#include "fl/campaign/regiments.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
@@ -39,8 +39,8 @@ constexpr int paletteBytes = 53;
 constexpr int headerPadding = 60;
 constexpr int packedRun = 192;
 constexpr unsigned lengthMask = 63U;
-constexpr int firstRegionColor = 16;
-constexpr unsigned colorMask = 0x7fffU;
+constexpr int firstRegionColour = 16;
+constexpr unsigned colourMask = 0x7fffU;
 constexpr unsigned opaqueMask = 0xffdfU;
 constexpr int imperialStart = 11000;
 constexpr int imperialEnd = 12000;
@@ -48,12 +48,12 @@ constexpr int orkStart = 13000;
 constexpr int orkEnd = 14000;
 constexpr int regimentLabel = 0x401;
 constexpr int minimumNames = 5;
-constexpr int leaderLabel = 0x404;
+constexpr int companyCommanderLabel = 0x404;
 constexpr int startingDetachments = 7;
 constexpr int reinforced = 16;
-constexpr int previousForce = 100;
-constexpr int nextForce = 101;
-constexpr int singleForce = 2200;
+constexpr int previousCampaignRegiment = 100;
+constexpr int nextCampaignRegiment = 101;
+constexpr int singleCampaignRegiment = 2200;
 constexpr int companyBottom = 475;
 constexpr int companyPitch = 99;
 constexpr int companyWidth = 84;
@@ -64,10 +64,10 @@ constexpr int leaveMessage = 10007;
 constexpr int friendlyMessage = 1013;
 constexpr int dialogHeaderBytes = 10;
 constexpr int dialogEntries = 15;
-constexpr int spentStatus = 126;
+constexpr int doneStatus = 126;
 constexpr int readyStatus = 127;
-constexpr int turnMessage = 128;
-constexpr int forceLimit = 16;
+constexpr int campaignTurnMessage = 128;
+constexpr int campaignRegimentLimit = 16;
 constexpr int nameBytes = 32;
 constexpr int labelBytes = 48;
 constexpr int formatBytes = 84;
@@ -83,12 +83,12 @@ constexpr int northOrder = 0x2300;
 constexpr int orderStep = 0x100;
 constexpr int attack = 0x10;
 constexpr int stacked = 0x82;
-constexpr int siegeStage = 9;
+constexpr int siegeTurn = 9;
 constexpr int reserveRegion = 37;
 constexpr int guard = 0x30;
 constexpr unsigned guardBit = 0x20U;
-constexpr int firstSceneStage = 8;
-constexpr int lastSceneStage = 12;
+constexpr int firstCinematicTurn = 8;
+constexpr int lastCinematicTurn = 12;
 constexpr int reserveMessage = 116;
 constexpr int save = 2105;
 constexpr int options = 2106;
@@ -108,51 +108,53 @@ constexpr int tabKey = 9;
 namespace
 {
 
-void storeForce(Session * session, int actions)
+void storeCampaignRegiment(Session * session, int actions)
 {
-    CampaignForce * force = &session->forces.at(session->force_index);
-    force->source = session->armies.front().source;
-    force->actions = actions;
-    force->roster = session->armies.front().roster;
-    force->companies = session->armies.front().companies;
-    memcpy(force->name.data(), session->regiment.data(), sizeof force->name);
-    memcpy(force->labels.data(), session->view.report.labels.data(), sizeof force->labels);
+    CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(session->campaignRegimentIndex);
+    campaignRegiment->source = session->armies.front().source;
+    campaignRegiment->actions = actions;
+    campaignRegiment->roster = session->armies.front().roster;
+    campaignRegiment->companies = session->armies.front().companies;
+    memcpy(campaignRegiment->name.data(), session->regiment.data(), sizeof campaignRegiment->name);
+    memcpy(campaignRegiment->labels.data(), session->view.casualtyScreen.labels.data(), sizeof campaignRegiment->labels);
     const Army & army = session->armies.front();
-    force->cards = army.cards;
-    force->company = army.company;
-    force->slots = army.slots;
+    campaignRegiment->cards = army.cards;
+    campaignRegiment->company = army.company;
+    campaignRegiment->detachmentSlots = army.detachmentSlots;
 }
 
 } // namespace
 
-void moveCard(Session * session, int dest, int src)
+void moveCard(Session * session, int destination, int source)
 {
-    PlayerRoster * army = &session->armies.front().roster;
+    RegimentRoster * army = &session->armies.front().roster;
     Army & player = session->armies.front();
-    player.cards.at(dest) = player.cards.at(src);
-    player.company.at(dest) = player.company.at(src);
-    player.slots.at(dest) = player.slots.at(src);
-    army->status.at(dest) = army->status.at(src);
-    army->experience.at(dest) = army->experience.at(src);
-    army->serial.at(dest) = army->serial.at(src);
-    army->strength.at(dest) = army->strength.at(src);
-    army->understrength.at(dest) = army->understrength.at(src);
-    army->live.at(dest) = army->live.at(src);
-    army->tail.at(dest) = army->tail.at(src);
-    memcpy(army->names.at(dest).data(), army->names.at(src).data(), sizeof army->names.at(dest));
+    player.cards.at(destination) = player.cards.at(source);
+    player.company.at(destination) = player.company.at(source);
+    player.detachmentSlots.at(destination) = player.detachmentSlots.at(source);
+    army->status.at(destination) = army->status.at(source);
+    army->experience.at(destination) = army->experience.at(source);
+    army->serial.at(destination) = army->serial.at(source);
+    army->strength.at(destination) = army->strength.at(source);
+    army->hasMissingUnits.at(destination) = army->hasMissingUnits.at(source);
+    army->live.at(destination) = army->live.at(source);
+    army->tail.at(destination) = army->tail.at(source);
+    memcpy(army->detachmentCommanders.at(destination).data(),
+           army->detachmentCommanders.at(source).data(),
+           sizeof army->detachmentCommanders.at(destination));
 }
 
-/* Wait until the report has consumed the tactical indices. Select the vacated slot without
+/* Wait until the Casualty Screen has used the tactical indices. Select the vacated detachment slot without
    renumbering surviving detachments. */
-void finishForce(Session * session)
+void finishCampaignRegiment(Session * session)
 {
-    CampaignForce * force = &session->forces.at(session->force_index);
-    PlayerRoster * army = &session->armies.at(session->viewer).roster;
+    CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(session->campaignRegimentIndex);
+    RegimentRoster * army = &session->armies.at(session->viewer).roster;
     int count = 0;
 
-    for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        army->experience.at(i) = session->view.report.rank.at(i);
+        army->experience.at(i) = session->view.casualtyScreen.rank.at(i);
 
         if (session->viewer != 0)
         {
@@ -161,7 +163,7 @@ void finishForce(Session * session)
 
         if (army->strength.at(i) == 0U)
         {
-            army->currentSlot.at(force->company.at(i)) = force->slots.at(i) - 1;
+            army->currentDetachmentSlot.at(campaignRegiment->company.at(i)) = campaignRegiment->detachmentSlots.at(i) - 1;
             continue;
         }
 
@@ -175,7 +177,7 @@ void finishForce(Session * session)
 
     if (session->viewer != 0)
     {
-        force->roster = *army;
+        campaignRegiment->roster = *army;
     }
     else
     {
@@ -184,31 +186,31 @@ void finishForce(Session * session)
             session->armies.front().cards.at(i) = nullptr;
         }
 
-        storeForce(session, force->actions);
+        storeCampaignRegiment(session, campaignRegiment->actions);
     }
 }
 
-void selectForce(Session * session, int index)
+void selectCampaignRegiment(Session * session, int index)
 {
-    const CampaignForce * force = &session->forces.at(index);
-    session->force_index = index;
-    session->armies.front().source = force->source;
-    const int balance = session->armies.front().roster.budget;
-    session->armies.front().roster = force->roster;
-    session->armies.front().roster.budget = balance;
-    session->armies.front().companies = force->companies;
+    const CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(index);
+    session->campaignRegimentIndex = index;
+    session->armies.front().source = campaignRegiment->source;
+    const int balance = session->armies.front().roster.resourcePoints;
+    session->armies.front().roster = campaignRegiment->roster;
+    session->armies.front().roster.resourcePoints = balance;
+    session->armies.front().companies = campaignRegiment->companies;
 
     if (session->strategicMap)
     {
-        session->strategicMap->actions = force->actions;
+        session->strategicMap->actions = campaignRegiment->actions;
     }
 
-    memcpy(session->regiment.data(), force->name.data(), sizeof force->name);
-    memcpy(session->view.report.labels.data(), force->labels.data(), sizeof force->labels);
+    memcpy(session->regiment.data(), campaignRegiment->name.data(), sizeof campaignRegiment->name);
+    memcpy(session->view.casualtyScreen.labels.data(), campaignRegiment->labels.data(), sizeof campaignRegiment->labels);
     Army & army = session->armies.front();
-    army.cards = force->cards;
-    army.company = force->company;
-    army.slots = force->slots;
+    army.cards = campaignRegiment->cards;
+    army.company = campaignRegiment->company;
+    army.detachmentSlots = campaignRegiment->detachmentSlots;
 }
 
 /* PCX packets can continue onto the next row. NEWMAP3 has one byte per pixel and no
@@ -274,7 +276,7 @@ bool indexRuns(StrategicMap * strategicMap)
 
     for (int i = 0; i < strategic_map_layout::pixels; i++)
     {
-        if ((static_cast<unsigned>(strategicMap->mask.at(i) - strategic_map_rules::firstRegionColor) <
+        if ((static_cast<unsigned>(strategicMap->mask.at(i) - strategic_map_rules::firstRegionColour) <
              map_limits::regionCount) &&
             ((i == 0) || (strategicMap->mask.at(i) != strategicMap->mask.at(i - 1))))
         {
@@ -306,7 +308,7 @@ bool indexRuns(StrategicMap * strategicMap)
         run->start = i;
 
         while ((i < strategic_map_layout::pixels) &&
-               (strategicMap->mask.at(i) == region + strategic_map_rules::firstRegionColor))
+               (strategicMap->mask.at(i) == region + strategic_map_rules::firstRegionColour))
         {
             i++;
         }
@@ -342,7 +344,7 @@ void shadeRegion(Session * session, StrategicMap * strategicMap, int pass, int r
         if (binary::parity(i) != 0)
         {
             strategicMap->work.at(i + 1) =
-                composite(tint, binary::masked(strategicMap->work.at(i), strategic_map_rules::colorMask));
+                composite(tint, binary::masked(strategicMap->work.at(i), strategic_map_rules::colourMask));
             strategicMap->work.at(i) = strategicMap->work.at(i - 1);
             i += 2;
             end++;
@@ -368,9 +370,9 @@ void shade(Session * session)
 
     for (int j = 0; j < board::directions; j++)
     {
-        if (static_cast<unsigned>(home->neighbors.at(j)) < map_limits::regionCount)
+        if (static_cast<unsigned>(home->neighbours.at(j)) < map_limits::regionCount)
         {
-            adjacent.at(static_cast<int>(home->neighbors.at(j))) = true;
+            adjacent.at(static_cast<int>(home->neighbours.at(j))) = true;
         }
     }
 
@@ -400,7 +402,7 @@ void clearCompanies(Regiment * army)
 } // namespace
 
 /* Leave the defeated static regiment and its deployment grid in the region. A whole
-   garrison becomes another player regiment. */
+   reward regiment becomes another player regiment. */
 bool settleRegion(Game * game)
 {
     Session * session = &game->session;
@@ -408,16 +410,16 @@ bool settleRegion(Game * game)
 
     if (!home->mobile.empty())
     {
-        Reader resident = readerOf(home->retained);
+        Reader garrison = readerOf(home->garrisonData);
         Regiment army = {};
 
-        if (!readRegiment(&resident, &army, &game->catalog) || (resident.left != 0U))
+        if (!readRegiment(&garrison, &army, &game->catalogue) || (garrison.left != 0U))
         {
             return false;
         }
 
         /* The backing stream predates any conquest in this process. */
-        if (home->residentDefeated)
+        if (home->garrisonDefeated)
         {
             clearCompanies(&army);
         }
@@ -426,37 +428,37 @@ bool settleRegion(Game * game)
         home->mobile.clear();
         home->mobileCardKey = 0;
         home->mobileKind = 0;
-        home->retainedCount = 1;
+        home->garrisonCount = 1;
 
-        if ((army.companies != 0U) || ((session->flags & session_flag::defense) != 0))
+        if ((army.companies != 0U) || ((session->flags & session_flag::defence) != 0))
         {
             return true;
         }
     }
 
-    if ((home->retained.size() < regiment_record::bytes) || (home->retainedCount != 1))
+    if ((home->garrisonData.size() < regiment_record::bytes) || (home->garrisonCount != 1))
     {
         return false;
     }
 
-    if (!home->garrison.empty())
+    if (!home->rewardRegiment.empty())
     {
-        Reader source = readerOf(home->garrison);
+        Reader source = readerOf(home->rewardRegiment);
 
         if ((storage::at(source.remaining(), regiment_record::actions) >= 2) || !session->awarded_army.empty() ||
-            !readRegiment(&source, &session->view.report.reward, &game->catalog) || (source.left != 0U))
+            !readRegiment(&source, &session->view.casualtyScreen.reward, &game->catalogue) || (source.left != 0U))
         {
             return false;
         }
 
-        session->awarded_army = std::exchange(home->garrison, {});
+        session->awarded_army = std::exchange(home->rewardRegiment, {});
     }
 
     session->armies.front().roster.region = session->enemyRegion;
     session->scenes_requested |= home->scenes;
     /* Capturing removes the companies, not the local deployment strips.
        A later counterattack uses them even without a strategic map reload. */
-    home->residentDefeated = true;
+    home->garrisonDefeated = true;
     clearCompanies(&home->enemy);
 
     for (unsigned i = 0; i < home->rewardCount; i++)
@@ -480,7 +482,7 @@ bool settleRegion(Game * game)
     return true;
 }
 
-/* The opening force is replaced, not augmented. */
+/* The opening regiment is replaced, not augmented. */
 namespace
 {
 
@@ -501,21 +503,23 @@ bool assembleReinforcements(Game * game, Session * session)
         return false;
     }
 
-    Reader leaders = {.p = file.bytes, .left = file.size, .failed = false};
-    unsigned count = dword(&leaders);
-    PlayerRoster replacement = {.mask = 3, .currentCompany = 1};
-    PlayerRoster * army = &replacement;
-    bool ok = (count >= strategic_map_rules::minimumNames) && (count * record_size::companyLeaderBytes == leaders.left);
+    Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
+    unsigned count = dword(&companyCommanders);
+    RegimentRoster replacement = {.mask = 3, .currentCompany = 1};
+    RegimentRoster * army = &replacement;
+    bool ok =
+        (count >= strategic_map_rules::minimumNames) && (count * record_size::companyCommanderBytes == companyCommanders.left);
 
     for (int i = 0; ok && (i < 2); i++)
     {
-        memcpy(army->leader.at(i).data(),
-               std::span{leaders.p, leaders.left}.subspan(record_size::companyLeaderBytes * 4 * i).data(),
-               map_limits::leaderBytes);
-        auto & label = session->view.report.labels.at(i);
+        memcpy(
+            army->companyCommander.at(i).data(),
+            std::span{companyCommanders.p, companyCommanders.left}.subspan(record_size::companyCommanderBytes * 4 * i).data(),
+            map_limits::companyCommanderBytes);
+        auto & label = session->view.casualtyScreen.labels.at(i);
         label.front().front() = static_cast<char>('1' + i);
         label.front().at(1) = 0;
-        ok = message(names, strategic_map_rules::leaderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
+        ok = message(names, strategic_map_rules::companyCommanderLabel + (3 * i), label.at(1).data(), record_size::titleBytes);
     }
 
     file = {};
@@ -529,27 +533,26 @@ bool assembleReinforcements(Game * game, Session * session)
     count = dword(&pool);
     storage::Buffer<uint8_t> used;
 
-    if ((count != 0U) && (count * record_size::detachmentLeaderBytes == pool.left))
+    if ((count != 0U) && (count * record_size::detachmentCommanderBytes == pool.left))
     {
         used.allocate(count);
     }
 
     ok = static_cast<bool>(used);
 
-    /* Leader claims last for the life of the process. Saves restore detachment names but not
-       the claim bits. */
+    /* Detachment commander names stay in use for the life of the process. Saves restore the names but not the claim bits. */
     if (ok && !session->restored)
     {
         for (size_t j = 0; j < count; j++)
         {
             for (int i = 0; i < 4; i++)
             {
-                if (strncmp(
-                        text::field<record_size::titleBytes>(
-                            std::span{pool.p, pool.left}.subspan((record_size::detachmentLeaderBytes * j) + sizeof(uint32_t)))
-                            .data(),
-                        session->armies.front().roster.names.at(i).data(),
-                        record_size::titleBytes) == 0)
+                if (strncmp(text::field<record_size::titleBytes>(
+                                std::span{pool.p, pool.left}.subspan((record_size::detachmentCommanderBytes * j) +
+                                                                     sizeof(uint32_t)))
+                                .data(),
+                            session->armies.front().roster.detachmentCommanders.at(i).data(),
+                            record_size::titleBytes) == 0)
                 {
                     used.at(j) = 1;
                 }
@@ -562,7 +565,7 @@ bool assembleReinforcements(Game * game, Session * session)
 
     for (int i = 0; ok && (i < strategic_map_rules::startingDetachments); i++)
     {
-        const DetachmentCard * card = findDetachmentCard(&game->catalog, keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&game->catalogue, keys.at(i));
         ok = (card != nullptr) && (card->count != 0);
 
         if (!ok)
@@ -575,11 +578,11 @@ bool assembleReinforcements(Game * game, Session * session)
         army->strength.at(i) = card->count;
         army->live.at(i) = regiment_record::liveUnits(card->count);
         session->armies.front().company.at(i) = i / 4;
-        army->currentSlot.at(i / 4) = i % 4;
+        army->currentDetachmentSlot.at(i / 4) = i % 4;
         army->nextSerial.at(i / 4) = (i % 4) + 2;
-        session->armies.front().slots.at(i) = army->serial.at(i) = (i % 4) + 1;
-        const auto name = chooseName(&game->rng, pool, used, card->type_mask);
-        text::write(army->names.at(i), "%s", name.data());
+        session->armies.front().detachmentSlots.at(i) = army->serial.at(i) = (i % 4) + 1;
+        const auto name = chooseName(&game->random, pool, used, card->nationality);
+        text::write(army->detachmentCommanders.at(i), "%s", name.data());
     }
 
     file = {};
@@ -605,12 +608,13 @@ bool reinforcements(Game * game)
 
 int firstControl(const Session * session)
 {
-    if ((session->force_index != 0) || session->strategicMap->back_enabled)
+    if ((session->campaignRegimentIndex != 0) || session->strategicMap->back_enabled)
     {
-        return strategic_map_rules::previousForce;
+        return strategic_map_rules::previousCampaignRegiment;
     }
 
-    return session->forceCount > 1 ? strategic_map_rules::nextForce : strategic_map_rules::singleForce;
+    return session->campaignRegimentCount > 1 ? strategic_map_rules::nextCampaignRegiment
+                                              : strategic_map_rules::singleCampaignRegiment;
 }
 
 /* Each marker overlaps the left half of its predecessor. Hit testing excludes the edges
@@ -627,11 +631,11 @@ int hitMarker(const Session * session, int region, int x, int y)
     int left = r->x;
     int last = -1;
 
-    for (int j = 0; j < session->forceCount; j++)
+    for (int j = 0; j < session->campaignRegimentCount; j++)
     {
         const int i = session->strategicMap->marker_order.at(j);
 
-        if (std::cmp_not_equal(session->forces.at(i).roster.region, region))
+        if (std::cmp_not_equal(session->campaignRegiments.at(i).roster.region, region))
         {
             continue;
         }
@@ -750,10 +754,13 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
     if (!ok || (take(&dialog, strategic_map_rules::dialogHeaderBytes) == nullptr) ||
         (word(&dialog) != strategic_map_rules::dialogEntries) ||
         !message(
-            text, strategic_map_rules::spentStatus, strategicMap->status.front().data(), sizeof strategicMap->status.front()) ||
+            text, strategic_map_rules::doneStatus, strategicMap->status.front().data(), sizeof strategicMap->status.front()) ||
         !message(
             text, strategic_map_rules::readyStatus, strategicMap->status.at(1).data(), sizeof strategicMap->status.at(1)) ||
-        !message(text, strategic_map_rules::turnMessage, strategicMap->turn.data(), sizeof strategicMap->turn))
+        !message(text,
+                 strategic_map_rules::campaignTurnMessage,
+                 strategicMap->campaignTurnPrompt.data(),
+                 sizeof strategicMap->campaignTurnPrompt))
     {
         return false;
     }
@@ -768,45 +775,45 @@ bool loadStrategicMapResources(Game * game, bool reinforce, Session * session)
         return false;
     }
 
-    if (session->forceCount == 0)
+    if (session->campaignRegimentCount == 0)
     {
-        session->forceCount = 1;
-        storeForce(session, 1);
+        session->campaignRegimentCount = 1;
+        storeCampaignRegiment(session, 1);
     }
 
     if (!session->awarded_army.empty())
     {
         Reader source = readerOf(session->awarded_army);
 
-        if (session->forceCount >= strategic_map_rules::forceLimit)
+        if (session->campaignRegimentCount >= strategic_map_rules::campaignRegimentLimit)
         {
             return false;
         }
 
-        CampaignForce * reward = &session->forces.at(session->forceCount);
+        CampaignRegiment * reward = &session->campaignRegiments.at(session->campaignRegimentCount);
 
-        if (!readForce(reward, &source, &game->catalog) || (source.left != 0U))
+        if (!readCampaignRegiment(reward, &source, &game->catalogue) || (source.left != 0U))
         {
             return false;
         }
 
         reward->roster.region = session->armies.front().roster.region;
         reward->actions = 0;
-        session->forceCount++;
+        session->campaignRegimentCount++;
     }
 
-    /* A garrison is added before the attacker moves in. Reloading
-       rebuilds the regional lists from the stored reserve table. */
-    for (int i = 0; i < session->forceCount; i++)
+    /* A reward regiment is added before the attacker moves in. Reloading
+       rebuilds the regional lists from the stored transfer list. */
+    for (int i = 0; i < session->campaignRegimentCount; i++)
     {
-        strategicMap->marker_order.at(i) = (!session->awarded_army.empty()) ? session->forceCount - i - 1 : i;
+        strategicMap->marker_order.at(i) = (!session->awarded_army.empty()) ? session->campaignRegimentCount - i - 1 : i;
     }
 
-    strategicMap->actions = session->forces.at(session->force_index).actions;
+    strategicMap->actions = session->campaignRegiments.at(session->campaignRegimentIndex).actions;
     /* Update Back before clamping a removed army's index. That enabled state survives until
        the next selection. */
-    strategicMap->back_enabled =
-        (session->force_index != 0) || (!session->victory && (session->round != 0) && (session->forceCount == 1));
+    strategicMap->back_enabled = (session->campaignRegimentIndex != 0) ||
+                                 (!session->victory && (session->turn != 0) && (session->campaignRegimentCount == 1));
 
     return true;
 }
@@ -841,11 +848,11 @@ void resumeStrategicMap(Game * game)
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
     loadBriefing(game);
-    /* A returning report refreshes the control under the cursor, even when the player used
+    /* Returning from the Casualty Screen refreshes the control under the cursor, even when the player used
        only the keyboard since loading. */
     strategicMap->clear_hint = strategicMap->briefing = false;
     strategicMap->hover =
-        (game->pointer_moved || (game->screen == Screen::Result)) ? controlAt(strategicMap, game->x, game->y) : 0;
+        (game->cursor_moved || (game->screen == Screen::CasualtyScreen)) ? controlAt(strategicMap, game->x, game->y) : 0;
     strategicMap->focus = (strategicMap->hover == strategic_map_rules::mapControl) || (strategicMap->hover == 0)
                               ? firstControl(session)
                               : strategicMap->hover;
@@ -854,7 +861,7 @@ void resumeStrategicMap(Game * game)
     shade(session);
 }
 
-/* Play the lowest outstanding movie request first. After victory, play every request in
+/* Play the lowest outstanding cinematic request first. After victory, play every request in
    that same order. */
 void requestedScenes(Game * game, bool all)
 {
@@ -912,31 +919,31 @@ bool reserveAttack(Game * game)
     Session * session = &game->session;
     Region * reserve = &session->regions.at(strategic_map_rules::regionLimit);
 
-    if ((session->forceCount == 0) || (reserve->enemy.detachmentCount == 0) || (reserve->retainedCount != 1))
+    if ((session->campaignRegimentCount == 0) || (reserve->enemy.detachmentCount == 0) || (reserve->garrisonCount != 1))
     {
         return false;
     }
 
     int index = 0;
 
-    for (int i = 1; i < session->forceCount; i++)
+    for (int i = 1; i < session->campaignRegimentCount; i++)
     {
-        if (session->forces.at(i).roster.region > session->forces.at(index).roster.region)
+        if (session->campaignRegiments.at(i).roster.region > session->campaignRegiments.at(index).roster.region)
         {
             index = i;
         }
     }
 
-    const int dest = session->forces.at(index).roster.region;
+    const int destination = session->campaignRegiments.at(index).roster.region;
 
-    if (static_cast<unsigned>(dest) >= strategic_map_rules::regionLimit)
+    if (static_cast<unsigned>(destination) >= strategic_map_rules::regionLimit)
     {
         return false;
     }
 
-    Region * home = &session->regions.at(dest);
+    Region * home = &session->regions.at(destination);
 
-    if ((home->enemy.detachmentCount != 0) || (home->retainedCount != 1))
+    if ((home->enemy.detachmentCount != 0) || (home->garrisonCount != 1))
     {
         return false;
     }
@@ -976,7 +983,7 @@ bool reserveAttack(Game * game)
         return false;
     }
 
-    selectForce(session, index);
+    selectCampaignRegiment(session, index);
 
     switch (home->scenario)
     {
@@ -999,56 +1006,56 @@ bool reserveAttack(Game * game)
 
         default:
             home->scenario =
-                strategic_map_rules::westOrder + (drawAt(&game->rng, "enemy_orders:1") % 4 * strategic_map_rules::orderStep);
+                strategic_map_rules::westOrder + (drawAt(&game->random, "enemy_orders:1") % 4 * strategic_map_rules::orderStep);
             break;
     }
 
     memcpy(reserve->enemy.strips.data(), home->enemy.strips.data(), sizeof home->enemy.strips);
     home->enemy = reserve->enemy;
-    home->mobile = std::exchange(reserve->retained, {});
+    home->mobile = std::exchange(reserve->garrisonData, {});
     home->mobileCardKey = reserve->enemy.keys.at(reserve->enemy.detachmentCount - 1);
     home->mobileKind = strategic_map_rules::attack;
-    home->retainedCount = strategic_map_rules::stacked;
+    home->garrisonCount = strategic_map_rules::stacked;
     reserve->enemy = Regiment{};
-    reserve->retainedCount = 0;
-    session->targets.front() = dest;
+    reserve->garrisonCount = 0;
+    session->targets.front() = destination;
     session->targets.at(1) = session->targets.at(2) = 1;
     session->substep = 1;
-    session->flags |= session_flag::defense;
-    session->enemyRegion = dest;
+    session->flags |= session_flag::defence;
+    session->enemyRegion = destination;
     game->screen = Screen::StrategicMapAttack;
     return true;
 }
 
 } // namespace
 
-/* Resume with the next reserve after the defender closes the report. The second reserve
+/* Resume with the next reserve after the defender closes the Casualty Screen. The second reserve
    assembles at the stronghold. */
-bool resumeDefense(Game * game)
+bool resumeDefence(Game * game)
 {
     Session * session = &game->session;
 
-    if ((session->stage == strategic_map_rules::siegeStage) && (session->substep == 1))
+    if ((session->campaignTurn == strategic_map_rules::siegeTurn) && (session->substep == 1))
     {
         Region * reserve = &session->regions.at(strategic_map_rules::reserveRegion);
         Region * fort = &session->regions.at(board::fortress);
 
-        if ((reserve->retainedCount != 1) || (fort->retainedCount != 1) || (reserve->enemy.detachmentCount == 0))
+        if ((reserve->garrisonCount != 1) || (fort->garrisonCount != 1) || (reserve->enemy.detachmentCount == 0))
         {
             return false;
         }
 
-        fort->mobile = std::exchange(reserve->retained, {});
+        fort->mobile = std::exchange(reserve->garrisonData, {});
         fort->mobileCardKey = reserve->enemy.keys.at(reserve->enemy.detachmentCount - 1);
         fort->mobileKind = strategic_map_rules::guard;
-        fort->retainedCount = strategic_map_rules::stacked;
+        fort->garrisonCount = strategic_map_rules::stacked;
         reserve->enemy = Regiment{};
-        reserve->retainedCount = 0;
+        reserve->garrisonCount = 0;
     }
 
     session->substep = 0;
-    session->flags &= ~session_flag::defense;
-    selectForce(session, 0);
+    session->flags &= ~session_flag::defence;
+    selectCampaignRegiment(session, 0);
     return true;
 }
 
@@ -1059,9 +1066,9 @@ int advanceMobile(Session * session)
 {
     int goal = 0;
 
-    for (int i = 0; i < session->forceCount; i++)
+    for (int i = 0; i < session->campaignRegimentCount; i++)
     {
-        goal = std::max<int>(session->forces.at(i).roster.region, goal);
+        goal = std::max<int>(session->campaignRegiments.at(i).roster.region, goal);
     }
 
     session->targets.front() = goal;
@@ -1075,22 +1082,22 @@ int advanceMobile(Session * session)
             continue;
         }
 
-        const int dest = regionHop(session, i, goal);
+        const int destination = regionHop(session, i, goal);
 
-        if ((dest < 0) || (session->regions.at(dest).retainedCount != 1))
+        if ((destination < 0) || (session->regions.at(destination).garrisonCount != 1))
         {
             return -1;
         }
 
-        Region * region = &session->regions.at(dest);
+        Region * region = &session->regions.at(destination);
         region->mobile = std::exchange(from->mobile, {});
         region->mobileCardKey = from->mobileCardKey;
         region->mobileKind = strategic_map_rules::guard;
-        region->retainedCount = strategic_map_rules::stacked;
+        region->garrisonCount = strategic_map_rules::stacked;
         from->mobileCardKey = 0;
         from->mobileKind = 0;
-        from->retainedCount = 1;
-        return dest;
+        from->garrisonCount = 1;
+        return destination;
     }
 
     return -1;
@@ -1117,10 +1124,10 @@ void playRandomScene(Game * game)
         seen &= ~mask;
     }
 
-    // Rejected duplicates still consume an RNG draw.
+    // Rejected duplicates still consume a random draw.
     while (true)
     {
-        const int choice = drawAt(&game->rng, "one_scene:1") % static_cast<int>(scenes.size());
+        const int choice = drawAt(&game->random, "one_scene:1") % static_cast<int>(scenes.size());
         const uint32_t bit = binary::bit(firstSceneBit + choice);
 
         if ((seen & bit) == 0U)
@@ -1132,20 +1139,21 @@ void playRandomScene(Game * game)
     }
 }
 
-void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * strategicMap)
+void finishIncome(Game * game, bool cursor, Session * session, StrategicMap * strategicMap)
 {
-    for (auto & company : session->reserves.records)
+    for (auto & company : session->transferList.records)
     {
         company.bytes.at(company.header + regiment_record::companyBytes - 1) = UINT8_MAX;
     }
 
-    for (unsigned i = 0; i < session->reserve_detachments.count; i++)
+    for (unsigned i = 0; i < session->transferDetachments.count; i++)
     {
-        session->reserve_detachments.records.at(i).at(reserve_record::region) = UINT8_MAX;
+        session->transferDetachments.records.at(i).at(transfer_record::region) = UINT8_MAX;
     }
 
-    /* Record the scene choice even when movie playback is disabled. */
-    if ((session->stage < strategic_map_rules::firstSceneStage) || (session->stage > strategic_map_rules::lastSceneStage))
+    /* Record the scene choice even when cinematic playback is disabled. */
+    if ((session->campaignTurn < strategic_map_rules::firstCinematicTurn) ||
+        (session->campaignTurn > strategic_map_rules::lastCinematicTurn))
     {
         const uint32_t requests = session->scenes_requested & ~session->scenes_seen;
 
@@ -1169,21 +1177,21 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
                 "video/scene15.smk",
             },
         };
-        campaign_view::playScene(game, orders.at(session->stage - strategic_map_rules::firstSceneStage));
+        campaign_view::playScene(game, orders.at(session->campaignTurn - strategic_map_rules::firstCinematicTurn));
 
-        if ((session->stage == strategic_map_rules::siegeStage) && reserveAttack(game))
+        if ((session->campaignTurn == strategic_map_rules::siegeTurn) && reserveAttack(game))
         {
             return;
         }
     }
 
-    if ((session->stage > strategic_map_rules::siegeStage) && (advanceMobile(session) == 1))
+    if ((session->campaignTurn > strategic_map_rules::siegeTurn) && (advanceMobile(session) == 1))
     {
         bool defended = false;
 
-        for (int i = 0; i < session->forceCount; i++)
+        for (int i = 0; i < session->campaignRegimentCount; i++)
         {
-            if (session->forces.at(i).roster.region == 1)
+            if (session->campaignRegiments.at(i).roster.region == 1)
             {
                 defended = true;
             }
@@ -1191,7 +1199,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
 
         if (!defended)
         {
-            session->flags |= session_flag::defense;
+            session->flags |= session_flag::defence;
             campaign_view::playScene(game, "video/Scene18.smk");
             endSession(game);
             return;
@@ -1199,7 +1207,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     }
 
     loadBriefing(game);
-    const int hit = pointer ? controlAt(strategicMap, game->x, game->y) : strategicMap->hover;
+    const int hit = cursor ? controlAt(strategicMap, game->x, game->y) : strategicMap->hover;
     strategicMap->clear_hint = hit == strategicMap->hover;
     strategicMap->hover = hit;
     strategicMap->focus = (strategicMap->hover != 0) && (strategicMap->hover != strategic_map_rules::mapControl)
@@ -1212,7 +1220,7 @@ void finishIncome(Game * game, bool pointer, Session * session, StrategicMap * s
     shade(session);
 }
 
-void nextTurn(Game * game, bool pointer)
+void nextCampaignTurn(Game * game, bool cursor)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
@@ -1228,26 +1236,27 @@ void nextTurn(Game * game, bool pointer)
 
     game->screen = Screen::StrategicMap;
 
-    if ((session->stage == UINT8_MAX) || (session->budget < -income) || ((income > 0) && (session->budget > INT_MAX - income)))
+    if ((session->campaignTurn == UINT8_MAX) || (session->resourcePoints < -income) ||
+        ((income > 0) && (session->resourcePoints > INT_MAX - income)))
     {
         return;
     }
 
-    session->stage++;
+    session->campaignTurn++;
     strategicMap->renewed = true;
 
-    for (int i = 0; i < session->forceCount; i++)
+    for (int i = 0; i < session->campaignRegimentCount; i++)
     {
-        session->forces.at(i).actions = 1;
+        session->campaignRegiments.at(i).actions = 1;
     }
 
-    selectForce(session, 0);
+    selectCampaignRegiment(session, 0);
     strategicMap->back_enabled = false;
     shade(session);
-    strategicMap->previous_budget = session->budget;
-    session->budget += income;
+    strategicMap->previousResourcePoints = session->resourcePoints;
+    session->resourcePoints += income;
 
-    finishIncome(game, pointer, session, strategicMap);
+    finishIncome(game, cursor, session, strategicMap);
 }
 
 void beginAttack(Game * game, int region)
@@ -1266,8 +1275,8 @@ void confirmOrders(Game * game, int region)
 {
     Session * session = &game->session;
     StrategicMap * strategicMap = session->strategicMap.get();
-    const int lists = static_cast<int>(!(session->reserve_detachments.count == 0U)) +
-                      (2 * static_cast<int>(!session->reserves.records.empty()));
+    const int lists = static_cast<int>(!(session->transferDetachments.count == 0U)) +
+                      (2 * static_cast<int>(!session->transferList.records.empty()));
 
     if (lists == 0)
     {
@@ -1297,8 +1306,8 @@ void boundStrategicMap(StrategicMap * strategicMap)
     strategicMap->y = std::max(strategicMap->y, strategic_map_layout::viewHeight - strategicMap->height);
 }
 
-// Center on the original marker coordinates even at middle zoom.
-void centerForce(Session * session)
+// Centre on the original marker coordinates even at middle zoom.
+void centreCampaignRegiment(Session * session)
 {
     StrategicMap * strategicMap = session->strategicMap.get();
     const Region * home = &session->regions.at(session->armies.front().roster.region);
@@ -1313,25 +1322,25 @@ void centerForce(Session * session)
 void moveRegiment(Session * session, int region)
 {
     StrategicMap * strategicMap = session->strategicMap.get();
-    CampaignForce * force = &session->forces.at(session->force_index);
+    CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(session->campaignRegimentIndex);
 
-    for (int i = 0; i < session->forceCount; i++)
+    for (int i = 0; i < session->campaignRegimentCount; i++)
     {
-        if (std::cmp_not_equal(strategicMap->marker_order.at(i), session->force_index))
+        if (std::cmp_not_equal(strategicMap->marker_order.at(i), session->campaignRegimentIndex))
         {
             continue;
         }
 
         memmove(&strategicMap->marker_order.at(i),
                 std::span{strategicMap->marker_order}.subspan(i + 1).data(),
-                session->forceCount - i - 1);
-        strategicMap->marker_order.at(session->forceCount - 1) = session->force_index;
+                session->campaignRegimentCount - i - 1);
+        strategicMap->marker_order.at(session->campaignRegimentCount - 1) = session->campaignRegimentIndex;
         break;
     }
 
-    force->roster.region = session->armies.front().roster.region = region;
-    force->actions = strategicMap->actions = 0;
-    centerForce(session);
+    campaignRegiment->roster.region = session->armies.front().roster.region = region;
+    campaignRegiment->actions = strategicMap->actions = 0;
+    centreCampaignRegiment(session);
 }
 
 } // namespace
@@ -1341,7 +1350,7 @@ namespace
 
 bool handleAttackPrompt(Game * game, Input input, const Session * session)
 {
-    if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapSpent))
+    if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone))
     {
         const Rect rect = game->answers.front().rect;
         const bool inside =
@@ -1358,17 +1367,17 @@ bool handleAttackPrompt(Game * game, Input input, const Session * session)
             game->pressed = game->answers.front().command;
         }
 
-        const bool accept = ((input.type == EventType::Key) &&
-                             ((input.key == key_code::enter) ||
-                              ((game->screen == Screen::StrategicMapSpent) && (input.key == key_code::escape)))) ||
-                            ((input.type == EventType::Up) && inside && (game->pressed != 0));
+        const bool accept =
+            ((input.type == EventType::Key) && ((input.key == key_code::enter) || ((game->screen == Screen::StrategicMapDone) &&
+                                                                                   (input.key == key_code::escape)))) ||
+            ((input.type == EventType::Up) && inside && (game->pressed != 0));
 
         if ((input.type == EventType::Up) || accept)
         {
             game->pressed = 0;
         }
 
-        if (accept && (game->screen == Screen::StrategicMapSpent))
+        if (accept && (game->screen == Screen::StrategicMapDone))
         {
             game->screen = Screen::StrategicMap;
         }
@@ -1430,12 +1439,12 @@ void handleOrdersPrompt(Game * game, Input input, const StrategicMap * strategic
     }
     else if (accept && (game->screen == Screen::StrategicMapExit))
     {
-        game->pointer_moved = false;
+        game->cursor_moved = false;
         endSession(game);
     }
     else if (accept)
     {
-        nextTurn(game, input.type == EventType::Up);
+        nextCampaignTurn(game, input.type == EventType::Up);
     }
 }
 
@@ -1452,11 +1461,11 @@ bool handleStrategicMapKey(Game * game, Input input, Session * session, Strategi
             break;
 
         case 'b':
-            id = strategic_map_rules::previousForce;
+            id = strategic_map_rules::previousCampaignRegiment;
             break;
 
         case 'n':
-            id = strategic_map_rules::nextForce;
+            id = strategic_map_rules::nextCampaignRegiment;
             break;
 
         case 'v':
@@ -1505,14 +1514,15 @@ bool handleStrategicMapKey(Game * game, Input input, Session * session, Strategi
 void canFocusControl(const Session * session, StrategicMap * strategicMap, int hit)
 {
     if ((hit != 0) && (hit != strategic_map_rules::mapControl) &&
-        ((hit != strategic_map_rules::previousForce) || (session->force_index != 0)) &&
-        ((hit != strategic_map_rules::nextForce) || (session->force_index + 1 < session->forceCount)))
+        ((hit != strategic_map_rules::previousCampaignRegiment) || (session->campaignRegimentIndex != 0)) &&
+        ((hit != strategic_map_rules::nextCampaignRegiment) ||
+         (session->campaignRegimentIndex + 1 < session->campaignRegimentCount)))
     {
         strategicMap->focus = hit;
     }
 }
 
-bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap * strategicMap)
+bool handleMapCursor(Game * game, Input input, Session * session, StrategicMap * strategicMap)
 {
     const int x = (input.x - strategicMap->x) * strategic_map_layout::mapWidth / strategicMap->width;
     const int y =
@@ -1528,9 +1538,9 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
 
     if (index >= 0)
     {
-        selectForce(session, index);
+        selectCampaignRegiment(session, index);
         strategicMap->back_enabled = index != 0;
-        centerForce(session);
+        centreCampaignRegiment(session);
         return true;
     }
 
@@ -1538,7 +1548,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
 
     for (int j = 0; j < board::directions; j++)
     {
-        if (home->neighbors.at(j) != region)
+        if (home->neighbours.at(j) != region)
         {
             continue;
         }
@@ -1555,7 +1565,7 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
             }
 
             game->focus = game->pressed = 0;
-            game->screen = Screen::StrategicMapSpent;
+            game->screen = Screen::StrategicMapDone;
         }
         else if ((session->regions.at(region).enemy.companies != 0U) || (!session->regions.at(region).mobile.empty()))
         {
@@ -1575,22 +1585,22 @@ bool handleMapPointer(Game * game, Input input, Session * session, StrategicMap 
     return false;
 }
 
-bool navigateForces(Game * game, Session * session, StrategicMap * strategicMap, int id)
+bool navigateCampaignRegiments(Game * game, Session * session, StrategicMap * strategicMap, int id)
 {
-    if ((id == strategic_map_rules::previousForce) || (id == strategic_map_rules::nextForce))
+    if ((id == strategic_map_rules::previousCampaignRegiment) || (id == strategic_map_rules::nextCampaignRegiment))
     {
-        const int index = session->force_index + (id == 101 ? 1 : -1);
+        const int index = session->campaignRegimentIndex + (id == 101 ? 1 : -1);
 
-        if ((index < 0) || (index >= session->forceCount))
+        if ((index < 0) || (index >= session->campaignRegimentCount))
         {
             return true;
         }
 
-        selectForce(session, index);
+        selectCampaignRegiment(session, index);
         strategicMap->back_enabled = index != 0;
         strategicMap->focus =
             (strategicMap->hover != 0) && (strategicMap->hover != strategic_map_rules::mapControl) ? strategicMap->hover : id;
-        centerForce(session);
+        centreCampaignRegiment(session);
         return true;
     }
 
@@ -1628,12 +1638,12 @@ void dispatchStrategicMapCommand(Game * game, StrategicMap * strategicMap, int i
 
     if ((id == strategic_map_rules::save) || (id == strategic_map_rules::load))
     {
-        campaign_view::openSlots(game, id == strategic_map_rules::save);
+        campaign_view::openSaveSlots(game, id == strategic_map_rules::save);
     }
 
     if (id == strategic_map_rules::quit)
     {
-        campaign_view::confirmTurn(game);
+        campaign_view::confirmCampaignTurn(game);
     }
 
     if ((id == strategic_map_rules::zoomIn) || (id == strategic_map_rules::zoomOut))
@@ -1694,7 +1704,7 @@ void dispatchStrategicMapInput(Game * game, Input input, Session * session, Stra
         if ((hit == strategic_map_rules::mapControl) && (input.type == EventType::Down) && (input.x >= 0) &&
             (input.x < canvas::width))
         {
-            if (handleMapPointer(game, input, session, strategicMap))
+            if (handleMapCursor(game, input, session, strategicMap))
             {
                 return;
             }
@@ -1720,7 +1730,7 @@ void dispatchStrategicMapInput(Game * game, Input input, Session * session, Stra
         game->pressed = 0;
     }
 
-    if (navigateForces(game, session, strategicMap, id))
+    if (navigateCampaignRegiments(game, session, strategicMap, id))
     {
         return;
     }

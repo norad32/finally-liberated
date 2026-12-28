@@ -2,7 +2,7 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_feedback.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
@@ -20,8 +20,8 @@ struct Shields : test_support::BattleFeedback
     Shields()
     {
         auto & target = game->session.units.front();
-        target.capacity = 2;
-        target.flags = unit_flag::shielded;
+        target.shields = 2;
+        target.flags = unit_flag::multipleHits;
     }
 
     bool intercept(bool apply = true) { return combat::shieldHit(*game, game->session.units.front(), gun, apply); }
@@ -89,19 +89,19 @@ constexpr unsigned driveDisabled = 0x8000U;
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_StopTheDrive", "[battle][damage]")
 {
     roll(1U);
-    CHECK((target->disabledSlots & driveDisabled) != 0U);
+    CHECK((target->disabledWeaponSlotsAndDrive & driveDisabled) != 0U);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_PreventRepair_If_DriveDamageIsPermanent", "[battle][damage]")
 {
     roll(1U | permanent);
-    CHECK((target->markedSlots & driveDisabled) != 0U);
+    CHECK((target->markedWeaponSlotsAndDrive & driveDisabled) != 0U);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DisableListedWeapon", "[battle][damage]")
 {
     roll(2U | (3U << 16U));
-    CHECK(target->disabledSlots == (1U << 3U));
+    CHECK(target->disabledWeaponSlotsAndDrive == (1U << 3U));
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DestroyTitan_If_ReactorFails", "[battle][damage]")
@@ -113,19 +113,19 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DestroyTitan_If_ReactorFails", "[
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_ShowDamagedPart_If_WeaponIsLost", "[battle][damage]")
 {
     roll(2U | permanent | (3U << 16U) | (2U << 24U));
-    CHECK(target->damagedChannels == (1U << 2U));
+    CHECK(target->damagedSystems == (1U << 2U));
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DamageHull_If_TableListsNoPart", "[battle][damage]")
 {
     roll(0U);
-    CHECK(target->damage >= 3);
+    CHECK(target->hitsTaken >= 3);
 }
 
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DoNothingElse_If_TableListsLuckyEscape", "[battle][damage]")
 {
     roll(4U);
-    CHECK(((target->damage == 1) && (target->disabledSlots == 0U)));
+    CHECK(((target->hitsTaken == 1) && (target->disabledWeaponSlotsAndDrive == 0U)));
 }
 
 // The original reads the tile's column and row as pixels.
@@ -136,7 +136,7 @@ TEST_CASE("NextAim_Should_BeDeflectingTile_If_ShotWasDeflected", "[battle][damag
     const combat::Impact deflected{
         .result = combat::ImpactResult::Deflected,
         .point = {.x = 100, .y = 200},
-        .deflection = Tile{.column = 3, .row = 4},
+        .deflection = TilePosition{.column = 3, .row = 4},
     };
     CHECK(deflected.nextAim().x == 3);
     CHECK(deflected.nextAim().y == 4);

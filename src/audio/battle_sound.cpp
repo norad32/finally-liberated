@@ -30,7 +30,7 @@ void play(Game & game, const battle_event::ShotFired & event)
     weaponSound(&game, event.weapon, false);
 }
 
-void play(Game & game, const battle_event::CloseCombatStrike & event)
+void play(Game & game, const battle_event::CloseCombatHit & event)
 {
     closeCombatSound(&game, event.weapon);
 }
@@ -55,7 +55,7 @@ void play(Game & game, const battle_event::BlastLanded & event)
     areaSound(&game, event.weapon);
 }
 
-void play(Game & game, const battle_event::MemberLost & event)
+void play(Game & game, const battle_event::SquadMemberLost & event)
 {
     lossSound(&game, &game.session.units.at(event.unitIndex));
 }
@@ -68,7 +68,7 @@ void play(Game & game, const battle_event::UnitCrashed & /*event*/)
 // The original picks a sample here but never plays it.
 void play(Game & game, const battle_event::OccupantsCrushed & /*event*/)
 {
-    const CosmeticRandom random{game.rng};
+    const CosmeticRandom random{game.random};
     random.draw("collapse:1");
     random.draw("dispatch_sample:1");
 }

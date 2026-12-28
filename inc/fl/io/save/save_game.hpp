@@ -48,7 +48,7 @@ struct SavedRegiment
 struct SavedRegion
 {
     roster_file::RegionRecord region;
-    std::optional<SavedRegiment> garrison;
+    std::optional<SavedRegiment> rewardRegiment;
     std::vector<uint32_t> rewards;
     uint8_t enemyCount{}; // The highest bit is set if one of them is on its way.
     std::vector<SavedRegiment> enemies;
@@ -58,7 +58,7 @@ struct SavedRegion
     static void fields(auto & file, auto & saved)
     {
         file(saved.region);
-        file.template flagged<uint8_t>(saved.garrison);
+        file.template flagged<uint8_t>(saved.rewardRegiment);
         file.template counted<uint32_t>(saved.rewards);
         file(saved.enemyCount);
         file.repeated(saved.enemies, saved.enemyCount & regiment_record::countMask);
@@ -73,7 +73,7 @@ struct SavedCampaign
     uint32_t regionVersion{};
     std::vector<SavedRegion> regions;
     std::vector<SavedRegiment> regiments;
-    std::vector<SavedRosterCompany> reserves;
+    std::vector<SavedRosterCompany> transferList;
     std::vector<roster_file::DetachmentRecord> looseDetachments;
     uint32_t selectedRegiment{};
 
@@ -82,7 +82,7 @@ struct SavedCampaign
         file(saved.difficulty, saved.regionVersion);
         file.repeated(saved.regions, map_limits::regionCount);
         file.template counted<uint32_t>(saved.regiments);
-        file.template counted<uint32_t>(saved.reserves);
+        file.template counted<uint32_t>(saved.transferList);
         file.template counted<uint32_t>(saved.looseDetachments);
         file(saved.selectedRegiment);
     }
@@ -91,7 +91,7 @@ struct SavedCampaign
 struct SavedUnit
 {
     battle_file::UnitRecord unit;
-    std::optional<battle_file::AircraftRecord> aircraft;
+    std::optional<battle_file::FlyerRecord> flyer;
     std::optional<battle_file::EquipmentRecord> equipment;
     std::optional<battle_file::TitanRecord> titan;
     std::optional<battle_file::SquadRecord> squad;
@@ -100,8 +100,8 @@ struct SavedUnit
     {
         file(saved.unit);
         const auto has = [&saved](uint32_t flag) { return (saved.unit.flags & flag) != 0U; };
-        const bool equipped = has(unit_flag::shielded);
-        file.optional(saved.aircraft, has(unit_flag::aircraft));
+        const bool equipped = has(unit_flag::multipleHits);
+        file.optional(saved.flyer, has(unit_flag::flyer));
         file.optional(saved.equipment, equipped);
         file.optional(saved.titan, equipped && has(unit_flag::titan));
         file.optional(saved.squad, !equipped && has(unit_flag::squad));
@@ -151,18 +151,18 @@ struct SavedPlayer
     }
 };
 
-struct SavedPulse
+struct SavedMovingBarrage
 {
     static constexpr uint32_t vortexPage = 984;
 
-    battle_file::PulseRecord pulse;
-    std::optional<battle_file::PulseMotionRecord> motion;
+    battle_file::MovingBarrageRecord movingBarrage;
+    std::optional<battle_file::MovingBarrageMotionRecord> motion;
     uint16_t weapon{};
 
     static void fields(auto & file, auto & saved)
     {
-        file(saved.pulse);
-        file.optional(saved.motion, saved.pulse.page != vortexPage);
+        file(saved.movingBarrage);
+        file.optional(saved.motion, saved.movingBarrage.page != vortexPage);
         file(saved.weapon);
     }
 };
@@ -170,40 +170,40 @@ struct SavedPulse
 struct SavedBattle
 {
     battle_file::BattleRecord battle;
-    std::vector<battle_file::StructureRecord> structures;
+    std::vector<battle_file::BuildingRecord> buildings;
     std::vector<battle_file::ObjectiveRecord> objectives;
     std::vector<SavedPlayer> players;
     battle_file::SelectionRecord selection;
-    std::vector<SavedPulse> pulses;
+    std::vector<SavedMovingBarrage> movingBarrages;
     std::vector<battle_file::LossRecord> losses;
 
     static void fields(auto & file, auto & saved)
     {
         file(saved.battle);
-        file.template counted<uint16_t>(saved.structures);
+        file.template counted<uint16_t>(saved.buildings);
         file.template counted<uint32_t>(saved.objectives);
         file.template counted<uint32_t>(saved.players);
         file(saved.selection);
-        file.template counted<uint32_t>(saved.pulses);
+        file.template counted<uint32_t>(saved.movingBarrages);
         file.template counted<uint32_t>(saved.losses);
     }
 };
 
 struct SaveGame
 {
-    header_file::SlotRecord slot;
+    header_file::SlotRecord saveSlotRecord;
     header_file::CampaignRecord progress;
-    uint32_t sharedTurn{};
+    uint32_t playMode{};
     std::array<std::optional<SavedRegiment>, game_limits::armySlots> players;
     std::optional<SavedCampaign> campaign;
     std::optional<SavedBattle> battle;
 
     static void fields(auto & file, auto & saved)
     {
-        file(saved.slot, saved.progress, saved.sharedTurn);
-        const bool quick = (saved.slot.flags & session_flag::quickBattle) != 0U;
+        file(saved.saveSlotRecord, saved.progress, saved.playMode);
+        const bool quickBattleSetup = (saved.saveSlotRecord.flags & session_flag::quickBattle) != 0U;
 
-        if (quick)
+        if (quickBattleSetup)
         {
             for (auto & player : saved.players)
             {
@@ -211,8 +211,8 @@ struct SaveGame
             }
         }
 
-        file.optional(saved.campaign, !quick);
-        file.optional(saved.battle, quick || ((saved.slot.flags & session_flag::tacticalSave) != 0U));
+        file.optional(saved.campaign, !quickBattleSetup);
+        file.optional(saved.battle, quickBattleSetup || ((saved.saveSlotRecord.flags & session_flag::tacticalSave) != 0U));
     }
 };
 

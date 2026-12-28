@@ -10,12 +10,12 @@
 #include <cstdint>
 #include <span>
 
-/* After fifty misses scan in file order, then broaden the faction mask. Recycle the pool
+/* After fifty misses scan in file order, then broaden the nationality mask. Recycle the pool
    once before using the fallback. */
 std::array<char, record_size::rosterNameBytes>
-chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask)
+chooseName(Random * random, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask)
 {
-    constexpr auto recordBytes = record_size::detachmentLeaderBytes;
+    constexpr auto recordBytes = record_size::detachmentCommanderBytes;
     constexpr std::array<char, record_size::rosterNameBytes> fallback{"Eberhardt"};
     constexpr size_t randomAttempts = 50;
     const size_t count = pool.left / recordBytes;
@@ -32,7 +32,7 @@ chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t 
     {
         for (size_t i = 0; i < randomAttempts + count; i++)
         {
-            const size_t j = i < randomAttempts ? drawAt(rng, "add_detachment:1") % count : i - randomAttempts;
+            const size_t j = i < randomAttempts ? drawAt(random, "add_detachment:1") % count : i - randomAttempts;
             const auto row = records.subspan(recordBytes * j, recordBytes);
             Reader record = {.p = row.data(), .left = row.size(), .failed = false};
 
@@ -43,18 +43,18 @@ chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t 
             }
         }
 
-        constexpr uint32_t firstFaction = 0x0f000000U;
-        constexpr uint32_t secondFaction = 0xf0000000U;
-        constexpr uint32_t otherFactions = 0x00ff0000U;
-        uint32_t broad = otherFactions;
+        constexpr uint32_t firstArmyType = 0x0f000000U;
+        constexpr uint32_t secondArmyType = 0xf0000000U;
+        constexpr uint32_t otherArmyTypes = 0x00ff0000U;
+        uint32_t broad = otherArmyTypes;
 
-        if ((mask & firstFaction) != 0U)
+        if ((mask & firstArmyType) != 0U)
         {
-            broad = firstFaction;
+            broad = firstArmyType;
         }
-        else if ((mask & secondFaction) != 0U)
+        else if ((mask & secondArmyType) != 0U)
         {
-            broad = secondFaction;
+            broad = secondArmyType;
         }
 
         if (mask == broad)

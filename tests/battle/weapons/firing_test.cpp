@@ -1,14 +1,14 @@
 #include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -17,15 +17,15 @@
 namespace
 {
 
-struct Firing : test_support::Skirmish
+struct Firing : test_support::TwoUnits
 {
     Firing()
     {
-        session->pointer = 0;
+        session->cursor = 0;
         shooter->target = 1;
-        shooter->movement = 6;
+        shooter->movementPoints = 6;
         shooter->position.facing = board::standing(4);
-        type.speed = 4;
+        type.halfMovementRate = 4;
         foe.armour.front() = {10, 10, 10, 10, 10};
     }
 
@@ -43,8 +43,8 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_LaunchOneShotPerWeapon", "[battle]
 TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportOneShot_If_UnitFiresTwoWeapons", "[battle][firing]")
 {
     type.count = 2;
-    type.first.at(1) = 1;
-    type.second.at(1) = 80;
+    type.weaponsInSlot.at(1) = 1;
+    type.baseHitChance.at(1) = 80;
     type.weapon.at(1) = &gun;
     recordEvents();
     fire();
@@ -64,27 +64,27 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_ReportMissingTarget_If_NoEnemyIsIn
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendTheWeapon", "[battle][firing]")
 {
     fire();
-    CHECK(shooter->uses == 0);
+    CHECK(shooter->shotsRemaining == 0);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_KeepMovement_If_UnitMayMoveAndFire", "[battle][firing]")
 {
     fire();
-    CHECK(shooter->movement == 6);
+    CHECK(shooter->movementPoints == 6);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_EndMovement_If_UnitMovesOrFires", "[battle][firing]")
 {
     shooter->flags |= 0x10000U;
     fire();
-    CHECK(shooter->movement == 0);
+    CHECK(shooter->movementPoints == 0);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_CostMovement_If_UnitFiresAndMoves", "[battle][firing]")
 {
     shooter->flags |= 0x20000U;
     fire();
-    CHECK(shooter->movement == 2);
+    CHECK(shooter->movementPoints == 2);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_DoNothing_If_NoEnemyIsInRange", "[battle][firing]")
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_DoNothing_If_NoEnemyIsInRange", "[
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(Firing, "FireSelected_Should_WaitForTurn_If_VehicleFacesAway", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireSelected_Should_WaitForRotation_If_VehicleFacesAway", "[battle][firing]")
 {
     shooter->position.facing = board::standing(0);
     fire();
@@ -105,29 +105,29 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_SpendWholeDetachment_If_WeaponNeed
 {
     gun.flags = 0x40U;
     Unit & mate = add(type, 0, {.x = 6, .y = 10});
-    mate.uses = 1;
+    mate.shotsRemaining = 1;
     fire();
-    CHECK(mate.uses == 0);
+    CHECK(mate.shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_LaunchBarrageAtTile", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_LaunchBarrageAtTile", "[battle][firing]")
 {
     gun.flags = 0x20000000U;
-    fireCell(*game, {.x = 10, .y = 14});
+    fireAtLocation(*game, {.x = 10, .y = 14});
     CHECK(battle->shotCount == 1);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_WaitForItsImpact_If_EarlierImpactWasForgotten", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_WaitForItsImpact_If_EarlierImpactWasForgotten", "[battle][firing]")
 {
     gun.flags = 0x20000000U;
     battle->impactForgotten = true;
-    REQUIRE(fireCell(*game, {.x = 10, .y = 14}));
+    REQUIRE(fireAtLocation(*game, {.x = 10, .y = 14}));
     CHECK_FALSE(battle->impactForgotten);
 }
 
-TEST_CASE_METHOD(Firing, "FireCell_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "FireAtLocation_Should_DoNothing_If_WeaponNeedsLineOfSight", "[battle][firing]")
 {
-    fireCell(*game, {.x = 10, .y = 14});
+    fireAtLocation(*game, {.x = 10, .y = 14});
     CHECK(battle->shotCount == 0);
 }
 
@@ -165,20 +165,20 @@ TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firi
 namespace
 {
 
-// Two models have two shots each. Every shot hits and penetrates.
+// Two squad members have two shots each. Every shot hits and penetrates.
 struct SquadFire : Firing
 {
     int hitsBy(uint32_t unitClass)
     {
         type.flags = unitClass;
-        type.first.front() = 4;
-        type.second.front() = 120;
+        type.weaponsInSlot.front() = 4;
+        type.baseHitChance.front() = 120;
         gun.penetration = 100;
         foe.flags = unit_type_flag::infantry;
         shooter->flags |= unit_flag::squad;
-        shooter->memberDelays = {1, 0, 0, 0, 1};
+        shooter->squadMemberDelays = {1, 0, 0, 0, 1};
         target->flags |= unit_flag::squad;
-        target->memberDelays.fill(1);
+        target->squadMemberDelays.fill(1);
         fire();
         REQUIRE(battle->shotCount == 1);
         return battle->shots.front().hits;
@@ -187,7 +187,7 @@ struct SquadFire : Firing
 
 } // namespace
 
-TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireOneShotPerModel_If_SquadIsInfantry", "[battle][firing]")
+TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireOneShotPerSquadMember_If_SquadIsInfantry", "[battle][firing]")
 {
     CHECK(hitsBy(unit_type_flag::infantry) == 2);
 }
@@ -240,62 +240,61 @@ TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_LaunchVortexMissile", "[bat
 TEST_CASE_METHOD(MissileLaunch, "FireSelected_Should_FollowMissileToItsTarget", "[battle][firing]")
 {
     launch(2);
-    CHECK(battle->phase.is(Phase::FollowingShotToTile));
+    CHECK(battle->activity.is(BattleActivity::FollowingShotToTile));
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_SkipDisabledWeapon", "[battle][firing]")
 {
     type.count = 2;
     type.weapon.at(1) = &gun;
-    type.first.at(1) = 1;
-    shooter->disabledSlots = 1;
+    type.weaponsInSlot.at(1) = 1;
+    shooter->disabledWeaponSlotsAndDrive = 1;
     fire();
     CHECK(battle->shotCount == 1);
 }
 
 TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFiresIt", "[battle][firing]")
 {
-    constexpr int thirdBank = 2;
     type.key = 1504;
     type.flags = 0x70U;
     type.count = 4;
-    type.mount.front() = 3;
-    shooter->mounted.at(3) = &gun;
+    type.lastBankStarts.front() = 3;
+    shooter->weaponSlots.at(3) = &gun;
     shooter->flags |= unit_flag::titan;
-    shooter->uses = weapon_bank::cost(thirdBank);
-    battle->bank = thirdBank;
+    shooter->shotsRemaining = weapon_bank::cost(weapon_bank::oneShot);
+    battle->bank = weapon_bank::oneShot;
     shooter->art = target->art = nullptr;
-    timing->recoil.at(thirdBank).fill({.ms = {10}, .count = 1});
+    timing->recoil.at(weapon_bank::oneShot).fill({.ms = {10}, .count = 1});
     // A zero-length idle pose would never advance.
-    shooter->memberDelays.fill(1);
-    target->memberDelays.fill(1);
+    shooter->squadMemberDelays.fill(1);
+    target->squadMemberDelays.fill(1);
     fire();
     game->screen = Screen::Battle;
     battle->speed = 1;
     game->timers.schedule(battle->animation, battle, 10, 0);
-    REQUIRE((shooter->disabledSlots & binary::bit(3)) == 0U);
+    REQUIRE((shooter->disabledWeaponSlotsAndDrive & binary::bit(3)) == 0U);
 
     for (uint32_t now = 10; now <= 40; now += 10)
     {
         pollGame(game.get(), now);
     }
 
-    CHECK((shooter->disabledSlots & binary::bit(3)) != 0U);
+    CHECK((shooter->disabledWeaponSlotsAndDrive & binary::bit(3)) != 0U);
 }
 
-TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomGunDestroysItself", "[battle][firing]")
+TEST_CASE("FireSelected_Should_WaitForNextUnit_If_KustomKannonDestroysItself", "[battle][firing]")
 {
     // One volley in ten misfires.
     for (uint32_t i = 0; i < 100; i++)
     {
         Firing firing;
         firing.gun.flags = weapon_flag::effectClass | weapon_flag::kustomKannon;
-        firing.game->rng.counter = i;
+        firing.game->random.counter = i;
         firing.fire();
 
         if ((firing.shooter->flags & unit_flag::destroyed) != 0U)
         {
-            CHECK(firing.battle->phase.is(Phase::UnitDone));
+            CHECK(firing.battle->activity.is(BattleActivity::UnitDone));
             return;
         }
     }
@@ -311,14 +310,14 @@ TEST_CASE("FireSelected_Should_FollowTarget_If_DeflectingDragsterIsRightBesideIt
         const UnitType dragster{.key = unit_key::dragster, .count = 0};
         firing.add(dragster, 1, {.x = 10, .y = 15});
         firing.gun.flags = weapon_flag::indirectClass;
-        firing.battle->forceFields = true;
-        rebuildForceFields(*firing.session);
-        firing.game->rng.counter = i;
+        firing.battle->deflectorShields = true;
+        rebuildDeflectorShields(*firing.session);
+        firing.game->random.counter = i;
         firing.fire();
         REQUIRE(firing.battle->shotCount == 1);
 
-        if (firing.battle->shots.front().redirected && (firing.battle->shots.front().cell.y == 14) &&
-            (firing.battle->shots.front().cell.x == 10))
+        if (firing.battle->shots.front().redirected && (firing.battle->shots.front().tile.y == 14) &&
+            (firing.battle->shots.front().tile.x == 10))
         {
             CHECK(firing.battle->shots.front().target == 1);
             return;

@@ -1,8 +1,8 @@
 #include "battle/combat/tower_power.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -11,15 +11,15 @@
 namespace
 {
 
-struct Tower : test_support::Skirmish
+struct Tower : test_support::TwoUnits
 {
-    Tower() { type.second.front() = 50; }
+    Tower() { type.baseHitChance.front() = 50; }
 
-    void addSquads(int count, int side = 0, int distance = 3)
+    void addSquads(int count, int armyIndex = 0, int distance = 3)
     {
         for (int i = 0; i < count; i++)
         {
-            add(type, side, {.x = shooter->position.x, .y = shooter->position.y + distance}).flags |= unit_flag::squad;
+            add(type, armyIndex, {.x = shooter->position.x, .y = shooter->position.y + distance}).flags |= unit_flag::squad;
         }
     }
 
@@ -28,9 +28,9 @@ struct Tower : test_support::Skirmish
     {
         for (uint32_t i = 0; i < 100; i++)
         {
-            game->rng.counter = i;
+            game->random.counter = i;
 
-            if (const auto result = combat::towerPower(*session, Dice{game->rng}, *shooter))
+            if (const auto result = combat::towerPower(*session, Dice{game->random}, *shooter))
             {
                 return *result;
             }
@@ -45,8 +45,8 @@ struct Tower : test_support::Skirmish
 
         for (uint32_t i = 0; i < 100; i++)
         {
-            game->rng.counter = i;
-            count += combat::towerPower(*session, Dice{game->rng}, *shooter) ? 0 : 1;
+            game->random.counter = i;
+            count += combat::towerPower(*session, Dice{game->random}, *shooter) ? 0 : 1;
         }
 
         return count;

@@ -11,7 +11,7 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <cstdint>
@@ -43,19 +43,19 @@ struct Choices
 
 bool enemy(const Battlefield & battlefield, const Unit & unit, const Unit & other)
 {
-    return other.isActive() && hostile(battlefield, other.side, unit.side);
+    return other.isActive() && hostile(battlefield, other.armyIndex, unit.armyIndex);
 }
 
 bool canFight(const Unit & unit)
 {
-    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.dugIn ? 1 : 0).front().count != 0);
+    return (unit.timing != nullptr) && (unit.timing->closeCombat.at(unit.entrenched ? 1 : 0).front().count != 0);
 }
 
 void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
 {
     const Unit & target = battlefield.units.at(i);
 
-    if ((staggeredDistance(attacker.position, target.position) > attacker.unitType->speed) || !canFight(attacker) ||
+    if ((staggeredDistance(attacker.position, target.position) > attacker.unitType->halfMovementRate) || !canFight(attacker) ||
         !canFight(target))
     {
         return;
@@ -70,14 +70,14 @@ void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
 
     const int cost = routeCost(battlefield, attacker, target.position.x, target.position.y, true);
 
-    if ((cost != 0) && (cost <= attacker.movement + 1))
+    if ((cost != 0) && (cost <= attacker.movementPoints + 1))
     {
         c->close = value;
         c->contact = i;
     }
 }
 
-void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bool first, int i, int d, int points)
+void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bool first, int i, int d, int targetScore)
 {
     if (first)
     {
@@ -86,9 +86,10 @@ void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bo
             closeRating(battlefield, attacker, i, c);
         }
 
-        if (((points != 0) || ((attacker.flags & unit_flag::strikeCraft) == 0U)) && (points - (distancePenalty * d) > c->move))
+        if (((targetScore != 0) || ((attacker.flags & unit_flag::strikeCraft) == 0U)) &&
+            (targetScore - (distancePenalty * d) > c->move))
         {
-            c->move = points - (distancePenalty * d);
+            c->move = targetScore - (distancePenalty * d);
             c->approach = i;
         }
     }
@@ -104,7 +105,12 @@ void recordLaterTarget(const Battlefield & battlefield, bool first, int target, 
 
 /* The first gun also chooses the approach and whether to enter Close Combat. Later guns
    reuse its rating while the chosen distance fits. */
-void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const Weapon & weapon, int slot, Choices * c)
+void selectTarget(Battlefield & battlefield,
+                  Dice dice,
+                  Unit & attacker,
+                  const Weapon & weapon,
+                  int weaponSlotIndex,
+                  Choices * c)
 {
     const bool first = c->move == noScore;
     const bool indirect = !weapon.needsLineOfSight();
@@ -130,28 +136,29 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
             continue;
         }
 
-        const int points = targetValue(battlefield, dice, attacker, target, slot);
+        const int targetScore = targetValue(battlefield, dice, attacker, target, weaponSlotIndex);
         /* The initial search rates every enemy. Subsequent searches update the scratch target only
            for enemies in range. */
         c->scanned = i;
 
-        rateFirstTarget(c, attacker, battlefield, first, i, d, points);
+        rateFirstTarget(c, attacker, battlefield, first, i, d, targetScore);
 
-        if ((points == 0) || !weaponReaches(weapon, d))
+        if ((targetScore == 0) || !weaponReaches(weapon, d))
         {
             continue;
         }
 
-        if (((points > value) || ((points == value) && (d < range))) && hasLineOfSight(battlefield.map, attacker, target))
+        if (((targetScore > value) || ((targetScore == value) && (d < range))) &&
+            hasLineOfSight(battlefield.map, attacker, target))
         {
             best = i;
             range = d;
-            value = points;
+            value = targetScore;
         }
-        else if (indirect && ((target.flags & binary::bit(attacker.side)) != 0U) && (points > spotted))
+        else if (indirect && ((target.flags & binary::bit(attacker.armyIndex)) != 0U) && (targetScore > spotted))
         {
             fallback = i;
-            spotted = points;
+            spotted = targetScore;
         }
     }
 
@@ -179,10 +186,10 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
 
 void rateWeapon(Battlefield & battlefield, Dice dice, Unit & unit, Choices & c, int bank)
 {
-    if (weapon_bank::value(unit.uses, bank) != 0)
+    if (weapon_bank::value(unit.shotsRemaining, bank) != 0)
     {
         c.scanned = -1;
-        const WeaponProfile profile = weaponProfile(unit, bank);
+        const WeaponBank profile = weaponBank(unit, bank);
 
         for (int j = profile.first; j < profile.end; j++)
         {
@@ -219,7 +226,7 @@ Assessment chooseAction(Battlefield & battlefield, Unit & unit, Choices & c, int
 
     if (c.move == noScore)
     {
-        if (unit.movement == 0)
+        if (unit.movementPoints == 0)
         {
             result.holds = true;
             return result;
@@ -275,12 +282,13 @@ Assessment chooseAction(Battlefield & battlefield, Unit & unit, Choices & c, int
 
 Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
 {
-    if (((unit.flags & (unit_flag::noOrders | unit_flag::embarked)) != 0U) || ((unit.movement == 0) && (unit.uses == 0)))
+    if (((unit.flags & (unit_flag::done | unit_flag::embarked)) != 0U) ||
+        ((unit.movementPoints == 0) && (unit.shotsRemaining == 0)))
     {
         return {};
     }
 
-    /* The detachment's total includes parked aircraft, but no individual rating is installed
+    /* The detachment's total includes parked flyers, but no individual rating is installed
        until the plane enters play. */
     if (unit.isDestroyed() && (unit.position.y == -2))
     {
@@ -290,7 +298,7 @@ Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
     Choices c;
     int action = ai_order::fire;
 
-    for (int bank = 0; bank < 4; bank++)
+    for (int bank = weapon_bank::primary; bank < weapon_bank::banks; bank++)
     {
         rateWeapon(battlefield, dice, unit, c, bank);
 

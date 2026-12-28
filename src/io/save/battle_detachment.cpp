@@ -15,16 +15,16 @@ namespace save_io
 namespace
 {
 
-DetachmentContext detachmentContext(const Session & session, int side, int index)
+DetachmentContext detachmentContext(const Session & session, int armyIndex, int index)
 {
-    return {.side = side, .index = index, .experience = detachmentExperience(session, side, index)};
+    return {.armyIndex = armyIndex, .index = index, .experience = detachmentExperience(session, armyIndex, index)};
 }
 
 } // namespace
 
-std::optional<SavedDetachment> captureDetachment(const Session & session, int side, int index, const DetachmentCard & card)
+std::optional<SavedDetachment> captureDetachment(const Session & session, int armyIndex, int index, const DetachmentCard & card)
 {
-    const auto header = captureDetachmentHeader(session, detachmentContext(session, side, index), card);
+    const auto header = captureDetachmentHeader(session, detachmentContext(session, armyIndex, index), card);
 
     if (!header)
     {
@@ -37,7 +37,7 @@ std::optional<SavedDetachment> captureDetachment(const Session & session, int si
     {
         const Unit & unit = session.units.at(i);
 
-        if ((unit.side == side) && (unit.detachment == index) && !unit.detached)
+        if ((unit.armyIndex == armyIndex) && (unit.detachment == index) && !unit.detached)
         {
             saved.units.push_back(captureUnit(unit));
         }
@@ -49,12 +49,12 @@ std::optional<SavedDetachment> captureDetachment(const Session & session, int si
 bool restoreDetachment(LoadLog & log,
                        const SavedDetachment & saved,
                        Session & session,
-                       const Catalog & catalog,
-                       Random & rng,
-                       DetachmentSlot slot)
+                       const Catalogue & catalogue,
+                       Random & random,
+                       DetachmentSlot detachmentSlot)
 {
-    const auto context = detachmentContext(session, slot.side, slot.index);
-    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalog, context, slot.rosterIndex);
+    const auto context = detachmentContext(session, detachmentSlot.armyIndex, detachmentSlot.index);
+    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalogue, context, detachmentSlot.rosterIndex);
 
     if (!header)
     {
@@ -71,7 +71,7 @@ bool restoreDetachment(LoadLog & log,
 
             if ((unitSlot >= saved.units.size()) ||
                 !restoreUnit(
-                    log, saved.units.at(unitSlot), session, catalog, rng, *run.type, context, static_cast<int>(unitSlot)))
+                    log, saved.units.at(unitSlot), session, catalogue, random, *run.type, context, static_cast<int>(unitSlot)))
             {
                 return false;
             }
@@ -82,7 +82,7 @@ bool restoreDetachment(LoadLog & log,
 
     if (header->count == 0)
     {
-        session.armies.at(slot.side).detachmentFlags.at(slot.index) |= detachment_flag::spent;
+        session.armies.at(detachmentSlot.armyIndex).detachmentFlags.at(detachmentSlot.index) |= detachment_flag::done;
     }
 
     return true;

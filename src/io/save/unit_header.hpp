@@ -3,7 +3,7 @@
 #include "fl/io/save/save_game.hpp"
 #include <optional>
 
-struct Catalog;
+struct Catalogue;
 struct Session;
 struct Unit;
 
@@ -22,7 +22,7 @@ struct UnitHeader
 [[nodiscard]] std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
                                                           const battle_file::UnitRecord & record,
                                                           const Session & session,
-                                                          const Catalog & catalog,
+                                                          const Catalogue & catalogue,
                                                           Unit & unit,
                                                           int unitSlot);
 

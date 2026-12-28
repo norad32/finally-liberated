@@ -3,7 +3,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <functional>
@@ -23,7 +23,7 @@ int powerOf(Dice dice, const Unit & ally)
         return 2;
     }
 
-    if ((ally.flags & unit_flag::shielded) != 0U)
+    if ((ally.flags & unit_flag::multipleHits) != 0U)
     {
         return 1;
     }
@@ -42,7 +42,7 @@ std::optional<combat::TowerPower> combat::towerPower(const Battlefield & battlef
 
     for (const Unit & ally : battlefield.allUnits())
     {
-        if (hostile(battlefield, ally.side, tower.side) || !ally.isActive())
+        if (hostile(battlefield, ally.armyIndex, tower.armyIndex) || !ally.isActive())
         {
             continue;
         }
@@ -83,7 +83,7 @@ std::optional<combat::TowerPower> combat::towerPower(const Battlefield & battlef
 
     return TowerPower{
         .shots = shots,
-        .chance = tower.unitType->second.front() / peakTier * tier,
+        .chance = tower.unitType->baseHitChance.front() / peakTier * tier,
         .strength = strengthStep * (tier + 1),
     };
 }

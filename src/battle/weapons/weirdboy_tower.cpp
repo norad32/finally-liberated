@@ -1,12 +1,13 @@
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/combat/separation.hpp"
 #include "battle/combat/tower_power.hpp"
 #include "battle/weapons/recoil.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -15,11 +16,10 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -74,7 +74,7 @@ bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 
         if (!spark.flying && (spark.frame >= times.count))
         {
-            startFlight(battlefield.map, Dice{game.rng}, spark);
+            startFlight(battlefield.map, Dice{game.random}, spark);
             return true;
         }
 
@@ -92,25 +92,25 @@ bool advanceSpark(BattleGame & game, Spark & spark, int elapsed)
 void startOverload(Battlefield & battlefield, const Unit & tower, const Weapon & weapon)
 {
     Battle & battle = *battlefield.battle;
-    const int heading = board::heading(tower.position.facing);
+    const int facing = board::facing(tower.position.facing);
     battle.shots.at(battle.shotCount++) = Projectile{
         .weapon = &weapon,
         .source = battlefield.unitIndex(tower),
         .target = -1,
-        .cell = tower.position,
+        .tile = tower.position,
         .flight =
             {
-                .remaining = overloadMs + tower.timing->charge.at(heading).total(),
+                .remaining = overloadMs + tower.timing->charge.at(facing).total(),
                 .sheet = -1,
             },
         .data = TowerOverload{},
     };
-    battle.phase.awaitImpact();
+    battle.activity.awaitImpact();
 }
 
 void explode(BattleGame & game, Unit & tower)
 {
-    const int radius = 1 + (Dice{game.rng}.roll("overload_event:1") % 3);
+    const int radius = 1 + (Dice{game.random}.roll("overload_event:1") % 3);
 
     for (Unit & unit : game.battlefield.allUnits())
     {
@@ -118,7 +118,7 @@ void explode(BattleGame & game, Unit & tower)
 
         if (unit.isActive() && unit.isSquad() && (distance > 0) && (distance < radius))
         {
-            combat::removeAllMembers(game, unit, true);
+            combat::removeAllSquadMembers(game, unit, true);
         }
     }
 
@@ -131,7 +131,7 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
     const auto power =
         combat::towerPower(battlefield, dice, tower, [&](const Unit & ally) { addSpark(battlefield, dice, ally, tower); });
 
@@ -143,8 +143,8 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
 
     Weapon charged = weapon;
     charged.penetration = static_cast<int8_t>(power->strength);
-    const int chance = power->chance - coverValue(*mapCell(battlefield.map, target.position.x, target.position.y));
-    const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::heading(tower.position.facing));
+    const int chance = power->chance - coverValue(*mapTile(battlefield.map, target.position.x, target.position.y));
+    const Pixel muzzle = weapon::muzzle(battlefield.map, tower, 0, board::facing(tower.position.facing));
     const int angle = tileDirection(tower.position.x, tower.position.y, target.position.x, target.position.y, 0);
     // As in the original, no shot of a volley penetrates once a shield or armour has held.
     auto hit = combat::ImpactResult::Penetrated;
@@ -178,13 +178,13 @@ void weapon::fireTower(BattleGame & game, const Unit & tower, Unit & target, con
             .weapon = &weapon,
             .source = battlefield.unitIndex(tower),
             .target = battlefield.unitIndex(target),
-            .cell = target.position,
+            .tile = target.position,
             .flight =
                 {
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = firstShotMs + (shotSpacingMs * i),
-                    .height = weapon::mountHeight(tower, 0),
+                    .height = weapon::weaponSlotHeight(tower, 0),
                     .endHeight = board::elevationStep,
                 },
         };

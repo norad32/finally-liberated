@@ -1,4 +1,4 @@
-add_fl_library(fl_campaign regions.cpp forces.cpp)
+add_fl_library(fl_campaign regions.cpp regiments.cpp)
 target_link_libraries(fl_campaign PRIVATE fl_io)
 
 if(FL_BUILD_GAME)

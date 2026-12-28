@@ -10,7 +10,7 @@ struct Pixel
     int y{};
 };
 
-struct Tile
+struct TilePosition
 {
     int column{};
     int row{};

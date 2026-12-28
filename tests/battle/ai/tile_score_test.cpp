@@ -17,14 +17,14 @@ struct Objective
     Objective()
     {
         battlefield->flags = session_flag::quickBattle;
-        battlefield->skirmish.objectiveCount = 1;
-        battlefield->skirmish.objectives.front() = {20, 20};
+        battlefield->quickBattleRegion.objectiveCount = 1;
+        battlefield->quickBattleRegion.objectives.front() = {20, 20};
         battlefield->objectiveOwner.front() = 0;
     }
 
-    [[nodiscard]] int score(int side, int distance, OwnObjectives own) const
+    [[nodiscard]] int score(int armyIndex, int distance, OwnObjectives own) const
     {
-        return objectiveScore(*battlefield, side, {.x = 20, .y = 20 + distance}, own) / tile_score::positionWeight;
+        return objectiveScore(*battlefield, armyIndex, {.x = 20, .y = 20 + distance}, own) / tile_score::positionWeight;
     }
 };
 
@@ -47,6 +47,6 @@ TEST_CASE_METHOD(Objective, "ObjectiveScore_Should_CountOwnObjectiveOnlyNearby_I
 
 TEST_CASE("TerrainScore_Should_PreferBuildings", "[battle][ai]")
 {
-    CHECK(terrainScore(Cell{.terrain = board::buildingTerrain}) == tile_score::terrainBonus);
-    CHECK(terrainScore(Cell{}) == 0);
+    CHECK(terrainScore(Tile{.terrain = board::buildingTerrain}) == tile_score::terrainBonus);
+    CHECK(terrainScore(Tile{}) == 0);
 }

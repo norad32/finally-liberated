@@ -2,7 +2,7 @@
 
 #include "fl/audio/battle_sound.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <new>

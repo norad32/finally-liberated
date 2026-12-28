@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/battle/command.hpp"
+#include "fl/battle/battle_order.hpp"
 #include <expected>
 
 struct BattleGame;

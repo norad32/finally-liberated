@@ -39,14 +39,14 @@ std::unexpected<SaveError> refuseFile()
     return refuse(full ? SaveFailure::DiskFull : SaveFailure::NotWritable, std::generic_category().message(reason));
 }
 
-std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
+std::expected<void, SaveError> canSaveSession(const Session & session, int saveSlotNumber)
 {
     if (!session.strategicMap)
     {
-        return save_io::canSaveBattle(session, slot);
+        return save_io::canSaveBattle(session, saveSlotNumber);
     }
 
-    if ((slot == 0) || session.battle || (session.forceCount == 0))
+    if ((saveSlotNumber == 0) || session.battle || (session.campaignRegimentCount == 0))
     {
         return refuse(SaveFailure::Unsupported, "this campaign can't be saved");
     }
@@ -54,9 +54,9 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
     return {};
 }
 
-std::expected<void, SaveError> storeSlot(SaveFile & file, const Game & game, int slot, const char * title)
+std::expected<void, SaveError> storeSaveSlot(SaveFile & file, const Game & game, int saveSlotNumber, const char * title)
 {
-    const auto saved = captureSave(game, slot, title);
+    const auto saved = captureSave(game, saveSlotNumber, title);
 
     if (!saved)
     {
@@ -72,7 +72,7 @@ std::expected<void, SaveError> storeSlot(SaveFile & file, const Game & game, int
         return refuse(SaveFailure::NotLoadable, loaded.error().detail);
     }
 
-    if (!file.commit(slot, bytes))
+    if (!file.commit(saveSlotNumber, bytes))
     {
         return refuseFile();
     }
@@ -82,17 +82,17 @@ std::expected<void, SaveError> storeSlot(SaveFile & file, const Game & game, int
 
 } // namespace
 
-std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int slot, const char * title)
+std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int saveSlotNumber, const char * title)
 {
     const Session & session = game.session;
     save_io::SaveGame saved{
-        .slot = save_io::captureSlot(session, title, slot),
+        .saveSlotRecord = save_io::captureSaveSlot(session, title, saveSlotNumber),
         .progress = save_io::captureProgress(session),
-        .sharedTurn = static_cast<uint32_t>(game.sharedTurn),
+        .playMode = static_cast<uint32_t>(game.playMode),
     };
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
-    if (!quick)
+    if (!quickBattle)
     {
         saved.campaign = save_io::captureCampaign(session);
     }
@@ -102,7 +102,7 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
         saved.battle = save_io::captureBattle(session);
     }
 
-    if ((quick && !save_io::captureQuickRosters(session, saved.players)) || (!quick && !saved.campaign) ||
+    if ((quickBattle && !save_io::captureQuickBattleRosters(session, saved.players)) || (!quickBattle && !saved.campaign) ||
         (session.battle && !saved.battle))
     {
         return refuse(SaveFailure::NotLoadable, "a part of the game can't be saved");
@@ -111,11 +111,11 @@ std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int s
     return saved;
 }
 
-std::expected<Repairs, LoadError> loadSlot(Game * game, int slot)
+std::expected<Repairs, LoadError> loadSlot(Game * game, int saveSlotNumber)
 {
     constexpr size_t pathBytes = 24;
     std::array<char, pathBytes> path{};
-    text::write(path, "%d.dat", slot);
+    text::write(path, "%d.dat", saveSlotNumber);
     Asset file;
 
     if ((game->saves == nullptr) || !readAsset(game->saves, path.data(), &file))
@@ -123,17 +123,17 @@ std::expected<Repairs, LoadError> loadSlot(Game * game, int slot)
         return std::unexpected(LoadError{.kind = LoadFailure::Missing, .detail = std::format("cannot read {}", path.data())});
     }
 
-    return save_io::restoreSlot(*game, file.asFile().contents());
+    return save_io::restoreSaveSlot(*game, file.asFile().contents());
 }
 
-std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title)
+std::expected<void, SaveError> saveSlot(Game * game, int saveSlotNumber, const char * title)
 {
-    if (((*title) == 0) || (strlen(title) >= record_size::titleBytes) || (game->saves == nullptr) || (slot < 0))
+    if (((*title) == 0) || (strlen(title) >= record_size::titleBytes) || (game->saves == nullptr) || (saveSlotNumber < 0))
     {
         return refuse(SaveFailure::NotWritable, "no title or folder");
     }
 
-    if (auto allowed = canSaveSession(game->session, slot); !allowed)
+    if (auto allowed = canSaveSession(game->session, saveSlotNumber); !allowed)
     {
         return allowed;
     }
@@ -143,13 +143,13 @@ std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * titl
 
     for (int attempt = 0; attempt < temporaryAttempts; attempt++)
     {
-        const int number = drawAt(&game->rng, "temporary_save:1");
+        const int number = drawAt(&game->random, "temporary_save:1");
 
         const auto result = file.tryCreate(game->saves, number);
 
         if (result == SaveFile::CreateResult::Created)
         {
-            return storeSlot(file, *game, slot, title);
+            return storeSaveSlot(file, *game, saveSlotNumber, title);
         }
 
         if (result != SaveFile::CreateResult::NameInUse)

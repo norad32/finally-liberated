@@ -10,21 +10,21 @@
 namespace
 {
 
-bool isSlope(const Cell & cell)
+bool isSlope(const Tile & tile)
 {
-    const int tile = cell.flags >> 7U;
-    return (tile != 0) && (tile < board::firstFlatTile);
+    const int tileNumber = tile.flags >> 7U;
+    return (tileNumber != 0) && (tileNumber < board::firstFlatTile);
 }
 
 } // namespace
 
 int groundY(const Map & map, Position position)
 {
-    const Cell * cell = mapCell(map, position.x, position.y);
+    const Tile * tile = mapTile(map, position.x, position.y);
     int y = (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::halfTile : 0) -
-            binary::masked(cell->flags, board::elevationMask);
+            binary::masked(tile->flags, board::elevationMask);
 
-    if (isSlope(*cell) && (map.sets.at(binary::masked(cell->flags, board::setMask)).kind != 0))
+    if (isSlope(*tile) && (map.sets.at(binary::masked(tile->flags, board::setMask)).kind != 0))
     {
         y -= board::quarterTile;
     }
@@ -34,9 +34,9 @@ int groundY(const Map & map, Position position)
 
 int screenY(const Map & map, Position position)
 {
-    const Cell * cell = mapCell(map, position.x, position.y);
+    const Tile * tile = mapTile(map, position.x, position.y);
     return (position.y * board::tilePixels) + ((binary::parity(position.x) == 0) ? board::elevationStep : 0) -
-           binary::masked(cell->flags, board::elevationMask) - (isSlope(*cell) ? board::quarterTile : 0);
+           binary::masked(tile->flags, board::elevationMask) - (isSlope(*tile) ? board::quarterTile : 0);
 }
 
 Position combat::clampToMap(const Map & map, Position position)
@@ -56,7 +56,7 @@ int combat::longestSide(Pixel from, Pixel to)
     return std::max(abs(to.x - from.x), abs(to.y - from.y));
 }
 
-/* Mount and armour offsets share the same projection, including the
+/* Weapon slot and armour offsets share the same projection, including the
    separate truncations on diagonal bearings. */
 Pixel combat::project(int direction, Pixel offset)
 {

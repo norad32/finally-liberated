@@ -4,7 +4,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -79,9 +79,9 @@ TEST_CASE_METHOD(Flame, "Flame_Should_BurnBesideItsTip_If_TwoTilesFromShooter", 
     CHECK_FALSE(besideShooter.isDestroyed());
 }
 
-TEST_CASE_METHOD(Flame, "Flame_Should_SpareAircraftInTheAir", "[battle][weapons]")
+TEST_CASE_METHOD(Flame, "Flame_Should_SpareFlyerInTheAir", "[battle][weapons]")
 {
-    target->flags |= unit_flag::aircraft;
+    target->flags |= unit_flag::flyer;
     target->altitude = 64;
     fireOften();
     CHECK_FALSE(target->isDestroyed());
@@ -95,9 +95,9 @@ TEST_CASE_METHOD(Flame, "Flame_Should_HitLargeUnitOnce_If_ItCoversSeveralTiles",
 
     for (int i = 0; i < 20; i++)
     {
-        target->damage = 0;
+        target->hitsTaken = 0;
         fire();
-        most = std::max(most, target->damage);
+        most = std::max(most, target->hitsTaken);
     }
 
     CHECK(most == 1);

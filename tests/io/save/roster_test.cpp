@@ -1,6 +1,6 @@
 #include "fl/battle/army.hpp"
-#include "fl/campaign/forces.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/campaign/regiments.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
@@ -20,38 +20,38 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 using test_support::RosterSave;
 
-struct VeteranForce : RosterSave
+struct VeteranRegiment : RosterSave
 {
     const UnitType type{.key = 102};
     DetachmentCard card{.key = 11017, .count = 3, .unitTypes = {&type, &type, &type}};
     std::vector<uint8_t> bytes;
 
-    VeteranForce()
+    VeteranRegiment()
     {
-        useCampaignForce();
-        game->catalog.detachmentCards = &card;
-        game->catalog.detachmentCardCount = 1;
-        force.name = {'F', 'o', 'x'};
-        force.actions = 1;
-        force.roster.region = 8;
-        force.labels.front().front() = {'I', 'V'};
-        force.labels.front().back() = {'R', 'e', 'd'};
-        force.cards.front() = &card;
-        force.slots.front() = 3;
-        force.roster.serial.front() = 5;
-        force.roster.nextSerial.front() = 9;
-        force.roster.experience.front() = 2;
-        force.roster.strength.front() = 2;
-        force.roster.live.front() = 0xa00000U;
+        useCampaignRegiment();
+        game->catalogue.detachmentCards = &card;
+        game->catalogue.detachmentCardCount = 1;
+        campaignRegiment.name = {'F', 'o', 'x'};
+        campaignRegiment.actions = 1;
+        campaignRegiment.roster.region = 8;
+        campaignRegiment.labels.front().front() = {'I', 'V'};
+        campaignRegiment.labels.front().back() = {'R', 'e', 'd'};
+        campaignRegiment.cards.front() = &card;
+        campaignRegiment.detachmentSlots.front() = 3;
+        campaignRegiment.roster.serial.front() = 5;
+        campaignRegiment.roster.nextSerial.front() = 9;
+        campaignRegiment.roster.experience.front() = 2;
+        campaignRegiment.roster.strength.front() = 2;
+        campaignRegiment.roster.live.front() = 0xa00000U;
     }
 
-    void restore(CampaignForce & destination)
+    void restore(CampaignRegiment & destination)
     {
         // Imported regiments borrow the original name and deployment grid.
         const auto saved = savedRoster();
         bytes.assign(saved.begin(), saved.end());
         Reader reader{.p = bytes.data(), .left = bytes.size()};
-        REQUIRE(readForce(&destination, &reader, &game->catalog));
+        REQUIRE(readCampaignRegiment(&destination, &reader, &game->catalogue));
     }
 };
 
@@ -66,23 +66,27 @@ std::vector<uint8_t> named(char name)
 
 } // namespace
 
-TEST_CASE_METHOD(VeteranForce, "ReadForce_Should_RestoreNonAdjacentSurvivorsFromSavedRegiment", "[io][save][roundtrip]")
+TEST_CASE_METHOD(VeteranRegiment,
+                 "ReadCampaignRegiment_Should_RestoreNonAdjacentSurvivorsFromSavedRegiment",
+                 "[io][save][roundtrip]")
 {
-    CampaignForce restored{};
+    CampaignRegiment restored{};
     restore(restored);
     CHECK(restored.roster.live.front() == 0xa00000U);
 }
 
-TEST_CASE_METHOD(VeteranForce, "ReadForce_Should_RestoreVacantSlotsBeforeSurvivingDetachment", "[io][save][roundtrip]")
+TEST_CASE_METHOD(VeteranRegiment,
+                 "ReadCampaignRegiment_Should_RestoreVacantSlotsBeforeSurvivingDetachment",
+                 "[io][save][roundtrip]")
 {
-    CampaignForce restored{};
+    CampaignRegiment restored{};
     restore(restored);
-    CHECK(restored.slots.front() == 3);
+    CHECK(restored.detachmentSlots.front() == 3);
 }
 
-TEST_CASE_METHOD(VeteranForce, "SaveSlot_Should_ReproduceCampaignSaveAfterReimportingRegiment", "[io][save][roundtrip]")
+TEST_CASE_METHOD(VeteranRegiment, "SaveSlot_Should_ReproduceCampaignSaveAfterReimportingRegiment", "[io][save][roundtrip]")
 {
-    restore(force);
+    restore(campaignRegiment);
     const auto original = read("0.dat");
     REQUIRE(store());
     CHECK(read("0.dat") == original);
@@ -101,7 +105,7 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_LeaveStrategicGridEmpty_If_UnitsHa
     CHECK(savedRoster().substr(34, 16) == "\0\0\0\0\xfe\xff\xff\xff\0\0\0\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitAiRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
+TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitComputerRoster_If_QuickBattleIsSinglePlayer", "[io][save][roster]")
 {
     CHECK(savedRoster().substr(4130, 12) == "\0\0\0\0\0\0\0\0\0\0\0\0"sv);
 }
@@ -128,31 +132,31 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_Playing
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateRegionAndActions_If_RegimentWasImported", "[io][save][roster]")
 {
-    useCampaignForce();
+    useCampaignRegiment();
     std::array<uint8_t, 4130> source{};
     source.at(32) = 8;
     source.at(33) = 1;
-    force.source.assign(source.begin(), source.end());
-    force.roster.region = 34;
-    force.actions = 0;
+    campaignRegiment.source.assign(source.begin(), source.end());
+    campaignRegiment.roster.region = 34;
+    campaignRegiment.actions = 0;
     CHECK(savedRoster().substr(32, 2) == "\x22\0"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_PreserveImportedDeploymentGrid", "[io][save][roster]")
 {
-    useCampaignForce();
+    useCampaignRegiment();
     std::array<uint8_t, 4130> source{};
     source.back() = 0xf3;
-    force.source.assign(source.begin(), source.end());
+    campaignRegiment.source.assign(source.begin(), source.end());
     CHECK(savedRoster().substr(4129, 1) == "\xf3"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_PreserveAutosave_If_ImportedRegimentIsShort", "[io][save][roster]")
 {
-    useCampaignForce();
+    useCampaignRegiment();
     write("0.dat", "previous");
     const std::array<uint8_t, 4129> source{};
-    force.source.assign(source.begin(), source.end());
+    campaignRegiment.source.assign(source.begin(), source.end());
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }

@@ -18,12 +18,12 @@ struct Ridge
     {
         map.width = 9;
         map.height = 8;
-        map.cells.allocate(72);
-        REQUIRE(map.cells);
+        map.tiles.allocate(72);
+        REQUIRE(map.tiles);
         obstacle().flags = 0x10;
     }
 
-    Cell & obstacle() { return map.cells.at((4 * map.height) + map_limits::rowBias); }
+    Tile & obstacle() { return map.tiles.at((4 * map.height) + map_limits::rowBias); }
 };
 
 } // namespace
@@ -41,7 +41,7 @@ TEST_CASE_METHOD(Ridge, "LineOfSight_Should_BeBlocked_If_FeatureRaisesRidgeAbove
 
 TEST_CASE_METHOD(Ridge, "LineOfSight_Should_AllowReciprocalShot_If_RisingShotClearsOnHeightTie", "[battle][sight]")
 {
-    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 0x30;
+    map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 0x30;
     REQUIRE(hasLineOfSight(map, 2, 0, 1, 8, 0, 4));
     CHECK(hasLineOfSight(map, 8, 0, 4, 2, 0, 1));
 }
@@ -52,18 +52,18 @@ TEST_CASE_METHOD(Ridge, "LineOfSight_Should_IgnoreFeatureOnTargetTile", "[battle
     CHECK(hasLineOfSight(map, 2, 0, 1, 4, 0, 1));
 }
 
-TEST_CASE_METHOD(Ridge, "TraceField_Should_StopAtFirstFieldAlongRay", "[battle][sight]")
+TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_StopAtFirstDeflectorShieldAlongRay", "[battle][sight]")
 {
-    obstacle() = Cell{.feature = 8};
-    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    const auto field = traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
-    CHECK((field && (field->column == 4)));
+    obstacle() = Tile{.feature = 8};
+    map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
+    const auto shieldTile = traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
+    CHECK((shieldTile && (shieldTile->column == 4)));
 }
 
-TEST_CASE_METHOD(Ridge, "TraceField_Should_IgnoreFieldBehindRidge", "[battle][sight]")
+TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_IgnoreDeflectorShieldBehindRidge", "[battle][sight]")
 {
-    map.cells.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    CHECK_FALSE(traceField(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
+    map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
+    CHECK_FALSE(traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
 }
 
 TEST_CASE("SightHeight_Should_FollowAltitude", "[battle][sight]")

@@ -6,7 +6,7 @@ void map_input::scrollAtEdge(Game & game)
 {
     auto & session = game.session;
 
-    if (!game.keyboard_focus || !session.view.pointerOnMap)
+    if (!game.keyboard_focus || !session.view.cursorOnMap)
     {
         return;
     }
@@ -25,7 +25,7 @@ void map_input::scrollAtEdge(Game & game)
     }
 
     if ((game.screen != Screen::Deploy) &&
-        ((game.screen != Screen::Battle) || (session.turn != session.viewer) || !session.battle->phase.idle()))
+        ((game.screen != Screen::Battle) || (session.currentPlayer != session.viewer) || !session.battle->activity.idle()))
     {
         return;
     }

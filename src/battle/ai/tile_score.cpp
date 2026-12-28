@@ -27,23 +27,23 @@ constexpr int unitWeight = 25;
 
 } // namespace
 
-/* Count visible occupied cells, including a large vehicle's secondary cells. The bonus
-   saturates after the second cell. */
-int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t * threats)
+/* Count visible occupied tiles, including a large vehicle's secondary tiles. The bonus
+   saturates after the second tile. */
+int threatInLineOfSight(const Battlefield & battlefield, int armyIndex, const uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
+    const std::span tiles{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
     int count = 0;
 
     for (const Unit & other : battlefield.allUnits())
     {
         const Position position = other.position;
 
-        if (!hostile(battlefield, side, other.side) || !other.isActive() || (position.y < 0))
+        if (!hostile(battlefield, armyIndex, other.armyIndex) || !other.isActive() || (position.y < 0))
         {
             continue;
         }
 
-        if (binary::masked(storage::at(cells, cellIndex(battlefield.map, position.x, position.y)), board::inLineOfSight) != 0)
+        if (binary::masked(storage::at(tiles, tileIndex(battlefield.map, position.x, position.y)), board::inLineOfSight) != 0)
         {
             count++;
         }
@@ -53,8 +53,8 @@ int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t
             position,
             [&](Position tile)
             {
-                if ((mapCell(battlefield.map, tile.x, tile.y) != nullptr) &&
-                    (binary::masked(storage::at(cells, cellIndex(battlefield.map, tile.x, tile.y)), board::inLineOfSight) != 0))
+                if ((mapTile(battlefield.map, tile.x, tile.y) != nullptr) &&
+                    (binary::masked(storage::at(tiles, tileIndex(battlefield.map, tile.x, tile.y)), board::inLineOfSight) != 0))
                 {
                     count++;
                 }
@@ -71,7 +71,7 @@ int threatInLineOfSight(const Battlefield & battlefield, int side, const uint8_t
 
 int spacingScore(const Battlefield & battlefield, const Unit & unit, Position position, uint32_t ignored)
 {
-    constexpr int neighborRadius = 8;
+    constexpr int neighbourRadius = 8;
     constexpr int nearbyBonus = 7;
     int score = 0;
     int nearby = 0;
@@ -79,14 +79,15 @@ int spacingScore(const Battlefield & battlefield, const Unit & unit, Position po
     // Direct neighbours use up the same three places, so the order matters.
     for (const Unit & other : battlefield.allUnits() | std::views::reverse)
     {
-        if ((&other == &unit) || (other.side != unit.side) || (other.position.y < 0) || ((other.flags & ignored) != 0U))
+        if ((&other == &unit) || (other.armyIndex != unit.armyIndex) || (other.position.y < 0) ||
+            ((other.flags & ignored) != 0U))
         {
             continue;
         }
 
         const int distance = staggeredDistance(position, other.position);
 
-        if (distance > neighborRadius)
+        if (distance > neighbourRadius)
         {
             continue;
         }
@@ -106,14 +107,15 @@ int spacingScore(const Battlefield & battlefield, const Unit & unit, Position po
     return score;
 }
 
-int terrainScore(const Cell & cell)
+int terrainScore(const Tile & tile)
 {
-    const int terrain = board::terrainKind(cell.terrain);
-    const bool useful = (terrain == 1) || (terrain == 3) || (terrain == board::buildingTerrain);
+    const int terrain = board::terrainKind(tile.terrain);
+    const bool useful =
+        (terrain == board::difficultTerrain) || (terrain == board::impassableToVehicles) || (terrain == board::buildingTerrain);
     return useful ? tile_score::terrainBonus : 0;
 }
 
-int objectiveScore(const Battlefield & battlefield, int side, Position position, OwnObjectives own)
+int objectiveScore(const Battlefield & battlefield, int armyIndex, Position position, OwnObjectives own)
 {
     const Region & region = *battleRegion(battlefield);
     int score = 0;
@@ -123,7 +125,7 @@ int objectiveScore(const Battlefield & battlefield, int side, Position position,
         const auto & objective = region.objectives.at(i);
         const int distance = staggeredDistance(
             position.x, position.y, static_cast<int32_t>(objective.front()), static_cast<int32_t>(objective.at(1)));
-        const bool held = battlefield.objectiveOwner.at(i) == battlefield.armies.at(side).faction - faction_id::imperial;
+        const bool held = battlefield.objectiveOwner.at(i) == battlefield.armies.at(armyIndex).armyType - army_type::imperial;
 
         if (distance <= objectiveRadius)
         {

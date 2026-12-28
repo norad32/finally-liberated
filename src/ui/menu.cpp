@@ -1,13 +1,13 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
@@ -16,7 +16,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
@@ -50,9 +50,9 @@ constexpr int maximumVolume = 127;
 constexpr int corner = 16;
 constexpr int borderPitch = 24;
 constexpr int footerHeight = 60;
-constexpr int hintLeft = 15;
-constexpr int hintTop = 456;
-constexpr int hintWidth = 450;
+constexpr int messageBarLeft = 15;
+constexpr int messageBarTop = 456;
+constexpr int messageBarWidth = 450;
 constexpr int tutorialMessage = 10050;
 constexpr int load = 2098;
 constexpr int intro = 104;
@@ -75,7 +75,7 @@ constexpr int no = 14;
 namespace
 {
 
-bool menuControls(Game * game, const char * root, File res)
+bool menuControls(Game * game, const char * root, File resourceFile)
 {
     static constexpr std::array<int, 7> ids = {
         {
@@ -88,10 +88,9 @@ bool menuControls(Game * game, const char * root, File res)
             menu_id::exitGame,
         },
     };
-    const Reader strings = resource(res, "MainStr");
-    Reader dialog = resource(res, "Main_Screen");
+    const Reader strings = resource(resourceFile, "MainStr");
+    Reader dialog = resource(resourceFile, "Main_Screen");
 
-    // Only the comparison host needs the original Win32 resource string.
     if ((game->background.pixels == nullptr) &&
         !message(strings, menu_layout::versionMessage, game->referenceVersion.data(), sizeof game->referenceVersion))
     {
@@ -232,36 +231,39 @@ namespace
 
 bool loadInterface(Game * game, const char * root)
 {
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(root, "spmarine.res", &res))
+    if (!readAsset(root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
-    bool valid = menuControls(game, root, res.asFile());
-    res = {};
+    bool valid = menuControls(game, root, resourceFile.asFile());
+    resourceFile = {};
 
-    if (!valid || !readAsset(root, "globstr.res", &res))
-    {
-        return false;
-    }
-
-    valid = message(resource(res.asFile(), "Strings"), menu_layout::exitMessage, game->question.data(), sizeof game->question);
-    res = {};
-
-    if (!valid || !readAsset(root, "win.res", &res))
+    if (!valid || !readAsset(root, "globstr.res", &resourceFile))
     {
         return false;
     }
 
     valid = message(
-        resource(res.asFile(), "WindowMess"), menu_layout::disabledMessage, game->disabled.data(), sizeof game->disabled);
-    res = {};
+        resource(resourceFile.asFile(), "Strings"), menu_layout::exitMessage, game->question.data(), sizeof game->question);
+    resourceFile = {};
+
+    if (!valid || !readAsset(root, "win.res", &resourceFile))
+    {
+        return false;
+    }
+
+    valid = message(resource(resourceFile.asFile(), "WindowMess"),
+                    menu_layout::disabledMessage,
+                    game->disabled.data(),
+                    sizeof game->disabled);
+    resourceFile = {};
     return valid && readAsset(root, "char1216.fnt", &game->font) &&
            ((game->background.pixels != nullptr) || imageLoad(root, "tga/mainmenu.tga", &game->background, true)) &&
            (game->background.width == canvas::width) && (game->background.height == canvas::height) &&
-           imageLoad(root, "mouse.msk", &game->pointer, false) && imageLoad(root, "tga/im0.tga", &game->panel, true) &&
+           imageLoad(root, "mouse.msk", &game->cursor, false) && imageLoad(root, "tga/im0.tga", &game->panel, true) &&
            imageLoad(root, "bin/impbrdrc.img", &game->corner, false) && (game->corner.frames == 4) &&
            imageLoad(root, "bin/impbrdrh.img", &game->horizontal, false) &&
            imageLoad(root, "tga/or0.tga", &game->ork_panel, true) &&
@@ -276,10 +278,10 @@ bool loadInterface(Game * game, const char * root)
 void startPlaylist(Game * game)
 {
     // Keep the gameplay random sequence independent of the installed music.
-    shuffleTracks(&game->rng, game->playlist.data());
-    playMovie(game, "video/SSI_log.smk");
-    playMovie(game, "video/HDIlogo2.smk");
-    playMovie(game, "video/FlIntro.smk");
+    shuffleTracks(&game->random, game->playlist.data());
+    playCinematic(game, "video/SSI_log.smk");
+    playCinematic(game, "video/HDIlogo2.smk");
+    playCinematic(game, "video/FlIntro.smk");
     game->x = canvas::width / 2;
     game->y = canvas::height / 2;
     game->hover = -1;
@@ -295,8 +297,8 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     game->ini = ini;
     game->keyboard_focus = true;
     game->initial_counter = tick;
-    game->rng.state = 1;
-    game->rng.counter = game->now = tick;
+    game->random.state = 1;
+    game->random.counter = game->now = tick;
     game->last_column = game->last_row = -1;
     battle_sound::listen(*game);
     battle_poses::listen(*game);
@@ -324,9 +326,9 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
     }
 
     if (!imageLoad(root, "bin/uniticon.img", &game->unit_icons, false) ||
-        !imageLoad(root, "bin/cardicon.img", &game->card_icons, false) || !loadCatalog(root, &game->catalog))
+        !imageLoad(root, "bin/cardicon.img", &game->card_icons, false) || !loadCatalogue(root, &game->catalogue))
     {
-        std::println(stderr, "Invalid icon or unit/weapon catalog");
+        std::println(stderr, "Invalid icon or unit/weapon catalogue");
         return false;
     }
 
@@ -364,7 +366,7 @@ bool startGame(Game * game, const char * root, const char * ini, uint32_t tick)
 
 void freeGame(Game * game)
 {
-    if ((game->setup.count != 0) || game->quick)
+    if ((game->setup.count != 0) || game->quickBattleSetup)
     {
         closeSetup(game);
     }
@@ -386,7 +388,7 @@ const Bitmap & wallpaper(const Session & session)
 {
     // Four armies leave no valid owner after the battle.
     const auto owner = static_cast<size_t>(session.viewer);
-    const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).faction == faction_id::ork);
+    const bool ork = (owner < session.armies.size()) && (session.armies.at(owner).armyType == army_type::ork);
     return session.view.wallpapers.at(static_cast<size_t>(ork));
 }
 
@@ -400,8 +402,8 @@ void framePanel(Game * game, Rect rect, const Image * wall)
     const Image * corner = ork ? &game->ork_corner : &game->corner;
     const Image * horizontal = ork ? &game->ork_horizontal : &game->horizontal;
     const Image * vertical = ork ? &game->ork_vertical : &game->vertical;
-    /* Both factions use the Imperial wall inside their own border. */
-    tile(surface, rect, game->screen == Screen::Loadout ? &game->panel : wall);
+    /* Both army types use the Imperial wall inside their own border. */
+    tile(surface, rect, game->screen == Screen::OptionalWeapons ? &game->panel : wall);
 
     for (int i = 0; i < 4; i++)
     {
@@ -431,13 +433,13 @@ void drawPanel(Game * game, Rect rect)
     framePanel(game, rect, &wallpaper(game->session));
 }
 
-void drawSlotPanel(Game * game)
+void drawSaveSlotPanel(Game * game)
 {
     Picker * picker = &game->picker;
     const Image * wall =
         (picker->parent == Screen::Battle) || (picker->parent == Screen::StrategicMap) ? &picker->wallpaper : &game->panel;
 
-    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.viewer).faction == faction_id::ork))
+    if ((picker->parent == Screen::Battle) && (game->session.armies.at(game->session.viewer).armyType == army_type::ork))
     {
         wall = &wallpaper(game->session);
     }
@@ -457,7 +459,7 @@ void panel(Game * game, const char * question)
                              ? &game->panel
                              : &wallpaper(game->session);
 
-    if (game->screen == Screen::SlotError)
+    if (game->screen == Screen::SaveSlotError)
     {
         wall = game->picker.parent == Screen::Battle ? &game->panel : &game->picker.wallpaper;
     }
@@ -503,11 +505,11 @@ void drawButtons(Game * game, std::span<const Button> buttons, int count, bool a
 void drawPrompt(Game * game, const char * text)
 {
     panel(game, text);
-    std::span<const Button> buttons = game->screen == Screen::EndTurn ? game->session.battleView->arrows : game->answers;
+    std::span<const Button> buttons = game->screen == Screen::EndPhase ? game->session.battleView->arrows : game->answers;
 
     if (game->screen == Screen::Unspent)
     {
-        buttons = game->quick_arrows;
+        buttons = game->quick_battle_arrows;
     }
 
     if (game->screen == Screen::StrategicMapOrders)
@@ -517,10 +519,10 @@ void drawPrompt(Game * game, const char * text)
 
     drawButtons(game,
                 buttons,
-                (game->screen == Screen::Disabled) || (game->screen == Screen::SlotError) ||
+                (game->screen == Screen::Disabled) || (game->screen == Screen::SaveSlotError) ||
                         (game->screen == Screen::SoundError) || (game->screen == Screen::Vanquished) ||
-                        (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapSpent) ||
-                        (game->screen == Screen::EmptyArmy) || (game->screen == Screen::ZoneLimit)
+                        (game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapDone) ||
+                        (game->screen == Screen::EmptyArmy) || (game->screen == Screen::DeploymentAreaLimit)
                     ? 1
                     : 2,
                 true);
@@ -533,9 +535,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
 {
     drawSession(game);
 
-    if ((game->screen == Screen::Settings) || (picker && (game->picker.parent == Screen::Settings)))
+    if ((game->screen == Screen::Options) || (picker && (game->picker.parent == Screen::Options)))
     {
-        drawSettings(game);
+        drawOptions(game);
     }
 
     if (picker)
@@ -548,21 +550,21 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, game->session.view.leave.data());
     }
 
-    if (game->screen == Screen::ZoneLimit)
+    if (game->screen == Screen::DeploymentAreaLimit)
     {
-        drawPrompt(game, game->session.view.zone_warning.data());
+        drawPrompt(game, game->session.view.deploymentAreaWarning.data());
     }
 
-    if (game->screen == Screen::EndTurn)
+    if (game->screen == Screen::EndPhase)
     {
         const Battle * battle = game->session.battle.get();
         const BattleView & view = *game->session.battleView;
-        drawPrompt(game, (battle->noSelection ? view.spent_question : view.end_question).data());
+        drawPrompt(game, (battle->noSelection ? view.detachmentDoneQuestion : view.end_question).data());
     }
 
-    if (game->screen == Screen::ShutdownField)
+    if (game->screen == Screen::ShutdownKustomForceField)
     {
-        drawPrompt(game, game->session.battleView->field_question.data());
+        drawPrompt(game, game->session.battleView->kustomForceFieldPrompt.data());
     }
 
     if (game->screen == Screen::Vanquished)
@@ -575,7 +577,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
         drawPrompt(game, game->session.battleView->order_error.data());
     }
 
-    if (((game->screen == Screen::Deploy) || (game->screen == Screen::Battle)) && (game->session.pointer != 0))
+    if (((game->screen == Screen::Deploy) || (game->screen == Screen::Battle)) && (game->session.cursor != 0))
     {
         static constexpr std::array<std::array<int, 2>, 13> hotspots = {
             {
@@ -594,9 +596,9 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
                 {10, 19},
             },
         };
-        const int index = game->session.pointer;
+        const int index = game->session.cursor;
         blit(surface,
-             &game->session.view.pointers,
+             &game->session.view.cursors,
              index,
              game->x - hotspots.at(index).front(),
              game->y - hotspots.at(index).at(1),
@@ -604,7 +606,7 @@ void drawSessionScreen(Game * game, Surface * surface, bool picker)
     }
     else
     {
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
 }
 
@@ -613,7 +615,7 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
     blit(surface, &game->background, 0, 0, 0, false);
     drawButtons(game, game->buttons, menu_layout::buttonCount, game->screen == Screen::Menu);
 
-    // The desktop PNG has a baked-in label. Cover it even when Win32 would leave the hint strip untouched.
+    // The message bar covers the label baked into the menu image.
     const bool desktop = game->referenceVersion.front() == '\0';
 
     if (desktop || (game->hover != -2))
@@ -622,17 +624,17 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
         const char * hint = game->hover < 0 ? label : game->buttons.at(game->hover).hint.data();
         fill(surface,
              Rect{
-                 .x = menu_layout::hintLeft,
-                 .y = menu_layout::hintTop,
-                 .w = menu_layout::hintWidth,
+                 .x = menu_layout::messageBarLeft,
+                 .y = menu_layout::messageBarTop,
+                 .w = menu_layout::messageBarWidth,
                  .h = art::fontHeight(game->font),
              },
              palette::paper);
         paintText(surface,
                   game->font.asFile(),
                   ((*game->notice.data()) != 0) ? game->notice.data() : hint,
-                  menu_layout::hintLeft,
-                  menu_layout::hintTop,
+                  menu_layout::messageBarLeft,
+                  menu_layout::messageBarTop,
                   palette::light);
     }
 
@@ -651,7 +653,7 @@ void drawMenuScreen(Game * game, Surface * surface, bool picker)
         drawPicker(game);
     }
 
-    blit(surface, &game->pointer, 0, game->x, game->y, true);
+    blit(surface, &game->cursor, 0, game->x, game->y, true);
 }
 
 } // namespace
@@ -661,10 +663,10 @@ void drawGame(Game * game)
     Surface * surface = &game->surface;
     const bool campaignOptions = (game->screen == Screen::Campaign) && (game->setup.parent == Screen::StrategicMap);
     const bool picker =
-        (game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SlotError);
+        (game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SaveSlotError);
 
     if (((game->screen >= Screen::StrategicMap) && (game->screen <= Screen::StrategicMapAttack)) ||
-        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapSpent) || campaignOptions ||
+        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapDone) || campaignOptions ||
         (picker && (game->picker.parent == Screen::StrategicMap)))
     {
         drawStrategicMap(game);
@@ -679,27 +681,28 @@ void drawGame(Game * game)
             drawPicker(game);
         }
 
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
-    else if (game->quick && (game->screen != Screen::Codex))
+    else if (game->quickBattleSetup && (game->screen != Screen::Codex))
     {
-        drawQuickGame(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        drawQuickBattleSetup(game);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
-    else if ((game->screen == Screen::Codex) || (game->screen == Screen::Quick))
+    else if ((game->screen == Screen::Codex) || (game->screen == Screen::QuickBattle))
     {
         drawSetup(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
-    else if (game->screen == Screen::Result)
+    else if (game->screen == Screen::CasualtyScreen)
     {
-        drawResult(game);
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        drawCasualtyScreen(game);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::Leave) ||
-             (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownField) ||
-             (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) || (game->screen == Screen::Settings) ||
-             (game->screen == Screen::EndTurn) || (game->screen == Screen::AiTurn) || (game->screen == Screen::HumanTurn) ||
+             (game->screen == Screen::Battle) || (game->screen == Screen::ShutdownKustomForceField) ||
+             (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
+             (game->screen == Screen::Options) || (game->screen == Screen::EndPhase) ||
+             (game->screen == Screen::AlternatePlayerHandover) || (game->screen == Screen::PlayerHandover) ||
              (game->screen == Screen::Vanquished) || (picker && game->session.battle))
     {
         drawSessionScreen(game, surface, picker);
@@ -707,7 +710,7 @@ void drawGame(Game * game)
     else if (game->screen == Screen::SoundError)
     {
         drawPrompt(game, game->error.data());
-        blit(surface, &game->pointer, 0, game->x, game->y, true);
+        blit(surface, &game->cursor, 0, game->x, game->y, true);
     }
     else
     {
@@ -722,7 +725,7 @@ namespace
 
 void replayIntro(Game * game)
 {
-    playMovie(game, "video/FlIntro.smk");
+    playCinematic(game, "video/FlIntro.smk");
 
     if (!game->music)
     {
@@ -761,8 +764,8 @@ void activateMainMenu(Game * game, int command)
     }
     else if ((command == menu_layout::campaign) || (command == menu_layout::quickBattle) || (command == menu_layout::codex))
     {
-        const auto skirmish = command == menu_layout::quickBattle ? Screen::Quick : Screen::Codex;
-        openSetup(game, command == menu_layout::campaign ? Screen::Campaign : skirmish);
+        const auto setupScreen = command == menu_layout::quickBattle ? Screen::QuickBattle : Screen::Codex;
+        openSetup(game, command == menu_layout::campaign ? Screen::Campaign : setupScreen);
     }
     else if (command == menu_layout::tutorial)
     {
@@ -811,15 +814,15 @@ void activate(Game * game, int command)
     }
     else if (game->screen == Screen::Vanquished)
     {
-        finishRound(*game);
+        finishTurn(*game);
     }
-    else if (game->screen == Screen::ShutdownField)
+    else if (game->screen == Screen::ShutdownKustomForceField)
     {
         Unit * unit = &game->session.units.at(game->session.selected);
 
         if (command == menu_id::yes)
         {
-            unit->shieldsDown = unit->capacity;
+            unit->shieldsDown = unit->shields;
         }
 
         message(resource(game->session.view.messages.asFile(), "MouseMess"),
@@ -828,13 +831,13 @@ void activate(Game * game, int command)
                 sizeof game->notice);
         game->screen = Screen::Battle;
     }
-    else if (game->screen == Screen::ZoneLimit)
+    else if (game->screen == Screen::DeploymentAreaLimit)
     {
         game->screen = Screen::Deploy;
     }
-    else if (game->screen == Screen::EndTurn)
+    else if (game->screen == Screen::EndPhase)
     {
-        if ((command != menu_id::yes) || !submit(*game, battle_command::EndTurn{}))
+        if ((command != menu_id::yes) || !submit(*game, battle_order::EndPhase{}))
         {
             game->screen = Screen::Battle;
         }
@@ -863,21 +866,21 @@ namespace
 bool dispatchScreen(Game * game, Input input)
 {
     if (((game->screen >= Screen::StrategicMap) && (game->screen <= Screen::StrategicMapAttack)) ||
-        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapSpent))
+        (game->screen == Screen::StrategicMapOrders) || (game->screen == Screen::StrategicMapDone))
     {
         handleStrategicMapInput(game, input);
         return true;
     }
 
-    if ((game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SlotError))
+    if ((game->screen == Screen::LoadSlot) || (game->screen == Screen::SaveSlot) || (game->screen == Screen::SaveSlotError))
     {
         pickerInput(game, input);
         return true;
     }
 
-    if (game->screen == Screen::Settings)
+    if (game->screen == Screen::Options)
     {
-        settingsInput(game, input);
+        optionsInput(game, input);
         return true;
     }
 
@@ -891,10 +894,10 @@ bool dispatchScreen(Game * game, Input input)
         return true;
     }
 
-    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) || (game->screen == Screen::AiTurn) ||
-        (game->screen == Screen::HumanTurn))
+    if ((game->screen == Screen::Briefing) || (game->screen == Screen::Deploy) ||
+        (game->screen == Screen::AlternatePlayerHandover) || (game->screen == Screen::PlayerHandover))
     {
-        announcementInput(game, input);
+        handoverAndDeploymentInput(game, input);
         return true;
     }
 
@@ -928,7 +931,7 @@ void handleMenuKey(Game * game, Input input, std::span<const Button> buttons, in
     }
 }
 
-void handleMenuPointer(Game * game, Input input, std::span<const Button> buttons, int n)
+void handleMenuCursor(Game * game, Input input, std::span<const Button> buttons, int n)
 {
     game->x = input.x;
     game->y = input.y;
@@ -975,7 +978,7 @@ void handleMenuPointer(Game * game, Input input, std::span<const Button> buttons
     }
 }
 
-int facingToPointer(const Session & session, const Unit & unit, Input input)
+int facingToCursor(const Session & session, const Unit & unit, Input input)
 {
     const auto position = unit.position;
     int x = position.x * board::tilePixels;
@@ -985,8 +988,8 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
     {
         if (unit.arrived || unit.route.active)
         {
-            x = unit.members.at(4).x;
-            y = unit.members.at(4).y;
+            x = unit.squadMembers.at(4).x;
+            y = unit.squadMembers.at(4).y;
         }
         else
         {
@@ -1004,7 +1007,7 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
 bool handleRightButton(Game & game, Input input)
 {
     if (((input.type != EventType::Down) && (input.type != EventType::Up)) ||
-        (binary::masked(input.key, pointer_button::pointerRight) == 0) || (game.screen == Screen::Roster) ||
+        (binary::masked(input.key, cursor_button::cursorRight) == 0) || (game.screen == Screen::CompanyScreen) ||
         (game.screen == Screen::Army))
     {
         return false;
@@ -1018,7 +1021,7 @@ bool handleRightButton(Game & game, Input input)
         return true;
     }
 
-    if (session.battle && (!session.battle->phase.idle() || (session.turn != session.viewer)))
+    if (session.battle && (!session.battle->activity.idle() || (session.currentPlayer != session.viewer)))
     {
         return true;
     }
@@ -1039,24 +1042,24 @@ bool handleRightButton(Game & game, Input input)
 
     const Unit & unit = session.units.at(session.selected);
 
-    if (mapCell(session.map, unit.position.x, unit.position.y) == nullptr)
+    if (mapTile(session.map, unit.position.x, unit.position.y) == nullptr)
     {
         return true;
     }
 
-    const int direction = facingToPointer(session, unit, input);
+    const int facing = facingToCursor(session, unit, input);
 
     if (game.screen == Screen::Deploy)
     {
-        map_input::rotateDeployment(game, direction);
+        map_input::rotateDeployment(game, facing);
     }
-    else if (direction != board::heading(unit.position.facing))
+    else if (facing != board::facing(unit.position.facing))
     {
-        // The compass repaints on right-down, the old button highlight on the next hover poll.
+        // The facing dial repaints on right-down, the old button highlight on the next hover poll.
         session.battleView->key_hover = session.battleView->displayedHover;
         session.battleView->await_hover = true;
-        session.battleView->panel_direction = direction;
-        rotateSelected(session, direction);
+        session.battleView->panelFacing = facing;
+        rotateSelected(session, facing);
     }
 
     return true;
@@ -1087,19 +1090,19 @@ int position(const Game & game, Rect bar)
 
 int stepAt(const Game & game, const ScrollHold & hold)
 {
-    const int pos = position(game, hold.bar);
+    const int scrollPosition = position(game, hold.bar);
     const int length = std::max(hold.bar.w, hold.bar.h);
 
-    if ((pos < side) || (pos >= length - side))
+    if ((scrollPosition < side) || (scrollPosition >= length - side))
     {
-        return pos < side ? -1 : 1;
+        return scrollPosition < side ? -1 : 1;
     }
 
     const int start = side + offset(length - fixedHeight, hold.index, hold.count);
 
-    if ((pos < start) || (pos >= start + side))
+    if ((scrollPosition < start) || (scrollPosition >= start + side))
     {
-        return pos < start ? -hold.page : hold.page;
+        return scrollPosition < start ? -hold.page : hold.page;
     }
 
     return 0;
@@ -1118,7 +1121,7 @@ void change(Game & game, int value)
 }
 
 // Drawing divides by count - 1, dragging by count.
-void centerThumb(Game & game)
+void centreThumb(Game & game)
 {
     const auto & hold = game.scrollHold;
     const int travel = std::max(hold.bar.w, hold.bar.h) - fixedHeight;
@@ -1157,11 +1160,11 @@ void press(Game & game, Rect bar, int index, int count, int page, ScrollHold::Se
     };
     hold.step = stepAt(game, hold);
     hold.delay = abs(hold.step) == 1 ? arrowDelayMs : pageDelayMs;
-    game.session.view.pointerOnMap = false;
+    game.session.view.cursorOnMap = false;
 
     if (hold.step == 0)
     {
-        centerThumb(game);
+        centreThumb(game);
     }
     else
     {
@@ -1196,7 +1199,7 @@ void cancel(Game & game)
 
     if (game.session.battle)
     {
-        game.session.battleView->settings.dragging = 0;
+        game.session.battleView->optionsScreen.dragging = 0;
     }
 }
 
@@ -1227,7 +1230,7 @@ bool handleHold(Game & game, Input input)
     }
     else if (hold.step == 0)
     {
-        centerThumb(game);
+        centreThumb(game);
     }
 
     return true;
@@ -1248,7 +1251,7 @@ void handleInput(Game * game, Input input)
     {
         scroll_bar::cancel(*game);
         game->keyboard_focus = input.key != 0;
-        game->session.view.pointerOnMap = false;
+        game->session.view.cursorOnMap = false;
         game->session.view.edgeTicks = 0;
         return;
     }
@@ -1265,26 +1268,26 @@ void handleInput(Game * game, Input input)
 
     if (input.type == EventType::Move)
     {
-        game->pointer_moved = true;
-        game->session.view.pointerOnMap =
+        game->cursor_moved = true;
+        game->session.view.cursorOnMap =
             (game->screen == Screen::Deploy) || (game->screen == Screen::Battle) || (game->screen == Screen::StrategicMap);
     }
 
-    if (game->quick && (game->screen != Screen::Codex))
+    if (game->quickBattleSetup && (game->screen != Screen::Codex))
     {
-        quickInput(game, input);
+        quickBattleInput(game, input);
         return;
     }
 
-    if ((game->screen == Screen::Campaign) || (game->screen == Screen::Quick) || (game->screen == Screen::Codex))
+    if ((game->screen == Screen::Campaign) || (game->screen == Screen::QuickBattle) || (game->screen == Screen::Codex))
     {
         setupInput(game, input);
         return;
     }
 
-    if (game->screen == Screen::Result)
+    if (game->screen == Screen::CasualtyScreen)
     {
-        resultInput(game, input);
+        casualtyScreenInput(game, input);
         return;
     }
 
@@ -1300,12 +1303,12 @@ void handleInput(Game * game, Input input)
         buttons = game->buttons;
     }
 
-    if (game->screen == Screen::EndTurn)
+    if (game->screen == Screen::EndPhase)
     {
         buttons = game->session.battleView->arrows;
     }
 
-    const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::ZoneLimit) ||
+    const int answers = (game->screen == Screen::Disabled) || (game->screen == Screen::DeploymentAreaLimit) ||
                                 (game->screen == Screen::Vanquished) || (game->screen == Screen::SoundError)
                             ? 1
                             : 2;
@@ -1321,6 +1324,6 @@ void handleInput(Game * game, Input input)
     }
     else
     {
-        handleMenuPointer(game, input, buttons, n);
+        handleMenuCursor(game, input, buttons, n);
     }
 }

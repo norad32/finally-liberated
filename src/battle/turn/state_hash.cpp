@@ -6,7 +6,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -69,46 +69,53 @@ void addPosition(Hash & hash, Position position)
 
 void addUnit(Hash & hash, const Unit & unit)
 {
-    hash.add(unit.id, unit.unitType->key, unit.side, unit.detachment, unit.flags, unit.altitude, unit.flightFloor);
+    hash.add(unit.id, unit.unitType->key, unit.armyIndex, unit.detachment, unit.flags, unit.altitude, unit.flightFloor);
     addPosition(hash, unit.position);
-    hash.add(unit.movement, unit.uses, unit.snapFireShots, unit.engagements, unit.target);
-    hash.add(unit.disabledSlots, unit.markedSlots, unit.damagedChannels, unit.capacity, unit.shieldsDown, unit.damage);
+    hash.add(unit.movementPoints, unit.shotsRemaining, unit.snapFireShots, unit.engagements, unit.target);
+    hash.add(unit.disabledWeaponSlotsAndDrive,
+             unit.markedWeaponSlotsAndDrive,
+             unit.damagedSystems,
+             unit.shields,
+             unit.shieldsDown,
+             unit.hitsTaken);
     hash.add(keyOf(unit.replacement),
              unit.quantity,
-             unit.memberDelays,
-             unit.scatter,
-             unit.dugIn,
-             unit.digging,
+             unit.squadMemberDelays,
+             unit.memberOffsets,
+             unit.entrenched,
+             unit.entrenching,
              unit.detached,
              unit.unplaced);
 
-    for (const Weapon * weapon : unit.mounted)
+    for (const Weapon * weapon : unit.weaponSlots)
     {
         hash.add(keyOf(weapon));
     }
 
-    hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementBudget);
+    hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U,
+             unit.passengerOrder,
+             unit.initialTransportMovementPoints);
     hash.add(unit.undo.valid, unit.arrived, unit.reserved, unit.stripped);
     hash.add(unit.route.active, unit.route.rotating, unit.route.charging, unit.route.resume, unit.route.count);
 }
 
 void addArmy(Hash & hash, const Army & army)
 {
-    hash.add(army.points, army.detachmentFlags, army.vacancies, army.baseline, army.losses);
+    hash.add(army.moraleScore, army.detachmentFlags, army.missingUnits, army.baseline, army.losses);
 }
 
 void addMap(Hash & hash, const Map & map)
 {
     constexpr unsigned rangeMarks = 3U;
 
-    for (const Cell & cell : map.cells.view())
+    for (const Tile & tile : map.tiles.view())
     {
-        hash.add(cell.terrain, cell.feature & ~rangeMarks, cell.crossings, cell.objective, cell.reserved, cell.sealed);
+        hash.add(tile.terrain, tile.feature & ~rangeMarks, tile.crossings, tile.objective, tile.reserved, tile.sealed);
     }
 
-    for (const Structure & structure : map.objects.view().first(static_cast<size_t>(map.structures)))
+    for (const Building & building : map.objects.view().first(static_cast<size_t>(map.buildings)))
     {
-        hash.add(structure.x, structure.y, structure.cost, structure.damage, structure.resistance);
+        hash.add(building.x, building.y, building.cost, building.damage, building.resistance);
     }
 }
 
@@ -133,27 +140,33 @@ void addShots(Hash & hash, const Battle & battle)
     for (const Projectile & shot : std::span{battle.shots}.first(static_cast<size_t>(battle.shotCount)))
     {
         hash.add(keyOf(shot.weapon), shot.source, shot.target, shot.result, shot.hits, shot.area, payloadOf(shot));
-        addPosition(hash, shot.cell);
+        addPosition(hash, shot.tile);
     }
 
-    for (const Pulse & pulse : std::span{battle.pulses}.first(static_cast<size_t>(battle.pulseCount)))
+    for (const MovingBarrage & movingBarrage :
+         std::span{battle.movingBarrages}.first(static_cast<size_t>(battle.movingBarrageCount)))
     {
-        hash.add(keyOf(pulse.weapon), pulse.owner, pulse.state, pulse.radius, pulse.direction, pulse.phase);
-        addPosition(hash, pulse.center);
+        hash.add(keyOf(movingBarrage.weapon),
+                 movingBarrage.owner,
+                 movingBarrage.state,
+                 movingBarrage.radius,
+                 movingBarrage.direction,
+                 movingBarrage.stage);
+        addPosition(hash, movingBarrage.centre);
     }
 }
 
 } // namespace
 
-uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
+uint64_t stateHash(const Battlefield & battlefield, const Random & random)
 {
     Hash hash;
-    hash.add(rng.counter,
+    hash.add(random.counter,
              battlefield.selected,
+             battlefield.currentPlayer,
              battlefield.turn,
-             battlefield.round,
              battlefield.review,
-             battlefield.actionMode,
+             battlefield.detachmentActivated,
              battlefield.objectiveOwner);
 
     for (const Army & army : std::span{battlefield.armies}.first(static_cast<size_t>(battlefield.armyCount)))
@@ -170,7 +183,7 @@ uint64_t stateHash(const Battlefield & battlefield, const Random & rng)
 
     if (battlefield.battle)
     {
-        hash.add(battlefield.battle->phase.code(), battlefield.battle->bank, battlefield.battle->noSelection);
+        hash.add(battlefield.battle->activity.code(), battlefield.battle->bank, battlefield.battle->noSelection);
         addShots(hash, *battlefield.battle);
     }
 

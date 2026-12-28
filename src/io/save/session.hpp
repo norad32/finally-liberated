@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <optional>
 
-struct Catalog;
+struct Catalogue;
 struct Random;
 struct Session;
 
@@ -21,6 +21,6 @@ enum class Destination : uint8_t
 
 [[nodiscard]] std::optional<SavedCampaign> captureCampaign(const Session & session);
 [[nodiscard]] std::optional<Destination>
-restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalog & catalog);
+restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & random, const Catalogue & catalogue);
 
 } // namespace save_io

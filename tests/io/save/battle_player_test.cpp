@@ -39,7 +39,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteTwoAsPlayerCount", "[io][sa
     CHECK(read("0.dat").substr(6527, 4) == "\x02\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepAiCompaniesContiguous_If_RosterMaskHasGaps", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_KeepComputerCompaniesContiguous_If_RosterMaskHasGaps", "[io][save][tactical]")
 {
     session.armies.at(1).roster.mask = 8;
     CHECK(players().substr(128, 8) == "\x01\0\0\0\0\0\0\0"sv);
@@ -58,7 +58,7 @@ TEST_CASE_METHOD(HotseatSave, "SaveSlot_Should_CompactSecondHotseatCompany_If_Ba
     CHECK(savedCompany() == '\x01' + std::string(33, '\0'));
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteCompaniesInSlotOrder_If_CardsAreReversed", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_WriteCompaniesInCompanySlotOrder_If_CardsAreReversed", "[io][save][tactical]")
 {
     splitDetachments();
     session.armies.at(1).companies = 2;

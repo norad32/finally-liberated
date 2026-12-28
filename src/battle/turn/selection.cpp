@@ -7,7 +7,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -15,7 +15,7 @@
 namespace air_support
 {
 
-bool endStrike(BattleGame & game)
+bool endAirStrike(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -32,11 +32,11 @@ bool endStrike(BattleGame & game)
 
     if (!unit.detached)
     {
-        battle.bank = weapon_bank::selection(unit.uses);
+        battle.bank = weapon_bank::selection(unit.shotsRemaining);
         aimSelected(game);
     }
 
-    game.events(battle_event::StrikeEnded{.unitIndex = battlefield.selected});
+    game.events(battle_event::AirStrikeEnded{.unitIndex = battlefield.selected});
     return true;
 }
 
@@ -65,7 +65,7 @@ void selectUnit(BattleGame & game, int index)
     battlefield.selected = index;
     battle.noSelection = false;
     battle.markerTime = marker_state::markerDue;
-    battle.bank = weapon_bank::selection(battlefield.units.at(index).uses);
+    battle.bank = weapon_bank::selection(battlefield.units.at(index).shotsRemaining);
     aimSelected(game);
     game.events(battle_event::UnitSelected{.unitIndex = index});
 }
@@ -87,7 +87,7 @@ void replaceSelected(BattleGame & game)
     }
 
     const int index = battlefield.unitIndex(*first);
-    const int next = eligibleUnit(battlefield, index, game.sharedTurn != 0);
+    const int next = eligibleUnit(battlefield, index, game.playMode != 0);
     selectUnit(game, next < 0 ? index : next);
 }
 
@@ -95,12 +95,12 @@ void cycleUnit(BattleGame & game, int previous)
 {
     Battlefield & battlefield = game.battlefield;
 
-    if (air_support::endStrike(game) && !battlefield.units.at(battlefield.selected).detached)
+    if (air_support::endAirStrike(game) && !battlefield.units.at(battlefield.selected).detached)
     {
         return;
     }
 
-    const int next = eligibleUnit(battlefield, previous, game.sharedTurn != 0);
+    const int next = eligibleUnit(battlefield, previous, game.playMode != 0);
 
     if ((next < 0) || (next == previous))
     {
@@ -115,7 +115,7 @@ void cycleUnit(BattleGame & game, int previous)
     selectUnit(game, next);
 }
 
-int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
+int eligibleUnit(const Battlefield & battlefield, int previous, bool detachmentMode)
 {
     int i = previous;
 
@@ -124,16 +124,16 @@ int eligibleUnit(const Battlefield & battlefield, int previous, bool shared)
         i = (i + 1) % battlefield.count;
         const Unit & unit = battlefield.units.at(i);
 
-        if (shared &&
-            (((battlefield.armies.at(unit.side).detachmentFlags.at(unit.detachment) & detachment_flag::spent) != 0U) ||
-             ((battlefield.actionMode == 1) && (previous >= 0) &&
+        if (detachmentMode &&
+            (((battlefield.armies.at(unit.armyIndex).detachmentFlags.at(unit.detachment) & detachment_flag::done) != 0U) ||
+             ((battlefield.detachmentActivated == 1) && (previous >= 0) &&
               (unit.detachment != battlefield.units.at(previous).detachment))))
         {
             continue;
         }
 
-        if ((unit.side == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::noOrders)) == 0U) &&
-            ((unit.movement != 0) || (unit.uses != 0)))
+        if ((unit.armyIndex == battlefield.viewer) && ((unit.flags & (unit_flag::inactive | unit_flag::done)) == 0U) &&
+            ((unit.movementPoints != 0) || (unit.shotsRemaining != 0)))
         {
             return i;
         }

@@ -10,7 +10,7 @@ namespace
 using test_support::BattleSave;
 using std::literals::string_view_literals::operator""sv;
 
-// Version 1090, one empty Quick Battle roster and no structures.
+// Version 1090, one empty Quick Battle roster and no buildings.
 constexpr size_t objectiveOffset = 6523;
 
 } // namespace
@@ -24,9 +24,9 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayerCountImmediatelyAfterEm
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOwnersPairedWithReversedObjectives", "[io][save][objectives]")
 {
     auto & session = game->session;
-    session.skirmish.objectiveCount = 2;
-    session.skirmish.objectives.front() = {14, 27};
-    session.skirmish.objectives.at(1) = {60, 19};
+    session.quickBattleRegion.objectiveCount = 2;
+    session.quickBattleRegion.objectives.front() = {14, 27};
+    session.quickBattleRegion.objectives.at(1) = {60, 19};
     session.objectiveOwner.front() = 0;
     session.objectiveOwner.at(1) = 1;
 
@@ -39,8 +39,8 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOwnersPairedWithReversedObject
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteAllOwnerBitsSet_If_ObjectiveIsUnclaimed", "[io][save][objectives]")
 {
-    game->session.skirmish.objectiveCount = 1;
-    game->session.skirmish.objectives.front() = {8, 12};
+    game->session.quickBattleRegion.objectiveCount = 1;
+    game->session.quickBattleRegion.objectives.front() = {8, 12};
     game->session.objectiveOwner.front() = -1;
 
     REQUIRE(store());

@@ -1,6 +1,6 @@
 #include "battle/weapons/volley.hpp"
+#include "battle/combat/deflector_shield.hpp"
 #include "battle/combat/flight.hpp"
-#include "battle/combat/force_field.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
@@ -10,24 +10,24 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 
-Pixel weapon::mountOffset(const Unit & unit, int slot, int direction)
+Pixel weapon::weaponSlotOffset(const Unit & unit, int weaponSlotIndex, int direction)
 {
-    const auto & mount = unit.unitType->offsets.at(slot);
-    const Pixel offset = combat::project(direction, {.x = mount.front(), .y = mount.at(1)});
-    return {.x = offset.x, .y = offset.y - mount.at(2)};
+    const auto & detachmentRecordOffset = unit.unitType->offsets.at(weaponSlotIndex);
+    const Pixel offset = combat::project(direction, {.x = detachmentRecordOffset.front(), .y = detachmentRecordOffset.at(1)});
+    return {.x = offset.x, .y = offset.y - detachmentRecordOffset.at(2)};
 }
 
-int weapon::mountHeight(const Unit & unit, int slot)
+int weapon::weaponSlotHeight(const Unit & unit, int weaponSlotIndex)
 {
-    return unit.unitType->offsets.at(slot).at(2);
+    return unit.unitType->offsets.at(weaponSlotIndex).at(2);
 }
 
-Pixel weapon::muzzle(const Map & map, const Unit & unit, int slot, int direction)
+Pixel weapon::muzzle(const Map & map, const Unit & unit, int weaponSlotIndex, int direction)
 {
     const Pixel origin = combat::tilePoint(map, unit.position);
-    const Pixel offset = mountOffset(unit, slot, direction);
+    const Pixel offset = weaponSlotOffset(unit, weaponSlotIndex, direction);
     return {.x = origin.x + offset.x, .y = origin.y + offset.y};
 }
 
@@ -38,7 +38,7 @@ Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Po
 
     if (target.isSquad())
     {
-        const Pixel offset = memberOffset(target, board::leader);
+        const Pixel offset = memberOffset(target, board::squadLeader);
         aim.x += offset.x;
         aim.y += offset.y;
     }
@@ -46,37 +46,37 @@ Pixel weapon::aimAtUnit(const Battlefield & battlefield, const Unit & target, Po
     return aim;
 }
 
-int weapon::shotCount(const Unit & unit, int slot)
+int weapon::shotCount(const Unit & unit, int weaponSlotIndex)
 {
-    return unit.isTitan() ? unit.quantity.at(slot) : unit.unitType->first.at(slot);
+    return unit.isTitan() ? unit.quantity.at(weaponSlotIndex) : unit.unitType->weaponsInSlot.at(weaponSlotIndex);
 }
 
-void weapon::project(const Battlefield & battlefield, const Unit & attacker, int slot, Projectile & shot, Pixel aim)
+void weapon::project(const Battlefield & battlefield, const Unit & attacker, int weaponSlotIndex, Projectile & shot, Pixel aim)
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
        has no slope bias. */
-    const bool aircraft = attacker.isAircraft();
+    const bool flyer = attacker.isFlyer();
     Pixel anchor{
         .x = attacker.position.x * board::tilePixels,
-        .y = (aircraft ? groundY(battlefield.map, attacker.position) : screenY(battlefield.map, attacker.position)) -
+        .y = (flyer ? groundY(battlefield.map, attacker.position) : screenY(battlefield.map, attacker.position)) -
              attacker.altitude,
     };
 
     if (attacker.isSquad())
     {
-        const Pixel offset = memberOffset(attacker, board::leader);
+        const Pixel offset = memberOffset(attacker, board::squadLeader);
         anchor.x += offset.x;
         anchor.y += offset.y;
     }
 
-    const Pixel offset = mountOffset(attacker, slot, board::heading(attacker.position.facing));
+    const Pixel offset = weaponSlotOffset(attacker, weaponSlotIndex, board::facing(attacker.position.facing));
     const Pixel muzzle{.x = anchor.x + offset.x, .y = anchor.y + offset.y};
     const int angle = board::pointDirection(aim.x - anchor.x, aim.y - anchor.y);
     const int span = combat::longestSide(muzzle, aim);
     Flight & flight = shot.flight;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
-    flight.height = mountHeight(attacker, slot);
+    flight.height = weaponSlotHeight(attacker, weaponSlotIndex);
 
     if ((shot.result == combat::ImpactResult::None) && (shot.area == 0) &&
         ((shot.weapon->flags & weapon_flag::minimumRange) == 0U))
@@ -88,6 +88,6 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 
     if (shot.redirected)
     {
-        shot.target = combat::forceFieldSource(battlefield, shot.cell, attacker.target);
+        shot.target = combat::deflectorShieldSource(battlefield, shot.tile, attacker.target);
     }
 }

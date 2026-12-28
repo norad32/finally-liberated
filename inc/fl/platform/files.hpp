@@ -19,7 +19,7 @@ bool writeOptions(const char * path, const Options * options);
 struct SaveRow
 {
     std::array<char, record_size::titleBytes> title;
-    int slot;
+    int saveSlotNumber;
     uint32_t version;
 };
 
@@ -45,10 +45,10 @@ public:
     ~SaveFile();
     [[nodiscard]] CreateResult tryCreate(const char * root, int number);
     [[nodiscard]] bool create(const char * root, int number);
-    [[nodiscard]] bool commit(int slot, std::span<const uint8_t> contents);
+    [[nodiscard]] bool commit(int saveSlotNumber, std::span<const uint8_t> contents);
 };
 
-bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
+bool listSaveSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
 
 struct MapRow
 {

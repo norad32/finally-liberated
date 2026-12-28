@@ -1,7 +1,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <utility>
@@ -21,25 +21,25 @@ struct Field
     {
         map.width = 5;
         map.height = rows + (2 * map_limits::rowBias);
-        map.cells.allocate(70);
-        REQUIRE(map.cells);
+        map.tiles.allocate(70);
+        REQUIRE(map.tiles);
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Field, "MapCell_Should_IncludeHiddenRowsAroundMap", "[battle][map]")
+TEST_CASE_METHOD(Field, "MapTile_Should_IncludeHiddenRowsAroundMap", "[battle][map]")
 {
-    CHECK(mapCell(map, 0, -map_limits::rowBias) == &map.cells.at(0));
-    CHECK(mapCell(map, 4, rows + map_limits::rowBias - 1) == &map.cells.at(69));
+    CHECK(mapTile(map, 0, -map_limits::rowBias) == &map.tiles.at(0));
+    CHECK(mapTile(map, 4, rows + map_limits::rowBias - 1) == &map.tiles.at(69));
 }
 
-TEST_CASE_METHOD(Field, "MapCell_Should_BeNull_If_TileLiesOutsideMap", "[battle][map]")
+TEST_CASE_METHOD(Field, "MapTile_Should_BeNull_If_TileLiesOutsideMap", "[battle][map]")
 {
-    CHECK(mapCell(map, -1, 0) == nullptr);
-    CHECK(mapCell(map, 5, 0) == nullptr);
-    CHECK(mapCell(map, 0, -map_limits::rowBias - 1) == nullptr);
-    CHECK(mapCell(map, 0, rows + map_limits::rowBias) == nullptr);
+    CHECK(mapTile(map, -1, 0) == nullptr);
+    CHECK(mapTile(map, 5, 0) == nullptr);
+    CHECK(mapTile(map, 0, -map_limits::rowBias - 1) == nullptr);
+    CHECK(mapTile(map, 0, rows + map_limits::rowBias) == nullptr);
 }
 
 namespace
@@ -55,10 +55,10 @@ Tiles extraTiles(const UnitType & type, int column)
 
 } // namespace
 
-TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentHeading_If_VehicleIsLarge", "[battle][map]")
+TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentFacing_If_VehicleIsLarge", "[battle][map]")
 {
     UnitType type{.flags = unit_type_flag::wide};
-    type.facing.at(2) = 0b00001010U; // North-east and south-east.
+    type.footprintByFacing.at(2) = 0b00001010U; // North-east and south-east.
     CHECK(extraTiles(type, 4) == Tiles{{5, 5}, {5, 6}});
     CHECK(extraTiles(type, 5) == Tiles{{6, 4}, {6, 5}});
 }
@@ -66,6 +66,6 @@ TEST_CASE("ForEachExtraTile_Should_VisitTilesOfCurrentHeading_If_VehicleIsLarge"
 TEST_CASE("ForEachExtraTile_Should_VisitNothing_If_VehicleIsSmall", "[battle][map]")
 {
     UnitType type{};
-    type.facing.fill(0xffU);
+    type.footprintByFacing.fill(0xffU);
     CHECK(extraTiles(type, 4).empty());
 }

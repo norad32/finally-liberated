@@ -6,5 +6,5 @@ struct Unit;
 
 bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool isSnapFire);
 bool fireSelected(BattleGame & game, const char * site);
-bool fireCell(BattleGame & game, Position cell);
+bool fireAtLocation(BattleGame & game, Position tile);
 bool snapFire(BattleGame & game, Unit & target);

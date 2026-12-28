@@ -8,34 +8,34 @@
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_DestroyEveryoneInside", "[battle][weapons]")
 {
     makeSquad();
-    weapon::vortexDamage(*game, {.weapon = &gun, .center = target->position});
-    CHECK(members() == 0);
+    weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
+    CHECK(squadMembers() == 0);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_LeaveNoBodies", "[battle][weapons]")
 {
     makeSquad();
-    weapon::vortexDamage(*game, {.weapon = &gun, .center = target->position});
-    CHECK(battle->fallenCount == 0);
+    weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
+    CHECK(battle->lossCount == 0);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_SpareUnitsOutside", "[battle][weapons]")
 {
-    weapon::vortexDamage(*game, {.weapon = &gun, .center = target->position});
+    weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
     CHECK((shooter->flags & unit_flag::destroyed) == 0U);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_WearDownTitan", "[battle][weapons]")
 {
     makeTitan();
-    weapon::vortexDamage(*game, {.weapon = &gun, .center = target->position});
-    CHECK(((target->damage > 0) && !destroyed()));
+    weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
+    CHECK(((target->hitsTaken > 0) && !destroyed()));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_DestroyTitan_If_HullIsSpent", "[battle][weapons]")
 {
     makeTitan();
-    target->damage = 9;
-    weapon::vortexDamage(*game, {.weapon = &gun, .center = target->position});
+    target->hitsTaken = 9;
+    weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
     CHECK(destroyed());
 }

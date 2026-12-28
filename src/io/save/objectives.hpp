@@ -16,6 +16,6 @@ class LoadLog;
                                      std::span<const battle_file::ObjectiveRecord> records,
                                      Session & session,
                                      Region & region,
-                                     bool quick);
+                                     bool quickBattle);
 
 } // namespace save_io

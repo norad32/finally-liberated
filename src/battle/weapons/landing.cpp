@@ -2,14 +2,14 @@
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 
 bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 {
     switch (shot.weapon->effect())
     {
         case WeaponEffect::BarrageMissile:
-            return weapon::landBarrage(game, shot);
+            return weapon::landBarrageMissile(game, shot);
 
         case WeaponEffect::Flame:
             return weapon::landFlame(game, shot);
@@ -26,12 +26,12 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
             weapon::landPulsaRokkit(game, shot);
             break;
 
-        case WeaponEffect::AreaShot:
-            weapon::landAreaShot(game, shot);
+        case WeaponEffect::Barrage:
+            weapon::landBarrage(game, shot);
             break;
 
-        case WeaponEffect::DestroyerRockets:
-            weapon::landDestroyerRocket(game, shot);
+        case WeaponEffect::DestruktorRokkits:
+            weapon::landDestruktorRokkit(game, shot);
             break;
 
         case WeaponEffect::WeirdboyTower:
@@ -40,7 +40,7 @@ bool combat::resolveProjectile(BattleGame & game, Projectile & shot)
 
         case WeaponEffect::LiftaDroppa:
         case WeaponEffect::BubbleChukka:
-            // A bubble works at launch. The last beam has already dropped its victim.
+            // The Force Bubble takes effect at launch. The last beam has already dropped its victim.
             break;
 
         case WeaponEffect::KustomKannon:

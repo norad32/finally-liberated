@@ -15,7 +15,7 @@
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -24,17 +24,17 @@ void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target)
     Battlefield & battlefield = game.battlefield;
     attacker.target = battlefield.unitIndex(target);
     // The unit keeps its own tile as its goal until it finds a way to the target.
-    // The last path is part of the save, so it stays until a new one is found.
+    // The last route is part of the save, so it stays until a new one is found.
     const auto runs = attacker.route.runs;
     attacker.route = Route{.goal = attacker.position, .charging = true};
     attacker.route.runs = runs;
     game.events(battle_event::ChargeOrdered{.unitIndex = battlefield.unitIndex(attacker)});
-    attacker.position.facing = board::withHeading(board::charging, board::heading(attacker.position.facing));
-    battlefield.actionMode = 1;
+    attacker.position.facing = board::withFacing(board::charging, board::facing(attacker.position.facing));
+    battlefield.detachmentActivated = 1;
     battlefield.moveInFormation = false;
-    battlefield.battle->phase.move();
+    battlefield.battle->activity.move();
 
-    if ((battlefield.turn == battlefield.viewer) && inContact(attacker, target))
+    if ((battlefield.currentPlayer == battlefield.viewer) && inContact(attacker, target))
     {
         routes::reachedContact(game, attacker);
     }
@@ -52,17 +52,17 @@ bool canAffordStep(const Battlefield & battlefield, const Unit & unit)
 
     const int direction = unit.route.runs.front().direction;
     const int cost = stepCost(battlefield, unit, unit.position.x, unit.position.y, direction, true);
-    return (cost <= unit.movement) || (cost >= route_flag::blocked);
+    return (cost <= unit.movementPoints) || (cost >= route_flag::blocked);
 }
 
-void leaveHalfTurned(Unit & unit, int heading)
+void leaveHalfTurned(Unit & unit, int facing)
 {
-    const int goal = board::heading(unit.position.facing);
-    unit.position.facing = board::withHeading(board::advancing, goal);
+    const int goal = board::facing(unit.position.facing);
+    unit.position.facing = board::withFacing(board::advancing, goal);
 
-    if (unit.isSquad() && (goal != heading))
+    if (unit.isSquad() && (goal != facing))
     {
-        unit.route.heading = heading;
+        unit.route.facing = facing;
         unit.route.rotating = true;
     }
 }
@@ -78,15 +78,15 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     unit.route = Route{.goal = {.x = x, .y = y, .facing = 0}};
     unit.stripped = true;
 
-    if (routes::search(battlefield, unit, x, y, false, Occupancy::Penalize) == 0)
+    if (routes::search(battlefield, unit, x, y, false, Occupancy::Penalise) == 0)
     {
         routes::stop(game, unit);
         return false;
     }
 
     encodeRoute(battlefield, unit, false);
-    battlefield.actionMode = 1;
-    const int heading = board::heading(unit.position.facing);
+    battlefield.detachmentActivated = 1;
+    const int facing = board::facing(unit.position.facing);
     const bool affordable = canAffordStep(battlefield, unit);
 
     if (unit.recoil == 0)
@@ -98,23 +98,23 @@ bool aiMove(BattleGame & game, Unit & unit, int x, int y)
     // half turned.
     if (!affordable && (unit.recoil == 0))
     {
-        leaveHalfTurned(unit, heading);
+        leaveHalfTurned(unit, facing);
         return true;
     }
 
     /* Reselect the mover only after routing. A lingering blast can clear the selection during
-       the tile scan, and synchronous Snap Fire can take over the phase on arrival. */
-    if (battlefield.battle->phase.idle())
+       the tile scan, and synchronous Snap Fire can take over the activity on arrival. */
+    if (battlefield.battle->activity.idle())
     {
         battlefield.selected = battlefield.unitIndex(unit);
         battlefield.battle->noSelection = false;
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 
     return true;
 }
 
-void startWithdrawal(BattleGame & game, Unit & unit, Position goal)
+void startRoutedUnitMove(BattleGame & game, Unit & unit, Position goal)
 {
     unit.route = Route{.goal = goal};
     unit.stripped = true;
@@ -177,44 +177,44 @@ void orderUnit(BattleGame & game, const Unit & lead, Unit & unit, bool & failedS
     {
         game.events(battle_event::FirstStepTaken{.unitIndex = battlefield.unitIndex(unit), .leading = &unit == &lead});
         unit.undo = prior;
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 }
 
 } // namespace
 
-DigInResult digIn(const BattleGame & game, Unit & unit)
+EntrenchResult entrench(const BattleGame & game, Unit & unit)
 {
-    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.dugIn)
+    if ((squadSize(*unit.unitType) != board::squadMembers) || unit.entrenched)
     {
-        return DigInResult::Refused;
+        return EntrenchResult::Refused;
     }
 
-    if (!canDigIn(game.battlefield.map, unit.position.x, unit.position.y))
+    if (!canEntrench(game.battlefield.map, unit.position.x, unit.position.y))
     {
-        return DigInResult::WrongGround;
+        return EntrenchResult::WrongGround;
     }
 
-    if (unit.movement < unit.unitType->speed)
+    if (unit.movementPoints < unit.unitType->halfMovementRate)
     {
-        return DigInResult::TooTired;
+        return EntrenchResult::TooTired;
     }
 
-    unit.digging = true;
-    unit.movement = unit.uses = 0;
-    game.events(battle_event::DigInStarted{.unitIndex = game.battlefield.unitIndex(unit)});
-    return DigInResult::Started;
+    unit.entrenching = true;
+    unit.movementPoints = unit.shotsRemaining = 0;
+    game.events(battle_event::EntrenchStarted{.unitIndex = game.battlefield.unitIndex(unit)});
+    return EntrenchResult::Started;
 }
 
-bool leaveCover(const BattleGame & game, Unit & unit)
+bool unentrench(const BattleGame & game, Unit & unit)
 {
-    if (!unit.dugIn)
+    if (!unit.entrenched)
     {
         return false;
     }
 
-    unit.dugIn = unit.followersDugIn = false;
-    game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
+    unit.entrenched = unit.squadMembersEntrenched = false;
+    game.events(battle_event::Unentrenched{.unitIndex = game.battlefield.unitIndex(unit)});
     return true;
 }
 
@@ -225,12 +225,13 @@ bool issueOrder(BattleGame & game, int x, int y)
     const int dx = x - lead.position.x;
     const int dy = y - lead.position.y;
 
-    if (!battlefield.battle->phase.idle() || (lead.movement == 0) || lead.dugIn || (mapCell(battlefield.map, x, y) == nullptr))
+    if (!battlefield.battle->activity.idle() || (lead.movementPoints == 0) || lead.entrenched ||
+        (mapTile(battlefield.map, x, y) == nullptr))
     {
         return false;
     }
 
-    const int direction = lead.route.rotating ? lead.route.heading : board::heading(lead.position.facing);
+    const int direction = lead.route.rotating ? lead.route.facing : board::facing(lead.position.facing);
     game.events(battle_event::MovePlanned{.unitIndex = battlefield.selected});
     bool failedSearch = false;
     lead.route.goal = Position{.x = x, .y = y, .facing = lead.position.facing};
@@ -267,31 +268,31 @@ bool issueOrder(BattleGame & game, int x, int y)
         orderUnit(game, lead, battlefield.units.at(i), failedSearch);
     }
 
-    /* A failed search returns zero, unlike a spent route (-1). The next phase poll reattaches
+    /* A failed search returns zero, unlike a spent route (-1). The next activity poll reattaches
        the marker even though no movement or undo slot was committed. */
-    if (!battlefield.battle->phase.idle())
+    if (!battlefield.battle->activity.idle())
     {
-        battlefield.actionMode = 1;
+        battlefield.detachmentActivated = 1;
     }
     else if (failedSearch)
     {
-        battlefield.battle->phase.move();
+        battlefield.battle->activity.move();
     }
 
-    if (!battlefield.battle->phase.idle())
+    if (!battlefield.battle->activity.idle())
     {
         const bool turned = battlefield.moveInFormation && !lead.route.rotating;
-        game.events(battle_event::MoveOrdered{.direction = turned ? board::heading(unitFrame(lead)) : direction});
+        game.events(battle_event::MoveOrdered{.facing = turned ? board::facing(unitFrame(lead)) : direction});
 
         /* The viewport may pan immediately, before the turning SET
-           installs its first channel. Keep the previous air pose until then. */
-        if (lead.isAircraft())
+           installs its first layer. Keep the previous air pose until then. */
+        if (lead.isFlyer())
         {
             battlefield.battle->rotationPending = true;
         }
     }
 
-    return !battlefield.battle->phase.idle();
+    return !battlefield.battle->activity.idle();
 }
 
 namespace
@@ -313,7 +314,7 @@ bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & 
 {
     const auto blocks = [&](const Unit & other)
     {
-        if ((&other == &unit) || !other.isActive() || other.isAircraft())
+        if ((&other == &unit) || !other.isActive() || other.isFlyer())
         {
             return false;
         }
@@ -326,7 +327,7 @@ bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & 
         return sameTile(other.undo.position, unit.undo.position) && !goesFirst(unit, other, lead);
     };
 
-    return !unit.isAircraft() && std::ranges::any_of(battlefield.allUnits(), blocks);
+    return !unit.isFlyer() && std::ranges::any_of(battlefield.allUnits(), blocks);
 }
 
 void keepBlockedUnits(Battlefield & battlefield, const Unit & lead)
@@ -371,20 +372,20 @@ void undoOrder(BattleGame & game)
             unit.flightDelta = unit.flightDelay = 0;
         }
 
-        unit.movement = unit.undo.movement;
-        unit.uses = unit.undo.uses;
+        unit.movementPoints = unit.undo.movementPoints;
+        unit.shotsRemaining = unit.undo.shotsRemaining;
         unit.flags = unit.undo.flags;
-        unit.dugIn = unit.undo.dugIn;
+        unit.entrenched = unit.undo.entrenched;
         unit.undo.valid = false;
         routes::stop(game, unit);
         unit.route.finishing = false;
 
-        for (Member & member : unit.members)
+        for (SquadMember & squadMember : unit.squadMembers)
         {
-            member.walking = false;
+            squadMember.walking = false;
         }
 
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
 
         game.events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 

@@ -1,10 +1,11 @@
 #include "battle/board/occupancy.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
@@ -13,11 +14,10 @@
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
@@ -61,11 +61,11 @@ void addFireBetween(Battle & battle, Dice dice, Pixel from, Pixel to)
 void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapon & weapon)
 {
     const Battlefield & battlefield = game.battlefield;
-    const bool eachModel = unit.isSquad() && unit.unitType->isInfantry();
+    const bool eachSquadMember = unit.isSquad() && unit.unitType->isInfantry();
 
-    for (int left = eachModel ? combat::survivors(unit) : 1; left > 0; left--)
+    for (int left = eachSquadMember ? combat::survivors(unit) : 1; left > 0; left--)
     {
-        if (Dice{game.rng}.roll("sweep_cell:1") % board::percent > hitChance(battlefield, attacker, unit, 0))
+        if (Dice{game.random}.roll("sweep_cell:1") % board::percent > hitChance(battlefield, attacker, unit, 0))
         {
             continue;
         }
@@ -74,9 +74,9 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
 
         if (result == combat::ImpactResult::Penetrated)
         {
-            if (eachModel)
+            if (eachSquadMember)
             {
-                combat::casualty(game, unit, "sweep_cell:1");
+                combat::applyLoss(game, unit, "sweep_cell:1");
             }
             else if (combat::absorbDamage(game, unit, 1))
             {
@@ -87,7 +87,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
                 combat::impactLoss(game, unit, "sweep_cell:1");
             }
         }
-        else if ((result == combat::ImpactResult::Intercepted) && !eachModel)
+        else if ((result == combat::ImpactResult::Intercepted) && !eachSquadMember)
         {
             game.events(battle_event::ShieldHit{.unitIndex = battlefield.unitIndex(unit)});
             combat::shieldHit(game, unit, weapon, true);
@@ -95,7 +95,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
     }
 }
 
-void burnTile(BattleGame & game, Projectile & shot, Position tile)
+void burnTile(BattleGame & game, Projectile & shot, Position tilePosition)
 {
     Battlefield & battlefield = game.battlefield;
 
@@ -103,7 +103,7 @@ void burnTile(BattleGame & game, Projectile & shot, Position tile)
     {
         Unit & unit = battlefield.units.at(i);
 
-        if ((occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) == 0U) || (unit.altitude > 0))
+        if ((occupancyAt(unit, tilePosition.x, tilePosition.y, false, battlefield.viewer) == 0U) || (unit.altitude > 0))
         {
             continue;
         }
@@ -134,44 +134,44 @@ void burnWidely(BattleGame & game, Projectile & shot)
     constexpr std::array turns{3, 5};
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
-    const Position tile = shot.cell;
-    const Pixel center = combat::tilePoint(map, tile);
-    Pixel last = center;
-    burnTile(game, shot, tile);
+    const Position tilePosition = shot.tile;
+    const Pixel centre = combat::tilePoint(map, tilePosition);
+    Pixel last = centre;
+    burnTile(game, shot, tilePosition);
 
-    for (const int turn : turns)
+    for (const int rotation : turns)
     {
-        const Position side = board::adjacent(tile, board::heading(shot.flight.angle + turn));
+        const Position adjacentTile = board::adjacent(tilePosition, board::facing(shot.flight.angle + rotation));
 
-        if (mapCell(map, side.x, side.y) == nullptr)
+        if (mapTile(map, adjacentTile.x, adjacentTile.y) == nullptr)
         {
             continue;
         }
 
-        const Pixel flank = combat::tilePoint(map, side);
+        const Pixel flank = combat::tilePoint(map, adjacentTile);
 
         if (std::get<FlameShot>(shot.data).step > narrowSteps)
         {
             addFire(battle, flank);
         }
 
-        addFireBetween(battle, Dice{game.rng}, last, flank);
+        addFireBetween(battle, Dice{game.random}, last, flank);
 
-        if (turn == turns.back())
+        if (rotation == turns.back())
         {
-            addFireBetween(battle, Dice{game.rng}, center, flank);
+            addFireBetween(battle, Dice{game.random}, centre, flank);
         }
 
-        burnTile(game, shot, side);
+        burnTile(game, shot, adjacentTile);
         last = flank;
     }
 }
 
-Pixel beyondMap(Pixel center, int direction)
+Pixel beyondMap(Pixel centre, int direction)
 {
     return {
-        .x = center.x + (board::tilePixels * step_x.at(direction)),
-        .y = center.y + (board::halfTile * (step_y.front().at(direction) + step_y.at(1).at(direction))),
+        .x = centre.x + (board::tilePixels * step_x.at(direction)),
+        .y = centre.y + (board::halfTile * (step_y.front().at(direction) + step_y.at(1).at(direction))),
     };
 }
 
@@ -183,23 +183,23 @@ void weapon::fireFlame(const BattleGame & game, const Unit & attacker, Projectil
     const Battlefield & battlefield = game.battlefield;
     const Map & map = battlefield.map;
     Battle & battle = *battlefield.battle;
-    const int direction = board::heading(attacker.position.facing);
+    const int direction = board::facing(attacker.position.facing);
     const Pixel muzzle = weapon::muzzle(map, attacker, 0, direction);
-    const Pixel aim = combat::tilePoint(map, shot.cell);
+    const Pixel aim = combat::tilePoint(map, shot.tile);
     const Position first = board::adjacent(attacker.position, direction);
-    const bool onMap = mapCell(map, first.x, first.y) != nullptr;
-    shot.cell = onMap ? first : attacker.position;
+    const bool onMap = mapTile(map, first.x, first.y) != nullptr;
+    shot.tile = onMap ? first : attacker.position;
     shot.data = FlameShot{};
     shot.flight.angle = direction;
     shot.flight.sheet = battle.timing.flameSheet;
-    const int height = weapon::mountHeight(attacker, 0);
+    const int height = weapon::weaponSlotHeight(attacker, 0);
     startSegment(shot.flight, muzzle, onMap ? combat::tilePoint(map, first) : aim, height, startMs);
-    battle.areaFocus = shot.cell;
+    battle.areaFocus = shot.tile;
 
     if (const int span = combat::longestSide(muzzle, aim); span > combat::shortSpan)
     {
         const int frameMs = shot.flight.sheet < 0 ? 0 : battle.timing.missiles.at(shot.flight.sheet).flight.front().ms.front();
-        battle.phase.followToTile(frameMs * ((span / Flight::flameStep) + 1) / 2);
+        battle.activity.followToTile(frameMs * ((span / Flight::flameStep) + 1) / 2);
     }
 }
 
@@ -210,9 +210,9 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     constexpr int endMs = 1000;
     const Map & map = game.battlefield.map;
     Battle & battle = *game.battlefield.battle;
-    const Pixel center = combat::tilePoint(map, shot.cell);
-    const Position next = board::adjacent(shot.cell, shot.flight.angle);
-    const bool onMap = mapCell(map, next.x, next.y) != nullptr;
+    const Pixel centre = combat::tilePoint(map, shot.tile);
+    const Position next = board::adjacent(shot.tile, shot.flight.angle);
+    const bool onMap = mapTile(map, next.x, next.y) != nullptr;
     const int range = shot.weapon->range;
     int & step = std::get<FlameShot>(shot.data).step;
 
@@ -225,15 +225,15 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
 
     if (!narrow && (step >= range))
     {
-        battle.phase.pause(endMs);
+        battle.activity.pause(endMs);
         return false;
     }
 
-    addFire(battle, center);
+    addFire(battle, centre);
 
     if (narrow)
     {
-        burnTile(game, shot, shot.cell);
+        burnTile(game, shot, shot.tile);
     }
     else
     {
@@ -241,8 +241,8 @@ bool weapon::landFlame(BattleGame & game, Projectile & shot)
     }
 
     startSegment(
-        shot.flight, center, onMap ? combat::tilePoint(map, next) : beyondMap(center, shot.flight.angle), fireHeight, nextMs);
-    shot.cell = onMap ? next : shot.cell;
+        shot.flight, centre, onMap ? combat::tilePoint(map, next) : beyondMap(centre, shot.flight.angle), fireHeight, nextMs);
+    shot.tile = onMap ? next : shot.tile;
     step++;
     return true;
 }
@@ -288,7 +288,7 @@ bool advanceFire(BattleGame & game, Fire & fire, int elapsed)
         return fire.cycles != 0;
     }
 
-    const Dice dice{game.rng};
+    const Dice dice{game.random};
     fire.embers = true;
     fire.cycles = 1 + (dice.roll("flame_spark:1") % 3);
     fire.action = dice.roll("flame_spark:2") % 3;

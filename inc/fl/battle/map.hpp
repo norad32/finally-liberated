@@ -5,7 +5,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/surface.hpp"
 #include <array>
@@ -15,7 +15,7 @@
 namespace save_io::battle_file
 {
 
-struct StructureRecord;
+struct BuildingRecord;
 
 } // namespace save_io::battle_file
 
@@ -24,11 +24,11 @@ struct TileSet
     int count{};
     int kind{};
     storage::Buffer<uint16_t> pixels;
-    storage::Buffer<uint16_t> colors;
+    storage::Buffer<uint16_t> colours;
     storage::Buffer<uint8_t> terrain;
 };
 
-struct Cell
+struct Tile
 {
     uint16_t flags;
     uint8_t terrain;
@@ -40,13 +40,13 @@ struct Cell
     bool outside;
     bool sealed;
     bool objective;
-    bool reserved;
+    bool reserved;         // A unit has claimed this tile for the second half of its step.
     uint16_t retainedTags; /* bits 20..31 left by a displaced footprint */
 };
 
-struct Structure
+struct Building
 {
-    std::array<char, map_limits::structureNameBytes> name;
+    std::array<char, map_limits::buildingNameBytes> name;
     int originX;
     int originY;
     int width;
@@ -84,34 +84,34 @@ struct Map
     int width{};
     int height{};
     std::array<TileSet, map_limits::mapSlots> sets;
-    storage::Buffer<Cell> cells;
+    storage::Buffer<Tile> tiles;
     /* Both out-of-bounds column pairs alias one unshifted column. Off-map building footprints
        can write to it. */
-    std::array<Cell, map_limits::maxColumns + 2> edge{};
+    std::array<Tile, map_limits::maxColumns + 2> edge{};
     bool city{};
     bool stale{};
-    bool markAllStructures{};
-    int structures{};
+    bool markAllBuildings{};
+    int buildings{};
     int areas{};
-    storage::Buffer<Structure> objects;
+    storage::Buffer<Building> objects;
     storage::Buffer<Area> decorations;
-    Asset buildings;
+    Asset buildingArchive;
 };
 bool loadMap(const char * root, const char * name, Map & map);
-bool restoreStructures(Reader * reader, Map & map);
-bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map);
-Structure * findDamageable(Map & map, int x, int y);
-void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
-bool canDigIn(const Map & map, int x, int y);
+bool restoreBuildings(Reader * reader, Map & map);
+bool restoreBuildings(std::span<const save_io::battle_file::BuildingRecord> records, Map & map);
+Building * findDamageable(Map & map, int x, int y);
+void markWreck(Map & map, const UnitType & unitType, Position position, int facing);
+bool canEntrench(const Map & map, int x, int y);
 void freeMap(Map & map);
 // Tiles are stored by column, with a few hidden rows above and below the map.
-[[nodiscard]] inline int cellIndex(const Map & map, int x, int y)
+[[nodiscard]] inline int tileIndex(const Map & map, int x, int y)
 {
     return (x * map.height) + y + map_limits::rowBias;
 }
 
-[[nodiscard]] const Cell * mapCell(const Map & map, int x, int y);
-[[nodiscard]] Cell * mapCell(Map & map, int x, int y);
+[[nodiscard]] const Tile * mapTile(const Map & map, int x, int y);
+[[nodiscard]] Tile * mapTile(Map & map, int x, int y);
 
 template <typename Action>
 void forEachExtraTile(const UnitType & type, Position position, Action action)
@@ -121,7 +121,7 @@ void forEachExtraTile(const UnitType & type, Position position, Action action)
         return;
     }
 
-    const unsigned mask = type.facing.at(board::heading(position.facing));
+    const unsigned mask = type.footprintByFacing.at(board::facing(position.facing));
 
     for (int direction = 0; direction < board::directions; direction++)
     {

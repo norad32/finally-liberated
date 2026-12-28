@@ -5,7 +5,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -18,11 +18,12 @@ struct TowerShot : test_support::Impact
 {
     static constexpr uint32_t tower = weapon_flag::effectClass | weapon_flag::weirdboyTower;
 
-    Unit & addSquad(int side, int distance)
+    Unit & addSquad(int armyIndex, int distance)
     {
-        Unit & squad = add(side == 0 ? type : foe, side, {.x = shooter->position.x, .y = shooter->position.y + distance});
+        Unit & squad =
+            add(armyIndex == 0 ? type : foe, armyIndex, {.x = shooter->position.x, .y = shooter->position.y + distance});
         squad.flags |= unit_flag::squad;
-        squad.memberDelays = {1, 1, 1, 1, 1};
+        squad.squadMemberDelays = {1, 1, 1, 1, 1};
         return squad;
     }
 

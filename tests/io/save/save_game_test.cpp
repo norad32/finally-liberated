@@ -33,13 +33,13 @@ save_io::SavedBattle battle()
     detachment.units = {
         unit(1, 0),
         unit(2, unit_flag::squad),
-        unit(3, unit_flag::aircraft),
-        unit(4, unit_flag::shielded),
-        unit(5, unit_flag::shielded | unit_flag::titan),
+        unit(3, unit_flag::flyer),
+        unit(4, unit_flag::multipleHits),
+        unit(5, unit_flag::multipleHits | unit_flag::titan),
     };
     detachment.units.at(1).squad.emplace().transport = 7;
-    detachment.units.at(2).aircraft.emplace().altitude = 32;
-    detachment.units.at(3).equipment.emplace().capacity = 4;
+    detachment.units.at(2).flyer.emplace().altitude = 32;
+    detachment.units.at(3).equipment.emplace().shields = 4;
     detachment.units.at(4).equipment.emplace();
     detachment.units.at(4).titan.emplace().pages.back() = 9;
 
@@ -53,9 +53,9 @@ save_io::SavedBattle battle()
 
     save_io::SavedBattle saved;
     saved.players.push_back(player);
-    saved.structures.emplace_back().damage = 3;
+    saved.buildings.emplace_back().damage = 3;
     saved.objectives.emplace_back().owner = -1;
-    saved.pulses.emplace_back().motion.emplace().radius = 2;
+    saved.movingBarrages.emplace_back().motion.emplace().radius = 2;
     saved.losses.emplace_back().frame = 5;
     saved.selection.selected = 6;
     return saved;
@@ -64,8 +64,8 @@ save_io::SavedBattle battle()
 SaveGame quickBattle()
 {
     SaveGame saved;
-    saved.slot.version = 1090;
-    saved.slot.flags = session_flag::quickBattle;
+    saved.saveSlotRecord.version = 1090;
+    saved.saveSlotRecord.flags = session_flag::quickBattle;
     saved.players.front().emplace().regiment.name.front() = 'A';
     saved.battle = battle();
     return saved;
@@ -74,15 +74,15 @@ SaveGame quickBattle()
 SaveGame campaign()
 {
     SaveGame saved;
-    saved.slot.version = 1090;
+    saved.saveSlotRecord.version = 1090;
     auto & content = saved.campaign.emplace();
     content.regions.resize(map_limits::regionCount);
-    content.regions.front().garrison.emplace();
+    content.regions.front().rewardRegiment.emplace();
     content.regions.front().rewards = {11017};
     content.regions.back().enemyCount = 0x82;
     content.regions.back().enemies.resize(2);
     content.regiments.resize(3);
-    content.reserves.emplace_back().labels = {"Red", "IV"};
+    content.transferList.emplace_back().labels = {"Red", "IV"};
     content.looseDetachments.emplace_back().strength = 2;
     return saved;
 }
@@ -110,8 +110,8 @@ TEST_CASE("DecodeSave_Should_KeepCampaign", "[io][save][snapshot]")
 TEST_CASE("DecodeSave_Should_KeepCampaignBattle", "[io][save][snapshot]")
 {
     auto saved = campaign();
-    saved.slot.flags = session_flag::tacticalSave;
-    saved.slot.battle = 1;
+    saved.saveSlotRecord.flags = session_flag::tacticalSave;
+    saved.saveSlotRecord.battle = 1;
     saved.battle = battle();
     CHECK(survivesRoundTrip(saved));
 }

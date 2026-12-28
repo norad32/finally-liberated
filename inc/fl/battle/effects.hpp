@@ -17,7 +17,7 @@ struct Weapon;
 namespace game_limits
 {
 
-inline constexpr size_t pulseCells = 25;
+inline constexpr size_t movingBarrageTiles = 25;
 
 } // namespace game_limits
 
@@ -35,16 +35,16 @@ enum class ImpactResult : uint8_t
 
 } // namespace combat
 
-struct FieldSnapshot
+struct MovingBarrageSnapshot
 {
-    std::array<uint8_t, game_limits::pulseCells> terrain{};
-    std::array<uint8_t, game_limits::pulseCells> height{};
+    std::array<uint8_t, game_limits::movingBarrageTiles> terrain{};
+    std::array<uint8_t, game_limits::movingBarrageTiles> height{};
 };
 
 struct Flight
 {
     static constexpr int shotStep = 20;
-    static constexpr int pulseStep = 25;
+    static constexpr int movingBarrageStep = 25;
     static constexpr int dropStep = 15;
     static constexpr int flameStep = 30;
     int x{};
@@ -84,7 +84,7 @@ struct WarpShot
 struct VortexShot
 {
     bool offMap{};
-    FieldSnapshot ground{};
+    MovingBarrageSnapshot ground{};
 };
 
 struct PulsaShot
@@ -124,7 +124,7 @@ struct Projectile
     combat::ImpactResult result{};
     int hits{};
     int area{};
-    Position cell{};
+    Position tile{};
     Flight flight{};
     bool redirected{};
     ShotData data;
@@ -178,13 +178,13 @@ inline constexpr int blastFrames = 5;
 
 } // namespace missile_art
 
-struct Fallen
+struct Loss
 {
     int key;
     int frame;
     int x;
     int y;
-    Position cell;
+    Position tile;
     bool inSquad;
     bool closeCombatBurst;
     int fallingMs;
@@ -204,7 +204,7 @@ struct Blast
     int remaining;
 };
 
-enum class PulsePhase : uint8_t
+enum class MovingBarrageStage : uint8_t
 {
     Touchdown,
     Detonate,
@@ -216,19 +216,19 @@ enum class PulsePhase : uint8_t
     Armed,
 };
 
-struct Pulse
+struct MovingBarrage
 {
     const Weapon * weapon{};
-    Position center{};
+    Position centre{};
     int owner{};
     int state{};
     int radius{};
     int direction{};
-    FieldSnapshot snapshot{};
+    MovingBarrageSnapshot snapshot{};
     bool vortex{};
     Flight drift{};
     bool marked{};
-    PulsePhase phase{};
+    MovingBarrageStage stage{};
     int action{};
     int frame{};
     int delay{};
@@ -241,7 +241,7 @@ struct Push
     int distance{};
     int hit{};
     int impactRoll{};
-    int heading{};
+    int facing{};
     int pause{};
     Position from{};
     Flight flight{};

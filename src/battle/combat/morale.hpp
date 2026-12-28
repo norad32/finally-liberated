@@ -4,4 +4,4 @@
 
 struct Battlefield;
 
-void checkSuppression(Battlefield & battlefield, Dice dice, int side, int detachment);
+void testMorale(Battlefield & battlefield, Dice dice, int armyIndex, int detachment);

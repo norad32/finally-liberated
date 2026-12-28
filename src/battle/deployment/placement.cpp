@@ -2,7 +2,7 @@
 #include "battle/board/travel_cost.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
@@ -18,20 +18,20 @@ constexpr int clearance = 32;
 /* A zero-length move still checks live occupancy. */
 bool canDeployAt(const Battlefield & battlefield, const Unit & unit, int x, int y)
 {
-    return battlefield.zones.contains(x, y) && (placementCost(battlefield, unit, x, y, true) < route_flag::blocked);
+    return battlefield.deploymentAreas.contains(x, y) && (placementCost(battlefield, unit, x, y, true) < route_flag::blocked);
 }
 
-/* Aircraft start three levels up. Only obstructions above their current altitude raise
+/* Flyers start three levels up. Only obstructions above their current altitude raise
    them again. */
-void placeAircraft(const Battlefield & battlefield, Unit & unit)
+void placeFlyer(const Battlefield & battlefield, Unit & unit)
 {
-    if (!unit.isAircraft())
+    if (!unit.isFlyer())
     {
         return;
     }
 
-    const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
-    const int floor = binary::masked(cell->feature, board::heightMask);
+    const Tile * tile = mapTile(battlefield.map, unit.position.x, unit.position.y);
+    const int floor = binary::masked(tile->feature, board::heightMask);
 
     if (floor > unit.altitude)
     {

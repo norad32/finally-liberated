@@ -21,7 +21,7 @@ finally-liberated DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]
 | Argument | Purpose | If omitted |
 | --- | --- | --- |
 | `DATA_ROOT` | Original installation | Required |
-| `OPTIONS_INI` | Settings file. It must already exist, but can be empty. | Default settings, and changes are lost on exit |
+| `OPTIONS_INI` | Options file. It must already exist, but can be empty. | Default options, and changes are lost on exit |
 | `PRIVATE_SAVE_DIR` | Folder for saves. It must exist and can't be a symbolic link. | Saving and loading are unavailable |
 
 `finally-liberated --version` prints the version.
@@ -45,26 +45,26 @@ Make it executable with `chmod +x ~/.local/bin/play-liberated`.
 ## Saves
 
 Saves are numbered files in the original format, such as `1.dat`.
-Slot 0 is the autosave.
+Save slot 0 is the autosave.
 
 To continue a game from the Windows version:
 
 1. Copy the file from the original `SAV` folder into your profile's `SAV` folder. Keep the original as a backup.
 2. Name it in lower case with an unused number, for example `1.dat`.
-3. Press `L` at the main menu and choose the slot.
+3. Press `L` at the main menu and choose the save slot.
 
-## Settings
+## Options
 
-Change settings from the options screen in a campaign or battle. They are
-stored in the `[Options]` section of your settings file:
+Choose options on the Options screen in a campaign or battle. They are
+stored in the `[Options]` section of your options file:
 
-| Key | Default | Setting |
+| Key | Default | Option |
 | --- | ---: | --- |
 | `MusicVol` | 100 | Music volume, 0–127 |
 | `FX_Volume` | 127 | Effects volume, 0–127 |
 | `MV_Volume` | 127 | Unit voices and movement sounds, 0–127 |
 | `UseGrid` | 0 | Show the grid, 0 or 1 |
-| `DoVideo` | 1 | Play movies, 0 or 1 |
+| `DoVideo` | 1 | Play cinematics, 0 or 1 |
 | `WatchAI` | 0 | Follow the computer's units, 0 or 1 |
 | `AutoSave` | 1 | Save automatically during battles, 0 or 1 |
 
@@ -80,8 +80,8 @@ stored in the `[Options]` section of your settings file:
 
 ## Known issues
 
-- **Upper-case save names:** if a slot's file is named `1.DAT`, saving to that slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
-- **Long lines in the settings file:** a line over 255 characters can be misread as a setting. Keep comments short.
+- **Upper-case save names:** if a save slot's file is named `1.DAT`, saving to that save slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
+- **Long lines in the options file:** a line over 255 characters can be misread as an option. Keep comments short.
 - **Missing modes:** network play is unavailable.
 
 For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).

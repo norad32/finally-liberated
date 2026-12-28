@@ -14,13 +14,19 @@ struct SlotRecord
     int32_t version{};
     uint32_t battle{};
     uint32_t scenario{};
-    int32_t budget{};
-    int32_t side{};
+    int32_t resourcePoints{};
+    int32_t armyType{};
     uint32_t flags{};
 
-    static void fields(auto & file, auto & slot)
+    static void fields(auto & file, auto & saveSlotRecord)
     {
-        file(slot.title, slot.version, slot.battle, slot.scenario, slot.budget, slot.side, slot.flags);
+        file(saveSlotRecord.title,
+             saveSlotRecord.version,
+             saveSlotRecord.battle,
+             saveSlotRecord.scenario,
+             saveSlotRecord.resourcePoints,
+             saveSlotRecord.armyType,
+             saveSlotRecord.flags);
     }
 };
 
@@ -31,10 +37,10 @@ struct CampaignRecord
     std::array<uint8_t, game_limits::unlockBytes> unlocks{};
     std::array<uint8_t, 3> targets{};
     uint16_t strength{};
-    uint8_t stage{};
+    uint8_t campaignTurn{};
     uint8_t substep{};
     uint8_t victory{};
-    uint8_t noLeader{};
+    uint8_t noCompanyCommander{};
     uint16_t unused{};
     std::array<char, game_limits::campaignPathBytes> map{};
 
@@ -45,10 +51,10 @@ struct CampaignRecord
              campaign.unlocks,
              campaign.targets,
              campaign.strength,
-             campaign.stage,
+             campaign.campaignTurn,
              campaign.substep,
              campaign.victory,
-             campaign.noLeader,
+             campaign.noCompanyCommander,
              campaign.unused,
              campaign.map);
     }

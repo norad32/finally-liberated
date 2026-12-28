@@ -2,4 +2,4 @@
 
 struct Battlefield;
 
-void rotateSelected(Battlefield & battlefield, int direction);
+void rotateSelected(Battlefield & battlefield, int targetFacing);

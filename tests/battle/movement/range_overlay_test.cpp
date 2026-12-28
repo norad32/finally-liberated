@@ -1,3 +1,4 @@
+#include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/range_overlay.hpp"
@@ -6,27 +7,29 @@
 
 using test_support::Patrol;
 
-TEST_CASE_METHOD(Patrol, "WithinMovement_Should_AllowDestination_If_LastStepSpendsRemainingPoints", "[battle][range_overlay]")
+TEST_CASE_METHOD(Patrol,
+                 "WithinMovement_Should_AllowDestination_If_LastStepSpendsRemainingMovementPoints",
+                 "[battle][range_overlay]")
 {
     CHECK(withinMovement(*session, 6, 0));
 }
 
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_RejectDirectRoute_If_OnePointShort", "[battle][range_overlay]")
 {
-    session->units.front().movement = 3;
+    session->units.front().movementPoints = 3;
     CHECK_FALSE(withinMovement(*session, 6, 0));
 }
 
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_UseRoadCost_If_RoadCrossesImpassableTerrain", "[battle][range_overlay]")
 {
-    session->units.front().movement = 3;
-    crossing() = Cell{.terrain = 4, .road = true};
+    session->units.front().movementPoints = 3;
+    crossing() = Tile{.terrain = board::impassableToFoot, .road = true};
     CHECK(withinMovement(*session, 6, 0));
 }
 
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_ExcludeImpassableTerrain_If_NoRoadCrossesIt", "[battle][range_overlay]")
 {
-    crossing().terrain = 4;
+    crossing().terrain = board::impassableToFoot;
     CHECK_FALSE(withinMovement(*session, 4, 0));
 }
 
@@ -41,7 +44,7 @@ TEST_CASE_METHOD(Patrol,
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_FindDetour_If_DirectCrossingIsSealed", "[battle][range_overlay]")
 {
     crossing().sealed = true;
-    session->units.front().movement = 6;
+    session->units.front().movementPoints = 6;
     CHECK(withinMovement(*session, 6, 0));
 }
 

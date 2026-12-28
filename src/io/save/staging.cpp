@@ -3,7 +3,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/header_file.hpp"
@@ -28,32 +28,32 @@ namespace save_io
 namespace
 {
 
-void initializeStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
+void initialiseStage(Game & next, const Game & game, const SaveGame & saved, bool validating)
 {
     next.root = game.root;
-    next.sharedTurn = static_cast<int>(saved.sharedTurn);
+    next.playMode = static_cast<int>(saved.playMode);
     next.font = Asset::borrow(game.font.asFile());
     next.x = game.x;
     next.y = game.y;
-    next.pointer_moved = game.pointer_moved;
-    static_cast<Catalog &>(next.catalog) = game.catalog.asCatalog();
+    next.cursor_moved = game.cursor_moved;
+    static_cast<Catalogue &>(next.catalogue) = game.catalogue.asCatalogue();
     next.extra_clock_env = game.extra_clock_env;
     next.nextUnitId = game.nextUnitId;
-    next.rng = game.rng;
+    next.random = game.random;
 
     // The preflight's construction draws are not part of the running session's event stream.
     if (validating)
     {
-        next.rng.observe = nullptr;
+        next.random.observe = nullptr;
     }
 
     Session & session = next.session;
     session.savedProgress = encode(saved.progress);
-    session.budget = saved.slot.budget;
-    session.side = saved.slot.side;
-    session.flags = std::bit_cast<int>(saved.slot.flags);
+    session.resourcePoints = saved.saveSlotRecord.resourcePoints;
+    session.armyType = saved.saveSlotRecord.armyType;
+    session.flags = std::bit_cast<int>(saved.saveSlotRecord.flags);
     session.resumed_loop = game.session.battle && game.session.restored;
-    session.show_hint = !game.session.battle && ((saved.slot.flags & session_flag::quickBattle) != 0U) &&
+    session.show_hint = !game.session.battle && ((saved.saveSlotRecord.flags & session_flag::quickBattle) != 0U) &&
                         ((game.session.regionCount != 0) || (game.nextUnitId != 0U));
     // Quick Battle inherits the current difficulty.
     session.difficulty = game.session.difficulty;
@@ -65,17 +65,17 @@ void discardStage(Game & staged)
 }
 
 // The original shows the values of a save that is too short in the menu.
-void exposeSlot(Game & game, std::span<const uint8_t> bytes)
+void exposeSaveSlot(Game & game, std::span<const uint8_t> bytes)
 {
     Reader reader = readerOf(bytes);
-    const auto slot = decode<header_file::SlotRecord>(reader);
+    const auto saveSlotRecord = decode<header_file::SlotRecord>(reader);
 
-    if (slot && (slot->version == saveVersion) && (reader.left < encode(header_file::CampaignRecord{}).size()) &&
-        !game.session.battle && !game.session.strategicMap)
+    if (saveSlotRecord && (saveSlotRecord->version == saveVersion) &&
+        (reader.left < encode(header_file::CampaignRecord{}).size()) && !game.session.battle && !game.session.strategicMap)
     {
-        game.session.budget = slot->budget;
-        game.session.side = slot->side;
-        game.session.flags = std::bit_cast<int>(slot->flags);
+        game.session.resourcePoints = saveSlotRecord->resourcePoints;
+        game.session.armyType = saveSlotRecord->armyType;
+        game.session.flags = std::bit_cast<int>(saveSlotRecord->flags);
     }
 }
 
@@ -94,8 +94,8 @@ stageGame(LoadLog & log, const Game & game, const SaveGame & saved, bool validat
         return std::unexpected(LoadError{.kind = LoadFailure::NoMemory, .detail = "no memory for the battle"});
     }
 
-    initializeStage(*staged, game, saved, validating);
-    const auto destination = restoreSession(log, saved, staged->session, staged->rng, staged->catalog);
+    initialiseStage(*staged, game, saved, validating);
+    const auto destination = restoreSession(log, saved, staged->session, staged->random, staged->catalogue);
 
     if (destination && ((*destination == Destination::Battle) ? (saved.battle && restoreBattle(log, *saved.battle, *staged))
                                                               : openStrategicMap(staged.get(), false)))
@@ -123,13 +123,13 @@ std::expected<void, LoadError> canLoad(const Game & game, const SaveGame & saved
     return {};
 }
 
-std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8_t> bytes)
+std::expected<Repairs, LoadError> restoreSaveSlot(Game & game, std::span<const uint8_t> bytes)
 {
     const auto saved = decodeSave(bytes);
 
     if (!saved)
     {
-        exposeSlot(game, bytes);
+        exposeSaveSlot(game, bytes);
         return std::unexpected(saved.error());
     }
 
@@ -153,12 +153,12 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
     // Publish only after all resources are prepared, before binding timers to their permanent owners.
     endSession(&game);
     game.session = std::move(next->session);
-    game.sharedTurn = next->sharedTurn;
+    game.playMode = next->playMode;
 
-    // The staged sortie pointed into the old unit array before the session move.
+    // The staged air strike unit pointed into the old unit array before the session move.
     if (game.session.battle && (game.session.battle->priorSelection >= 0))
     {
-        game.session.battle->sortie = &game.session.units.at(game.session.selected);
+        game.session.battle->airStrikeUnit = &game.session.units.at(game.session.selected);
     }
 
     // As in the original, loading during a battle forgets the selected unit.
@@ -169,10 +169,10 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
 
     if (game.session.strategicMap)
     {
-        game.session.armies.front().roster.budget = game.editor_points;
+        game.session.armies.front().roster.resourcePoints = game.editorResourcePoints;
     }
 
-    game.rng = next->rng;
+    game.random = next->random;
     game.nextUnitId += game.session.count;
 
     if (game.session.strategicMap)

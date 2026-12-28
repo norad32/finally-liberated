@@ -1,9 +1,9 @@
 #pragma once
 
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/runtime.hpp"
@@ -18,7 +18,7 @@ namespace game_limits
 
 inline constexpr size_t blastSlots = 32;
 inline constexpr size_t projectileSlots = 32;
-inline constexpr size_t maxFallen = maxUnits * squadMembers;
+inline constexpr size_t maxLosses = maxUnits * squadMembers;
 
 } // namespace game_limits
 
@@ -31,36 +31,45 @@ inline constexpr int markerDurationMs = 450;
 
 } // namespace marker_state
 
+namespace range_overlay
+{
+
+inline constexpr int none = 0;
+inline constexpr int fieldOfMovement = 1;
+inline constexpr int fieldOfFire = 2;
+
+} // namespace range_overlay
+
 struct Battle
 {
     BattleTiming timing;
-    int reviewMovement{};
-    int reviewUses{};
+    int reviewMovementPoints{};
+    int reviewShotsRemaining{};
     int reviewLosses{};
     int speed{};
     uint32_t step{};
-    int range{};
+    int rangeOverlay{};
     int bank{};
     int markerTime{};
-    int localDirection{};
+    int localFacing{};
     bool rotationPending{};
     bool localUndo{};
-    bool cellOrder{};
-    bool forceFields{};
+    bool locationOrder{};
+    bool deflectorShields{};
     Position areaFocus{};
     bool finishingStep{};
-    Timer phaseTimer;
+    Timer activityTimer;
     Timer animation;
     Timer music;
-    BattlePhase phase;
-    std::array<CloseCombatScore, 2> duel{};
+    BattleActivityState activity;
+    std::array<CloseCombatScore, 2> closeCombatScores{};
     std::array<int, 2> combatant{};
     std::array<int, 2> poseTime{};
     std::array<Projectile, game_limits::projectileSlots> shots{};
     std::array<Projectile, game_limits::projectileSlots> trails{};
-    std::array<Pulse, game_limits::maxUnits> pulses{};
+    std::array<MovingBarrage, game_limits::maxUnits> movingBarrages{};
     std::array<Push, game_limits::maxUnits> pushes{};
-    int pulseCount{};
+    int movingBarrageCount{};
     int pushCount{};
     bool effectBusy{};
     uint32_t lastEffect{};
@@ -71,9 +80,9 @@ struct Battle
     bool noSelection{};
     std::optional<int> outgoing;
     bool skippedOpponents{};
-    std::array<Fallen, game_limits::maxFallen> fallen{};
-    std::array<uint16_t, game_limits::maxFallen> lossOrder{};
-    int fallenCount{};
+    std::array<Loss, game_limits::maxLosses> losses{};
+    std::array<uint16_t, game_limits::maxLosses> lossOrder{};
+    int lossCount{};
     int recordedCount{};
     std::array<Blast, game_limits::blastSlots> blasts{};
     int blastCount{};
@@ -81,12 +90,12 @@ struct Battle
     std::vector<Fire> fires;
     bool impactForgotten{};
     int lastUnitIndex{};
-    int lastMovement{};
-    int lastUses{};
+    int lastMovementPoints{};
+    int lastShotsRemaining{};
     bool routePreview{};
-    Unit * sortie{};
+    Unit * airStrikeUnit{};
     int priorSelection{-1};
-    bool strikeUsed{};
+    bool airStrikeUsed{};
 
     // The last target the AI rated for a later weapon, as a one-based unit ID. Only saves use it.
     uint32_t laterTarget{};

@@ -2,15 +2,15 @@
 
 struct BattleGame;
 struct Projectile;
-struct Pulse;
+struct MovingBarrage;
 
 namespace weapon
 {
 
 void scatterVortex(BattleGame & game, Projectile & shot);
-void vortexDamage(BattleGame & game, const Pulse & field);
+void vortexDamage(BattleGame & game, const MovingBarrage & vortex);
 
-void resolveVortex(BattleGame & game, Pulse & field);
-void tickVortexDrift(BattleGame & game, Pulse & field, int elapsed);
+void resolveVortex(BattleGame & game, MovingBarrage & vortex);
+void tickVortexDrift(BattleGame & game, MovingBarrage & vortex, int elapsed);
 
 } // namespace weapon

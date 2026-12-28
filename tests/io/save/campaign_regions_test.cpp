@@ -15,11 +15,11 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 using test_support::CampaignSave;
 
-// The regional table follows the session, shared turn, difficulty and version.
+// The regional table follows the session, play mode, difficulty and version.
 constexpr size_t regions = 2339;
 // An empty region has names, a place, a scenario and empty lists.
 constexpr size_t scenarioOffset = 89;
-constexpr size_t garrisonOffset = 91;
+constexpr size_t rewardRegimentOffset = 91;
 constexpr size_t regimentOffset = 97;
 constexpr size_t emptyRegion = 105;
 constexpr size_t stackedRegion = regions + (5 * emptyRegion) + regimentOffset;
@@ -39,14 +39,14 @@ struct StackedSave : CampaignSave
 
     StackedSave()
     {
-        auto resident = regiment("home");
-        resident.regiment.unknown2.back() = 7;
-        resident.regiment.places.back().back().unknown = 'R';
+        auto garrison = regiment("home");
+        garrison.regiment.unknown2.back() = 7;
+        garrison.regiment.places.back().back().unknown = 'R';
         auto mobile = regiment("ABC");
         mobile.regiment.places.back().back().unknown = 'M';
-        region.retainedCount = 0x82;
-        region.residentDefeated = true;
-        region.retained = save_io::encode(resident);
+        region.garrisonCount = 0x82;
+        region.garrisonDefeated = true;
+        region.garrisonData = save_io::encode(garrison);
         region.mobile = save_io::encode(mobile);
         region.mobileKind = 0x30;
     }
@@ -71,16 +71,17 @@ TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepMapOrderOfObjectives_If_Batt
     CHECK(autosave().substr(regions + emptyRegion, 16) == "\x01\0\0\0\x02\0\0\0\x03\0\0\0\x04\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepGarrisonOfRegion", "[io][save][campaign]")
+TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepRewardRegimentOfRegion", "[io][save][campaign]")
 {
-    const auto garrison = save_io::encode(regiment("ABC"));
-    session.regions.front().garrison = garrison;
+    const auto rewardRegiment = save_io::encode(regiment("ABC"));
+    session.regions.front().rewardRegiment = rewardRegiment;
     const auto data = autosave();
-    CHECK(data.at(regions + garrisonOffset) == 1);
-    CHECK(data.substr(regions + garrisonOffset + 1, garrison.size()) == std::string{garrison.begin(), garrison.end()});
+    CHECK(data.at(regions + rewardRegimentOffset) == 1);
+    CHECK(data.substr(regions + rewardRegimentOffset + 1, rewardRegiment.size()) ==
+          std::string{rewardRegiment.begin(), rewardRegiment.end()});
 }
 
-TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_ClearDefeatedResidentCompanyCountAndMask", "[io][save][campaign]")
+TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_ClearDefeatedGarrisonCompanyCountAndMask", "[io][save][campaign]")
 {
     CHECK(autosave().substr(stackedRegion + 26, 5) == "\0\0\0\x07\0"sv);
 }
@@ -90,7 +91,7 @@ TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_UseDestinationAndOrderForMobileRe
     CHECK(autosave().substr(mobileStart + 32, 2) == "\x05\x30"sv);
 }
 
-TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_BorrowResidentGridForMobileRegiment", "[io][save][campaign]")
+TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_BorrowGarrisonGridForMobileRegiment", "[io][save][campaign]")
 {
     CHECK(autosave().at(mobileStart + 4126) == 'R');
 }

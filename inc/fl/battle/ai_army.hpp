@@ -1,10 +1,10 @@
 #pragma once
 
-struct Catalog;
+struct Catalogue;
 struct Random;
 struct Regiment;
 struct Unit;
 
-Regiment aiArmy(const Catalog & catalog, const Regiment & region, int faction, int points, Random & rng);
+Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int resourcePoints, Random & random);
 
-void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng);
+void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & random);

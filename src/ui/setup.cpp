@@ -3,7 +3,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
@@ -35,7 +35,7 @@ constexpr int lineHeight = 13;
 constexpr int singleRow = 20001;
 constexpr int thumbWidth = 16;
 constexpr int formatBytes = 32;
-constexpr int defaultPoints = 1000;
+constexpr int defaultResourcePoints = 1000;
 constexpr int campaignDifficulty = 75;
 constexpr int browseMs = 5000;
 constexpr int updateMs = 500;
@@ -53,9 +53,9 @@ constexpr int sliderInset = 17;
 constexpr int sliderEnds = 33;
 constexpr int leftAction = 12;
 constexpr int labelBytes = 48;
-constexpr int factionMessage = 603;
-constexpr int factionX = 336;
-constexpr int factionY = 24;
+constexpr int armyTypeMessage = 603;
+constexpr int armyTypeX = 336;
+constexpr int armyTypeY = 24;
 constexpr int playerPitch = 64;
 constexpr int controlMessage = 604;
 constexpr int controlX = 499;
@@ -64,9 +64,9 @@ constexpr int hintX = 130;
 constexpr int hintY = 450;
 constexpr int hintWidth = 385;
 constexpr int pointStep = 5;
-constexpr int minPoints = 500;
-constexpr int maxPoints = 8000;
-constexpr int steps = (maxPoints - minPoints) / pointStep;
+constexpr int minResourcePoints = 500;
+constexpr int maxResourcePoints = 8000;
+constexpr int steps = (maxResourcePoints - minResourcePoints) / pointStep;
 constexpr int controlStride = 10;
 
 } // namespace setup_layout
@@ -78,14 +78,14 @@ constexpr int accept = 102;
 constexpr int back = accept + 1;
 constexpr int cancel = 105;
 constexpr int help = 221;
-constexpr int side = 500;
+constexpr int armyType = 500;
 constexpr int controlButton = 510;
 constexpr int nameControl = 520;
-constexpr int pointsControl = 530;
+constexpr int resourcePointsControl = 530;
 constexpr int sliderControl = 540;
 constexpr int radioControl = 800;
 constexpr int pictureControl = 810;
-constexpr int shared = 850;
+constexpr int detachmentMode = 850;
 constexpr int network = 900;
 constexpr int descriptionControl = 910;
 constexpr int difficulty = 4001;
@@ -96,18 +96,18 @@ constexpr int mode = difficulty + 1;
 namespace
 {
 
-bool readName(Reader * reader, std::span<char> dest)
+bool readName(Reader * reader, std::span<char> destination)
 {
     const size_t n = word(reader);
     const uint8_t * text = take(reader, n);
 
-    if ((text == nullptr) || (n >= dest.size()))
+    if ((text == nullptr) || (n >= destination.size()))
     {
         return false;
     }
 
-    memcpy(dest.data(), text, n);
-    storage::at(dest, n) = 0;
+    memcpy(destination.data(), text, n);
+    storage::at(destination, n) = 0;
     return true;
 }
 
@@ -286,9 +286,9 @@ void closeSetup(Game * game)
         return;
     }
 
-    closeRosterCodex(game);
-    const bool deployed = game->quick && (game->session.count != 0);
-    closeQuick(game);
+    closeCompanyScreenCodex(game);
+    const bool deployed = game->quickBattleSetup && (game->session.count != 0);
+    closeQuickBattle(game);
     freePages(&game->session);
     freeSetup(&game->setup);
 
@@ -320,14 +320,14 @@ void focusCampaign(const Game * game, Setup * d)
     }
 }
 
-void initializePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & format, const char * number)
+void initialisePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & format, const char * number)
 {
     for (int i = 0; i < 4; i++)
     {
-        d->side.at(i) = i < 2 ? i : 2;
+        d->armyType.at(i) = i < 2 ? i : 2;
         d->computer.at(i) = static_cast<int>(i != 0);
-        d->points.at(i) = setup_layout::defaultPoints;
-        text::write(d->names.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
+        d->resourcePoints.at(i) = setup_layout::defaultResourcePoints;
+        text::write(d->armyLeaders.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
     }
 }
 
@@ -336,23 +336,23 @@ void initializePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & 
 namespace
 {
 
-bool prepareSkirmish(Game * game, Setup * d)
+bool prepareQuickBattle(Game * game, Setup * d)
 {
     if (!loadSessionRegions(game))
     {
         return false;
     }
 
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(game->root, "spmarine.res", &res))
+    if (!readAsset(game->root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
-    const bool ok =
-        message(resource(res.asFile(), "PreGenStr"), 1038, game->session.regiment.data(), sizeof game->session.regiment);
-    res = {};
+    const bool ok = message(
+        resource(resourceFile.asFile(), "PreGenStr"), 1038, game->session.regiment.data(), sizeof game->session.regiment);
+    resourceFile = {};
 
     if (!ok)
     {
@@ -362,11 +362,11 @@ bool prepareSkirmish(Game * game, Setup * d)
     /* Both timers run even without a network session. */
     game->timers.schedule(d->browse, d, setup_layout::browseMs, game->now);
     game->timers.schedule(d->update, d, setup_layout::updateMs, game->now);
-    game->session.budget = setup_layout::defaultPoints;
+    game->session.resourcePoints = setup_layout::defaultResourcePoints;
     game->session.difficulty = board::percent;
-    game->session.side = faction_id::imperial;
+    game->session.armyType = army_type::imperial;
     game->session.flags = 2;
-    game->sharedTurn = 0;
+    game->playMode = 0;
     d->scenario = setup_layout::openingScenario;
     d->focus = setup_id::network;
     std::array<char, setup_layout::formatBytes> format{};
@@ -384,7 +384,7 @@ bool prepareSkirmish(Game * game, Setup * d)
         return false;
     }
 
-    initializePlayers(d, format, number);
+    initialisePlayers(d, format, number);
 
     return true;
 }
@@ -393,7 +393,7 @@ bool prepareSkirmish(Game * game, Setup * d)
 
 void codex::openFromMap(Game & game, const UnitType * unit)
 {
-    // The preview replaces its sprite cache on every page turn. Keep
+    // The preview replaces its sprite cache on every page change. Keep
     // the original list nodes alive for the deployed units' art pointers.
     game.setup.parent = game.screen;
     game.setup.borrowedCache = true;
@@ -414,7 +414,7 @@ void configureCampaign(Game * game, Setup * setup)
     if (setup->parent == Screen::Menu)
     {
         game->session.difficulty = setup_layout::campaignDifficulty;
-        game->sharedTurn = 0;
+        game->playMode = 0;
     }
 
     const int level = game->session.difficulty;
@@ -428,7 +428,7 @@ void configureCampaign(Game * game, Setup * setup)
 void openSetup(Game * game, Screen screen)
 {
     Setup * d = &game->setup;
-    const bool quick = screen == Screen::Quick;
+    const bool quickBattle = screen == Screen::QuickBattle;
     const bool campaign = screen == Screen::Campaign;
     Reader reader{};
 
@@ -438,19 +438,19 @@ void openSetup(Game * game, Screen screen)
         const char * controls;
         int count;
     };
-    constexpr Dialog skirmish{.strings = "NetStr", .controls = "Quick", .count = 42};
+    constexpr Dialog quickBattleDialog{.strings = "NetStr", .controls = "Quick", .count = 42};
     constexpr Dialog strategic{.strings = "CampOptStr", .controls = "CampOptions", .count = 8};
     constexpr Dialog encyclopedia{.strings = "EncycStr", .controls = "UnitEncyc", .count = 14};
     const auto other = campaign ? strategic : encyclopedia;
-    const auto dialog = quick ? skirmish : other;
+    const auto dialog = quickBattle ? quickBattleDialog : other;
 
-    if (!readAsset(game->root, quick ? "dplay.res" : "spmarine.res", &d->res))
+    if (!readAsset(game->root, quickBattle ? "dplay.res" : "spmarine.res", &d->resourceFile))
     {
         goto fail;
     }
 
-    d->strings = resource(d->res.asFile(), dialog.strings);
-    reader = resource(d->res.asFile(), dialog.controls);
+    d->strings = resource(d->resourceFile.asFile(), dialog.strings);
+    reader = resource(d->resourceFile.asFile(), dialog.controls);
     d->count = dialog.count;
 
     if (d->strings.failed || !readControls(d->controls.data(), &d->bounds, game->root, reader, d->count))
@@ -464,15 +464,15 @@ void openSetup(Game * game, Screen screen)
     }
     else
     {
-        if (!imageLoad(game->root, quick ? "tga/g_setup.tga" : "tga/ip1.tga", &d->background, true) ||
+        if (!imageLoad(game->root, quickBattle ? "tga/g_setup.tga" : "tga/ip1.tga", &d->background, true) ||
             !imageLoad(game->root, "bin/scroll.img", &d->scroll, false))
         {
             goto fail;
         }
 
-        if (quick)
+        if (quickBattle)
         {
-            if (!prepareSkirmish(game, d))
+            if (!prepareQuickBattle(game, d))
             {
                 goto fail;
             }
@@ -486,7 +486,7 @@ void openSetup(Game * game, Screen screen)
     game->screen = screen;
     return;
 fail:
-    if (closeRosterCodex(game))
+    if (closeCompanyScreenCodex(game))
     {
         return;
     }
@@ -592,7 +592,7 @@ void drawCampaign(Game * game)
                 frame += 3 * setup->difficulty;
             }
 
-            if ((c->id == setup_id::mode) && (game->sharedTurn != 0))
+            if ((c->id == setup_id::mode) && (game->playMode != 0))
             {
                 frame += 3;
             }
@@ -640,19 +640,19 @@ void description(Game * game, Rect rect)
     forEachTextRow(game->font.asFile(), text.data(), rect.w, paint);
 }
 
-void selectQuickFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)
+void selectQuickBattleFrame(const Game * game, Setup * setup, int id, int row, bool focus, int & frame)
 {
-    if ((id >= setup_id::side) && (id < setup_id::side + 4))
+    if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
-        frame += 3 * setup->side.at(row);
+        frame += 3 * setup->armyType.at(row);
     }
 
     if ((id >= setup_id::controlButton) && (id < setup_id::controlButton + 4))
     {
-        frame += 3 * (setup->side.at(row) == 2 ? 2 : setup->computer.at(row));
+        frame += 3 * (setup->armyType.at(row) == 2 ? 2 : setup->computer.at(row));
     }
 
-    if (((id == setup_id::shared) && (game->sharedTurn != 0)) ||
+    if (((id == setup_id::detachmentMode) && (game->playMode != 0)) ||
         ((id >= setup_id::radioControl) && (id < setup_id::radioControl + setup_layout::choices) &&
          scenarioChoice(setup, id - setup_id::radioControl)))
     {
@@ -664,7 +664,7 @@ void drawSlider(Game & game, const OptionControl * c, int row, const Rect & rect
 {
     auto * setup = &game.setup;
     auto * surface = &game.surface;
-    const int x = rect.x + 16 + ((rect.w - 48) * (setup->points.at(row) - 500) / 7500);
+    const int x = rect.x + 16 + ((rect.w - 48) * (setup->resourcePoints.at(row) - 500) / 7500);
     bevel(surface, rect, 1, focus);
     fill(surface,
          Rect{.x = rect.x + setup_layout::sliderInset, .y = rect.y, .w = rect.w - setup_layout::sliderEnds, .h = rect.h},
@@ -680,7 +680,7 @@ void drawSlider(Game & game, const OptionControl * c, int row, const Rect & rect
     blit(surface, &setup->scroll, scroll_bar::thumbFrame + (enabled ? frame : 3), x, rect.y, false);
 }
 
-void drawQuick(Game * game)
+void drawQuickBattle(Game * game)
 {
     Setup * setup = &game->setup;
     Surface * surface = &game->surface;
@@ -688,13 +688,13 @@ void drawQuick(Game * game)
 
     for (int i = 0; i < 4; i++)
     {
-        if (message(setup->strings, setup_layout::factionMessage, label.data(), sizeof label))
+        if (message(setup->strings, setup_layout::armyTypeMessage, label.data(), sizeof label))
         {
             paintText(surface,
                       game->font.asFile(),
                       label.data(),
-                      setup_layout::factionX,
-                      setup_layout::factionY + (setup_layout::playerPitch * i),
+                      setup_layout::armyTypeX,
+                      setup_layout::armyTypeY + (setup_layout::playerPitch * i),
                       palette::light);
         }
 
@@ -733,22 +733,22 @@ void drawQuick(Game * game)
         }
         else if (c->type == setup_layout::buttonType)
         {
-            selectQuickFrame(game, setup, id, row, focus, frame);
+            selectQuickBattleFrame(game, setup, id, row, focus, frame);
 
             blit(surface, &c->art, frame, rect.x, rect.y, true);
         }
         else if ((id >= setup_id::nameControl) && (id <= setup_id::sliderControl + 3) && (row < 4))
         {
-            const bool enabled = setup->side.at(row) != 2;
+            const bool enabled = setup->armyType.at(row) != 2;
             const int ink = enabled ? c->ink : palette::disabled(c->ink);
 
             if (id >= setup_id::sliderControl)
             {
                 drawSlider(*game, c, row, rect, focus, enabled);
             }
-            else if (id >= setup_id::pointsControl)
+            else if (id >= setup_id::resourcePointsControl)
             {
-                text::write(label, "%d", setup->points.at(row));
+                text::write(label, "%d", setup->resourcePoints.at(row));
                 fill(surface, rect, c->paper);
                 paintText(surface,
                           game->font.asFile(),
@@ -760,7 +760,7 @@ void drawQuick(Game * game)
             else
             {
                 fill(surface, rect, c->paper);
-                paintText(surface, game->font.asFile(), setup->names.at(row).data(), rect.x, rect.y, ink);
+                paintText(surface, game->font.asFile(), setup->armyLeaders.at(row).data(), rect.x, rect.y, ink);
             }
         }
     }
@@ -791,9 +791,9 @@ void drawSetup(Game * game)
     {
         blit(&game->surface, &game->setup.background, 0, 0, 0, false);
 
-        if (game->screen == Screen::Quick)
+        if (game->screen == Screen::QuickBattle)
         {
-            drawQuick(game);
+            drawQuickBattle(game);
         }
         else
         {
@@ -805,21 +805,21 @@ void drawSetup(Game * game)
 namespace
 {
 
-void cycleFaction(Setup * setup, int id)
+void cycleArmyType(Setup * setup, int id)
 {
-    const int i = id - setup_id::side;
-    setup->side.at(i) = (setup->side.at(i) + 1) % (i < 2 ? 2 : 3);
+    const int i = id - setup_id::armyType;
+    setup->armyType.at(i) = (setup->armyType.at(i) + 1) % (i < 2 ? 2 : 3);
 
     if (i < 2)
     {
-        setup->side.at(binary::toggleLowBit(i)) = binary::toggleLowBit(setup->side.at(i));
+        setup->armyType.at(binary::toggleLowBit(i)) = binary::toggleLowBit(setup->armyType.at(i));
     }
 }
 
-void selectPoints(Game & game, int index)
+void selectResourcePoints(Game & game, int index)
 {
     const int row = game.setup.focus - setup_id::sliderControl;
-    game.setup.points.at(row) = setup_layout::minPoints + (setup_layout::pointStep * index);
+    game.setup.resourcePoints.at(row) = setup_layout::minResourcePoints + (setup_layout::pointStep * index);
 }
 
 void pressSetupScroll(Game & game, const OptionControl & control)
@@ -827,10 +827,10 @@ void pressSetupScroll(Game & game, const OptionControl & control)
     auto & setup = game.setup;
     const int row = control.id - setup_id::sliderControl;
 
-    if ((game.screen == Screen::Quick) && (row >= 0) && (row < 4) && (setup.side.at(row) != 2))
+    if ((game.screen == Screen::QuickBattle) && (row >= 0) && (row < 4) && (setup.armyType.at(row) != 2))
     {
-        const int index = (setup.points.at(row) - setup_layout::minPoints) / setup_layout::pointStep;
-        scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectPoints);
+        const int index = (setup.resourcePoints.at(row) - setup_layout::minResourcePoints) / setup_layout::pointStep;
+        scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectResourcePoints);
     }
     else if ((game.screen == Screen::Codex) && (control.type == setup_layout::listType) &&
              (game.x >= scroll_bar::listBar(control.rect).x - 1))
@@ -857,9 +857,9 @@ bool hasHuman(const Setup & setup)
 {
     constexpr int empty = 2;
 
-    for (size_t i = 0; i < setup.side.size(); i++)
+    for (size_t i = 0; i < setup.armyType.size(); i++)
     {
-        if ((setup.side.at(i) != empty) && (setup.computer.at(i) == 0))
+        if ((setup.armyType.at(i) != empty) && (setup.computer.at(i) == 0))
         {
             return true;
         }
@@ -868,15 +868,15 @@ bool hasHuman(const Setup & setup)
     return false;
 }
 
-void chooseMatchOption(Game * game, Setup * setup, int id)
+void chooseBattleOption(Game * game, Setup * setup, int id)
 {
-    if ((id >= setup_id::side) && (id < setup_id::side + 4))
+    if ((id >= setup_id::armyType) && (id < setup_id::armyType + 4))
     {
-        cycleFaction(setup, id);
+        cycleArmyType(setup, id);
     }
     else if ((id >= setup_id::controlButton) && (id < setup_id::controlButton + 4))
     {
-        if (setup->side.at(id - setup_id::controlButton) != 2)
+        if (setup->armyType.at(id - setup_id::controlButton) != 2)
         {
             setup->computer.at(id - setup_id::controlButton) =
                 binary::toggleLowBit(setup->computer.at(id - setup_id::controlButton));
@@ -891,7 +891,7 @@ void chooseMatchOption(Game * game, Setup * setup, int id)
         setup->scenario = static_cast<int>((static_cast<unsigned>(setup->scenario) & ~(setup_layout::scenarioMask << shift)) |
                                            (selected << shift));
     }
-    else if ((id == setup_id::accept) && (game->screen == Screen::Quick))
+    else if ((id == setup_id::accept) && (game->screen == Screen::QuickBattle))
     {
         if (!hasHuman(*setup))
         {
@@ -920,7 +920,7 @@ void choose(Game * game, const OptionControl * c)
 
     if ((id == setup_id::back) || (id == setup_id::cancel) || ((game->screen == Screen::Codex) && (id == setup_id::accept)))
     {
-        if (!closeRosterCodex(game))
+        if (!closeCompanyScreenCodex(game))
         {
             closeSetup(game);
 
@@ -935,13 +935,13 @@ void choose(Game * game, const OptionControl * c)
     {
         codexSelect(game, id);
     }
-    else if ((id == setup_id::mode) || (id == setup_id::shared))
+    else if ((id == setup_id::mode) || (id == setup_id::detachmentMode))
     {
-        game->sharedTurn = binary::toggleLowBit(game->sharedTurn);
+        game->playMode = binary::toggleLowBit(game->playMode);
 
-        if (id == setup_id::shared)
+        if (id == setup_id::detachmentMode)
         {
-            message(setup->strings, id + game->sharedTurn, setup->hint.data(), sizeof setup->hint);
+            message(setup->strings, id + game->playMode, setup->hint.data(), sizeof setup->hint);
         }
     }
     else if (id == setup_id::difficulty)
@@ -952,7 +952,7 @@ void choose(Game * game, const OptionControl * c)
     }
     else
     {
-        chooseMatchOption(game, setup, id);
+        chooseBattleOption(game, setup, id);
     }
 }
 
@@ -961,7 +961,7 @@ void choose(Game * game, const OptionControl * c)
 namespace
 {
 
-void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionControl *& hit)
+void handleSetupCursor(Game * game, Input input, Setup * setup, const OptionControl *& hit)
 {
     for (int i = 0; i < setup->count; i++)
     {
@@ -977,8 +977,8 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
     {
         int id = hit->id;
 
-        if ((game->screen == Screen::Quick) && (input.type == EventType::Down) && (id >= setup_id::nameControl) &&
-            (id < setup_id::nameControl + 4) && (setup->side.at(id - setup_id::nameControl) != 2))
+        if ((game->screen == Screen::QuickBattle) && (input.type == EventType::Down) && (id >= setup_id::nameControl) &&
+            (id < setup_id::nameControl + 4) && (setup->armyType.at(id - setup_id::nameControl) != 2))
         {
             setup->focus = id;
             setup->replaceName = true;
@@ -988,7 +988,7 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
             setup->focus = id;
         }
 
-        if ((id >= setup_id::side) && (id < setup_id::sliderControl + 4))
+        if ((id >= setup_id::armyType) && (id < setup_id::sliderControl + 4))
         {
             id -= id % setup_layout::controlStride;
         }
@@ -1003,9 +1003,9 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
             id -= binary::masked((id - setup_id::radioControl), 3U);
         }
 
-        if (id == setup_id::shared)
+        if (id == setup_id::detachmentMode)
         {
-            id += game->sharedTurn;
+            id += game->playMode;
         }
 
         message(setup->strings, id, setup->hint.data(), sizeof setup->hint);
@@ -1017,17 +1017,17 @@ void handleSetupPointer(Game * game, Input input, Setup * setup, const OptionCon
     }
 }
 
-bool editCommander(Game & game, int key)
+bool editArmyLeader(Game & game, int key)
 {
     auto & setup = game.setup;
     const int row = setup.focus - setup_id::nameControl;
 
-    if ((game.screen != Screen::Quick) || (row < 0) || (row >= 4) || (key == key_code::enter))
+    if ((game.screen != Screen::QuickBattle) || (row < 0) || (row >= 4) || (key == key_code::enter))
     {
         return false;
     }
 
-    auto & name = setup.names.at(row);
+    auto & name = setup.armyLeaders.at(row);
     const size_t length = setup.replaceName ? 0 : strlen(name.data());
 
     if (key == key_code::backspace)
@@ -1069,7 +1069,7 @@ void setupInput(Game * game, Input input)
         ((input.type == EventType::Key) &&
          ((input.key == key_code::escape) || ((game->screen == Screen::Codex) && (input.key == 'd')))))
     {
-        if (!closeRosterCodex(game))
+        if (!closeCompanyScreenCodex(game))
         {
             closeSetup(game);
         }
@@ -1079,7 +1079,7 @@ void setupInput(Game * game, Input input)
 
     if (input.type == EventType::Key)
     {
-        if (editCommander(*game, input.key))
+        if (editArmyLeader(*game, input.key))
         {
             return;
         }
@@ -1103,7 +1103,7 @@ void setupInput(Game * game, Input input)
     setup->hint.front() = 0;
     const OptionControl * hit = nullptr;
 
-    handleSetupPointer(game, input, setup, hit);
+    handleSetupCursor(game, input, setup, hit);
 
     if ((input.type == EventType::Down) && (hit != nullptr))
     {

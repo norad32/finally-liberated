@@ -21,7 +21,8 @@ namespace
 header_file::CampaignRecord newRecord(const Session & session)
 {
     header_file::CampaignRecord record;
-    const uint8_t unset = (session.forceCount != 0) || ((session.flags & session_flag::opening) != 0) ? UINT8_MAX : 0;
+    const uint8_t unset =
+        (session.campaignRegimentCount != 0) || ((session.flags & session_flag::opening) != 0) ? UINT8_MAX : 0;
     record.targets.fill(unset);
     record.strength = slot_rules::initialStrength;
     record.substep = unset;
@@ -32,24 +33,24 @@ header_file::CampaignRecord newRecord(const Session & session)
 
 header_file::CampaignRecord captureProgress(const Session & session)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     Reader saved = readerOf(session.savedProgress);
     const auto imported = decode<header_file::CampaignRecord>(saved);
 
-    if (imported && (session.forceCount == 0))
+    if (imported && (session.campaignRegimentCount == 0))
     {
         return *imported;
     }
 
     auto record = imported.value_or(newRecord(session));
 
-    if (session.forceCount != 0)
+    if (session.campaignRegimentCount != 0)
     {
         record.scenesSeen = session.scenes_seen;
         record.scenesRequested = session.scenes_requested;
         record.unlocks = session.unlocks;
-        const bool defending = session.stage >= slot_rules::targetStage;
+        const bool defending = session.campaignTurn >= slot_rules::targetCampaignTurn;
 
         if (defending)
         {
@@ -57,10 +58,10 @@ header_file::CampaignRecord captureProgress(const Session & session)
             record.strength = slot_rules::initialStrength;
         }
 
-        record.stage = session.stage;
+        record.campaignTurn = session.campaignTurn;
         record.substep = defending ? session.substep : UINT8_MAX;
         record.victory = static_cast<uint8_t>(session.victory);
-        record.noLeader = static_cast<uint8_t>(session.no_leader);
+        record.noCompanyCommander = static_cast<uint8_t>(session.noCompanyCommander);
         record.unused = 0;
 
         if (session.campaign_path.front() != 0)
@@ -69,7 +70,7 @@ header_file::CampaignRecord captureProgress(const Session & session)
         }
     }
 
-    text::write(record.map, "mpp\\%s", quick ? session.quick_map.data() : region.map.data());
+    text::write(record.map, "mpp\\%s", quickBattle ? session.quick_battle_map.data() : region.map.data());
     return record;
 }
 
@@ -80,8 +81,8 @@ bool isValidHint(int flags, unsigned battleHint)
         return battleHint == 0U;
     }
 
-    if ((flags == 4) || (flags == slot_rules::reinforcedSave) || (flags == slot_rules::defenseSave) ||
-        (flags == slot_rules::reinforcedDefenseSave))
+    if ((flags == 4) || (flags == slot_rules::reinforcedSave) || (flags == slot_rules::defenceSave) ||
+        (flags == slot_rules::reinforcedDefenceSave))
     {
         return battleHint == 1U;
     }
@@ -89,13 +90,13 @@ bool isValidHint(int flags, unsigned battleHint)
     return true;
 }
 
-header_file::SlotRecord captureSlot(const Session & session, const char * title, int slot)
+header_file::SlotRecord captureSaveSlot(const Session & session, const char * title, int saveSlotNumber)
 {
-    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     header_file::SlotRecord record;
 
-    if (session.battle && (slot == 0))
+    if (session.battle && (saveSlotNumber == 0))
     {
         /* Copy all 24 bytes, including the adjacent path and NewPlayer resource name after the
            terminator. */
@@ -109,9 +110,9 @@ header_file::SlotRecord captureSlot(const Session & session, const char * title,
 
     record.version = saveVersion;
     record.battle = static_cast<uint32_t>(session.battle != nullptr);
-    record.scenario = quick ? session.scenario : region.scenario;
-    record.budget = session.budget;
-    record.side = session.side;
+    record.scenario = quickBattle ? session.scenario : region.scenario;
+    record.resourcePoints = session.resourcePoints;
+    record.armyType = session.armyType;
     record.flags = session.battle ? session.flags | session_flag::tacticalSave : session.flags;
 
     return record;

@@ -34,14 +34,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_game_tests(io_tests fl_io
-    io/catalog_test.cpp
+    io/catalogue_test.cpp
     io/data_test.cpp
 )
 
 add_game_tests(battle_tests fl_battle)
 
 add_game_tests(campaign_tests fl_campaign
-    campaign/forces_test.cpp
+    campaign/regiments_test.cpp
     campaign/regions_test.cpp
 )
 
@@ -63,7 +63,7 @@ add_game_tests(component_tests fl_audio
 target_link_libraries(component_tests PRIVATE fl_ui fl_render)
 
 if(FL_BUILD_GAME)
-    add_game_tests(media_tests fl_media media/movie_test.cpp)
+    add_game_tests(media_tests fl_media media/cinematic_test.cpp)
 
     add_game_tests(game_tests fl_game
         session_test.cpp
@@ -71,26 +71,26 @@ if(FL_BUILD_GAME)
         battle_view/poses_test.cpp
         campaign/strategic_map_test.cpp
         io/save_test.cpp
-        io/save/aircraft_pose_test.cpp
+        io/save/flyer_pose_test.cpp
         io/save/archive_test.cpp
         io/save/battle_test.cpp
         io/save/battle_detachment_test.cpp
         io/save/battle_header_test.cpp
         io/save/battle_player_test.cpp
         io/save/battle_unit_test.cpp
-        io/save/campaign_forces_test.cpp
+        io/save/campaign_regiments_test.cpp
         io/save/campaign_regions_test.cpp
         io/save/campaign_test.cpp
         io/save/company_header_test.cpp
         io/save/detachment_header_test.cpp
         io/save/equipment_test.cpp
-        io/save/fallen_test.cpp
-        io/save/fields_test.cpp
+        io/save/losses_test.cpp
+        io/save/moving_barrages_test.cpp
         io/save/header_test.cpp
         io/save/objectives_test.cpp
         io/save/player_header_test.cpp
         io/save/repair_test.cpp
-        io/save/reserves_test.cpp
+        io/save/transfer_list_test.cpp
         io/save/roster_test.cpp
         io/save/roster_company_test.cpp
         io/save/roster_detachment_test.cpp
@@ -100,12 +100,12 @@ if(FL_BUILD_GAME)
         io/save/squad_pose_test.cpp
         io/save/staging_test.cpp
         io/save/unit_header_test.cpp
-        io/structures_test.cpp
-        ui/announcement_test.cpp
+        io/buildings_test.cpp
+        ui/handover_and_deployment_test.cpp
         ui/battle_view_test.cpp
         ui/campaign_view_test.cpp
         ui/menu_test.cpp
-        ui/quick_test.cpp
+        ui/quick_battle_test.cpp
     )
 endif()
 

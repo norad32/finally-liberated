@@ -4,7 +4,7 @@
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -29,10 +29,10 @@ TEST_CASE_METHOD(test_support::Impact,
                  "AdvanceProjectiles_Should_KillWholeSquadBelow_If_LiftedUnitFallsOnIt",
                  "[battle][weapons]")
 {
-    const UnitType infantry{.price = 100, .flags = unit_type_flag::infantry};
+    const UnitType infantry{.cost = 100, .flags = unit_type_flag::infantry};
     Unit & squad = add(infantry, 0, target->position);
     squad.flags |= unit_flag::squad;
-    squad.memberDelays = {1, 1, 1, 1, 1};
+    squad.squadMemberDelays = {1, 1, 1, 1, 1};
     land(lifta).data = LiftBeam{.last = true, .collision = session->unitIndex(squad)};
     resolve();
     resolve();
@@ -47,15 +47,15 @@ TEST_CASE_METHOD(test_support::Impact,
     target->position = {.x = 9, .y = 14};
     Projectile & lift = land(lifta);
     lift.data = LiftBeam{.last = true};
-    lift.cell = {.x = 10, .y = 14};
+    lift.tile = {.x = 10, .y = 14};
 
     for (int i = 0; (i < 10) && !destroyed(); i++)
     {
         advanceProjectiles(*game, 100);
     }
 
-    REQUIRE(battle->fallenCount == 1);
-    CHECK(battle->fallen.front().x == (10 * board::tilePixels) - 30);
+    REQUIRE(battle->lossCount == 1);
+    CHECK(battle->losses.front().x == (10 * board::tilePixels) - 30);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_SpareTarget_If_LiftaBeamMisses", "[battle][weapons]")

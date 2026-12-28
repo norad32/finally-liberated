@@ -2,17 +2,17 @@
 
 struct BattleGame;
 struct Projectile;
-struct Pulse;
+struct MovingBarrage;
 struct Push;
 struct Unit;
 
-void pulseDamage(BattleGame & game, const Pulse & pulse);
+void pulseDamage(BattleGame & game, const MovingBarrage & pulse);
 void landPush(BattleGame & game, Unit & unit, const Push & push);
 
 namespace weapon
 {
 
-void detonatePulsa(BattleGame & game, Pulse & pulse);
-[[nodiscard]] bool finishExpandingPulsa(BattleGame & game, Pulse & pulse);
+void detonatePulsa(BattleGame & game, MovingBarrage & pulse);
+[[nodiscard]] bool finishExpandingPulsa(BattleGame & game, MovingBarrage & pulse);
 
 } // namespace weapon

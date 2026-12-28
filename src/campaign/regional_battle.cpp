@@ -5,7 +5,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
@@ -35,7 +35,7 @@ bool loadSessionRegions(Game * game)
 
     Reader records = readerOf(file.asFile().contents());
 
-    if (!readRegions(&records, session->regions, &game->rng, &game->catalog) || (records.left != 0U))
+    if (!readRegions(&records, session->regions, &game->random, &game->catalogue) || (records.left != 0U))
     {
         return false;
     }
@@ -61,16 +61,16 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
 
     text::write(session->campaign_path, "mpp\\%s", target->map.data());
     session->armies.front().source = old->armies.front().source;
-    session->reserves = old->reserves;
-    session->reserve_detachments = old->reserve_detachments;
-    session->forceCount = old->forceCount;
-    session->force_index = old->force_index;
-    session->forces = old->forces;
-    const bool defending = (session->flags & session_flag::defense) != 0;
+    session->transferList = old->transferList;
+    session->transferDetachments = old->transferDetachments;
+    session->campaignRegimentCount = old->campaignRegimentCount;
+    session->campaignRegimentIndex = old->campaignRegimentIndex;
+    session->campaignRegiments = old->campaignRegiments;
+    const bool defending = (session->flags & session_flag::defence) != 0;
 
     if (!defending)
     {
-        session->forces.at(session->force_index).actions--;
+        session->campaignRegiments.at(session->campaignRegimentIndex).actions--;
     }
 
     session->regionCount = old->regionCount;
@@ -78,27 +78,29 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
     memcpy(session->regiment.data(), old->regiment.data(), sizeof session->regiment);
     session->armies.front().roster = old->armies.front().roster;
     session->armies.front().companies = old->armies.front().companies;
-    memcpy(session->view.report.labels.data(), old->view.report.labels.data(), sizeof session->view.report.labels);
+    memcpy(session->view.casualtyScreen.labels.data(),
+           old->view.casualtyScreen.labels.data(),
+           sizeof session->view.casualtyScreen.labels);
     session->armies.front().cards = old->armies.front().cards;
     session->armies.front().company = old->armies.front().company;
-    session->armies.front().slots = old->armies.front().slots;
+    session->armies.front().detachmentSlots = old->armies.front().detachmentSlots;
     bool ok = loadMap(game->root, target->map.data(), session->map);
 
     for (unsigned i = 0; ok && (i < target->objectiveCount); i++)
     {
-        ok = mapCell(session->map,
+        ok = mapTile(session->map,
                      static_cast<int32_t>(target->objectives.at(i).front()),
                      static_cast<int32_t>(target->objectives.at(i).at(1))) != nullptr;
     }
 
-    /* A mobile guard fights before the permanent garrison. Decode it in
-       the staged field so rollback never changes the strategic map's resident. */
+    /* A mobile regiment fights before the permanent garrison. Decode it in
+       the staged field so rollback never changes the strategic map's garrison. */
     Region * field = &session->regions.at(region);
 
     if (ok && !defending && (!field->mobile.empty()))
     {
         Reader raw = readerOf(field->mobile);
-        ok = readRegiment(&raw, &field->enemy, &game->catalog) && (raw.left == 0U);
+        ok = readRegiment(&raw, &field->enemy, &game->catalogue) && (raw.left == 0U);
 
         if (ok)
         {
@@ -125,7 +127,7 @@ bool prepareRegionalBattle(Game * game, int region, Session * old, const Region 
         }
 
         game->session = std::move(*session);
-        game->rng = next->rng;
+        game->random = next->random;
         game->screen = Screen::Briefing;
     }
     else
@@ -166,22 +168,22 @@ bool attackRegion(Game * game, int region)
     }
 
     next->root = game->root;
-    static_cast<Catalog &>(next->catalog) = game->catalog.asCatalog();
-    next->rng = game->rng;
+    static_cast<Catalogue &>(next->catalogue) = game->catalogue.asCatalogue();
+    next->random = game->random;
     next->extra_clock_env = game->extra_clock_env;
     Session * session = &next->session;
     session->difficulty = old->difficulty;
-    session->budget = old->budget;
-    session->side = old->side;
+    session->resourcePoints = old->resourcePoints;
+    session->armyType = old->armyType;
     session->flags = old->flags | session_flag::deployment;
     /* Keep the previous turn counters through the briefing, until tactical play starts. */
-    session->round = old->round;
+    session->turn = old->turn;
     session->last_pending = old->last_pending;
-    session->stage = old->stage;
+    session->campaignTurn = old->campaignTurn;
     memcpy(session->targets.data(), old->targets.data(), sizeof session->targets);
     session->substep = old->substep;
     session->victory = old->victory;
-    session->no_leader = old->no_leader;
+    session->noCompanyCommander = old->noCompanyCommander;
     session->scenes_seen = old->scenes_seen;
     session->scenes_requested = old->scenes_requested;
     memcpy(session->unlocks.data(), old->unlocks.data(), sizeof session->unlocks);

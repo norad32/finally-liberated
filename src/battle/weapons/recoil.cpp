@@ -12,32 +12,32 @@
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <cstddef>
 
 void combat::finishLaunch(Unit & unit)
 {
-    constexpr unsigned spentLauncher = unit_flag::noOrders | unit_flag::embarked;
+    constexpr unsigned expendedLauncher = unit_flag::done | unit_flag::embarked;
     constexpr unsigned missileSlot = binary::bit(3);
-    constexpr unsigned missileChannel = binary::bit(4);
+    constexpr unsigned missileSystem = binary::bit(4);
 
-    if ((unit.flags & unit_flag::thirdBankUsed) == 0U)
+    if ((unit.flags & unit_flag::oneShotBankUsed) == 0U)
     {
         return;
     }
 
-    unit.flags &= ~unit_flag::thirdBankUsed;
+    unit.flags &= ~unit_flag::oneShotBankUsed;
 
     if (unit.unitType->unitClass() == UnitClass::Vehicle)
     {
-        unit.flags |= spentLauncher;
+        unit.flags |= expendedLauncher;
     }
     else if (unit.unitType->key == unit_key::warlord)
     {
-        unit.disabledSlots |= missileSlot;
-        unit.markedSlots |= missileSlot;
-        unit.damagedChannels |= missileChannel;
+        unit.disabledWeaponSlotsAndDrive |= missileSlot;
+        unit.markedWeaponSlotsAndDrive |= missileSlot;
+        unit.damagedSystems |= missileSystem;
     }
 }
 
@@ -65,13 +65,14 @@ namespace
 const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
 {
     const UnitTiming & timing = *unit.timing;
-    const bool dugIn = unit.dugIn && (bank < timing.dugInRecoil.size()) && (timing.dugInRecoil.at(bank).front().count != 0);
-    return dugIn ? timing.dugInRecoil.at(bank) : timing.recoil.at(bank);
+    const bool entrenched =
+        unit.entrenched && (bank < timing.entrenchedRecoil.size()) && (timing.entrenchedRecoil.at(bank).front().count != 0);
+    return entrenched ? timing.entrenchedRecoil.at(bank) : timing.recoil.at(bank);
 }
 
 void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Directions & directions, int pose)
 {
-    const auto & times = directions.at(board::heading(unit.position.facing));
+    const auto & times = directions.at(board::facing(unit.position.facing));
 
     if (times.count == 0)
     {
@@ -96,7 +97,7 @@ void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Direction
 
     if (unit.isSquad())
     {
-        unit.recoilTime += times.count * unit.memberDelays.at(board::leader);
+        unit.recoilTime += times.count * unit.squadMemberDelays.at(board::squadLeader);
     }
 }
 
@@ -106,7 +107,7 @@ void combat::startRecoil(const BattleGame & game, Unit & unit, int bank)
 {
     constexpr int recoilBit = 5;
 
-    if (bank < 3)
+    if (bank < weapon_bank::tertiary)
     {
         startPose(game, unit, recoilTimes(unit, bank), static_cast<int>(binary::bit(recoilBit + bank)));
     }

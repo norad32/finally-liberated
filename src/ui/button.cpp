@@ -17,10 +17,10 @@ bool ui::loadButton(Button * button, const char * root, const char * name)
 
 bool readButton(Button * button, const char * root, Reader * dialog)
 {
-    return readTacticalButton(button, root, dialog, false);
+    return readBattleButton(button, root, dialog, false);
 }
 
-bool readTacticalButton(Button * button, const char * root, Reader * dialog, bool ork)
+bool readBattleButton(Button * button, const char * root, Reader * dialog, bool ork)
 {
     constexpr int buttonType = 7;
     constexpr int controlTailBytes = 14;
@@ -44,17 +44,17 @@ bool readTacticalButton(Button * button, const char * root, Reader * dialog, boo
     }
 
     take(dialog, controlTailBytes);
-    const size_t len = word(dialog);
-    const uint8_t * name = take(dialog, len);
+    const size_t length = word(dialog);
+    const uint8_t * name = take(dialog, length);
     std::array<char, game_limits::messageBytes> path{};
 
-    if ((name == nullptr) || (len == 0U) || (len >= sizeof path))
+    if ((name == nullptr) || (length == 0U) || (length >= sizeof path))
     {
         return false;
     }
 
-    memcpy(path.data(), name, len);
-    path.at(len) = 0;
+    memcpy(path.data(), name, length);
+    path.at(length) = 0;
 
     if (ork && (strncmp(path.data(), "bin\\tac_", tacticalPrefixBytes) == 0))
     {

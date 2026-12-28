@@ -1,7 +1,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <utility>
@@ -18,7 +18,7 @@ struct Walkers
 {
     Unit unit;
 
-    Walkers() { unit.memberDelays.fill(1); }
+    Walkers() { unit.squadMemberDelays.fill(1); }
 };
 
 } // namespace
@@ -42,26 +42,26 @@ TEST_CASE("SquadSize_Should_DependOnClass", "[battle][unit]")
     CHECK(size(UnitClass::Bike) == 2);
     CHECK(size(UnitClass::Walker) == 1);
     CHECK(size(UnitClass::Vehicle) == 1);
-    CHECK(size(UnitClass::Aircraft) == 1);
+    CHECK(size(UnitClass::Flyer) == 1);
 }
 
-TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeLeader", "[battle][unit]")
+TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeSquadLeader", "[battle][unit]")
 {
     CHECK_FALSE(unit.isWalking());
-    unit.members.at(board::leader).walking = true;
+    unit.squadMembers.at(board::squadLeader).walking = true;
     CHECK(unit.isWalking());
-    CHECK_FALSE(unit.areFollowersWalking());
+    CHECK_FALSE(unit.areSquadMembersWalking());
 }
 
-TEST_CASE_METHOD(Walkers, "AreFollowersWalking_Should_IgnoreDeadMembers", "[battle][unit]")
+TEST_CASE_METHOD(Walkers, "AreSquadMembersWalking_Should_IgnoreDeadSquadMembers", "[battle][unit]")
 {
-    unit.members.front().walking = true;
-    CHECK(unit.areFollowersWalking());
-    unit.memberDelays.front() = 0;
-    CHECK_FALSE(unit.areFollowersWalking());
+    unit.squadMembers.front().walking = true;
+    CHECK(unit.areSquadMembersWalking());
+    unit.squadMemberDelays.front() = 0;
+    CHECK_FALSE(unit.areSquadMembersWalking());
 }
 
-TEST_CASE("IsActive_Should_BeFalse_If_AboardOrDestroyed", "[battle][unit]")
+TEST_CASE("IsActive_Should_BeFalse_If_EmbarkedOrDestroyed", "[battle][unit]")
 {
     CHECK(Unit{}.isActive());
     CHECK_FALSE(Unit{.flags = unit_flag::embarked}.isActive());

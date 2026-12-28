@@ -14,13 +14,13 @@ class LoadLog;
 struct PlayerHeader
 {
     unsigned companies;
-    int points;
-    bool quick;
-    bool ai;
+    int moraleScore;
+    bool quickBattle;
+    bool computerControlled;
 };
 
-[[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int side, Position edge);
+[[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyIndex, Position edge);
 [[nodiscard]] std::optional<PlayerHeader>
-restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int side);
+restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int armyIndex);
 
 } // namespace save_io

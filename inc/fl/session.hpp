@@ -7,15 +7,15 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
-#include "fl/campaign/forces.hpp" // IWYU pragma: export
+#include "fl/campaign/regiments.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"
+#include "fl/ui/battle_screen.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "fl/ui/match_view.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -31,16 +31,16 @@ namespace game_limits
 inline constexpr size_t campaignPathBytes = 260;
 inline constexpr size_t departureSlots = 16;
 inline constexpr size_t detachmentBytes = regiment_record::detachmentBytes;
-inline constexpr size_t forceSlots = 16;
-inline constexpr size_t reserveEntries = 1000;
+inline constexpr size_t campaignRegimentSlots = 16;
+inline constexpr size_t transferListEntries = 1000;
 inline constexpr size_t unlockBytes = 2000;
 
 } // namespace game_limits
 
-/* An empty, initialized list still belongs to the session. */
-struct ReserveList
+/* An empty, initialised list still belongs to the session. */
+struct TransferList
 {
-    bool initialized;
+    bool initialised;
     std::vector<CompanyRecord> records;
 };
 
@@ -48,37 +48,37 @@ struct ReserveList
    including opaque bytes. */
 struct DetachmentList
 {
-    bool initialized;
+    bool initialised;
     unsigned count;
-    std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::reserveEntries> records;
+    std::array<std::array<uint8_t, game_limits::detachmentBytes>, game_limits::transferListEntries> records;
 };
 
 struct CampaignState
 {
-    int budget{};
-    int side{};
+    int resourcePoints{};
+    int armyType{};
     int saved_bank{};
     std::unique_ptr<StrategicMap> strategicMap;
     uint32_t scenes_seen{};
     uint32_t scenes_requested{};
     std::array<uint8_t, game_limits::unlockBytes> unlocks{};
-    uint8_t stage{};
+    uint8_t campaignTurn{};
     std::array<uint8_t, 3> targets{};
     uint8_t substep{};
     bool victory{};
-    bool no_leader{};
+    bool noCompanyCommander{};
     std::array<std::array<char, record_size::titleBytes>, 2> company{};
-    std::array<uint8_t, map_limits::leaderBytes> company_leader{};
+    std::array<uint8_t, map_limits::companyCommanderBytes> companyCommander{};
     std::vector<uint8_t> savedProgress; // As in the save it came from.
     std::vector<uint8_t> awarded_army;
-    ReserveList reserves{};
-    DetachmentList reserve_detachments{};
+    TransferList transferList{};
+    DetachmentList transferDetachments{};
     std::array<char, game_limits::campaignPathBytes> campaign_path{};
-    std::array<CampaignForce, game_limits::forceSlots> forces{};
-    int force_index{};
+    std::array<CampaignRegiment, game_limits::campaignRegimentSlots> campaignRegiments{};
+    int campaignRegimentIndex{};
     int last_pending{};
-    std::array<char, record_size::mapPathBytes> quick_map{};
-    storage::Buffer<uint8_t> usedNames; // Detachment leaders can't serve in two armies.
+    std::array<char, record_size::mapPathBytes> quick_battle_map{};
+    storage::Buffer<uint8_t> usedNames; // Detachment commanders can't serve in two armies.
 };
 
 // What the screen shows of a battle.
@@ -86,7 +86,7 @@ struct ScreenState
 {
     std::array<UnitView, game_limits::maxUnits> unitViews;
     std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
-    Timer overview_timer;
+    Timer corner_map_timer;
     Timer deploy_timer;
     bool painted{};
     bool show_hint{};
@@ -94,8 +94,8 @@ struct ScreenState
     int left{};
     int top{};
     int zoom{};
-    int direction{};
-    int pointer{};
+    int deploymentFacing{};
+    int cursor{};
 
     struct Departure
     {
@@ -109,7 +109,7 @@ struct ScreenState
 
 struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
 {
-    MatchView view;
+    BattleScreen view;
 
     [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
     [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }

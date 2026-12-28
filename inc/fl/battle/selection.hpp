@@ -5,7 +5,7 @@ struct Battlefield;
 
 void aimSelected(BattleGame & game);
 
-[[nodiscard]] int eligibleUnit(const Battlefield & battlefield, int previous, bool shared);
+[[nodiscard]] int eligibleUnit(const Battlefield & battlefield, int previous, bool detachmentMode);
 
 void cycleUnit(BattleGame & game, int previous);
 
@@ -16,6 +16,6 @@ void replaceSelected(BattleGame & game);
 namespace air_support
 {
 
-bool endStrike(BattleGame & game);
+bool endAirStrike(BattleGame & game);
 
 } // namespace air_support

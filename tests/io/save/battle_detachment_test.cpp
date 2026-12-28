@@ -34,10 +34,10 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_GroupInterleavedUnitsByDetachmen
     CHECK(players().at(firstUnit + unitId) == 7);
 }
 
-TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_NotWritePlaceholdersForVacancies", "[io][save][tactical]")
+TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_NotWritePlaceholdersForMissingUnits", "[io][save][tactical]")
 {
     splitDetachments();
-    session.armies.at(1).vacancies.front() = 1;
+    session.armies.at(1).missingUnits.front() = 1;
     CHECK(players().size() == firstDetachment + (2 * (42 + 56)));
 }
 
@@ -59,7 +59,7 @@ TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_RejectEmptyDetachmentWithoutLoss
 TEST_CASE_METHOD(TacticalSave, "SaveSlot_Should_UseDefenderExperience_If_CampaignOwnerIsSecondPlayer", "[io][save][tactical]")
 {
     session.flags = 0;
-    session.forceCount = 1;
+    session.campaignRegimentCount = 1;
     session.armies.front().companies = 1;
     session.scenes_seen = 3;
     session.difficulty = 75;

@@ -1,22 +1,22 @@
 #pragma once
 
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/core/options.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <cstdint>
 
 struct BattleGame
 {
     Battlefield & battlefield; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members) part of Game::session
-    int sharedTurn{};
+    int playMode{};
     uint32_t now{};
-    Random rng{};
+    Random random{};
     EventSink events;
     Options options{};
-    CatalogStorage catalog;
-    CommandLog * commandLog{};
+    CatalogueStorage catalogue;
+    OrderLog * orderLog{};
     void (*searchStep)(BattleGame & game){};
 };

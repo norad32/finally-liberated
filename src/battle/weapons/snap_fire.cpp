@@ -5,24 +5,24 @@
 #include "battle/weapons/gunnery.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/line_of_sight.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 
 namespace
 {
 
-constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::retreating;
+constexpr unsigned outOfAction = unit_flag::inactive | unit_flag::routed;
 
 struct Reaction
 {
@@ -33,32 +33,32 @@ struct Reaction
 
 void rateSnapFireBanks(BattleGame & game, const Unit & target, Unit & attacker, Reaction & best)
 {
-    // Every bank inherits the distance that anti-air mounts have halved.
+    // Every bank inherits the distance that anti-air weapon slots have halved.
     int range = combat::separation(attacker, target);
 
-    for (int bank = 0; bank < 4; bank++)
+    for (int bank = weapon_bank::primary; bank < weapon_bank::banks; bank++)
     {
-        if ((bank == 2) || (weapon_bank::value(attacker.snapFireShots, bank) == 0))
+        if ((bank == weapon_bank::oneShot) || (weapon_bank::value(attacker.snapFireShots, bank) == 0))
         {
             continue;
         }
 
-        const WeaponProfile profile = weaponProfile(attacker, bank);
+        const WeaponBank profile = weaponBank(attacker, bank);
         int value = 0;
 
         for (int i = profile.first; i < profile.end; i++)
         {
             const Weapon * weapon = unitWeapon(attacker, i);
 
-            if ((weapon == nullptr) || ((weapon->effect() == WeaponEffect::AreaShot) && (target.altitude > 1)) ||
+            if ((weapon == nullptr) || ((weapon->effect() == WeaponEffect::Barrage) && (target.altitude > 1)) ||
                 (weapon->isSpecial() && (target.altitude != 0)))
             {
                 continue;
             }
 
-            if (gunnery::mountReaches(*weapon, target, &range))
+            if (gunnery::weaponSlotReaches(*weapon, target, &range))
             {
-                value += targetValue(game.battlefield, Dice{game.rng}, attacker, target, i);
+                value += targetValue(game.battlefield, Dice{game.random}, attacker, target, i);
             }
         }
 
@@ -84,7 +84,8 @@ bool snapFire(BattleGame & game, Unit & target)
 
     for (Unit & attacker : battlefield.allUnits())
     {
-        if (!hostile(battlefield, attacker.side, target.side) || (attacker.snapFireShots == 0) || !attacker.isActive())
+        if (!hostile(battlefield, attacker.armyIndex, target.armyIndex) || (attacker.snapFireShots == 0) ||
+            !attacker.isActive())
         {
             continue;
         }
@@ -97,14 +98,14 @@ bool snapFire(BattleGame & game, Unit & target)
         rateSnapFireBanks(game, target, attacker, best);
     }
 
-    const bool moving = battlefield.battle->phase.is(Phase::Moving);
+    const bool moving = battlefield.battle->activity.is(BattleActivity::Moving);
 
     if ((best.unit == nullptr) || !fireBank(game, *best.unit, target, best.bank, true))
     {
         return false;
     }
 
-    if (battlefield.turn == battlefield.viewer)
+    if (battlefield.currentPlayer == battlefield.viewer)
     {
         cancelUndo(battlefield);
 

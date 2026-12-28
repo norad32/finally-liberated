@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/battle/phase.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/io/save/save_game.hpp"
 #include <optional>
 
@@ -15,8 +15,8 @@ inline constexpr int longestBattle = 4096;
 
 struct BattleHeader
 {
-    Phase phase;
-    bool quick;
+    BattleActivity activity;
+    bool quickBattle;
 };
 
 [[nodiscard]] battle_file::BattleRecord captureBattleHeader(const Session & session);

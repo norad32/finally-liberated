@@ -2,12 +2,12 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/runtime.hpp"
 
@@ -19,13 +19,13 @@ constexpr int barrageShots = 7;
 
 } // namespace
 
-void weapon::launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot)
+void weapon::launchBarrageMissile(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.rng})};
+    shot.data = BarrageShot{.hops = weapon::rollPayload(Dice{game.random})};
     weapon::launchMissile(game, unit, shot);
 }
 
-bool weapon::landBarrage(BattleGame & game, Projectile & shot)
+bool weapon::landBarrageMissile(BattleGame & game, Projectile & shot)
 {
     auto & battle = *game.battlefield.battle;
     const auto & map = game.battlefield.map;
@@ -34,11 +34,11 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
 
     if (hops != 0)
     {
-        battle.phase.repeatBarrage();
+        battle.activity.repeatBarrage();
     }
     else
     {
-        battle.phase.pause(barragePauseMs);
+        battle.activity.pause(barragePauseMs);
     }
 
     shot.area = barrageShots;
@@ -50,8 +50,8 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     }
 
     hops--;
-    const int direction = Dice{game.rng}.roll("missile_flight:1") % board::directions;
-    auto end = shot.cell;
+    const int direction = Dice{game.random}.roll("missile_flight:1") % board::directions;
+    auto end = shot.tile;
 
     for (int i = 0; i < 3; i++)
     {
@@ -68,7 +68,7 @@ bool weapon::landBarrage(BattleGame & game, Projectile & shot)
     const Pixel to = combat::tilePoint(map, end);
     flight.dx = to.x - flight.x;
     flight.dy = to.y - flight.y;
-    shot.cell = end;
+    shot.tile = end;
     flight.steps = flight.wholeSteps() + 1;
     flight.remaining = 1;
     flight.frame = 0;

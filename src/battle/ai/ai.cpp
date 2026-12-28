@@ -5,15 +5,15 @@
 #include "battle/movement/route_search.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
-#include "fl/battle/command.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <climits>
 #include <optional>
@@ -23,54 +23,54 @@
 namespace
 {
 
-constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::spent;
+constexpr unsigned skipDetachment = detachment_flag::empty | detachment_flag::done;
 
 int rateUnit(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
-    const Assessment result = assessUnit(battlefield, Dice{game.rng}, unit);
+    const Assessment result = assessUnit(battlefield, Dice{game.random}, unit);
     battlefield.ratingOf(unit) = result.rating;
     unit.target = result.target;
 
     if (result.holds)
     {
-        unit.flags |= unit_flag::noOrders;
+        unit.flags |= unit_flag::done;
     }
 
     if (result.weaponsRated)
     {
-        battlefield.battle->bank = 0;
+        battlefield.battle->bank = weapon_bank::primary;
     }
 
     battlefield.battle->laterTarget = result.laterTarget.value_or(battlefield.battle->laterTarget);
     return result.total;
 }
 
-void give(BattleGame & game, const Command & command)
+void give(BattleGame & game, const BattleOrder & order)
 {
-    std::ignore = submit(game, command);
+    std::ignore = submit(game, order);
 }
 
-void hold(BattleGame & game, const Unit & unit)
+void markUnitDone(BattleGame & game, const Unit & unit)
 {
-    give(game, battle_command::Hold{.unitIndex = game.battlefield.unitIndex(unit)});
+    give(game, battle_order::MarkUnitDone{.unitIndex = game.battlefield.unitIndex(unit)});
 }
 
 void recall(BattleGame & game)
 {
-    give(game, battle_command::RecallAircraft{});
+    give(game, battle_order::RecallAirStrike{});
 }
 
 bool move(BattleGame & game, const Unit & unit, Position goal)
 {
-    return submit(game, battle_command::Move{.unitIndex = game.battlefield.unitIndex(unit), .goal = goal}).has_value();
+    return submit(game, battle_order::Move{.unitIndex = game.battlefield.unitIndex(unit), .goal = goal}).has_value();
 }
 
 void rateDetachment(BattleGame & game, Battlefield & battlefield, int detachment, Unit *& best, int & total)
 {
     for (Unit & unit : battlefield.allUnits())
     {
-        if ((unit.side != battlefield.turn) || (unit.detachment != detachment) || unit.detached)
+        if ((unit.armyIndex != battlefield.currentPlayer) || (unit.detachment != detachment) || unit.detached)
         {
             continue;
         }
@@ -100,15 +100,15 @@ void reposition(BattleGame & game, Unit & unit)
     {
         std::ignore = move(game, unit, *tile);
     }
-    else if (!submit(game, battle_command::DigIn{.unitIndex = game.battlefield.unitIndex(unit)}))
+    else if (!submit(game, battle_order::Entrench{.unitIndex = game.battlefield.unitIndex(unit)}))
     {
-        hold(game, unit);
+        markUnitDone(game, unit);
     }
 }
 
 void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle, Unit & best)
 {
-    if ((battle.sortie != nullptr) && (battle.sortie->uses == 0))
+    if ((battle.airStrikeUnit != nullptr) && (battle.airStrikeUnit->shotsRemaining == 0))
     {
         recall(game);
         return;
@@ -116,19 +116,19 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
     best.route.count = 0;
 
-    if ((battle.lastUnitIndex == battlefield.selected) && (best.uses == battle.lastUses) &&
-        (best.movement == battle.lastMovement))
+    if ((battle.lastUnitIndex == battlefield.selected) && (best.shotsRemaining == battle.lastShotsRemaining) &&
+        (best.movementPoints == battle.lastMovementPoints))
     {
-        hold(game, best);
+        markUnitDone(game, best);
         recall(game);
         return;
     }
 
     battle.lastUnitIndex = battlefield.selected;
-    battle.lastUses = best.uses;
-    battle.lastMovement = best.movement;
+    battle.lastShotsRemaining = best.shotsRemaining;
+    battle.lastMovementPoints = best.movementPoints;
 
-    if (&best == battle.sortie)
+    if (&best == battle.airStrikeUnit)
     {
         rateUnit(game, best);
     }
@@ -139,7 +139,7 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
     const int action = battlefield.ratingOf(best).action;
 
-    if ((action == ai_order::reposition) && (&best == battle.sortie))
+    if ((action == ai_order::reposition) && (&best == battle.airStrikeUnit))
     {
         if (best.target < 0)
         {
@@ -162,11 +162,11 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
     }
     else if ((action == ai_order::closeCombat) && (best.target >= 0))
     {
-        give(game, battle_command::Charge{.unitIndex = battlefield.unitIndex(best), .target = best.target});
+        give(game, battle_order::Charge{.unitIndex = battlefield.unitIndex(best), .target = best.target});
     }
     else if ((action >= ai_order::fire) && (action < ai_order::fire + 4) && (best.target >= 0))
     {
-        const battle_command::Fire fire = {
+        const battle_order::Fire fire = {
             .unitIndex = battlefield.unitIndex(best),
             .bank = action - ai_order::fire,
             .target = best.target,
@@ -174,36 +174,36 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
         if (!submit(game, fire))
         {
-            hold(game, best);
+            markUnitDone(game, best);
         }
     }
     else
     {
-        hold(game, best);
+        markUnitDone(game, best);
     }
 }
 
-// Sequential turns choose the cheapest unlocked detachment, shared turns
+// Whole Regiment mode favours the cheapest unlocked detachment, Detachment mode
 // the most expensive. A tie keeps the first detachment in list order.
-int chooseDetachment(const Battlefield & battlefield, bool shared)
+int chooseDetachment(const Battlefield & battlefield, bool detachmentMode)
 {
-    const auto & cards = battlefield.armies.at(battlefield.turn).cards;
-    const auto & flags = battlefield.armies.at(battlefield.turn).detachmentFlags;
+    const auto & cards = battlefield.armies.at(battlefield.currentPlayer).cards;
+    const auto & flags = battlefield.armies.at(battlefield.currentPlayer).detachmentFlags;
     int detachment = -1;
-    int price = shared ? 0 : INT_MAX;
+    int cost = detachmentMode ? 0 : INT_MAX;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         const auto * card = cards.at(i);
 
         if ((card == nullptr) || ((flags.at(i) & skipDetachment) != 0U) ||
-            (shared ? card->price <= price : card->price >= price))
+            (detachmentMode ? card->cost <= cost : card->cost >= cost))
         {
             continue;
         }
 
         detachment = i;
-        price = card->price;
+        cost = card->cost;
     }
 
     return detachment;
@@ -217,34 +217,33 @@ void aiOrder(BattleGame & game)
     Battle * battle = battlefield.battle.get();
     battlefield.moveInFormation = false;
 
-    /* Check for opposition before every order. A reaction shot can exhaust the AI's
-       points during its own turn. */
+    // Snap Fire can reduce the computer's morale score to zero during its own phase.
     if ((battlefield.review != 0) || !isContested(battlefield))
     {
-        give(game, battle_command::EndTurn{});
+        give(game, battle_order::EndPhase{});
         return;
     }
 
-    /* Finishing an order restores the default pointer. An early unopposed return leaves the
-       outgoing map pointer intact. */
+    /* Finishing an order restores the default cursor. An early unopposed return leaves the
+       outgoing map cursor intact. */
     game.events(battle_event::AiDecides{});
 
-    if ((battle->sortie != nullptr) && battle->sortie->detached)
+    if ((battle->airStrikeUnit != nullptr) && battle->airStrikeUnit->detached)
     {
-        battle->sortie = nullptr;
+        battle->airStrikeUnit = nullptr;
     }
 
-    enemySight(battlefield, battlefield.turn, battlefield.search.influence.data());
-    battlefield.search.pressure = threatPressure(battlefield, battlefield.turn, battlefield.search.influence.data());
-    const bool shared = game.sharedTurn != 0;
-    const bool committed = shared && (battlefield.actionMode == 1);
+    enemySight(battlefield, battlefield.currentPlayer, battlefield.search.influence.data());
+    battlefield.search.pressure = threatPressure(battlefield, battlefield.currentPlayer, battlefield.search.influence.data());
+    const bool detachmentMode = game.playMode != 0;
+    const bool committed = detachmentMode && (battlefield.detachmentActivated == 1);
     const int detachment =
-        committed ? battlefield.units.at(battlefield.selected).detachment : chooseDetachment(battlefield, shared);
+        committed ? battlefield.units.at(battlefield.selected).detachment : chooseDetachment(battlefield, detachmentMode);
 
     if (detachment < 0)
     {
         recall(game);
-        give(game, battle_command::EndTurn{});
+        give(game, battle_order::EndPhase{});
         return;
     }
 
@@ -255,22 +254,22 @@ void aiOrder(BattleGame & game)
 
     if ((total <= 0) && !committed)
     {
-        give(game, battle_command::FinishDetachment{.detachment = detachment});
+        give(game, battle_order::FinishDetachment{.detachment = detachment});
         return;
     }
 
     if (best == nullptr)
     {
-        if (battle->sortie == nullptr)
+        if (battle->airStrikeUnit == nullptr)
         {
-            give(game, battle_command::CallAircraft{});
+            give(game, battle_order::CallAirStrike{});
         }
 
-        best = battle->sortie;
+        best = battle->airStrikeUnit;
 
         if (best == nullptr)
         {
-            give(game, battle_command::EndTurn{});
+            give(game, battle_order::EndPhase{});
             return;
         }
     }

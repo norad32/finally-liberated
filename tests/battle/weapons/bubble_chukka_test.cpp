@@ -3,87 +3,87 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 namespace
 {
 
-struct Bubble : test_support::Impact
+struct ForceBubble : test_support::Impact
 {
-    Weapon chukka{.key = weapon_key::bubbleChukka, .range = 20, .multiplier = 1};
+    Weapon chukka{.key = weapon_key::bubbleChukka, .range = 20, .rateOfFire = 1};
 
-    Bubble()
+    ForceBubble()
     {
         shooter->position.facing = board::standing(4);
-        type.first.front() = 1;
+        type.weaponsInSlot.front() = 1;
     }
 
     bool fire()
     {
         battle->shotCount = 0;
-        shooter->uses = 1;
+        shooter->shotsRemaining = 1;
         return fireBank(*game, *shooter, *target, 0, false);
     }
 
-    [[nodiscard]] static bool isInBubble(const Unit & unit) { return (unit.flags & unit_flag::inBubble) != 0U; }
+    [[nodiscard]] static bool isInForceBubble(const Unit & unit) { return (unit.flags & unit_flag::inForceBubble) != 0U; }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Bubble, "FireBank_Should_PutTargetInBubble_If_ChukkaFires", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "FireBank_Should_PutTargetInForceBubble_If_ChukkaFires", "[battle][weapons]")
 {
     type.weapon.front() = &chukka;
-    int bubbles = 0;
+    int forceBubbles = 0;
 
     for (int i = 0; i < 200; i++)
     {
-        target->flags &= ~unit_flag::inBubble;
+        target->flags &= ~unit_flag::inForceBubble;
         REQUIRE(fire());
-        bubbles += isInBubble(*target) ? 1 : 0;
+        forceBubbles += isInForceBubble(*target) ? 1 : 0;
     }
 
     // Two chances of one in four each.
-    CHECK(bubbles > 60);
-    CHECK(bubbles < 120);
+    CHECK(forceBubbles > 60);
+    CHECK(forceBubbles < 120);
     CHECK_FALSE(target->isDestroyed());
 }
 
-TEST_CASE_METHOD(Bubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfantry", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfantry", "[battle][weapons]")
 {
     type.weapon.front() = &chukka;
     makeSquad();
     CHECK_FALSE(fire());
     CHECK(battle->shotCount == 0);
-    CHECK(shooter->uses == 0);
+    CHECK(shooter->shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(Bubble, "FireBank_Should_HitShooter_If_ItIsInBubble", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "FireBank_Should_HitShooter_If_ItIsInForceBubble", "[battle][weapons]")
 {
-    type.second.front() = 0;
-    shooter->flags |= unit_flag::inBubble;
+    type.baseHitChance.front() = 0;
+    shooter->flags |= unit_flag::inForceBubble;
     REQUIRE(fire());
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->shots.front().target == 0);
     CHECK(battle->shots.front().result == combat::ImpactResult::Penetrated);
-    CHECK_FALSE(isInBubble(*shooter));
+    CHECK_FALSE(isInForceBubble(*shooter));
 }
 
-TEST_CASE_METHOD(Bubble, "FireBank_Should_HitTargetAgain_If_BubbleIsGone", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "FireBank_Should_HitTargetAgain_If_ForceBubbleIsGone", "[battle][weapons]")
 {
-    shooter->flags |= unit_flag::inBubble;
+    shooter->flags |= unit_flag::inForceBubble;
     REQUIRE(fire());
     REQUIRE(fire());
     CHECK(battle->shots.front().target == 1);
 }
 
-TEST_CASE_METHOD(Bubble, "FireCell_Should_HitOwnTile_If_ShooterIsInBubble", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "FireAtLocation_Should_HitOwnTile_If_ShooterIsInForceBubble", "[battle][weapons]")
 {
     gun.flags = weapon_flag::indirectClass;
-    shooter->flags |= unit_flag::inBubble;
-    REQUIRE(fireCell(*game, target->position));
+    shooter->flags |= unit_flag::inForceBubble;
+    REQUIRE(fireAtLocation(*game, target->position));
     REQUIRE(battle->shotCount == 1);
-    CHECK(battle->shots.front().cell.x == shooter->position.x);
-    CHECK(battle->shots.front().cell.y == shooter->position.y);
+    CHECK(battle->shots.front().tile.x == shooter->position.x);
+    CHECK(battle->shots.front().tile.y == shooter->position.y);
 }

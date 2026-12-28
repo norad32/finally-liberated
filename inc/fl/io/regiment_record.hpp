@@ -19,12 +19,12 @@ inline constexpr size_t grid = actions + 1;
 inline constexpr size_t gridBytes = map_limits::detachmentSlots * record_size::unitsPerCard * 4 * sizeof(uint32_t);
 inline constexpr size_t bytes = grid + gridBytes;
 inline constexpr size_t companyMask = count + 3;
-inline constexpr size_t leaderTail = companyMask + 2;
-inline constexpr size_t leaderTailBytes = map_limits::leaderBytes - cursor;
-inline constexpr size_t serial = leaderTail + leaderTailBytes;
+inline constexpr size_t companyCommanderTail = companyMask + 2;
+inline constexpr size_t companyCommanderTailBytes = map_limits::companyCommanderBytes - cursor;
+inline constexpr size_t serial = companyCommanderTail + companyCommanderTailBytes;
 inline constexpr size_t companyBytes = serial + 3;
 inline constexpr size_t detachmentBytes = 35;
-inline constexpr unsigned slotMask = 15U;
+inline constexpr unsigned detachmentSlotMask = 15U;
 inline constexpr int liveBits = 24;
 inline constexpr unsigned liveMask = 0xffffffU;
 inline constexpr unsigned firstUnitBit = 0x800000U;
@@ -46,7 +46,7 @@ static_assert(bytes == packedRegimentBytes && companyBytes == packedCompanyBytes
 } // namespace regiment_record
 
 // The live mask is big-endian; the adjacent detachment card ID is little-endian.
-namespace reserve_record
+namespace transfer_record
 {
 
 inline constexpr size_t name = 2;
@@ -57,8 +57,8 @@ inline constexpr size_t low = middle + 1;
 inline constexpr size_t keyLow = low + 1;
 inline constexpr size_t keyHigh = keyLow + 1;
 inline constexpr size_t status = keyHigh + 1;
-inline constexpr size_t understrength = status + 1;
-inline constexpr size_t region = understrength + 1;
+inline constexpr size_t hasMissingUnits = status + 1;
+inline constexpr size_t region = hasMissingUnits + 1;
 static_assert(region + 1 == regiment_record::detachmentBytes);
 
-} // namespace reserve_record
+} // namespace transfer_record

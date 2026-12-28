@@ -7,8 +7,8 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
-#include "support/skirmish.hpp"
+#include "fl/io/catalogue.hpp"
+#include "support/two_units.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -19,7 +19,7 @@ namespace
 {
 
 // The AI looks at the map as the Ork player.
-struct Threat : test_support::Skirmish
+struct Threat : test_support::TwoUnits
 {
     std::vector<uint8_t> field = std::vector<uint8_t>(size_t{size} * size);
 
@@ -31,13 +31,13 @@ struct Threat : test_support::Skirmish
     }
 
     void see(const Unit & unit) { at(unit.position) = board::inLineOfSight; }
-    uint8_t & at(Position position) { return field.at(cellIndex(session->map, position.x, position.y)); }
+    uint8_t & at(Position position) { return field.at(tileIndex(session->map, position.x, position.y)); }
     [[nodiscard]] int visible() const { return threatInLineOfSight(*session, 1, field.data()); }
     [[nodiscard]] int pressure() const { return threatPressure(*session, 1, field.data()); }
 
     void hold(int owner) const
     {
-        session->skirmish.objectiveCount = 1;
+        session->quickBattleRegion.objectiveCount = 1;
         session->objectiveOwner.front() = owner;
     }
 };

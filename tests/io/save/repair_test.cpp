@@ -1,9 +1,9 @@
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/io/save/save_game.hpp"
@@ -45,9 +45,9 @@ struct Repair : test_support::QuickBattle
         return loaded.value_or(Repairs{});
     }
 
-    static save_io::SavedUnit & unitOf(save_io::SavedBattle & battle, int side)
+    static save_io::SavedUnit & unitOf(save_io::SavedBattle & battle, int armyIndex)
     {
-        return battle.players.at(side).companies.front().detachments.front().units.front();
+        return battle.players.at(armyIndex).companies.front().detachments.front().units.front();
     }
 
     static bool mentions(const Repairs & repairs, std::string_view text)
@@ -84,61 +84,62 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyWrecksOfKnownUnitsOnTheMap", "
             };
         });
     const Battle & battle = *game->session.battle;
-    CHECK(battle.fallenCount == 1);
+    CHECK(battle.lossCount == 1);
     CHECK(battle.recordedCount == 1);
-    CHECK(battle.fallen.front().key == 1);
+    CHECK(battle.losses.front().key == 1);
     CHECK(repairs == Repairs{"no wreck of unit type 77 at 4, 3", "no wreck of unit type 1 at 400, 3"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRetreatingUnitWithoutMovement", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRoutedUnitWithoutMovementPoints", "[io][save][repair]")
 {
     const auto repairs = loadChanged(
         [](save_io::SavedBattle & battle)
         {
-            battle.battle.phase = std::to_underlying(Phase::Withdrawing);
-            unitOf(battle, 0).unit.flags |= unit_flag::retreating | unit_flag::withdrawing;
+            battle.battle.activity = std::to_underlying(BattleActivity::MovingRoutedUnits);
+            unitOf(battle, 0).unit.flags |= unit_flag::routed | unit_flag::routMovePending;
         });
-    CHECK(game->session.units.front().movement == 0);
-    CHECK(repairs == Repairs{"movement of a retreating unit 10 instead of 0"});
+    CHECK(game->session.units.front().movementPoints == 0);
+    CHECK(repairs == Repairs{"movement points of a routed unit 10 instead of 0"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_SelectAircraftInTheAir", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_SelectFlyerInTheAir", "[io][save][repair]")
 {
-    addActiveStrike();
+    addActiveAirStrike();
     const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.selection.selected = 18; });
     const Unit & selected = game->session.units.at(game->session.selected);
     CHECK(selected.id == UnitId{23});
-    CHECK(game->session.battle->sortie == &selected);
-    CHECK(repairs == Repairs{"aircraft 23 was in the air without being selected"});
+    CHECK(game->session.battle->airStrikeUnit == &selected);
+    CHECK(repairs == Repairs{"flyer 23 was in the air without being selected"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReturnToFirstUnit_If_UnitBeforeStrikeIsHostile", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReturnToFirstUnit_If_UnitBeforeAirStrikeIsHostile", "[io][save][repair]")
 {
-    addActiveStrike();
+    addActiveAirStrike();
     const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.selection.priorSelection = 19; });
     CHECK(game->session.battle->priorSelection == 0);
     CHECK(repairs == Repairs{"unit before the air strike 19 instead of 18"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepBytesAfterNameOfCommander", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepBytesAfterNameOfArmyLeader", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.commander.back() = 3; });
+    const auto repairs =
+        loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.armyLeader.back() = 3; });
     CHECK(repairs.empty());
-    CHECK(game->session.armies.front().commander.back() == 3);
+    CHECK(game->session.armies.front().armyLeader.back() == 3);
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_EndNameOfCommander", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_EndNameOfArmyLeader", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.commander.fill('A'); });
-    CHECK(repairs == Repairs{"army 1: the commander's name has no end"});
-    CHECK(game->session.armies.front().commander.back() == '\0');
+    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.players.front().player.armyLeader.fill('A'); });
+    CHECK(repairs == Repairs{"army 1: the army leader's name has no end"});
+    CHECK(game->session.armies.front().armyLeader.back() == '\0');
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_DetermineForceFieldsFromUnits", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_DetermineDeflectorShieldsFromUnits", "[io][save][repair]")
 {
-    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.battle.forceFields = 1; });
-    CHECK_FALSE(game->session.battle->forceFields);
-    CHECK(repairs == Repairs{"force fields 1 instead of 0"});
+    const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.battle.deflectorShields = 1; });
+    CHECK_FALSE(game->session.battle->deflectorShields);
+    CHECK(repairs == Repairs{"deflector shields 1 instead of 0"});
 }
 
 TEST_CASE_METHOD(Repair, "LoadSlot_Should_ShowVehicle_If_ItIsNoLauncher", "[io][save][repair]")
@@ -149,7 +150,7 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_ShowVehicle_If_ItIsNoLauncher", "[io][
     CHECK(mentions(repairs, "unit 1: unit type 1 was hidden"));
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfSpentLauncher", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfExpendedLauncher", "[io][save][repair]")
 {
     type.key = 3122;
     type.flags = std::to_underlying(UnitClass::Vehicle) << 4U;
@@ -158,12 +159,12 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_KeepOnlyThirdWeaponOfSpentLauncher", "
         {
             auto & unit = unitOf(battle, 0).unit;
             unit.flags |= unit_flag::embarked;
-            unit.uses = 0x101;
+            unit.shotsRemaining = 0x101;
             unit.snapFireShots = 1;
         });
     const Unit & launcher = game->session.units.front();
     CHECK((launcher.flags & unit_flag::embarked) != 0U);
-    CHECK(launcher.uses == 0x100);
+    CHECK(launcher.shotsRemaining == 0x100);
     CHECK(launcher.snapFireShots == 0);
     CHECK(repairs.size() == 2);
 }
@@ -187,7 +188,7 @@ struct SquadRepair
 
     SquadRepair()
     {
-        unit.memberDelays.fill(1);
+        unit.squadMemberDelays.fill(1);
         record = save_io::captureSquadPose(unit);
     }
 };
@@ -202,19 +203,19 @@ TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_ReportNothing_If_RecordIs
 
 TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_UseFirstPositions_If_CopiesDiffer", "[io][save][repair]")
 {
-    record.scatterX.front() = 7;
+    record.memberOffsetsX.front() = 7;
     restoreSquadPose(log, record, unit, infantrySize);
-    CHECK(unit.scatter.front().front() == 7);
-    CHECK(log.repairs() == Repairs{"the two copies of the figure positions differ"});
+    CHECK(unit.memberOffsets.front().front() == 7);
+    CHECK(log.repairs() == Repairs{"the two copies of the squad member positions differ"});
 }
 
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountFigures", "[io][save][repair]")
+TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountSquadMembers", "[io][save][repair]")
 {
-    record.members = 0x0ff0;
+    record.squadMembers = 0x0ff0;
     restoreSquadPose(log, record, unit, infantrySize);
     CHECK_FALSE(unit.isAlive(0));
     CHECK(unit.isAlive(1));
-    CHECK(log.repairs() == Repairs{"figures 5 instead of 3"});
+    CHECK(log.repairs() == Repairs{"squad members 5 instead of 3"});
 }
 
 TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_PutSquadOnFoot_If_TransportIsMissing", "[io][save][repair]")

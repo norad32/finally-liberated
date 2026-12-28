@@ -1,9 +1,9 @@
 target_sources(fl_battle PRIVATE
-    area_shot.cpp
+    barrage.cpp
     barrage_missile.cpp
     bubble_chukka.cpp
-    destroyer_rockets.cpp
-    field_tiles.cpp
+    destruktor_rokkits.cpp
+    moving_barrage_tiles.cpp
     firing.cpp
     flame.cpp
     gunnery.cpp
@@ -14,11 +14,11 @@ target_sources(fl_battle PRIVATE
     missile.cpp
     projectiles.cpp
     pulsa_rokkit.cpp
-    pulse_field.cpp
+    moving_barrage.cpp
     recoil.cpp
     shot.cpp
     snap_fire.cpp
-    tile_fire.cpp
+    fire_at_location.cpp
     volley.cpp
     vortex_missile.cpp
     warp_missile.cpp

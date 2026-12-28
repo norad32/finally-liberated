@@ -6,7 +6,7 @@
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
@@ -21,13 +21,13 @@ namespace
 {
 
 constexpr int initialDifficulty = 50;
-constexpr int openingBudget = 1200;
+constexpr int openingResourcePoints = 1200;
 constexpr int tutorialRegion = 39;
 constexpr int lastCoordinate = 127;
 
 } // namespace
 
-bool presetCards(Session * session, const Catalog * catalog)
+bool presetCards(Session * session, const Catalogue * catalogue)
 {
     static constexpr std::array<int, 4> preset = {{0x2b8e, 0x2b8c, 0x2b82, 0x2b80}};
     int detachment = 0;
@@ -39,15 +39,15 @@ bool presetCards(Session * session, const Catalog * catalog)
             continue;
         }
 
-        const DetachmentCard * card = findDetachmentCard(catalog, preset.at(i));
+        const DetachmentCard * card = findDetachmentCard(catalogue, preset.at(i));
 
-        if ((card == nullptr) || (card->count == 0) || (card->price <= 0))
+        if ((card == nullptr) || (card->count == 0) || (card->cost <= 0))
         {
             return false;
         }
 
         session->armies.front().cards.at(detachment) = card;
-        session->armies.front().slots.at(detachment++) = i + 1;
+        session->armies.front().detachmentSlots.at(detachment++) = i + 1;
     }
 
     return true;
@@ -60,7 +60,7 @@ bool presetRoster(Game * game)
 {
     Session * session = &game->session;
 
-    if (!presetCards(session, &game->catalog))
+    if (!presetCards(session, &game->catalogue))
     {
         return false;
     }
@@ -72,16 +72,18 @@ bool presetRoster(Game * game)
         return false;
     }
 
-    Reader leaders = {.p = file.bytes, .left = file.size, .failed = false};
-    const unsigned rows = dword(&leaders);
+    Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
+    const unsigned rows = dword(&companyCommanders);
     constexpr size_t presetRow = 27;
-    const bool valid = (rows > presetRow) && (rows * record_size::companyLeaderBytes == leaders.left);
+    const bool valid = (rows > presetRow) && (rows * record_size::companyCommanderBytes == companyCommanders.left);
 
     if (valid)
     {
-        memcpy(session->company_leader.data(),
-               std::span{leaders.p, leaders.left}.subspan(presetRow * record_size::companyLeaderBytes).data(),
-               sizeof session->company_leader);
+        memcpy(session->companyCommander.data(),
+               std::span{companyCommanders.p, companyCommanders.left}
+                   .subspan(presetRow * record_size::companyCommanderBytes)
+                   .data(),
+               sizeof session->companyCommander);
     }
 
     file = {};
@@ -99,7 +101,7 @@ bool presetRoster(Game * game)
     Reader reader = {.p = file.bytes, .left = file.size, .failed = false};
     const size_t count = dword(&reader);
 
-    if ((count == 0U) || (count * record_size::detachmentLeaderBytes != reader.left))
+    if ((count == 0U) || (count * record_size::detachmentCommanderBytes != reader.left))
     {
         return false;
     }
@@ -110,8 +112,8 @@ bool presetRoster(Game * game)
     for (int i = 0; ok && (i < 4) && (session->armies.front().cards.at(i) != nullptr); i++)
     {
         const DetachmentCard * card = session->armies.front().cards.at(i);
-        const auto name = chooseName(&game->rng, reader, used, card->type_mask);
-        text::write(session->armies.front().roster.names.at(i), "%s", name.data());
+        const auto name = chooseName(&game->random, reader, used, card->nationality);
+        text::write(session->armies.front().roster.detachmentCommanders.at(i), "%s", name.data());
     }
 
     file = {};
@@ -130,8 +132,8 @@ bool beginPreset(Game * game, bool opening)
     session->viewer = 0;
     session->armies = imperialVersusOrk();
     session->armyCount = 2;
-    session->budget = opening ? 0 : openingBudget;
-    session->side = faction_id::imperial;
+    session->resourcePoints = opening ? 0 : openingResourcePoints;
+    session->armyType = army_type::imperial;
     session->flags = (opening ? session_flag::opening : session_flag::tutorial) | session_flag::deployment;
     session->enemyRegion = opening ? 0 : tutorialRegion;
     session->zoom = board::fullZoom;
@@ -143,8 +145,8 @@ bool beginPreset(Game * game, bool opening)
 
     if (opening)
     {
-        session->reserves = ReserveList{.initialized = true};
-        session->reserve_detachments = DetachmentList{.initialized = true};
+        session->transferList = TransferList{.initialised = true};
+        session->transferDetachments = DetachmentList{.initialised = true};
     }
 
     const Region * region = battleRegion(*session);

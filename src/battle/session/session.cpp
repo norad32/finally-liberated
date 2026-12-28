@@ -17,58 +17,58 @@ namespace
 constexpr int captionBytes = 80;
 constexpr int openingRegiment = 0x3f3;
 constexpr int tutorialRegiment = 0x411;
-constexpr int openingLeader = 0x3f6;
-constexpr int tutorialLeader = 0x414;
-constexpr int enemyLeader = 0x420;
-constexpr int enemyRegiment = 0x41f;
+constexpr int openingCompanyCommander = 0x3f6;
+constexpr int tutorialCompanyCommander = 0x414;
+constexpr int viewerArmyLeader = 0x420;
+constexpr int opposingArmyLeader = 0x41f;
 
 } // namespace
 
 bool loadSessionResources(Game * g)
 {
     Session * session = &g->session;
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(g->root, "spmarine.res", &res))
+    if (!readAsset(g->root, "spmarine.res", &resourceFile))
     {
         return false;
     }
 
     std::array<char, captionBytes> text{};
-    bool ok = battle_view::loadControls(g, res.asFile());
+    bool ok = battle_view::loadControls(g, resourceFile.asFile());
 
     if (ok && !session->restored)
     {
-        const Reader names = resource(res.asFile(), "PreGenStr");
+        const Reader names = resource(resourceFile.asFile(), "PreGenStr");
         const bool opening = (session->flags & session_flag::opening) != 0;
-        ok = ((session->forceCount != 0) ||
+        ok = ((session->campaignRegimentCount != 0) ||
               (message(
                    names, opening ? openingRegiment : tutorialRegiment, session->regiment.data(), sizeof session->regiment) &&
                message(names,
-                       opening ? openingLeader : tutorialLeader,
+                       opening ? openingCompanyCommander : tutorialCompanyCommander,
                        session->company.at(1).data(),
                        sizeof session->company.at(1)))) &&
              message(names,
-                     enemyLeader,
-                     session->armies.at(session->viewer).commander.data(),
-                     sizeof session->armies.front().commander) &&
+                     viewerArmyLeader,
+                     session->armies.at(session->viewer).armyLeader.data(),
+                     sizeof session->armies.front().armyLeader) &&
              message(names,
-                     enemyRegiment,
-                     session->armies.at(nextArmy(*session, session->viewer)).commander.data(),
-                     sizeof session->armies.at(1).commander) &&
-             message(resource(res.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
+                     opposingArmyLeader,
+                     session->armies.at(nextArmy(*session, session->viewer)).armyLeader.data(),
+                     sizeof session->armies.at(1).armyLeader) &&
+             message(resource(resourceFile.asFile(), "AnnBriefStr"), 1, text.data(), sizeof text) &&
              (strncmp(text.data(), "%s", 2) == 0);
         strcpy(session->company.front().data(), "1");
 
         if (ok)
         {
-            const auto commander = session->armies.at(session->viewer).commander;
-            ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", commander.data(), &text.at(2)) >=
+            const auto armyLeader = session->armies.at(session->viewer).armyLeader;
+            ok = snprintf(session->view.caption.data(), session->view.caption.size(), "%s%s", armyLeader.data(), &text.at(2)) >=
                  0;
         }
     }
 
-    res = {};
+    resourceFile = {};
 
     if (!ok)
     {
@@ -84,23 +84,22 @@ void endSession(Game * game)
     /* Leaving deployment releases the heap-backed resources. The last
        session parameters and grid dimensions remain visible at the menu. */
     const int difficulty = s->difficulty;
-    const int budget = s->budget;
-    const int side = s->side;
+    const int resourcePoints = s->resourcePoints;
+    const int armyType = s->armyType;
     const int flags = static_cast<int>(s->flags & ~session_flag::deployment);
     const int width = s->map.width;
     const int height = s->map.height;
-    const int round = s->round;
-    const int stage = s->stage;
-    const bool leaveDefense = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defense) != 0);
-    const bool leaveQuick = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
-    const int viewer = s->strategicMap || leaveDefense || leaveQuick ? s->viewer : 0;
-    const int phase = leaveDefense || leaveQuick ? s->turn : 0;
+    const int turn = s->turn;
+    const int campaignTurn = s->campaignTurn;
+    const bool leaveDefence = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::defence) != 0);
+    const bool leaveQuickBattle = (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0);
+    const int viewer = s->strategicMap || leaveDefence || leaveQuickBattle ? s->viewer : 0;
+    const int currentPlayer = leaveDefence || leaveQuickBattle ? s->currentPlayer : 0;
     const bool retain =
         (game->screen == Screen::Leave) && (binary::masked(flags, session_flag::quickBattle) != 0) && !s->restored;
     bool needsHover =
-        s->battle &&
-        (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
-         (s->restored && (binary::masked(flags, session_flag::quickBattle) == 0) && (s->battle->fallenCount != 0)));
+        s->battle && (s->resumed_loop || s->battleView->refresh_hint || s->battleView->await_hover ||
+                      (s->restored && (binary::masked(flags, session_flag::quickBattle) == 0) && (s->battle->lossCount != 0)));
 
     if (!s->battle && (binary::masked(flags, session_flag::opening) != 0))
     {
@@ -110,17 +109,17 @@ void endSession(Game * game)
     battle_view::finish(game);
     const int lastPending = s->last_pending;
     s->deploy_timer.cancel();
-    s->overview_timer.cancel();
+    s->corner_map_timer.cancel();
     freePages(s);
     s->reset(retain);
     s->difficulty = difficulty;
-    s->budget = budget;
-    s->side = side;
+    s->resourcePoints = resourcePoints;
+    s->armyType = armyType;
     s->flags = flags;
-    s->round = round;
-    s->stage = stage;
+    s->turn = turn;
+    s->campaignTurn = campaignTurn;
     s->viewer = viewer;
-    s->turn = phase;
+    s->currentPlayer = currentPlayer;
     s->last_pending = lastPending;
     s->map.width = width;
     s->map.height = height;

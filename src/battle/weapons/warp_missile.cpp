@@ -1,5 +1,5 @@
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/damage.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/missile.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_game.hpp"
@@ -10,7 +10,7 @@
 
 void weapon::launchWarp(BattleGame & game, const Unit & unit, Projectile & shot)
 {
-    shot.data = WarpShot{.damage = weapon::rollPayload(Dice{game.rng})};
+    shot.data = WarpShot{.damage = weapon::rollPayload(Dice{game.random})};
     weapon::launchMissile(game, unit, shot);
 }
 

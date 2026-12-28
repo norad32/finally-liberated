@@ -59,37 +59,37 @@ struct RegionRecord
     Title map{};
     int32_t x{};
     int32_t y{};
-    std::array<int8_t, record_size::directions> neighbors{};
+    std::array<int8_t, record_size::directions> neighbours{};
     uint16_t scenario{};
 
     static void fields(auto & file, auto & region)
     {
-        file(region.label, region.income, region.text, region.map, region.x, region.y, region.neighbors, region.scenario);
+        file(region.label, region.income, region.text, region.map, region.x, region.y, region.neighbours, region.scenario);
     }
 };
 
 struct CompanyRecord
 {
-    std::array<uint8_t, regiment_record::cursor> leader{};
-    uint8_t currentSlot{};
+    std::array<uint8_t, regiment_record::cursor> companyCommander{};
+    uint8_t currentDetachmentSlot{};
     uint8_t detachments{};
     std::array<uint8_t, 2> unknown{};
-    uint8_t slotMask{};
+    uint8_t detachmentSlotMask{};
     uint8_t unknown2{};
-    std::array<uint8_t, regiment_record::leaderTailBytes> leaderTail{};
+    std::array<uint8_t, regiment_record::companyCommanderTailBytes> companyCommanderTail{};
     uint8_t nextSerial{};
     uint8_t unknown3{};
     uint8_t home{};
 
     static void fields(auto & file, auto & company)
     {
-        file(company.leader,
-             company.currentSlot,
+        file(company.companyCommander,
+             company.currentDetachmentSlot,
              company.detachments,
              company.unknown,
-             company.slotMask,
+             company.detachmentSlotMask,
              company.unknown2,
-             company.leaderTail,
+             company.companyCommanderTail,
              company.nextSerial,
              company.unknown3,
              company.home);
@@ -105,7 +105,7 @@ struct DetachmentRecord
     std::array<uint8_t, 3> live{}; // One bit per unit, highest byte first.
     uint16_t card{};
     uint8_t status{};
-    uint8_t understrength{};
+    uint8_t hasMissingUnits{};
     uint8_t home{};
 
     static void fields(auto & file, auto & detachment)
@@ -117,7 +117,7 @@ struct DetachmentRecord
              detachment.live,
              detachment.card,
              detachment.status,
-             detachment.understrength,
+             detachment.hasMissingUnits,
              detachment.home);
     }
 };

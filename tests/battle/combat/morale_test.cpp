@@ -1,62 +1,62 @@
 #include "battle/combat/morale.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 
 namespace
 {
 
-constexpr unsigned retreating = 0x10U;
+constexpr unsigned routed = 0x10U;
 
-struct Morale : test_support::Skirmish
+struct Morale : test_support::TwoUnits
 {
     int16_t * losses = &session->armies.at(1).losses.front();
 
     Morale() { session->armies.at(1).baseline.front() = 100; }
 
-    [[nodiscard]] bool retreats() const { return (target->flags & retreating) != 0U; }
+    [[nodiscard]] bool isRouted() const { return (target->flags & routed) != 0U; }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_StartRetreat_If_LossesExceedEveryRoll", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_StartRout_If_LossesExceedEveryRoll", "[battle][morale]")
 {
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
-    CHECK(retreats());
+    testMorale(*session, Dice{game->random}, 1, 0);
+    CHECK(isRouted());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_EndRetreat_If_LossesAreLight", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_EndRout_If_LossesAreLight", "[battle][morale]")
 {
     *losses = 21;
-    target->flags = retreating;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
-    CHECK_FALSE(retreats());
+    target->flags = routed;
+    testMorale(*session, Dice{game->random}, 1, 0);
+    CHECK_FALSE(isRouted());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_RecoverPartOfTheLosses", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_RecoverPartOfTheLosses", "[battle][morale]")
 {
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK(*losses == 180);
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_HoldTheLine_If_LeaderIsNear", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_HoldTheLine_If_MoraleSupportIsNear", "[battle][morale]")
 {
-    const UnitType leader{.flags = 0x20000000U};
-    add(leader, 1, {.x = 10, .y = 16}).detachment = 1;
+    const UnitType moraleSupport{.flags = 0x20000000U};
+    add(moraleSupport, 1, {.x = 10, .y = 16}).detachment = 1;
     *losses = 75;
-    target->flags = retreating;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
-    CHECK_FALSE(retreats());
+    target->flags = routed;
+    testMorale(*session, Dice{game->random}, 1, 0);
+    CHECK_FALSE(isRouted());
 }
 
-TEST_CASE_METHOD(Morale, "CheckSuppression_Should_ClearLosses_If_DetachmentFlies", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "TestMorale_Should_ClearLosses_If_DetachmentFlies", "[battle][morale]")
 {
     foe.flags = 0x4000U;
     *losses = 201;
-    checkSuppression(*session, Dice{game->rng}, 1, 0);
+    testMorale(*session, Dice{game->random}, 1, 0);
     CHECK(*losses == 0);
 }

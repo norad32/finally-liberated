@@ -2,19 +2,19 @@
 #include "battle/movement/motion.hpp"
 #include "battle/movement/step.hpp"
 #include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <array>
 #include <cstddef>
@@ -26,8 +26,8 @@ namespace
 
 void flightTick(Unit & unit, int elapsed)
 {
-    const int dir = board::heading(unit.position.facing);
-    const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(dir);
+    const int facing = board::facing(unit.position.facing);
+    const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(facing);
 
     if (unit.flightDelay != 0)
     {
@@ -53,8 +53,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
     if (route.independent && (!route.active || route.rotating))
     {
-        /* No slow phase poll remains to advance the turn. The SET
-           holds its first octant and a later order replaces the run. */
+        /* The SET holds its first octant until a later order replaces the run. */
         if (route.rotating)
         {
             route.active = false;
@@ -67,8 +66,9 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
     {
         battlefield.battle->finishingStep = true;
     }
-    else if (!battlefield.battle->phase.is(Phase::Moving) && !battlefield.battle->phase.is(Phase::Withdrawing) &&
-             !battlefield.battle->phase.is(Phase::RotatingToFire))
+    else if (!battlefield.battle->activity.is(BattleActivity::Moving) &&
+             !battlefield.battle->activity.is(BattleActivity::MovingRoutedUnits) &&
+             !battlefield.battle->activity.is(BattleActivity::RotatingToFire))
     {
         return true;
     }
@@ -81,7 +81,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
     if (!route.active)
     {
-        // A new order can replace the route while the models still take their last step.
+        // A new order can replace the route while the squad members still take their last step.
         unit.arrived |= isSquadWalking(unit);
 
         if (unit.arrived)
@@ -91,8 +91,8 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
         if (route.finishing)
         {
-            /* Stopping the leader for the announcement leaves each child's run callback active. */
-            route.finishing = unit.areFollowersWalking();
+            /* Stopping the squad leader for the announcement leaves each squad member's run callback active. */
+            route.finishing = unit.areSquadMembersWalking();
         }
 
         return true;
@@ -106,9 +106,9 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
     game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
     unit.route.active = false;
     unit.route.charging = false;
-    unit.position.facing = board::standing(board::heading(unit.position.facing));
+    unit.position.facing = board::standing(board::facing(unit.position.facing));
 
-    if ((unit.flags & unit_flag::retreating) == 0U)
+    if ((unit.flags & unit_flag::routed) == 0U)
     {
         unit.flags &= ~unit_flag::acted;
     }
@@ -116,9 +116,9 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
 
 void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
 {
-    const auto & leader = unit.members.at(board::leader);
-    const int x = leader.x;
-    const int y = leader.y;
+    const auto & squadLeader = unit.squadMembers.at(board::squadLeader);
+    const int x = squadLeader.x;
+    const int y = squadLeader.y;
 
     if (walkTick(game, unit, elapsed))
     {
@@ -126,7 +126,7 @@ void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
         unit.route.active = unit.route.rotating = false;
     }
 
-    game.events(battle_event::SquadRotated{.dx = leader.x - x, .dy = leader.y - y});
+    game.events(battle_event::SquadRotated{.dx = squadLeader.x - x, .dy = squadLeader.y - y});
 }
 
 bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
@@ -159,7 +159,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
 
         if (route.resume)
         {
-            /* A timed pose prevents chaining and stops the loop. The next phase poll starts it again. */
+            /* A timed pose prevents chaining and stops the loop. The next activity poll starts it again. */
             game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
             route.active = false;
             return true;
@@ -173,21 +173,21 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         if ((!route.charging || !unit.isSquad()) && snapFire(game, unit))
         {
             routes::stop(game, unit);
-            route.finishing = game.battlefield.battle->finishingStep = unit.areFollowersWalking();
+            route.finishing = game.battlefield.battle->finishingStep = unit.areSquadMembersWalking();
         }
         else if ((route.count == 0) && !sameTile(unit.position, route.goal))
         {
-            /* Chain only while a run remains. At the end of a full segment the phase timer triggers a
+            /* Chain only while a run remains. At the end of a full segment the activity timer triggers a
                new search. */
             game.events(battle_event::MotionStopped{.unitIndex = game.battlefield.unitIndex(unit)});
             route.active = false;
             route.resume = true;
             route.charging = false;
-            unit.position.facing = board::standing(board::heading(unit.position.facing));
+            unit.position.facing = board::standing(board::facing(unit.position.facing));
         }
         else if (routes::beginStep(game, unit) && ((unit.flags & unit_flag::waiting) == 0U))
         {
-            /* Only the leader retries at time zero when its callback chains the next step. */
+            /* Only the squad leader retries at time zero when its callback chains the next step. */
             if (unit.isSquad())
             {
                 walkTick(game, unit, 0);
@@ -248,7 +248,7 @@ void advanceRoutes(BattleGame & game, int elapsed)
 
         if (unit.isSquad())
         {
-            startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
+            startWalk(game, unit, true, routes::stepSlope(battlefield.map, from, unit.position, true));
 
             if (route.finishing)
             {
@@ -270,21 +270,22 @@ namespace
 
 void snapDestination(BattleGame & game, Unit & unit)
 {
-    const bool dugIn = unit.followersDugIn;
-    const auto places = unit.scatter;
-    scatterSquadMembers(unit, CosmeticRandom{game.rng});
+    const bool entrenched = unit.squadMembersEntrenched;
+    const auto places = unit.memberOffsets;
+    positionSquadMembers(unit, CosmeticRandom{game.random});
     game.events(battle_event::SquadSnapped{
         .unitIndex = game.battlefield.unitIndex(unit),
-        .followersWereDugIn = dugIn,
+        .squadMembersWereEntrenched = entrenched,
         .previousPlaces = places,
     });
 }
 
 bool isWaitingAtMidpoint(const Unit & unit)
 {
-    // A spent squad can finish its order while the leader is idle,
-    // before the midpoint callback moves the sprites and logical cell.
-    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::leader).wait != 0);
+    // A spent squad can finish its order while the squad leader is idle,
+    // before the midpoint callback moves the sprites and logical tile.
+    return unit.isSquad() && (unit.movementPoints == 0) && (unit.secondHalf == 0) &&
+           (unit.squadMembers.at(board::squadLeader).wait != 0);
 }
 
 enum class PollResult : uint8_t
@@ -365,23 +366,23 @@ void finishRoutePoll(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
 
-    if (battlefield.turn != battlefield.viewer)
+    if (battlefield.currentPlayer != battlefield.viewer)
     {
         Unit & unit = battlefield.units.at(battlefield.selected);
 
         if (!sameTile(unit.position, unit.route.goal))
         {
-            if (unit.movement == 0)
+            if (unit.movementPoints == 0)
             {
                 routes::stop(game, unit);
             }
             else
             {
-                battlefield.battle->phase.move();
+                battlefield.battle->activity.move();
 
                 if (!routes::followAi(game, unit))
                 {
-                    battlefield.battle->phase.rest();
+                    battlefield.battle->activity.rest();
                 }
             }
 
@@ -439,7 +440,7 @@ void pollRoutes(BattleGame & game)
         return;
     }
 
-    if (battlefield.battle->phase.is(Phase::FacingEnemy))
+    if (battlefield.battle->activity.is(BattleActivity::FacingEnemy))
     {
         routes::fight(game, selected);
         return;
@@ -452,12 +453,12 @@ void pollRoutes(BattleGame & game)
             return;
         }
 
-        const bool started =
-            battlefield.turn == battlefield.viewer ? routes::beginStep(game, selected) : routes::followAi(game, selected);
+        const bool started = battlefield.currentPlayer == battlefield.viewer ? routes::beginStep(game, selected)
+                                                                             : routes::followAi(game, selected);
 
-        if (!started && battlefield.battle->phase.is(Phase::Moving))
+        if (!started && battlefield.battle->activity.is(BattleActivity::Moving))
         {
-            battlefield.battle->phase.rest();
+            battlefield.battle->activity.rest();
         }
 
         return;
@@ -468,11 +469,11 @@ void pollRoutes(BattleGame & game)
         return;
     }
 
-    battlefield.battle->phase.rest();
+    battlefield.battle->activity.rest();
 
     if (selected.unitType->key == unit_key::dragster)
     {
-        rebuildForceFields(battlefield);
+        rebuildDeflectorShields(battlefield);
     }
 
     finishRoutePoll(game);

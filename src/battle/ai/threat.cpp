@@ -8,7 +8,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/buffer.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -20,12 +20,12 @@
 namespace
 {
 
-constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::retreating;
+constexpr unsigned inactiveMask = unit_flag::inactive | unit_flag::routed;
 constexpr int objectiveWeight = 50;
 
 /* Unlike the sparse deployment fan, the AI scans every perimeter column,
    including both copies of the apex. The weighted scan omits indirect-only
-   mounts. Targeting includes them, and leaves the visited bit set. */
+   weapon slots. Targeting includes them, and leaves the visited bit set. */
 void denseSight(const Map & map, const Unit & unit, Position position, bool weighted, uint8_t * threats)
 {
     int radius = 0;
@@ -45,7 +45,7 @@ void denseSight(const Map & map, const Unit & unit, Position position, bool weig
             break;
         }
 
-        if (weighted && (weapon->effect() == WeaponEffect::AreaShot))
+        if (weighted && (weapon->effect() == WeaponEffect::Barrage))
         {
             continue;
         }
@@ -58,7 +58,7 @@ void denseSight(const Map & map, const Unit & unit, Position position, bool weig
         }
     }
 
-    const int cost = weighted ? unit.unitType->price : 0;
+    const int cost = weighted ? unit.unitType->cost : 0;
     int row = position.y - radius;
     int span = 0;
 
@@ -89,7 +89,7 @@ void targetSight(const Map & map, const Unit & unit, Position target, uint8_t * 
 
 void accumulateUnitSight(const Map & map, const Unit & units, int count, uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(map.width) * map.height};
+    const std::span tiles{threats, static_cast<size_t>(map.width) * map.height};
 
     for (const auto & unit : std::span{&units, static_cast<size_t>(count)})
     {
@@ -102,10 +102,10 @@ void accumulateUnitSight(const Map & map, const Unit & units, int count, uint8_t
 
         denseSight(map, unit, unit.position, true, threats);
 
-        for (auto & cell : cells)
+        for (auto & tile : tiles)
         {
             constexpr unsigned weightMask = 127U;
-            cell &= weightMask;
+            tile &= weightMask;
         }
     }
 }
@@ -115,13 +115,13 @@ namespace
 
 /* Use compact tactical company indices even for a sparse Quick Battle roster. A lone
    company D becomes the first company. Empty headers count. */
-int firstCompany(const Battlefield & battlefield, int side)
+int firstCompany(const Battlefield & battlefield, int armyIndex)
 {
-    if (((battlefield.flags & session_flag::quickBattle) != 0) && !battlefield.restored && isHuman(battlefield, side))
+    if (((battlefield.flags & session_flag::quickBattle) != 0) && !battlefield.restored && isHuman(battlefield, armyIndex))
     {
         for (int i = 0; i < 4; i++)
         {
-            if ((battlefield.armies.at(side).roster.mask & binary::bit(i)) != 0U)
+            if ((battlefield.armies.at(armyIndex).roster.mask & binary::bit(i)) != 0U)
             {
                 return i;
             }
@@ -140,30 +140,30 @@ void enemySight(const Battlefield & battlefield, int viewer, uint8_t * threats)
     for (int i = 0; i < battlefield.count;)
     {
         const int first = i;
-        const int side = battlefield.units.at(first).side;
+        const int armyIndex = battlefield.units.at(first).armyIndex;
 
         i++;
 
-        while ((i < battlefield.count) && (battlefield.units.at(i).side == side))
+        while ((i < battlefield.count) && (battlefield.units.at(i).armyIndex == armyIndex))
         {
             i++;
         }
 
-        if (!hostile(battlefield, viewer, side))
+        if (!hostile(battlefield, viewer, armyIndex))
         {
             continue;
         }
 
         int limit = first;
-        const int company = firstCompany(battlefield, side);
+        const int company = firstCompany(battlefield, armyIndex);
 
         while ((limit < i) &&
-               std::cmp_equal(battlefield.armies.at(side).company.at(battlefield.units.at(limit).detachment), company))
+               std::cmp_equal(battlefield.armies.at(armyIndex).company.at(battlefield.units.at(limit).detachment), company))
         {
             limit++;
         }
 
-        for (int j = 0; j < battlefield.armies.at(side).companies; j++)
+        for (int j = 0; j < battlefield.armies.at(armyIndex).companies; j++)
         {
             accumulateUnitSight(battlefield.map, battlefield.units.at(first), limit - first, threats);
         }
@@ -172,7 +172,7 @@ void enemySight(const Battlefield & battlefield, int viewer, uint8_t * threats)
 
 int threatPressure(const Battlefield & battlefield, int viewer, const uint8_t * threats)
 {
-    const std::span cells{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
+    const std::span tiles{threats, static_cast<size_t>(battlefield.map.width) * battlefield.map.height};
     int sum = 0;
     int count = 0;
     const int company = firstCompany(battlefield, viewer);
@@ -181,7 +181,7 @@ int threatPressure(const Battlefield & battlefield, int viewer, const uint8_t * 
     {
         /* The original average counts the first company repeatedly. Repetition cancels out, and
            later companies never contribute. */
-        if ((unit.side != viewer) || ((unit.flags & inactiveMask) != 0U) ||
+        if ((unit.armyIndex != viewer) || ((unit.flags & inactiveMask) != 0U) ||
             std::cmp_not_equal(battlefield.armies.at(viewer).company.at(unit.detachment), company))
         {
             continue;
@@ -189,12 +189,12 @@ int threatPressure(const Battlefield & battlefield, int viewer, const uint8_t * 
 
         const Position position = unit.position;
 
-        if (mapCell(battlefield.map, position.x, position.y) == nullptr)
+        if (mapTile(battlefield.map, position.x, position.y) == nullptr)
         {
             continue;
         }
 
-        sum += storage::at(cells, cellIndex(battlefield.map, position.x, position.y));
+        sum += storage::at(tiles, tileIndex(battlefield.map, position.x, position.y));
         count++;
     }
 

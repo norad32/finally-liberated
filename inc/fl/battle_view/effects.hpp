@@ -61,20 +61,20 @@ struct HullSmoke
     int frame{};
     int delay{};
     int cycles{};
-    int channel{-1};
+    int layer{-1};
     bool bursting{};
 };
 
 struct WreckFire
 {
-    int fallenIndex{};
+    int lossIndex{};
     VehicleBurst animation;
 };
 
 struct DoomedVehicle
 {
     int unitIndex{};
-    int fallenIndex{};
+    int lossIndex{};
 };
 
 struct BattleEffects
@@ -99,8 +99,8 @@ namespace battle_effects
 {
 
 void listen(Game & game);
-void beforePulses(const Game & game, int elapsed);
-void afterPulses(Game & game, int elapsed);
+void beforeMovingBarrages(const Game & game, int elapsed);
+void afterMovingBarrages(Game & game, int elapsed);
 void afterShots(Game & game);
 void advance(Game & game, int elapsed);
 

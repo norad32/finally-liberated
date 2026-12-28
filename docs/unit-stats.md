@@ -1,27 +1,27 @@
 # Unit stats
 
-- **Imperials:** [Units](#imperials) · [Weapons](#imperial-weapons) · [Loadout choices](#imperial-loadout-choices)
-- **Orks:** [Units](#orks) · [Weapons](#ork-weapons) · [Loadout choices](#ork-loadout-choices)
+- **Imperials:** [Units](#imperials) · [Weapons](#imperial-weapons) · [Optional weapons](#imperial-optional-weapons)
+- **Orks:** [Units](#orks) · [Weapons](#ork-weapons) · [Optional weapons](#ork-optional-weapons)
 
 | Column | Meaning |
 | --- | --- |
-| Points | Base cost per unit. Detachment prices can differ. |
-| Move | Codex movement allowance |
+| Cost | Resource points per unit. Detachment costs can differ. |
+| Move | Movement rate shown in the Codex |
 | CAF | Close Assault Factor |
 | Armour | Average front/side/rear ratings |
 | Hits | Structural limits above one |
 | Range | Maximum distance in tiles unless a minimum is also shown |
-| R | Shot multiplier against infantry, cavalry and bikes, or area multiplier for indirect fire |
+| R | Rate of fire. Multiplies the number of shots against infantry, cavalry and bikes, or the area affected by indirect fire. |
 | Pen | Armour penetration. A dash means the Codex shows no rating. |
 | Hit | Base chance to hit before modifiers |
 
-In the weapon tables, `×` gives the total quantity across all mounts. No
+In the weapon tables, `×` gives the total quantity across all weapon slots. No
 multiplier means one. Knight Paladin and Wildboyz appear in `UNIT.DAT` but
 not in the Codex list.
 
 ## Imperials
 
-| Unit | Points | Move | CAF | Armour | Hits | Shields or transport |
+| Unit | Cost | Move | CAF | Armour | Hits | Shields or transport |
 | --- | ---: | ---: | ---: | --- | ---: | --- |
 | BaneBlade | 210 | 8 | 8 | 89/70/50 | 4 | - |
 | Basilisk | 35 | 12 | 0 | 60/49/40 | - | - |
@@ -94,16 +94,16 @@ not in the Codex list.
 | Rockets | 20 | 1 | 75 | 50% | Thunderhawk ×6 |
 | Rockets | 80 | 3 | 50 | 40% | Manticore ×4 |
 | Siege mortar | 15 to 60 | 4 | 90 | 40% | Bombard |
-| Tank bolter | 8 | 2 | 40 | 40% | BaneBlade ×10, Demolisher, Knight Paladin, Land Raider ×2, Leman Russ ×2, Leviathan ×12, Rhino, Shadow Sword ×6, Storm Hammer ×14 |
-| Tank bolter | 8 | 2 | 40 | 50% | Thunderhawk ×3 |
+| Tank Bolters | 8 | 2 | 40 | 40% | BaneBlade ×10, Demolisher, Knight Paladin, Land Raider ×2, Leman Russ ×2, Leviathan ×12, Rhino, Shadow Sword ×6, Storm Hammer ×14 |
+| Tank Bolters | 8 | 2 | 40 | 50% | Thunderhawk ×3 |
 | Thudd gun | 28 | 4 | 40 | 40% | Thudd Gun |
 | Thunderer | 20 | 1 | 90 | 40% | Vindicator |
 | Volcano cannon | 40 | 1 | 80 | 50% | Shadow Sword |
 
-### Imperial loadout choices
+### Imperial optional weapons
 
-Deathstrike carries one missile. Warhound has two configurable mounts, Reaver
-three and Warlord four. Weapon choices depend on the mount.
+Deathstrike carries one missile. Warhound has two configurable weapon slots, Reaver
+three and Warlord four. Weapon choices depend on the weapon slot.
 
 | Weapon | Range | R | Pen | Hit | Compatible units |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -122,7 +122,7 @@ three and Warlord four. Weapon choices depend on the mount.
 | Power fist | - | 1 | 120 | - | Reaver, Warlord |
 | Quake cannon | 30 | 1 | 110 | 50% | Reaver, Warlord |
 | Titan warp missile | 120 | 1 | - | 50% | Warlord |
-| Turbo-laser destructor | 28 | 2 | 70 | 50% | Reaver, Warhound, Warlord |
+| Turbo Laser Destructor | 28 | 2 | 70 | 50% | Reaver, Warhound, Warlord |
 | Volcano cannon | 40 | 1 | 80 | 50% | Reaver, Warlord |
 | Vortex missile | 120 | 1 | - | 40% | Deathstrike |
 | Vortex missile | 120 | 1 | - | 50% | Warlord |
@@ -131,7 +131,7 @@ three and Warlord four. Weapon choices depend on the mount.
 
 ## Orks
 
-| Unit | Points | Move | CAF | Armour | Hits | Shields or transport |
+| Unit | Cost | Move | CAF | Armour | Hits | Shields or transport |
 | --- | ---: | ---: | ---: | --- | ---: | --- |
 | Bad Moon Nobz | 25 | 8 | 4 | 20/20/20 | - | - |
 | Bad Moons | 25 | 8 | 1 | 10/10/10 | - | - |
@@ -157,7 +157,7 @@ three and Warlord four. Weapon choices depend on the mount.
 | Lifta Droppa | 50 | 16 | 2 | 58/48/37 | - | - |
 | Lungbursta | 45 | 16 | 1 | 80/64/50 | - | - |
 | Madboyz | 15 | 8 | 1 | 5/5/5 | - | - |
-| Mekboy Gargant | 400 | 16 | 10 | 81/66/51 | 4 | 1 Kustom Field |
+| Mekboy Gargant | 400 | 16 | 10 | 81/66/51 | 4 | 1 Kustom Force Field |
 | Nobz Warbikes | 40 | 24 | 5 | 33/30/26 | - | - |
 | Pulsa Rokkit | 40 | 6 | 0 | 59/48/38 | - | - |
 | Rokkit Speedsta | 45 | 16 | 2 | 58/48/37 | - | - |
@@ -189,11 +189,11 @@ The Dragster has no listed weapon. The Gutbuster can fire ball or explosive roun
 | Bolters | 20 | 4 | 40 | 60% | War Boss ×2 |
 | Bubble Chukka | 20 | 1 | - | 40% | Bubble Chukka |
 | Buzz saw arm | 20 | 1 | 75 | 50% | Mekboy Gargant |
-| DeLuxe Kustom Kannon | 20 | 3 | 70 | 50% | Mekboy Gargant |
-| Dest. Rockets | 28 | 3 | 65 | 40% | Rokkit Speedsta |
+| Deluxe Kustom Kannon | 20 | 3 | 70 | 50% | Mekboy Gargant |
+| Destruktor Rokkits | 28 | 3 | 65 | 40% | Rokkit Speedsta |
 | Gork Head | - | - | - | - | Great Gargant, Slasher Gargant |
-| Gutbuster (ball) | 40 | 1 | 125 | 50% | Great Gargant, Slasher Gargant |
-| Gutbuster (explosive) | 40 | 6 | 40 | 50% | Great Gargant, Slasher Gargant |
+| Gutbuster: Ball | 40 | 1 | 125 | 50% | Great Gargant, Slasher Gargant |
+| Gutbuster: Explosion | 40 | 6 | 40 | 50% | Great Gargant, Slasher Gargant |
 | Heavy bolters | 20 | 2 | 50 | 40% | Bad Moons |
 | Kustom Kannon | 28 | 3 | 65 | 40% | Kannon Speedsta |
 | Lifta Droppa | 22 | 1 | - | 40% | Lifta Droppa |
@@ -205,12 +205,12 @@ The Dragster has no listed weapon. The Gutbuster can fire ball or explosive roun
 | Scorcher turret | 7 | 1 | 50 | 50% | Great Gargant |
 | Shotguns | 6 | 1 | 25 | 30% | Gretchin |
 | Super Lifta Droppa | 28 | 1 | - | 50% | Great Gargant |
-| Tank bolter | 8 | 2 | 40 | 40% | Stomper ×4 |
+| Tank Bolters | 8 | 2 | 40 | 40% | Stomper ×4 |
 | Weirdboy Tower | 16 | 1 | - | 60% | Weirdboy Tower |
 
-### Ork loadout choices
+### Ork optional weapons
 
-The Great Gargant and Slasher Gargant each have one configurable mount.
+The Great Gargant and Slasher Gargant each have one configurable weapon slot.
 
 | Weapon | Range | R | Pen | Hit | Compatible units |
 | --- | ---: | ---: | ---: | ---: | --- |

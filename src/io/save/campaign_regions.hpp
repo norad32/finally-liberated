@@ -2,7 +2,7 @@
 
 #include "fl/io/save/save_game.hpp"
 
-struct Catalog;
+struct Catalogue;
 struct Random;
 struct Session;
 
@@ -14,8 +14,11 @@ class LoadLog;
 inline constexpr uint32_t regionVersion = 0x410;
 
 [[nodiscard]] std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & session);
-[[nodiscard]] bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog);
-[[nodiscard]] bool
-restoreCampaignRegions(LoadLog & log, const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog);
+[[nodiscard]] bool restoreRegions(const SavedCampaign & saved, Session & session, Random & random, const Catalogue & catalogue);
+[[nodiscard]] bool restoreCampaignRegions(LoadLog & log,
+                                          const SavedCampaign & saved,
+                                          Session & session,
+                                          Random & random,
+                                          const Catalogue & catalogue);
 
 } // namespace save_io

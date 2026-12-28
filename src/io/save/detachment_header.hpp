@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-struct Catalog;
+struct Catalogue;
 struct DetachmentCard;
 struct Session;
 struct UnitType;
@@ -17,7 +17,7 @@ class LoadLog;
 
 struct DetachmentContext
 {
-    int side;
+    int armyIndex;
     int index;
     int experience;
 };
@@ -41,7 +41,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
 [[nodiscard]] std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
                                                                       const battle_file::DetachmentRecord & record,
                                                                       Session & session,
-                                                                      const Catalog & catalog,
+                                                                      const Catalogue & catalogue,
                                                                       DetachmentContext context,
                                                                       int rosterIndex);
 

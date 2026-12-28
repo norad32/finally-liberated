@@ -99,7 +99,7 @@ TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_RestoreIndependentAudioLe
     CHECK(std::array{restored.music, restored.effects, restored.voices} == std::array{0, 73, 39});
 }
 
-TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplacePreviousSlotContents", "[platform][save]")
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplacePreviousSaveSlotContents", "[platform][save]")
 {
     write("1.dat", "previous");
     SaveFile save;
@@ -110,7 +110,7 @@ TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_ReplacePreviousSlotContents", 
     CHECK(read("1.dat") == std::string("n\0w", 3));
 }
 
-TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_PreservePreviousSlot_If_SaveIsEmpty", "[platform][save]")
+TEST_CASE_METHOD(PrivateDirectory, "Commit_Should_PreservePreviousSaveSlot_If_SaveIsEmpty", "[platform][save]")
 {
     write("1.dat", "previous");
     SaveFile save;

@@ -3,11 +3,11 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
@@ -17,38 +17,38 @@
 #include <cstring>
 #include <span>
 
-bool withinZoneLimits(const Battlefield & battlefield, int side)
+bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
 {
-    std::array<int, DeploymentZones::capacity> points{};
+    std::array<int, DeploymentAreas::capacity> areaCost{};
     int total = 0;
 
     for (const Unit & unit : battlefield.allUnits())
     {
-        if (unit.side != side)
+        if (unit.armyIndex != armyIndex)
         {
             continue;
         }
 
-        total += unit.unitType->price;
+        total += unit.unitType->cost;
 
         if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
         {
             continue;
         }
 
-        for (size_t i = 0; i < battlefield.zones.count; i++)
+        for (size_t i = 0; i < battlefield.deploymentAreas.count; i++)
         {
-            if (battlefield.zones.entries.at(i).contains(unit.position.x, unit.position.y))
+            if (battlefield.deploymentAreas.entries.at(i).contains(unit.position.x, unit.position.y))
             {
-                points.at(i) += unit.unitType->price;
+                areaCost.at(i) += unit.unitType->cost;
             }
         }
     }
 
-    for (size_t i = 0; i < battlefield.zones.count; i++)
+    for (size_t i = 0; i < battlefield.deploymentAreas.count; i++)
     {
         // Shares round down, so 25.9% still meets a limit of 25%.
-        if ((total > 0) && (board::percent * points.at(i) / total > battlefield.zones.entries.at(i).percentLimit))
+        if ((total > 0) && (board::percent * areaCost.at(i) / total > battlefield.deploymentAreas.entries.at(i).percentLimit))
         {
             return false;
         }
@@ -64,7 +64,7 @@ bool canPlace(const Battlefield & battlefield, int x, int y)
 
     if ((other != nullptr) && battlefield.moveInFormation && sameDetachment(*other, unit))
     {
-        return battlefield.zones.contains(x, y);
+        return battlefield.deploymentAreas.contains(x, y);
     }
 
     return canDeployAt(battlefield, unit, x, y);
@@ -73,10 +73,10 @@ bool canPlace(const Battlefield & battlefield, int x, int y)
 namespace
 {
 
-void stride(int dir, int * x, int * y)
+void stride(int direction, int * x, int * y)
 {
-    *x = step_x.at(dir) * (1 + binary::parity(dir));
-    *y = step_y.front().at(dir) + ((binary::parity(dir) != 0) ? step_y.at(1).at(dir) : 0);
+    *x = step_x.at(direction) * (1 + binary::parity(direction));
+    *y = step_y.front().at(direction) + ((binary::parity(direction) != 0) ? step_y.at(1).at(direction) : 0);
 }
 
 bool largeVehicle(const Unit & unit)
@@ -85,14 +85,14 @@ bool largeVehicle(const Unit & unit)
     return (unitClass >= UnitClass::Walker) && (unitClass <= UnitClass::Titan) && unit.unitType->isWide();
 }
 
-void arrangeFormation(std::span<Unit> units, int dir, int width)
+void arrangeFormation(std::span<Unit> units, int facing, int width)
 {
     int dx{};
     int dy{};
     int rx{};
     int ry{};
-    stride(binary::masked((dir + 4), board::directionMask), &dx, &dy);
-    stride(binary::masked((dir + 2), 3U), &rx, &ry);
+    stride(binary::masked((facing + 4), board::directionMask), &dx, &dy);
+    stride(binary::masked((facing + 2), 3U), &rx, &ry);
     int rowX = 0;
     int rowY = 0;
     int x = 0;
@@ -101,7 +101,7 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
 
     for (Unit & unit : units)
     {
-        const int cells = largeVehicle(unit) ? 2 : 1;
+        const int tiles = largeVehicle(unit) ? 2 : 1;
 
         if (&unit == &units.front())
         {
@@ -110,15 +110,15 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
         else if (++column == width)
         {
             column = 0;
-            rowX += cells * rx;
-            rowY += cells * ry;
+            rowX += tiles * rx;
+            rowY += tiles * ry;
             x = rowX;
             y = rowY;
         }
         else
         {
-            x += cells * dx;
-            y += cells * dy;
+            x += tiles * dx;
+            y += tiles * dy;
         }
 
         unit.formationX = static_cast<int16_t>(x);
@@ -126,14 +126,14 @@ void arrangeFormation(std::span<Unit> units, int dir, int width)
     }
 }
 
-bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit & first)
+bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const Unit & first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
     int n = 0;
 
     for (; (n < board::unitsPerCard) && (battlefield.selected + n < battlefield.count); n++)
     {
-        if ((battlefield.units.at(battlefield.selected + n).side != first.side) ||
+        if ((battlefield.units.at(battlefield.selected + n).armyIndex != first.armyIndex) ||
             (battlefield.units.at(battlefield.selected + n).detachment != first.detachment))
         {
             break;
@@ -144,8 +144,8 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
     }
 
     arrangeFormation(std::span{battlefield.units}.subspan(static_cast<size_t>(battlefield.selected), static_cast<size_t>(n)),
-                     dir,
-                     battlefield.formationWidth);
+                     facing,
+                     battlefield.lineFormation);
 
     for (int i = 0; i < n; i++)
     {
@@ -155,7 +155,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
         if (canDeployAt(battlefield, unit, tx, ty))
         {
-            unit.position = Position{.x = tx, .y = ty, .facing = board::standing(dir)};
+            unit.position = Position{.x = tx, .y = ty, .facing = board::standing(facing)};
         }
     }
 
@@ -173,7 +173,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
             if (canDeployAt(battlefield, battlefield.units.at(battlefield.selected + i), position.x, position.y))
             {
                 battlefield.units.at(battlefield.selected + i).position =
-                    Position{.x = position.x, .y = position.y, .facing = board::standing(dir)};
+                    Position{.x = position.x, .y = position.y, .facing = board::standing(facing)};
                 break;
             }
         }
@@ -191,7 +191,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
     for (int i = 0; i < n; i++)
     {
-        placeAircraft(battlefield, battlefield.units.at(battlefield.selected + i));
+        placeFlyer(battlefield, battlefield.units.at(battlefield.selected + i));
     }
 
     return true;
@@ -199,13 +199,13 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
 } // namespace
 
-/* Vacate the entire detachment before testing offsets. An unavailable cell falls back to
+/* Vacate the entire detachment before testing offsets. An unavailable tile falls back to
    the unit's old position, then the others' positions. */
-bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
+bool placeSelected(Battlefield & battlefield, int x, int y, int facing)
 {
     Unit & first = battlefield.units.at(battlefield.selected);
 
-    if (!battlefield.zones.contains(x, y))
+    if (!battlefield.deploymentAreas.contains(x, y))
     {
         return false;
     }
@@ -217,10 +217,10 @@ bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
             return false;
         }
 
-        first.position = Position{.x = x, .y = y, .facing = board::standing(direction)};
-        placeAircraft(battlefield, first);
+        first.position = Position{.x = x, .y = y, .facing = board::standing(facing)};
+        placeFlyer(battlefield, first);
         return true;
     }
 
-    return placeFormation(battlefield, x, y, direction, first);
+    return placeFormation(battlefield, x, y, facing, first);
 }

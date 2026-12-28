@@ -3,13 +3,13 @@
 #include "fl/battle_view/effects.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/ui/battle_view.hpp"
-#include "support/skirmish.hpp"
+#include "support/two_units.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 namespace
 {
 
-struct Effects : test_support::Skirmish
+struct Effects : test_support::TwoUnits
 {
     static constexpr int frameMs = 10;
 
@@ -46,21 +46,21 @@ struct Effects : test_support::Skirmish
 
 TEST_CASE_METHOD(Effects, "Advance_Should_LetWreckBurnOut", "[battle_view][effects]")
 {
-    game->events(battle_event::WreckIgnited{.fallenIndex = 0});
+    game->events(battle_event::WreckIgnited{.lossIndex = 0});
     REQUIRE(effects().active());
-    // Five frames of explosion, twenty rounds of six frames of smoke, and a first tick for each of the two.
+    // Five frames of explosion, twenty cycles of six frames of smoke, and a first tick for each of the two.
     CHECK(ticksUntilQuiet() == 5 + (20 * 6) + 2);
 }
 
 TEST_CASE_METHOD(Effects, "Advance_Should_ExplodeEachPart_If_VehicleIsWrecked", "[battle_view][effects]")
 {
-    art->channels = 3;
-    game->events(battle_event::VehicleWrecked{.unitIndex = 1, .fallenIndex = 0});
+    art->layers = 3;
+    game->events(battle_event::VehicleWrecked{.unitIndex = 1, .lossIndex = 0});
     battle_effects::advance(*game, frameMs);
     CHECK(effects().explosions.size() == 2);
 }
 
-TEST_CASE_METHOD(Effects, "Listen_Should_FlashInFactionColour_If_ShieldHolds", "[battle_view][effects]")
+TEST_CASE_METHOD(Effects, "Listen_Should_FlashInArmyTypeColour_If_ShieldHolds", "[battle_view][effects]")
 {
     foe.key = 3502;
     game->events(battle_event::ShieldHeld{.unitIndex = 0});

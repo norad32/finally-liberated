@@ -1,20 +1,20 @@
 #include "battle/board/travel_cost.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/damage.hpp"
 #include "battle/combat/flight.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/volley.hpp"
 #include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/attack.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/buildings.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/structures.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -31,32 +31,33 @@ void misfire(BattleGame & game, Unit & gun, const Weapon & weapon)
 
     // The armour rolls count, but never save the gun.
     static_cast<void>(combat::impact(game, &gun, gun, weapon));
-    combat::casualty(game, gun, "special_attack:1");
+    combat::applyLoss(game, gun, "special_attack:1");
 }
 
 void kickBack(Battlefield & battlefield, Unit & gun, int facing)
 {
     const int back = board::opposite(facing);
-    const Position dest = board::adjacent(gun.position, back);
+    const Position destination = board::adjacent(gun.position, back);
 
-    if ((mapCell(battlefield.map, dest.x, dest.y) != nullptr) && canLand(battlefield, gun, dest.x, dest.y, back))
+    if ((mapTile(battlefield.map, destination.x, destination.y) != nullptr) &&
+        canLand(battlefield, gun, destination.x, destination.y, back))
     {
-        refreshStructures(battlefield, gun.position, dest);
-        gun.position = gun.route.goal = dest;
+        refreshBuildings(battlefield, gun.position, destination);
+        gun.position = gun.route.goal = destination;
         gun.reserved = gun.stripped = false;
     }
 }
 
 } // namespace
 
-/* Kustom guns roll once for the volley. Each round aims at the marker again, but only a
+/* Kustom Kannons roll once for the volley. Each round aims at the marker again, but only a
    successful accuracy roll replaces the previous impact result. Each penetration gets its
    own callback. */
 void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const Weapon & weapon)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
-    const int count = 1 + (Dice{game.rng}.roll("special_attack:1") % 10);
+    const int count = 1 + (Dice{game.random}.roll("special_attack:1") % 10);
 
     if (count == 1)
     {
@@ -64,7 +65,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
         return;
     }
 
-    const int facing = board::heading(attacker.position.facing);
+    const int facing = board::facing(attacker.position.facing);
     const Pixel muzzle = weapon::muzzle(battlefield.map, attacker, 0, facing);
     const Pixel origin = combat::tilePoint(battlefield.map, attacker.position);
     combat::ImpactResult result = combat::ImpactResult::None;
@@ -73,7 +74,7 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
     {
         Pixel aim = combat::tilePoint(battlefield.map, target.position);
 
-        if (Dice{game.rng}.roll("special_attack:9") % board::percent <= hitChance(battlefield, attacker, target, 0))
+        if (Dice{game.random}.roll("special_attack:9") % board::percent <= hitChance(battlefield, attacker, target, 0))
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, weapon, aim);
             result = impact.result;
@@ -90,20 +91,20 @@ void weapon::fireKustom(BattleGame & game, Unit & attacker, Unit & target, const
             .weapon = &weapon,
             .source = battlefield.unitIndex(attacker),
             .target = battlefield.unitIndex(target),
-            .cell = target.position,
+            .tile = target.position,
             .flight =
                 {
                     .x = muzzle.x,
                     .y = muzzle.y,
                     .delay = (result != combat::ImpactResult::None) ? hitSpacingMs * i : 1,
-                    .height = weapon::mountHeight(attacker, 0),
+                    .height = weapon::weaponSlotHeight(attacker, 0),
                 },
         };
         shot.land(result);
         weapon::fly(*battlefield.battle, shot, facing, aim.x, aim.y, combat::longestSide(muzzle, aim));
     }
 
-    // The shots start above the old cell even after a freestanding gun kicks back.
+    // The shots start above the old tile even after a freestanding gun kicks back.
     if (!attacker.isTitan())
     {
         kickBack(battlefield, attacker, facing);

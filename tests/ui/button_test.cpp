@@ -68,9 +68,9 @@ TEST_CASE_METHOD(Dialog, "ReadButton_Should_UseNamedArtwork", "[ui][button]")
     CHECK(buttonAt(&button, 1, 10, 20) == 41);
 }
 
-TEST_CASE_METHOD(Dialog, "ReadTacticalButton_Should_UseOrkArtwork_If_FactionIsOrk", "[ui][button]")
+TEST_CASE_METHOD(Dialog, "ReadTacticalButton_Should_UseOrkArtwork_If_ArmyTypeIsOrk", "[ui][button]")
 {
-    REQUIRE(readTacticalButton(&button, root.c_str(), &reader, true));
+    REQUIRE(readBattleButton(&button, root.c_str(), &reader, true));
     CHECK(buttonAt(&button, 1, 10, 20) == 0);
 }
 
@@ -90,7 +90,7 @@ TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_SelectLowerButton_If_TopPi
     CHECK(buttonAt(buttons.data(), 2, 21, 10) == 10);
 }
 
-TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_ReturnNoCommand_If_PointerIsPastRightEdge", "[ui][button]")
+TEST_CASE_METHOD(OverlappingButtons, "ButtonAt_Should_ReturnNoCommand_If_CursorIsPastRightEdge", "[ui][button]")
 {
     CHECK(buttonAt(buttons.data(), 2, 22, 10) == 0);
 }

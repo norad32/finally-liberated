@@ -10,7 +10,7 @@
 #include <utility>
 
 /* The high bit of a 555 sprite becomes the low green bit of the 565 surface. */
-uint16_t color565(uint16_t pixel)
+uint16_t colour565(uint16_t pixel)
 {
     constexpr unsigned redGreen = 0x7fe0U;
     constexpr unsigned blue = 31U;
@@ -129,7 +129,7 @@ bool decode(Reader reader, Bitmap * bitmap, bool tga)
         {
             if ((j == 0U) || ((packet & repeated) == 0U))
             {
-                v = color565(word(&reader));
+                v = colour565(word(&reader));
             }
 
             if (reader.failed)
@@ -137,8 +137,9 @@ bool decode(Reader reader, Bitmap * bitmap, bool tga)
                 return false;
             }
 
-            const size_t pos = tga ? ((bitmap->height - 1 - (i / bitmap->width)) * bitmap->width) + (i % bitmap->width) : i;
-            storage::at(pixels, pos) = v;
+            const size_t position =
+                tga ? ((bitmap->height - 1 - (i / bitmap->width)) * bitmap->width) + (i % bitmap->width) : i;
+            storage::at(pixels, position) = v;
         }
     }
 
@@ -224,7 +225,7 @@ void fill(Surface * surface, Rect rect, uint16_t ink)
         {
             if ((static_cast<unsigned>(rect.y + j) < canvas::height) && (static_cast<unsigned>(rect.x + i) < canvas::width))
             {
-                surface->pixels.at(rect.y + j).at(rect.x + i) = color565(ink);
+                surface->pixels.at(rect.y + j).at(rect.x + i) = colour565(ink);
             }
         }
     }
@@ -316,13 +317,13 @@ int glyph(Surface * surface, File file, unsigned char code, int x, int y, uint16
     }
 
     const uint16_t dim = palette::half(ink);
-    std::array<uint16_t, 4> colors = {{0, ink, static_cast<uint16_t>(dim + palette::half(dim)), dim}};
+    std::array<uint16_t, 4> colours = {{0, ink, static_cast<uint16_t>(dim + palette::half(dim)), dim}};
 
     for (int k = 0; k < fade; k++)
     {
         for (int i = 1; i < 4; i++)
         {
-            colors.at(i) = palette::half(colors.at(i));
+            colours.at(i) = palette::half(colours.at(i));
         }
     }
 
@@ -346,7 +347,7 @@ int glyph(Surface * surface, File file, unsigned char code, int x, int y, uint16
             if ((level != 0) && (static_cast<unsigned>(y + j) < canvas::height) &&
                 (static_cast<unsigned>(x + i) < canvas::width))
             {
-                surface->pixels.at(y + j).at(x + i) = colors.at(level);
+                surface->pixels.at(y + j).at(x + i) = colours.at(level);
             }
         }
     }
@@ -372,7 +373,7 @@ void paintText(Surface * surface, File font, const char * text, int x, int y, ui
 {
     for (const unsigned char code : std::string_view{text})
     {
-        x += glyph(surface, font, code, x, y, color565(ink), 0, nullptr);
+        x += glyph(surface, font, code, x, y, colour565(ink), 0, nullptr);
     }
 }
 
@@ -380,7 +381,7 @@ void clippedText(Surface * surface, File font, const char * text, int x, int y, 
 {
     for (const unsigned char code : std::string_view{text})
     {
-        x += glyph(surface, font, code, x, y, color565(ink), 0, &clip);
+        x += glyph(surface, font, code, x, y, colour565(ink), 0, &clip);
     }
 }
 
@@ -393,10 +394,10 @@ int briefLetter(Surface * surface, File font, unsigned char code, int x, int y, 
               code,
               x + ((binary::parity(i) != 0) ? 1 : -1),
               y + ((binary::masked(i, 2U) != 0) ? 1 : -1),
-              color565(palette::paper),
+              colour565(palette::paper),
               fade,
               nullptr);
     }
 
-    return glyph(surface, font, code, x, y, color565(ink), fade, nullptr);
+    return glyph(surface, font, code, x, y, colour565(ink), fade, nullptr);
 }

@@ -21,11 +21,11 @@ struct PresetSave : test_support::BattleSave
     PresetSave()
     {
         game->root = root.c_str();
-        session.side = faction_id::imperial;
+        session.armyType = army_type::imperial;
         session.flags = session_flag::tutorial;
         session.difficulty = 50;
-        session.regions.front().retainedCount = 1;
-        session.regions.front().retained = save_io::encode(save_io::SavedRegiment{});
+        session.regions.front().garrisonCount = 1;
+        session.regions.front().garrisonData = save_io::encode(save_io::SavedRegiment{});
     }
 
     [[nodiscard]] std::string saved() const
@@ -34,16 +34,16 @@ struct PresetSave : test_support::BattleSave
         return read("0.dat");
     }
 
-    // Whether the settings are accepted. The regiments that follow are empty, so no save loads completely.
+    // Whether the options are accepted. The regiments that follow are empty, so no save loads completely.
     [[nodiscard]] bool reachesEnemyDraw(const std::string & data) const
     {
         write("1.dat", data);
         static bool observed;
         observed = false;
-        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        game->random.observe = [](const char * site, uint32_t, uint32_t, int)
         { observed = observed || (std::string_view{site} == "load_region:1"); };
         REQUIRE_FALSE(loadSlot(game.get(), 1));
-        game->rng.observe = nullptr;
+        game->random.observe = nullptr;
         return observed;
     }
 };
@@ -79,16 +79,16 @@ TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawOpeningEnemyAtCampaignDifficul
     CHECK(reachesEnemyDraw(saved()));
 }
 
-TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_BudgetIsNonzero", "[io][save][session]")
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_ResourcePointsAreNonzero", "[io][save][session]")
 {
     session.flags = session_flag::opening;
     session.difficulty = 75;
-    session.budget = 1;
+    session.resourcePoints = 1;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOrkTutorialBeforeEnemyDraw", "[io][save][session]")
 {
-    session.side = faction_id::ork;
+    session.armyType = army_type::ork;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }

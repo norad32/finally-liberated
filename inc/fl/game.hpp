@@ -3,25 +3,26 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp" // IWYU pragma: export
 #include "fl/battle/battle_game.hpp"
-#include "fl/battle/effects.hpp" // IWYU pragma: export
-#include "fl/battle/event.hpp"   // IWYU pragma: export
-#include "fl/battle/fields.hpp"  // IWYU pragma: export
+#include "fl/battle/buildings.hpp"        // IWYU pragma: export
+#include "fl/battle/deflector_shield.hpp" // IWYU pragma: export
+#include "fl/battle/effects.hpp"          // IWYU pragma: export
+#include "fl/battle/event.hpp"            // IWYU pragma: export
 #include "fl/battle/limits.hpp"
-#include "fl/battle/playback.hpp"    // IWYU pragma: export
-#include "fl/battle/projectiles.hpp" // IWYU pragma: export
+#include "fl/battle/moving_barrages.hpp" // IWYU pragma: export
+#include "fl/battle/playback.hpp"        // IWYU pragma: export
+#include "fl/battle/projectiles.hpp"     // IWYU pragma: export
 #include "fl/battle/region.hpp"
-#include "fl/battle/state.hpp"      // IWYU pragma: export
-#include "fl/battle/structures.hpp" // IWYU pragma: export
-#include "fl/battle/transport.hpp"  // IWYU pragma: export
-#include "fl/battle/unit.hpp"       // IWYU pragma: export
+#include "fl/battle/state.hpp"     // IWYU pragma: export
+#include "fl/battle/transport.hpp" // IWYU pragma: export
+#include "fl/battle/unit.hpp"      // IWYU pragma: export
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"             // IWYU pragma: export
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/io/save.hpp"        // IWYU pragma: export
-#include "fl/io/save/fields.hpp" // IWYU pragma: export
-#include "fl/media/movie.hpp"    // IWYU pragma: export
+#include "fl/io/save.hpp"                 // IWYU pragma: export
+#include "fl/io/save/moving_barrages.hpp" // IWYU pragma: export
+#include "fl/media/cinematic.hpp"         // IWYU pragma: export
 #include "fl/music.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp" // IWYU pragma: export
@@ -56,27 +57,27 @@ enum class Screen : uint8_t
     Leave,
     Battle,
     Disabled,
-    Settings,
+    Options,
     LoadSlot,
     SaveSlot,
-    SlotError,
-    EndTurn,
-    AiTurn,
-    HumanTurn,
+    SaveSlotError,
+    EndPhase,
+    AlternatePlayerHandover,
+    PlayerHandover,
     Vanquished,
-    Result,
+    CasualtyScreen,
     Campaign,
     Codex,
-    Quick,
+    QuickBattle,
     MapPicker,
     Army,
     EmptyArmy,
-    Leader,
+    CompanyCommander,
     Package,
     Unspent,
-    Roster,
-    ShutdownField,
-    Loadout,
+    CompanyScreen,
+    ShutdownKustomForceField,
+    OptionalWeapons,
     StrategicMap,
     StrategicMapExit,
     StrategicMapTurn,
@@ -86,8 +87,8 @@ enum class Screen : uint8_t
     StrategicMapOrders,
     RemoveCard,
     TransferCard,
-    StrategicMapSpent,
-    ZoneLimit,
+    StrategicMapDone,
+    DeploymentAreaLimit,
     Closed,
 };
 
@@ -133,21 +134,21 @@ struct Setup
     int focus{};
     int difficulty{};
     int scenario{};
-    std::array<int, 4> side{};
+    std::array<int, 4> armyType{};
     std::array<int, 4> computer{};
-    std::array<int, 4> points{};
-    std::array<std::array<char, game_limits::commanderBytes>, 4> names{};
+    std::array<int, 4> resourcePoints{};
+    std::array<std::array<char, game_limits::armyLeaderBytes>, 4> armyLeaders{};
     std::array<char, game_limits::setupHintBytes> hint{};
     Bitmap background;
     Bitmap scroll;
     Bitmap photo;
-    Asset res;
+    Asset resourceFile;
     Asset small_font;
     Asset article;
     Asset sets;
     Reader strings{};
     storage::Buffer<const UnitType *> rows;
-    int faction{};
+    int codexArmyType{};
     int category{};
     int index{};
     int first{};
@@ -166,9 +167,9 @@ struct ReleaseAudio
     void operator()(struct Mixer * mixer) const noexcept;
 };
 
-struct ReleaseQuick
+struct ReleaseQuickBattle
 {
-    void operator()(struct QuickGame * quick) const noexcept;
+    void operator()(struct QuickBattleSetup * quickBattleSetup) const noexcept;
 };
 
 struct Game;
@@ -227,8 +228,8 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     const char * saves{};
     Picker picker{};
     Setup setup{};
-    std::unique_ptr<QuickGame, ReleaseQuick> quick;
-    int editor_points{};
+    std::unique_ptr<QuickBattleSetup, ReleaseQuickBattle> quickBattleSetup;
+    int editorResourcePoints{};
     uint32_t initial_counter{};
     uint32_t nextUnitId{};
     int sessions_begun{};
@@ -241,9 +242,9 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     audio::Fades fades{};
     uint64_t musicFrames{};
     void * display{};
-    void (*movieDelay)(void * display, uint32_t duration_ms){};
-    bool (*movieFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms){};
-    void (*movieAudio)(void * display, const float * samples, int frames){};
+    void (*cinematicDelay)(void * display, uint32_t duration_ms){};
+    bool (*cinematicFrame)(void * display, const char * name, unsigned number, uint32_t deadline_ms){};
+    void (*cinematicAudio)(void * display, const float * samples, int frames){};
     int last_column{};
     int last_row{};
     std::array<int, game_limits::playlistLength> playlist{};
@@ -258,7 +259,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     ScrollHold scrollHold{};
     int hover{};
     int replayed_hover{};
-    bool pointer_moved{};
+    bool cursor_moved{};
     bool strategicMapTitleFocus{};
     bool keyboard_focus{};
     bool audio_unavailable{};
@@ -268,7 +269,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     Bitmap corner;
     Bitmap horizontal;
     Bitmap vertical;
-    Bitmap pointer;
+    Bitmap cursor;
     Bitmap ork_panel;
     Bitmap ork_corner;
     Bitmap ork_horizontal;
@@ -277,7 +278,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     Bitmap card_icons;
     std::array<Button, game_limits::menuButtons> buttons{};
     std::array<Button, 2> answers{};
-    std::array<Button, 2> quick_arrows{};
+    std::array<Button, 2> quick_battle_arrows{};
     Rect prompt{};
     std::array<char, game_limits::labelBytes> referenceVersion{};
     std::array<char, game_limits::messageBytes> question{};
@@ -327,21 +328,21 @@ bool beginTutorial(Game * game);
 bool beginCampaign(Game * game);
 bool loadSessionRegions(Game * game);
 std::array<char, record_size::rosterNameBytes>
-chooseName(Random * rng, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
+chooseName(Random * random, Reader pool, storage::Buffer<uint8_t> & used, uint32_t mask);
 bool loadSessionResources(Game * g);
 void endSession(Game * game);
 void drawSession(Game * game);
-void announcementInput(Game * game, Input input);
-bool musterAi(Game * game, int side);
-bool presetCards(Session * session, const Catalog * catalog);
+void handoverAndDeploymentInput(Game * game, Input input);
+bool musterAi(Game * game, int armyIndex);
+bool presetCards(Session * session, const Catalogue * catalogue);
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
-                    int budget,
+                    int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices);
-bool startSkirmish(Game * game);
-// Musters the AI's armies in turn, up to the next human who has to buy one. After the
+bool startQuickBattle(Game * game);
+// Musters the computer's armies in order, up to the next human who has to buy one. After the
 // last army the battle starts.
-bool prepareArmies(Game & game, int side);
+bool prepareArmies(Game & game, int armyIndex);
 void clearMarker(Game * game);
 void flashTarget(Session * session, const Unit * unit);
 inline constexpr int deploymentListFocus = -1;
@@ -349,21 +350,21 @@ bool loadDeployment(Game * game, File resources);
 void drawDeployment(Game * game);
 void deploymentInput(Game * game, Input input);
 void drawHint(Game * game);
-void centerView(Session * session, int x, int y);
+void centreView(Session * session, int x, int y);
 void followUnit(Game * game, const Unit * unit, bool pair);
 void boundView(Session * session);
 void zoomView(Session * session, bool closer);
 bool startBattle(Game * game);
 bool prepareBattle(Game * game);
 void enterBattle(Game * game);
-bool fieldHover(const Game * game);
+bool hoveringOverKustomForceField(const Game * game);
 bool panelHover(const Game * game);
 void endBattle(Game * game);
 void battleInput(Game * game, Input input);
-void requestEndTurn(Game * game);
+void requestEndPhase(Game * game);
 void reviewResult(Game * game);
-void drawResult(Game * game);
-void resultInput(Game * game, Input input);
+void drawCasualtyScreen(Game * game);
+void casualtyScreenInput(Game * game, Input input);
 bool attackRegion(Game * game, int region);
 
 void drawBattle(Game * game);
@@ -383,10 +384,10 @@ void drawSetup(Game * game);
 void setupInput(Game * game, Input input);
 bool openMaps(Game * game);
 bool editCompany(Game * game, int index);
-void closeQuick(Game * game);
-bool editArmy(Game & game, int side);
-void quickInput(Game * game, Input input);
-void drawQuickGame(Game * game);
+void closeQuickBattle(Game * game);
+bool editArmy(Game & game, int armyIndex);
+void quickBattleInput(Game * game, Input input);
+void drawQuickBattleSetup(Game * game);
 bool openCodex(Game * game);
 namespace codex
 {
@@ -399,22 +400,22 @@ namespace map_input
 {
 
 bool deferBattleMotion(Game & game, Input input);
-void rotateDeployment(Game & game, int direction);
+void rotateDeployment(Game & game, int facing);
 void scrollStrategicMap(Session & session, int horizontal, int vertical);
 void scrollAtEdge(Game & game);
 
 } // namespace map_input
 
-bool closeRosterCodex(Game * game);
+bool closeCompanyScreenCodex(Game * game);
 void drawCodex(Game * game);
-void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y);
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int baseHitChance, int x, int y);
 void codexSelect(Game * game, int id);
 void selectCodexIndex(Game & game, int index);
-void drawSlotPanel(Game * game);
-void openSettings(Game * game);
-void drawSettings(Game * game);
-void settingsInput(Game * game, Input input);
-void freeSettings(Settings * settings);
+void drawSaveSlotPanel(Game * game);
+void openOptions(Game * game);
+void drawOptions(Game * game);
+void optionsInput(Game * game, Input input);
+void freeOptions(OptionsScreen * optionsScreen);
 void bevel(Surface * surface, Rect rect, int n, bool raised);
 void openPicker(Game * game, bool saving);
 void pickerInput(Game * game, Input input);

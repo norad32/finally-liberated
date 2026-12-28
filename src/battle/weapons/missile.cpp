@@ -2,14 +2,14 @@
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/flight.hpp"
 #include "battle/weapons/volley.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
-#include "fl/battle/phase.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 
 namespace
@@ -26,12 +26,12 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
     const bool vortex = shot.weapon->effect() == WeaponEffect::VortexMissile;
     const auto from = unit.position;
 
-    const auto end = shot.cell;
+    const auto end = shot.tile;
     const int angle = tileDirection(from.x, from.y, end.x, end.y, 0);
-    const int slot = (vortex || unit.isTitan()) ? 2 : 0;
-    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, slot, angle);
+    const int weaponSlotIndex = (vortex || unit.isTitan()) ? 2 : 0;
+    const Pixel muzzle = weapon::muzzle(battlefield.map, unit, weaponSlotIndex, angle);
     Flight & flight = shot.flight;
-    flight.height = weapon::mountHeight(unit, slot);
+    flight.height = weapon::weaponSlotHeight(unit, weaponSlotIndex);
     flight.endHeight = vortex ? board::elevationStep : flight.height + combat::missileRise;
     flight.x = muzzle.x;
     flight.y = muzzle.y;
@@ -45,14 +45,14 @@ void weapon::launchMissile(BattleGame & game, const Unit & unit, Projectile & sh
         aim = combat::extendRay(battlefield.map, muzzle, aim);
     }
 
-    const BattlePhase before = battle.phase;
+    const BattleActivityState before = battle.activity;
     weapon::fly(*battlefield.battle, shot, angle, aim.x, aim.y, span);
     battle.areaFocus = end;
-    battle.phase.followToTile();
+    battle.activity.followToTile();
 
     if (vortex && (span <= combat::shortSpan))
     {
-        battle.phase.resume(before);
+        battle.activity.resume(before);
     }
 }
 

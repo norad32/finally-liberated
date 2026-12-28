@@ -2,7 +2,7 @@
 
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -23,16 +23,16 @@ struct TacticalSave : BattleSave
     {
         session.armies.at(1).companies = 1;
         session.armies.at(1).cards.front() = &card;
-        session.armies.at(1).slots.front() = 1;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.count = 2;
-        first = {.unitType = &type, .side = 1, .id = UnitId{19}};
-        second = {.unitType = &type, .side = 1, .id = UnitId{7}};
+        first = {.unitType = &type, .armyIndex = 1, .id = UnitId{19}};
+        second = {.unitType = &type, .armyIndex = 1, .id = UnitId{7}};
     }
 
     void splitDetachments()
     {
         session.armies.at(1).cards.at(1) = &card;
-        session.armies.at(1).slots.at(1) = 2;
+        session.armies.at(1).detachmentSlots.at(1) = 2;
         second.detachment = 1;
     }
 

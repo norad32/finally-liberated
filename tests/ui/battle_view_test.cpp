@@ -40,16 +40,16 @@ struct Battlefield
         auto & session = game->session;
         session.battle = std::make_unique<Battle>();
         session.zoom = board::fullZoom;
-        session.view.color.allocate(viewport::paddedArea);
+        session.view.colour.allocate(viewport::paddedArea);
         session.view.depth.allocate(viewport::paddedArea);
-        REQUIRE(session.view.color);
+        REQUIRE(session.view.colour);
         REQUIRE(session.view.depth);
         session.map.width = 64;
         session.map.height = 64;
-        session.map.cells.allocate(4096);
-        REQUIRE(session.map.cells);
-        session.map.sets.front().colors.allocate(1);
-        REQUIRE(session.map.sets.front().colors);
+        session.map.tiles.allocate(4096);
+        REQUIRE(session.map.tiles);
+        session.map.sets.front().colours.allocate(1);
+        REQUIRE(session.map.sets.front().colours);
         session.count = 2;
         auto & unit = session.units.front();
         unit.flags = 1;
@@ -63,20 +63,20 @@ struct Battlefield
 
 TEST_CASE_METHOD(Briefing, "DrawSession_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
     drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x5678);
 }
 
 TEST_CASE_METHOD(Briefing, "DrawSession_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
 {
-    announcementInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
-    announcementInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
     drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x1234);
 }
 
-TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveOverviewFrameImmediately", "[ui][feedback]")
+TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveCornerMapFrameImmediately", "[ui][feedback]")
 {
     followUnit(game.get(), &game->session.units.front(), false);
     CHECK(game->surface.pixels.at(44).at(522) == whitePixel);

@@ -11,7 +11,7 @@ struct Unit;
 namespace ai_order
 {
 
-inline constexpr int hold = 0;
+inline constexpr int markUnitDone = 0;
 inline constexpr int closeCombat = 1;
 inline constexpr int reposition = 2;
 inline constexpr int wait = 3;

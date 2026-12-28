@@ -12,9 +12,9 @@
 #include <array>
 #include <cstdint>
 
-void scatterSquadMembers(Unit & unit, CosmeticRandom random)
+void positionSquadMembers(Unit & unit, CosmeticRandom random)
 {
-    unit.followersDugIn = unit.dugIn;
+    unit.squadMembersEntrenched = unit.entrenched;
 
     if (!unit.isSquad())
     {
@@ -27,18 +27,18 @@ void scatterSquadMembers(Unit & unit, CosmeticRandom random)
 
     for (int i = 0; i < board::squadMembers; i++)
     {
-        unit.scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
-        unit.scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
+        unit.memberOffsets.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
+        unit.memberOffsets.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
     }
 }
 
-void scatterSquadMembers(BattleGame & game, Unit & unit)
+void positionSquadMembers(BattleGame & game, Unit & unit)
 {
-    game.events(battle_event::ModelsPlaced{.unitIndex = game.battlefield.unitIndex(unit)});
-    scatterSquadMembers(unit, CosmeticRandom{game.rng});
+    game.events(battle_event::SquadMembersPlaced{.unitIndex = game.battlefield.unitIndex(unit)});
+    positionSquadMembers(unit, CosmeticRandom{game.random});
 }
 
-Pixel memberOffset(const Unit & unit, int member)
+Pixel memberOffset(const Unit & unit, int squadMember)
 {
     static constexpr std::array<std::array<int, 5>, 8> dx = {
         {
@@ -64,11 +64,11 @@ Pixel memberOffset(const Unit & unit, int member)
             {4, 0, 5, 0, -4},
         },
     };
-    const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.heading : unit.position.facing;
-    const int dir = board::heading((unit.transferAction != 0) ? unit.transferAction : facing);
-    const int j = (member + 1) % 5;
+    const int facing = unit.route.inPlace && unit.route.rotating ? unit.route.facing : unit.position.facing;
+    const int spriteFacing = board::facing((unit.transferAction != 0) ? unit.transferAction : facing);
+    const int j = (squadMember + 1) % 5;
     return {
-        .x = dx.at(dir).at(j) + unit.scatter.at(member).front(),
-        .y = dy.at(dir).at(j) + unit.scatter.at(member).at(1),
+        .x = dx.at(spriteFacing).at(j) + unit.memberOffsets.at(squadMember).front(),
+        .y = dy.at(spriteFacing).at(j) + unit.memberOffsets.at(squadMember).at(1),
     };
 }

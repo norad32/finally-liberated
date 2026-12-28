@@ -1,10 +1,10 @@
 #include "fl/battle/ai_army.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/battle/weapon_slots.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
@@ -62,84 +62,84 @@ int imperialKey(int ork)
     return pair == pairs.end() ? unavailable : pair->second;
 }
 
-void assignCard(const Catalog & catalog, Regiment & army, int index, int key)
+void assignCard(const Catalogue & catalogue, Regiment & army, int index, int key)
 {
-    const DetachmentCard * card = findDetachmentCard(&catalog, key);
+    const DetachmentCard * card = findDetachmentCard(&catalogue, key);
     army.keys.at(index) = static_cast<int16_t>(card != nullptr ? key : unavailable);
     army.strength.at(index) = card != nullptr ? card->count : 0;
 }
 
-void useList(const Catalog & catalog, Regiment & army, const ArmyList & list)
+void useList(const Catalogue & catalogue, Regiment & army, const ArmyList & list)
 {
     army.detachmentCount = army.companies * 4;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
         army.company.at(i) = static_cast<uint8_t>(i / 4);
-        army.slots.at(i) = static_cast<uint8_t>((i % 4) + 1);
-        assignCard(catalog, army, i, list.at(i));
+        army.detachmentSlots.at(i) = static_cast<uint8_t>((i % 4) + 1);
+        assignCard(catalogue, army, i, list.at(i));
     }
 }
 
-int rollWeapon(const Catalog & catalog, const Mount & mount, Random & rng, const char * site)
+int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Random & random, const char * site)
 {
     std::vector<int> keys;
 
-    for (const MountOption & option : mount.options)
+    for (const OptionalWeapon & option : weaponSlot.options)
     {
-        const Weapon * weapon = findWeapon(&catalog, option.key);
+        const Weapon * weapon = findWeapon(&catalogue, option.key);
 
-        if ((weapon != nullptr) && ((weapon->flags & mount.classes) != 0U))
+        if ((weapon != nullptr) && ((weapon->flags & weaponSlot.classes) != 0U))
         {
             keys.push_back(option.key);
         }
     }
 
-    return keys.empty() ? 0 : keys.at(drawAt(&rng, site) % keys.size());
+    return keys.empty() ? 0 : keys.at(drawAt(&random, site) % keys.size());
 }
 
 } // namespace
 
-Regiment aiArmy(const Catalog & catalog, const Regiment & region, int faction, int points, Random & rng)
+Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int resourcePoints, Random & random)
 {
     Regiment army = region;
 
-    if (points > largestRegionalArmy)
+    if (resourcePoints > largestRegionalArmy)
     {
         constexpr int step = 1000;
-        drawAt(&rng, "build_force:1"); // The result is unused, but later rolls depend on it.
-        const auto & lists = faction == faction_id::ork ? orkLists : imperialLists;
-        const int size = std::min((points - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
-        useList(catalog, army, lists.at(size));
+        drawAt(&random, "build_force:1"); // The result is unused, but later rolls depend on it.
+        const auto & lists = armyType == army_type::ork ? orkLists : imperialLists;
+        const int size = std::min((resourcePoints - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
+        useList(catalogue, army, lists.at(size));
     }
-    else if (faction == faction_id::imperial)
+    else if (armyType == army_type::imperial)
     {
         for (int i = 0; i < army.detachmentCount; i++)
         {
-            assignCard(catalog, army, i, imperialKey(army.keys.at(i)));
+            assignCard(catalogue, army, i, imperialKey(army.keys.at(i)));
         }
     }
 
     return army;
 }
 
-void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
+void armAiUnit(const Catalogue & catalogue, Unit & unit, Random & random)
 {
     const UnitType & type = *unit.unitType;
 
-    if ((type.flags & unit_type_flag::configurable) == 0U)
+    if ((type.flags & unit_type_flag::hasOptionalWeapons) == 0U)
     {
         return;
     }
 
-    std::array<int, 4> slots{};
+    std::array<int, 4> weaponSlotIndices{};
     int count = 0;
 
-    for (int i = 0; std::cmp_less(i, type.count) && std::cmp_less(count, slots.size()); i++)
+    for (int i = 0; std::cmp_less(i, type.count) && std::cmp_less(count, weaponSlotIndices.size()); i++)
     {
         if (type.weapons.at(i) == -1)
         {
-            slots.at(count++) = i;
+            weaponSlotIndices.at(count++) = i;
         }
     }
 
@@ -148,14 +148,14 @@ void armAiUnit(const Catalog & catalog, Unit & unit, Random & rng)
 
     for (int i = 0; i < count; i++)
     {
-        // Later rolls depend on this order: larger Titans arm their second mount first.
-        const int mount = (count > 2) && (i < 2) ? 1 - i : i;
+        // Later rolls depend on this order: larger Titans arm their second weapon slot first.
+        const int weaponSlot = (count > 2) && (i < 2) ? 1 - i : i;
 
         if ((i == 0) || (type.key != unit_key::warhound))
         {
-            key = rollWeapon(catalog, *mountOptions(type.key, mount), rng, site);
+            key = rollWeapon(catalogue, *weaponSlotOptions(type.key, weaponSlot), random, site);
         }
 
-        mountWeapon(&catalog, unit, slots.at(mount), key);
+        setSlotWeapon(&catalogue, unit, weaponSlotIndices.at(weaponSlot), key);
     }
 }

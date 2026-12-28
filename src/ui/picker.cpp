@@ -138,15 +138,16 @@ void choose(Picker * picker, int index, bool copy)
 namespace
 {
 
-void selectInitialSlot(const Game * game, bool saving, Picker * picker)
+void selectInitialSaveSlot(const Game * game, bool saving, Picker * picker)
 {
     picker->count = static_cast<int>(picker->rows.size());
-    picker->editing = (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
-                                  ((game->session.forceCount != 0) && !game->session.restored) || (picker->count == 1) ||
-                                  ((picker->count == 2) && (picker->rows.at(1).slot == 0)))) ||
-                      (!saving && (picker->count != 0) &&
-                       (((game->session.flags & session_flag::quickBattle) != 0) ||
-                        ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
+    picker->editing =
+        (saving && (game->session.strategicMap || ((game->session.flags & picker_layout::reinforced) != 0) ||
+                    ((game->session.campaignRegimentCount != 0) && !game->session.restored) || (picker->count == 1) ||
+                    ((picker->count == 2) && (picker->rows.at(1).saveSlotNumber == 0)))) ||
+        (!saving && (picker->count != 0) &&
+         (((game->session.flags & session_flag::quickBattle) != 0) ||
+          ((picker->parent == Screen::Menu) && game->strategicMapTitleFocus)));
     choose(picker, 0, true);
 
     if (picker->editing && ((picker->parent == Screen::Menu) ||
@@ -166,15 +167,15 @@ void openPicker(Game * game, bool saving)
     Picker * picker = &game->picker;
     picker->parent = game->screen;
     picker->saving = saving;
-    Asset res;
+    Asset resourceFile;
 
-    if (!readAsset(game->root, "spmarine.res", &res))
+    if (!readAsset(game->root, "spmarine.res", &resourceFile))
     {
         return;
     }
 
-    bool ok = controls(picker, game->root, resource(res.asFile(), saving ? "SaveDlg" : "LoadDlg"));
-    res = {};
+    bool ok = controls(picker, game->root, resource(resourceFile.asFile(), saving ? "SaveDlg" : "LoadDlg"));
+    resourceFile = {};
 
     if (!ok)
     {
@@ -183,16 +184,16 @@ void openPicker(Game * game, bool saving)
 
     if (saving)
     {
-        if (!readAsset(game->root, "globstr.res", &res))
+        if (!readAsset(game->root, "globstr.res", &resourceFile))
         {
             goto fail;
         }
 
-        ok = message(resource(res.asFile(), "Strings"),
+        ok = message(resource(resourceFile.asFile(), "Strings"),
                      picker_layout::playerMessage,
                      picker->placeholder.data(),
                      sizeof picker->placeholder);
-        res = {};
+        resourceFile = {};
 
         if (!ok)
         {
@@ -210,12 +211,12 @@ void openPicker(Game * game, bool saving)
         strcpy(picker->rows.front().title.data(), picker->placeholder.data());
     }
 
-    if (!listSlots(game->saves, picker->rows, &picker->highest))
+    if (!listSaveSlots(game->saves, picker->rows, &picker->highest))
     {
         goto fail;
     }
 
-    selectInitialSlot(game, saving, picker);
+    selectInitialSaveSlot(game, saving, picker);
 
     if (game->session.battle)
     {
@@ -235,7 +236,7 @@ void openPicker(Game * game, bool saving)
     }
     else
     {
-        game->session.side = faction_id::imperial;
+        game->session.armyType = army_type::imperial;
     }
 
     game->screen = saving ? Screen::SaveSlot : Screen::LoadSlot;
@@ -254,7 +255,7 @@ void drawEdit(Game * game)
     Picker * picker = &game->picker;
     Surface * surface = &game->surface;
     const Rect rect = picker->edit;
-    const bool focus = picker->editing && (game->screen != Screen::SlotError);
+    const bool focus = picker->editing && (game->screen != Screen::SaveSlotError);
     bevel(surface, rect, 1, !focus);
     bevel(surface, rect, 2, focus);
     fill(surface, rect, palette::paper);
@@ -300,9 +301,9 @@ void exposeRow(Game * game,
 
     for (int x = rect.x; (x < rect.x + rect.w) && (x < game->session.map.viewWidth()); x++)
     {
-        const int pos = (y * canvas::width) + x;
-        const int before = picker->owners.at(pos);
-        const int after = game->session.view.overlay.at(pos).owner;
+        const int position = (y * canvas::width) + x;
+        const int before = picker->owners.at(position);
+        const int after = game->session.view.overlay.at(position).owner;
 
         if (((before == 0) || !picker->changed.at(before - 1)) && ((after == 0) || !picker->changed.at(after - 1)))
         {
@@ -318,8 +319,8 @@ void exposeRow(Game * game,
                 continue;
             }
 
-            if ((game->screen != Screen::SlotError) && (y >= edit.y - 2) && (y < edit.y + edit.h + 2) && (i >= edit.x - 2) &&
-                (i < edit.x + edit.w + 2))
+            if ((game->screen != Screen::SaveSlotError) && (y >= edit.y - 2) && (y < edit.y + edit.h + 2) &&
+                (i >= edit.x - 2) && (i < edit.x + edit.w + 2))
             {
                 continue;
             }
@@ -354,10 +355,10 @@ void drawPicker(Game * game)
 {
     Picker * picker = &game->picker;
     Surface * surface = &game->surface;
-    drawSlotPanel(game);
+    drawSaveSlotPanel(game);
     drawEdit(game);
     const Rect rect = picker->list;
-    const bool focus = (game->screen != Screen::SlotError) || picker->editing;
+    const bool focus = (game->screen != Screen::SaveSlotError) || picker->editing;
     bevel(surface, rect, 1, focus);
     fill(surface, rect, palette::paper);
 
@@ -396,7 +397,7 @@ void drawPicker(Game * game)
         exposeChanges(game);
     }
 
-    if (game->screen == Screen::SlotError)
+    if (game->screen == Screen::SaveSlotError)
     {
         drawPrompt(game, picker->problem.data());
     }
@@ -495,7 +496,7 @@ void closePicker(Game * game)
 }
 
 // Fills Picker::problem if it fails.
-bool trySave(Game * g, Picker * picker, int slot)
+bool trySave(Game * g, Picker * picker, int saveSlotNumber)
 {
     constexpr int cannotWrite = 103;
     constexpr int titleNeeded = 10002;
@@ -503,7 +504,7 @@ bool trySave(Game * g, Picker * picker, int slot)
 
     if (((*picker->title.data()) != 0) && (strcmp(picker->title.data(), picker->placeholder.data()) != 0))
     {
-        const auto saved = saveSlot(g, slot, picker->title.data());
+        const auto saved = saveSlot(g, saveSlotNumber, picker->title.data());
 
         if (saved)
         {
@@ -522,55 +523,55 @@ bool trySave(Game * g, Picker * picker, int slot)
         original = cannotWrite;
     }
 
-    Asset res;
+    Asset resourceFile;
     picker->problem.front() = '\0';
 
-    if (readAsset(g->root, "globstr.res", &res))
+    if (readAsset(g->root, "globstr.res", &resourceFile))
     {
-        message(resource(res.asFile(), "Strings"), original, picker->problem.data(), sizeof picker->problem);
+        message(resource(resourceFile.asFile(), "Strings"), original, picker->problem.data(), sizeof picker->problem);
     }
 
     return false;
 }
 
-bool tryLoad(Game * g, Picker * picker, int slot)
+bool tryLoad(Game * g, Picker * picker, int saveSlotNumber)
 {
-    const auto loaded = loadSlot(g, slot);
+    const auto loaded = loadSlot(g, saveSlotNumber);
 
     if (loaded)
     {
         for (const auto & repair : *loaded)
         {
-            std::println(stderr, "Repaired {}.dat: {}", slot, repair);
+            std::println(stderr, "Repaired {}.dat: {}", saveSlotNumber, repair);
         }
 
         return true;
     }
 
-    std::println(stderr, "Cannot load {}.dat: {}", slot, loaded.error().detail);
+    std::println(stderr, "Cannot load {}.dat: {}", saveSlotNumber, loaded.error().detail);
     text::write(picker->problem, "%s", explain(loaded.error().kind));
     return false;
 }
 
-void submitSlot(Game * g, Picker * picker)
+void submitSaveSlot(Game * g, Picker * picker)
 {
-    int slot = picker->rows.at(picker->index).slot;
+    int saveSlotNumber = picker->rows.at(picker->index).saveSlotNumber;
 
     if (picker->saving)
     {
         if (picker->index == 0)
         {
-            slot = picker->highest + 1;
+            saveSlotNumber = picker->highest + 1;
         }
 
-        if (trySave(g, picker, slot))
+        if (trySave(g, picker, saveSlotNumber))
         {
             g->strategicMapTitleFocus = (picker->parent == Screen::StrategicMap) && picker->editing;
             closePicker(g);
 
-            if (g->screen == Screen::Settings)
+            if (g->screen == Screen::Options)
             {
-                settingsInput(g, Input{.type = EventType::Key, .key = key_code::escape, .x = 0, .y = 0});
+                optionsInput(g, Input{.type = EventType::Key, .key = key_code::escape, .x = 0, .y = 0});
             }
 
             return;
@@ -581,7 +582,7 @@ void submitSlot(Game * g, Picker * picker)
             return;
         }
     }
-    else if (tryLoad(g, picker, slot))
+    else if (tryLoad(g, picker, saveSlotNumber))
     {
         g->strategicMapTitleFocus = false;
         freePicker(picker);
@@ -593,7 +594,7 @@ void submitSlot(Game * g, Picker * picker)
         return;
     }
 
-    g->screen = Screen::SlotError;
+    g->screen = Screen::SaveSlotError;
     picker->exposed = false;
 
     if (picker->saving && picker->owners)
@@ -617,7 +618,7 @@ void submit(Game * g)
         return;
     }
 
-    submitSlot(g, picker);
+    submitSaveSlot(g, picker);
 }
 
 bool inside(Rect rect, int x, int y)
@@ -735,7 +736,7 @@ namespace
 
 bool handleSlotError(Game * game, Input input, Picker * picker, int key)
 {
-    if (game->screen == Screen::SlotError)
+    if (game->screen == Screen::SaveSlotError)
     {
         const bool hit = inside(game->answers.front().rect, game->x, game->y);
 

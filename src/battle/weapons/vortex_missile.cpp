@@ -1,22 +1,22 @@
 #include "battle/weapons/vortex_missile.hpp"
-#include "battle/combat/casualties.hpp"
 #include "battle/combat/combat_rules.hpp"
 #include "battle/combat/damage.hpp"
-#include "battle/weapons/field_tiles.hpp"
+#include "battle/combat/losses.hpp"
 #include "battle/weapons/missile.hpp"
+#include "battle/weapons/moving_barrage_tiles.hpp"
 #include "battle/weapons/weapon_effects.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/fields.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/phase.hpp"
+#include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <utility>
@@ -27,25 +27,25 @@ void weapon::launchVortex(BattleGame & game, const Unit & unit, Projectile & sho
     weapon::launchMissile(game, unit, shot);
 }
 
-void weapon::markVortex(Map & map, Position center)
+void weapon::markVortex(Map & map, Position centre)
 {
-    weapon::markPulse(map, center);
+    weapon::markMovingBarrage(map, centre);
 }
 
 void weapon::scatterVortex(BattleGame & game, Projectile & shot)
 {
     auto & map = game.battlefield.map;
-    auto & end = shot.cell;
+    auto & end = shot.tile;
 
-    if (((Dice{game.rng}.roll("launch_special:5") % 3) != 0) || weapon::inPulse(map, end))
+    if (((Dice{game.random}.roll("launch_special:5") % 3) != 0) || weapon::inMovingBarrage(map, end))
     {
         constexpr unsigned scatterMask = 9U;
-        const auto first = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:6") + 7);
-        const auto second = static_cast<unsigned>(Dice{game.rng}.roll("launch_special:7"));
+        const auto first = static_cast<unsigned>(Dice{game.random}.roll("launch_special:6") + 7);
+        const auto second = static_cast<unsigned>(Dice{game.random}.roll("launch_special:7"));
         int steps = static_cast<int>((first & second & scatterMask) >> 2U);
-        const int direction = Dice{game.rng}.roll("launch_special:8") % board::directions;
+        const int direction = Dice{game.random}.roll("launch_special:8") % board::directions;
 
-        if (weapon::inPulse(map, end) && (steps == 0))
+        if (weapon::inMovingBarrage(map, end) && (steps == 0))
         {
             steps++;
         }
@@ -53,7 +53,7 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
         while (steps > 0)
         {
             end = board::adjacent(end, direction);
-            steps -= static_cast<int>(!weapon::inPulse(map, end));
+            steps -= static_cast<int>(!weapon::inMovingBarrage(map, end));
         }
     }
 
@@ -63,8 +63,8 @@ void weapon::scatterVortex(BattleGame & game, Projectile & shot)
     end.x = std::clamp(end.x, 0, map.width - 1);
     end.y = end.y < -1 ? -map_limits::rowBias : std::min(end.y, bottom);
     // The original snapshots terrain at launch, before other shots can change it.
-    vortex.ground.terrain.fill(board::fieldTerrain);
-    vortex.ground.height.fill(board::fieldTerrain);
+    vortex.ground.terrain.fill(board::barrageTerrain);
+    vortex.ground.height.fill(board::barrageTerrain);
     weapon::snapshot(map, end, vortex.ground, true);
 }
 
@@ -74,16 +74,16 @@ void weapon::landVortex(BattleGame & game, const Projectile & shot)
 
     const auto & vortex = std::get<VortexShot>(shot.data);
 
-    if (vortex.offMap || std::cmp_greater_equal(battle.pulseCount, battle.pulses.size()))
+    if (vortex.offMap || std::cmp_greater_equal(battle.movingBarrageCount, battle.movingBarrages.size()))
     {
         return;
     }
 
-    battle.phase.pause(weapon::startDelayMs);
-    battle.pulses.at(battle.pulseCount++) = Pulse{
+    battle.activity.pause(weapon::startDelayMs);
+    battle.movingBarrages.at(battle.movingBarrageCount++) = MovingBarrage{
         .weapon = shot.weapon,
-        .center = shot.cell,
-        .owner = game.battlefield.turn,
+        .centre = shot.tile,
+        .owner = game.battlefield.currentPlayer,
         .state = 3,
         .snapshot = vortex.ground,
         .vortex = true,
@@ -101,8 +101,8 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
     while (infantry && (combat::survivors(unit) > 1))
     {
-        combat::removeMember(game, unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
+        combat::removeSquadMember(game, unit, false);
+        game.events(battle_event::SquadMemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     const char * site = infantry ? "barrage_event:1" : "barrage_event:2";
@@ -116,8 +116,8 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
     if (!unit.isDestroyed())
     {
-        combat::removeMember(game, unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
+        combat::removeSquadMember(game, unit, false);
+        game.events(battle_event::SquadMemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     if (!infantry)
@@ -128,7 +128,7 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
 void vortexHits(BattleGame & game, Unit & titan, const Weapon & weapon)
 {
-    const int rolls = 1 + (Dice{game.rng}.roll("barrage_event:4") % 5);
+    const int rolls = 1 + (Dice{game.random}.roll("barrage_event:4") % 5);
 
     for (int i = 0; i < rolls; i++)
     {
@@ -153,31 +153,31 @@ void vortexHits(BattleGame & game, Unit & titan, const Weapon & weapon)
     }
 }
 
-void driftVortex(BattleGame & game, Pulse & field)
+void driftVortex(BattleGame & game, MovingBarrage & vortex)
 {
     auto & map = game.battlefield.map;
-    const auto from = field.center;
-    const int direction = Dice{game.rng}.roll("barrage_event:1") % board::directions;
-    const int distance = 1 + (Dice{game.rng}.roll("barrage_event:2") % 3);
-    weapon::snapshot(map, from, field.snapshot, false);
+    const auto from = vortex.centre;
+    const int direction = Dice{game.random}.roll("barrage_event:1") % board::directions;
+    const int distance = 1 + (Dice{game.random}.roll("barrage_event:2") % 3);
+    weapon::snapshot(map, from, vortex.snapshot, false);
 
     for (int i = 0; i < distance; i++)
     {
-        const Position next = board::adjacent(field.center, direction);
+        const Position next = board::adjacent(vortex.centre, direction);
 
-        if (mapCell(map, next.x, next.y) == nullptr)
+        if (mapTile(map, next.x, next.y) == nullptr)
         {
             break;
         }
 
-        field.center = Position{.x = next.x, .y = next.y};
+        vortex.centre = Position{.x = next.x, .y = next.y};
     }
 
-    weapon::snapshot(map, field.center, field.snapshot, true);
+    weapon::snapshot(map, vortex.centre, vortex.snapshot, true);
     constexpr int step = 10;
-    const int dx = (field.center.x - from.x) * board::tilePixels;
-    const int dy = screenY(map, field.center) - screenY(map, from);
-    field.drift = Flight{
+    const int dx = (vortex.centre.x - from.x) * board::tilePixels;
+    const int dy = screenY(map, vortex.centre) - screenY(map, from);
+    vortex.drift = Flight{
         .x = from.x * board::tilePixels,
         .y = screenY(map, from),
         .dx = dx,
@@ -186,15 +186,15 @@ void driftVortex(BattleGame & game, Pulse & field)
         .endHeight = board::elevationStep,
         .travelStep = step,
     };
-    field.drift.steps = field.drift.wholeSteps();
-    field.state = 3;
-    field.delay = weapon::delayMs;
-    field.phase = PulsePhase::Drifting;
+    vortex.drift.steps = vortex.drift.wholeSteps();
+    vortex.state = 3;
+    vortex.delay = weapon::delayMs;
+    vortex.stage = MovingBarrageStage::Drifting;
 }
 
 } // namespace
 
-void weapon::vortexDamage(BattleGame & game, const Pulse & field)
+void weapon::vortexDamage(BattleGame & game, const MovingBarrage & vortex)
 {
     auto & battlefield = game.battlefield;
 
@@ -202,7 +202,7 @@ void weapon::vortexDamage(BattleGame & game, const Pulse & field)
     {
         auto & unit = battlefield.units.at(i);
 
-        if (!unit.isActive() || (staggeredDistance(unit.position, field.center) + unit.altitude > 1))
+        if (!unit.isActive() || (staggeredDistance(unit.position, vortex.centre) + unit.altitude > 1))
         {
             continue;
         }
@@ -213,60 +213,60 @@ void weapon::vortexDamage(BattleGame & game, const Pulse & field)
         }
         else
         {
-            vortexHits(game, unit, *field.weapon);
+            vortexHits(game, unit, *vortex.weapon);
         }
     }
 }
 
-void weapon::resolveVortex(BattleGame & game, Pulse & field)
+void weapon::resolveVortex(BattleGame & game, MovingBarrage & vortex)
 {
     auto & battle = *game.battlefield.battle;
     auto & map = game.battlefield.map;
 
-    if (!battle.phase.is(Phase::PulsesActive))
+    if (!battle.activity.is(BattleActivity::MovingBarrages))
     {
-        battle.phase.pause(weapon::startDelayMs);
+        battle.activity.pause(weapon::startDelayMs);
     }
 
-    field.frame = field.delay = 0;
+    vortex.frame = vortex.delay = 0;
 
-    if (field.state < 2)
+    if (vortex.state < 2)
     {
-        weapon::snapshot(map, field.center, field.snapshot, false);
-        field.action = 2;
-        field.phase = PulsePhase::Expiring;
+        weapon::snapshot(map, vortex.centre, vortex.snapshot, false);
+        vortex.action = 2;
+        vortex.stage = MovingBarrageStage::Expiring;
         return;
     }
 
-    weapon::markPulse(map, field.center);
-    weapon::vortexDamage(game, field);
-    field.action = 1;
+    weapon::markMovingBarrage(map, vortex.centre);
+    weapon::vortexDamage(game, vortex);
+    vortex.action = 1;
 
-    if (field.state >= 4)
+    if (vortex.state >= 4)
     {
-        driftVortex(game, field);
+        driftVortex(game, vortex);
         return;
     }
 
-    field.state = Dice{game.rng}.roll("barrage_event:3") % board::dieSides;
-    field.phase = PulsePhase::Settling;
+    vortex.state = Dice{game.random}.roll("barrage_event:3") % board::dieSides;
+    vortex.stage = MovingBarrageStage::Settling;
 }
 
-void weapon::tickVortexDrift(BattleGame & game, Pulse & field, int elapsed)
+void weapon::tickVortexDrift(BattleGame & game, MovingBarrage & vortex, int elapsed)
 {
-    const auto & times = game.battlefield.battle->timing.vortex.at(field.action);
-    field.delay -= elapsed;
+    const auto & times = game.battlefield.battle->timing.vortex.at(vortex.action);
+    vortex.delay -= elapsed;
 
-    while (field.delay <= 0)
+    while (vortex.delay <= 0)
     {
-        if (field.drift.frame == field.drift.steps)
+        if (vortex.drift.frame == vortex.drift.steps)
         {
-            resolveVortex(game, field);
+            resolveVortex(game, vortex);
             return;
         }
 
         constexpr int driftFrames = 10;
-        field.frame = field.drift.frame++ % driftFrames;
-        field.delay += times.ms.at(field.frame);
+        vortex.frame = vortex.drift.frame++ % driftFrames;
+        vortex.delay += times.ms.at(vortex.frame);
     }
 }

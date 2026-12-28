@@ -1,7 +1,7 @@
 #include "fl/audio/battle_sound.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <memory>
@@ -14,7 +14,7 @@ namespace
 struct Volley
 {
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
-    UnitType type{.shield_mode = 4, .limit = 5};
+    UnitType type{.shieldType = shield_type::kustomForceField, .hits = 5};
     Weapon weapon{};
     static constexpr auto intercepted = combat::ImpactResult::Intercepted;
     static constexpr auto penetrated = combat::ImpactResult::Penetrated;
@@ -24,8 +24,8 @@ struct Volley
         REQUIRE(game);
         game->session.battle = std::make_unique<Battle>();
         game->session.count = 1;
-        game->session.units.front() = Unit{.unitType = &type, .capacity = 2, .flags = unit_flag::shielded};
-        game->rng.counter = 1;
+        game->session.units.front() = Unit{.unitType = &type, .shields = 2, .flags = unit_flag::multipleHits};
+        game->random.counter = 1;
         game->options.effects = 0;
         battle_sound::listen(*game);
         battle_effects::listen(*game);
@@ -52,20 +52,20 @@ struct Volley
     {
         static std::string draws;
         draws.clear();
-        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        game->random.observe = [](const char * site, uint32_t, uint32_t, int)
         {
             draws += site;
             draws += ';';
         };
         advanceProjectiles(*game, elapsed);
-        game->rng.observe = nullptr;
+        game->random.observe = nullptr;
         return draws;
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastMountFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastWeaponSlotFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
 {
     launch(penetrated, 10);
     launch(intercepted, 10);
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_RequestShieldSoundBeforeShie
     trace.clear();
     game->options.effects = 57;
     game->observeSample = [](const char * site, int, int, int) { trace += std::string{"play:"} + site + ';'; };
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { trace += std::string{"roll:"} + site + ';'; };
     launch(intercepted, 10);
     advanceProjectiles(*game, 10);
     CHECK(trace == "roll:shield_sound:1;play:shield_sound:1;roll:next_seeded:1;roll:shield_hit:1;");

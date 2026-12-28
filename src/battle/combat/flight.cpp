@@ -6,7 +6,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <cstdlib>
 #include <utility>
 #include <variant>
@@ -61,9 +61,8 @@ FlightPoint projectilePosition(const Flight & flight, int frame)
     };
 }
 
-/* The victim follows a slower path. Each squad member shares the trajectory but has a
-   separate SET clock. The leader triggers landing. Scatter the squad before removing its
-   children and finally its leader. */
+/* The victim follows a slower path. Squad members share a trajectory but have separate SET clocks.
+   The squad leader triggers landing. Reposition the squad before removing its members, leader last. */
 bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
 {
     const bool squad = unit.isSquad();
@@ -75,7 +74,7 @@ bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
             continue;
         }
 
-        const UnitTiming & timing = memberTiming(unit.timing, i);
+        const UnitTiming & timing = squadMemberTiming(unit.timing, i);
         const auto & steps = squad ? timing.walk.at(flight.angle) : timing.drive.front().at(flight.angle);
         drop.delay.at(i) -= elapsed;
 
@@ -90,11 +89,11 @@ bool advanceDrop(const Unit & unit, Flight & flight, Drop & drop, int elapsed)
 
             drop.frame.at(i) = index;
             drop.steps.at(i)++;
-            drop.delay.at(i) += steps.steps.at(index).ms + unit.memberDelays.at(i);
+            drop.delay.at(i) += steps.steps.at(index).ms + unit.squadMemberDelays.at(i);
         }
     }
 
-    flight.remaining = drop.delay.at(board::leader);
+    flight.remaining = drop.delay.at(board::squadLeader);
     return flight.remaining > 0;
 }
 
@@ -111,7 +110,7 @@ void weapon::fly(Battle & battle, Projectile & projectile, int angle, int tx, in
     const int duration = flight.sheet < 0 ? 0 : battle.timing.missiles.at(flight.sheet).flight.at(angle).ms.front();
     flight.steps = flight.wholeSteps() + 1;
     flight.remaining = flight.delay;
-    battle.phase.followShot(duration * ((span / Flight::shotStep) + 1) / 2);
+    battle.activity.followShot(duration * ((span / Flight::shotStep) + 1) / 2);
 }
 
 void weapon::leaveTrail(Battle & battle, const Projectile & shot)

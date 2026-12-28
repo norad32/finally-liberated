@@ -17,13 +17,13 @@ namespace save_io::battle_file
 struct BattleRecord
 {
     uint32_t viewer{};
-    uint32_t phase{};
-    uint32_t actionMode{};
+    uint32_t activity{};
+    uint32_t detachmentActivated{};
     uint32_t unused{};
     uint32_t bankMask{};
-    int32_t round{};
     int32_t turn{};
-    uint32_t forceFields{};
+    int32_t currentPlayer{};
+    uint32_t deflectorShields{};
     int32_t region{};
     uint32_t review{};
     int32_t zoom{};
@@ -31,22 +31,22 @@ struct BattleRecord
     static void fields(auto & file, auto & battle)
     {
         file(battle.viewer,
-             battle.phase,
-             battle.actionMode,
+             battle.activity,
+             battle.detachmentActivated,
              battle.unused,
              battle.bankMask,
-             battle.round,
              battle.turn,
-             battle.forceFields,
+             battle.currentPlayer,
+             battle.deflectorShields,
              battle.region,
              battle.review,
              battle.zoom);
     }
 };
 
-struct StructureRecord
+struct BuildingRecord
 {
-    std::array<char, map_limits::structureNameBytes - 1> name{};
+    std::array<char, map_limits::buildingNameBytes - 1> name{};
     int16_t x{};
     int16_t y{};
     uint32_t cost{};
@@ -57,18 +57,18 @@ struct StructureRecord
     uint32_t collapseAction{};
     uint8_t resistance{};
 
-    static void fields(auto & file, auto & structure)
+    static void fields(auto & file, auto & building)
     {
-        file(structure.name,
-             structure.x,
-             structure.y,
-             structure.cost,
-             structure.ruinCost,
-             structure.damage,
-             structure.flags,
-             structure.collapseSet,
-             structure.collapseAction,
-             structure.resistance);
+        file(building.name,
+             building.x,
+             building.y,
+             building.cost,
+             building.ruinCost,
+             building.damage,
+             building.flags,
+             building.collapseSet,
+             building.collapseAction,
+             building.resistance);
     }
 };
 
@@ -86,33 +86,33 @@ struct PlayerRecord
 {
     uint32_t companies{};
     int32_t unused{};
-    int32_t side{};
+    int32_t armyIndex{};
     int32_t edgeX{};
     int32_t edgeY{};
     int32_t controller{};
     int32_t unused2{};
-    int32_t faction{};
-    int32_t side2{};
-    int32_t budget{};
+    int32_t armyType{};
+    int32_t secondArmyIndex{};
+    int32_t resourcePoints{};
     uint32_t map{};
-    int32_t points{};
-    std::array<char, game_limits::commanderBytes> commander{};
+    int32_t moraleScore{};
+    std::array<char, game_limits::armyLeaderBytes> armyLeader{};
 
     static void fields(auto & file, auto & player)
     {
         file(player.companies,
              player.unused,
-             player.side,
+             player.armyIndex,
              player.edgeX,
              player.edgeY,
              player.controller,
              player.unused2,
-             player.faction,
-             player.side2,
-             player.budget,
+             player.armyType,
+             player.secondArmyIndex,
+             player.resourcePoints,
              player.map,
-             player.points,
-             player.commander);
+             player.moraleScore,
+             player.armyLeader);
     }
 };
 
@@ -121,13 +121,13 @@ struct CompanyRecord
     uint32_t detachments{};
     uint32_t index{};
     std::array<uint32_t, 2> unused{};
-    uint32_t heading{};
+    uint32_t facing{};
     std::array<uint32_t, 3> unused2{};
     uint16_t unused3{};
 
     static void fields(auto & file, auto & company)
     {
-        file(company.detachments, company.index, company.unused, company.heading, company.unused2, company.unused3);
+        file(company.detachments, company.index, company.unused, company.facing, company.unused2, company.unused3);
     }
 };
 
@@ -138,10 +138,10 @@ struct DetachmentRecord
     uint16_t rows{};
     uint16_t columns{};
     uint32_t flags{};
-    uint16_t side{};
-    uint16_t slot{};
+    uint16_t armyIndex{};
+    uint16_t detachmentSlot{};
     uint16_t unused{};
-    uint16_t points{};
+    uint16_t detachmentCost{};
     uint16_t experience{};
     int16_t losses{};
     uint16_t card{};
@@ -155,10 +155,10 @@ struct DetachmentRecord
              detachment.rows,
              detachment.columns,
              detachment.flags,
-             detachment.side,
-             detachment.slot,
+             detachment.armyIndex,
+             detachment.detachmentSlot,
              detachment.unused,
-             detachment.points,
+             detachment.detachmentCost,
              detachment.experience,
              detachment.losses,
              detachment.card,
@@ -180,8 +180,8 @@ struct UnitRecord
     int16_t x{};
     int16_t y{};
     uint32_t flags{};
-    uint16_t movement{};
-    uint16_t uses{};
+    uint16_t movementPoints{};
+    uint16_t shotsRemaining{};
     uint16_t snapFireShots{};
     uint16_t facing{};
     int16_t formationX{};
@@ -200,8 +200,8 @@ struct UnitRecord
         file(unit.x,
              unit.y,
              unit.flags,
-             unit.movement,
-             unit.uses,
+             unit.movementPoints,
+             unit.shotsRemaining,
              unit.snapFireShots,
              unit.facing,
              unit.formationX,
@@ -220,8 +220,8 @@ struct UnitRecord
 // Follows a squad. The original writes the horizontal offsets twice instead of both axes.
 struct SquadRecord
 {
-    std::array<int8_t, game_limits::squadMembers> scatterX{};
-    std::array<int8_t, game_limits::squadMembers> scatterX2{};
+    std::array<int8_t, game_limits::squadMembers> memberOffsetsX{};
+    std::array<int8_t, game_limits::squadMembers> duplicateMemberOffsetsX{};
     std::array<int16_t, game_limits::squadMembers> x{};
     std::array<int16_t, game_limits::squadMembers> y{};
     uint16_t live{};
@@ -229,13 +229,13 @@ struct SquadRecord
     int16_t pose{};
     int16_t flags{};
     uint32_t transport{};
-    int16_t transportMovementBudget{};
-    uint16_t members{};
+    int16_t initialTransportMovementPoints{};
+    uint16_t squadMembers{};
 
     static void fields(auto & file, auto & squad)
     {
-        file(squad.scatterX,
-             squad.scatterX2,
+        file(squad.memberOffsetsX,
+             squad.duplicateMemberOffsetsX,
              squad.x,
              squad.y,
              squad.live,
@@ -243,35 +243,35 @@ struct SquadRecord
              squad.pose,
              squad.flags,
              squad.transport,
-             squad.transportMovementBudget,
-             squad.members);
+             squad.initialTransportMovementPoints,
+             squad.squadMembers);
     }
 };
 
-struct AircraftRecord
+struct FlyerRecord
 {
     uint32_t altitude{};
 
-    static void fields(auto & file, auto & aircraft) { file(aircraft.altitude); }
+    static void fields(auto & file, auto & flyer) { file(flyer.altitude); }
 };
 
 struct EquipmentRecord
 {
-    uint8_t capacity{};
+    uint8_t shields{};
     uint8_t shieldsDown{};
-    uint8_t damage{};
+    uint8_t hitsTaken{};
     uint8_t reserved{};
-    uint16_t disabledSlots{};
-    uint16_t markedSlots{};
+    uint16_t disabledWeaponSlotsAndDrive{};
+    uint16_t markedWeaponSlotsAndDrive{};
 
     static void fields(auto & file, auto & equipment)
     {
-        file(equipment.capacity,
+        file(equipment.shields,
              equipment.shieldsDown,
-             equipment.damage,
+             equipment.hitsTaken,
              equipment.reserved,
-             equipment.disabledSlots,
-             equipment.markedSlots);
+             equipment.disabledWeaponSlotsAndDrive,
+             equipment.markedWeaponSlotsAndDrive);
     }
 };
 
@@ -289,33 +289,40 @@ struct SelectionRecord
 {
     uint32_t selected{};
     uint32_t laterTarget{};
-    uint32_t strikeUsed{};
+    uint32_t airStrikeUsed{};
     uint32_t priorSelection{};
 
     static void fields(auto & file, auto & selection)
     {
-        file(selection.selected, selection.laterTarget, selection.strikeUsed, selection.priorSelection);
+        file(selection.selected, selection.laterTarget, selection.airStrikeUsed, selection.priorSelection);
     }
 };
 
-struct PulseRecord
+struct MovingBarrageRecord
 {
     uint32_t page{};
     int32_t owner{};
-    std::array<uint32_t, game_limits::pulseCells> terrain{};
-    std::array<uint32_t, game_limits::pulseCells> height{};
+    std::array<uint32_t, game_limits::movingBarrageTiles> terrain{};
+    std::array<uint32_t, game_limits::movingBarrageTiles> height{};
     uint32_t marked{};
     uint16_t x{};
     int16_t y{};
     int32_t state{};
 
-    static void fields(auto & file, auto & pulse)
+    static void fields(auto & file, auto & movingBarrage)
     {
-        file(pulse.page, pulse.owner, pulse.terrain, pulse.height, pulse.marked, pulse.x, pulse.y, pulse.state);
+        file(movingBarrage.page,
+             movingBarrage.owner,
+             movingBarrage.terrain,
+             movingBarrage.height,
+             movingBarrage.marked,
+             movingBarrage.x,
+             movingBarrage.y,
+             movingBarrage.state);
     }
 };
 
-struct PulseMotionRecord
+struct MovingBarrageMotionRecord
 {
     int32_t radius{};
     int32_t direction{};

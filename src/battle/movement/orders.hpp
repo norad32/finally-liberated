@@ -8,11 +8,11 @@ struct Unit;
 
 bool aiMove(BattleGame & game, Unit & unit, int x, int y);
 void chargeTarget(BattleGame & game, Unit & attacker, const Unit & target);
-void startWithdrawal(BattleGame & game, Unit & unit, Position goal);
+void startRoutedUnitMove(BattleGame & game, Unit & unit, Position goal);
 bool issueOrder(BattleGame & game, int x, int y);
 void undoOrder(BattleGame & game);
 
-enum class DigInResult : uint8_t
+enum class EntrenchResult : uint8_t
 {
     Started,
     Refused,
@@ -20,6 +20,6 @@ enum class DigInResult : uint8_t
     TooTired,
 };
 
-[[nodiscard]] DigInResult digIn(const BattleGame & game, Unit & unit);
+[[nodiscard]] EntrenchResult entrench(const BattleGame & game, Unit & unit);
 
-bool leaveCover(const BattleGame & game, Unit & unit);
+bool unentrench(const BattleGame & game, Unit & unit);

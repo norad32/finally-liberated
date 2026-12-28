@@ -12,13 +12,13 @@ namespace routes
 [[nodiscard]] bool isWatched(const BattleGame & game, const Unit & unit);
 [[nodiscard]] bool isAnimated(const BattleGame & game, const Unit & unit);
 void stop(const BattleGame & game, Unit & unit);
-[[nodiscard]] int stepBank(const Map & map, Position from, Position position, bool second);
+[[nodiscard]] int stepSlope(const Map & map, Position from, Position position, bool second);
 void driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second);
 bool reachedContact(BattleGame & game, Unit & unit);
 void fight(BattleGame & game, Unit & attacker);
 [[nodiscard]] bool isOverrunning(const Battlefield & battlefield, const Unit & unit);
 bool finishOverrun(BattleGame & game, Unit & unit);
-// Whether the current order moves this unit. Another squad can still be finishing an earlier withdrawal.
+// Whether the current order moves this unit. A routed squad may still be finishing its move.
 [[nodiscard]] bool isPolled(const Battlefield & battlefield, const Unit & unit);
 
 bool beginStep(BattleGame & game, Unit & unit);

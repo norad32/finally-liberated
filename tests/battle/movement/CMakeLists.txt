@@ -5,6 +5,6 @@ if(FL_BUILD_GAME)
         range_overlay_test.cpp
         route_search_test.cpp
         transport_test.cpp
-        withdraw_test.cpp
+        routed_units_test.cpp
     )
 endif()

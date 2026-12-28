@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/battle/army.hpp"
-#include "fl/battle/deployment_zones.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
@@ -25,7 +25,7 @@ inline constexpr uint32_t quickBattle = 2U;
 inline constexpr uint32_t tacticalSave = 4U;
 inline constexpr uint32_t deployment = 8U;
 inline constexpr uint32_t tutorial = 0x80U;
-inline constexpr uint32_t defense = 0x40U;
+inline constexpr uint32_t defence = 0x40U;
 
 } // namespace session_flag
 
@@ -34,9 +34,9 @@ struct BattleState
     int difficulty{};
     uint32_t flags{};
     int count{};
-    int round{};
-    int actionMode{};
     int turn{};
+    int detachmentActivated{};
+    int currentPlayer{};
     int viewer{};
     std::array<int, map_limits::objectiveSlots> objectiveOwner{};
     Armies armies = imperialVersusOrk();
@@ -47,14 +47,14 @@ struct BattleState
     int review{};
     int scenario{};
     int enemyRegion{};
-    int forceCount{};
-    Region skirmish{};
+    int campaignRegimentCount{};
+    Region quickBattleRegion{};
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;
     Map map;
-    DeploymentZones zones{};
+    DeploymentAreas deploymentAreas{};
     int selected{};
-    int formationWidth{};
+    int lineFormation{};
     bool moveInFormation{};
 
     // The compact tactical order uses signed indices with -1 for no unit.
@@ -86,6 +86,6 @@ struct Battlefield : RegionTable, BattleState // NOLINT(misc-multiple-inheritanc
 
 inline const Region * battleRegion(const Battlefield & battlefield)
 {
-    return ((battlefield.flags & session_flag::quickBattle) != 0) ? &battlefield.skirmish
+    return ((battlefield.flags & session_flag::quickBattle) != 0) ? &battlefield.quickBattleRegion
                                                                   : &battlefield.regions.at(battlefield.enemyRegion);
 }

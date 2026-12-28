@@ -1,7 +1,7 @@
 #include "io/save/roster_detachment.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
@@ -15,14 +15,14 @@ namespace save_io
 {
 
 roster_file::DetachmentRecord
-captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
+captureRosterDetachment(const RegimentRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
 {
     const bool campaign = kind == RosterKind::Campaign;
     const int startingExperience = kind == RosterKind::QuickBattle ? card.experience : 1;
     roster_file::DetachmentRecord record;
     record.experience = campaign ? roster.experience.at(index) : startingExperience;
     record.serial = kind == RosterKind::Preset ? index + 1 : roster.serial.at(index);
-    std::copy_n(roster.names.at(index).begin(), record.name.size(), record.name.begin());
+    std::copy_n(roster.detachmentCommanders.at(index).begin(), record.name.size(), record.name.begin());
     record.strength = campaign ? roster.strength.at(index) : card.count;
     const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
     record.live = {
@@ -32,19 +32,23 @@ captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card
     };
     record.card = card.key;
     record.status = roster.status.at(index);
-    record.understrength = roster.understrength.at(index);
+    record.hasMissingUnits = roster.hasMissingUnits.at(index);
     record.home = roster.tail.at(index);
     return record;
 }
 
-bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickBattleDetachments(LoadLog & log,
+                                   Session & session,
+                                   const Catalogue & catalogue,
+                                   const Regiment & army,
+                                   int armyIndex)
 {
-    Army & target = session.armies.at(side);
-    auto & roster = session.armies.at(side).roster;
+    Army & target = session.armies.at(armyIndex);
+    auto & roster = session.armies.at(armyIndex).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        const DetachmentCard * card = findDetachmentCard(&catalog, army.keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&catalogue, army.keys.at(i));
 
         if ((card == nullptr) || (card->count == 0))
         {
@@ -57,10 +61,10 @@ bool restoreQuickDetachments(LoadLog & log, Session & session, const Catalog & c
         }
 
         target.cards.at(i) = card;
-        target.slots.at(i) = army.slots.at(i);
+        target.detachmentSlots.at(i) = army.detachmentSlots.at(i);
         target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
-        roster.names.at(i) = army.names.at(i);
+        roster.detachmentCommanders.at(i) = army.detachmentCommanders.at(i);
     }
 
     return true;

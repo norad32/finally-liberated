@@ -8,20 +8,20 @@ struct Weapon;
 namespace weapon
 {
 
-void fireShot(BattleGame & game, const Unit & unit, Unit & target, int slot, Projectile & shot);
+void fireShot(BattleGame & game, const Unit & unit, Unit & target, int weaponSlotIndex, Projectile & shot);
 void landShot(BattleGame & game, const Projectile & shot);
 
-void fireAreaShot(BattleGame & game, const Unit & unit, const Unit * target, int slot, Projectile & shot);
-void landAreaShot(BattleGame & game, const Projectile & shot);
+void fireBarrage(BattleGame & game, const Unit & unit, const Unit * target, int weaponSlotIndex, Projectile & shot);
+void landBarrage(BattleGame & game, const Projectile & shot);
 
 [[nodiscard]] bool launchPulsaRokkit(BattleGame & game, Unit & unit, Projectile & shot);
 void landPulsaRokkit(BattleGame & game, const Projectile & shot);
 
-[[nodiscard]] bool launchDestroyerRocket(BattleGame & game, const Unit & unit, Projectile & shot);
-void landDestroyerRocket(BattleGame & game, const Projectile & shot);
+[[nodiscard]] bool launchDestruktorRokkit(BattleGame & game, const Unit & unit, Projectile & shot);
+void landDestruktorRokkit(BattleGame & game, const Projectile & shot);
 
-void launchBarrage(BattleGame & game, const Unit & unit, Projectile & shot);
-[[nodiscard]] bool landBarrage(BattleGame & game, Projectile & shot);
+void launchBarrageMissile(BattleGame & game, const Unit & unit, Projectile & shot);
+[[nodiscard]] bool landBarrageMissile(BattleGame & game, Projectile & shot);
 
 void launchWarp(BattleGame & game, const Unit & unit, Projectile & shot);
 void landWarp(BattleGame & game, const Projectile & shot);
@@ -33,7 +33,7 @@ void landVortex(BattleGame & game, const Projectile & shot);
 void fireLifta(BattleGame & game, const Unit & attacker, Unit & victim, const Weapon & weapon, int previous);
 [[nodiscard]] bool dropVictim(BattleGame & game, Projectile & projectile, int elapsed);
 
-void fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int slot, Projectile & shot);
+void fireChukka(BattleGame & game, const Unit & attacker, Unit & target, int weaponSlotIndex, Projectile & shot);
 
 void fireFlame(const BattleGame & game, const Unit & attacker, Projectile & shot);
 [[nodiscard]] bool landFlame(BattleGame & game, Projectile & shot);

@@ -1,9 +1,9 @@
 #include "battle/session/animation.hpp"
 #include "battle_view/view.hpp"
 #include "fl/audio/battle_sound.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/simulation.hpp"
-#include "fl/battle/turn.hpp"
 #include "fl/game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -26,15 +26,15 @@ bool pollHover(Game * game, uint32_t now)
     {
         game->hover_tick = now;
 
-        if ((game->screen == Screen::Battle) && (game->session.turn == game->session.viewer) &&
+        if ((game->screen == Screen::Battle) && (game->session.currentPlayer == game->session.viewer) &&
             (view.await_hover || view.combat_hover || view.rejectedOrderHint))
         {
-            if (view.combat_hover && !battle->phase.idle())
+            if (view.combat_hover && !battle->activity.idle())
             {
                 battle_view::resetHoverOutsidePanel(game);
 
-                constexpr int busyPointer = 9;
-                game->session.pointer = busyPointer;
+                constexpr int busyCursor = 9;
+                game->session.cursor = busyCursor;
             }
             else if (view.combat_hover && view.repaint)
             {
@@ -59,7 +59,7 @@ bool pollHover(Game * game, uint32_t now)
 bool pollBattle(Game * game, uint32_t now, bool single)
 {
     const Battle * battle = game->session.battle.get();
-    PhaseResult modal = PhaseResult::Continue;
+    BattleActivityResult modal = BattleActivityResult::Continue;
     int32_t elapsed{};
 
     while (const Timer * timer = game->timers.due(now, elapsed))
@@ -77,23 +77,23 @@ bool pollBattle(Game * game, uint32_t now, bool single)
                 return true;
             }
         }
-        else if (timer == &battle->phaseTimer)
+        else if (timer == &battle->activityTimer)
         {
-            modal = dispatchPhase(*game);
+            modal = dispatchActivity(*game);
 
-            if (modal == PhaseResult::Vanquished)
+            if (modal == BattleActivityResult::Vanquished)
             {
                 game->screen = Screen::Battle;
             }
 
-            if (modal == PhaseResult::Stop)
+            if (modal == BattleActivityResult::Stop)
             {
                 return true;
             }
 
-            // The phase timer was just reset at this tick. A modal transition
+            // The activity timer was just reset at this tick. A modal transition
             // drains the remaining callbacks and hover before opening its prompt.
-            if (modal != PhaseResult::Continue)
+            if (modal != BattleActivityResult::Continue)
             {
                 single = false;
             }
@@ -107,23 +107,23 @@ bool pollBattle(Game * game, uint32_t now, bool single)
 
     const bool hovered = pollHover(game, now);
 
-    if ((modal == PhaseResult::Decide) && battle->phase.idle())
+    if ((modal == BattleActivityResult::Decide) && battle->activity.idle())
     {
         modal = giveAiOrder(*game);
 
-        if (modal == PhaseResult::Stop)
+        if (modal == BattleActivityResult::Stop)
         {
             return true;
         }
     }
 
-    if (modal == PhaseResult::Handover)
+    if (modal == BattleActivityResult::Handover)
     {
-        announceTurn(*game);
+        announcePhase(*game);
         return true;
     }
 
-    if (modal == PhaseResult::Vanquished)
+    if (modal == BattleActivityResult::Vanquished)
     {
         game->screen = Screen::Vanquished;
         return true;
@@ -147,7 +147,7 @@ bool pollTimers(Game * game, uint32_t now, bool single)
         pollHover(game, now);
     }
 
-    if ((game->screen != Screen::Deploy) && (game->screen != Screen::Quick) && (game->screen != Screen::Roster))
+    if ((game->screen != Screen::Deploy) && (game->screen != Screen::QuickBattle) && (game->screen != Screen::CompanyScreen))
     {
         return false;
     }
@@ -178,7 +178,7 @@ void limitBacklog(Battle & battle, uint32_t now)
     {
         const uint32_t dropped = backlog - maxBacklogMs;
         battle.animation.postpone(dropped);
-        battle.phaseTimer.postpone(dropped);
+        battle.activityTimer.postpone(dropped);
         battle.lastEffect += dropped;
     }
 }

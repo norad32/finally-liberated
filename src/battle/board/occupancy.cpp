@@ -7,7 +7,7 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include <array>
 #include <cstdint>
@@ -33,13 +33,13 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
         return -1;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::heading(position.facing));
+    const unsigned mask = unit.unitType->footprintByFacing.at(board::facing(position.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = board::adjacent(position, d);
+        const Position tilePosition = board::adjacent(position, d);
 
-        if (((mask & binary::bit(d)) != 0U) && (tile.x == x) && (tile.y == y))
+        if (((mask & binary::bit(d)) != 0U) && (tilePosition.x == x) && (tilePosition.y == y))
         {
             return d;
         }
@@ -49,14 +49,14 @@ int routes::spoke(const Unit & unit, Position position, int x, int y)
 }
 
 /* The second ring is tested only by large attackers. Both searches resolve a secondary
-   cell back to the defender's anchor. */
-Position ringCell(Position center, int parity, int i)
+   tile back to the defender's anchor. */
+Position ringTile(Position centre, int parity, int i)
 {
     static constexpr std::array<int, 16> x = {{0, 1, 2, 3, 4, 3, 2, 1, 0, -1, -2, -3, -4, -3, -2, -1}};
     static constexpr std::array<int, 16> y = {{-2, -1, -1, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1}};
     const int dx = i < 8 ? step_x.at(i) : x.at(i - 8);
     const int dy = i < 8 ? step_y.at(parity).at(i) : y.at(i - 8) - (binary::parity(i) * parity);
-    return Position{.x = center.x + dx, .y = center.y + dy, .facing = 0};
+    return Position{.x = centre.x + dx, .y = centre.y + dy, .facing = 0};
 }
 
 bool inContact(const Unit & attacker, const Unit & target)
@@ -67,26 +67,26 @@ bool inContact(const Unit & attacker, const Unit & target)
 bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
 {
     // As in the original, only the first two armies can be engaged.
-    const int engageable = binary::parity(attacker.side) != 0 ? 0 : 1;
+    const int engageable = binary::parity(attacker.armyIndex) != 0 ? 0 : 1;
 
-    if ((target.side != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
-        (attacker.isAircraft() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
-        (target.isAircraft() && (target.altitude > board::elevationStep)))
+    if ((target.armyIndex != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
+        (attacker.isFlyer() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
+        (target.isFlyer() && (target.altitude > board::elevationStep)))
     {
         return false;
     }
 
     const bool wide = attacker.unitType->isWide();
 
-    for (int i = 0; i < (wide ? occupancy_rules::outerCells : board::directions); i++)
+    for (int i = 0; i < (wide ? occupancy_rules::outerTiles : board::directions); i++)
     {
         if (wide && (i < board::directions) &&
-            ((attacker.unitType->facing.at(board::heading(unitFrame(attacker))) & binary::bit(i)) != 0))
+            ((attacker.unitType->footprintByFacing.at(board::facing(unitFrame(attacker))) & binary::bit(i)) != 0))
         {
             continue;
         }
 
-        const Position position = ringCell(attacker.position, binary::parity(attacker.position.x), i);
+        const Position position = ringTile(attacker.position, binary::parity(attacker.position.x), i);
 
         if (sameTile(position, target.position) || (routes::spoke(target, target.position, position.x, position.y) >= 0))
         {
@@ -105,9 +105,9 @@ uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
     }
 
     const Position position = project ? unit.route.goal : unit.position;
-    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.side);
+    unsigned tag = binary::bit(static_cast<int>(binary::highByteShift) + unit.armyIndex);
     /* Restore only anchor bits for ordinary units. Large units stay marked invisible until a
-       turn or half-step reapplies the viewer's sight to their footprint. */
+       rotation or half-step reapplies the viewer's sight to their footprint. */
     const bool hidden = unit.stripped ? unit.unitType->isWide() : !hasLineOfSight(viewer, unit);
 
     if (hidden)
@@ -152,22 +152,23 @@ uint32_t occupancyAt(const Unit & unit, int x, int y, bool project, int viewer)
 
 /* Snap Fire changes facing without clearing the old secondary tags. A later cleanup uses
    the new direction and can miss those tags. */
-void retainFootprint(Battlefield & battlefield, Unit & unit, int direction)
+void retainFootprint(Battlefield & battlefield, Unit & unit, int facing)
 {
     const Position position = unit.position;
 
-    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::heading(position.facing) == direction))
+    if (!unit.unitType->isWide() || unit.unmarkedRotation || (board::facing(position.facing) == facing))
     {
         return;
     }
 
     forEachExtraTile(*unit.unitType,
                      position,
-                     [&](Position tile)
+                     [&](Position tilePosition)
                      {
-                         if (Cell * cell = mapCell(battlefield.map, tile.x, tile.y))
+                         if (Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y))
                          {
-                             cell->retainedTags = occupancyAt(unit, tile.x, tile.y, false, battlefield.viewer) >> spokeShift;
+                             tile->retainedTags =
+                                 occupancyAt(unit, tilePosition.x, tilePosition.y, false, battlefield.viewer) >> spokeShift;
                          }
                      });
 
@@ -181,17 +182,17 @@ Occupant routes::occupant(const Battlefield & battlefield, const Unit & movingUn
         return {};
     }
 
-    const Cell * cell = mapCell(battlefield.map, x, y);
+    const Tile * tile = mapTile(battlefield.map, x, y);
 
-    if ((cell != nullptr) && (binary::masked(cell->retainedTags, spokeFlag) != 0))
+    if ((tile != nullptr) && (binary::masked(tile->retainedTags, spokeFlag) != 0))
     {
-        const int back = board::opposite(board::heading(cell->retainedTags));
+        const int back = board::opposite(board::facing(tile->retainedTags));
         const Position anchor = board::adjacent({.x = x, .y = y}, back);
         x = anchor.x;
         y = anchor.y;
     }
 
-    // A charge plans its whole path as if its target were already gone.
+    // A charge plans its whole route as if its target were already gone.
     const Unit * approached = battlefield.battle ? battlefield.battle->approached : nullptr;
 
     for (const Unit & unit : battlefield.allUnits())
@@ -234,8 +235,8 @@ const Unit * routeBlocker(const Battlefield & battlefield, const Unit & movingUn
 void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
 {
     const Position from = unit.position;
-    Cell & origin = battlefield.map.cells.at(cellIndex(battlefield.map, from.x, from.y));
-    // An aircraft can cross a wreck. Leaving the cell clears the entire
+    Tile & origin = battlefield.map.tiles.at(tileIndex(battlefield.map, from.x, from.y));
+    // A flyer can cross a wreck. Leaving the tile clears the entire
     // occupancy byte, including the impassable bit, but not the wreck sprite.
     origin.sealed = false;
     origin.reserved = false;
@@ -246,24 +247,24 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
         return;
     }
 
-    const unsigned mask = unit.unitType->facing.at(board::heading(from.facing));
+    const unsigned mask = unit.unitType->footprintByFacing.at(board::facing(from.facing));
 
     for (int d = 0; d < board::directions; d++)
     {
-        const Position tile = board::adjacent(from, d);
-        Cell * cell = mapCell(battlefield.map, tile.x, tile.y);
+        const Position tilePosition = board::adjacent(from, d);
+        Tile * tile = mapTile(battlefield.map, tilePosition.x, tilePosition.y);
 
-        if (cell == nullptr)
+        if (tile == nullptr)
         {
             continue;
         }
 
         if ((mask & binary::bit(d)) != 0U)
         {
-            cell->retainedTags = 0;
+            tile->retainedTags = 0;
         }
         else if (((unit.flags & unit_flag::footprintPending) != 0U) &&
-                 (binary::masked(cell->retainedTags, spokeMask) == board::withHeading(board::directions, d)))
+                 (binary::masked(tile->retainedTags, spokeMask) == board::withFacing(board::directions, d)))
         {
             origin.retainedTags = occupancyAt(unit, from.x, from.y, false, battlefield.viewer) >> spokeShift;
         }

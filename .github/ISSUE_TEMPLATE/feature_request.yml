@@ -10,7 +10,7 @@ body:
     attributes:
       label: Problem
       description: What can't you do today, or what is awkward? When does it matter?
-      placeholder: Quick Battle setup has four slots, but only two can be used. We can't play two against two.
+      placeholder: Quick Battle setup has four player slots, but only two can be used. We can't play two against two.
     validations:
       required: true
   - type: textarea
@@ -18,7 +18,7 @@ body:
     attributes:
       label: Idea
       description: How could it work for the player? Leave out how to program it.
-      placeholder: Slots three and four can be filled too. Armies of the same faction fight as a team.
+      placeholder: Player slots three and four can be filled too. Armies of the same army type fight on the same side.
     validations:
       required: true
   - type: dropdown

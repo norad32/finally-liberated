@@ -3,7 +3,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
@@ -20,40 +20,39 @@ constexpr int spriteChoices = 10;
 void makeSquad(Unit & unit, CosmeticRandom random)
 {
     int lowest = 0;
-    const int children = squadSize(*unit.unitType) - 1;
+    const int otherSquadMembers = squadSize(*unit.unitType) - 1;
 
-    for (int i = 0; i < children; i++)
+    for (int i = 0; i < otherSquadMembers; i++)
     {
-        unit.memberDelays.at(i) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
+        unit.squadMemberDelays.at(i) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
 
-        if (unit.memberDelays.at(i) < unit.memberDelays.at(lowest))
+        if (unit.squadMemberDelays.at(i) < unit.squadMemberDelays.at(lowest))
         {
             lowest = i;
         }
     }
 
-    unit.memberDelays.at(board::leader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
+    unit.squadMemberDelays.at(board::squadLeader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
 
-    if (unit.memberDelays.at(board::leader) <= unit.memberDelays.at(lowest))
+    if (unit.squadMemberDelays.at(board::squadLeader) <= unit.squadMemberDelays.at(lowest))
     {
         return;
     }
 
-    const uint8_t best = unit.memberDelays.at(lowest);
-    unit.memberDelays.at(lowest) = unit.memberDelays.at(board::leader);
-    unit.memberDelays.at(board::leader) = best;
+    const uint8_t best = unit.squadMemberDelays.at(lowest);
+    unit.squadMemberDelays.at(lowest) = unit.squadMemberDelays.at(board::squadLeader);
+    unit.squadMemberDelays.at(board::squadLeader) = best;
 }
 
-/* A negative capacity is a base plus a seeded D6. Only Titans own a mutable copy of the
-   weapon banks. */
+// A negative shield count encodes the base number of Power Fields before the die roll.
 void equipUnit(Unit & unit, Dice dice)
 {
     const UnitType * unitType = unit.unitType;
     const UnitClass unitClass = unitType->unitClass();
 
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        unit.flags |= unit_flag::aircraft;
+        unit.flags |= unit_flag::flyer;
     }
 
     if ((unitClass != UnitClass::Walker) && (unitClass != UnitClass::SuperHeavy) && (unitClass != UnitClass::Titan))
@@ -61,13 +60,13 @@ void equipUnit(Unit & unit, Dice dice)
         return;
     }
 
-    unit.flags |= unit_flag::shielded;
-    unit.capacity = binary::signExtend(unitType->capacity);
+    unit.flags |= unit_flag::multipleHits;
+    unit.shields = binary::signExtend(unitType->shields);
 
-    if (unit.capacity < 0)
+    if (unit.shields < 0)
     {
         const char * site = unitClass == UnitClass::Titan ? "make_titan:1" : "make_shielded:1";
-        unit.capacity = 1 - unit.capacity + (dice.roll(site) % board::dieSides);
+        unit.shields = 1 - unit.shields + (dice.roll(site) % board::dieSides);
     }
 
     if (unitClass != UnitClass::Titan)
@@ -81,9 +80,9 @@ void equipUnit(Unit & unit, Dice dice)
     {
         if (unitType->weapon.at(i) != nullptr)
         {
-            unit.mounted.at(i) = unitType->weapon.at(i);
+            unit.weaponSlots.at(i) = unitType->weapon.at(i);
         }
 
-        unit.quantity.at(i) = binary::signExtend(unitType->first.at(i));
+        unit.quantity.at(i) = binary::signExtend(unitType->weaponsInSlot.at(i));
     }
 }

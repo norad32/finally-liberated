@@ -33,10 +33,10 @@ struct Route
     std::array<Run, game_limits::routeSegments> runs;
     int count;
     int elapsed;
-    int heading;
+    int facing;
     int frame;
-    int driveBank;
-    int driveHeading;
+    int driveSlope;
+    int driveFacing;
     Position goal;
     Position next;
     bool active;
@@ -53,14 +53,14 @@ struct Undo
     Position position;
     int altitude;
     int flightFloor;
-    int movement;
-    int uses;
+    int movementPoints;
+    int shotsRemaining;
     uint32_t flags;
-    bool dugIn;
+    bool entrenched;
     bool valid;
 };
 
-struct Member
+struct SquadMember
 {
     int x;
     int y;
@@ -85,27 +85,27 @@ namespace unit_flag
 {
 
 inline constexpr uint32_t lineOfSightMask = 0xfU; // One bit per army with a line of sight to the unit.
-inline constexpr uint32_t retreating = 0x10U;
+inline constexpr uint32_t routed = 0x10U;
 inline constexpr uint32_t footprintPending = 0x20U;
-inline constexpr uint32_t withdrawing = 0x80U;
+inline constexpr uint32_t routMovePending = 0x80U;
 inline constexpr uint32_t squad = 0x200U;
-inline constexpr uint32_t shielded = 0x400U;
+inline constexpr uint32_t multipleHits = 0x400U;
 inline constexpr uint32_t titan = 0x800U;
-inline constexpr uint32_t aircraft = 0x1000U;
+inline constexpr uint32_t flyer = 0x1000U;
 inline constexpr uint32_t inTransit = 0x2000U;
 inline constexpr uint32_t waiting = 0x4000U;
-inline constexpr uint32_t inBubble = 0x8000U; // Its next shots hit the unit itself.
+inline constexpr uint32_t inForceBubble = 0x8000U; // Its next shots hit the unit itself.
 inline constexpr uint32_t moveOrFire = 0x10000U;
 inline constexpr uint32_t fireAndMove = 0x20000U;
 inline constexpr uint32_t inCloseCombat = 0x40000U;
-inline constexpr uint32_t noOrders = 0x80000U;
+inline constexpr uint32_t done = 0x80000U;
 inline constexpr uint32_t embarked = 0x100000U;
 inline constexpr uint32_t destroyed = 0x200000U;
 inline constexpr uint32_t inactive = embarked | destroyed;
 inline constexpr uint32_t strikeCraft = 0x400000U; // Stays set in flight. Parked craft are also marked as destroyed.
 inline constexpr uint32_t acted = 0x800000U;
-inline constexpr uint32_t thirdBankUsed = 0x10000000U;
-inline constexpr uint32_t alternateBank = 0x20000000U;
+inline constexpr uint32_t oneShotBankUsed = 0x10000000U;
+inline constexpr uint32_t alternateWeaponSlot = 0x20000000U;
 
 } // namespace unit_flag
 
@@ -114,7 +114,7 @@ namespace detachment_flag
 {
 
 inline constexpr uint32_t empty = 0x40U;
-inline constexpr uint32_t spent = 0x80U;
+inline constexpr uint32_t done = 0x80U;
 inline constexpr uint32_t parked = 0x200000U;
 
 } // namespace detachment_flag
@@ -128,7 +128,7 @@ inline constexpr uint32_t destroyed = 0x8000U;
 
 } // namespace drive_flag
 
-// The detachment index is local to its side.
+// The detachment index is local to its army.
 struct Unit
 {
     const UnitType * unitType{};
@@ -136,13 +136,13 @@ struct Unit
     const struct UnitArt * art{};
     const struct UnitTiming * timing{};
     const Weapon * replacement{};
-    std::array<const Weapon *, record_size::weaponSlots> mounted{};
-    unsigned disabledSlots{};
-    unsigned markedSlots{};
-    unsigned damagedChannels{};
-    int capacity{};
+    std::array<const Weapon *, record_size::weaponSlots> weaponSlots{};
+    unsigned disabledWeaponSlotsAndDrive{};
+    unsigned markedWeaponSlotsAndDrive{};
+    unsigned damagedSystems{};
+    int shields{};
     int shieldsDown{};
-    int damage{};
+    int hitsTaken{};
     std::array<int, record_size::weaponSlots> quantity{};
     uint8_t equipmentReserved{};
     std::array<int16_t, game_limits::spritePages> pages{};
@@ -152,10 +152,10 @@ struct Unit
     int flightDelta{};
     int flightDelay{};
     Position position{};
-    int side{};
+    int armyIndex{};
     int detachment{};
-    int movement{};
-    int uses{};
+    int movementPoints{};
+    int shotsRemaining{};
     int snapFireShots{}; // Packed per-bank counters for the manual’s Opportunity Fire.
     int engagements{};
     int target{};
@@ -172,7 +172,7 @@ struct Unit
     int16_t secondHalf{};
     int16_t squadPose{};
     int16_t squadFlags{};
-    int16_t transportMovementBudget{};
+    int16_t initialTransportMovementPoints{};
     std::optional<UnitId> transportId;
     int passengerOrder{};
     int transferAction{};
@@ -180,58 +180,58 @@ struct Unit
     int transferDy{};
     bool embarkedPose{};
     // Extra milliseconds per animation step of each squad member. Zero marks a dead one.
-    std::array<uint8_t, game_limits::squadMembers> memberDelays{};
+    std::array<uint8_t, game_limits::squadMembers> squadMemberDelays{};
     // Random places on the tile. Shots start and end there, so they change how long a shot flies.
-    std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
-    std::array<Member, game_limits::squadMembers> members{};
+    std::array<std::array<int8_t, 2>, game_limits::squadMembers> memberOffsets{};
+    std::array<SquadMember, game_limits::squadMembers> squadMembers{};
     bool arrived{};
-    bool reserved{};
-    bool stripped{};
+    bool reserved{}; // The current anchor carries a reservation during movement.
+    bool stripped{}; // Rebuilding occupancy temporarily omits squad and sight markings.
     bool unplaced{}; // Has a provisional position but does not occupy it.
-    bool digging{};
-    bool dugIn{};
-    bool followersDugIn{};
+    bool entrenching{};
+    bool entrenched{};
+    bool squadMembersEntrenched{};
     bool recoilPending{};
     bool recoilBegan{};
-    /* Parked strike craft share bit 0x200000 with casualties, but
-       still belong to the detachment and take part in turn refresh. */
+    /* Parked strike craft share bit 0x200000 with losses, but
+       still belong to the detachment and take part in phase refresh. */
     bool unmarkedRotation{};
     bool detached{};
     int recallFrame{};
 
     [[nodiscard]] bool isSquad() const { return (flags & unit_flag::squad) != 0U; }
     [[nodiscard]] bool isTitan() const { return (flags & unit_flag::titan) != 0U; }
-    [[nodiscard]] bool isAircraft() const { return (flags & unit_flag::aircraft) != 0U; }
+    [[nodiscard]] bool isFlyer() const { return (flags & unit_flag::flyer) != 0U; }
     [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }
     [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
-    [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
+    [[nodiscard]] bool isAlive(size_t squadMember) const { return squadMemberDelays.at(squadMember) != 0U; }
     [[nodiscard]] Undo undoPoint() const
     {
         return {
             .position = position,
             .altitude = altitude,
             .flightFloor = flightFloor,
-            .movement = movement,
-            .uses = uses,
+            .movementPoints = movementPoints,
+            .shotsRemaining = shotsRemaining,
             .flags = flags,
-            .dugIn = dugIn,
+            .entrenched = entrenched,
             .valid = true,
         };
     }
 
-    // A model that dies on the move keeps its walking mark.
-    [[nodiscard]] bool isWalking(size_t member) const
+    // A squad member that dies on the move keeps its walking mark.
+    [[nodiscard]] bool isWalking(size_t squadMember) const
     {
-        return members.at(member).walking && ((member == board::leader) || isAlive(member));
+        return squadMembers.at(squadMember).walking && ((squadMember == board::squadLeader) || isAlive(squadMember));
     }
 
-    [[nodiscard]] bool isWalking() const { return areFollowersWalking() || isWalking(board::leader); }
+    [[nodiscard]] bool isWalking() const { return areSquadMembersWalking() || isWalking(board::squadLeader); }
 
-    [[nodiscard]] bool areFollowersWalking() const
+    [[nodiscard]] bool areSquadMembersWalking() const
     {
-        for (size_t member = 0; member < board::leader; member++)
+        for (size_t squadMember = 0; squadMember < board::squadLeader; squadMember++)
         {
-            if (isWalking(member))
+            if (isWalking(squadMember))
             {
                 return true;
             }
@@ -243,12 +243,12 @@ struct Unit
 
 inline constexpr int nobody = -1;
 
-[[nodiscard]] inline bool hasLineOfSight(int side, const Unit & unit)
+[[nodiscard]] inline bool hasLineOfSight(int armyIndex, const Unit & unit)
 {
-    return (side != nobody) && ((unit.flags & binary::bit(side)) != 0U);
+    return (armyIndex != nobody) && ((unit.flags & binary::bit(armyIndex)) != 0U);
 }
 
 [[nodiscard]] inline bool sameDetachment(const Unit & left, const Unit & right)
 {
-    return (left.side == right.side) && (left.detachment == right.detachment);
+    return (left.armyIndex == right.armyIndex) && (left.detachment == right.detachment);
 }

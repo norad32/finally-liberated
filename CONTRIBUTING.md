@@ -67,11 +67,11 @@ For example:
 
 > **Fight Quick Battles with three or four armies**
 >
-> **Problem:** Quick Battle setup has four slots, but only two can be used. We
+> **Problem:** Quick Battle setup has four player slots, but only two can be used. We
 > can't play two against two.
 >
-> **Idea:** Slots three and four can be filled too. Armies of the same faction
-> fight as a team.
+> **Idea:** Player slots three and four can be filled too. Armies of the same army type
+> fight on the same side.
 >
 > **Original game:** Yes, with up to four armies.
 

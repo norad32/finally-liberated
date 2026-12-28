@@ -12,13 +12,13 @@ namespace save_io
 {
 
 battle_file::CompanyRecord
-captureCompanyHeader(const Session & session, int side, int company, std::span<const int> detachments)
+captureCompanyHeader(const Session & session, int armyIndex, int company, std::span<const int> detachments)
 {
     battle_file::CompanyRecord record;
     record.detachments = static_cast<uint32_t>(detachments.size());
     record.index = company;
     // On a regional strip only the final detachment sets the company heading.
-    record.heading = detachments.empty() ? 0 : session.armies.at(side).anchors.at(detachments.back()).facing;
+    record.facing = detachments.empty() ? 0 : session.armies.at(armyIndex).anchors.at(detachments.back()).facing;
     return record;
 }
 
@@ -29,16 +29,16 @@ std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
                                                   unsigned compact)
 {
     constexpr unsigned customRoster = session_flag::quickBattle | slot_rules::reinforcedFlag;
-    const auto [count, index, unused, heading, unused2, unused3] = record;
+    const auto [count, index, unused, facing, unused2, unused3] = record;
     const unsigned firstCompanyCount = (session.flags & session_flag::opening) != 0 ? 4 : 3;
-    const bool preset = (session.forceCount == 0) && ((session.flags & customRoster) == 0);
+    const bool preset = (session.campaignRegimentCount == 0) && ((session.flags & customRoster) == 0);
 
     // A fresh battle retains gaps in the roster. A resave numbers the same
     // companies consecutively without changing the stored roster.
     if (!log.inRange("detachments", count, 0, 4) ||
         (preset && !log.expect("detachments", count, company == 0U ? firstCompanyCount : 0U)) ||
         ((index != company) && !log.expect("company number", index, compact)) ||
-        !log.inRange("heading", heading, 0, count == 0U ? 0 : slot_rules::lastHeading))
+        !log.inRange("facing", facing, 0, count == 0U ? 0 : slot_rules::lastFacing))
     {
         return std::nullopt;
     }
@@ -49,7 +49,7 @@ std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    return CompanyHeader{.detachmentCount = count, .heading = heading};
+    return CompanyHeader{.detachmentCount = count, .facing = facing};
 }
 
 } // namespace save_io

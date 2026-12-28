@@ -3,7 +3,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
@@ -11,14 +11,14 @@
 #include "fl/io/save/roster_file.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
-#include "io/save/campaign_forces.hpp"
+#include "io/save/campaign_regiments.hpp"
 #include "io/save/campaign_regions.hpp"
-#include "io/save/campaign_stage.hpp"
+#include "io/save/campaign_turn.hpp"
 #include "io/save/format.hpp"
 #include "io/save/header.hpp"
 #include "io/save/load_log.hpp"
-#include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
+#include "io/save/transfer_list.hpp"
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -31,26 +31,31 @@ namespace save_io
 namespace
 {
 
-bool restoreSkirmish(LoadLog & log, const QuickRosters & players, Session & session, const Catalog & catalog, unsigned scenario)
+bool restoreQuickBattle(LoadLog & log,
+                        const QuickBattleRosters & players,
+                        Session & session,
+                        const Catalogue & catalogue,
+                        unsigned scenario)
 {
-    constexpr unsigned quickSave = session_flag::quickBattle | session_flag::tacticalSave;
-    constexpr unsigned firstSkirmish = 0x1000;
-    constexpr unsigned pastSkirmish = 0x5000;
+    constexpr unsigned quickBattleSave = session_flag::quickBattle | session_flag::tacticalSave;
+    constexpr unsigned firstQuickBattle = 0x1000;
+    constexpr unsigned pastQuickBattle = 0x5000;
     constexpr unsigned scenarioMask = 255U;
     const unsigned edge = scenario >> 8U & 15U;
 
-    if ((session.flags != quickSave) || ((session.side != faction_id::imperial) && (session.side != faction_id::ork)))
+    if ((session.flags != quickBattleSave) ||
+        ((session.armyType != army_type::imperial) && (session.armyType != army_type::ork)))
     {
-        return log.reject(LoadFailure::Damaged, "flags {:#x} with faction {}", session.flags, session.side);
+        return log.reject(LoadFailure::Damaged, "flags {:#x} with army type {}", session.flags, session.armyType);
     }
 
-    if ((scenario < firstSkirmish) || (scenario >= pastSkirmish) || ((scenario & scenarioMask) != 0U) || (edge < 1) ||
+    if ((scenario < firstQuickBattle) || (scenario >= pastQuickBattle) || ((scenario & scenarioMask) != 0U) || (edge < 1) ||
         (edge > 4))
     {
         return log.reject(LoadFailure::Damaged, "scenario {:#x}", scenario);
     }
 
-    if (!log.inRange("budget", session.budget, 0, slot_rules::maxBudget))
+    if (!log.inRange("resource points", session.resourcePoints, 0, slot_rules::maxResourcePoints))
     {
         return false;
     }
@@ -67,18 +72,18 @@ bool restoreSkirmish(LoadLog & log, const QuickRosters & players, Session & sess
 
     const auto name = path.substr(directory.size());
 
-    if ((name.size() <= extension.size()) || (name.size() >= session.quick_map.size()) ||
+    if ((name.size() <= extension.size()) || (name.size() >= session.quick_battle_map.size()) ||
         (name.find_first_of("/\\:") != std::string_view::npos))
     {
         return log.reject(LoadFailure::Damaged, "map {}", path);
     }
 
-    memcpy(session.quick_map.data(), name.data(), name.size() + 1);
+    memcpy(session.quick_battle_map.data(), name.data(), name.size() + 1);
     session.scenario = static_cast<int>(scenario);
-    return restoreQuickRosters(log, players, session, catalog);
+    return restoreQuickBattleRosters(log, players, session, catalogue);
 }
 
-bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const Catalog & catalog, bool opening)
+bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const Catalogue & catalogue, bool opening)
 {
     if ((saved.regiments.size() != 1) || (saved.selectedRegiment != 0U))
     {
@@ -90,8 +95,9 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     Reader reader = readerOf(bytes);
     Regiment army{};
 
-    if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount != (opening ? 4 : 3)) || (regiment.companyMask != 1) ||
-        std::cmp_not_equal(regiment.region, session.enemyRegion) || !presetCards(&session, &catalog))
+    if (!readRegiment(&reader, &army, &catalogue) || (army.detachmentCount != (opening ? 4 : 3)) ||
+        (regiment.companyMask != 1) || std::cmp_not_equal(regiment.region, session.enemyRegion) ||
+        !presetCards(&session, &catalogue))
     {
         return false;
     }
@@ -99,37 +105,43 @@ bool restorePresetRegiment(const SavedCampaign & saved, Session & session, const
     session.armies.front().source = bytes;
     auto & roster = session.armies.front().roster;
     roster.mask = regiment.companyMask;
-    memcpy(session.view.report.labels.data(), army.labels.data(), sizeof army.labels);
-    memcpy(roster.leader.front().data(), army.leaders.front().data(), sizeof army.leaders.front());
-    memcpy(roster.names.data(), army.names.data(), sizeof army.names);
+    memcpy(session.view.casualtyScreen.labels.data(), army.labels.data(), sizeof army.labels);
+    memcpy(
+        roster.companyCommander.front().data(), army.companyCommanders.front().data(), sizeof army.companyCommanders.front());
+    memcpy(roster.detachmentCommanders.data(), army.detachmentCommanders.data(), sizeof army.detachmentCommanders);
     memcpy(roster.serial.data(), army.serial.data(), sizeof army.serial);
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
         if ((army.keys.at(i) != session.armies.front().cards.at(i)->key) ||
-            std::cmp_not_equal(army.slots.at(i), session.armies.front().slots.at(i)) ||
+            std::cmp_not_equal(army.detachmentSlots.at(i), session.armies.front().detachmentSlots.at(i)) ||
             std::cmp_not_equal(army.strength.at(i), session.armies.front().cards.at(i)->count))
         {
             return false;
         }
     }
 
-    return restoreReserves(saved, session, catalog);
+    return restoreTransferList(saved, session, catalogue);
 }
 
-bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog, unsigned scenario)
+bool restorePreset(const SavedCampaign & saved,
+                   Session & session,
+                   Random & random,
+                   const Catalogue & catalogue,
+                   unsigned scenario)
 {
     constexpr unsigned tutorialSave = session_flag::tutorial | session_flag::tacticalSave;
     constexpr int tutorialDifficulty = 50;
     constexpr int tutorialRegion = 39;
     const bool opening = session.flags == (session_flag::opening | session_flag::tacticalSave);
 
-    if (opening ? (session.budget != 0) : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
+    if (opening ? (session.resourcePoints != 0)
+                : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
     {
         return false;
     }
 
-    if ((session.side != faction_id::imperial) || !restoreRegions(saved, session, rng, catalog))
+    if ((session.armyType != army_type::imperial) || !restoreRegions(saved, session, random, catalogue))
     {
         return false;
     }
@@ -145,7 +157,7 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
     }
 
     session.scenario = static_cast<int>(scenario);
-    return restorePresetRegiment(saved, session, catalog, opening);
+    return restorePresetRegiment(saved, session, catalogue, opening);
 }
 
 } // namespace
@@ -165,25 +177,25 @@ std::optional<SavedCampaign> captureCampaign(const Session & session)
         .regionVersion = regionVersion,
         .regions = std::move(*regions),
         .regiments = std::move(*regiments),
-        .selectedRegiment = static_cast<uint32_t>(session.force_index),
+        .selectedRegiment = static_cast<uint32_t>(session.campaignRegimentIndex),
     };
-    return captureReserves(session, saved) ? std::optional{std::move(saved)} : std::nullopt;
+    return captureTransferList(session, saved) ? std::optional{std::move(saved)} : std::nullopt;
 }
 
 std::optional<Destination>
-restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalog & catalog)
+restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & random, const Catalogue & catalogue)
 {
-    const unsigned scenario = saved.slot.scenario;
+    const unsigned scenario = saved.saveSlotRecord.scenario;
     session.restored = true;
-    // Even Quick Battle initializes reserves, despite having no list payload or difficulty field.
-    session.reserves.initialized = true;
-    session.reserve_detachments.initialized = true;
+    // Even Quick Battle initialises the transfer list, despite having no list payload or difficulty field.
+    session.transferList.initialised = true;
+    session.transferDetachments.initialised = true;
 
     if ((session.flags & session_flag::quickBattle) != 0)
     {
-        if (!restoreSkirmish(log, saved.players, session, catalog, scenario))
+        if (!restoreQuickBattle(log, saved.players, session, catalogue, scenario))
         {
-            log.reject(LoadFailure::Damaged, "the settings or armies of the Quick Battle don't fit");
+            log.reject(LoadFailure::Damaged, "the options or armies of the Quick Battle don't fit");
             return std::nullopt;
         }
 
@@ -198,12 +210,12 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
     session.difficulty = saved.campaign->difficulty;
     constexpr unsigned regionalFlags = slot_rules::reinforcedFlag | session_flag::tacticalSave;
 
-    if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenseSave) &&
-        (session.flags != slot_rules::reinforcedDefenseSave))
+    if (((session.flags & ~regionalFlags) != 0) && (session.flags != slot_rules::defenceSave) &&
+        (session.flags != slot_rules::reinforcedDefenceSave))
     {
-        if (!restorePreset(*saved.campaign, session, rng, catalog, scenario))
+        if (!restorePreset(*saved.campaign, session, random, catalogue, scenario))
         {
-            log.reject(LoadFailure::Damaged, "the settings or army of the preset battle don't fit");
+            log.reject(LoadFailure::Damaged, "the options or army of the preset battle don't fit");
             return std::nullopt;
         }
 
@@ -216,8 +228,8 @@ restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random 
         return std::nullopt;
     }
 
-    if (!restoreCampaignRegions(log, *saved.campaign, session, rng, catalog) ||
-        !restoreCampaignForces(log, *saved.campaign, session, catalog))
+    if (!restoreCampaignRegions(log, *saved.campaign, session, random, catalogue) ||
+        !restoreCampaignRegiments(log, *saved.campaign, session, catalogue))
     {
         log.reject(LoadFailure::Damaged, "the regions or armies of the campaign don't fit");
         return std::nullopt;

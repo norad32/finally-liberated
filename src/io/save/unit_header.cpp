@@ -3,15 +3,15 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
-#include "fl/battle/mounts.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/battle/weapon_slots.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/aircraft_pose.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "io/save/format.hpp"
 #include "io/save/load_log.hpp"
 #include <cstddef>
@@ -27,14 +27,14 @@ namespace
 
 static_assert(game_limits::routeSegments == slot_rules::routeRuns);
 
-bool restoreReplacement(LoadLog & log, const Catalog & catalog, Unit & unit, uint32_t key)
+bool restoreReplacement(LoadLog & log, const Catalogue & catalogue, Unit & unit, uint32_t key)
 {
     if (unit.unitType->key != unit_key::deathstrike)
     {
         return log.expect("replacement weapon", key, 0);
     }
 
-    return ((key <= INT16_MAX) && mountWeapon(&catalog, unit, 1, static_cast<int>(key))) ||
+    return ((key <= INT16_MAX) && setSlotWeapon(&catalogue, unit, 1, static_cast<int>(key))) ||
            log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
 }
 
@@ -42,22 +42,24 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
 {
     const UnitType & type = *unit.unitType;
     const auto & strip = battleRegion(session)->enemy.strips.at(unit.detachment);
-    const bool unused = (unit.side != session.viewer) && (session.forceCount != 0) && (session.round == 1) && (unitSlot > 0) &&
-                        (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) && (strip.at(unitSlot).facing == 0);
+    const bool unused = (unit.armyIndex != session.viewer) && (session.campaignRegimentCount != 0) && (session.turn == 1) &&
+                        (unitSlot > 0) && (strip.at(unitSlot).x == 0) && (strip.at(unitSlot).y == -2) &&
+                        (strip.at(unitSlot).facing == 0);
     const Position & position = unit.position;
     const Position & goal = unit.route.goal;
 
-    // Both parked aircraft and unused positions in a regional strip may start off-map.
+    // Both parked flyers and unused positions in a regional strip may start off-map.
     if ((position.y < 0) && (!(parked || unused) || (position.x != 0) || (position.y != -2) || (goal.x != 0) || (goal.y != -2)))
     {
         return log.reject(LoadFailure::Damaged, "position {}, {}", position.x, position.y);
     }
 
-    const int movementLimit = (type.speed * 2) + (((type.flags & unit_type_flag::variableSpeed) != 0U) ? board::dieSides : 0);
+    const int movementLimit =
+        (type.halfMovementRate * 2) + (((type.flags & unit_type_flag::variableMovementRate) != 0U) ? board::dieSides : 0);
 
     for (const Position & place : {position, goal})
     {
-        if (mapCell(session.map, place.x, place.y) == nullptr)
+        if (mapTile(session.map, place.x, place.y) == nullptr)
         {
             return log.reject(LoadFailure::Damaged, "position {}, {}", place.x, place.y);
         }
@@ -68,20 +70,20 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
         return log.reject(LoadFailure::Damaged, "flags {:#x}", unit.flags);
     }
 
-    return (unit.movement <= movementLimit) ||
-           log.reject(LoadFailure::Damaged, "movement {} instead of at most {}", unit.movement, movementLimit);
+    return (unit.movementPoints <= movementLimit) ||
+           log.reject(LoadFailure::Damaged, "movement points {} instead of at most {}", unit.movementPoints, movementLimit);
 }
 
-bool resumesTurn(const Session & session, const Unit & unit, int frame)
+bool resumesPhase(const Session & session, const Unit & unit, int frame)
 {
-    return hasRetainedLeg(session, unit) && (board::withHeading(unit.position.facing, 0) == board::advancing) &&
+    return hasRetainedLeg(session, unit) && (board::withFacing(unit.position.facing, 0) == board::advancing) &&
            (frame < board::directions) &&
-           std::cmp_equal(unit.route.runs.front().direction, board::heading(unit.position.facing));
+           std::cmp_equal(unit.route.runs.front().direction, board::facing(unit.position.facing));
 }
 
 bool keepsFacing(const Session & session, const Unit & unit, int frame, bool turning)
 {
-    const int mode = board::withHeading(unit.position.facing, 0);
+    const int mode = board::withFacing(unit.position.facing, 0);
 
     if (mode == board::standing(0))
     {
@@ -97,28 +99,29 @@ bool keepsFacing(const Session & session, const Unit & unit, int frame, bool tur
     }
 
     // A vehicle can finish its last run in advancing mode with an idle pose.
-    const bool arrived = (session.forceCount != 0) && sameTile(unit.route.goal, unit.position) &&
-                         (frame == board::heading(unit.position.facing));
+    const bool arrived = (session.campaignRegimentCount != 0) && sameTile(unit.route.goal, unit.position) &&
+                         (frame == board::facing(unit.position.facing));
     return (mode == board::advancing) && !squad && (((unit.flags & unit_flag::acted) != 0U) || arrived || turning);
 }
 
 } // namespace
 
-// Handover can interrupt a turn into the last leg. The vehicle rests on
+// Handover can interrupt a rotation into the last leg. The vehicle rests on
 // reload but keeps the run until another order replaces it.
 bool hasRetainedLeg(const Session & session, const Unit & unit)
 {
-    constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::aircraft | unit_flag::squad;
+    constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::flyer | unit_flag::squad;
     const Route & route = unit.route;
 
-    if ((session.forceCount == 0) || (session.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))
+    if ((session.campaignRegimentCount == 0) || (session.campaignTurn == 0U) || (route.count != 1) ||
+        ((unit.flags & invalidRouteFlags) != 0U))
     {
         return false;
     }
 
     const Run run = route.runs.front();
 
-    if ((run.length == 0U) || (run.direction > slot_rules::lastHeading))
+    if ((run.length == 0U) || (run.direction > slot_rules::lastFacing))
     {
         return false;
     }
@@ -129,7 +132,7 @@ bool hasRetainedLeg(const Session & session, const Unit & unit)
     {
         end = board::adjacent(end, run.direction);
 
-        if (mapCell(session.map, end.x, end.y) == nullptr)
+        if (mapTile(session.map, end.x, end.y) == nullptr)
         {
             return false;
         }
@@ -144,8 +147,8 @@ battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame)
     record.x = static_cast<int16_t>(unit.position.x);
     record.y = static_cast<int16_t>(unit.position.y);
     record.flags = unit.flags;
-    record.movement = unit.movement;
-    record.uses = unit.uses;
+    record.movementPoints = unit.movementPoints;
+    record.shotsRemaining = unit.shotsRemaining;
     record.snapFireShots = unit.snapFireShots;
     record.facing = unit.position.facing;
     record.formationX = unit.formationX;
@@ -170,14 +173,14 @@ battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame)
 std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
                                             const battle_file::UnitRecord & record,
                                             const Session & session,
-                                            const Catalog & catalog,
+                                            const Catalogue & catalogue,
                                             Unit & unit,
                                             int unitSlot)
 {
     unit.position = {.x = record.x, .y = record.y, .facing = record.facing};
     unit.flags = record.flags;
-    unit.movement = record.movement;
-    unit.uses = record.uses;
+    unit.movementPoints = record.movementPoints;
+    unit.shotsRemaining = record.shotsRemaining;
     unit.snapFireShots = record.snapFireShots;
     unit.formationX = record.formationX;
     unit.formationY = record.formationY;
@@ -190,7 +193,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
         unit.route.runs.at(i) = Run{.length = length, .direction = direction};
     }
 
-    if (!restoreReplacement(log, catalog, unit, record.replacement))
+    if (!restoreReplacement(log, catalogue, unit, record.replacement))
     {
         return std::nullopt;
     }
@@ -198,7 +201,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
     const int frame = record.frame;
     unit.id = UnitId{record.id};
     unit.engagements = record.engagements;
-    const bool parked = isParkedAircraft(session, unit);
+    const bool parked = isParkedFlyer(session, unit);
     // A walk that was interrupted can leave this flag behind.
     unit.flags &= ~unit_flag::inTransit;
 
@@ -210,8 +213,8 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    const int mode = board::withHeading(unit.position.facing, 0);
-    const bool turning = resumesTurn(session, unit, frame);
+    const int mode = board::withFacing(unit.position.facing, 0);
+    const bool turning = resumesPhase(session, unit, frame);
     const UnitHeader header{.frame = frame, .parked = parked};
 
     if ((unit.route.count != 0) && !hasRetainedLeg(session, unit))
@@ -221,14 +224,14 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
 
     if (!keepsFacing(session, unit, frame, turning))
     {
-        unit.position.facing = board::standing(board::heading(unit.position.facing));
+        unit.position.facing = board::standing(board::facing(unit.position.facing));
     }
 
-    // The squad had turned its order, but not its figures.
+    // The squad had turned its order, but not its squad members.
     if ((squadSize(*unit.unitType) > 1) && (mode == board::advancing) && (frame < board::directions))
     {
-        unit.route.heading = frame;
-        unit.route.rotating = frame != board::heading(unit.position.facing);
+        unit.route.facing = frame;
+        unit.route.rotating = frame != board::facing(unit.position.facing);
     }
 
     return header;

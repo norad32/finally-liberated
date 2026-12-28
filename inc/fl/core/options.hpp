@@ -6,7 +6,7 @@ struct Options
     int effects;
     int voices;
     int grid;
-    int movies;
+    int cinematics;
     int watch_ai;
     int autosave;
 };
