@@ -692,8 +692,9 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool &
 
             if (ok && (squadSize(*unitType) > 1) && (unitType->type != 0))
             {
-                art->children.reset(new (std::nothrow) UnitArt{});
-                ok = art->children && loadUnitArt(game, set.asFile(), art->children.get(), unitType, armyIndex, unitType->type);
+                art->squadMembers.reset(new (std::nothrow) UnitArt{});
+                ok = art->squadMembers &&
+                     loadUnitArt(game, set.asFile(), art->squadMembers.get(), unitType, armyIndex, unitType->type);
             }
 
             if (!ok)
@@ -965,9 +966,9 @@ const UnitTiming & timingOf(BattleTiming & timing, const UnitArt & art)
 
     UnitTiming & times = timing.units.emplace_back(unitTiming(art));
 
-    if (art.children)
+    if (art.squadMembers)
     {
-        times.members = std::make_unique<UnitTiming>(unitTiming(*art.children));
+        times.squadMembers = std::make_unique<UnitTiming>(unitTiming(*art.squadMembers));
     }
 
     return times;
@@ -1096,13 +1097,14 @@ bool validDeploymentSequence(const DeploymentPoses::Sequence & sequence)
 bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
 {
     const auto & type = *sheet.unitType;
-    const int members = squadSize(type);
+    const int squadMembers = squadSize(type);
     const auto load = [&](int key, DeploymentPoses & poses)
     {
         return actions(game, set, key, 0, board::directions, poses.idle) &&
                std::ranges::all_of(poses.idle, validDeploymentSequence) &&
-               ((members != board::squadMembers) || (actions(game, set, key, board::dugIn, board::directions, poses.dugIn) &&
-                                                     std::ranges::all_of(poses.dugIn, validDeploymentSequence)));
+               ((squadMembers != board::squadMembers) ||
+                (actions(game, set, key, board::dugIn, board::directions, poses.dugIn) &&
+                 std::ranges::all_of(poses.dugIn, validDeploymentSequence)));
     };
 
     if (!load(type.key % sprite_art::keyModulus, sheet.squadLeader))
@@ -1110,10 +1112,10 @@ bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
         return false;
     }
 
-    if ((members > 1) && (type.type != 0))
+    if ((squadMembers > 1) && (type.type != 0))
     {
-        sheet.children.reset(new (std::nothrow) DeploymentPoses{});
-        return sheet.children && load(type.type, *sheet.children);
+        sheet.squadMembers.reset(new (std::nothrow) DeploymentPoses{});
+        return sheet.squadMembers && load(type.type, *sheet.squadMembers);
     }
 
     return true;

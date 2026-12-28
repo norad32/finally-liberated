@@ -32,7 +32,7 @@ TEST_CASE_METHOD(test_support::Impact,
     const UnitType infantry{.price = 100, .flags = unit_type_flag::infantry};
     Unit & squad = add(infantry, 0, target->position);
     squad.flags |= unit_flag::squad;
-    squad.memberDelays = {1, 1, 1, 1, 1};
+    squad.squadMemberDelays = {1, 1, 1, 1, 1};
     land(lifta).data = LiftBeam{.last = true, .collision = session->unitIndex(squad)};
     resolve();
     resolve();

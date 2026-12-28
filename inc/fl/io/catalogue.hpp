@@ -250,7 +250,7 @@ struct UnitType
         return static_cast<UnitClass>((flags & unit_type_flag::classMask) >> 4U);
     }
 
-    // Several models on one tile.
+    // Several squad members on one tile.
     [[nodiscard]] constexpr bool isSquad() const
     {
         return (unitClass() == UnitClass::Infantry) || (unitClass() == UnitClass::Cavalry) || (unitClass() == UnitClass::Bike);

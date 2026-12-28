@@ -188,7 +188,7 @@ struct SquadRepair
 
     SquadRepair()
     {
-        unit.memberDelays.fill(1);
+        unit.squadMemberDelays.fill(1);
         record = save_io::captureSquadPose(unit);
     }
 };
@@ -203,15 +203,15 @@ TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_ReportNothing_If_RecordIs
 
 TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_UseFirstPositions_If_CopiesDiffer", "[io][save][repair]")
 {
-    record.scatterX.front() = 7;
+    record.memberOffsetsX.front() = 7;
     restoreSquadPose(log, record, unit, infantrySize);
-    CHECK(unit.scatter.front().front() == 7);
+    CHECK(unit.memberOffsets.front().front() == 7);
     CHECK(log.repairs() == Repairs{"the two copies of the figure positions differ"});
 }
 
 TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountFigures", "[io][save][repair]")
 {
-    record.members = 0x0ff0;
+    record.squadMembers = 0x0ff0;
     restoreSquadPose(log, record, unit, infantrySize);
     CHECK_FALSE(unit.isAlive(0));
     CHECK(unit.isAlive(1));

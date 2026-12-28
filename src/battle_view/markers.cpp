@@ -116,7 +116,7 @@ void mark(Game & game, const battle_event::MoveUndone & event)
         /* The follow marker is attached relative to the squad leader's
            rounded pixel anchor, not relative to the cell. */
         const Pixel offset = memberOffset(unit, 4);
-        const Member & squadLeader = unit.members.at(4);
+        const SquadMember & squadLeader = unit.squadMembers.at(4);
         const int stagger = (binary::parity(event.from.x) == 0) ? board::elevationStep : 0;
         session.battleView->marker_dx += offset.x - (squadLeader.x - (event.from.x * board::tilePixels));
         session.battleView->marker_dy += offset.y - (squadLeader.y - (event.from.y * board::tilePixels) - stagger);

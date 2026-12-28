@@ -985,8 +985,8 @@ int facingToPointer(const Session & session, const Unit & unit, Input input)
     {
         if (unit.arrived || unit.route.active)
         {
-            x = unit.members.at(4).x;
-            y = unit.members.at(4).y;
+            x = unit.squadMembers.at(4).x;
+            y = unit.squadMembers.at(4).y;
         }
         else
         {

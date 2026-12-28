@@ -55,16 +55,16 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalPulseIsNea
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
-    target->memberDelays = {1, 1, 1, 1, 1};
+    target->squadMemberDelays = {1, 1, 1, 1, 1};
     land({.state = finalPulse});
-    CHECK(target->memberDelays == std::array<uint8_t, 5>{});
+    CHECK(target->squadMemberDelays == std::array<uint8_t, 5>{});
 }
 
 TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareSquad_If_ItKeepsItsFeet", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
-    target->memberDelays = {1, 1, 1, 1, 1};
+    target->squadMemberDelays = {1, 1, 1, 1, 1};
     land({.state = 1, .impactRoll = 2});
     CHECK_FALSE(destroyed());
 }
@@ -152,6 +152,6 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_V
     land({.state = finalPulse});
     CHECK(events == std::vector<Event>{battle_event::ActionTraced{.site = "land_push:1", .unitIndex = 1},
                                        battle_event::MotionStopped{.unitIndex = 1},
-                                       battle_event::MemberLost{.unitIndex = 1},
+                                       battle_event::SquadMemberLost{.unitIndex = 1},
                                        battle_event::WreckIgnited{.fallenIndex = 0}});
 }

@@ -641,8 +641,8 @@ struct SquadMove : Orders
             timing->walk.at(d) = {.steps = {{{.ms = 40, .dx = dx.at(d), .dy = dy.at(d)}}}, .count = 1};
         }
 
-        shooter->memberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
-        session->zoom = 2;                         // The whole map fits, so the view never pans.
+        shooter->squadMemberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
+        session->zoom = 2;                              // The whole map fits, so the view never pans.
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
@@ -651,7 +651,7 @@ struct SquadMove : Orders
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
-    [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->members, &Member::walking); }
+    [[nodiscard]] bool isWalking() const { return std::ranges::any_of(shooter->squadMembers, &SquadMember::walking); }
 
     // The activity ends while the squad leader still waits for the others halfway through the last step.
     void spendLastPoint()
@@ -719,11 +719,11 @@ TEST_CASE_METHOD(SquadMove, "ChargeTarget_Should_EndCharge_If_TargetIsForgotten"
     CHECK(shooter->position.y == 5);
 }
 
-TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_WalkingModelDies", "[battle][orders]")
+TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_WalkingSquadMemberDies", "[battle][orders]")
 {
     REQUIRE(issueOrder(*game, 10, 7));
-    REQUIRE(shooter->members.at(1).walking);
-    shooter->memberDelays.at(1) = 0;
+    REQUIRE(shooter->squadMembers.at(1).walking);
+    shooter->squadMemberDelays.at(1) = 0;
     CHECK(finish());
     CHECK(shooter->position.y == 7);
 }
@@ -732,7 +732,7 @@ TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_MateGotNewOrderDuri
 {
     Unit & mate = add(type, 0, {.x = 13, .y = 4, .facing = shooter->position.facing});
     mate.flags |= unit_flag::squad;
-    mate.memberDelays = shooter->memberDelays;
+    mate.squadMemberDelays = shooter->squadMemberDelays;
     mate.movement = 9;
     spendLastPoint();
     chargeTarget(*game, *shooter, *target);
@@ -745,7 +745,7 @@ TEST_CASE_METHOD(SquadMove, "IssueOrder_Should_FinishMove_If_MateGotNewOrderDuri
     CHECK_FALSE(isWalking());
 }
 
-TEST_CASE_METHOD(SquadMove, "UndoOrder_Should_StopModels_If_LastStepIsStillRunning", "[battle][orders]")
+TEST_CASE_METHOD(SquadMove, "UndoOrder_Should_StopSquadMembers_If_LastStepIsStillRunning", "[battle][orders]")
 {
     spendLastPoint();
     REQUIRE(shooter->undo.valid);
@@ -804,10 +804,10 @@ TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][order
     shooter->dugIn = true;
     const int movement = shooter->movement;
     const auto dice = game->rng.state;
-    shooter->followersDugIn = true;
+    shooter->squadMembersDugIn = true;
     CHECK(leaveCover(*game, *shooter));
     CHECK_FALSE(shooter->dugIn);
-    CHECK_FALSE(shooter->followersDugIn);
+    CHECK_FALSE(shooter->squadMembersDugIn);
     CHECK(shooter->movement == movement);
     CHECK(game->rng.state == dice);
     CHECK_FALSE(leaveCover(*game, *shooter));
@@ -839,7 +839,7 @@ struct LastStep : Orders
     {
         shooter->flags |= unit_flag::squad;
         shooter->movement = 0;
-        shooter->members.at(board::squadLeader).action = board::withHeading(board::advancing, 1);
+        shooter->squadMembers.at(board::squadLeader).action = board::withHeading(board::advancing, 1);
         shooter->route = Route{.goal = shooter->position, .next = planned, .active = true, .finishing = true};
     }
 };

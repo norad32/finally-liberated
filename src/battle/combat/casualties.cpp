@@ -94,24 +94,24 @@ void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
     refreshStructures(battlefield, target.position, target.position);
 }
 
-int loseMember(BattleGame & game, Unit & target, bool armed)
+int loseSquadMember(BattleGame & game, Unit & target, bool armed)
 {
     beginCasualty(game, target);
     Battlefield & battlefield = game.battlefield;
     int16_t * loss = &battlefield.armies.at(target.armyIndex).losses.at(target.detachment);
-    int member = 4;
-    const int children = combat::survivors(target) - 1;
+    int squadMember = 4;
+    const int otherSquadMembers = combat::survivors(target) - 1;
 
-    if (target.isSquad() && (children > 0))
+    if (target.isSquad() && (otherSquadMembers > 0))
     {
         *loss = chargeLoss(*loss, target, 3);
-        int rank = Dice{game.rng}.roll("remove_figure:1") % children;
+        int rank = Dice{game.rng}.roll("remove_figure:1") % otherSquadMembers;
 
         for (int i = 0; i < 4; i++)
         {
             if (target.isAlive(i) && ((rank--) == 0))
             {
-                member = i;
+                squadMember = i;
                 break;
             }
         }
@@ -121,7 +121,7 @@ int loseMember(BattleGame & game, Unit & target, bool armed)
         loseUnit(game, target, armed, loss);
     }
 
-    return member;
+    return squadMember;
 }
 
 } // namespace
@@ -146,52 +146,52 @@ namespace
 
 /* Record the actual sprite position. A completed walk can stop a few pixels short of the
    projected formation. */
-Pixel bodyPosition(const Battlefield & battlefield, const Unit & unit, int member)
+Pixel bodyPosition(const Battlefield & battlefield, const Unit & unit, int squadMember)
 {
     const bool squad = unit.isSquad();
 
     if (squad && unit.arrived)
     {
-        return {.x = unit.members.at(member).x, .y = unit.members.at(member).y};
+        return {.x = unit.squadMembers.at(squadMember).x, .y = unit.squadMembers.at(squadMember).y};
     }
 
     Pixel offset;
 
     if (squad)
     {
-        offset = memberOffset(unit, member);
+        offset = memberOffset(unit, squadMember);
     }
 
     return {.x = (unit.position.x * board::tilePixels) + offset.x, .y = groundY(battlefield.map, unit.position) + offset.y};
 }
 
-void showCasualty(BattleGame & game, Unit & target, int member)
+void showCasualty(BattleGame & game, Unit & target, int squadMember)
 {
     const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
-    game.events(battle_event::MemberLost{.unitIndex = battlefield.unitIndex(target)});
-    const int rotation = Dice{game.rng}.roll(member == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
+    game.events(battle_event::SquadMemberLost{.unitIndex = battlefield.unitIndex(target)});
+    const int rotation = Dice{game.rng}.roll(squadMember == board::squadLeader ? "raw_casualty:1" : "remove_figure:2") % 3;
     const bool squad = target.isSquad();
     Fallen & item = battle->fallen.at(battle->fallenCount);
     item.inSquad = squad;
     item.key = target.unitType->key;
     item.cell = target.position;
-    const Pixel point = bodyPosition(battlefield, target, member);
+    const Pixel point = bodyPosition(battlefield, target, squadMember);
     item.x = point.x;
     item.y = point.y;
     battle->fallenCount++;
 
     if (squad)
     {
-        target.memberDelays.at(member) = 0;
+        target.squadMemberDelays.at(squadMember) = 0;
 
-        /* A reused child sprite stays hidden until reload. A falling squad leader, by contrast, becomes
+        /* A reused squad member sprite stays hidden until reload. A falling squad leader, by contrast, becomes
            visible immediately. */
-        if ((member == board::squadLeader) || hasLineOfSight(battlefield.viewer, target))
+        if ((squadMember == board::squadLeader) || hasLineOfSight(battlefield.viewer, target))
         {
-            game.events(battle_event::ModelFell{
+            game.events(battle_event::SquadMemberFell{
                 .unitIndex = battlefield.unitIndex(target),
-                .member = member,
+                .squadMember = squadMember,
                 .fallenIndex = battle->fallenCount - 1,
             });
         }
@@ -200,7 +200,7 @@ void showCasualty(BattleGame & game, Unit & target, int member)
     const int frame = unitFrame(target);
     constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool dugIn = member == board::squadLeader ? binary::masked(frame, dugInBit) != 0 : target.followersDugIn;
+    const bool dugIn = squadMember == board::squadLeader ? binary::masked(frame, dugInBit) != 0 : target.squadMembersDugIn;
     const auto direction = static_cast<unsigned>(board::heading(frame + rotation - 1));
     item.frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 
@@ -256,9 +256,9 @@ void removePassengers(BattleGame & game, Unit & target)
     {
         Unit * transport;
         int passengerOrder;
-        int member;
+        int squadMember;
     };
-    std::vector<Manifest> pending{{.transport = &target, .passengerOrder = 1, .member = 0}};
+    std::vector<Manifest> pending{{.transport = &target, .passengerOrder = 1, .squadMember = 0}};
 
     while (!pending.empty())
     {
@@ -268,7 +268,7 @@ void removePassengers(BattleGame & game, Unit & target)
         {
             if (frame.transport != &target)
             {
-                frame.transport->memberDelays.at(frame.member) = 0;
+                frame.transport->squadMemberDelays.at(frame.squadMember) = 0;
             }
 
             pending.pop_back();
@@ -284,29 +284,29 @@ void removePassengers(BattleGame & game, Unit & target)
 
         while (!current->isDestroyed())
         {
-            const int member = loseMember(game, *current, false);
+            const int squadMember = loseSquadMember(game, *current, false);
 
             if (current->isDestroyed() && ((current->unitType->flags & unit_type_flag::transport) != 0U))
             {
-                pending.push_back({.transport = current, .passengerOrder = 1, .member = member});
+                pending.push_back({.transport = current, .passengerOrder = 1, .squadMember = squadMember});
                 break;
             }
 
-            current->memberDelays.at(member) = 0;
+            current->squadMemberDelays.at(squadMember) = 0;
         }
     }
 }
 
 } // namespace
 
-void combat::removeMember(BattleGame & game, Unit & target, bool armed)
+void combat::removeSquadMember(BattleGame & game, Unit & target, bool armed)
 {
     if (target.isDestroyed())
     {
         return;
     }
 
-    const int member = loseMember(game, target, armed);
+    const int squadMember = loseSquadMember(game, target, armed);
 
     if (target.isDestroyed() && ((target.unitType->flags & unit_type_flag::transport) != 0U))
     {
@@ -315,11 +315,11 @@ void combat::removeMember(BattleGame & game, Unit & target, bool armed)
 
     if (armed)
     {
-        showCasualty(game, target, member);
+        showCasualty(game, target, squadMember);
     }
     else
     {
-        target.memberDelays.at(member) = 0;
+        target.squadMemberDelays.at(squadMember) = 0;
     }
 }
 
@@ -327,15 +327,15 @@ void combat::thinSquad(BattleGame & game, Unit & target)
 {
     while (target.isSquad() && (combat::survivors(target) > 1))
     {
-        combat::removeMember(game, target, true);
+        combat::removeSquadMember(game, target, true);
     }
 }
 
-void combat::removeAllMembers(BattleGame & game, Unit & target, bool armed)
+void combat::removeAllSquadMembers(BattleGame & game, Unit & target, bool armed)
 {
     while (!target.isDestroyed())
     {
-        combat::removeMember(game, target, armed);
+        combat::removeSquadMember(game, target, armed);
     }
 }
 
@@ -343,7 +343,7 @@ void combat::casualty(BattleGame & game, Unit & unit, const char * site)
 {
     game.events(battle_event::ActionTraced{.site = site, .unitIndex = game.battlefield.unitIndex(unit)});
 
-    combat::removeMember(game, unit, true);
+    combat::removeSquadMember(game, unit, true);
 }
 
 void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
@@ -361,11 +361,11 @@ void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
 
 void withdrawLoss(BattleGame & game, Unit & unit)
 {
-    /* No weapon: the children are removed in random order, but there
+    /* No weapon: the other squad members are removed in random order, but there
        are no falling-pose draws, blocked cells or battle-list entries. */
     game.events(battle_event::ActionTraced{.site = "withdraw_actors:1", .unitIndex = game.battlefield.unitIndex(unit)});
 
-    combat::removeAllMembers(game, unit, false);
+    combat::removeAllSquadMembers(game, unit, false);
 }
 
 bool combat::advanceCrash(BattleGame & game, int fallenIndex, int elapsed)

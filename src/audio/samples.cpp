@@ -619,7 +619,7 @@ void motionSound(Game * game, const Unit * unit)
     const MotionSound sound = motion.at(soundGroup);
     int key = sound.loop;
     // The fifth squad member does not participate in movement sound selection.
-    const auto rolls = std::span{unit->memberDelays}.first<4>();
+    const auto rolls = std::span{unit->squadMemberDelays}.first<4>();
 
     if ((soundGroup <= lastRollGroup) && std::ranges::any_of(rolls, [](uint8_t roll) { return roll != 0; }))
     {

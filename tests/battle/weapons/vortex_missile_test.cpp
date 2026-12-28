@@ -9,7 +9,7 @@ TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_DestroyEveryoneInsid
 {
     makeSquad();
     weapon::vortexDamage(*game, {.weapon = &gun, .centre = target->position});
-    CHECK(members() == 0);
+    CHECK(squadMembers() == 0);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "VortexDamage_Should_LeaveNoBodies", "[battle][weapons]")

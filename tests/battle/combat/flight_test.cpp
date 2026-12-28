@@ -76,7 +76,7 @@ TEST_CASE("AdvanceDrop_Should_LandWithSquadLeader_If_SquadMemberIsStillFalling",
 {
     UnitTiming timing;
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
-    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .memberDelays = {8, 0, 0, 0, 1}};
+    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .squadMemberDelays = {8, 0, 0, 0, 1}};
     Flight flight{.steps = 2};
     Drop drop{.delay = {}};
     REQUIRE(advanceDrop(unit, flight, drop, 21));

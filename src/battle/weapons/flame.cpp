@@ -61,9 +61,9 @@ void addFireBetween(Battle & battle, Dice dice, Pixel from, Pixel to)
 void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapon & weapon)
 {
     const Battlefield & battlefield = game.battlefield;
-    const bool eachModel = unit.isSquad() && unit.unitType->isInfantry();
+    const bool eachSquadMember = unit.isSquad() && unit.unitType->isInfantry();
 
-    for (int left = eachModel ? combat::survivors(unit) : 1; left > 0; left--)
+    for (int left = eachSquadMember ? combat::survivors(unit) : 1; left > 0; left--)
     {
         if (Dice{game.rng}.roll("sweep_cell:1") % board::percent > hitChance(battlefield, attacker, unit, 0))
         {
@@ -74,7 +74,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
 
         if (result == combat::ImpactResult::Penetrated)
         {
-            if (eachModel)
+            if (eachSquadMember)
             {
                 combat::casualty(game, unit, "sweep_cell:1");
             }
@@ -87,7 +87,7 @@ void burnUnit(BattleGame & game, const Unit & attacker, Unit & unit, const Weapo
                 combat::impactLoss(game, unit, "sweep_cell:1");
             }
         }
-        else if ((result == combat::ImpactResult::Intercepted) && !eachModel)
+        else if ((result == combat::ImpactResult::Intercepted) && !eachSquadMember)
         {
             game.events(battle_event::ShieldHit{.unitIndex = battlefield.unitIndex(unit)});
             combat::shieldHit(game, unit, weapon, true);

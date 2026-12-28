@@ -44,9 +44,9 @@ struct SquadSave : test_support::BattleSave
 
 } // namespace
 
-TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_RepeatHorizontalSquadScatterInPlaceOfVertical", "[io][save][squad]")
+TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_RepeatHorizontalMemberOffsetsInPlaceOfVertical", "[io][save][squad]")
 {
-    squad.scatter = {{{-2, 1}, {1, 0}, {-1, 2}, {2, -1}, {0, 1}}};
+    squad.memberOffsets = {{{-2, 1}, {1, 0}, {-1, 2}, {2, -1}, {0, 1}}};
     CHECK(savedPose().starts_with("\xfe\x01\xff\x02\0\xfe\x01\xff\x02\0"sv));
 }
 
@@ -57,15 +57,15 @@ TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_WriteSignedSquadCoordinatesByAxis",
     CHECK(savedPose().substr(18, 4) == "\xfd\xff\x02\x01"sv);
 }
 
-TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountSquadLeader_If_AllOtherMembersAreLost", "[io][save][squad]")
+TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_CountSquadLeader_If_AllOtherSquadMembersAreLost", "[io][save][squad]")
 {
-    squad.memberDelays.back() = 3;
+    squad.squadMemberDelays.back() = 3;
     CHECK(savedPose().substr(30, 2) == "\x01\0"sv);
 }
 
 TEST_CASE_METHOD(SquadSave, "SaveSlot_Should_KeepGapsInSurvivingSquadMembers", "[io][save][squad]")
 {
-    squad.memberDelays = {2, 0, 0, 3, 1};
+    squad.squadMemberDelays = {2, 0, 0, 3, 1};
     CHECK(savedPose().ends_with("\x0f\xf0"sv));
 }
 

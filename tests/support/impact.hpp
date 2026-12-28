@@ -56,12 +56,12 @@ struct Impact : Skirmish
     {
         foe.flags = unit_type_flag::infantry;
         target->flags |= unit_flag::squad;
-        target->memberDelays = {1, 1, 1, 1, 1};
+        target->squadMemberDelays = {1, 1, 1, 1, 1};
     }
 
-    [[nodiscard]] int members() const
+    [[nodiscard]] int squadMembers() const
     {
-        return static_cast<int>(std::ranges::count_if(target->memberDelays, [](int n) { return n != 0; }));
+        return static_cast<int>(std::ranges::count_if(target->squadMemberDelays, [](int n) { return n != 0; }));
     }
     [[nodiscard]] bool destroyed() const { return (target->flags & unit_flag::destroyed) != 0U; }
 };

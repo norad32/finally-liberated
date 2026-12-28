@@ -17,32 +17,32 @@ struct Poses : test_support::Skirmish
 
 } // namespace
 
-TEST_CASE_METHOD(Poses, "ScatterSquadMembers_Should_RestartAnimation", "[battle_view][poses]")
+TEST_CASE_METHOD(Poses, "PositionSquadMembers_Should_RestartAnimation", "[battle_view][poses]")
 {
     view().poseFrame.fill(3);
     view().poseDelay.fill(40);
-    scatterSquadMembers(*game, *shooter);
+    positionSquadMembers(*game, *shooter);
     CHECK(std::ranges::count(view().poseFrame, 0) == board::squadMembers);
     CHECK(std::ranges::count(view().poseDelay, 0) == board::squadMembers);
 }
 
-TEST_CASE_METHOD(Poses, "Listen_Should_LetEachModelRecoilForItsOwnTime", "[battle_view][poses]")
+TEST_CASE_METHOD(Poses, "Listen_Should_LetEachSquadMemberRecoilForItsOwnTime", "[battle_view][poses]")
 {
     shooter->flags |= unit_flag::squad;
-    shooter->memberDelays = {1, 2, 3, 4, 5};
+    shooter->squadMemberDelays = {1, 2, 3, 4, 5};
     game->events(battle_event::RecoilStarted{.unitIndex = 0, .durationMs = 100, .frames = 2});
     CHECK(view().poseDelay.front() == -102);
     CHECK(view().poseDelay.at(board::squadLeader) == -110);
 }
 
-TEST_CASE_METHOD(Poses, "Listen_Should_KeepFrameOfModel_If_ItsPlaceStaysTheSame", "[battle_view][poses]")
+TEST_CASE_METHOD(Poses, "Listen_Should_KeepFrameOfSquadMember_If_ItsPlaceStaysTheSame", "[battle_view][poses]")
 {
     timing->idleCount.fill(4);
     shooter->flags |= unit_flag::squad;
-    shooter->memberDelays.fill(1);
+    shooter->squadMemberDelays.fill(1);
     view().poseFrame.fill(1);
     view().poseDelay.fill(40);
-    battle_event::SquadSnapped snapped{.unitIndex = 0, .previousPlaces = shooter->scatter};
+    battle_event::SquadSnapped snapped{.unitIndex = 0, .previousPlaces = shooter->memberOffsets};
     snapped.previousPlaces.front() = {5, 5};
     game->events(snapped);
     CHECK(view().poseFrame.front() == 0);

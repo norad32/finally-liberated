@@ -55,7 +55,7 @@ void play(Game & game, const battle_event::BlastLanded & event)
     areaSound(&game, event.weapon);
 }
 
-void play(Game & game, const battle_event::MemberLost & event)
+void play(Game & game, const battle_event::SquadMemberLost & event)
 {
     lossSound(&game, &game.session.units.at(event.unitIndex));
 }

@@ -50,8 +50,8 @@ bool inView(const Session * session, const Unit * unit)
 
     if (((unit->flags & unit_flag::squad) != 0U) && (unit->route.active || unit->arrived))
     {
-        x = unit->members.at(4).x;
-        y = unit->members.at(4).y;
+        x = unit->squadMembers.at(4).x;
+        y = unit->squadMembers.at(4).y;
     }
     else if ((unit->flags & unit_flag::squad) != 0U)
     {

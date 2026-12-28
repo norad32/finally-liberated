@@ -118,8 +118,8 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     {
         if (unit.arrived)
         {
-            x = unit.members.at(board::squadLeader).x;
-            y = unit.members.at(board::squadLeader).y;
+            x = unit.squadMembers.at(board::squadLeader).x;
+            y = unit.squadMembers.at(board::squadLeader).y;
         }
         else
         {
@@ -142,7 +142,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     for (int i = 0; i < board::squadMembers; i++)
     {
         const Pixel offset = memberOffset(unit, i);
-        unit.members.at(i) = Member{
+        unit.squadMembers.at(i) = SquadMember{
             .x = (boarding ? x : tx) + offset.x,
             .y = (boarding ? y : ty) + offset.y,
             .endX = (boarding ? tx : x) + offset.x,
@@ -155,7 +155,7 @@ void transfer(const Battlefield & battlefield, Unit & unit, const Unit & transpo
     }
 }
 
-void movePassenger(const Unit & unit, Member & member)
+void movePassenger(const Unit & unit, SquadMember & squadMember)
 {
     /* Use the original slope and round the intercept separately, including for negative
        slopes. */
@@ -164,13 +164,13 @@ void movePassenger(const Unit & unit, Member & member)
 
     if (abs(dx) >= abs(dy))
     {
-        member.x += dx < 0 ? -transferStep : transferStep;
-        member.y = member.endY - (member.endX * dy / dx) + (member.x * dy / dx);
+        squadMember.x += dx < 0 ? -transferStep : transferStep;
+        squadMember.y = squadMember.endY - (squadMember.endX * dy / dx) + (squadMember.x * dy / dx);
     }
     else
     {
-        member.y += dy < 0 ? -transferStep : transferStep;
-        member.x = member.endX - (member.endY * dx / dy) + (member.y * dx / dy);
+        squadMember.y += dy < 0 ? -transferStep : transferStep;
+        squadMember.x = squadMember.endX - (squadMember.endY * dx / dy) + (squadMember.y * dx / dy);
     }
 }
 
@@ -185,37 +185,37 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
             continue;
         }
 
-        Member & member = unit.members.at(i);
-        const auto & steps = memberTiming(unit.timing, i).walk.at(board::heading(member.action));
-        member.delay -= elapsed;
+        SquadMember & squadMember = unit.squadMembers.at(i);
+        const auto & steps = squadMemberTiming(unit.timing, i).walk.at(board::heading(squadMember.action));
+        squadMember.delay -= elapsed;
 
-        while (member.walking && (member.delay <= 0))
+        while (squadMember.walking && (squadMember.delay <= 0))
         {
-            if (member.wait == 0)
+            if (squadMember.wait == 0)
             {
-                member.walking = false;
+                squadMember.walking = false;
                 break;
             }
 
-            member.wait--;
-            movePassenger(unit, member);
+            squadMember.wait--;
+            movePassenger(unit, squadMember);
 
-            if (member.frame >= steps.count)
+            if (squadMember.frame >= steps.count)
             {
-                member.frame = 0;
+                squadMember.frame = 0;
             }
 
-            member.delay += steps.steps.at(member.frame++).ms + unit.memberDelays.at(i);
+            squadMember.delay += steps.steps.at(squadMember.frame++).ms + unit.squadMemberDelays.at(i);
         }
     }
 
-    if (!unit.members.at(board::squadLeader).walking)
+    if (!unit.squadMembers.at(board::squadLeader).walking)
     {
         unit.transferAction = 0;
 
-        for (Member & member : unit.members)
+        for (SquadMember & squadMember : unit.squadMembers)
         {
-            member.walking = false;
+            squadMember.walking = false;
         }
 
         if (unit.transportId)
@@ -224,7 +224,7 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
         }
         else
         {
-            scatterSquadMembers(game, unit);
+            positionSquadMembers(game, unit);
         }
     }
 }

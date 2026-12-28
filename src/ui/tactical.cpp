@@ -953,15 +953,15 @@ void prepareBattlePoses(Game * game, Session * session)
         }
 
         std::array<std::array<int8_t, 2>, board::squadMembers> deployed{};
-        memcpy(deployed.data(), unit->scatter.data(), sizeof deployed);
-        scatterSquadMembers(*game, *unit);
+        memcpy(deployed.data(), unit->memberOffsets.data(), sizeof deployed);
+        positionSquadMembers(*game, *unit);
 
         /* Keep the next SET frame if the action and anchor are unchanged. The stopped clock has
            not painted a frame yet. */
         for (int j = 0; j < board::squadMembers; j++)
         {
             unitView.nextPose.at(j) = session->painted && ((unit->flags & unit_flag::squad) != 0U) &&
-                                      (memcmp(deployed.at(j).data(), unit->scatter.at(j).data(), 2) == 0);
+                                      (memcmp(deployed.at(j).data(), unit->memberOffsets.at(j).data(), 2) == 0);
         }
     }
 

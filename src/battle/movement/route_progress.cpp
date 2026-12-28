@@ -81,7 +81,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
     if (!route.active)
     {
-        // A new order can replace the route while the models still take their last step.
+        // A new order can replace the route while the squad members still take their last step.
         unit.arrived |= isSquadWalking(unit);
 
         if (unit.arrived)
@@ -91,8 +91,8 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 
         if (route.finishing)
         {
-            /* Stopping the squad leader for the announcement leaves each child's run callback active. */
-            route.finishing = unit.areFollowersWalking();
+            /* Stopping the squad leader for the announcement leaves each squad member's run callback active. */
+            route.finishing = unit.areSquadMembersWalking();
         }
 
         return true;
@@ -116,7 +116,7 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
 
 void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
 {
-    const auto & squadLeader = unit.members.at(board::squadLeader);
+    const auto & squadLeader = unit.squadMembers.at(board::squadLeader);
     const int x = squadLeader.x;
     const int y = squadLeader.y;
 
@@ -173,7 +173,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
         if ((!route.charging || !unit.isSquad()) && snapFire(game, unit))
         {
             routes::stop(game, unit);
-            route.finishing = game.battlefield.battle->finishingStep = unit.areFollowersWalking();
+            route.finishing = game.battlefield.battle->finishingStep = unit.areSquadMembersWalking();
         }
         else if ((route.count == 0) && !sameTile(unit.position, route.goal))
         {
@@ -270,12 +270,12 @@ namespace
 
 void snapDestination(BattleGame & game, Unit & unit)
 {
-    const bool dugIn = unit.followersDugIn;
-    const auto places = unit.scatter;
-    scatterSquadMembers(unit, CosmeticRandom{game.rng});
+    const bool dugIn = unit.squadMembersDugIn;
+    const auto places = unit.memberOffsets;
+    positionSquadMembers(unit, CosmeticRandom{game.rng});
     game.events(battle_event::SquadSnapped{
         .unitIndex = game.battlefield.unitIndex(unit),
-        .followersWereDugIn = dugIn,
+        .squadMembersWereDugIn = dugIn,
         .previousPlaces = places,
     });
 }
@@ -284,7 +284,8 @@ bool isWaitingAtMidpoint(const Unit & unit)
 {
     // A spent squad can finish its order while the squad leader is idle,
     // before the midpoint callback moves the sprites and logical cell.
-    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) && (unit.members.at(board::squadLeader).wait != 0);
+    return unit.isSquad() && (unit.movement == 0) && (unit.secondHalf == 0) &&
+           (unit.squadMembers.at(board::squadLeader).wait != 0);
 }
 
 enum class PollResult : uint8_t

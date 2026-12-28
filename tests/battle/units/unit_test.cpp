@@ -18,7 +18,7 @@ struct Walkers
 {
     Unit unit;
 
-    Walkers() { unit.memberDelays.fill(1); }
+    Walkers() { unit.squadMemberDelays.fill(1); }
 };
 
 } // namespace
@@ -48,17 +48,17 @@ TEST_CASE("SquadSize_Should_DependOnClass", "[battle][unit]")
 TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeSquadLeader", "[battle][unit]")
 {
     CHECK_FALSE(unit.isWalking());
-    unit.members.at(board::squadLeader).walking = true;
+    unit.squadMembers.at(board::squadLeader).walking = true;
     CHECK(unit.isWalking());
-    CHECK_FALSE(unit.areFollowersWalking());
+    CHECK_FALSE(unit.areSquadMembersWalking());
 }
 
-TEST_CASE_METHOD(Walkers, "AreFollowersWalking_Should_IgnoreDeadMembers", "[battle][unit]")
+TEST_CASE_METHOD(Walkers, "AreSquadMembersWalking_Should_IgnoreDeadSquadMembers", "[battle][unit]")
 {
-    unit.members.front().walking = true;
-    CHECK(unit.areFollowersWalking());
-    unit.memberDelays.front() = 0;
-    CHECK_FALSE(unit.areFollowersWalking());
+    unit.squadMembers.front().walking = true;
+    CHECK(unit.areSquadMembersWalking());
+    unit.squadMemberDelays.front() = 0;
+    CHECK_FALSE(unit.areSquadMembersWalking());
 }
 
 TEST_CASE("IsActive_Should_BeFalse_If_AboardOrDestroyed", "[battle][unit]")

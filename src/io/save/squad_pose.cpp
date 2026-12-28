@@ -13,26 +13,27 @@ namespace save_io
 namespace
 {
 
-// The squad leader is always counted. Each other member occupies a full nibble.
-constexpr std::array memberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
+// The squad leader is always counted. Each other squad member occupies a full nibble.
+constexpr std::array squadMemberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
 
 } // namespace
 
 battle_file::SquadRecord captureSquadPose(const Unit & unit)
 {
     battle_file::SquadRecord record;
-    std::ranges::transform(unit.scatter, record.scatterX.begin(), [](const auto & offset) { return offset.front(); });
-    record.scatterX2 = record.scatterX;
+    std::ranges::transform(
+        unit.memberOffsets, record.memberOffsetsX.begin(), [](const auto & offset) { return offset.front(); });
+    record.duplicateMemberOffsetsX = record.memberOffsetsX;
     record.x = unit.squadX;
     record.y = unit.squadY;
     record.live = 1;
 
-    for (size_t i = 0; i < memberMasks.size(); i++)
+    for (size_t i = 0; i < squadMemberMasks.size(); i++)
     {
         if (unit.isAlive(i))
         {
             record.live++;
-            record.members |= memberMasks.at(i);
+            record.squadMembers |= squadMemberMasks.at(i);
         }
     }
 
@@ -52,14 +53,14 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
         unit.digging = unit.dugIn = false;
     }
 
-    if (record.scatterX != record.scatterX2)
+    if (record.memberOffsetsX != record.duplicateMemberOffsetsX)
     {
         log.repair("the two copies of the figure positions differ");
     }
 
-    for (size_t i = 0; i < unit.scatter.size(); i++)
+    for (size_t i = 0; i < unit.memberOffsets.size(); i++)
     {
-        unit.scatter.at(i).front() = record.scatterX.at(i);
+        unit.memberOffsets.at(i).front() = record.memberOffsetsX.at(i);
     }
 
     unit.squadX = record.x;
@@ -83,10 +84,10 @@ void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Un
 
     // Keep the freshly rolled sprites for survivors. Mounted pairs use only
     // the first nibble despite having the same on-disk layout as infantry.
-    for (size_t i = 0; i < memberMasks.size(); i++)
+    for (size_t i = 0; i < squadMemberMasks.size(); i++)
     {
-        const bool alive = ((record.members & memberMasks.at(i)) != 0U) && std::cmp_less(i, size - 1);
-        unit.memberDelays.at(i) = alive ? unit.memberDelays.at(i) : 0;
+        const bool alive = ((record.squadMembers & squadMemberMasks.at(i)) != 0U) && std::cmp_less(i, size - 1);
+        unit.squadMemberDelays.at(i) = alive ? unit.squadMemberDelays.at(i) : 0;
         live += static_cast<int>(alive);
     }
 

@@ -213,7 +213,7 @@ bool leaveCover(const BattleGame & game, Unit & unit)
         return false;
     }
 
-    unit.dugIn = unit.followersDugIn = false;
+    unit.dugIn = unit.squadMembersDugIn = false;
     game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
     return true;
 }
@@ -380,12 +380,12 @@ void undoOrder(BattleGame & game)
         routes::stop(game, unit);
         unit.route.finishing = false;
 
-        for (Member & member : unit.members)
+        for (SquadMember & squadMember : unit.squadMembers)
         {
-            member.walking = false;
+            squadMember.walking = false;
         }
 
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
 
         game.events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 

@@ -14,18 +14,18 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyVehicle
     CHECK(destroyed());
 }
 
-TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillOneMemberPerHit", "[battle][weapons]")
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillOneSquadMemberPerHit", "[battle][weapons]")
 {
     makeSquad();
     auto & shot = land();
     shot.land(combat::ImpactResult::Penetrated);
     shot.hits = 3;
     resolve();
-    CHECK(members() == 2);
+    CHECK(squadMembers() == 2);
 }
 
 TEST_CASE_METHOD(test_support::Impact,
-                 "AdvanceProjectiles_Should_KillOneModelPerVolley_If_SquadRidesBikes",
+                 "AdvanceProjectiles_Should_KillOneSquadMemberPerVolley_If_SquadRidesBikes",
                  "[battle][weapons]")
 {
     makeSquad();
@@ -34,7 +34,7 @@ TEST_CASE_METHOD(test_support::Impact,
     shot.land(combat::ImpactResult::Penetrated);
     shot.hits = 3;
     resolve();
-    CHECK(members() == 4);
+    CHECK(squadMembers() == 4);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_LeaveTargetIntact_If_ArmourHolds", "[battle][weapons]")

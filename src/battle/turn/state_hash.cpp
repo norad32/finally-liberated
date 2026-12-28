@@ -75,8 +75,8 @@ void addUnit(Hash & hash, const Unit & unit)
     hash.add(unit.disabledSlots, unit.markedSlots, unit.damagedChannels, unit.capacity, unit.shieldsDown, unit.damage);
     hash.add(keyOf(unit.replacement),
              unit.quantity,
-             unit.memberDelays,
-             unit.scatter,
+             unit.squadMemberDelays,
+             unit.memberOffsets,
              unit.dugIn,
              unit.digging,
              unit.detached,

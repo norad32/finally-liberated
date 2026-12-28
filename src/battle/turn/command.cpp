@@ -141,7 +141,7 @@ Result carryOut(BattleGame & game, const battle_command::Face & face)
 
     Unit & unit = select(game.battlefield, face.unitIndex);
     unit.position.facing = board::standing(face.heading);
-    scatterSquadMembers(game, unit);
+    positionSquadMembers(game, unit);
     return {};
 }
 
@@ -451,7 +451,7 @@ Result carryOutForAi(BattleGame & game, const battle_command::DigIn & order)
     }
 
     unit.digging = true;
-    scatterSquadMembers(game, unit);
+    positionSquadMembers(game, unit);
     unit.movement = 0;
     game.battlefield.detachmentActivated = 1;
     return {};

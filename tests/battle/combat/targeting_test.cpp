@@ -61,10 +61,10 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountRemainingShieldsAndHull", "[
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 2300);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneMember_If_TargetIsSquad", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "TargetValue_Should_CountOneSquadMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
-    target->memberDelays = {1, 1, 0, 0, 1};
+    target->squadMemberDelays = {1, 1, 0, 0, 1};
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 3066);
 }
 

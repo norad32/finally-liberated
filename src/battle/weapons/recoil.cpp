@@ -96,7 +96,7 @@ void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Direction
 
     if (unit.isSquad())
     {
-        unit.recoilTime += times.count * unit.memberDelays.at(board::squadLeader);
+        unit.recoilTime += times.count * unit.squadMemberDelays.at(board::squadLeader);
     }
 }
 

@@ -60,7 +60,7 @@ struct Undo
     bool valid;
 };
 
-struct Member
+struct SquadMember
 {
     int x;
     int y;
@@ -180,17 +180,17 @@ struct Unit
     int transferDy{};
     bool embarkedPose{};
     // Extra milliseconds per animation step of each squad member. Zero marks a dead one.
-    std::array<uint8_t, game_limits::squadMembers> memberDelays{};
+    std::array<uint8_t, game_limits::squadMembers> squadMemberDelays{};
     // Random places on the tile. Shots start and end there, so they change how long a shot flies.
-    std::array<std::array<int8_t, 2>, game_limits::squadMembers> scatter{};
-    std::array<Member, game_limits::squadMembers> members{};
+    std::array<std::array<int8_t, 2>, game_limits::squadMembers> memberOffsets{};
+    std::array<SquadMember, game_limits::squadMembers> squadMembers{};
     bool arrived{};
     bool reserved{};
     bool stripped{};
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool dugIn{};
-    bool followersDugIn{};
+    bool squadMembersDugIn{};
     bool recoilPending{};
     bool recoilBegan{};
     /* Parked strike craft share bit 0x200000 with casualties, but
@@ -204,7 +204,7 @@ struct Unit
     [[nodiscard]] bool isAircraft() const { return (flags & unit_flag::aircraft) != 0U; }
     [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }
     [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
-    [[nodiscard]] bool isAlive(size_t member) const { return memberDelays.at(member) != 0U; }
+    [[nodiscard]] bool isAlive(size_t squadMember) const { return squadMemberDelays.at(squadMember) != 0U; }
     [[nodiscard]] Undo undoPoint() const
     {
         return {
@@ -219,19 +219,19 @@ struct Unit
         };
     }
 
-    // A model that dies on the move keeps its walking mark.
-    [[nodiscard]] bool isWalking(size_t member) const
+    // A squad member that dies on the move keeps its walking mark.
+    [[nodiscard]] bool isWalking(size_t squadMember) const
     {
-        return members.at(member).walking && ((member == board::squadLeader) || isAlive(member));
+        return squadMembers.at(squadMember).walking && ((squadMember == board::squadLeader) || isAlive(squadMember));
     }
 
-    [[nodiscard]] bool isWalking() const { return areFollowersWalking() || isWalking(board::squadLeader); }
+    [[nodiscard]] bool isWalking() const { return areSquadMembersWalking() || isWalking(board::squadLeader); }
 
-    [[nodiscard]] bool areFollowersWalking() const
+    [[nodiscard]] bool areSquadMembersWalking() const
     {
-        for (size_t member = 0; member < board::squadLeader; member++)
+        for (size_t squadMember = 0; squadMember < board::squadLeader; squadMember++)
         {
-            if (isWalking(member))
+            if (isWalking(squadMember))
             {
                 return true;
             }

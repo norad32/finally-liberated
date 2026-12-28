@@ -165,7 +165,7 @@ TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepMissesFlying", "[battle][firi
 namespace
 {
 
-// Two models have two shots each. Every shot hits and penetrates.
+// Two squad members have two shots each. Every shot hits and penetrates.
 struct SquadFire : Firing
 {
     int hitsBy(uint32_t unitClass)
@@ -176,9 +176,9 @@ struct SquadFire : Firing
         gun.penetration = 100;
         foe.flags = unit_type_flag::infantry;
         shooter->flags |= unit_flag::squad;
-        shooter->memberDelays = {1, 0, 0, 0, 1};
+        shooter->squadMemberDelays = {1, 0, 0, 0, 1};
         target->flags |= unit_flag::squad;
-        target->memberDelays.fill(1);
+        target->squadMemberDelays.fill(1);
         fire();
         REQUIRE(battle->shotCount == 1);
         return battle->shots.front().hits;
@@ -187,7 +187,7 @@ struct SquadFire : Firing
 
 } // namespace
 
-TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireOneShotPerModel_If_SquadIsInfantry", "[battle][firing]")
+TEST_CASE_METHOD(SquadFire, "FireSelected_Should_FireOneShotPerSquadMember_If_SquadIsInfantry", "[battle][firing]")
 {
     CHECK(hitsBy(unit_type_flag::infantry) == 2);
 }
@@ -267,8 +267,8 @@ TEST_CASE_METHOD(Firing, "FireSelected_Should_UseUpMissileLauncher_If_WarlordFir
     shooter->art = target->art = nullptr;
     timing->recoil.at(thirdBank).fill({.ms = {10}, .count = 1});
     // A zero-length idle pose would never advance.
-    shooter->memberDelays.fill(1);
-    target->memberDelays.fill(1);
+    shooter->squadMemberDelays.fill(1);
+    target->squadMemberDelays.fill(1);
     fire();
     game->screen = Screen::Battle;
     battle->speed = 1;

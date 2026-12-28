@@ -9,7 +9,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyWholeSq
     makeSquad();
     land(warp).data = WarpShot{};
     resolve();
-    CHECK(members() == 0);
+    CHECK(squadMembers() == 0);
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DamageTitanByPayload_If_WarpMissileHits", "[battle][weapons]")

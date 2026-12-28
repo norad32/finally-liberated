@@ -85,7 +85,7 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
     if (rotate || isSnapFire || (battlefield.currentPlayer != battlefield.viewer))
     {
         unit.arrived = false;
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
     }
 }
 

@@ -101,8 +101,8 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
     while (infantry && (combat::survivors(unit) > 1))
     {
-        combat::removeMember(game, unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
+        combat::removeSquadMember(game, unit, false);
+        game.events(battle_event::SquadMemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     const char * site = infantry ? "barrage_event:1" : "barrage_event:2";
@@ -116,8 +116,8 @@ void vortexLoss(BattleGame & game, Unit & unit)
 
     if (!unit.isDestroyed())
     {
-        combat::removeMember(game, unit, false);
-        game.events(battle_event::MemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
+        combat::removeSquadMember(game, unit, false);
+        game.events(battle_event::SquadMemberLost{.unitIndex = game.battlefield.unitIndex(unit)});
     }
 
     if (!infantry)

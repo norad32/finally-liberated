@@ -92,7 +92,7 @@ constexpr int iconBytes = 800;
 constexpr int secondIcon = 30;
 constexpr int iconTop = 54;
 constexpr int firstIcon = 5;
-constexpr int memberPitch = 24;
+constexpr int squadMemberPitch = 24;
 constexpr int titleOffset = 8;
 constexpr int regimentY = 30;
 constexpr int detailTop = 60;
@@ -904,7 +904,7 @@ bool drawCompanyCard(Game * game, QuickGame * quick, bool ork, std::array<char, 
         icon(game,
              game->unit_icons.asImage(),
              (unitType != nullptr) ? art::iconIndex(unitType->icon) : 0,
-             left + quick_layout::nameX + (j * quick_layout::memberPitch),
+             left + quick_layout::nameX + (j * quick_layout::squadMemberPitch),
              top + quick_layout::iconTop);
     }
 

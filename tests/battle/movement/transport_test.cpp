@@ -127,7 +127,7 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_DoNothing_If_TransportIsEmpty", "[b
 
 TEST_CASE_METHOD(Boarding, "TransferTick_Should_FinishBoarding", "[battle][transport]")
 {
-    squad->memberDelays.at(4) = 1;
+    squad->squadMemberDelays.at(4) = 1;
     REQUIRE(board(*squad));
     REQUIRE(squad->transferAction != 0);
     transferTick(*game, *squad, 1000);
@@ -160,21 +160,21 @@ TEST_CASE_METHOD(Boarding, "RestorePassengers_Should_RejectSave_If_TransportIsMi
 TEST_CASE_METHOD(Boarding, "Disembark_Should_FinishWithItsOwnMotion_If_AnotherUnitMoves", "[battle][transport]")
 {
     timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
-    squad->memberDelays = {1, 1, 1, 1, 1};
+    squad->squadMemberDelays = {1, 1, 1, 1, 1};
     REQUIRE(board(*squad));
     REQUIRE(disembark(*session, *vehicle));
-    const Member before = squad->members.front();
+    const SquadMember before = squad->squadMembers.front();
     battle->activity.move();
     advanceRoutes(*game, 10);
-    CHECK(squad->members.front().x == before.x);
-    CHECK(squad->members.front().y == before.y);
+    CHECK(squad->squadMembers.front().x == before.x);
+    CHECK(squad->squadMembers.front().y == before.y);
     CHECK_FALSE(squad->arrived);
 }
 
-TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_SquadLeaderArrives", "[battle][transport]")
+TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEverySquadMember_If_SquadLeaderArrives", "[battle][transport]")
 {
     timing->walk.fill({.steps = {{{.ms = 10}}}, .count = 1});
-    squad->memberDelays = {1, 200, 1, 1, 1};
+    squad->squadMemberDelays = {1, 200, 1, 1, 1};
     REQUIRE(board(*squad));
     REQUIRE(disembark(*session, *vehicle));
 
@@ -184,5 +184,5 @@ TEST_CASE_METHOD(Boarding, "Disembark_Should_StopEveryModel_If_SquadLeaderArrive
     }
 
     CHECK(squad->transferAction == 0);
-    CHECK(std::ranges::none_of(squad->members, &Member::walking));
+    CHECK(std::ranges::none_of(squad->squadMembers, &SquadMember::walking));
 }

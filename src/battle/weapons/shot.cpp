@@ -117,9 +117,9 @@ void resolveImpact(BattleGame & game, const Projectile & shot, Unit & target)
     else
     {
         combat::impactLoss(game, target, "resolve_projectile:1");
-        const int members = target.unitType->isInfantry() ? shot.hits : 1;
+        const int squadMembers = target.unitType->isInfantry() ? shot.hits : 1;
 
-        for (int i = 1; i < members; i++)
+        for (int i = 1; i < squadMembers; i++)
         {
             combat::casualty(game, target, "resolve_projectile:2");
         }

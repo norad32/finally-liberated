@@ -222,7 +222,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     if (squad)
     {
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
         // As in the original, the search takes the pixels for a column and a row.
         const Pixel point = combat::tilePoint(battlefield.map, unit.position);
         const Tile mistaken{.column = point.x, .row = point.y};
@@ -252,7 +252,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
         Unit & crushed = battlefield.units.at(beam.collision);
         combat::impactLoss(game, crushed, "lifta_land:2");
 
-        combat::removeAllMembers(game, crushed, true);
+        combat::removeAllSquadMembers(game, crushed, true);
     }
 
     return false;

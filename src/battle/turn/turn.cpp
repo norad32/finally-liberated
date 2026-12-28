@@ -259,7 +259,7 @@ bool refreshTurn(BattleGame & game)
         {
             f.digging = false;
             f.dugIn = true;
-            scatterSquadMembers(game, f);
+            positionSquadMembers(game, f);
         }
 
         refreshAllowance(f, battlefield.turn, Dice{game.rng});

@@ -27,7 +27,7 @@ namespace
 constexpr int defeatScore = 10;
 constexpr int contactDelayMs = 330;
 
-/* Hidden AI movement snaps both units into place. This scatters a squad again even
+/* Hidden AI movement snaps both units into place. This repositions the squad members again even
    if it already faces its target. */
 bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
 {
@@ -46,7 +46,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
     {
         unit.position.facing = board::standing(direction);
         unit.arrived = false;
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
         return false;
     }
 
@@ -58,7 +58,7 @@ void startPose(Unit & unit)
     constexpr int closeCombatPose = 0x100;
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
     unit.recoil = closeCombatPose + (unit.dugIn ? board::dugIn : 0);
-    unit.recoilTime = 2 * (times.total() + (times.count * unit.memberDelays.at(board::squadLeader)));
+    unit.recoilTime = 2 * (times.total() + (times.count * unit.squadMemberDelays.at(board::squadLeader)));
     unit.recoilPending = true;
 }
 
@@ -77,7 +77,7 @@ const Weapon * closeCombatWeapon(const Unit & unit)
 void strikeAtMarks(const BattleGame & game, const Unit & unit, int remaining, int elapsed)
 {
     const auto & times = unit.timing->closeCombat.at(static_cast<size_t>(unit.dugIn)).at(board::heading(unit.position.facing));
-    const int delay = unit.memberDelays.at(board::squadLeader);
+    const int delay = unit.squadMemberDelays.at(board::squadLeader);
     const int cycle = times.total() + (times.count * delay);
     const int before = (2 * cycle) - remaining;
 
@@ -186,7 +186,7 @@ bool closeCombatLoss(BattleGame & game, Unit & unit, int margin, unsigned traits
         battle->fallen.at(before).closeCombatBurst = true;
     }
 
-    combat::removeAllMembers(game, unit, true);
+    combat::removeAllSquadMembers(game, unit, true);
 
     return true;
 }
@@ -263,7 +263,7 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
         {
             unit.position.facing = board::standing(board::heading(unit.position.facing));
             unit.arrived = false;
-            scatterSquadMembers(game, unit);
+            positionSquadMembers(game, unit);
         }
     }
 

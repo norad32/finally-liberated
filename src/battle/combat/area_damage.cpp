@@ -57,7 +57,7 @@ void crushOccupants(BattleGame & game, const Structure * structure)
                call, not each individual falling pose, is journaled. */
             game.events(battle_event::ActionTraced{.site = "collapse_hits:1", .unitIndex = i});
 
-            combat::removeAllMembers(game, unit, true);
+            combat::removeAllSquadMembers(game, unit, true);
 
             break;
         }
@@ -137,9 +137,9 @@ void damageRing(BattleGame & game, int x, int y, int power, bool centre)
 
 void blastUnit(BattleGame & game, Unit & unit, const Projectile & shot)
 {
-    int members = unit.isSquad() ? combat::survivors(unit) : 1;
+    int squadMembers = unit.isSquad() ? combat::survivors(unit) : 1;
 
-    while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (members-- > 0))
+    while ((Dice{game.rng}.roll("area_hit:2") % board::percent <= shot.area * areaScale) && (squadMembers-- > 0))
     {
         const auto result = combat::impact(game, nullptr, unit, *shot.weapon).result;
 

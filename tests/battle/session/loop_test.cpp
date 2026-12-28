@@ -48,7 +48,7 @@ struct Barrage : test_support::Skirmish
 
         for (int i = 0; i < session->count; i++)
         {
-            session->units.at(i).memberDelays.fill(1);
+            session->units.at(i).squadMemberDelays.fill(1);
         }
 
         game->root = FL_TEST_DIRECTORY;
@@ -145,7 +145,7 @@ TEST_CASE("StateHash_Should_Change_If_SquadMemberStandsElsewhere", "[battle][loo
 {
     Barrage battle{1};
     const auto before = stateHash(*battle.session, battle.game->rng);
-    battle.target->scatter.front().front()++;
+    battle.target->memberOffsets.front().front()++;
     CHECK(stateHash(*battle.session, battle.game->rng) != before);
 }
 

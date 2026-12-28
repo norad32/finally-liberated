@@ -100,7 +100,7 @@ int routes::stepBank(const Map & map, Position from, Position position, bool sec
 
 void routes::driveHalf(const Map & map, Unit & unit, Position from, Position position, bool second)
 {
-    Member & member = unit.members.at(board::squadLeader);
+    SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
     const int d = board::heading(position.facing);
     int bank = routes::stepBank(map, from, position, second);
 
@@ -112,9 +112,9 @@ void routes::driveHalf(const Map & map, Unit & unit, Position from, Position pos
     unit.route.driveBank = bank;
     unit.route.driveHeading = d;
     unit.route.elapsed = unit.route.frame = 0;
-    member.endX = member.x + (step_x.at(d) * board::elevationStep);
-    member.endY = member.y + ((position.y - from.y) * board::elevationStep) +
-                  ((binary::parity(from.x) - binary::parity(position.x)) * halfStep) + board::risePixels(bank);
+    squadMember.endX = squadMember.x + (step_x.at(d) * board::elevationStep);
+    squadMember.endY = squadMember.y + ((position.y - from.y) * board::elevationStep) +
+                       ((binary::parity(from.x) - binary::parity(position.x)) * halfStep) + board::risePixels(bank);
 }
 
 namespace
@@ -180,9 +180,9 @@ void startOverrun(BattleGame & game, Unit & attacker)
     attacker.route = Route{.goal = next, .next = next, .active = true, .independent = true};
     attacker.route.next.facing = attacker.position.facing;
     attacker.flags |= unit_flag::inTransit;
-    Member & member = attacker.members.at(board::squadLeader);
-    member.x = attacker.position.x * board::tilePixels;
-    member.y = groundY(battlefield.map, attacker.position);
+    SquadMember & squadMember = attacker.squadMembers.at(board::squadLeader);
+    squadMember.x = attacker.position.x * board::tilePixels;
+    squadMember.y = groundY(battlefield.map, attacker.position);
     routes::driveHalf(battlefield.map, attacker, attacker.position, attacker.route.next, false);
     battlefield.battle->finishingStep = true;
     game.events(battle_event::MotionStarted{.unitIndex = battlefield.unitIndex(attacker)});
@@ -503,7 +503,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     {
         unit.arrived = false;
         unit.position.facing = route.next.facing;
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
     }
     else if (unit.isSquad())
     {
@@ -512,9 +512,9 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     else
     {
         unit.position.facing = route.next.facing;
-        Member & member = unit.members.at(board::squadLeader);
-        member.x = position.x * board::tilePixels;
-        member.y = groundY(game.battlefield.map, position);
+        SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
+        squadMember.x = position.x * board::tilePixels;
+        squadMember.y = groundY(game.battlefield.map, position);
         routes::driveHalf(game.battlefield.map, unit, position, route.next, false);
     }
 
@@ -584,7 +584,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
 
     if (unit.isSquad())
     {
-        if (unit.areFollowersWalking())
+        if (unit.areSquadMembersWalking())
         {
             return true;
         }
@@ -619,7 +619,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
 bool routes::driveTick(Unit & unit, int elapsed)
 {
     Route & route = unit.route;
-    Member & member = unit.members.at(board::squadLeader);
+    SquadMember & squadMember = unit.squadMembers.at(board::squadLeader);
     const auto & steps = unit.timing->drive.at(route.driveBank).at(route.driveHeading);
 
     if (route.elapsed != 0)
@@ -629,7 +629,7 @@ bool routes::driveTick(Unit & unit, int elapsed)
 
     while (route.elapsed <= 0)
     {
-        if ((member.x == member.endX) && (member.y == member.endY))
+        if ((squadMember.x == squadMember.endX) && (squadMember.y == squadMember.endY))
         {
             return true;
         }
@@ -640,8 +640,8 @@ bool routes::driveTick(Unit & unit, int elapsed)
         }
 
         const MotionStep & step = steps.steps.at(route.frame++);
-        member.x += step.dx;
-        member.y += step.dy;
+        squadMember.x += step.dx;
+        squadMember.y += step.dy;
         route.elapsed += step.ms;
     }
 
@@ -660,7 +660,7 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
        action. The goal and facing still refer to the interrupted move. */
     if ((route.count == 0) && route.finishing && unit.isSquad())
     {
-        const int d = binary::masked(unit.members.at(board::squadLeader).action, 7U);
+        const int d = binary::masked(unit.squadMembers.at(board::squadLeader).action, 7U);
         Position next = board::adjacent(from, d);
         next.facing = board::withHeading(board::advancing, d);
 
@@ -728,7 +728,7 @@ namespace
 bool arriveUnseen(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
-    scatterSquadMembers(game, unit);
+    positionSquadMembers(game, unit);
     unit.route.active = false;
     game.events(battle_event::ArrivedUnseen{.unitIndex = battlefield.unitIndex(unit)});
 
@@ -738,7 +738,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
     }
 
     const bool interrupted = snapFire(game, unit);
-    /* After Snap Fire only the squad leader changes action. Child sprites keep their snapped poses
+    /* After Snap Fire only the squad leader changes action. Squad member sprites keep their snapped poses
        until the next order. */
     unit.dugIn = false;
 
@@ -766,7 +766,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
 } // namespace
 
 /* Off-camera movement delivers both pose callbacks synchronously. Each
-   half still scatters the squad, and arrival can interrupt the whole run. */
+   half still repositions the squad members, and arrival can interrupt the whole run. */
 bool routes::followAi(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;

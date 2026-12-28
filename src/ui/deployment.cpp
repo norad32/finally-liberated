@@ -559,18 +559,18 @@ void move(Game * game, int x, int y, int dir)
         return;
     }
 
-    // In formation, a squad that rotates scatters twice.
+    // In formation, rotating a squad sets its member offsets twice.
     for (size_t i = 0; session->moveInFormation && (i < units.size()); i++)
     {
         if (headings.at(i) != dir)
         {
-            scatterSquadMembers(*game, units.subspan(i).front());
+            positionSquadMembers(*game, units.subspan(i).front());
         }
     }
 
     for (Unit & unit : units)
     {
-        scatterSquadMembers(*game, unit);
+        positionSquadMembers(*game, unit);
     }
 }
 
@@ -654,7 +654,7 @@ void toggleDigIn(Game & game)
         }
 
         unit.dugIn = !clear;
-        scatterSquadMembers(game, unit);
+        positionSquadMembers(game, unit);
     }
 }
 
@@ -759,7 +759,7 @@ void command(Game * g, int id)
 
         if (!session->moveInFormation)
         {
-            scatterSquadMembers(*g, session->units.at(session->selected));
+            positionSquadMembers(*g, session->units.at(session->selected));
         }
 
         move(g, pos.x, pos.y, session->direction);

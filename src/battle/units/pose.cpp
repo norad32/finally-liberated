@@ -67,7 +67,7 @@ int unitFrame(const Unit & unit)
 
     if (walking)
     {
-        return unit.members.at(board::squadLeader).action;
+        return unit.squadMembers.at(board::squadLeader).action;
     }
 
     return board::heading(unit.position.facing);

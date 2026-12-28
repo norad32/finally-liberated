@@ -25,10 +25,10 @@ struct Duel
 
 } // namespace
 
-TEST_CASE("CloseCombatRating_Should_ReduceInfantryStrengthForMissingMembers", "[battle][combat]")
+TEST_CASE("CloseCombatRating_Should_ReduceInfantryStrengthForMissingSquadMembers", "[battle][combat]")
 {
     const UnitType infantry{.flags = unit_type_flag::infantry, .closeAssaultFactor = 5};
-    const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .memberDelays = {1, 0, 1, 0}};
+    const Unit squad{.unitType = &infantry, .flags = unit_flag::squad, .squadMemberDelays = {1, 0, 1, 0}};
     CHECK(closeCombatRating(squad).score == 3);
 }
 
@@ -73,14 +73,14 @@ TEST_CASE_METHOD(Duel, "ResolveCloseCombat_Should_RollBothBaseDiceBeforeArmourAn
     CHECK(draws == expected);
 }
 
-TEST_CASE("ChargeLoss_Should_ApportionMemberLossAcrossHits_If_UnitIsShielded", "[battle][combat]")
+TEST_CASE("ChargeLoss_Should_ApportionLossAcrossHits_If_UnitIsShielded", "[battle][combat]")
 {
     const UnitType type{.price = 145, .limit = 2};
     const Unit unit{.unitType = &type, .flags = unit_flag::shielded};
     CHECK(chargeLoss(31, unit, 3) == 43);
 }
 
-TEST_CASE("ChargeLoss_Should_ChargeFullMemberShare_If_UnitIsUnshielded", "[battle][combat]")
+TEST_CASE("ChargeLoss_Should_ChargeFullShare_If_UnitIsUnshielded", "[battle][combat]")
 {
     const UnitType type{.price = 145, .limit = 2};
     const Unit unit{.unitType = &type};

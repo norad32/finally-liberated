@@ -102,13 +102,13 @@ struct DeploymentArt
 {
     const UnitType * unitType{};
     DeploymentPoses squadLeader;
-    std::unique_ptr<DeploymentPoses> children;
+    std::unique_ptr<DeploymentPoses> squadMembers;
     std::array<Pose, 3> marker{};
     std::array<Pose, record_size::directions> shadow{};
 
-    [[nodiscard]] const DeploymentPoses::Sequence & sequence(int member, int direction, bool dugIn) const
+    [[nodiscard]] const DeploymentPoses::Sequence & sequence(int squadMember, int direction, bool dugIn) const
     {
-        const auto & poses = (member != 4) && children ? *children : squadLeader;
+        const auto & poses = (squadMember != 4) && squadMembers ? *squadMembers : squadLeader;
         return (dugIn ? poses.dugIn : poses.idle).at(direction);
     }
 };
@@ -149,12 +149,12 @@ struct UnitArt
     std::array<int, game_limits::idleBanks> start{};
     std::array<int, game_limits::idleBanks> frames{};
     int channels{};
-    std::unique_ptr<UnitArt> children;
+    std::unique_ptr<UnitArt> squadMembers;
 };
 
-inline const UnitArt * memberArt(const UnitArt * art, int member)
+inline const UnitArt * squadMemberArt(const UnitArt * art, int squadMember)
 {
-    return (member != 4) && art->children ? art->children.get() : art;
+    return (squadMember != 4) && art->squadMembers ? art->squadMembers.get() : art;
 }
 
 inline const UnitArt::Steps & walkingSteps(const UnitArt * art, int action)

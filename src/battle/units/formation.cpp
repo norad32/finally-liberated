@@ -20,28 +20,28 @@ constexpr int spriteChoices = 10;
 void makeSquad(Unit & unit, CosmeticRandom random)
 {
     int lowest = 0;
-    const int children = squadSize(*unit.unitType) - 1;
+    const int otherSquadMembers = squadSize(*unit.unitType) - 1;
 
-    for (int i = 0; i < children; i++)
+    for (int i = 0; i < otherSquadMembers; i++)
     {
-        unit.memberDelays.at(i) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
+        unit.squadMemberDelays.at(i) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
 
-        if (unit.memberDelays.at(i) < unit.memberDelays.at(lowest))
+        if (unit.squadMemberDelays.at(i) < unit.squadMemberDelays.at(lowest))
         {
             lowest = i;
         }
     }
 
-    unit.memberDelays.at(board::squadLeader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
+    unit.squadMemberDelays.at(board::squadLeader) = 1 + (random.draw("roll_sprite:1") % spriteChoices);
 
-    if (unit.memberDelays.at(board::squadLeader) <= unit.memberDelays.at(lowest))
+    if (unit.squadMemberDelays.at(board::squadLeader) <= unit.squadMemberDelays.at(lowest))
     {
         return;
     }
 
-    const uint8_t best = unit.memberDelays.at(lowest);
-    unit.memberDelays.at(lowest) = unit.memberDelays.at(board::squadLeader);
-    unit.memberDelays.at(board::squadLeader) = best;
+    const uint8_t best = unit.squadMemberDelays.at(lowest);
+    unit.squadMemberDelays.at(lowest) = unit.squadMemberDelays.at(board::squadLeader);
+    unit.squadMemberDelays.at(board::squadLeader) = best;
 }
 
 /* A negative capacity is a base plus a seeded D6. Only Titans own a mutable copy of the

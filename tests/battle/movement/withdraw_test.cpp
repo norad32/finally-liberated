@@ -17,11 +17,11 @@ TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_RequestShutdownOnce_If_Mo
     CHECK(samples.front() == test_support::Sample{.site = "fade_figure:1", .key = 1015, .volume = 39, .pan = 64});
 }
 
-TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_DeferShutdown_If_MemberIsWalking", "[battle][feedback]")
+TEST_CASE_METHOD(BattleFeedback, "WithdrawUnits_Should_DeferShutdown_If_SquadMemberIsWalking", "[battle][feedback]")
 {
     auto & unit = game->session.units.front();
-    unit.memberDelays.front() = 1;
-    unit.members.front().walking = true;
+    unit.squadMemberDelays.front() = 1;
+    unit.squadMembers.front().walking = true;
     motionSound(game.get(), &unit);
     samples.clear();
     withdrawUnits(*game);

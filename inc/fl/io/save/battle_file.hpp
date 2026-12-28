@@ -220,8 +220,8 @@ struct UnitRecord
 // Follows a squad. The original writes the horizontal offsets twice instead of both axes.
 struct SquadRecord
 {
-    std::array<int8_t, game_limits::squadMembers> scatterX{};
-    std::array<int8_t, game_limits::squadMembers> scatterX2{};
+    std::array<int8_t, game_limits::squadMembers> memberOffsetsX{};
+    std::array<int8_t, game_limits::squadMembers> duplicateMemberOffsetsX{};
     std::array<int16_t, game_limits::squadMembers> x{};
     std::array<int16_t, game_limits::squadMembers> y{};
     uint16_t live{};
@@ -230,12 +230,12 @@ struct SquadRecord
     int16_t flags{};
     uint32_t transport{};
     int16_t transportMovementBudget{};
-    uint16_t members{};
+    uint16_t squadMembers{};
 
     static void fields(auto & file, auto & squad)
     {
-        file(squad.scatterX,
-             squad.scatterX2,
+        file(squad.memberOffsetsX,
+             squad.duplicateMemberOffsetsX,
              squad.x,
              squad.y,
              squad.live,
@@ -244,7 +244,7 @@ struct SquadRecord
              squad.flags,
              squad.transport,
              squad.transportMovementBudget,
-             squad.members);
+             squad.squadMembers);
     }
 };
 

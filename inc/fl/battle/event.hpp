@@ -67,10 +67,10 @@ struct BlastLanded
     bool operator==(const BlastLanded &) const = default;
 };
 
-struct MemberLost
+struct SquadMemberLost
 {
     int unitIndex{};
-    bool operator==(const MemberLost &) const = default;
+    bool operator==(const SquadMemberLost &) const = default;
 };
 
 struct UnitCrashed
@@ -396,16 +396,16 @@ struct RouteTraced
     bool operator==(const RouteTraced &) const = default;
 };
 
-struct ModelsPlaced
+struct SquadMembersPlaced
 {
     int unitIndex{};
-    bool operator==(const ModelsPlaced &) const = default;
+    bool operator==(const SquadMembersPlaced &) const = default;
 };
 
 struct SquadSnapped
 {
     int unitIndex{};
-    bool followersWereDugIn{};
+    bool squadMembersWereDugIn{};
     std::array<std::array<int8_t, 2>, board::squadMembers> previousPlaces{};
     bool operator==(const SquadSnapped &) const = default;
 };
@@ -443,12 +443,12 @@ struct RecoilStarted
     bool operator==(const RecoilStarted &) const = default;
 };
 
-struct ModelFell
+struct SquadMemberFell
 {
     int unitIndex{};
-    int member{};
+    int squadMember{};
     int fallenIndex{};
-    bool operator==(const ModelFell &) const = default;
+    bool operator==(const SquadMemberFell &) const = default;
 };
 
 struct ChannelDamaged
@@ -483,7 +483,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ShieldHit,
                            battle_event::ArmourHit,
                            battle_event::BlastLanded,
-                           battle_event::MemberLost,
+                           battle_event::SquadMemberLost,
                            battle_event::UnitCrashed,
                            battle_event::ShieldHeld,
                            battle_event::DeflectorShieldLost,
@@ -537,14 +537,14 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::ReviewEnded,
                            battle_event::ActionTraced,
                            battle_event::RouteTraced,
-                           battle_event::ModelsPlaced,
+                           battle_event::SquadMembersPlaced,
                            battle_event::SquadSnapped,
                            battle_event::ArrivedUnseen,
                            battle_event::TileEntered,
                            battle_event::SquadLeaderStopped,
                            battle_event::SquadLeaderWaited,
                            battle_event::RecoilStarted,
-                           battle_event::ModelFell,
+                           battle_event::SquadMemberFell,
                            battle_event::ChannelDamaged,
                            battle_event::AircraftLaunched,
                            battle_event::AircraftRecalled>;

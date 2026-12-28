@@ -118,7 +118,7 @@ void explode(BattleGame & game, Unit & tower)
 
         if (unit.isActive() && unit.isSquad() && (distance > 0) && (distance < radius))
         {
-            combat::removeAllMembers(game, unit, true);
+            combat::removeAllSquadMembers(game, unit, true);
         }
     }
 

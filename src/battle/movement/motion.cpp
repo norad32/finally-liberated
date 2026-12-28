@@ -76,36 +76,37 @@ int approach(int dx, int dy, int pose, int * x, int * y)
     return best;
 }
 
-void nextRun(Member & member, int facing, int pose, bool firstSquadLeader)
+void nextRun(SquadMember & squadMember, int facing, int pose, bool firstSquadLeader)
 {
     int x{};
     int y{};
-    const int d = approach(member.goalX - member.x, member.goalY - member.y, pose, &x, &y);
-    member.walking = d >= 0;
-    const int action = member.walking ? board::withHeading(pose, d) : facing;
+    const int d = approach(squadMember.goalX - squadMember.x, squadMember.goalY - squadMember.y, pose, &x, &y);
+    squadMember.walking = d >= 0;
+    const int action = squadMember.walking ? board::withHeading(pose, d) : facing;
 
-    if (action != member.action)
+    if (action != squadMember.action)
     {
-        member.frame = 0;
+        squadMember.frame = 0;
     }
 
-    member.action = action;
-    member.delay = member.wait = 0;
+    squadMember.action = action;
+    squadMember.delay = squadMember.wait = 0;
 
-    if (!member.walking)
+    if (!squadMember.walking)
     {
-        member.goalX = member.x;
-        member.goalY = member.y;
+        squadMember.goalX = squadMember.x;
+        squadMember.goalY = squadMember.y;
         return;
     }
 
-    member.endX = member.x + x;
-    member.endY = member.y + y;
+    squadMember.endX = squadMember.x + x;
+    squadMember.endY = squadMember.y + y;
 
-    if (!firstSquadLeader && (approach(member.goalX - member.endX, member.goalY - member.endY, pose, &x, &y) < 0))
+    if (!firstSquadLeader &&
+        (approach(squadMember.goalX - squadMember.endX, squadMember.goalY - squadMember.endY, pose, &x, &y) < 0))
     {
-        member.goalX = member.endX;
-        member.goalY = member.endY;
+        squadMember.goalX = squadMember.endX;
+        squadMember.goalY = squadMember.endY;
     }
 }
 
@@ -117,7 +118,7 @@ void captureSquadPositions(const Battlefield & battlefield, Unit & unit)
     for (int i = 0; i < board::squadMembers; i++)
     {
         const Pixel offset = memberOffset(unit, i);
-        unit.members.at(i) = Member{.x = x + offset.x, .y = y + offset.y};
+        unit.squadMembers.at(i) = SquadMember{.x = x + offset.x, .y = y + offset.y};
     }
 }
 
@@ -140,7 +141,7 @@ void rotateSelected(Battlefield & battlefield, int direction)
 }
 
 /* Start at the displayed positions, even if the previous step rounded
-   short of a requested pixel. The second half gets a fresh scatter. */
+   short of a requested pixel. The second half gets new member offsets. */
 void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
 {
     const Battlefield & battlefield = game.battlefield;
@@ -150,7 +151,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
     const int d = board::heading(q.facing);
 
     if ((bank != 0) &&
-        ((unit.timing->drive.at(bank).at(d).count == 0) || (memberTiming(unit.timing, 0).drive.at(bank).at(d).count == 0)))
+        ((unit.timing->drive.at(bank).at(d).count == 0) || (squadMemberTiming(unit.timing, 0).drive.at(bank).at(d).count == 0)))
     {
         bank = 0;
     }
@@ -191,7 +192,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
 
     unit.position.facing = q.facing;
     unit.arrived = false;
-    scatterSquadMembers(game, unit);
+    positionSquadMembers(game, unit);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
@@ -200,7 +201,7 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
             continue;
         }
 
-        Member & member = unit.members.at(i);
+        SquadMember & squadMember = unit.squadMembers.at(i);
         Pixel offset;
 
         if (!centred)
@@ -208,16 +209,16 @@ void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
             offset = memberOffset(unit, i);
         }
 
-        member.goalX = x + offset.x;
-        member.goalY = y + offset.y;
+        squadMember.goalX = x + offset.x;
+        squadMember.goalY = y + offset.y;
 
-        if ((i == board::squadLeader) || !member.walking)
+        if ((i == board::squadLeader) || !squadMember.walking)
         {
-            nextRun(member, d, pose, i == board::squadLeader);
+            nextRun(squadMember, d, pose, i == board::squadLeader);
         }
 
-        unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
-        unit.squadY.at(i) = static_cast<int16_t>(member.goalY);
+        unit.squadX.at(i) = static_cast<int16_t>(squadMember.goalX);
+        unit.squadY.at(i) = static_cast<int16_t>(squadMember.goalY);
     }
 
     unit.secondHalf = static_cast<int16_t>(second);
@@ -240,13 +241,13 @@ void rotateSquadToFire(BattleGame & game, int priorHeading)
     {
         if (unit.route.inPlace && unit.route.active)
         {
-            Member & squadLeader = unit.members.at(board::squadLeader);
+            SquadMember & squadLeader = unit.squadMembers.at(board::squadLeader);
             squadLeader.goalX = squadLeader.endX = squadLeader.x;
             squadLeader.goalY = squadLeader.endY = squadLeader.y;
             squadLeader.walking = false;
             unit.route.active = false;
             unit.arrived = true;
-            unit.route.finishing = battle.finishingStep = unit.areFollowersWalking();
+            unit.route.finishing = battle.finishingStep = unit.areSquadMembersWalking();
         }
 
         return;
@@ -280,31 +281,36 @@ namespace
 
 /* A new run consumes its first SET frame immediately. Re-entering the callback does not
    charge the same elapsed time twice. */
-void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool ready, const UnitTiming & timing, Member & member)
+void advanceWalkingSquadMember(const BattleGame & game,
+                               Unit & unit,
+                               int i,
+                               bool ready,
+                               const UnitTiming & timing,
+                               SquadMember & squadMember)
 {
-    if ((member.x == member.endX) && (member.y == member.endY))
+    if ((squadMember.x == squadMember.endX) && (squadMember.y == squadMember.endY))
     {
-        const int action = member.action;
-        const int frame = member.frame < walkingSteps(timing, action).count ? member.frame : 0;
+        const int action = squadMember.action;
+        const int frame = squadMember.frame < walkingSteps(timing, action).count ? squadMember.frame : 0;
         /* Poll at the squad leader's last walking bearing. A first-half wait can outlast the route that
            installed it. */
-        const int bearing = (i == board::squadLeader) && (unit.secondHalf == 0) ? board::heading(member.action)
+        const int bearing = (i == board::squadLeader) && (unit.secondHalf == 0) ? board::heading(squadMember.action)
                                                                                 : board::heading(unit.position.facing);
-        nextRun(member, bearing, unit.squadPose, false);
+        nextRun(squadMember, bearing, unit.squadPose, false);
 
-        /* When the children are ready, skip the idle pose. Continuing on the same bearing retains
+        /* When the other squad members are ready, skip the idle pose. Continuing on the same bearing retains
            the next SET step. */
-        if ((i == board::squadLeader) && !member.walking && (unit.secondHalf == 0) && ready)
+        if ((i == board::squadLeader) && !squadMember.walking && (unit.secondHalf == 0) && ready)
         {
-            member.action = action;
-            member.frame = frame;
+            squadMember.action = action;
+            squadMember.frame = frame;
         }
 
-        unit.squadX.at(i) = static_cast<int16_t>(member.goalX);
-        unit.squadY.at(i) = static_cast<int16_t>(member.goalY);
+        unit.squadX.at(i) = static_cast<int16_t>(squadMember.goalX);
+        unit.squadY.at(i) = static_cast<int16_t>(squadMember.goalY);
 
         /* Switching to idle before posing preserves the squad leader's next walking frame index. */
-        if ((i == board::squadLeader) && !member.walking && (unit.secondHalf != 0))
+        if ((i == board::squadLeader) && !squadMember.walking && (unit.secondHalf != 0))
         {
             const int dir = board::heading(unit.position.facing);
             const MotionStep & idle = timing.idle.at(timing.idleStart.at(dir) + frame);
@@ -313,8 +319,8 @@ void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool read
                displacement changes the origin of the next run. A direct chain skips it. */
             if ((unit.route.count == 0) || !ready)
             {
-                member.x += idle.dx;
-                member.y += idle.dy;
+                squadMember.x += idle.dx;
+                squadMember.y += idle.dy;
             }
 
             game.events(battle_event::SquadLeaderStopped{.unitIndex = game.battlefield.unitIndex(unit), .frame = frame});
@@ -323,28 +329,28 @@ void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool read
         return;
     }
 
-    const auto & steps = walkingSteps(timing, member.action);
-    const int index = member.frame < steps.count ? member.frame : 0;
+    const auto & steps = walkingSteps(timing, squadMember.action);
+    const int index = squadMember.frame < steps.count ? squadMember.frame : 0;
     const MotionStep & step = steps.steps.at(index);
-    member.frame = index + 1;
-    member.x += step.dx;
-    member.y += step.dy;
-    member.delay += step.ms + unit.memberDelays.at(i);
+    squadMember.frame = index + 1;
+    squadMember.x += step.dx;
+    squadMember.y += step.dy;
+    squadMember.delay += step.ms + unit.squadMemberDelays.at(i);
 }
 
-void advanceMember(const BattleGame & game, Unit & unit, int i, int elapsed, bool ready)
+void advanceSquadMember(const BattleGame & game, Unit & unit, int i, int elapsed, bool ready)
 {
-    const UnitTiming & timing = memberTiming(unit.timing, i);
-    Member & member = unit.members.at(i);
+    const UnitTiming & timing = squadMemberTiming(unit.timing, i);
+    SquadMember & squadMember = unit.squadMembers.at(i);
 
-    if (member.delay != 0)
+    if (squadMember.delay != 0)
     {
-        member.delay -= elapsed;
+        squadMember.delay -= elapsed;
     }
 
-    while (member.walking && (member.delay <= 0))
+    while (squadMember.walking && (squadMember.delay <= 0))
     {
-        advanceWalkingMember(game, unit, i, ready, timing, member);
+        advanceWalkingSquadMember(game, unit, i, ready, timing, squadMember);
     }
 }
 
@@ -357,7 +363,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
     bool idle = true;
 
     /* On a zero-time retry the squad leader is the only sprite being retried;
-       the four children precede it in the linked list. */
+       the four other squad members precede it in the linked list. */
     for (int i = 3; (elapsed != 0) && (i >= 0); i--)
     {
         if (!unit.isAlive(i))
@@ -365,10 +371,10 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
             continue;
         }
 
-        const Member & member = unit.members.at(i);
-        advanceMember(game, unit, i, elapsed, false);
+        const SquadMember & squadMember = unit.squadMembers.at(i);
+        advanceSquadMember(game, unit, i, elapsed, false);
 
-        if (!member.walking)
+        if (!squadMember.walking)
         {
             continue;
         }
@@ -376,13 +382,13 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         idle = false;
 
         /* The pose words at +4/+8 hold the run endpoint, not the displayed pixel. */
-        if ((member.endX != member.goalX) || (member.endY != member.goalY))
+        if ((squadMember.endX != squadMember.goalX) || (squadMember.endY != squadMember.goalY))
         {
             ready = false;
         }
     }
 
-    Member & squadLeader = unit.members.at(board::squadLeader);
+    SquadMember & squadLeader = unit.squadMembers.at(board::squadLeader);
 
     if (squadLeader.wait != 0)
     {
@@ -406,7 +412,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         {
             squadLeader.wait = board::stepDelayMs;
             /* Each timed poll installs another idle step at the same
-               anchor, retaining the next index until the children stop. */
+               anchor, retaining the next index until the other squad members stop. */
             game.events(waited);
             return false;
         }
@@ -423,7 +429,7 @@ bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
         }
     }
 
-    advanceMember(game, unit, 4, elapsed, ready);
+    advanceSquadMember(game, unit, 4, elapsed, ready);
 
     if (squadLeader.walking)
     {

@@ -92,7 +92,7 @@ bool atExit(const Map & map, Position position)
 
 } // namespace
 
-/* The activity timer waits for the active route and every remaining child before granting at
+/* The activity timer waits for the active route and every remaining squad member before granting at
    most one more withdrawal. A withdrawal always animates, even while the AI's normal
    movement is hidden. */
 void withdrawUnits(BattleGame & game)
@@ -111,7 +111,7 @@ void withdrawUnits(BattleGame & game)
 
         /* A timed first-half wait can outlive the last movement point. Test the displayed action
            and keep its midpoint callback active across the player dialog. */
-        if (unit.route.active && ((unit.movement != 0) || (unit.members.at(board::squadLeader).wait == 0)))
+        if (unit.route.active && ((unit.movement != 0) || (unit.squadMembers.at(board::squadLeader).wait == 0)))
         {
             return;
         }

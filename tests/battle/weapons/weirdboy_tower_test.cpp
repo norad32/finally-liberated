@@ -23,7 +23,7 @@ struct TowerShot : test_support::Impact
         Unit & squad =
             add(armyIndex == 0 ? type : foe, armyIndex, {.x = shooter->position.x, .y = shooter->position.y + distance});
         squad.flags |= unit_flag::squad;
-        squad.memberDelays = {1, 1, 1, 1, 1};
+        squad.squadMemberDelays = {1, 1, 1, 1, 1};
         return squad;
     }
 

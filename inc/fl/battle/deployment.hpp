@@ -12,7 +12,7 @@ void addDetachment(BattleGame & game,
                    const DetachmentCard & card,
                    int detachment,
                    const Regiment::Strip * strip);
-// With a random stream, squads scatter as they are placed. Armies that are ready to act also
+// With a random stream, squad members get random offsets during placement. Armies that are ready to act also
 // roll their movement.
 bool deployForce(Battlefield & battlefield, int armyIndex, Random * rng = nullptr, bool playMode = false);
 bool placeSelected(Battlefield & battlefield, int x, int y, int direction);
