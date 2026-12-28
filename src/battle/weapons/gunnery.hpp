@@ -1,6 +1,7 @@
 #pragma once
 
 struct Battle;
+struct BattleGame;
 struct Battlefield;
 struct Unit;
 struct Weapon;
@@ -14,6 +15,6 @@ namespace gunnery
 [[nodiscard]] bool hasRoom(const Battle & battle, int shots);
 void spendWeapon(Unit & unit, int bank, bool isSnapFire);
 void spendDetachmentUses(const Unit & attacker, Battlefield & battlefield, const Weapon & weapon);
-void finishFiring(Battlefield & battlefield, Unit & unit, int bank, bool isSnapFire);
+void finishFiring(BattleGame & game, Unit & unit, int bank, bool isSnapFire);
 
 } // namespace gunnery

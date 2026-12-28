@@ -1,6 +1,9 @@
 #include "battle/weapons/recoil.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
@@ -8,7 +11,6 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -68,7 +70,7 @@ const UnitTiming::Directions & recoilTimes(const Unit & unit, size_t bank)
     return dugIn ? timing.dugInRecoil.at(bank) : timing.recoil.at(bank);
 }
 
-void startPose(Unit & unit, UnitView & unitView, const UnitTiming::Directions & directions, int pose)
+void startPose(const BattleGame & game, Unit & unit, const UnitTiming::Directions & directions, int pose)
 {
     const auto & times = directions.at(board::heading(unit.position.facing));
 
@@ -87,34 +89,31 @@ void startPose(Unit & unit, UnitView & unitView, const UnitTiming::Directions & 
     unit.recoilPending = true;
     unit.recoil = pose;
 
-    if (!unit.isSquad())
-    {
-        unitView.poseDelay.at(board::leader) = -unit.recoilTime;
-    }
-    else
-    {
-        for (int i = 0; i < board::squadMembers; i++)
-        {
-            unitView.poseDelay.at(i) = -unit.recoilTime - (times.count * unit.memberDelays.at(i));
-        }
+    game.events(battle_event::RecoilStarted{
+        .unitIndex = game.battlefield.unitIndex(unit),
+        .durationMs = unit.recoilTime,
+        .frames = times.count,
+    });
 
+    if (unit.isSquad())
+    {
         unit.recoilTime += times.count * unit.memberDelays.at(board::leader);
     }
 }
 
 } // namespace
 
-void combat::startRecoil(Unit & unit, UnitView & unitView, int bank)
+void combat::startRecoil(const BattleGame & game, Unit & unit, int bank)
 {
     constexpr int recoilBit = 5;
 
     if (bank < 3)
     {
-        startPose(unit, unitView, recoilTimes(unit, bank), static_cast<int>(binary::bit(recoilBit + bank)));
+        startPose(game, unit, recoilTimes(unit, bank), static_cast<int>(binary::bit(recoilBit + bank)));
     }
 }
 
-void combat::startCharge(Unit & unit, UnitView & unitView)
+void combat::startCharge(const BattleGame & game, Unit & unit)
 {
-    startPose(unit, unitView, unit.timing->charge, board::charge);
+    startPose(game, unit, unit.timing->charge, board::charge);
 }

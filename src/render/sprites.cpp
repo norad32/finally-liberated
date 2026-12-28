@@ -8,8 +8,8 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle_view/effects.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
@@ -1398,7 +1398,7 @@ void selectMemberPose(const Unit * unit,
                       const Pose *& pose)
 {
     if ((art != nullptr) && (n > 1) && !unit->digging && !unit->route.active && (unitView.displayedRecoil == 0) &&
-        (k == 4 ? unit->dugIn : unitView.childDugIn))
+        (k == 4 ? unit->dugIn : unit->followersDugIn))
     {
         pose = &art->dugIn.at(dir).at(unitView.poseFrame.at(k) % art->dugInFrames.at(dir));
     }

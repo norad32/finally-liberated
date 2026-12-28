@@ -168,7 +168,7 @@ bool fireCell(BattleGame & game, Position cell)
 
     if (fireAtCell(game, attacker, cell, bank, profile))
     {
-        gunnery::finishFiring(battlefield, attacker, bank, false);
+        gunnery::finishFiring(game, attacker, bank, false);
         return true;
     }
 

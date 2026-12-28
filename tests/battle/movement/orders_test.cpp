@@ -783,10 +783,10 @@ TEST_CASE_METHOD(DigIn, "LeaveCover_Should_KeepMovementAndDice", "[battle][order
     shooter->dugIn = true;
     const int movement = shooter->movement;
     const auto dice = game->rng.state;
-    session->viewOf(*shooter).childDugIn = true;
+    shooter->followersDugIn = true;
     CHECK(leaveCover(*game, *shooter));
     CHECK_FALSE(shooter->dugIn);
-    CHECK_FALSE(session->viewOf(*shooter).childDugIn);
+    CHECK_FALSE(shooter->followersDugIn);
     CHECK(shooter->movement == movement);
     CHECK(game->rng.state == dice);
     CHECK_FALSE(leaveCover(*game, *shooter));

@@ -201,7 +201,7 @@ void weapon::dischargeTower(BattleGame & game, const Projectile & shot)
 
     if (!tower.isDestroyed())
     {
-        combat::startRecoil(tower, game.battlefield.viewOf(tower), 0);
+        combat::startRecoil(game, tower, 0);
     }
 
     game.events(battle_event::TowerDischarged{.unitIndex = shot.source});

@@ -13,7 +13,6 @@
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/render/terrain.hpp"
-#include "fl/runtime.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/button.hpp"
@@ -565,13 +564,13 @@ void move(Game * game, int x, int y, int dir)
     {
         if (headings.at(i) != dir)
         {
-            scatterSquadMembers(game->session, units.subspan(i).front(), CosmeticRandom{game->rng});
+            scatterSquadMembers(*game, units.subspan(i).front());
         }
     }
 
     for (Unit & unit : units)
     {
-        scatterSquadMembers(game->session, unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(*game, unit);
     }
 }
 
@@ -655,7 +654,7 @@ void toggleDigIn(Game & game)
         }
 
         unit.dugIn = !clear;
-        scatterSquadMembers(game.session, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
     }
 }
 
@@ -760,7 +759,7 @@ void command(Game * g, int id)
 
         if (!session->moveInFormation)
         {
-            scatterSquadMembers(g->session, session->units.at(session->selected), CosmeticRandom{g->rng});
+            scatterSquadMembers(*g, session->units.at(session->selected));
         }
 
         move(g, pos.x, pos.y, session->direction);

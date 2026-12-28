@@ -3,6 +3,7 @@
 #include "battle/weapons/recoil.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/attack.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
@@ -96,15 +97,17 @@ void gunnery::spendDetachmentUses(const Unit & attacker, Battlefield & battlefie
     }
 }
 
-void gunnery::finishFiring(Battlefield & battlefield, Unit & unit, int bank, bool isSnapFire)
+void gunnery::finishFiring(BattleGame & game, Unit & unit, int bank, bool isSnapFire)
 {
+    Battlefield & battlefield = game.battlefield;
+
     if (unit.timing->charge.front().count != 0)
     {
-        combat::startCharge(unit, battlefield.viewOf(unit));
+        combat::startCharge(game, unit);
     }
     else
     {
-        combat::startRecoil(unit, battlefield.viewOf(unit), bank);
+        combat::startRecoil(game, unit, bank);
     }
 
     if (!isSnapFire)

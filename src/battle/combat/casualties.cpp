@@ -17,7 +17,6 @@
 #include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
@@ -169,8 +168,7 @@ Pixel bodyPosition(const Battlefield & battlefield, const Unit & unit, int membe
 
 void showCasualty(BattleGame & game, Unit & target, int member)
 {
-    Battlefield & battlefield = game.battlefield;
-    UnitView & unitView = battlefield.viewOf(target);
+    const Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
     game.events(battle_event::MemberLost{.unitIndex = battlefield.unitIndex(target)});
     const int turn = Dice{game.rng}.roll(member == board::leader ? "raw_casualty:1" : "remove_figure:2") % 3;
@@ -192,14 +190,18 @@ void showCasualty(BattleGame & game, Unit & target, int member)
            visible immediately. */
         if ((member == board::leader) || hasLineOfSight(battlefield.viewer, target))
         {
-            unitView.fallen.at(member) = battle->fallenCount;
+            game.events(battle_event::ModelFell{
+                .unitIndex = battlefield.unitIndex(target),
+                .member = member,
+                .fallenIndex = battle->fallenCount - 1,
+            });
         }
     }
 
     const int frame = unitFrame(target);
     constexpr unsigned dugInBit = 0x1000U;
     constexpr unsigned fallingPose = 0x400U;
-    const bool dugIn = member == board::leader ? binary::masked(frame, dugInBit) != 0 : unitView.childDugIn;
+    const bool dugIn = member == board::leader ? binary::masked(frame, dugInBit) != 0 : target.followersDugIn;
     const auto direction = static_cast<unsigned>(board::heading(frame + turn - 1));
     item.frame = static_cast<int>(fallingPose | (dugIn ? dugInBit : 0U) | direction);
 

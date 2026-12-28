@@ -5,6 +5,7 @@
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment_edge.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
@@ -82,7 +83,7 @@ Unit * launchAircraft(BattleGame & game)
                 unit.position = position;
                 unit.route = Route{.goal = position};
                 unit.recallFrame = 0;
-                battlefield.viewOf(unit).returning = {};
+                game.events(battle_event::AircraftLaunched{.unitIndex = battlefield.unitIndex(unit)});
                 unit.altitude = board::cruiseAltitude;
                 updateLinesOfSight(battlefield, unit);
                 return &unit;
@@ -100,8 +101,9 @@ Unit * launchAircraft(BattleGame & game)
 }
 
 /* The return pose and the logical facing are independent. */
-void recall(Battlefield & battlefield)
+void recall(BattleGame & game)
 {
+    Battlefield & battlefield = game.battlefield;
     Unit * unit = battlefield.battle->sortie;
 
     if (unit == nullptr)
@@ -117,13 +119,12 @@ void recall(Battlefield & battlefield)
         const int x = unit->position.x * board::tilePixels;
         const int edge = board::heading(unit->recallFrame) == board::west ? 0 : eastEdge;
         const int distance = abs(x - edge);
-        battlefield.viewOf(*unit).returning = {
+        game.events(battle_event::AircraftRecalled{
+            .unitIndex = battlefield.unitIndex(*unit),
             .x = x,
             .ground = groundY(battlefield.map, unit->position),
             .distance = distance,
-            .remaining = distance,
-            .delay = 1,
-        };
+        });
         unit->position.x = 0;
         unit->position.y = -2;
         unit->route = Route{.goal = unit->position};

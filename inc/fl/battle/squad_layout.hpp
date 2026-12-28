@@ -5,11 +5,12 @@
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 
-struct Battlefield;
+struct BattleGame;
 struct Unit;
 
 // Gives each member of a squad a random place on its tile.
-void scatterSquadMembers(Battlefield & battlefield, Unit & unit, CosmeticRandom random);
+void scatterSquadMembers(Unit & unit, CosmeticRandom random);
+void scatterSquadMembers(BattleGame & game, Unit & unit);
 
 // Distance of a member from the middle of the tile, in pixels.
 [[nodiscard]] Pixel memberOffset(const Unit & unit, int member);

@@ -14,8 +14,8 @@
 #include "fl/battle/region.hpp"
 #include "fl/battle/selection.hpp"
 #include "fl/battle/squad_layout.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
@@ -952,7 +952,7 @@ void prepareBattlePoses(Game * game, Session * session)
 
         std::array<std::array<int8_t, 2>, board::squadMembers> deployed{};
         memcpy(deployed.data(), unit->scatter.data(), sizeof deployed);
-        scatterSquadMembers(*session, *unit, CosmeticRandom{game->rng});
+        scatterSquadMembers(*game, *unit);
 
         /* Keep the next SET frame if the action and anchor are unchanged. The stopped clock has
            not painted a frame yet. */

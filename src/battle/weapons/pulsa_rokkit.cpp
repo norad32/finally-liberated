@@ -415,7 +415,7 @@ void landPush(BattleGame & game, Unit & unit, const Push & push)
 
     if (unit.isSquad())
     {
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
 
         if (!final && (binary::parity(push.impactRoll) == 0))
         {

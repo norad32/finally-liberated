@@ -1,24 +1,20 @@
 #include "fl/battle/squad_layout.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/runtime.hpp"
 #include <array>
 #include <cstdint>
-#include <cstring>
 
-void scatterSquadMembers(Battlefield & battlefield, Unit & unit, CosmeticRandom random)
+void scatterSquadMembers(Unit & unit, CosmeticRandom random)
 {
-    UnitView & unitView = battlefield.viewOf(unit);
-    unitView.childDugIn = unit.dugIn;
-    memset(unitView.nextPose.data(), 0, sizeof unitView.nextPose);
-    memset(unitView.poseFrame.data(), 0, sizeof unitView.poseFrame);
-    memset(unitView.poseDelay.data(), 0, sizeof unitView.poseDelay);
+    unit.followersDugIn = unit.dugIn;
 
     if (!unit.isSquad())
     {
@@ -34,6 +30,12 @@ void scatterSquadMembers(Battlefield & battlefield, Unit & unit, CosmeticRandom 
         unit.scatter.at(i).front() = static_cast<int8_t>((random.draw("jitter_figures:1") % ((2 * w) + 1)) - w);
         unit.scatter.at(i).at(1) = static_cast<int8_t>((random.draw("jitter_figures:2") % ((2 * h) + 1)) - h);
     }
+}
+
+void scatterSquadMembers(BattleGame & game, Unit & unit)
+{
+    game.events(battle_event::ModelsPlaced{.unitIndex = game.battlefield.unitIndex(unit)});
+    scatterSquadMembers(unit, CosmeticRandom{game.rng});
 }
 
 Pixel memberOffset(const Unit & unit, int member)

@@ -16,7 +16,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/runtime.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
@@ -225,7 +224,7 @@ void transferTick(BattleGame & game, Unit & unit, int elapsed)
         }
         else
         {
-            scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+            scatterSquadMembers(game, unit);
         }
     }
 }

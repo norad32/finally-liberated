@@ -8,7 +8,6 @@
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
@@ -53,7 +52,6 @@ struct BattleState
     Region skirmish{};
     int placementProgress{};
     std::array<Unit, game_limits::maxUnits> units;
-    std::array<UnitView, game_limits::maxUnits> unitViews;
     Map map;
     DeploymentZones zones{};
     int selected{};
@@ -73,8 +71,6 @@ struct BattleState
     [[nodiscard]] std::span<const Unit> allUnits() const noexcept { return std::span{units}.first(static_cast<size_t>(count)); }
 
     [[nodiscard]] UnitRating & ratingOf(const Unit & unit) { return search.ratings.at(unitIndex(unit)); }
-    [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
-    [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }
 };
 
 /* Discarding a local Quick Battle leaves these tables owned by the menu until the next

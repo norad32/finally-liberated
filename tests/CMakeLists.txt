@@ -68,6 +68,7 @@ if(FL_BUILD_GAME)
     add_game_tests(game_tests fl_game
         session_test.cpp
         battle_view/effects_test.cpp
+        battle_view/poses_test.cpp
         campaign/strategic_map_test.cpp
         io/save_test.cpp
         io/save/aircraft_pose_test.cpp

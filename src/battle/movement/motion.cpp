@@ -2,6 +2,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/geometry.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -13,10 +14,8 @@
 #include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -142,8 +141,9 @@ void rotateSelected(Battlefield & battlefield, int direction)
 
 /* Start at the displayed positions, even if the previous step rounded
    short of a requested pixel. The second half gets a fresh scatter. */
-void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bool second, int bank)
+void startWalk(BattleGame & game, Unit & unit, bool second, int bank)
 {
+    const Battlefield & battlefield = game.battlefield;
     unit.dugIn = false;
     const Position position = unit.position;
     const Position q = unit.route.next;
@@ -191,7 +191,7 @@ void startWalk(Battlefield & battlefield, Unit & unit, CosmeticRandom random, bo
 
     unit.position.facing = q.facing;
     unit.arrived = false;
-    scatterSquadMembers(battlefield, unit, random);
+    scatterSquadMembers(game, unit);
 
     for (int i = 0; i < board::squadMembers; i++)
     {
@@ -272,7 +272,7 @@ void turnSquadToFire(BattleGame & game, int priorHeading)
         .active = true,
         .inPlace = true,
     };
-    startWalk(battlefield, unit, CosmeticRandom{game.rng}, true, 0);
+    startWalk(game, unit, true, 0);
     unit.route.rotating = true; // Only now: the places depend on it.
     unit.squadPose = static_cast<int16_t>(board::standing(heading));
     unit.position.facing = facing;
@@ -283,7 +283,7 @@ namespace
 
 /* A new run consumes its first SET frame immediately. Re-entering the callback does not
    charge the same elapsed time twice. */
-void advanceWalkingMember(Unit & unit, UnitView & unitView, int i, bool ready, const UnitTiming & timing, Member & member)
+void advanceWalkingMember(const BattleGame & game, Unit & unit, int i, bool ready, const UnitTiming & timing, Member & member)
 {
     if ((member.x == member.endX) && (member.y == member.endY))
     {
@@ -320,10 +320,7 @@ void advanceWalkingMember(Unit & unit, UnitView & unitView, int i, bool ready, c
                 member.y += idle.dy;
             }
 
-            unitView.nextPose.at(i) = (frame < timing.idleCount.at(dir)) && (frame == 1);
-            /* Check the action length after consuming this step, even if the step belongs to the next
-               contiguous action. */
-            unitView.poseFrame.at(i) = frame;
+            game.events(battle_event::LeaderStopped{.unitIndex = game.battlefield.unitIndex(unit), .frame = frame});
         }
 
         return;
@@ -338,7 +335,7 @@ void advanceWalkingMember(Unit & unit, UnitView & unitView, int i, bool ready, c
     member.delay += step.ms + unit.memberDelays.at(i);
 }
 
-void advanceMember(Unit & unit, UnitView & unitView, int i, int elapsed, bool ready)
+void advanceMember(const BattleGame & game, Unit & unit, int i, int elapsed, bool ready)
 {
     const UnitTiming & timing = memberTiming(unit.timing, i);
     Member & member = unit.members.at(i);
@@ -350,22 +347,15 @@ void advanceMember(Unit & unit, UnitView & unitView, int i, int elapsed, bool re
 
     while (member.walking && (member.delay <= 0))
     {
-        advanceWalkingMember(unit, unitView, i, ready, timing, member);
+        advanceWalkingMember(game, unit, i, ready, timing, member);
     }
-}
-
-void advancePollPose(const Unit & unit, UnitView & unitView)
-{
-    const int dir = board::heading(unit.position.facing);
-    const int next = unitView.poseFrame.at(board::leader) + 1;
-    unitView.poseFrame.at(board::leader) = next < unit.timing->idleCount.at(dir) ? next : 0;
-    unitView.nextPose.at(board::leader) = false;
 }
 
 } // namespace
 
-bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
+bool walkTick(const BattleGame & game, Unit & unit, int elapsed)
 {
+    const battle_event::LeaderWaited waited{.unitIndex = game.battlefield.unitIndex(unit)};
     bool ready = true;
     bool idle = true;
 
@@ -379,7 +369,7 @@ bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
         }
 
         const Member & member = unit.members.at(i);
-        advanceMember(unit, unitView, i, elapsed, false);
+        advanceMember(game, unit, i, elapsed, false);
 
         if (!member.walking)
         {
@@ -408,7 +398,7 @@ bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
 
             if (leader.wait <= 0)
             {
-                advancePollPose(unit, unitView);
+                game.events(waited);
                 leader.wait = -elapsed;
             }
 
@@ -420,7 +410,7 @@ bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
             leader.wait = board::stepDelayMs;
             /* Each timed poll installs another idle step at the same
                anchor, retaining the next index until the children stop. */
-            advancePollPose(unit, unitView);
+            game.events(waited);
             return false;
         }
 
@@ -436,7 +426,7 @@ bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
         }
     }
 
-    advanceMember(unit, unitView, 4, elapsed, ready);
+    advanceMember(game, unit, 4, elapsed, ready);
 
     if (leader.walking)
     {
@@ -454,7 +444,7 @@ bool walkTick(Unit & unit, UnitView & unitView, int elapsed)
        index before wrapping. */
     if (unit.secondHalf != 0)
     {
-        advancePollPose(unit, unitView);
+        game.events(waited);
     }
 
     return false;

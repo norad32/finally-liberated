@@ -12,7 +12,7 @@
 #include "fl/battle/range_overlay.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/battle/unit_view.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -149,7 +149,6 @@ void mark(Game & game, const battle_event::CoverLeft & event)
     const Unit & unit = game.session.units.at(event.unitIndex);
     const int heading = board::heading(unit.position.facing);
     UnitView & unitView = game.session.viewOf(unit);
-    unitView.childDugIn = false;
     restartPoses(game, unit, unit.timing->dugIn.at(heading).count);
 
     // As in the original, the leader can run past its idle animation into that of the next heading.

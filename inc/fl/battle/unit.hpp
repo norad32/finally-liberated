@@ -190,6 +190,7 @@ struct Unit
     bool unplaced{}; // Has a provisional position but does not occupy it.
     bool digging{};
     bool dugIn{};
+    bool followersDugIn{}; // They follow the leader once they take new places.
     bool recoilPending{};
     bool recoilBegan{}; // With this step.
     /* Parked strike craft share bit 0x200000 with casualties, but

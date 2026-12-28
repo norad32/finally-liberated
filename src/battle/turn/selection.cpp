@@ -25,7 +25,7 @@ bool endStrike(BattleGame & game)
         return false;
     }
 
-    recall(battlefield);
+    recall(game);
     battlefield.selected = std::exchange(battle.priorSelection, -1);
     const Unit & unit = battlefield.units.at(battlefield.selected);
     battle.noSelection = unit.detached;

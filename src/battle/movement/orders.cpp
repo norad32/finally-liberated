@@ -16,7 +16,6 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -216,7 +215,7 @@ bool leaveCover(const BattleGame & game, Unit & unit)
         return false;
     }
 
-    unit.dugIn = false;
+    unit.dugIn = unit.followersDugIn = false;
     game.events(battle_event::CoverLeft{.unitIndex = game.battlefield.unitIndex(unit)});
     return true;
 }
@@ -391,7 +390,7 @@ void undoOrder(BattleGame & game)
             member.walking = false;
         }
 
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
 
         game.events(battle_event::MoveUndone{.unitIndex = i, .from = old});
 

@@ -11,6 +11,7 @@
 #include "fl/battle_view/camera.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/battle_view/markers.hpp"
+#include "fl/battle_view/poses.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_feedback.hpp"
@@ -41,6 +42,7 @@ struct Skirmish : BattleFeedback
 
     Skirmish()
     {
+        battle_poses::listen(*game);
         battle_effects::listen(*game);
         battle_camera::listen(*game);
         battle_markers::listen(*game);

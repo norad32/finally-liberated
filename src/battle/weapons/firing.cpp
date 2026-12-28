@@ -26,7 +26,6 @@
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/runtime.hpp"
 
 namespace
 {
@@ -86,7 +85,7 @@ void faceTarget(BattleGame & game, Unit & unit, const Unit & target, bool isSnap
     if (rotate || isSnapFire || (battlefield.turn != battlefield.viewer))
     {
         unit.arrived = false;
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
     }
 }
 
@@ -173,7 +172,7 @@ bool fireBank(BattleGame & game, Unit & attacker, Unit & target, int bank, bool 
         battle->phase.pause(combat::pauseMs);
     }
 
-    gunnery::finishFiring(battlefield, attacker, bank, isSnapFire);
+    gunnery::finishFiring(game, attacker, bank, isSnapFire);
     battle->reacting = isSnapFire;
 
     if (battlefield.turn == battlefield.viewer)

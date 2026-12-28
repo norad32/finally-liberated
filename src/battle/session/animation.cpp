@@ -9,8 +9,8 @@
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle_view/effects.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -139,7 +139,7 @@ void tickPose(const Unit & unit, UnitView & unitView, int elapsed)
             continue;
         }
 
-        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unitView.childDugIn);
+        const bool dugIn = infantry && (i == 4 ? unit.dugIn : unit.followersDugIn);
         tickMember(unit, unitView, i, dir, dugIn, elapsed);
     }
 }

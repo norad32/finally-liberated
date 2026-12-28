@@ -5,7 +5,6 @@ struct Battlefield;
 struct Map;
 struct Position;
 struct Unit;
-struct UnitView;
 
 namespace routes
 {
@@ -29,7 +28,6 @@ bool finishOverrun(BattleGame & game, Unit & unit);
 bool beginStep(BattleGame & game, Unit & unit);
 bool driveTick(Unit & unit, int elapsed);
 void midpoint(Battlefield & battlefield, Unit & unit);
-void restartIdle(const Unit & unit, UnitView & unitView);
 bool followAi(BattleGame & game, Unit & unit);
 // For a unit that went out of sight halfway through a step.
 void continueUnseen(BattleGame & game, Unit & unit);

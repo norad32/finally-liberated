@@ -260,7 +260,7 @@ bool refreshRound(BattleGame & game)
         {
             f.digging = false;
             f.dugIn = true;
-            scatterSquadMembers(game.battlefield, f, CosmeticRandom{game.rng});
+            scatterSquadMembers(game, f);
         }
 
         refreshAllowance(f, battlefield.round, Dice{game.rng});

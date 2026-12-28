@@ -221,7 +221,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
 
     if (placement.rng != nullptr)
     {
-        scatterSquadMembers(battlefield, unit, CosmeticRandom{*placement.rng});
+        scatterSquadMembers(unit, CosmeticRandom{*placement.rng});
     }
 
     const bool rollsMovement = placement.ready && (placement.rng != nullptr);

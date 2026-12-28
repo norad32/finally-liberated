@@ -14,7 +14,6 @@
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/runtime.hpp"
 #include <array>
@@ -48,8 +47,9 @@ bool isSquadWalking(const Unit & unit)
     return unit.isSquad() && (unit.transferAction == 0) && unit.isWalking();
 }
 
-bool tickIndependent(Battlefield & battlefield, Unit & unit, int elapsed)
+bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
 {
+    Battlefield & battlefield = game.battlefield;
     Route & route = unit.route;
 
     if (route.independent && (!route.active || route.rotating))
@@ -87,7 +87,7 @@ bool tickIndependent(Battlefield & battlefield, Unit & unit, int elapsed)
 
         if (unit.arrived)
         {
-            walkTick(unit, battlefield.viewOf(unit), elapsed);
+            walkTick(game, unit, elapsed);
         }
 
         if (route.finishing)
@@ -116,13 +116,13 @@ void finishDelayedStep(const BattleGame & game, Unit & unit)
 }
 
 // Turning a squad repositions its members without entering a cell or triggering Snap Fire.
-void advanceSquadRotation(BattleGame & game, Unit & unit, int elapsed)
+void advanceSquadRotation(const BattleGame & game, Unit & unit, int elapsed)
 {
     const auto & leader = unit.members.at(board::leader);
     const int x = leader.x;
     const int y = leader.y;
 
-    if (walkTick(unit, game.battlefield.viewOf(unit), elapsed))
+    if (walkTick(game, unit, elapsed))
     {
         unit.arrived = true;
         unit.route.active = unit.route.rotating = false;
@@ -137,7 +137,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
 
     if (unit.isSquad())
     {
-        if (!walkTick(unit, game.battlefield.viewOf(unit), elapsed))
+        if (!walkTick(game, unit, elapsed))
         {
             return true;
         }
@@ -150,7 +150,8 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
     if ((unit.flags & unit_flag::inTransit) == 0U)
     {
         unit.arrived = unit.isSquad();
-        routes::restartIdle(unit, game.battlefield.viewOf(unit));
+
+        game.events(battle_event::TileEntered{.unitIndex = game.battlefield.unitIndex(unit)});
 
         if (route.finishing)
         {
@@ -192,7 +193,7 @@ bool advanceTravel(BattleGame & game, Unit & unit, int elapsed)
             /* Only the leader retries at time zero when its callback chains the next step. */
             if (unit.isSquad())
             {
-                walkTick(unit, game.battlefield.viewOf(unit), 0);
+                walkTick(game, unit, 0);
             }
             else if (!route.rotating && (unit.flightDelta == 0))
             {
@@ -218,7 +219,7 @@ void advanceRoutes(BattleGame & game, int elapsed)
         Unit & unit = battlefield.units.at(i);
         const Route & route = unit.route;
 
-        if (tickIndependent(battlefield, unit, elapsed))
+        if (tickIndependent(game, unit, elapsed))
         {
             continue;
         }
@@ -250,18 +251,14 @@ void advanceRoutes(BattleGame & game, int elapsed)
 
         if (unit.isSquad())
         {
-            startWalk(battlefield,
-                      unit,
-                      CosmeticRandom{game.rng},
-                      true,
-                      routes::stepBank(battlefield.map, from, unit.position, true));
+            startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
 
             if (route.finishing)
             {
                 unit.position.facing = from.facing;
             }
 
-            walkTick(unit, battlefield.viewOf(unit), 0);
+            walkTick(game, unit, 0);
         }
         else
         {
@@ -274,46 +271,16 @@ void advanceRoutes(BattleGame & game, int elapsed)
 namespace
 {
 
-/* Hidden movement snaps the squad again at the destination. Reset the delay but keep the
-   next SET step for sprites whose action and coordinates did not change. */
-void snapDestination(Battlefield & battlefield, Unit & unit, CosmeticRandom random)
+void snapDestination(BattleGame & game, Unit & unit)
 {
-    UnitView & unitView = battlefield.viewOf(unit);
-    std::array<int, board::squadMembers> next = {};
-    std::array<std::array<int8_t, 2>, board::squadMembers> previous{};
-    memcpy(previous.data(), unit.scatter.data(), sizeof previous);
-
-    if (unit.isSquad())
-    {
-        const int dir = board::heading(unit.position.facing);
-
-        for (int i = 0; i < board::squadMembers; i++)
-        {
-            if (!unit.isAlive(i) || (unitView.poseDelay.at(i) <= 0) ||
-                ((i != board::leader) && (unitView.childDugIn != unit.dugIn)))
-            {
-                continue;
-            }
-
-            const UnitTiming & timing = memberTiming(unit.timing, i);
-            const int length = unit.dugIn ? timing.dugIn.at(dir).count : timing.idleCount.at(dir);
-
-            if (length != 0)
-            {
-                next.at(i) = (unitView.poseFrame.at(i) + 1) % length;
-            }
-        }
-    }
-
-    scatterSquadMembers(battlefield, unit, random);
-
-    for (int i = 0; i < board::squadMembers; i++)
-    {
-        if (memcmp(previous.at(i).data(), unit.scatter.at(i).data(), sizeof previous.at(i)) == 0)
-        {
-            unitView.poseFrame.at(i) = next.at(i);
-        }
-    }
+    const bool dugIn = unit.followersDugIn;
+    const auto places = unit.scatter;
+    scatterSquadMembers(unit, CosmeticRandom{game.rng});
+    game.events(battle_event::SquadSnapped{
+        .unitIndex = game.battlefield.unitIndex(unit),
+        .followersWereDugIn = dugIn,
+        .previousPlaces = places,
+    });
 }
 
 bool isWaitingAtMidpoint(const Unit & unit)
@@ -427,7 +394,7 @@ void finishRoutePoll(BattleGame & game)
 
         if (!routes::isWatched(game, unit))
         {
-            snapDestination(battlefield, unit, CosmeticRandom{game.rng});
+            snapDestination(game, unit);
         }
 
         return;

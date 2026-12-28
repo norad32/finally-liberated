@@ -1,13 +1,13 @@
 #pragma once
 
+struct BattleGame;
 struct Unit;
-struct UnitView;
 
 namespace combat
 {
 
 void tickRecoil(Unit & unit, int elapsed);
-void startRecoil(Unit & unit, UnitView & unitView, int bank);
-void startCharge(Unit & unit, UnitView & unitView);
+void startRecoil(const BattleGame & game, Unit & unit, int bank);
+void startCharge(const BattleGame & game, Unit & unit);
 
 } // namespace combat

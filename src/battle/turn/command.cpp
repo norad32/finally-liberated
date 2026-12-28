@@ -23,7 +23,6 @@
 #include "fl/battle/turn.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
-#include "fl/runtime.hpp"
 #include <cstdint>
 #include <expected>
 #include <utility>
@@ -134,7 +133,7 @@ Result carryOut(BattleGame & game, const battle_command::Face & face)
 
     Unit & unit = select(game.battlefield, face.unitIndex);
     unit.position.facing = board::standing(face.heading);
-    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+    scatterSquadMembers(game, unit);
     return {};
 }
 
@@ -417,7 +416,7 @@ Result carryOutForAi(BattleGame & game, const battle_command::DigIn & order)
     }
 
     unit.digging = true;
-    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+    scatterSquadMembers(game, unit);
     unit.movement = 0;
     game.battlefield.actionMode = 1;
     return {};
@@ -441,7 +440,7 @@ Result carryOutForAi(BattleGame & game, const battle_command::CallAircraft & /*o
 Result carryOutForAi(BattleGame & game, const battle_command::RecallAircraft & /*order*/)
 {
     const bool flying = game.battlefield.battle->sortie != nullptr;
-    air_support::recall(game.battlefield);
+    air_support::recall(game);
     return require(flying, Rejection::NoAircraft);
 }
 

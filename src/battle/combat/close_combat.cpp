@@ -46,7 +46,7 @@ bool faceOpponent(BattleGame & game, Unit & unit, const Unit & opponent)
     {
         unit.position.facing = board::standing(direction);
         unit.arrived = false;
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
         return false;
     }
 
@@ -267,7 +267,7 @@ void advanceCloseCombat(BattleGame & game, int elapsed)
         {
             unit.position.facing = board::standing(board::heading(unit.position.facing));
             unit.arrived = false;
-            scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+            scatterSquadMembers(game, unit);
         }
     }
 

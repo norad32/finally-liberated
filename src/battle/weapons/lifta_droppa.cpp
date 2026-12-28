@@ -222,7 +222,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
 
     if (squad)
     {
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
         // As in the original, the search takes the pixels for a column and a row.
         const Pixel point = combat::tilePoint(battlefield.map, unit.position);
         const Tile mistaken{.column = point.x, .row = point.y};

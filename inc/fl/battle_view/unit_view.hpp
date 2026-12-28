@@ -11,7 +11,6 @@ struct UnitView
     std::array<int, game_limits::squadMembers> fallen{}; /* one-based battle-list index for each reused child sprite */
     std::array<bool, game_limits::squadMembers> nextPose{};
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> displayedScatter{};
-    bool childDugIn{};
     bool posePending{};
     int motionLevel{};
     unsigned motionToken{};

@@ -22,11 +22,9 @@
 #include "fl/battle/structures.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/unit_view.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/runtime.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -510,15 +508,11 @@ StepStart tryStep(BattleGame & game, Unit & unit)
     {
         unit.arrived = false;
         unit.position.facing = route.next.facing;
-        scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+        scatterSquadMembers(game, unit);
     }
     else if (unit.isSquad())
     {
-        startWalk(game.battlefield,
-                  unit,
-                  CosmeticRandom{game.rng},
-                  false,
-                  routes::stepBank(game.battlefield.map, position, route.next, false));
+        startWalk(game, unit, false, routes::stepBank(game.battlefield.map, position, route.next, false));
     }
     else
     {
@@ -606,7 +600,7 @@ bool continueRotation(BattleGame & game, Unit & unit)
         unit.route.rotating = false;
         unit.route.active = true;
         unit.route.next = unit.position;
-        startWalk(game.battlefield, unit, CosmeticRandom{game.rng}, true, 0);
+        startWalk(game, unit, true, 0);
         /* The detachment projects onto its final bearing, but the saved pose records just the
            first octant of the turn. */
         unit.squadPose =
@@ -730,16 +724,6 @@ void routes::midpoint(Battlefield & battlefield, Unit & unit)
     refreshStructures(battlefield, from, unit.position);
 }
 
-// The crew of a vehicle starts its idle animation again on every tile.
-void routes::restartIdle(const Unit & unit, UnitView & unitView)
-{
-    if (!unit.isSquad())
-    {
-        unitView.poseFrame.at(board::leader) = 0;
-        unitView.poseDelay.at(board::leader) = 0;
-    }
-}
-
 namespace
 {
 
@@ -747,12 +731,9 @@ namespace
 bool arriveUnseen(BattleGame & game, Unit & unit)
 {
     Battlefield & battlefield = game.battlefield;
-    scatterSquadMembers(game.battlefield, unit, CosmeticRandom{game.rng});
+    scatterSquadMembers(game, unit);
     unit.route.active = false;
-    routes::restartIdle(unit, battlefield.viewOf(unit));
-    /* Synchronous movement relocates the unit before the animation
-       callback installs the new sprite runs, even on a camera pan. */
-    battlefield.viewOf(unit).posePending = true;
+    game.events(battle_event::ArrivedUnseen{.unitIndex = battlefield.unitIndex(unit)});
 
     if (routes::reachedContact(game, unit))
     {
@@ -812,11 +793,7 @@ bool routes::followAi(BattleGame & game, Unit & unit)
         {
             if (unit.isSquad())
             {
-                startWalk(battlefield,
-                          unit,
-                          CosmeticRandom{game.rng},
-                          true,
-                          routes::stepBank(battlefield.map, from, unit.position, true));
+                startWalk(game, unit, true, routes::stepBank(battlefield.map, from, unit.position, true));
             }
 
             break;

@@ -118,7 +118,7 @@ void handleButton(Game * game, Input input, Session * session)
 
             for (int i = 0; i < session->count; i++)
             {
-                scatterSquadMembers(game->session, session->units.at(i), CosmeticRandom{game->rng});
+                scatterSquadMembers(*game, session->units.at(i));
             }
 
             game->timers.schedule(session->deploy_timer, session, announcement_rules::deployTickMs, game->now);

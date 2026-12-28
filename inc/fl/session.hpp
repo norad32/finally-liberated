@@ -4,6 +4,8 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/battle_view/unit_view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/forces.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
@@ -82,6 +84,7 @@ struct CampaignState
 // What the screen shows of a battle.
 struct ScreenState
 {
+    std::array<UnitView, game_limits::maxUnits> unitViews;
     std::unique_ptr<BattleView> battleView = std::make_unique<BattleView>();
     Timer overview_timer;
     Timer deploy_timer;
@@ -107,6 +110,9 @@ struct ScreenState
 struct Session : Battlefield, CampaignState, ScreenState // NOLINT(misc-multiple-inheritance) reset separately
 {
     MatchView view;
+
+    [[nodiscard]] UnitView & viewOf(const Unit & unit) { return unitViews.at(unitIndex(unit)); }
+    [[nodiscard]] const UnitView & viewOf(const Unit & unit) const { return unitViews.at(unitIndex(unit)); }
 
     // Starts over in place: a session is too large for a stack temporary. A part can lie in the
     // padding of the one before it, so all of them are destroyed before the first is constructed.
