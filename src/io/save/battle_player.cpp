@@ -5,18 +5,20 @@
 #include "fl/game.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle_detachment.hpp"
 #include "io/save/company_header.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/player_header.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace save_io
 {
@@ -32,7 +34,7 @@ struct DeploymentTotals
     int points{};
 };
 
-void writeCompanyDetachments(Writer & writer, const Session & session, int side, int company)
+std::optional<SavedCompany> captureCompany(const Session & session, int side, int company)
 {
     const auto & cards = session.armies.at(side).cards;
     std::array<int, map_limits::detachmentSlots> indices{};
@@ -47,19 +49,28 @@ void writeCompanyDetachments(Writer & writer, const Session & session, int side,
     }
 
     const auto detachments = std::span{indices}.first(count);
-    writeCompanyHeader(writer, session, side, company, detachments);
+    SavedCompany saved{.company = captureCompanyHeader(session, side, company, detachments)};
 
     for (const int index : detachments)
     {
-        writeBattleDetachment(writer, session, side, index, *cards.at(index));
+        auto detachment = captureDetachment(session, side, index, *cards.at(index));
+
+        if (!detachment)
+        {
+            return std::nullopt;
+        }
+
+        saved.detachments.push_back(std::move(*detachment));
     }
+
+    return saved;
 }
 
-void writePlayer(Writer & writer, const Session & session, int side)
+std::optional<SavedPlayer> capturePlayer(const Session & session, int side)
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const bool editable = (quick && isHuman(session, side)) || ((session.forceCount != 0) && (side == session.viewer));
-    writePlayerHeader(writer, session, side, armyEdge(session, side));
+    SavedPlayer saved{.player = capturePlayerHeader(session, side, armyEdge(session, side))};
 
     // Loading compacts the tactical companies, not the original roster.
     for (int i = 0; i < 4; i++)
@@ -76,20 +87,30 @@ void writePlayer(Writer & writer, const Session & session, int side)
             break;
         }
 
-        writeCompanyDetachments(writer, session, side, i);
+        auto company = captureCompany(session, side, i);
+
+        if (!company)
+        {
+            return std::nullopt;
+        }
+
+        saved.companies.push_back(std::move(*company));
     }
+
+    return saved;
 }
 
-bool readCompany(SaveReader & reader,
-                 Game & game,
-                 int side,
-                 bool ai,
-                 unsigned company,
-                 unsigned compact,
-                 DeploymentTotals & totals)
+bool restoreCompany(LoadLog & log,
+                    const SavedCompany & saved,
+                    Game & game,
+                    int side,
+                    bool ai,
+                    unsigned company,
+                    unsigned compact,
+                    DeploymentTotals & totals)
 {
     Session & session = game.session;
-    const auto header = readCompanyHeader(reader, session, company, compact);
+    const auto header = restoreCompanyHeader(saved.company, session, company, compact);
 
     if (!header)
     {
@@ -98,10 +119,15 @@ bool readCompany(SaveReader & reader,
 
     const unsigned count = header->detachmentCount;
 
+    if (count != saved.detachments.size())
+    {
+        return false;
+    }
+
     for (unsigned j = 0; j < count; j++, totals.detachment++)
     {
         const int index = totals.detachment;
-        const Place place{reader, "detachment", index + 1};
+        const Place place{log, "detachment", index + 1};
         auto & assigned = session.armies.at(side).company.at(index);
 
         if (!ai && (assigned != company))
@@ -121,11 +147,11 @@ bool readCompany(SaveReader & reader,
             .index = index,
             .rosterIndex = totals.deployed != 0 ? totals.indices.at(index) : index,
         };
-        const bool complete = readBattleDetachment(reader, session, game.catalog, game.rng, slot);
+        const bool complete = restoreDetachment(log, saved.detachments.at(j), session, game.catalog, game.rng, slot);
 
         if (!complete)
         {
-            return reader.reject(LoadFailure::Damaged, "its values don't fit");
+            return log.reject(LoadFailure::Damaged, "its values don't fit");
         }
 
         totals.points += session.armies.at(side).baseline.at(index);
@@ -134,7 +160,12 @@ bool readCompany(SaveReader & reader,
     return true;
 }
 
-bool readCompanies(SaveReader & reader, Game & game, int side, const PlayerHeader & header, DeploymentTotals & totals)
+bool restoreCompanies(LoadLog & log,
+                      const SavedPlayer & saved,
+                      Game & game,
+                      int side,
+                      const PlayerHeader & header,
+                      DeploymentTotals & totals)
 {
     const Session & session = game.session;
     const bool sparse = (header.quick && isHuman(session, side)) || ((session.forceCount != 0) && !header.ai);
@@ -154,7 +185,8 @@ bool readCompanies(SaveReader & reader, Game & game, int side, const PlayerHeade
             break;
         }
 
-        if (!readCompany(reader, game, side, header.ai, i, compact, totals))
+        if ((compact >= saved.companies.size()) ||
+            !restoreCompany(log, saved.companies.at(compact), game, side, header.ai, i, compact, totals))
         {
             return false;
         }
@@ -162,7 +194,7 @@ bool readCompanies(SaveReader & reader, Game & game, int side, const PlayerHeade
         compact++;
     }
 
-    return true;
+    return compact == saved.companies.size();
 }
 
 bool validDeployment(const Session & session, int side, const PlayerHeader & header, const DeploymentTotals & totals)
@@ -178,10 +210,10 @@ bool validDeployment(const Session & session, int side, const PlayerHeader & hea
     return header.points >= 0;
 }
 
-bool readPlayer(SaveReader & reader, Game & game, int side)
+bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int side)
 {
     Session & session = game.session;
-    const auto header = readPlayerHeader(reader, session, side);
+    const auto header = restorePlayerHeader(saved.player, session, side);
 
     if (!header)
     {
@@ -204,36 +236,45 @@ bool readPlayer(SaveReader & reader, Game & game, int side)
         }
     }
 
-    if (!readCompanies(reader, game, side, *header, totals) || !validDeployment(session, side, *header, totals))
+    if (!restoreCompanies(log, saved, game, side, *header, totals) || !validDeployment(session, side, *header, totals))
     {
         return false;
     }
 
     session.armies.at(side).points = std::min(header->points, totals.points);
-    return !reader.failed;
+    return true;
 }
 
 } // namespace
 
-void writePlayers(Writer & writer, const Session & session)
+std::optional<std::vector<SavedPlayer>> capturePlayers(const Session & session)
 {
-    put32(&writer, session.armyCount);
+    std::vector<SavedPlayer> players;
 
     for (int side = 0; side < session.armyCount; side++)
     {
-        writePlayer(writer, session, side);
+        auto player = capturePlayer(session, side);
+
+        if (!player)
+        {
+            return std::nullopt;
+        }
+
+        players.push_back(std::move(*player));
     }
+
+    return players;
 }
 
-bool readPlayers(SaveReader & reader, Game & game)
+bool restorePlayers(LoadLog & log, std::span<const SavedPlayer> players, Game & game)
 {
     Session & session = game.session;
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
-    const unsigned armies = dword(&reader);
+    const size_t armies = players.size();
 
     if ((armies < 2) || (armies > (quick ? session.armies.size() : 2)))
     {
-        return reader.reject(LoadFailure::Damaged, "{} armies", armies);
+        return log.reject(LoadFailure::Damaged, "{} armies", armies);
     }
 
     session.armyCount = static_cast<int>(armies);
@@ -245,11 +286,11 @@ bool readPlayers(SaveReader & reader, Game & game)
 
     for (int side = 0; side < session.armyCount; side++)
     {
-        const Place place{reader, "army", side + 1};
+        const Place place{log, "army", side + 1};
 
-        if (!readPlayer(reader, game, side))
+        if (!restorePlayer(log, players.subspan(side).front(), game, side))
         {
-            return reader.reject(LoadFailure::Damaged, "its values don't fit");
+            return log.reject(LoadFailure::Damaged, "its values don't fit");
         }
     }
 

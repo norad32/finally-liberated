@@ -1,24 +1,17 @@
 #pragma once
 
-#include <cstddef>
+#include "fl/io/save/battle_file.hpp"
+#include <span>
+#include <vector>
 
 struct Map;
 struct Reader;
 
-namespace save_io
-{
-
-struct Writer;
-
-} // namespace save_io
-
 namespace structure_io
 {
 
-// MPP maps and battle saves share the same counted records.
-inline constexpr size_t recordBytes = 34;
-
 [[nodiscard]] bool read(Reader & reader, Map & map);
-void write(save_io::Writer & writer, const Map & map);
+[[nodiscard]] bool restore(std::span<const save_io::battle_file::StructureRecord> records, Map & map);
+[[nodiscard]] std::vector<save_io::battle_file::StructureRecord> capture(const Map & map);
 
 } // namespace structure_io

@@ -2,7 +2,6 @@
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
-#include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/fields.hpp"
@@ -12,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <new>
+#include <ranges>
 #include <span>
 
 namespace
@@ -69,7 +69,7 @@ TEST_CASE("SaveFields_Should_EncodeZeroCount_If_NoFieldsAreActive", "[io][save][
     const auto battle = std::make_unique<Battle>();
     const auto bytes = save_io::savePulses(*battle);
 
-    CHECK(std::ranges::equal(bytes.contents(), std::array<uint8_t, 4>{}));
+    CHECK(std::ranges::equal(bytes, std::array<uint8_t, 4>{}));
 }
 
 TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][save][fields]")
@@ -80,9 +80,9 @@ TEST_CASE("SaveFields_Should_IncludeRadiusAndDirection_If_FieldIsPulsa", "[io][s
     battle->pulses.front() = {.weapon = &pulsa, .radius = 2, .direction = 6, .marked = true, .phase = PulsePhase::Dormant};
 
     const auto bytes = save_io::savePulses(*battle);
-    REQUIRE(bytes.size == 234);
+    REQUIRE(bytes.size() == 234);
     constexpr std::array<uint8_t, 10> tail{2, 0, 0, 0, 6, 0, 0, 0, 0x1c, 0x04};
-    CHECK(std::ranges::equal(bytes.contents().last(tail.size()), tail));
+    CHECK(std::ranges::equal(bytes | std::views::drop(bytes.size() - tail.size()), tail));
 }
 
 TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save][fields]")
@@ -92,7 +92,7 @@ TEST_CASE("SaveFields_Should_RejectField_If_ImpactIsStillInProgress", "[io][save
     battle->pulseCount = 1;
     battle->pulses.front() = {.weapon = &pulsa, .phase = PulsePhase::Expanding};
 
-    CHECK(save_io::savePulses(*battle).contents().empty());
+    CHECK(save_io::savePulses(*battle).empty());
 }
 
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[io][save][fields]")
@@ -100,7 +100,7 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveVortexBytesOnResave", "[i
     REQUIRE(load(vortexRecord));
     const auto bytes = save_io::savePulses(*game->session.battle);
 
-    CHECK(std::ranges::equal(bytes.contents(), vortexRecord));
+    CHECK(std::ranges::equal(bytes, vortexRecord));
 }
 
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapshotsOnResave", "[io][save][roundtrip]")
@@ -128,10 +128,10 @@ TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_PreserveMixedFieldOrderAndSnapsho
     second.phase = PulsePhase::Dormant;
 
     const auto saved = save_io::savePulses(*original);
-    REQUIRE(saved.size == 456);
-    REQUIRE(load(saved.contents()));
+    REQUIRE(saved.size() == 456);
+    REQUIRE(load(saved));
     const auto restored = save_io::savePulses(*game->session.battle);
-    CHECK(std::ranges::equal(restored.contents(), saved.contents()));
+    CHECK(std::ranges::equal(restored, saved));
 }
 
 TEST_CASE_METHOD(FieldLoad, "LoadFields_Should_RejectRecord_If_WeaponKeyIsTruncated", "[io][save][fields]")

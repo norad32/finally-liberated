@@ -1,5 +1,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/game.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -22,6 +24,8 @@ struct PresetSave : test_support::BattleSave
         session.side = faction_id::imperial;
         session.flags = session_flag::tutorial;
         session.difficulty = 50;
+        session.regions.front().retainedCount = 1;
+        session.regions.front().retained = save_io::encode(save_io::SavedRegiment{});
     }
 
     [[nodiscard]] std::string saved() const
@@ -30,12 +34,9 @@ struct PresetSave : test_support::BattleSave
         return read("0.dat");
     }
 
-    [[nodiscard]] bool reachesEnemyDraw(std::string data) const
+    // Whether the settings are accepted. The regiments that follow are empty, so no save loads completely.
+    [[nodiscard]] bool reachesEnemyDraw(const std::string & data) const
     {
-        // End at the first enemy choice, before any units or map assets are needed.
-        data.resize(2339);
-        data.append(96, '\0');
-        data.push_back(1);
         write("1.dat", data);
         static bool observed;
         observed = false;

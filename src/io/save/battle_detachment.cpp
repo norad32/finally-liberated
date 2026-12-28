@@ -1,11 +1,13 @@
 #include "io/save/battle_detachment.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"
 #include "io/save/detachment_header.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
+#include <cstddef>
+#include <optional>
 
 namespace save_io
 {
@@ -20,13 +22,16 @@ DetachmentContext detachmentContext(const Session & session, int side, int index
 
 } // namespace
 
-void writeBattleDetachment(Writer & writer, const Session & session, int side, int index, const DetachmentCard & card)
+std::optional<SavedDetachment> captureDetachment(const Session & session, int side, int index, const DetachmentCard & card)
 {
-    if (!writeDetachmentHeader(writer, session, detachmentContext(session, side, index), card))
+    const auto header = captureDetachmentHeader(session, detachmentContext(session, side, index), card);
+
+    if (!header)
     {
-        writer.failed = true;
-        return;
+        return std::nullopt;
     }
+
+    SavedDetachment saved{.detachment = *header};
 
     for (int i = 0; i < session.count; i++)
     {
@@ -34,33 +39,44 @@ void writeBattleDetachment(Writer & writer, const Session & session, int side, i
 
         if ((unit.side == side) && (unit.detachment == index) && !unit.detached)
         {
-            writeUnit(writer, unit);
+            saved.units.push_back(captureUnit(unit));
         }
     }
+
+    return saved;
 }
 
-bool readBattleDetachment(SaveReader & reader, Session & session, const Catalog & catalog, Random & rng, DetachmentSlot slot)
+bool restoreDetachment(LoadLog & log,
+                       const SavedDetachment & saved,
+                       Session & session,
+                       const Catalog & catalog,
+                       Random & rng,
+                       DetachmentSlot slot)
 {
     const auto context = detachmentContext(session, slot.side, slot.index);
-    const auto header = readDetachmentHeader(reader, session, catalog, context, slot.rosterIndex);
+    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalog, context, slot.rosterIndex);
 
     if (!header)
     {
         return false;
     }
 
-    int unitSlot = 0;
+    size_t unitSlot = 0;
 
     for (const auto & run : header->runs)
     {
         for (unsigned j = 0; j < run.live; j++)
         {
-            const Place place{reader, "unit", unitSlot + 1};
+            const Place place{log, "unit", static_cast<int>(unitSlot) + 1};
 
-            if (!readUnit(reader, session, catalog, rng, *run.type, context, unitSlot++))
+            if ((unitSlot >= saved.units.size()) ||
+                !restoreUnit(
+                    log, saved.units.at(unitSlot), session, catalog, rng, *run.type, context, static_cast<int>(unitSlot)))
             {
                 return false;
             }
+
+            unitSlot++;
         }
     }
 

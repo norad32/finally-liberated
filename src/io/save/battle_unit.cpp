@@ -9,16 +9,18 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
 #include "io/save/aircraft_pose.hpp"
 #include "io/save/detachment_header.hpp"
 #include "io/save/equipment.hpp"
 #include "io/save/format.hpp"
-#include "io/save/save_reader.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/squad_pose.hpp"
 #include "io/save/unit_header.hpp"
 #include <cstddef>
+#include <cstdint>
 
 namespace save_io
 {
@@ -68,13 +70,14 @@ bool checkSpentLauncher(const UnitType * unitType, const Unit * unit, UnitClass 
            (((unit->flags & unit_flag::noOrders) == 0U) || ((unit->uses == 0) && (unit->movement == 0)));
 }
 
-bool readPoseExtension(SaveReader & reader,
-                       const Session & session,
-                       const Catalog & catalog,
-                       Random & rng,
-                       Unit * unit,
-                       UnitClass unitClass,
-                       const UnitHeader & header)
+bool restorePose(LoadLog & log,
+                 const SavedUnit & saved,
+                 const Session & session,
+                 const Catalog & catalog,
+                 Random & rng,
+                 Unit * unit,
+                 UnitClass unitClass,
+                 const UnitHeader & header)
 {
     const UnitType * unitType = unit->unitType;
     const int size = squadSize(*unitType);
@@ -97,19 +100,19 @@ bool readPoseExtension(SaveReader & reader,
         makeSquad(*unit, CosmeticRandom{rng});
         unit->digging = header.frame == board::digPose;
         unit->dugIn = binary::masked(header.frame, slot_rules::dugInPose) != 0;
-        return readSquadPose(reader, *unit, size);
+        return saved.squad && restoreSquadPose(*saved.squad, *unit, size);
     }
 
     if (unitClass == UnitClass::Aircraft)
     {
-        return readAircraftPose(reader, session, *unit, header.frame, header.parked);
+        return saved.aircraft && restoreAircraftPose(*saved.aircraft, session, *unit, header.frame, header.parked);
     }
 
     if (extension != 0U)
     {
         // Roll capacity even though the saved value replaces it: later draws depend on it.
         equipUnit(*unit, Dice{rng});
-        return readEquipment(reader, *unit, catalog);
+        return restoreEquipment(log, saved, *unit, catalog);
     }
 
     return (unitClass == UnitClass::LightVehicle) || (unitClass == UnitClass::Vehicle);
@@ -147,38 +150,45 @@ bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitCla
 
 } // namespace
 
-void writeUnit(Writer & writer, const Unit & unit)
+SavedUnit captureUnit(const Unit & unit)
 {
-    writeUnitHeader(writer, unit, unitFrame(unit));
+    const auto has = [&unit](uint32_t flag) { return (unit.flags & flag) != 0U; };
+    SavedUnit saved{.unit = captureUnitHeader(unit, unitFrame(unit))};
 
-    if ((unit.flags & unit_flag::aircraft) != 0U)
+    if (has(unit_flag::aircraft))
     {
-        writeAircraftPose(writer, unit);
+        saved.aircraft = captureAircraftPose(unit);
     }
 
-    if ((unit.flags & unit_flag::shielded) != 0U)
+    if (has(unit_flag::shielded))
     {
-        writeEquipment(writer, unit);
-        return;
+        saved.equipment = captureEquipment(unit);
+
+        if (has(unit_flag::titan))
+        {
+            saved.titan = captureTitan(unit);
+        }
+    }
+    else if (has(unit_flag::squad))
+    {
+        saved.squad = captureSquadPose(unit);
     }
 
-    if ((unit.flags & unit_flag::squad) != 0U)
-    {
-        writeSquadPose(writer, unit);
-    }
+    return saved;
 }
 
-bool readUnit(SaveReader & reader,
-              Session & session,
-              const Catalog & catalog,
-              Random & rng,
-              const UnitType & type,
-              DetachmentContext context,
-              int unitSlot)
+bool restoreUnit(LoadLog & log,
+                 const SavedUnit & saved,
+                 Session & session,
+                 const Catalog & catalog,
+                 Random & rng,
+                 const UnitType & type,
+                 DetachmentContext context,
+                 int unitSlot)
 {
     if (static_cast<size_t>(session.count) >= session.units.size())
     {
-        return reader.reject(LoadFailure::Damaged, "more than {} units", session.units.size());
+        return log.reject(LoadFailure::Damaged, "more than {} units", session.units.size());
     }
 
     Unit * unit = &session.units.at(session.count);
@@ -187,18 +197,18 @@ bool readUnit(SaveReader & reader,
     unit->side = context.side;
     unit->detachment = context.index;
 
-    const auto header = readUnitHeader(reader, session, catalog, *unit, unitSlot);
+    const auto header = restoreUnitHeader(log, saved.unit, session, catalog, *unit, unitSlot);
 
     if (!header)
     {
-        return reader.reject(LoadFailure::Damaged, "the values of unit type {} don't fit", type.key);
+        return log.reject(LoadFailure::Damaged, "the values of unit type {} don't fit", type.key);
     }
 
     const UnitClass unitClass = type.unitClass();
 
-    if (!readPoseExtension(reader, session, catalog, rng, unit, unitClass, *header))
+    if (!restorePose(log, saved, session, catalog, rng, unit, unitClass, *header))
     {
-        return reader.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
+        return log.reject(LoadFailure::Damaged, "the figures or equipment of unit type {} don't fit", type.key);
     }
 
     if (unitClass == UnitClass::Titan)
@@ -207,7 +217,7 @@ bool readUnit(SaveReader & reader,
     }
 
     session.count++;
-    return !reader.failed;
+    return true;
 }
 
 bool canSaveUnits(const Session & session, int slot)

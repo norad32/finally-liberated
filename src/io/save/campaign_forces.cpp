@@ -5,56 +5,53 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/campaign_stage.hpp"
 #include "io/save/format.hpp"
+#include "io/save/load_log.hpp"
 #include "io/save/reserves.hpp"
 #include "io/save/roster.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
+#include <cstddef>
 
 namespace save_io
 {
 
-void writeCampaignForces(Writer & writer, const Session & session)
+bool restoreCampaignForces(LoadLog & log, const SavedCampaign & saved, Session & session, const Catalog & catalog)
 {
-    writeCampaignRosters(writer, session);
-    writeReserves(writer, session);
-    put32(&writer, session.force_index);
-}
-
-bool readCampaignForces(SaveReader & reader, Session & session, const Catalog & catalog)
-{
-    const unsigned count = dword(&reader);
+    const size_t count = saved.regiments.size();
 
     if ((count < 1) || (count > session.forces.size()))
     {
-        return reader.reject(LoadFailure::Damaged, "{} regiments", count);
+        return log.reject(LoadFailure::Damaged, "{} regiments", count);
     }
 
     session.forceCount = static_cast<int>(count);
 
     for (int i = 0; i < session.forceCount; i++)
     {
-        const Place place{reader, "regiment", i + 1};
+        const Place place{log, "regiment", i + 1};
         CampaignForce & force = session.forces.at(i);
+        const auto bytes = encode(saved.regiments.at(i));
+        Reader reader = readerOf(bytes);
 
         if (!readForce(&force, &reader, &catalog) || (force.roster.region >= slot_rules::regionLimit))
         {
-            return reader.reject(LoadFailure::Damaged, "its companies or region don't fit");
+            return log.reject(LoadFailure::Damaged, "its companies or region don't fit");
         }
     }
 
-    if (!readReserves(reader, session, catalog))
+    if (!restoreReserves(saved, session, catalog))
     {
-        return reader.reject(LoadFailure::Damaged, "the reserves don't fit");
+        return log.reject(LoadFailure::Damaged, "the reserves don't fit");
     }
 
-    const unsigned index = dword(&reader);
+    const unsigned index = saved.selectedRegiment;
 
-    if (reader.failed || (index >= count))
+    if (index >= count)
     {
-        return reader.reject(LoadFailure::Damaged, "the selected regiment doesn't exist");
+        return log.reject(LoadFailure::Damaged, "the selected regiment doesn't exist");
     }
 
     selectForce(&session, static_cast<int>(index));

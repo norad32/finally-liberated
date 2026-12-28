@@ -11,34 +11,35 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
-#include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <vector>
 
 namespace save_io
 {
 
-void writeFallen(Writer * writer, const Battle & battle)
+std::vector<battle_file::LossRecord> captureLosses(const Battle & battle)
 {
-    put32(writer, battle.recordedCount);
+    std::vector<battle_file::LossRecord> records;
 
     for (int i = 0; i < battle.recordedCount; i++)
     {
         const Fallen & item = battle.fallen.at(battle.lossOrder.at(i));
-        battle_file::LossRecord record;
+        battle_file::LossRecord & record = records.emplace_back();
         record.column = item.cell.x;
         record.row = static_cast<int16_t>(item.cell.y);
         record.x = item.x;
         record.y = static_cast<int16_t>(item.y);
         record.unitType = item.key;
         record.frame = item.frame;
-        write(*writer, record);
     }
+
+    return records;
 }
 
 namespace
@@ -158,12 +159,11 @@ const UnitType * accountLoss(const Session * session, const Fallen & item, LossL
 /* The battle list follows the effects, in insertion order. Reconcile by unit key, since
    the two Ork infantry detachments use the same sheet. Each missing unit accounts for at
    most its original squad size. */
-bool readFallen(Session * session, Reader * reader)
+bool restoreLosses(Session * session, std::span<const battle_file::LossRecord> records)
 {
-    constexpr size_t fallenBytes = 14;
-    const unsigned count = dword(reader);
+    const size_t count = records.size();
 
-    if (reader->failed || (count > session->battle->fallen.size()) || (reader->left != fallenBytes * count))
+    if (count > session->battle->fallen.size())
     {
         return false;
     }
@@ -178,22 +178,16 @@ bool readFallen(Session * session, Reader * reader)
 
     subtractSurvivors(session, ledger, unitTypeCount);
 
-    for (unsigned i = 0; i < count; i++)
+    for (size_t i = 0; i < count; i++)
     {
         Fallen & item = session->battle->fallen.at(i);
-        session->battle->lossOrder.at(i) = i;
-        const auto record = decode<battle_file::LossRecord>(*reader);
-
-        if (!record)
-        {
-            return false;
-        }
-
-        item.cell = {.x = record->column, .y = record->row};
-        item.x = record->x;
-        item.y = record->y;
-        item.key = record->unitType;
-        item.frame = record->frame;
+        session->battle->lossOrder.at(i) = static_cast<int>(i);
+        const auto & record = records.subspan(i).front();
+        item.cell = {.x = record.column, .y = record.row};
+        item.x = record.x;
+        item.y = record.y;
+        item.key = record.unitType;
+        item.frame = record.frame;
         const UnitType * unitType = accountLoss(session, item, ledger, unitTypeCount);
 
         if (unitType == nullptr)
@@ -218,7 +212,7 @@ bool readFallen(Session * session, Reader * reader)
     }
 
     session->battle->recordedCount = session->battle->fallenCount = static_cast<int>(count);
-    return !reader->failed;
+    return true;
 }
 
 } // namespace save_io

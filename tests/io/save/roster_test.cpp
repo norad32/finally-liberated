@@ -3,9 +3,12 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "support/roster_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -52,6 +55,15 @@ struct VeteranForce : RosterSave
     }
 };
 
+constexpr size_t regimentBytes = 4130;
+
+std::vector<uint8_t> named(char name)
+{
+    save_io::SavedRegiment saved;
+    saved.regiment.name.front() = name;
+    return save_io::encode(saved);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(VeteranForce, "ReadForce_Should_RestoreNonAdjacentSurvivorsFromSavedRegiment", "[io][save][roundtrip]")
@@ -96,21 +108,22 @@ TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitAiRoster_If_QuickBattleIsSingl
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_OmitFirstRoster_If_HumanPlaysSecond", "[io][save][roster]")
 {
-    const std::array<uint8_t, 2> second{13, 14};
     session.viewer = 1;
     setOnlyHuman(session, 1);
-    session.armies.at(1).source.assign(second.begin(), second.end());
-    CHECK(savedRoster().starts_with("\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
+    session.armies.at(1).source = named('B');
+    const auto data = savedRoster();
+    CHECK(data.starts_with("\x01\0\0\0B"sv));
+    CHECK(data.substr(4 + regimentBytes, 8) == std::string(8, '\0'));
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_KeepBothImportedRosters_If_PlayingHotseat", "[io][save][roster]")
 {
-    const std::array<uint8_t, 3> first{11, 0, 17};
-    const std::array<uint8_t, 2> second{13, 14};
     session.armies.at(1).human = true;
-    session.armies.front().source.assign(first.begin(), first.end());
-    session.armies.at(1).source.assign(second.begin(), second.end());
-    CHECK(savedRoster().starts_with("\x0b\0\x11\x01\0\0\0\x0d\x0e\0\0\0\0\0\0\0\0"sv));
+    session.armies.front().source = named('A');
+    session.armies.at(1).source = named('B');
+    const auto data = savedRoster();
+    CHECK(data.starts_with('A'));
+    CHECK(data.substr(regimentBytes, 5) == "\x01\0\0\0B"sv);
 }
 
 TEST_CASE_METHOD(RosterSave, "SaveSlot_Should_UpdateRegionAndActions_If_RegimentWasImported", "[io][save][roster]")

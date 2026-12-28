@@ -6,12 +6,10 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
-#include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -170,7 +168,8 @@ bool restoreRuns(const battle_file::DetachmentRecord & record, DetachmentHeader 
 
 } // namespace
 
-bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentContext context, const DetachmentCard & card)
+std::optional<battle_file::DetachmentRecord>
+captureDetachmentHeader(const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
     const auto [side, index, experience] = context;
     const int slot = session.armies.at(side).slots.at(index);
@@ -178,7 +177,7 @@ bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentC
 
     if (!collectUnitTypes(header, card) || !countUnits(header, session, context) || (header.count > card.count))
     {
-        return false;
+        return std::nullopt;
     }
 
     const Army & army = session.armies.at(side);
@@ -202,43 +201,36 @@ bool writeDetachmentHeader(Writer & writer, const Session & session, DetachmentC
         record.live.at(i) = run.live;
     }
 
-    write(writer, record);
-    return !writer.failed;
+    return record;
 }
 
-std::optional<DetachmentHeader> readDetachmentHeader(SaveReader & reader,
-                                                     Session & session,
-                                                     const Catalog & catalog,
-                                                     DetachmentContext context,
-                                                     int rosterIndex)
+std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
+                                                        const battle_file::DetachmentRecord & record,
+                                                        Session & session,
+                                                        const Catalog & catalog,
+                                                        DetachmentContext context,
+                                                        int rosterIndex)
 {
     const auto [side, index, experience] = context;
-    const auto record = decode<battle_file::DetachmentRecord>(reader);
+    DetachmentHeader header{.count = record.units, .flags = record.flags};
+    const int slot = record.slot;
+    const int baseline = record.points;
+    const int key = record.card;
 
-    if (!record)
-    {
-        return std::nullopt;
-    }
-
-    DetachmentHeader header{.count = record->units, .flags = record->flags};
-    const int slot = record->slot;
-    const int baseline = record->points;
-    const int key = record->card;
-
-    if ((record->facing > slot_rules::lastHeading) || (record->rows != 1) || (record->columns != slot_rules::formationWidth) ||
+    if ((record.facing > slot_rules::lastHeading) || (record.rows != 1) || (record.columns != slot_rules::formationWidth) ||
         ((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U)) ||
-        std::cmp_not_equal(record->side, side) || (slot < 1) || (slot > 4) || (record->unused != 0U) || (record->losses < 0))
+        std::cmp_not_equal(record.side, side) || (slot < 1) || (slot > 4) || (record.unused != 0U) || (record.losses < 0))
     {
         return std::nullopt;
     }
 
     session.armies.at(side).detachmentFlags.at(index) = header.flags;
-    session.armies.at(side).losses.at(index) = record->losses;
+    session.armies.at(side).losses.at(index) = record.losses;
     const DetachmentCard * card = findDetachmentCard(&catalog, key);
 
     if (card == nullptr)
     {
-        reader.reject(LoadFailure::ContentMissing, "unknown detachment {}", key);
+        log.reject(LoadFailure::ContentMissing, "unknown detachment {}", key);
         return std::nullopt;
     }
 
@@ -263,9 +255,9 @@ std::optional<DetachmentHeader> readDetachmentHeader(SaveReader & reader,
 
     session.armies.at(side).baseline.at(index) = static_cast<int16_t>(baseline);
     // Only the facing is serialized. Unit positions are restored separately.
-    session.armies.at(side).anchors.at(index).facing = record->facing;
+    session.armies.at(side).anchors.at(index).facing = record.facing;
 
-    if (!restoreRuns(*record, header, session.armies.at(side).vacancies.at(index)))
+    if (!restoreRuns(record, header, session.armies.at(side).vacancies.at(index)))
     {
         return std::nullopt;
     }

@@ -1,16 +1,19 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
+#include <optional>
+#include <vector>
+
 struct Catalog;
 struct Session;
 
 namespace save_io
 {
 
-class SaveReader;
-struct Writer;
+using QuickRosters = decltype(SaveGame::players);
 
-void writeCampaignRosters(Writer & writer, const Session & session);
-void writeQuickRosters(Writer & writer, const Session & session);
-[[nodiscard]] bool readQuickRosters(SaveReader & reader, Session & session, const Catalog & catalog);
+[[nodiscard]] std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session & session);
+[[nodiscard]] bool captureQuickRosters(const Session & session, QuickRosters & players);
+[[nodiscard]] bool restoreQuickRosters(const QuickRosters & players, Session & session, const Catalog & catalog);
 
 } // namespace save_io

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle/effects.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/record_size.hpp"
@@ -40,6 +41,35 @@ struct BattleRecord
              battle.region,
              battle.review,
              battle.zoom);
+    }
+};
+
+// The original maps use the same record.
+struct StructureRecord
+{
+    std::array<char, map_limits::structureNameBytes - 1> name{};
+    int16_t x{};
+    int16_t y{};
+    uint32_t cost{};
+    uint32_t ruinCost{};
+    uint32_t damage{};
+    uint8_t flags{};
+    uint32_t collapseSet{};
+    uint32_t collapseAction{};
+    uint8_t resistance{};
+
+    static void fields(auto & file, auto & structure)
+    {
+        file(structure.name,
+             structure.x,
+             structure.y,
+             structure.cost,
+             structure.ruinCost,
+             structure.damage,
+             structure.flags,
+             structure.collapseSet,
+             structure.collapseAction,
+             structure.resistance);
     }
 };
 

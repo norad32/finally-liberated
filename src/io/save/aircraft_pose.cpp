@@ -7,10 +7,8 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <utility>
@@ -99,11 +97,9 @@ bool canSaveAircraft(const Session & session, const Unit & unit, int slot)
     return (slot == 0) || parked;
 }
 
-void writeAircraftPose(Writer & writer, const Unit & unit)
+battle_file::AircraftRecord captureAircraftPose(const Unit & unit)
 {
-    battle_file::AircraftRecord record;
-    record.altitude = unit.altitude;
-    write(writer, record);
+    return {.altitude = static_cast<uint32_t>(unit.altitude)};
 }
 
 bool isParkedAircraft(const Session & session, const Unit & unit)
@@ -113,16 +109,13 @@ bool isParkedAircraft(const Session & session, const Unit & unit)
            ((unit.flags & unit_flag::destroyed) != 0U);
 }
 
-bool readAircraftPose(Reader & reader, const Session & session, Unit & unit, int frame, bool parked)
+bool restoreAircraftPose(const battle_file::AircraftRecord & record,
+                         const Session & session,
+                         Unit & unit,
+                         int frame,
+                         bool parked)
 {
-    const auto record = decode<battle_file::AircraftRecord>(reader);
-
-    if (!record)
-    {
-        return false;
-    }
-
-    const uint32_t altitude = record->altitude;
+    const uint32_t altitude = record.altitude;
     const Cell & cell = *mapCell(session.map, unit.position.x, unit.position.y);
     unit.flightFloor = binary::masked(cell.feature, board::heightMask);
 

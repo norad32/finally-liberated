@@ -1,9 +1,6 @@
 #pragma once
 
-#include "fl/io/asset.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
-#include <cstddef>
 #include <format>
 #include <optional>
 #include <string>
@@ -14,11 +11,9 @@ namespace save_io
 {
 
 // Remembers why and where a save was rejected. The first reason counts.
-class SaveReader : public Reader
+class LoadLog
 {
 public:
-    explicit SaveReader(File file) : Reader{.p = file.bytes, .left = file.size, .failed = false}, size_{file.size} {}
-
     // Always returns false, so that a check can return it.
     template <typename... Args>
     bool reject(LoadFailure kind, std::format_string<Args...> text, Args &&... args)
@@ -38,28 +33,27 @@ private:
 
     void record(LoadFailure kind, const std::string & reason);
 
-    size_t size_;
     std::vector<std::string> places_;
     std::optional<LoadError> error_;
 };
 
-// Names the part of the save that is being read, for example "army 1".
+// Names the part of the save that is being restored, for example "army 1".
 class Place
 {
 public:
-    Place(SaveReader & reader, const char * name, int number) : reader_{reader}
+    Place(LoadLog & log, const char * name, int number) : log_{log}
     {
-        reader_.places_.push_back(std::format("{} {}", name, number));
+        log_.places_.push_back(std::format("{} {}", name, number));
     }
 
     Place(const Place &) = delete;
     Place & operator=(const Place &) = delete;
     Place(Place &&) = delete;
     Place & operator=(Place &&) = delete;
-    ~Place() { reader_.places_.pop_back(); }
+    ~Place() { log_.places_.pop_back(); }
 
 private:
-    SaveReader & reader_;
+    LoadLog & log_;
 };
 
 } // namespace save_io

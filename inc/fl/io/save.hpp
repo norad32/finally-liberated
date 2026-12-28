@@ -1,12 +1,18 @@
 #pragma once
 
-#include "fl/io/asset.hpp"
 #include <cstdint>
 #include <expected>
 #include <string>
 
 struct Game;
 struct Session;
+
+namespace save_io
+{
+
+struct SaveGame;
+
+} // namespace save_io
 
 enum class LoadFailure : uint8_t
 {
@@ -41,8 +47,8 @@ struct SaveError
     std::string detail;
 };
 
-// The contents of a save, without checking whether the game can load them.
-std::expected<Asset, SaveError> writeSave(const Game & game, int slot, const char * title);
+// Doesn't check whether the game can load it.
+std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int slot, const char * title);
 std::expected<void, LoadError> loadSlot(Game * game, int slot);
 // Only replaces an old save with one that loads again.
 std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title);

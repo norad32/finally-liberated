@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 // Every record of a save lists its fields once, in a function that reading and writing share:
@@ -27,6 +29,47 @@ public:
     void operator()(const Fields &... all)
     {
         (field(all), ...);
+    }
+
+    // Records after a number that says how many there are.
+    template <std::unsigned_integral Count, typename T>
+    void counted(const std::vector<T> & records)
+    {
+        field(static_cast<Count>(records.size()));
+        repeated(records, records.size());
+    }
+
+    // Another field already tells how many there are.
+    template <typename T>
+    void repeated(const std::vector<T> & records, size_t /*count*/)
+    {
+        for (const T & record : records)
+        {
+            field(record);
+        }
+    }
+
+    template <std::unsigned_integral Flag, typename T>
+    void flagged(const std::optional<T> & record)
+    {
+        field(static_cast<Flag>(record.has_value()));
+        optional(record, record.has_value());
+    }
+
+    template <typename T>
+    void optional(const std::optional<T> & record, bool /*present*/)
+    {
+        if (record)
+        {
+            field(*record);
+        }
+    }
+
+    // One byte with the length comes first.
+    void text(const std::string & text)
+    {
+        field(static_cast<uint8_t>(text.size()));
+        bytes_->insert(bytes_->end(), text.begin(), text.end());
     }
 
 private:
@@ -70,6 +113,65 @@ public:
     void operator()(Fields &... all)
     {
         (field(all), ...);
+    }
+
+    template <std::unsigned_integral Count, typename T>
+    void counted(std::vector<T> & records)
+    {
+        Count count{};
+        field(count);
+        repeated(records, count);
+    }
+
+    template <typename T>
+    void repeated(std::vector<T> & records, size_t count)
+    {
+        // Every record takes at least one byte, so a damaged number can't ask for more memory than the file has.
+        if (count > reader_->left)
+        {
+            reader_->failed = true;
+            return;
+        }
+
+        records.resize(count);
+
+        for (T & record : records)
+        {
+            if (reader_->failed)
+            {
+                return;
+            }
+
+            field(record);
+        }
+    }
+
+    template <std::unsigned_integral Flag, typename T>
+    void flagged(std::optional<T> & record)
+    {
+        Flag flag{};
+        field(flag);
+        optional(record, flag != 0);
+    }
+
+    template <typename T>
+    void optional(std::optional<T> & record, bool present)
+    {
+        if (present && !reader_->failed)
+        {
+            field(record.emplace());
+        }
+    }
+
+    void text(std::string & text)
+    {
+        uint8_t length{};
+        field(length);
+
+        if (const auto bytes = reader_->read(length))
+        {
+            text.assign(bytes->begin(), bytes->end());
+        }
     }
 
 private:
@@ -121,7 +223,7 @@ template <typename Record>
 {
     Record record{};
     RecordReader{reader}(record);
-    return reader.failed ? std::nullopt : std::optional{record};
+    return reader.failed ? std::nullopt : std::optional{std::move(record)};
 }
 
 } // namespace save_io

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/header_file.hpp"
 #include "fl/session.hpp"
 #include <array>
 #include <cstdint>
@@ -8,31 +9,12 @@
 namespace save_io
 {
 
-struct Writer;
-
 inline constexpr int saveVersion = 1090;
 
-enum class HeaderStatus : uint8_t
-{
-    Invalid,
-    UnknownVersion,
-    ShortSession, // Only the scenario, budget, side and flags were available.
-    Complete,
-};
-
-struct SlotHeader
-{
-    int version{};
-    unsigned scenario{};
-    int budget{};
-    int side{};
-    int flags{};
-    std::span<const uint8_t> progress; // Part of the file.
-    unsigned sharedTurn{};
-};
-
-void writeSlotHeader(Writer & writer, const Session & session, const char * title, int slot, int sharedTurn);
-[[nodiscard]] HeaderStatus readSlotHeader(Reader & reader, SlotHeader & header);
+[[nodiscard]] header_file::SlotRecord captureSlot(const Session & session, const char * title, int slot);
+[[nodiscard]] header_file::CampaignRecord captureProgress(const Session & session);
+// The original marks saves with a battle a second time, but not in every kind of game.
+[[nodiscard]] bool isValidHint(int flags, unsigned battleHint);
 
 // The final 260 bytes of a session contain the NUL-terminated map path.
 using MapPath = std::array<char, game_limits::campaignPathBytes + 1>;

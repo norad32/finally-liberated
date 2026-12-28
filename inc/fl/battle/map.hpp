@@ -10,6 +10,14 @@
 #include "fl/surface.hpp"
 #include <array>
 #include <cstdint>
+#include <span>
+
+namespace save_io::battle_file
+{
+
+struct StructureRecord;
+
+} // namespace save_io::battle_file
 
 struct TileSet
 {
@@ -91,6 +99,7 @@ struct Map
 };
 bool loadMap(const char * root, const char * name, Map & map);
 bool restoreStructures(Reader * reader, Map & map);
+bool restoreStructures(std::span<const save_io::battle_file::StructureRecord> records, Map & map);
 Structure * findDamageable(Map & map, int x, int y);
 void markWreck(Map & map, const UnitType & unitType, Position position, int direction);
 bool canDigIn(const Map & map, int x, int y);

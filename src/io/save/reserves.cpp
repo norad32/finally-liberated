@@ -2,23 +2,22 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
-#include "fl/io/asset.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/roster_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_company.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace save_io
 {
@@ -69,42 +68,47 @@ bool validCompany(const Regiment & company)
     return true;
 }
 
-bool readCompany(SaveReader & reader, ReserveList & list, const Catalog & catalog)
+bool restoreCompany(const SavedRosterCompany & saved, ReserveList & list, const Catalog & catalog)
 {
-    const auto start = reader.remaining();
+    const auto bytes = encode(saved);
+    Reader reader = readerOf(bytes);
     Regiment company{};
 
-    if (!readRegionalCompany(&reader, &company, 0, start.data(), &catalog) || !validCompany(company))
+    if (!readRegionalCompany(&reader, &company, 0, bytes.data(), &catalog) || !validCompany(company))
     {
         return false;
     }
 
-    const auto & record = appendCompany(list, start.first(start.size() - reader.left));
+    const auto & record = appendCompany(list, bytes);
     const auto home = record.bytes.at(record.header + homeOffset);
     return (home == UINT8_MAX) || (home < map_limits::regionCount);
 }
 
-bool readLooseDetachments(SaveReader & reader, DetachmentList & loose, const Catalog & catalog)
+bool restoreLooseDetachments(std::span<const roster_file::DetachmentRecord> saved,
+                             DetachmentList & loose,
+                             const Catalog & catalog)
 {
-    loose.count = dword(&reader);
-
-    if (reader.failed || (loose.count > loose.records.size()))
+    if (saved.size() > loose.records.size())
     {
         return false;
     }
 
-    // Loose detachments have no parent company's serial sequence.
-    for (auto & record : std::span{loose.records}.first(loose.count))
-    {
-        const auto item = reader.remaining();
+    loose.count = static_cast<unsigned>(saved.size());
 
-        if (!readDetachment(&reader, nullptr, 0, 0, nullptr, &catalog) || (item.front() > maxExperience) ||
-            (storage::at(item, reserve_record::strength) == 0U))
+    // Loose detachments have no parent company's serial sequence.
+    for (size_t i = 0; i < saved.size(); i++)
+    {
+        const auto & record = saved.subspan(i).front();
+        const auto bytes = encode(record);
+        Reader reader = readerOf(bytes);
+
+        if (!readDetachment(&reader, nullptr, 0, 0, nullptr, &catalog) || (record.experience > maxExperience) ||
+            (record.strength == 0U))
         {
             return false;
         }
 
-        std::ranges::copy(item.first(record.size()), record.begin());
+        std::ranges::copy(bytes, loose.records.at(i).begin());
     }
 
     return true;
@@ -112,39 +116,45 @@ bool readLooseDetachments(SaveReader & reader, DetachmentList & loose, const Cat
 
 } // namespace
 
-void writeReserves(Writer & writer, const Session & session)
+bool captureReserves(const Session & session, SavedCampaign & saved)
 {
-    const auto & companies = session.reserves.records;
-    put32(&writer, companies.size());
-
-    for (const auto & company : companies)
+    for (const auto & company : session.reserves.records)
     {
-        append(&writer, company.bytes.data(), company.bytes.size());
-    }
+        Reader reader = readerOf(company.bytes);
+        auto record = decode<SavedRosterCompany>(reader);
 
-    const auto & loose = session.reserve_detachments;
-    put32(&writer, loose.count);
-    append(&writer, loose.records.data(), game_limits::detachmentBytes * loose.count);
-}
-
-bool readReserves(SaveReader & reader, Session & session, const Catalog & catalog)
-{
-    const unsigned count = dword(&reader);
-
-    if (reader.failed || (count > game_limits::reserveEntries))
-    {
-        return false;
-    }
-
-    for (unsigned i = 0; i < count; i++)
-    {
-        if (!readCompany(reader, session.reserves, catalog))
+        if (!record)
         {
             return false;
         }
+
+        saved.reserves.push_back(std::move(*record));
     }
 
-    return readLooseDetachments(reader, session.reserve_detachments, catalog);
+    const auto & loose = session.reserve_detachments;
+
+    for (const auto & bytes : std::span{loose.records}.first(loose.count))
+    {
+        Reader reader = readerOf(bytes);
+        const auto record = decode<roster_file::DetachmentRecord>(reader);
+
+        if (!record)
+        {
+            return false;
+        }
+
+        saved.looseDetachments.push_back(*record);
+    }
+
+    return true;
+}
+
+bool restoreReserves(const SavedCampaign & saved, Session & session, const Catalog & catalog)
+{
+    return (saved.reserves.size() <= game_limits::reserveEntries) &&
+           std::ranges::all_of(saved.reserves,
+                               [&](const auto & company) { return restoreCompany(company, session.reserves, catalog); }) &&
+           restoreLooseDetachments(saved.looseDetachments, session.reserve_detachments, catalog);
 }
 
 } // namespace save_io
@@ -156,24 +166,20 @@ bool reserve::storeCompany(Session & session, int slot)
         return false;
     }
 
-    namespace reg = regiment_record;
-    constexpr size_t capacity = (2 * record_size::titleBytes) + reg::companyBytes + (4 * reg::detachmentBytes);
-    save_io::Writer writer{capacity};
     auto & force = session.forces.at(session.force_index);
     force.cards = session.armies.front().cards;
     force.company = session.armies.front().company;
     force.slots = session.armies.front().slots;
     const save_io::RosterSource source{.roster = session.armies.front().roster, .force = &force};
-    save_io::writeRosterCompanies(writer, session, source, binary::bit(slot));
+    auto companies = save_io::captureRosterCompanies(session, source, binary::bit(slot));
 
-    if (writer.failed)
+    if (!companies || companies->empty())
     {
         return false;
     }
 
-    const File packed = writer.contents();
-    auto & company = save_io::appendCompany(session.reserves, packed.contents());
     // The transfer lock belongs to the company header, not its last child.
-    company.bytes.at(company.header + save_io::homeOffset) = session.armies.front().roster.region;
+    companies->front().company.home = session.armies.front().roster.region;
+    save_io::appendCompany(session.reserves, save_io::encode(companies->front()));
     return true;
 }

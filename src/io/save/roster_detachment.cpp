@@ -6,7 +6,6 @@
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <utility>
@@ -14,11 +13,8 @@
 namespace save_io
 {
 
-void writeRosterDetachment(Writer & writer,
-                           const PlayerRoster & roster,
-                           const DetachmentCard & card,
-                           int index,
-                           RosterKind kind)
+roster_file::DetachmentRecord
+captureRosterDetachment(const PlayerRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
 {
     const bool campaign = kind == RosterKind::Campaign;
     const int startingExperience = kind == RosterKind::QuickBattle ? card.experience : 1;
@@ -37,7 +33,7 @@ void writeRosterDetachment(Writer & writer,
     record.status = roster.status.at(index);
     record.understrength = roster.understrength.at(index);
     record.home = roster.tail.at(index);
-    write(writer, record);
+    return record;
 }
 
 bool restoreQuickDetachments(Session & session, const Catalog & catalog, const Regiment & army, int side)

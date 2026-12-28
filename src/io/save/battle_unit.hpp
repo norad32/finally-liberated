@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
+
 struct Catalog;
 struct Random;
 struct Session;
@@ -9,18 +11,18 @@ struct UnitType;
 namespace save_io
 {
 
-class SaveReader;
+class LoadLog;
 struct DetachmentContext;
-struct Writer;
 
 [[nodiscard]] bool canSaveUnits(const Session & session, int slot);
-void writeUnit(Writer & writer, const Unit & unit);
-[[nodiscard]] bool readUnit(SaveReader & reader,
-                            Session & session,
-                            const Catalog & catalog,
-                            Random & rng,
-                            const UnitType & type,
-                            DetachmentContext context,
-                            int unitSlot);
+[[nodiscard]] SavedUnit captureUnit(const Unit & unit);
+[[nodiscard]] bool restoreUnit(LoadLog & log,
+                               const SavedUnit & saved,
+                               Session & session,
+                               const Catalog & catalog,
+                               Random & rng,
+                               const UnitType & type,
+                               DetachmentContext context,
+                               int unitSlot);
 
 } // namespace save_io

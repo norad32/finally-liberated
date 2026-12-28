@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <cstdint>
 #include <optional>
 
@@ -10,8 +11,7 @@ struct Session;
 namespace save_io
 {
 
-class SaveReader;
-struct Writer;
+class LoadLog;
 
 // The session determines whether a tactical record follows the forces.
 enum class Destination : uint8_t
@@ -20,8 +20,9 @@ enum class Destination : uint8_t
     StrategicMap,
 };
 
-void writeSessionBody(Writer & writer, const Session & session);
+// Empty if a part of the campaign can't be saved.
+[[nodiscard]] std::optional<SavedCampaign> captureCampaign(const Session & session);
 [[nodiscard]] std::optional<Destination>
-readSessionBody(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog, unsigned scenario);
+restoreSession(LoadLog & log, const SaveGame & saved, Session & session, Random & rng, const Catalog & catalog);
 
 } // namespace save_io

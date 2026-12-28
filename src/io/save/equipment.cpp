@@ -6,11 +6,10 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/save.hpp"
-#include "fl/io/save/archive.hpp"
 #include "fl/io/save/battle_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "io/save/format.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -100,19 +99,18 @@ void restoreDamagedChannels(Unit & unit)
     }
 }
 
-bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
+bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit & unit, const Catalog & catalog)
 {
     const UnitType & type = *unit.unitType;
-    const auto record = decode<battle_file::TitanRecord>(reader);
 
-    if (!record || (record->quantity != unit.quantity))
+    if (record.quantity != unit.quantity)
     {
         return false;
     }
 
     for (int i = 0; i < slot_rules::mountSlots; i++)
     {
-        const int key = record->weapons.at(i);
+        const int key = record.weapons.at(i);
         const bool configurable =
             std::cmp_less(i, type.count) && ((type.flags & unit_type_flag::configurable) != 0U) && (type.weapons.at(i) == -1);
 
@@ -120,7 +118,7 @@ bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalo
         {
             if (!mountWeapon(&catalog, unit, i, key))
             {
-                return reader.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
+                return log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
         }
         else if (key != mountedKey(unit, i))
@@ -130,19 +128,19 @@ bool readTitanEquipment(SaveReader & reader, Unit & unit, const Catalog & catalo
     }
 
     // The saved pages override mount defaults. Art loading validates the SET page IDs.
-    if (std::ranges::any_of(record->pages, [](uint32_t page) { return page > INT16_MAX; }))
+    if (std::ranges::any_of(record.pages, [](uint32_t page) { return page > INT16_MAX; }))
     {
         return false;
     }
 
-    std::ranges::transform(record->pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
+    std::ranges::transform(record.pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
     restoreDamagedChannels(unit);
     return validMounts(unit);
 }
 
 } // namespace
 
-void writeEquipment(Writer & writer, const Unit & unit)
+battle_file::EquipmentRecord captureEquipment(const Unit & unit)
 {
     battle_file::EquipmentRecord record;
     record.capacity = unit.capacity;
@@ -151,13 +149,11 @@ void writeEquipment(Writer & writer, const Unit & unit)
     record.reserved = unit.equipmentReserved;
     record.disabledSlots = unit.disabledSlots;
     record.markedSlots = unit.markedSlots;
-    write(writer, record);
+    return record;
+}
 
-    if ((unit.flags & unit_flag::titan) == 0U)
-    {
-        return;
-    }
-
+battle_file::TitanRecord captureTitan(const Unit & unit)
+{
     battle_file::TitanRecord titan;
     titan.quantity = unit.quantity;
 
@@ -167,14 +163,14 @@ void writeEquipment(Writer & writer, const Unit & unit)
     }
 
     std::ranges::copy(unit.pages, titan.pages.begin());
-    write(writer, titan);
+    return titan;
 }
 
-bool readEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
+bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const Catalog & catalog)
 {
     constexpr unsigned driveMask = 0xc000U;
     const UnitType & type = *unit.unitType;
-    const auto record = decode<battle_file::EquipmentRecord>(reader);
+    const auto & record = saved.equipment;
 
     if (!record)
     {
@@ -201,7 +197,7 @@ bool readEquipment(SaveReader & reader, Unit & unit, const Catalog & catalog)
         return true;
     }
 
-    return validBanks(unit) && readTitanEquipment(reader, unit, catalog);
+    return validBanks(unit) && saved.titan && restoreTitan(log, *saved.titan, unit, catalog);
 }
 
 } // namespace save_io

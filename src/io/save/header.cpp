@@ -6,13 +6,9 @@
 #include "fl/session.hpp"
 #include "fl/text.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
-#include <bit>
-#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <span>
 #include <string_view>
 
@@ -21,9 +17,6 @@ namespace save_io
 
 namespace
 {
-
-constexpr int sessionBytes = 0x8f7;
-constexpr size_t tailBytes = sessionBytes - slot_rules::sessionHeaderBytes;
 
 header_file::CampaignRecord newRecord(const Session & session)
 {
@@ -35,17 +28,21 @@ header_file::CampaignRecord newRecord(const Session & session)
     return record;
 }
 
-void writeSession(Writer & writer, const Session & session, bool quick)
-{
-    if ((session.forceCount == 0) && !session.savedProgress.empty())
-    {
-        append(&writer, session.savedProgress.data(), session.savedProgress.size());
-        return;
-    }
+} // namespace
 
+header_file::CampaignRecord captureProgress(const Session & session)
+{
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
     Reader saved = readerOf(session.savedProgress);
-    auto record = decode<header_file::CampaignRecord>(saved).value_or(newRecord(session));
+    const auto imported = decode<header_file::CampaignRecord>(saved);
+
+    if (imported && (session.forceCount == 0))
+    {
+        return *imported;
+    }
+
+    auto record = imported.value_or(newRecord(session));
 
     if (session.forceCount != 0)
     {
@@ -73,10 +70,10 @@ void writeSession(Writer & writer, const Session & session, bool quick)
     }
 
     text::write(record.map, "mpp\\%s", quick ? session.quick_map.data() : region.map.data());
-    write(writer, record);
+    return record;
 }
 
-bool validBattleHint(int flags, unsigned battleHint)
+bool isValidHint(int flags, unsigned battleHint)
 {
     if ((flags == 0) || (flags == slot_rules::reinforced))
     {
@@ -92,9 +89,7 @@ bool validBattleHint(int flags, unsigned battleHint)
     return true;
 }
 
-} // namespace
-
-void writeSlotHeader(Writer & writer, const Session & session, const char * title, int slot, int sharedTurn)
+header_file::SlotRecord captureSlot(const Session & session, const char * title, int slot)
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const Region & region = session.strategicMap ? session.regions.at(session.enemyRegion) : *battleRegion(session);
@@ -119,46 +114,7 @@ void writeSlotHeader(Writer & writer, const Session & session, const char * titl
     record.side = session.side;
     record.flags = session.battle ? session.flags | session_flag::tacticalSave : session.flags;
 
-    write(writer, record);
-    writeSession(writer, session, quick);
-    put32(&writer, sharedTurn);
-}
-
-HeaderStatus readSlotHeader(Reader & reader, SlotHeader & header)
-{
-    const auto slot = decode<header_file::SlotRecord>(reader);
-
-    if (!slot)
-    {
-        return HeaderStatus::Invalid;
-    }
-
-    header.version = slot->version;
-    header.scenario = slot->scenario;
-    header.budget = slot->budget;
-    header.side = slot->side;
-    header.flags = std::bit_cast<int>(slot->flags);
-    const bool shortSession = reader.left < tailBytes;
-    const uint8_t * tail = take(&reader, tailBytes);
-    header.sharedTurn = dword(&reader);
-
-    if (slot->version != saveVersion)
-    {
-        return HeaderStatus::UnknownVersion;
-    }
-
-    if (shortSession)
-    {
-        return HeaderStatus::ShortSession;
-    }
-
-    if ((header.sharedTurn > 1U) || reader.failed || !validBattleHint(header.flags, slot->battle))
-    {
-        return HeaderStatus::Invalid;
-    }
-
-    header.progress = {tail, tailBytes};
-    return HeaderStatus::Complete;
+    return record;
 }
 
 MapPath savedPath(std::span<const uint8_t> progress)

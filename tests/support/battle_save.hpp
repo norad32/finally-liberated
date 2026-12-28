@@ -3,6 +3,7 @@
 #include "fl/battle/state.hpp"
 #include "fl/game.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "support/private_directory.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -37,15 +38,15 @@ struct BattleSave : PrivateDirectory
     // Most of these battles are too small to be loaded, so they are stored without that check.
     [[nodiscard]] bool store(int slot = 0) const
     {
-        const auto contents = writeSave(*game, slot, "Battle");
+        const auto saved = captureSave(*game, slot, "Battle");
 
-        if (contents)
+        if (saved)
         {
-            const auto bytes = contents->asFile().contents();
+            const auto bytes = save_io::encodeSave(*saved);
             write(std::to_string(slot) + ".dat", std::string{bytes.begin(), bytes.end()});
         }
 
-        return contents.has_value();
+        return saved.has_value();
     }
 };
 

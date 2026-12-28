@@ -4,6 +4,8 @@
 #include "fl/battle/turn.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "support/campaign_save.hpp"
 #include "support/quick_battle.hpp"
@@ -24,8 +26,13 @@ namespace
 
 struct StagedSave : test_support::CampaignSave
 {
-    // The first region announces an enemy regiment that is missing.
-    StagedSave() { session.regions.front().retainedCount = 1; }
+    // The only enemy regiment has no units, so the battle can't be restored.
+    StagedSave()
+    {
+        session.armies.front().companies = 0;
+        session.regions.front().retainedCount = 1;
+        session.regions.front().retained = save_io::encode(save_io::SavedRegiment{});
+    }
 };
 
 using test_support::QuickBattle;
@@ -198,10 +205,10 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_PreserveActiveBattle_If_SpritePre
     REQUIRE(before.at(zoomOffset) == 4);
     REQUIRE(std::filesystem::remove(root / "set.muk"));
     REQUIRE_FALSE(loadSlot(game.get(), 2));
-    const auto saved = writeSave(*game, 1, "Battle");
-    REQUIRE(saved);
-    const auto after = saved->asFile().contents();
-    CHECK(std::ranges::equal(after, std::span{before}, {}, {}, [](char byte) { return static_cast<uint8_t>(byte); }));
+    const auto after = captureSave(*game, 1, "Battle");
+    REQUIRE(after);
+    const auto bytes = save_io::encodeSave(*after);
+    CHECK(std::string{bytes.begin(), bytes.end()} == before);
 }
 
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTimedPrompt", "[io][save][staging]")
@@ -500,4 +507,13 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreReviewedBattle", "[io][sav
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     CHECK(game->session.review == review);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_RefuseBattleWithMissingCompany", "[io][save][staging]")
+{
+    game->session.armies.at(1).companies++;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+    CHECK_FALSE(std::filesystem::exists(root / "2.dat"));
 }

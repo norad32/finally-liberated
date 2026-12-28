@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 
 struct Session;
@@ -8,8 +9,7 @@ struct Position;
 namespace save_io
 {
 
-class SaveReader;
-struct Writer;
+class LoadLog;
 
 // The score can only be checked and published after loading the companies.
 struct PlayerHeader
@@ -20,7 +20,8 @@ struct PlayerHeader
     bool ai;
 };
 
-void writePlayerHeader(Writer & writer, const Session & session, int side, Position edge);
-[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(SaveReader & reader, Session & session, int side);
+[[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int side, Position edge);
+[[nodiscard]] std::optional<PlayerHeader>
+restorePlayerHeader(const battle_file::PlayerRecord & record, Session & session, int side);
 
 } // namespace save_io

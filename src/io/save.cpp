@@ -2,19 +2,20 @@
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
 #include "fl/text.hpp"
 #include "io/save/battle.hpp"
 #include "io/save/header.hpp"
+#include "io/save/roster.hpp"
 #include "io/save/session.hpp"
 #include "io/save/staging.hpp"
-#include "io/save/writer.hpp"
-#include "io/structures.hpp"
 #include <array>
 #include <cerrno>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <expected>
 #include <format>
@@ -53,21 +54,25 @@ std::expected<void, SaveError> canSaveSession(const Session & session, int slot)
     return {};
 }
 
-std::expected<void, SaveError> storeSlot(SaveFile & file, Game & game, int slot, const char * title)
+std::expected<void, SaveError> storeSlot(SaveFile & file, const Game & game, int slot, const char * title)
 {
-    const auto contents = writeSave(game, slot, title);
+    const auto saved = captureSave(game, slot, title);
 
-    if (!contents)
+    if (!saved)
     {
-        return std::unexpected(contents.error());
+        return std::unexpected(saved.error());
     }
 
-    if (auto loaded = save_io::canLoad(game, contents->asFile()); !loaded)
+    const auto bytes = save_io::encodeSave(*saved);
+    const auto loaded =
+        save_io::decodeSave(bytes).and_then([&game](const auto & decoded) { return save_io::canLoad(game, decoded); });
+
+    if (!loaded)
     {
-        return refuse(SaveFailure::NotLoadable, std::move(loaded.error().detail));
+        return refuse(SaveFailure::NotLoadable, loaded.error().detail);
     }
 
-    if (!file.commit(slot, contents->asFile()))
+    if (!file.commit(slot, bytes))
     {
         return refuseFile();
     }
@@ -77,28 +82,33 @@ std::expected<void, SaveError> storeSlot(SaveFile & file, Game & game, int slot,
 
 } // namespace
 
-std::expected<Asset, SaveError> writeSave(const Game & game, int slot, const char * title)
+std::expected<save_io::SaveGame, SaveError> captureSave(const Game & game, int slot, const char * title)
 {
     const Session & session = game.session;
-    // An estimate. The writer asks for more if this isn't enough.
-    constexpr size_t fixedBudget = 32768;
-    constexpr size_t unitBudget = 152;
-    save_io::Writer writer{fixedBudget + (structure_io::recordBytes * session.map.structures) + (unitBudget * session.count)};
-    save_io::writeSlotHeader(writer, session, title, slot, game.sharedTurn);
-    save_io::writeSessionBody(writer, session);
+    save_io::SaveGame saved{
+        .slot = save_io::captureSlot(session, title, slot),
+        .progress = save_io::captureProgress(session),
+        .sharedTurn = static_cast<uint32_t>(game.sharedTurn),
+    };
+    const bool quick = (session.flags & session_flag::quickBattle) != 0;
+
+    if (!quick)
+    {
+        saved.campaign = save_io::captureCampaign(session);
+    }
 
     if (session.battle)
     {
-        save_io::writeBattle(writer, session);
+        saved.battle = save_io::captureBattle(session);
     }
 
-    if (writer.failed)
+    if ((quick && !save_io::captureQuickRosters(session, saved.players)) || (!quick && !saved.campaign) ||
+        (session.battle && !saved.battle))
     {
-        return refuse(SaveFailure::NotLoadable, "a part of the game can't be written");
+        return refuse(SaveFailure::NotLoadable, "a part of the game can't be saved");
     }
 
-    writer.storage.size = writer.used;
-    return std::move(writer.storage);
+    return saved;
 }
 
 std::expected<void, LoadError> loadSlot(Game * game, int slot)
@@ -113,7 +123,7 @@ std::expected<void, LoadError> loadSlot(Game * game, int slot)
         return std::unexpected(LoadError{.kind = LoadFailure::Missing, .detail = std::format("cannot read {}", path.data())});
     }
 
-    return save_io::restoreSlot(*game, file.asFile());
+    return save_io::restoreSlot(*game, file.asFile().contents());
 }
 
 std::expected<void, SaveError> saveSlot(Game * game, int slot, const char * title)

@@ -10,14 +10,17 @@
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/roster_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace save_io
 {
@@ -30,8 +33,6 @@ namespace reg = regiment_record;
 constexpr int strategicMapWidth = 1226;
 constexpr int strategicMapHeight = 714;
 constexpr int mapExtent = 128;
-
-constexpr int regionVersion = 0x410;
 
 // The second regiment of a region is on its way. It fights before the first one and uses the same deployment places.
 bool splitMobile(Region & region, const Catalog & catalog)
@@ -88,108 +89,121 @@ roster_file::RegionRecord recordOf(const Region & region)
     return record;
 }
 
-void writeRegiment(Writer & writer, std::span<const uint8_t> bytes, const auto & change)
+// The regiments of a region stand one after the other.
+bool captureRegiments(std::span<const uint8_t> bytes, std::vector<SavedRegiment> & regiments)
 {
     Reader reader = readerOf(bytes);
-    auto record = decode<roster_file::RegimentRecord>(reader);
 
-    if (!record)
+    while (reader.left != 0U)
     {
-        writer.failed = true;
-        return;
-    }
+        auto regiment = decode<SavedRegiment>(reader);
 
-    change(*record);
-    write(writer, *record);
-    append(&writer, reader.p, record->companies != 0U ? reader.left : 0);
-}
-
-void writeEnemies(Writer & writer, const Region & region, int index)
-{
-    put8(&writer, region.retainedCount);
-
-    if (region.residentDefeated)
-    {
-        // A defeated regiment keeps its deployment places but loses its companies.
-        writeRegiment(writer, region.retained, [](auto & record) { record.companies = record.companyMask = 0; });
-    }
-    else
-    {
-        append(&writer, region.retained.data(), region.retained.size());
-    }
-
-    if (region.mobile.empty())
-    {
-        return;
-    }
-
-    Reader resident = readerOf(region.retained);
-    const auto places = decode<roster_file::RegimentRecord>(resident);
-
-    if (!places)
-    {
-        writer.failed = true;
-        return;
-    }
-
-    writeRegiment(writer,
-                  region.mobile,
-                  [&](auto & record)
-                  {
-                      record.region = index;
-                      record.actions = region.mobileKind;
-                      record.places = places->places;
-                  });
-}
-
-} // namespace
-
-void writeCampaignRegions(Writer & writer, const Session & session)
-{
-    put32(&writer, regionVersion);
-
-    for (int i = 0; i < map_limits::regionCount; i++)
-    {
-        const Region & region = session.regions.at(i);
-        write(writer, recordOf(region));
-        put8(&writer, static_cast<uint8_t>(!region.garrison.empty()));
-        append(&writer, region.garrison.data(), region.garrison.size());
-        put32(&writer, region.rewardCount);
-
-        for (const uint32_t reward : std::span{region.rewards}.first(region.rewardCount))
+        if (!regiment)
         {
-            put32(&writer, reward);
+            return false;
         }
 
-        writeEnemies(writer, region, i);
-        put32(&writer, region.scenes);
-        put32(&writer, region.objectiveCount);
-
-        for (const auto & [x, y] : std::span{region.mapObjectives}.first(region.objectiveCount))
-        {
-            put32(&writer, x);
-            put32(&writer, y);
-        }
+        regiments.push_back(std::move(*regiment));
     }
+
+    return true;
 }
 
-bool readCampaignRegions(SaveReader & reader, Session & session, Random & rng, const Catalog & catalog)
+bool captureEnemies(const Region & region, int index, SavedRegion & saved)
 {
-    if (!readRegions(&reader, session.regions, &rng, &catalog))
+    saved.enemyCount = region.retainedCount;
+
+    if (!captureRegiments(region.retained, saved.enemies))
     {
         return false;
     }
 
+    if (region.residentDefeated && !saved.enemies.empty())
+    {
+        // A defeated regiment keeps its deployment places but loses its companies.
+        SavedRegiment & defeated = saved.enemies.front();
+        defeated.regiment.companies = defeated.regiment.companyMask = 0;
+        defeated.companies.clear();
+    }
+
+    if (region.mobile.empty())
+    {
+        return true;
+    }
+
+    if (saved.enemies.empty() || !captureRegiments(region.mobile, saved.enemies))
+    {
+        return false;
+    }
+
+    auto & mobile = saved.enemies.back().regiment;
+    mobile.region = static_cast<uint8_t>(index);
+    mobile.actions = region.mobileKind;
+    mobile.places = saved.enemies.front().regiment.places;
+    return true;
+}
+
+} // namespace
+
+std::optional<std::vector<SavedRegion>> captureCampaignRegions(const Session & session)
+{
+    std::vector<SavedRegion> regions;
+
+    for (int i = 0; i < map_limits::regionCount; i++)
+    {
+        const Region & region = session.regions.at(i);
+        SavedRegion & saved = regions.emplace_back(SavedRegion{.region = recordOf(region)});
+
+        if (!region.garrison.empty())
+        {
+            Reader reader = readerOf(region.garrison);
+            saved.garrison = decode<SavedRegiment>(reader);
+        }
+
+        saved.rewards.assign_range(std::span{region.rewards}.first(region.rewardCount));
+        saved.scenes = region.scenes;
+        saved.objectives.assign_range(std::span{region.mapObjectives}.first(region.objectiveCount));
+
+        if ((!region.garrison.empty() && !saved.garrison) || !captureEnemies(region, i, saved))
+        {
+            return std::nullopt;
+        }
+    }
+
+    return regions;
+}
+
+bool restoreRegions(const SavedCampaign & saved, Session & session, Random & rng, const Catalog & catalog)
+{
+    // The campaign's data file starts with the same bytes.
+    std::vector<uint8_t> bytes;
+    RecordWriter file{bytes};
+    file(saved.regionVersion);
+    file.repeated(saved.regions, saved.regions.size());
+    Reader reader = readerOf(bytes);
     session.regionCount = map_limits::regionCount;
+    return readRegions(&reader, session.regions, &rng, &catalog);
+}
+
+bool restoreCampaignRegions(LoadLog & log,
+                            const SavedCampaign & saved,
+                            Session & session,
+                            Random & rng,
+                            const Catalog & catalog)
+{
+    if (!restoreRegions(saved, session, rng, catalog))
+    {
+        return false;
+    }
 
     for (int i = 0; i < session.regionCount; i++)
     {
-        const Place place{reader, "region", i};
+        const Place place{log, "region", i};
         Region & region = session.regions.at(i);
 
         if (!isUsable(region, i) || (region.enemies > 2U) || (region.stacked && !splitMobile(region, catalog)))
         {
-            return reader.reject(LoadFailure::Damaged, "its map, links or regiments don't fit");
+            return log.reject(LoadFailure::Damaged, "its map, links or regiments don't fit");
         }
     }
 

@@ -1,23 +1,22 @@
 #include "io/save/roster.hpp"
 #include "fl/battle/army.hpp"
-#include "fl/battle/limits.hpp"
 #include "fl/battle/region.hpp"
-#include "fl/buffer.hpp"
 #include "fl/campaign/regions.hpp"
 #include "fl/io/catalog.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/io/regiment_record.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/roster_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_company.hpp"
 #include "io/save/roster_detachment.hpp"
-#include "io/save/save_reader.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace save_io
 {
@@ -25,10 +24,7 @@ namespace save_io
 namespace
 {
 
-namespace reg = regiment_record;
-constexpr int playerSlots = game_limits::armySlots;
-
-void writeImportedHeader(Writer & writer, const CampaignForce & force)
+std::optional<roster_file::RegimentRecord> captureImportedHeader(const CampaignForce & force)
 {
     // Retain the original name, padding and grid when the regiment moves.
     Reader reader = readerOf(force.source);
@@ -36,8 +32,7 @@ void writeImportedHeader(Writer & writer, const CampaignForce & force)
 
     if (!record)
     {
-        writer.failed = true;
-        return;
+        return std::nullopt;
     }
 
     record->currentCompany = force.roster.currentCompany;
@@ -45,10 +40,10 @@ void writeImportedHeader(Writer & writer, const CampaignForce & force)
     record->companyMask = force.roster.mask;
     record->region = force.roster.region;
     record->actions = force.actions;
-    write(writer, *record);
+    return record;
 }
 
-void writeRoster(Writer & writer, const Session & session, RosterSource source)
+std::optional<SavedRegiment> captureRoster(const Session & session, RosterSource source)
 {
     const auto * force = source.force;
     const auto & roster = source.roster.get();
@@ -59,13 +54,19 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
     {
         if (force == nullptr)
         {
-            append(&writer, packed.data(), packed.size());
-            return;
+            Reader reader = readerOf(packed);
+            return decode<SavedRegiment>(reader);
         }
 
-        writeImportedHeader(writer, *force);
-        writeRosterCompanies(writer, session, source, roster.mask);
-        return;
+        const auto header = captureImportedHeader(*force);
+        auto companies = captureRosterCompanies(session, source, roster.mask);
+
+        if (!header || !companies)
+        {
+            return std::nullopt;
+        }
+
+        return SavedRegiment{.regiment = *header, .companies = std::move(*companies)};
     }
 
     const bool preset = source.kind(session) == RosterKind::Preset;
@@ -87,13 +88,20 @@ void writeRoster(Writer & writer, const Session & session, RosterSource source)
         strip.fill({.y = -2});
     }
 
-    write(writer, record);
-    writeRosterCompanies(writer, session, source, present);
+    auto companies = captureRosterCompanies(session, source, present);
+
+    if (!companies)
+    {
+        return std::nullopt;
+    }
+
+    return SavedRegiment{.regiment = record, .companies = std::move(*companies)};
 }
 
-bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, int side)
+bool restoreHuman(const SavedRegiment & saved, Session & session, const Catalog & catalog, int side)
 {
-    const auto header = reader.remaining();
+    const auto bytes = encode(saved);
+    Reader reader = readerOf(bytes);
     Regiment army{};
 
     if (!readRegiment(&reader, &army, &catalog) || (army.detachmentCount == 0))
@@ -101,8 +109,8 @@ bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, 
         return false;
     }
 
-    const auto cursor = storage::at(header, reg::cursor);
-    const auto present = storage::at(header, reg::presence);
+    const auto cursor = saved.regiment.currentCompany;
+    const auto present = saved.regiment.companyMask;
 
     if ((cursor >= 4) || ((present & binary::bit(cursor)) == 0U))
     {
@@ -110,7 +118,7 @@ bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, 
     }
 
     // Keep the entire original roster for exact Quick Battle resaves.
-    session.armies.at(side).source.assign_range(header.first(header.size() - reader.left));
+    session.armies.at(side).source = bytes;
     session.armies.at(side).companies = army.companies;
     auto & roster = session.armies.at(side).roster;
     roster.mask = present;
@@ -131,67 +139,72 @@ bool readHuman(SaveReader & reader, Session & session, const Catalog & catalog, 
 
 } // namespace
 
-void writeCampaignRosters(Writer & writer, const Session & session)
+std::optional<std::vector<SavedRegiment>> captureCampaignRosters(const Session & session)
 {
-    put32(&writer, session.forceCount != 0 ? session.forceCount : 1);
+    std::vector<SavedRegiment> regiments;
 
-    if (session.forceCount == 0)
-    {
-        writeRoster(writer, session, {.roster = session.armies.front().roster});
-        return;
-    }
-
-    for (int i = 0; i < session.forceCount; i++)
+    for (int i = 0; i < std::max(session.forceCount, 1); i++)
     {
         const auto & force = session.forces.at(i);
-        writeRoster(writer, session, {.roster = force.roster, .force = &force});
+        const RosterSource source = session.forceCount == 0 ? RosterSource{.roster = session.armies.front().roster}
+                                                            : RosterSource{.roster = force.roster, .force = &force};
+        auto regiment = captureRoster(session, source);
+
+        if (!regiment)
+        {
+            return std::nullopt;
+        }
+
+        regiments.push_back(std::move(*regiment));
     }
+
+    return regiments;
 }
 
-void writeQuickRosters(Writer & writer, const Session & session)
+// The computer's armies appear only in the battle.
+bool captureQuickRosters(const Session & session, QuickRosters & players)
 {
-    // Each presence word immediately precedes its roster. AI forces
-    // appear only in the tactical records.
-    for (int side = 0; side < playerSlots; side++)
+    for (int side = 0; side < session.armyCount; side++)
     {
-        const bool human = (side < session.armyCount) && isHuman(session, side);
-        put32(&writer, static_cast<uint32_t>(human));
-
-        if (human)
+        if (isHuman(session, side))
         {
-            writeRoster(writer, session, {.roster = session.armies.at(side).roster, .side = side});
+            auto & player = players.at(side);
+            player = captureRoster(session, {.roster = session.armies.at(side).roster, .side = side});
+
+            if (!player)
+            {
+                return false;
+            }
         }
     }
+
+    return true;
 }
 
-bool readQuickRosters(SaveReader & reader, Session & session, const Catalog & catalog)
+bool restoreQuickRosters(const QuickRosters & players, Session & session, const Catalog & catalog)
 {
-    bool anyHuman = false;
+    const auto isPresent = [](const auto & player) { return player.has_value(); };
+    const auto * const first = std::ranges::find_if(players, isPresent);
 
-    for (int side = 0; side < playerSlots; side++)
+    if (first == players.end())
     {
-        const unsigned human = dword(&reader);
-        session.armies.at(side).human = human != 0U;
+        return false;
+    }
 
-        if (human == 0U)
-        {
-            continue;
-        }
+    session.viewer = static_cast<int>(std::distance(players.begin(), first));
 
-        if (!anyHuman)
-        {
-            session.viewer = side;
-        }
+    for (size_t side = 0; side < players.size(); side++)
+    {
+        const auto & player = players.at(side);
+        session.armies.at(side).human = player.has_value();
 
-        anyHuman = true;
-
-        if ((human > 1U) || !readHuman(reader, session, catalog, side))
+        if (player && !restoreHuman(*player, session, catalog, static_cast<int>(side)))
         {
             return false;
         }
     }
 
-    return anyHuman && !reader.failed;
+    return true;
 }
 
 } // namespace save_io

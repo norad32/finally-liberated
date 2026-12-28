@@ -1,9 +1,11 @@
+#include "fl/battle/region.hpp"
 #include "fl/io/save.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "support/campaign_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
-#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -22,24 +24,30 @@ constexpr size_t regimentOffset = 97;
 constexpr size_t emptyRegion = 105;
 constexpr size_t stackedRegion = regions + (5 * emptyRegion) + regimentOffset;
 
+// A regiment with one company that has no detachments.
+save_io::SavedRegiment regiment(const char * company)
+{
+    save_io::SavedRegiment saved;
+    saved.regiment.companies = saved.regiment.companyMask = 1;
+    saved.companies.emplace_back().labels.front() = company;
+    return saved;
+}
+
 struct StackedSave : CampaignSave
 {
-    std::array<uint8_t, 4130> resident{};
-    std::array<uint8_t, 4133> mobile{};
+    Region & region = session.regions.at(5);
 
     StackedSave()
     {
-        resident.back() = 'R';
-        // Companies follow.
-        mobile.at(26) = 1;
-        mobile.at(4129) = 'M';
-        mobile.at(4130) = 'A';
-        mobile.at(4131) = 'B';
-        mobile.at(4132) = 'C';
-        auto & region = session.regions.at(5);
+        auto resident = regiment("home");
+        resident.regiment.unknown2.back() = 7;
+        resident.regiment.places.back().back().unknown = 'R';
+        auto mobile = regiment("ABC");
+        mobile.regiment.places.back().back().unknown = 'M';
         region.retainedCount = 0x82;
-        region.retained.assign(resident.begin(), resident.end());
-        region.mobile.assign(mobile.begin(), mobile.end());
+        region.residentDefeated = true;
+        region.retained = save_io::encode(resident);
+        region.mobile = save_io::encode(mobile);
         region.mobileKind = 0x30;
     }
 
@@ -65,18 +73,15 @@ TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepMapOrderOfObjectives_If_Batt
 
 TEST_CASE_METHOD(CampaignSave, "SaveSlot_Should_KeepGarrisonOfRegion", "[io][save][campaign]")
 {
-    session.regions.front().garrison = {'A', 'B'};
-    CHECK(autosave().substr(regions + garrisonOffset, 3) == "\x01"
-                                                            "AB");
+    const auto garrison = save_io::encode(regiment("ABC"));
+    session.regions.front().garrison = garrison;
+    const auto data = autosave();
+    CHECK(data.at(regions + garrisonOffset) == 1);
+    CHECK(data.substr(regions + garrisonOffset + 1, garrison.size()) == std::string{garrison.begin(), garrison.end()});
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_ClearDefeatedResidentCompanyCountAndMask", "[io][save][campaign]")
 {
-    auto & region = session.regions.at(5);
-    region.retained.at(26) = 2;
-    region.retained.at(30) = 9;
-    region.retained.at(29) = 7;
-    region.residentDefeated = true;
     CHECK(autosave().substr(stackedRegion + 26, 5) == "\0\0\0\x07\0"sv);
 }
 
@@ -87,18 +92,18 @@ TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_UseDestinationAndOrderForMobileRe
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_BorrowResidentGridForMobileRegiment", "[io][save][campaign]")
 {
-    CHECK(autosave().at(mobileStart + 4129) == 'R');
+    CHECK(autosave().at(mobileStart + 4126) == 'R');
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_KeepMobileCompaniesAfterSharedGrid", "[io][save][campaign]")
 {
-    CHECK(autosave().substr(mobileStart + 4130, 3) == "ABC");
+    CHECK(autosave().substr(mobileStart + 4131, 3) == "ABC");
 }
 
 TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_PreserveAutosave_If_MobileGridIsIncomplete", "[io][save][campaign]")
 {
     write("0.dat", "previous");
-    session.regions.at(5).mobile.resize(4129);
+    region.mobile.resize(4129);
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }

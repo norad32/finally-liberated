@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fl/battle/phase.hpp"
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 
 struct Session;
@@ -8,8 +9,7 @@ struct Session;
 namespace save_io
 {
 
-class SaveReader;
-struct Writer;
+class LoadLog;
 
 // A review of the battle counts as one more round.
 inline constexpr int longestBattle = 4096;
@@ -23,7 +23,7 @@ struct BattleHeader
     bool quick;
 };
 
-void writeBattleHeader(Writer & writer, const Session & session);
-[[nodiscard]] std::optional<BattleHeader> readBattleHeader(SaveReader & reader, Session & session);
+[[nodiscard]] battle_file::BattleRecord captureBattleHeader(const Session & session);
+[[nodiscard]] std::optional<BattleHeader> restoreBattleHeader(const battle_file::BattleRecord & record, Session & session);
 
 } // namespace save_io

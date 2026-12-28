@@ -672,14 +672,14 @@ SaveFile::CreateResult SaveFile::tryCreate(const char * root, int number)
     return CreateResult::Created;
 }
 
-bool SaveFile::commit(int slot, File contents)
+bool SaveFile::commit(int slot, std::span<const uint8_t> contents)
 {
-    if ((fd_ < 0) || (contents.size == 0U))
+    if ((fd_ < 0) || contents.empty())
     {
         return false;
     }
 
-    auto remaining = contents.view();
+    auto remaining = std::as_bytes(contents);
 
     while (!remaining.empty())
     {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 
 struct Catalog;
@@ -9,8 +10,7 @@ struct Unit;
 namespace save_io
 {
 
-class SaveReader;
-struct Writer;
+class LoadLog;
 
 // Pose information needed after the fixed header, while reading the unit extension.
 struct UnitHeader
@@ -19,9 +19,13 @@ struct UnitHeader
     bool parked;
 };
 
-void writeUnitHeader(Writer & writer, const Unit & unit, int frame);
-[[nodiscard]] std::optional<UnitHeader>
-readUnitHeader(SaveReader & reader, const Session & session, const Catalog & catalog, Unit & unit, int unitSlot);
+[[nodiscard]] battle_file::UnitRecord captureUnitHeader(const Unit & unit, int frame);
+[[nodiscard]] std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
+                                                          const battle_file::UnitRecord & record,
+                                                          const Session & session,
+                                                          const Catalog & catalog,
+                                                          Unit & unit,
+                                                          int unitSlot);
 
 [[nodiscard]] bool hasRetainedLeg(const Session & session, const Unit & unit);
 

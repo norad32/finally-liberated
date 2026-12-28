@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
+
 struct Session;
 struct Reader;
 struct Region;
@@ -7,9 +9,8 @@ struct Region;
 namespace save_io
 {
 
-struct Writer;
-
-void writeObjectives(Writer & writer, const Session & session, const Region & region);
-[[nodiscard]] bool readObjectives(Reader & reader, Session & session, Region & region, bool quick);
+[[nodiscard]] std::vector<battle_file::ObjectiveRecord> captureObjectives(const Session & session, const Region & region);
+[[nodiscard]] bool
+restoreObjectives(std::span<const battle_file::ObjectiveRecord> records, Session & session, Region & region, bool quick);
 
 } // namespace save_io

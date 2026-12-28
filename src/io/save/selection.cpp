@@ -6,7 +6,6 @@
 #include "fl/io/catalog.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/writer.hpp"
 #include <cstdint>
 #include <utility>
 
@@ -60,7 +59,7 @@ bool validSelectionSide(const Session & session, Phase phase, int side)
 
 } // namespace
 
-void writeSelection(Writer & writer, const Session & session)
+battle_file::SelectionRecord captureSelection(const Session & session)
 {
     const auto reference = [](const Unit & unit) { return std::to_underlying(unit.id) + 1; };
     const Battle & battle = *session.battle;
@@ -70,7 +69,7 @@ void writeSelection(Writer & writer, const Session & session)
     record.laterTarget = battle.laterTarget;
     record.strikeUsed = static_cast<uint32_t>(battle.strikeUsed);
     record.priorSelection = battle.priorSelection < 0 ? 0 : reference(session.units.at(battle.priorSelection));
-    write(writer, record);
+    return record;
 }
 
 SelectionStatus restoreSelection(Session & session, unsigned selected, Phase phase)

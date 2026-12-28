@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -154,9 +155,12 @@ TEST_CASE_METHOD(CampaignBattle,
                  "LoadSlot_Should_RestoreCampaignBattle_If_OrderOfConquestsIsFree",
                  "[io][save][campaign][roundtrip]")
 {
-    session.stage = 7;
+    const int stage = GENERATE(0, 3, 7);
+    session.stage = static_cast<uint8_t>(stage);
+    session.no_leader = true;
     reload();
-    CHECK(session.stage == 7);
+    CHECK(std::cmp_equal(session.stage, stage));
+    CHECK(session.no_leader);
     CHECK(session.forceCount == 2);
     CHECK(session.force_index == 1);
 }

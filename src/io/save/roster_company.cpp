@@ -4,16 +4,18 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/roster_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/roster_detachment.hpp"
-#include "io/save/writer.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
-#include <string_view>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace save_io
 {
@@ -67,28 +69,22 @@ CompanySlots collectSlots(const Session & session, RosterSource source, int comp
     return slots;
 }
 
-void writeLabels(Writer & writer, const Session & session, RosterSource source, int company)
+std::array<std::string, 2> captureLabels(const Session & session, RosterSource source, int company)
 {
     if (source.kind(session) == RosterKind::QuickBattle)
     {
-        put8(&writer, 1);
-        put8(&writer, '1' + company);
-        put8(&writer, 0);
-        return;
+        return {std::string(1, static_cast<char>('1' + company)), {}};
     }
 
     const auto & labels = source.force != nullptr ? source.force->labels.at(company) : session.company;
-
-    for (const auto & label : labels)
-    {
-        const std::string_view text{label.data()};
-        put8(&writer, text.size());
-        append(&writer, text.data(), text.size());
-    }
+    return {labels.front().data(), labels.back().data()};
 }
 
-void writeCompany(Writer & writer, const Session & session, RosterSource source, int company, const CompanySlots & slots)
+std::optional<SavedRosterCompany>
+captureCompany(const Session & session, RosterSource source, int company, const CompanySlots & slots)
 {
+    SavedRosterCompany saved;
+    roster_file::CompanyRecord & record = saved.company;
     const auto & roster = source.roster.get();
     const auto nextSerial = roster.nextSerial.at(company);
 
@@ -96,29 +92,28 @@ void writeCompany(Writer & writer, const Session & session, RosterSource source,
     {
         // Imported labels and padding follow the company, not its previous slot.
         const auto & original = source.force->originals.at(company);
-        Reader imported{.p = original.bytes.data(), .left = original.bytes.size(), .failed = false};
-        append(&writer, take(&imported, original.header), original.header);
-        auto record = decode<roster_file::CompanyRecord>(imported);
+        Reader bytes = readerOf(original.bytes);
+        RecordReader imported{bytes};
+        imported.text(saved.labels.front());
+        imported.text(saved.labels.back());
+        imported(record);
 
-        if (!record)
+        if (bytes.failed)
         {
-            writer.failed = true;
-            return;
+            return std::nullopt;
         }
 
-        record->currentSlot = roster.currentSlot.at(company);
-        record->detachments = static_cast<uint8_t>(slots.count);
-        record->slotMask = static_cast<uint8_t>(slots.mask);
-        record->nextSerial = nextSerial;
-        write(writer, *record);
-        return;
+        record.currentSlot = roster.currentSlot.at(company);
+        record.detachments = static_cast<uint8_t>(slots.count);
+        record.slotMask = static_cast<uint8_t>(slots.mask);
+        record.nextSerial = nextSerial;
+        return saved;
     }
 
-    writeLabels(writer, session, source, company);
+    saved.labels = captureLabels(session, source, company);
     const auto kind = source.kind(session);
     const bool preset = kind == RosterKind::Preset;
     const auto leader = std::span{preset ? session.company_leader : roster.leader.at(company)};
-    roster_file::CompanyRecord record;
     std::ranges::copy(leader.first(record.leader.size()), record.leader.begin());
     std::ranges::copy(leader.subspan(record.leader.size()), record.leaderTail.begin());
     record.currentSlot = preset ? 3 : roster.currentSlot.at(company);
@@ -127,13 +122,15 @@ void writeCompany(Writer & writer, const Session & session, RosterSource source,
     record.nextSerial =
         static_cast<uint8_t>(((kind == RosterKind::Campaign) && (nextSerial != 0U)) ? nextSerial : slots.count + 1);
     record.home = UINT8_MAX;
-    write(writer, record);
+    return saved;
 }
 
 } // namespace
 
-void writeRosterCompanies(Writer & writer, const Session & session, RosterSource source, unsigned present)
+std::optional<std::vector<SavedRosterCompany>>
+captureRosterCompanies(const Session & session, RosterSource source, unsigned present)
 {
+    std::vector<SavedRosterCompany> companies;
     const auto & cards = rosterCards(session, source);
     const auto kind = source.kind(session);
 
@@ -145,13 +142,22 @@ void writeRosterCompanies(Writer & writer, const Session & session, RosterSource
         }
 
         const auto slots = collectSlots(session, source, company);
-        writeCompany(writer, session, source, company, slots);
+        auto saved = captureCompany(session, source, company, slots);
+
+        if (!saved)
+        {
+            return std::nullopt;
+        }
 
         for (const int index : std::span{slots.indices}.first(slots.count))
         {
-            writeRosterDetachment(writer, source.roster, *cards.at(index), index, kind);
+            saved->detachments.push_back(captureRosterDetachment(source.roster, *cards.at(index), index, kind));
         }
+
+        companies.push_back(std::move(*saved));
     }
+
+    return companies;
 }
 
 } // namespace save_io
