@@ -168,7 +168,7 @@ int routes::price(const Battlefield & battlefield, const Unit & unit, const Step
 
     int cost = costs.at(category).at(board::terrainKind(cell->terrain));
 
-    if (unit.isAircraft())
+    if (unit.isFlyer())
     {
         return binary::masked(cell->feature, board::heightMask) == static_cast<int>(board::heightMask) ? route_flag::impassable
                                                                                                        : cost;

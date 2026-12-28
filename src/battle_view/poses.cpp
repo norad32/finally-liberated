@@ -143,12 +143,12 @@ void pose(Game & game, const battle_event::ChannelDamaged & event)
     }
 }
 
-void pose(Game & game, const battle_event::AircraftLaunched & event)
+void pose(Game & game, const battle_event::FlyerLaunched & event)
 {
     game.session.unitViews.at(event.unitIndex).returning = {};
 }
 
-void pose(Game & game, const battle_event::AircraftRecalled & event)
+void pose(Game & game, const battle_event::FlyerRecalled & event)
 {
     game.session.unitViews.at(event.unitIndex).returning = {
         .x = event.x,

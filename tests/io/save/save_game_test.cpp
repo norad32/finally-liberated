@@ -33,12 +33,12 @@ save_io::SavedBattle battle()
     detachment.units = {
         unit(1, 0),
         unit(2, unit_flag::squad),
-        unit(3, unit_flag::aircraft),
+        unit(3, unit_flag::flyer),
         unit(4, unit_flag::shielded),
         unit(5, unit_flag::shielded | unit_flag::titan),
     };
     detachment.units.at(1).squad.emplace().transport = 7;
-    detachment.units.at(2).aircraft.emplace().altitude = 32;
+    detachment.units.at(2).flyer.emplace().altitude = 32;
     detachment.units.at(3).equipment.emplace().capacity = 4;
     detachment.units.at(4).equipment.emplace();
     detachment.units.at(4).titan.emplace().pages.back() = 9;

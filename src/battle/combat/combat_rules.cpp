@@ -149,7 +149,7 @@ int closeCombatValue(const Unit & left, const Unit & right)
 {
     static constexpr std::array<int, 11> gain = {{0, 2, 8, 16, 27, 41, 58, 72, 83, 91, 97}};
 
-    if (right.isAircraft() && (right.altitude > board::elevationStep))
+    if (right.isFlyer() && (right.altitude > board::elevationStep))
     {
         return -invalidScore;
     }

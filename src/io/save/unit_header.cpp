@@ -11,7 +11,7 @@
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/aircraft_pose.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "io/save/format.hpp"
 #include "io/save/load_log.hpp"
 #include <cstddef>
@@ -48,7 +48,7 @@ bool validLocation(LoadLog & log, const Session & session, const Unit & unit, in
     const Position & position = unit.position;
     const Position & goal = unit.route.goal;
 
-    // Both parked aircraft and unused positions in a regional strip may start off-map.
+    // Both parked flyers and unused positions in a regional strip may start off-map.
     if ((position.y < 0) && (!(parked || unused) || (position.x != 0) || (position.y != -2) || (goal.x != 0) || (goal.y != -2)))
     {
         return log.reject(LoadFailure::Damaged, "position {}, {}", position.x, position.y);
@@ -110,7 +110,7 @@ bool keepsFacing(const Session & session, const Unit & unit, int frame, bool tur
 // reload but keeps the run until another order replaces it.
 bool hasRetainedLeg(const Session & session, const Unit & unit)
 {
-    constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::aircraft | unit_flag::squad;
+    constexpr unsigned invalidRouteFlags = unit_flag::inactive | unit_flag::inTransit | unit_flag::flyer | unit_flag::squad;
     const Route & route = unit.route;
 
     if ((session.forceCount == 0) || (session.stage == 0U) || (route.count != 1) || ((unit.flags & invalidRouteFlags) != 0U))
@@ -200,7 +200,7 @@ std::optional<UnitHeader> restoreUnitHeader(LoadLog & log,
     const int frame = record.frame;
     unit.id = UnitId{record.id};
     unit.engagements = record.engagements;
-    const bool parked = isParkedAircraft(session, unit);
+    const bool parked = isParkedFlyer(session, unit);
     // A walk that was interrupted can leave this flag behind.
     unit.flags &= ~unit_flag::inTransit;
 

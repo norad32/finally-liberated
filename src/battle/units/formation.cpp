@@ -51,9 +51,9 @@ void equipUnit(Unit & unit, Dice dice)
     const UnitType * unitType = unit.unitType;
     const UnitClass unitClass = unitType->unitClass();
 
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        unit.flags |= unit_flag::aircraft;
+        unit.flags |= unit_flag::flyer;
     }
 
     if ((unitClass != UnitClass::Walker) && (unitClass != UnitClass::SuperHeavy) && (unitClass != UnitClass::Titan))

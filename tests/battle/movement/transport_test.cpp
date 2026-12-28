@@ -67,9 +67,9 @@ TEST_CASE_METHOD(Embarking, "Embark_Should_RejectSquad_If_TransportBelongsToEnem
     CHECK_FALSE(board(*squad));
 }
 
-TEST_CASE_METHOD(Embarking, "Embark_Should_RejectSquad_If_AircraftIsFlying", "[battle][transport]")
+TEST_CASE_METHOD(Embarking, "Embark_Should_RejectSquad_If_FlyerIsFlying", "[battle][transport]")
 {
-    vehicle->flags |= unit_flag::aircraft;
+    vehicle->flags |= unit_flag::flyer;
     vehicle->altitude = 2 * board::elevationStep;
     CHECK_FALSE(board(*squad));
 }

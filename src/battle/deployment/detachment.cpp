@@ -90,7 +90,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
         /* Retain the strip anchor but construct strike craft on the off-map row, above its
            terrain. */
-        if (unit.isAircraft() && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U))
+        if (unit.isFlyer() && ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U))
         {
             battlefield.armies.at(armyIndex).detachmentFlags.at(detachment) |= detachment_flag::parked;
             unit.flags |= unitParked;

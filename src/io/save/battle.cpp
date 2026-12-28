@@ -206,7 +206,7 @@ bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
         return log.reject(LoadFailure::ContentMissing, "cannot load the pictures of the battle");
     }
 
-    selection = restoreStrike(log, session, saved.selection, selection);
+    selection = restoreAirStrike(log, session, saved.selection, selection);
     prepareRestoredUnits(session, game.rng);
 
     if (!restorePulses(game, saved.pulses, header->activity))

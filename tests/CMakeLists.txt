@@ -71,7 +71,7 @@ if(FL_BUILD_GAME)
         battle_view/poses_test.cpp
         campaign/strategic_map_test.cpp
         io/save_test.cpp
-        io/save/aircraft_pose_test.cpp
+        io/save/flyer_pose_test.cpp
         io/save/archive_test.cpp
         io/save/battle_test.cpp
         io/save/battle_detachment_test.cpp

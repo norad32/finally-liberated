@@ -122,7 +122,7 @@ void passPhase(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     Battle * battle = battlefield.battle.get();
-    battle->strikeUsed = false;
+    battle->airStrikeUsed = false;
 
     if ((battlefield.currentPlayer == battlefield.viewer) && !battle->noSelection)
     {

@@ -111,11 +111,11 @@ TEST_CASE_METHOD(AiTurn, "AiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle]
     CHECK(staggeredDistance(goal.x, goal.y, shooter->position.x, shooter->position.y) < 8);
 }
 
-TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeAircraftOffTheMap", "[battle][ai]")
+TEST_CASE_METHOD(AiTurn, "Recall_Should_TakeFlyerOffTheMap", "[battle][ai]")
 {
-    battle->sortie = target;
+    battle->airStrikeUnit = target;
     air_support::recall(*game);
-    CHECK(battle->sortie == nullptr);
+    CHECK(battle->airStrikeUnit == nullptr);
     CHECK((target->flags & unit_flag::destroyed) != 0U);
     CHECK(target->position.y == -2);
     CHECK(session->viewOf(*target).returning.remaining > 0);

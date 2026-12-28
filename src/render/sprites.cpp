@@ -145,7 +145,7 @@ void overlayPixel(SpritePixel * pixel, uint16_t v, int depth, int pickCode, bool
 {
     const unsigned z = depth > 0 ? static_cast<unsigned>(depth) + 1 : 1;
 
-    /* -1 is decoration, -2 is terrain. Picking a shadow selects its aircraft but requests
+    /* -1 is decoration, -2 is terrain. Picking a shadow selects its flyer but requests
        descent instead of ascent. */
     if (((pickCode >= 0) || (pickCode <= -3)) && (z >= pixel->pick_depth))
     {
@@ -987,11 +987,11 @@ void drawCrash(Game * game, const Session * session, const Fallen * item)
     {
         const auto & art = *session->units.at(item->crashingUnit - 1).art->crash;
         const int direction = board::heading(item->frame);
-        const auto frame = static_cast<size_t>(item->crashFrame - 1) % art.aircraft.front().size();
+        const auto frame = static_cast<size_t>(item->crashFrame - 1) % art.flyer.front().size();
         const int x = item->x - (board::tilePixels * session->left);
         const int top = board::tilePixels * session->top;
         // The animation tick already applied the SET translation to the anchor.
-        paint(game, art.aircraft.at(direction).at(frame).layers.front(), x, item->y - top, -1, 0, item->crashDepth);
+        paint(game, art.flyer.at(direction).at(frame).layers.front(), x, item->y - top, -1, 0, item->crashDepth);
         paint(game,
               art.shadow.at(direction).at(frame).layers.front(),
               x + CrashArt::shadowOffsetX,
@@ -1722,7 +1722,7 @@ void paintSquadMember(Game * game, const MobileView & mobile, SquadMemberView vi
         moving.layers.front().depth += height;
         paintPose(game, &moving, px, py, i);
     }
-    else if ((unit->flags & unit_flag::aircraft) != 0U)
+    else if ((unit->flags & unit_flag::flyer) != 0U)
     {
         Pose plane = *pose;
         const int level = unit->altitude - unit->flightDelta;
@@ -1922,7 +1922,7 @@ void drawMobile(Game * game)
     }
 
     /* On a depth tie the lower run address wins. A squad's attached arrows use later storage
-       than the live units and aircraft shadow; let their runs win ties before the marker. */
+       than the live units and flyer shadow; let their runs win ties before the marker. */
     if (squadMarker != nullptr)
     {
         marker(game, squadMarker->position, squadMarker, std::min(battle->markerTime / sprite_art::markerFrameMs, 2), 0);

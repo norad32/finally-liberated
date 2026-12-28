@@ -12,9 +12,9 @@
 #include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
-#include "io/save/aircraft_pose.hpp"
 #include "io/save/detachment_header.hpp"
 #include "io/save/equipment.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "io/save/format.hpp"
 #include "io/save/load_log.hpp"
 #include "io/save/squad_pose.hpp"
@@ -31,7 +31,7 @@ namespace
 
 constexpr int launcherUnit = 3122;
 constexpr unsigned thirdShot = 0x100U;
-constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::aircraft;
+constexpr unsigned extensionMask = unit_flag::squad | unit_flag::shielded | unit_flag::titan | unit_flag::flyer;
 
 unsigned unitExtension(int size, UnitClass unitClass)
 {
@@ -51,8 +51,8 @@ unsigned unitExtension(int size, UnitClass unitClass)
         case UnitClass::SuperHeavy:
             return unit_flag::shielded;
 
-        case UnitClass::Aircraft:
-            return unit_flag::aircraft;
+        case UnitClass::Flyer:
+            return unit_flag::flyer;
 
         default:
             return 0;
@@ -120,9 +120,9 @@ bool restorePose(LoadLog & log,
 
     restoreSpentLauncher(log, *unit, unitClass);
 
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        return saved.aircraft && restoreAircraftPose(log, *saved.aircraft, session, *unit, header.frame, header.parked);
+        return saved.flyer && restoreFlyerPose(log, *saved.flyer, session, *unit, header.frame, header.parked);
     }
 
     if (extension != 0U)
@@ -137,9 +137,9 @@ bool restorePose(LoadLog & log,
 
 bool checkSaveUnit(int slot, const Session * session, const Unit * unit, UnitClass unitClass)
 {
-    if (unitClass == UnitClass::Aircraft)
+    if (unitClass == UnitClass::Flyer)
     {
-        const bool eligible = canSaveAircraft(*session, *unit, slot);
+        const bool eligible = canSaveFlyer(*session, *unit, slot);
 
         if (!eligible || ((session->flags & session_flag::quickBattle) != 0))
         {
@@ -172,9 +172,9 @@ SavedUnit captureUnit(const Unit & unit)
     const auto has = [&unit](uint32_t flag) { return (unit.flags & flag) != 0U; };
     SavedUnit saved{.unit = captureUnitHeader(unit, unitFrame(unit))};
 
-    if (has(unit_flag::aircraft))
+    if (has(unit_flag::flyer))
     {
-        saved.aircraft = captureAircraftPose(unit);
+        saved.flyer = captureFlyerPose(unit);
     }
 
     if (has(unit_flag::shielded))

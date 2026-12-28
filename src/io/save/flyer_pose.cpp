@@ -1,4 +1,4 @@
-#include "io/save/aircraft_pose.hpp"
+#include "io/save/flyer_pose.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
@@ -33,7 +33,7 @@ bool matchesType(const Unit & unit)
     return isStrikeCraft(unit) == ((unit.flags & unit_flag::strikeCraft) != 0U);
 }
 
-// The off-map cell can put an unused aircraft above cruise altitude.
+// The off-map cell can put an unused flyer above cruise altitude.
 int parkedAltitude(const Unit & unit)
 {
     constexpr int flightClearance = 32;
@@ -80,7 +80,7 @@ bool validFlightLevel(const Session & session, const Unit & unit, uint32_t altit
 
 } // namespace
 
-bool canSaveAircraft(const Session & session, const Unit & unit, int slot)
+bool canSaveFlyer(const Session & session, const Unit & unit, int slot)
 {
     if (!isStrikeCraft(unit) || !matchesType(unit))
     {
@@ -91,7 +91,7 @@ bool canSaveAircraft(const Session & session, const Unit & unit, int slot)
 
     if ((session.flags & session_flag::quickBattle) != 0)
     {
-        return parked ? ((unit.position.x == 0) && (unit.position.y == parkedRow)) : session.battle->sortie == &unit;
+        return parked ? ((unit.position.x == 0) && (unit.position.y == parkedRow)) : session.battle->airStrikeUnit == &unit;
     }
 
     if ((session.flags & session_flag::opening) != 0)
@@ -102,19 +102,19 @@ bool canSaveAircraft(const Session & session, const Unit & unit, int slot)
     return (slot == 0) || parked;
 }
 
-battle_file::AircraftRecord captureAircraftPose(const Unit & unit)
+battle_file::FlyerRecord captureFlyerPose(const Unit & unit)
 {
     return {.altitude = static_cast<uint32_t>(unit.altitude)};
 }
 
-bool isParkedAircraft(const Session & session, const Unit & unit)
+bool isParkedFlyer(const Session & session, const Unit & unit)
 {
     const bool enemyForce = (unit.armyIndex != session.viewer) && (session.forceCount != 0);
     return (((session.flags & session_flag::quickBattle) != 0) || enemyForce) && isStrikeCraft(unit) &&
            ((unit.flags & unit_flag::destroyed) != 0U);
 }
 
-void parkAircraft(const Session & session, Unit & unit)
+void parkFlyer(const Session & session, Unit & unit)
 {
     unit.flags |= unit_flag::done | unit_flag::destroyed;
     unit.position.x = 0;
@@ -124,12 +124,12 @@ void parkAircraft(const Session & session, Unit & unit)
     unit.altitude = parkedAltitude(unit);
 }
 
-bool restoreAircraftPose(LoadLog & log,
-                         const battle_file::AircraftRecord & record,
-                         const Session & session,
-                         Unit & unit,
-                         int frame,
-                         bool parked)
+bool restoreFlyerPose(LoadLog & log,
+                      const battle_file::FlyerRecord & record,
+                      const Session & session,
+                      Unit & unit,
+                      int frame,
+                      bool parked)
 {
     const uint32_t altitude = record.altitude;
     const Cell & cell = *mapCell(session.map, unit.position.x, unit.position.y);

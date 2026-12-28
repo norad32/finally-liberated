@@ -28,7 +28,7 @@ constexpr int heavy = 0x60;
 constexpr int engine = 0x80;
 constexpr int walker = 0x40;
 constexpr int titan = 0x70;
-constexpr int aircraft = 0x90;
+constexpr int flyer = 0x90;
 constexpr int imperialException = 1206;
 constexpr int orkException = 3224;
 constexpr int armyTypeStride = 1000;
@@ -114,7 +114,7 @@ int category(const UnitType * unitType)
         case codex_layout::titan:
             return 2;
 
-        case codex_layout::aircraft:
+        case codex_layout::flyer:
             return 3;
 
         default:

@@ -273,35 +273,35 @@ Result carryOut(BattleGame & game, const battle_order::SwitchMount & order)
     return {};
 }
 
-Result carryOut(BattleGame & game, const battle_order::CallAircraft & /*order*/)
+Result carryOut(BattleGame & game, const battle_order::CallAirStrike & /*order*/)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
 
-    if (battle.strikeUsed && (game.playMode != 0))
+    if (battle.airStrikeUsed && (game.playMode != 0))
     {
-        return std::unexpected{Rejection::StrikeUsed};
+        return std::unexpected{Rejection::AirStrikeUsed};
     }
 
-    Unit * aircraft = air_support::launchAircraft(game);
+    Unit * flyer = air_support::launchFlyer(game);
 
-    if (aircraft == nullptr)
+    if (flyer == nullptr)
     {
-        return std::unexpected{Rejection::NoAircraft};
+        return std::unexpected{Rejection::NoFlyer};
     }
 
     battle.priorSelection = battlefield.selected;
-    battle.sortie = aircraft;
-    battle.strikeUsed = true;
+    battle.airStrikeUnit = flyer;
+    battle.airStrikeUsed = true;
     battle.noSelection = false;
-    battlefield.selected = battlefield.unitIndex(*aircraft);
-    battle.bank = weapon_bank::selection(aircraft->shotsRemaining);
+    battlefield.selected = battlefield.unitIndex(*flyer);
+    battle.bank = weapon_bank::selection(flyer->shotsRemaining);
     return {};
 }
 
-Result carryOut(BattleGame & game, const battle_order::RecallAircraft & /*order*/)
+Result carryOut(BattleGame & game, const battle_order::RecallAirStrike & /*order*/)
 {
-    return require(air_support::endStrike(game), Rejection::NoAircraft);
+    return require(air_support::endAirStrike(game), Rejection::NoFlyer);
 }
 
 Result carryOut(BattleGame & game, const battle_order::EndPhase & /*order*/)
@@ -457,26 +457,26 @@ Result carryOutForAi(BattleGame & game, const battle_order::Entrench & order)
     return {};
 }
 
-Result carryOutForAi(BattleGame & game, const battle_order::CallAircraft & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_order::CallAirStrike & /*order*/)
 {
     Battle & battle = *game.battlefield.battle;
     const bool detachmentMode = game.playMode != 0;
 
-    if (detachmentMode && battle.strikeUsed)
+    if (detachmentMode && battle.airStrikeUsed)
     {
-        return std::unexpected{Rejection::StrikeUsed};
+        return std::unexpected{Rejection::AirStrikeUsed};
     }
 
-    battle.sortie = air_support::launchAircraft(game);
-    battle.strikeUsed = detachmentMode && (battle.sortie != nullptr);
-    return require(battle.sortie != nullptr, Rejection::NoAircraft);
+    battle.airStrikeUnit = air_support::launchFlyer(game);
+    battle.airStrikeUsed = detachmentMode && (battle.airStrikeUnit != nullptr);
+    return require(battle.airStrikeUnit != nullptr, Rejection::NoFlyer);
 }
 
-Result carryOutForAi(BattleGame & game, const battle_order::RecallAircraft & /*order*/)
+Result carryOutForAi(BattleGame & game, const battle_order::RecallAirStrike & /*order*/)
 {
-    const bool flying = game.battlefield.battle->sortie != nullptr;
+    const bool flying = game.battlefield.battle->airStrikeUnit != nullptr;
     air_support::recall(game);
-    return require(flying, Rejection::NoAircraft);
+    return require(flying, Rejection::NoFlyer);
 }
 
 Result carryOutForAi(BattleGame & game, const battle_order::EndPhase & /*order*/)

@@ -42,7 +42,7 @@ TEST_CASE("SquadSize_Should_DependOnClass", "[battle][unit]")
     CHECK(size(UnitClass::Bike) == 2);
     CHECK(size(UnitClass::Walker) == 1);
     CHECK(size(UnitClass::Vehicle) == 1);
-    CHECK(size(UnitClass::Aircraft) == 1);
+    CHECK(size(UnitClass::Flyer) == 1);
 }
 
 TEST_CASE_METHOD(Walkers, "IsWalking_Should_IncludeSquadLeader", "[battle][unit]")

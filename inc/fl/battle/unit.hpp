@@ -91,7 +91,7 @@ inline constexpr uint32_t withdrawing = 0x80U;
 inline constexpr uint32_t squad = 0x200U;
 inline constexpr uint32_t shielded = 0x400U;
 inline constexpr uint32_t titan = 0x800U;
-inline constexpr uint32_t aircraft = 0x1000U;
+inline constexpr uint32_t flyer = 0x1000U;
 inline constexpr uint32_t inTransit = 0x2000U;
 inline constexpr uint32_t waiting = 0x4000U;
 inline constexpr uint32_t inBubble = 0x8000U; // Its next shots hit the unit itself.
@@ -201,7 +201,7 @@ struct Unit
 
     [[nodiscard]] bool isSquad() const { return (flags & unit_flag::squad) != 0U; }
     [[nodiscard]] bool isTitan() const { return (flags & unit_flag::titan) != 0U; }
-    [[nodiscard]] bool isAircraft() const { return (flags & unit_flag::aircraft) != 0U; }
+    [[nodiscard]] bool isFlyer() const { return (flags & unit_flag::flyer) != 0U; }
     [[nodiscard]] bool isActive() const { return (flags & unit_flag::inactive) == 0U; }
     [[nodiscard]] bool isDestroyed() const { return (flags & unit_flag::destroyed) != 0U; } // Or a parked strike craft.
     [[nodiscard]] bool isAlive(size_t squadMember) const { return squadMemberDelays.at(squadMember) != 0U; }

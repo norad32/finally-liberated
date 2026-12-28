@@ -58,7 +58,7 @@ void markUnitDone(BattleGame & game, const Unit & unit)
 
 void recall(BattleGame & game)
 {
-    give(game, battle_order::RecallAircraft{});
+    give(game, battle_order::RecallAirStrike{});
 }
 
 bool move(BattleGame & game, const Unit & unit, Position goal)
@@ -108,7 +108,7 @@ void reposition(BattleGame & game, Unit & unit)
 
 void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle, Unit & best)
 {
-    if ((battle.sortie != nullptr) && (battle.sortie->shotsRemaining == 0))
+    if ((battle.airStrikeUnit != nullptr) && (battle.airStrikeUnit->shotsRemaining == 0))
     {
         recall(game);
         return;
@@ -128,7 +128,7 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
     battle.lastShotsRemaining = best.shotsRemaining;
     battle.lastMovementPoints = best.movementPoints;
 
-    if (&best == battle.sortie)
+    if (&best == battle.airStrikeUnit)
     {
         rateUnit(game, best);
     }
@@ -139,7 +139,7 @@ void executeOrder(BattleGame & game, Battlefield & battlefield, Battle & battle,
 
     const int action = battlefield.ratingOf(best).action;
 
-    if ((action == ai_order::reposition) && (&best == battle.sortie))
+    if ((action == ai_order::reposition) && (&best == battle.airStrikeUnit))
     {
         if (best.target < 0)
         {
@@ -229,9 +229,9 @@ void aiOrder(BattleGame & game)
        outgoing map pointer intact. */
     game.events(battle_event::AiDecides{});
 
-    if ((battle->sortie != nullptr) && battle->sortie->detached)
+    if ((battle->airStrikeUnit != nullptr) && battle->airStrikeUnit->detached)
     {
-        battle->sortie = nullptr;
+        battle->airStrikeUnit = nullptr;
     }
 
     enemySight(battlefield, battlefield.currentPlayer, battlefield.search.influence.data());
@@ -261,12 +261,12 @@ void aiOrder(BattleGame & game)
 
     if (best == nullptr)
     {
-        if (battle->sortie == nullptr)
+        if (battle->airStrikeUnit == nullptr)
         {
-            give(game, battle_order::CallAircraft{});
+            give(game, battle_order::CallAirStrike{});
         }
 
-        best = battle->sortie;
+        best = battle->airStrikeUnit;
 
         if (best == nullptr)
         {

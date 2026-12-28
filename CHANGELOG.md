@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The game says why a save can't be loaded or written, and tells you once if the autosave fails. The terminal shows the details. ([#153](https://github.com/norad32/finally-liberated/issues/153))
 - Units in the central Relief zone face the same way as the rest of their army. In the original, they can keep a direction from an earlier battle. ([#8](https://github.com/norad32/finally-liberated/issues/8), original)
 - The computer goes on with its other units if one of them finds no target. In the original, it can end its whole phase. ([#9](https://github.com/norad32/finally-liberated/issues/9), original)
-- The minimap shows an enemy aircraft as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
+- The minimap shows an enemy flyer as soon as it is spotted, not only once it moves. ([#10](https://github.com/norad32/finally-liberated/issues/10), original)
 - Loading a save removes a flashing target marker of the current battle. ([#11](https://github.com/norad32/finally-liberated/issues/11), original)
 - The warning about too many points in a zone disappears completely. In the original, part of its frame stays on the screen. ([#107](https://github.com/norad32/finally-liberated/issues/107), original)
 - Automatic deployment never places units outside their zones, even if there is too little room. ([#108](https://github.com/norad32/finally-liberated/issues/108), original)
@@ -97,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A squad no longer stops on a tile where another unit stands. ([#159](https://github.com/norad32/finally-liberated/issues/159))
 - Turning a vehicle that Snap Fire stopped between two tiles no longer makes the battle hang. ([#160](https://github.com/norad32/finally-liberated/issues/160))
 - Undo takes back a whole move in formation, even if the formation button is off by then. Two units no longer end up on the same tile. ([#155](https://github.com/norad32/finally-liberated/issues/155), original)
-- Undo also returns an aircraft to its old altitude. ([#156](https://github.com/norad32/finally-liberated/issues/156), original)
+- Undo also returns a flyer to its old altitude. ([#156](https://github.com/norad32/finally-liberated/issues/156), original)
 
 ## [0.1.0] - 2026-12-25
 

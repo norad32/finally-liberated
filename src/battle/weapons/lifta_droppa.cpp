@@ -239,7 +239,7 @@ bool weapon::dropVictim(BattleGame & game, Projectile & projectile, int elapsed)
     const int before = battle.fallenCount;
     combat::impactLoss(game, unit, "lifta_land:1");
 
-    if (!squad && !unit.isAircraft() && (battle.fallenCount > before))
+    if (!squad && !unit.isFlyer() && (battle.fallenCount > before))
     {
         Fallen & wreck = battle.fallen.at(before);
         const Pixel end = projectilePosition(projectile.flight, projectile.flight.steps).point;

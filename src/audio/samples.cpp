@@ -740,7 +740,7 @@ namespace
     constexpr int imperialArmyType = 1'700;
     constexpr unsigned shieldedKind = 6;
     constexpr unsigned titanKind = 7;
-    constexpr unsigned aircraftKind = 9;
+    constexpr unsigned flyerKind = 9;
     constexpr unsigned kindMask = 0xFU;
     const unsigned kind = (unit.unitType->flags >> 4U) & kindMask;
 
@@ -760,7 +760,7 @@ namespace
         case titanKind:
             return titanLoss(unit.unitType->key);
 
-        case aircraftKind:
+        case flyerKind:
             return losses.back();
 
         default:

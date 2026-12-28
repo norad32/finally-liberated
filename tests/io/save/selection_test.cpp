@@ -14,7 +14,7 @@ using std::literals::string_view_literals::operator""sv;
 struct SelectionSave : test_support::BattleSave
 {
     const UnitType infantry{.flags = unit_type_flag::infantry};
-    const UnitType aircraft{.flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
+    const UnitType flyer{.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
 
     SelectionSave()
     {
@@ -47,19 +47,19 @@ TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_WriteOne_If_UnitZeroIsSelected"
     CHECK(savedSelection().starts_with("\x01\0\0\0"sv));
 }
 
-TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_LinkAircraftToPriorUnitById_If_StrikeIsActive", "[io][save][selection]")
+TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_LinkFlyerToPriorUnitById_If_AirStrikeIsActive", "[io][save][selection]")
 {
     auto & session = game->session;
     session.count = 2;
     session.units.front().id = UnitId{18};
     auto & flight = session.units.at(1);
     flight.id = UnitId{21};
-    flight.unitType = &aircraft;
-    flight.flags = unit_flag::aircraft | 0x400000U;
+    flight.unitType = &flyer;
+    flight.flags = unit_flag::flyer | 0x400000U;
     session.selected = 1;
     session.battle->noSelection = false;
-    session.battle->strikeUsed = true;
-    session.battle->sortie = &flight;
+    session.battle->airStrikeUsed = true;
+    session.battle->airStrikeUnit = &flight;
     session.battle->priorSelection = 0;
 
     CHECK(savedSelection() == "\x16\0\0\0\0\0\0\0\x01\0\0\0\x13\0\0\0"sv);
@@ -72,10 +72,10 @@ TEST_CASE_METHOD(SelectionSave, "SaveSlot_Should_KeepLaterTarget", "[io][save][s
 }
 
 TEST_CASE_METHOD(SelectionSave,
-                 "SaveSlot_Should_KeepStrikeUseWithoutPriorSelection_If_AircraftWasRecalled",
+                 "SaveSlot_Should_KeepAirStrikeUseWithoutPriorSelection_If_FlyerWasRecalled",
                  "[io][save][selection]")
 {
     game->session.battle->noSelection = false;
-    game->session.battle->strikeUsed = true;
+    game->session.battle->airStrikeUsed = true;
     CHECK(savedSelection().ends_with("\x01\0\0\0\0\0\0\0"sv));
 }

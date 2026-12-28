@@ -158,7 +158,7 @@ bool canOverrun(const Battlefield & battlefield, const Unit & attacker, int move
 {
     const Battle & battle = *battlefield.battle;
 
-    if (!attacker.isAircraft() || !battlefield.units.at(battle.combatant.at(1)).isSquad() ||
+    if (!attacker.isFlyer() || !battlefield.units.at(battle.combatant.at(1)).isSquad() ||
         (battle.duel.front().score == battle.duel.at(1).score))
     {
         return false;
@@ -328,8 +328,8 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     const int speed = binary::signExtend(unit.unitType->halfMovementRate);
     const int budget = unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
 
-    if (!unit.isAircraft() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
-                               ((budget >= speed) && (budget - cost < speed))))
+    if (!unit.isFlyer() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
+                            ((budget >= speed) && (budget - cost < speed))))
     {
         unit.flags &= ~unit_flag::moveOrFire;
 
@@ -478,7 +478,7 @@ StepStart tryStep(BattleGame & game, Unit & unit)
         }
     }
 
-    if (const int obstacle = obstacleAhead(game.battlefield, unit, d); unit.isAircraft() && (obstacle > unit.altitude))
+    if (const int obstacle = obstacleAhead(game.battlefield, unit, d); unit.isFlyer() && (obstacle > unit.altitude))
     {
         return climb(game, unit, obstacle);
     }

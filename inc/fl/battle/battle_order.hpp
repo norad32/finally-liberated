@@ -108,12 +108,12 @@ struct SwitchMount
     int unitIndex{};
 };
 
-struct CallAircraft
+struct CallAirStrike
 {
 };
 
 // Selects the unit from before the air strike again.
-struct RecallAircraft
+struct RecallAirStrike
 {
     static constexpr bool allowedInReview = true;
     static constexpr bool allowedWhileBusy = true;
@@ -190,8 +190,8 @@ using BattleOrder = std::variant<battle_order::Move,
                                  battle_order::CycleUnit,
                                  battle_order::CycleTarget,
                                  battle_order::SwitchMount,
-                                 battle_order::CallAircraft,
-                                 battle_order::RecallAircraft,
+                                 battle_order::CallAirStrike,
+                                 battle_order::RecallAirStrike,
                                  battle_order::FinishDetachment,
                                  battle_order::StartPhase,
                                  battle_order::SetSpeed,
@@ -214,8 +214,8 @@ enum class Rejection : uint8_t
     TooFar,
     TransportAirborne,
     NoPassengers,
-    NoAircraft,
-    StrikeUsed,
+    NoFlyer,
+    AirStrikeUsed,
 };
 
 // An order of a player that changed the battle, with the animation step it was given in and the state it led to.

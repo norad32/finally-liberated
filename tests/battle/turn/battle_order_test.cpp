@@ -19,7 +19,7 @@
 namespace
 {
 
-using battle_order::CallAircraft;
+using battle_order::CallAirStrike;
 using battle_order::Charge;
 using battle_order::CycleUnit;
 using battle_order::Disembark;
@@ -31,7 +31,7 @@ using battle_order::FinishDetachment;
 using battle_order::Fire;
 using battle_order::MarkUnitDone;
 using battle_order::Move;
-using battle_order::RecallAircraft;
+using battle_order::RecallAirStrike;
 using battle_order::Select;
 
 struct Orders : test_support::Skirmish
@@ -251,26 +251,26 @@ TEST_CASE_METHOD(Orders, "Fire_Should_BeRejected_If_TargetDoesNotExist", "[battl
     CHECK(order(Fire{.target = unitIndex}) == rejected(Rejection::WrongUnit));
 }
 
-TEST_CASE_METHOD(Orders, "CallAircraft_Should_BeRejected_If_ThereIsNone", "[battle][order]")
+TEST_CASE_METHOD(Orders, "CallAirStrike_Should_BeRejected_If_ThereIsNone", "[battle][order]")
 {
-    CHECK(order(CallAircraft{}) == rejected(Rejection::NoAircraft));
+    CHECK(order(CallAirStrike{}) == rejected(Rejection::NoFlyer));
     game->playMode = 1;
-    battle->strikeUsed = true;
-    CHECK(order(CallAircraft{}) == rejected(Rejection::StrikeUsed));
+    battle->airStrikeUsed = true;
+    CHECK(order(CallAirStrike{}) == rejected(Rejection::AirStrikeUsed));
 }
 
-TEST_CASE_METHOD(Orders, "RecallAircraft_Should_SelectEarlierUnit", "[battle][order]")
+TEST_CASE_METHOD(Orders, "RecallAirStrike_Should_SelectEarlierUnit", "[battle][order]")
 {
-    Unit & aircraft = add(type, 0, {.x = 2, .y = 2});
-    aircraft.flags |= unit_flag::aircraft;
-    battle->sortie = &aircraft;
+    Unit & flyer = add(type, 0, {.x = 2, .y = 2});
+    flyer.flags |= unit_flag::flyer;
+    battle->airStrikeUnit = &flyer;
     battle->priorSelection = 0;
     session->selected = 2;
-    CHECK(order(RecallAircraft{}));
+    CHECK(order(RecallAirStrike{}));
     CHECK(session->selected == 0);
-    CHECK(battle->sortie == nullptr);
-    CHECK((aircraft.flags & unit_flag::destroyed) != 0U);
-    CHECK(order(RecallAircraft{}) == rejected(Rejection::NoAircraft));
+    CHECK(battle->airStrikeUnit == nullptr);
+    CHECK((flyer.flags & unit_flag::destroyed) != 0U);
+    CHECK(order(RecallAirStrike{}) == rejected(Rejection::NoFlyer));
 }
 
 TEST_CASE_METHOD(Orders, "EndPhase_Should_PassPhaseToNextArmy", "[battle][order]")

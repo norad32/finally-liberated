@@ -281,7 +281,7 @@ Assessment assessUnit(Battlefield & battlefield, Dice dice, Unit & unit)
         return {};
     }
 
-    /* The detachment's total includes parked aircraft, but no individual rating is installed
+    /* The detachment's total includes parked flyers, but no individual rating is installed
        until the plane enters play. */
     if (unit.isDestroyed() && (unit.position.y == -2))
     {

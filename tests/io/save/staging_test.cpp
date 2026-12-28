@@ -171,9 +171,9 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AcceptVehicle_If_ItsChargeFailed"
     CHECK(loadSlot(game.get(), 2));
 }
 
-TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][aircraft]")
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][flyer]")
 {
-    addActiveStrike();
+    addActiveAirStrike();
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     CHECK(saveSlot(game.get(), 1, "Flight"));

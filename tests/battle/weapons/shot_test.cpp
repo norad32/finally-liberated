@@ -64,11 +64,11 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyTitan_I
     CHECK(destroyed());
 }
 
-TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_CrashAircraft_If_Destroyed", "[battle][weapons]")
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_CrashFlyer_If_Destroyed", "[battle][weapons]")
 {
     std::ranges::for_each(timing->crash, [](auto & steps) { steps.fill({.ms = 10}); });
-    target->flags |= unit_flag::aircraft;
+    target->flags |= unit_flag::flyer;
     target->altitude = 64;
     hit();
-    CHECK(battle->activity.is(BattleActivity::AircraftCrashing));
+    CHECK(battle->activity.is(BattleActivity::FlyerCrashing));
 }

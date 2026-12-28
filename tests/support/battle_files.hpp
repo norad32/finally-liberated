@@ -137,7 +137,7 @@ private:
 
             vehicle.push_back({.key = 0x20 + i, .steps = {{}}});
             vehicle.push_back({.key = 0x400 + i, .steps = {{}}});
-            // The aircraft and its shadow share the same eight-frame fall.
+            // The flyer and its shadow share the same eight-frame fall.
             vehicle.push_back({.key = 0x200 + i, .steps = std::vector<Step>(8)});
             vehicle.push_back({.key = 0x800 + i, .steps = {{.dy = -1}}});
             vehicle.push_back({.key = 0x1000 + i, .steps = {{.dy = 1}}});

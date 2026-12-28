@@ -16,7 +16,7 @@ enum class UnitClass : uint8_t
     SuperHeavy = 6,
     Titan = 7, // Or Gargant.
     Bike = 8,
-    Aircraft = 9,
+    Flyer = 9,
 };
 
 namespace unit_type_flag
@@ -26,7 +26,7 @@ inline constexpr uint32_t classMask = 0xf0U;
 inline constexpr uint32_t infantry = 0x10U;
 inline constexpr uint32_t cavalry = 0x30U;
 inline constexpr uint32_t vehicle = 0x50U;
-inline constexpr uint32_t aircraft = 0x90U;
+inline constexpr uint32_t flyer = 0x90U;
 inline constexpr uint32_t criticalTable = 0x100U;
 inline constexpr uint32_t configurable = 0x200U;
 inline constexpr uint32_t wide = 0x800U;

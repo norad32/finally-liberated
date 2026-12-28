@@ -231,7 +231,7 @@ valign=center</panel_attributes>
       <w>140</w>
       <h>80</h>
     </coordinates>
-    <panel_attributes>*Aircraft*
+    <panel_attributes>*Flyer*
 *crashing*
 bg=#ffd9d6
 fg=#6b1710
@@ -859,7 +859,7 @@ fg=#6e7781</panel_attributes>
       <w>130</w>
       <h>30</h>
     </coordinates>
-    <panel_attributes>aircraft lost
+    <panel_attributes>flyer lost
 fg=#6e7781</panel_attributes>
     <additional_attributes/>
   </element>

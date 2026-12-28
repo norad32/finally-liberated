@@ -70,8 +70,8 @@ bool inContactAt(const Unit & attacker, const Unit & target, int altitude)
     const int engageable = binary::parity(attacker.armyIndex) != 0 ? 0 : 1;
 
     if ((target.armyIndex != engageable) || ((attacker.flags & cannotEngage) != 0U) || !target.isActive() ||
-        (attacker.isAircraft() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
-        (target.isAircraft() && (target.altitude > board::elevationStep)))
+        (attacker.isFlyer() && (((attacker.flags & unit_flag::strikeCraft) != 0U) || (altitude > board::elevationStep))) ||
+        (target.isFlyer() && (target.altitude > board::elevationStep)))
     {
         return false;
     }
@@ -235,7 +235,7 @@ void routes::clearFootprint(Battlefield & battlefield, const Unit & unit)
 {
     const Position from = unit.position;
     Cell & origin = battlefield.map.cells.at(cellIndex(battlefield.map, from.x, from.y));
-    // An aircraft can cross a wreck. Leaving the cell clears the entire
+    // A flyer can cross a wreck. Leaving the cell clears the entire
     // occupancy byte, including the impassable bit, but not the wreck sprite.
     origin.sealed = false;
     origin.reserved = false;

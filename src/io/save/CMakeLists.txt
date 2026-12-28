@@ -1,5 +1,5 @@
 target_sources(fl_game PRIVATE
-    aircraft_pose.cpp
+    flyer_pose.cpp
     battle.cpp
     battle_detachment.cpp
     battle_header.cpp

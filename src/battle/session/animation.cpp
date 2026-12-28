@@ -159,7 +159,7 @@ void tickMarkers(Game * game, int delta)
         const Unit & unit = s->units.at(s->selected);
 
         if ((battle->markerTime >= marker_state::markerDurationMs) && (s->currentPlayer == s->viewer) && unit.route.charging &&
-            unit.route.active && !unit.route.rotating && ((unit.flags & (unit_flag::aircraft | unit_flag::squad)) == 0U))
+            unit.route.active && !unit.route.rotating && ((unit.flags & (unit_flag::flyer | unit_flag::squad)) == 0U))
         {
             view.marker_dx = (view.charge_origin.x * board::tilePixels) - unit.squadMembers.at(4).x;
             view.marker_dy = groundY(s->map, view.charge_origin) - unit.squadMembers.at(4).y;

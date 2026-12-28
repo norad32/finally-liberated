@@ -16,7 +16,7 @@ bool adjustFlight(BattleGame & game, Unit & unit, int change)
     const Cell * cell = mapCell(battlefield.map, unit.position.x, unit.position.y);
     const int goal = unit.altitude + change;
 
-    if (!unit.isAircraft() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
+    if (!unit.isFlyer() || (cell == nullptr) || (change == 0) || ((change % board::elevationStep) != 0) ||
         (goal >= board::cruiseAltitude) || ((change < 0) && (goal <= binary::masked(cell->feature, board::heightMask))))
     {
         return false;

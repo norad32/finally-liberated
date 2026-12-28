@@ -88,7 +88,7 @@ void mark(Game & game, const battle_event::FirstStepTaken & event)
         session.battle->rotationPending = true;
     }
 
-    session.viewOf(unit).posePending = !panned && ((unit.flags & unit_flag::aircraft) == 0U);
+    session.viewOf(unit).posePending = !panned && ((unit.flags & unit_flag::flyer) == 0U);
 }
 
 void mark(const Game & game, const battle_event::RangeRefreshed & event)
@@ -172,7 +172,7 @@ void mark(const Game & game, const battle_event::AltitudeChanged & event)
     }
 
     /* The marker stays at its original centre until attachment records the offset from the
-       aircraft's new anchor. */
+       flyer's new anchor. */
     if (game.session.battle->markerTime < holdMs)
     {
         view.marker_dy += event.change - (event.change > 0 ? 1 : -1);
@@ -270,7 +270,7 @@ void mark(Game & game, const battle_event::UnitSelected & event)
     showSelection(game, event.unitIndex);
 }
 
-void mark(Game & game, const battle_event::StrikeEnded & event)
+void mark(Game & game, const battle_event::AirStrikeEnded & event)
 {
     BattleView & view = *game.session.battleView;
     view.repaint = true;

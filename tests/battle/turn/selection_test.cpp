@@ -42,14 +42,14 @@ TEST_CASE_METHOD(Selection, "CycleUnit_Should_KeepSelection_If_NoOtherUnitCanAct
     CHECK(events.empty());
 }
 
-TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReturnToEarlierUnit_If_StrikeEnds", "[battle][selection]")
+TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReturnToEarlierUnit_If_AirStrikeEnds", "[battle][selection]")
 {
-    battle->sortie = &add(type, 0, {.x = 2, .y = 2});
+    battle->airStrikeUnit = &add(type, 0, {.x = 2, .y = 2});
     battle->priorSelection = 0;
     session->selected = 3;
     cycleUnit(*game, 3);
     CHECK(session->selected == 0);
-    CHECK(reported(battle_event::StrikeEnded{.unitIndex = 0}));
+    CHECK(reported(battle_event::AirStrikeEnded{.unitIndex = 0}));
     CHECK(battle->markerTime == marker_state::markerDue);
 }
 

@@ -15,7 +15,7 @@
 namespace air_support
 {
 
-bool endStrike(BattleGame & game)
+bool endAirStrike(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
     Battle & battle = *battlefield.battle;
@@ -36,7 +36,7 @@ bool endStrike(BattleGame & game)
         aimSelected(game);
     }
 
-    game.events(battle_event::StrikeEnded{.unitIndex = battlefield.selected});
+    game.events(battle_event::AirStrikeEnded{.unitIndex = battlefield.selected});
     return true;
 }
 
@@ -95,7 +95,7 @@ void cycleUnit(BattleGame & game, int previous)
 {
     Battlefield & battlefield = game.battlefield;
 
-    if (air_support::endStrike(game) && !battlefield.units.at(battlefield.selected).detached)
+    if (air_support::endAirStrike(game) && !battlefield.units.at(battlefield.selected).detached)
     {
         return;
     }

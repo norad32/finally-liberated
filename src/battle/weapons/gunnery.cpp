@@ -62,7 +62,7 @@ void gunnery::spendWeapon(Unit & unit, int bank, bool isSnapFire)
     const bool last = weapon_bank::value(unit.shotsRemaining, bank) == 1;
     unit.shotsRemaining -= cost;
 
-    if (unit.isAircraft())
+    if (unit.isFlyer())
     {
         return;
     }

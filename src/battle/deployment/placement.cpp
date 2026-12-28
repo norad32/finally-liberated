@@ -21,11 +21,11 @@ bool canDeployAt(const Battlefield & battlefield, const Unit & unit, int x, int 
     return battlefield.zones.contains(x, y) && (placementCost(battlefield, unit, x, y, true) < route_flag::blocked);
 }
 
-/* Aircraft start three levels up. Only obstructions above their current altitude raise
+/* Flyers start three levels up. Only obstructions above their current altitude raise
    them again. */
-void placeAircraft(const Battlefield & battlefield, Unit & unit)
+void placeFlyer(const Battlefield & battlefield, Unit & unit)
 {
-    if (!unit.isAircraft())
+    if (!unit.isFlyer())
     {
         return;
     }

@@ -290,15 +290,15 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_WorkOnlyOnce", "[battle][orders]")
 
 TEST_CASE_METHOD(Orders, "AdjustFlight_Should_ChangeAltitude", "[battle][orders]")
 {
-    shooter->flags |= unit_flag::aircraft;
+    shooter->flags |= unit_flag::flyer;
     shooter->altitude = 2 * board::elevationStep;
     CHECK(adjustFlight(*game, *shooter, board::elevationStep));
     CHECK(shooter->altitude == 3 * board::elevationStep);
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithAircraft", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithFlyer", "[battle][orders]")
 {
-    shooter->flags |= unit_flag::aircraft;
+    shooter->flags |= unit_flag::flyer;
     shooter->altitude = 2 * board::elevationStep;
     REQUIRE(adjustFlight(*game, *shooter, board::elevationStep));
     CHECK(session->battleView->marker_dz == board::elevationStep);
@@ -392,10 +392,10 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_SendOnlyOneBack_If_MateFoundEnemyOnOl
     CHECK_FALSE(sameTile(shooter->position, mate.position));
 }
 
-TEST_CASE_METHOD(Orders, "UndoOrder_Should_BringAircraftBack_If_UnitStandsBelow", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "UndoOrder_Should_BringFlyerBack_If_UnitStandsBelow", "[battle][orders]")
 {
     add(type, 0, {.x = 10, .y = 10});
-    shooter->flags |= unit_flag::aircraft;
+    shooter->flags |= unit_flag::flyer;
     shooter->undo = shooter->undoPoint();
     shooter->position.y = 6;
     undoOrder(*game);
@@ -404,7 +404,7 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_BringAircraftBack_If_UnitStandsBelow"
 
 TEST_CASE_METHOD(Orders, "UndoOrder_Should_RestoreAltitude", "[battle][orders]")
 {
-    shooter->flags |= unit_flag::aircraft;
+    shooter->flags |= unit_flag::flyer;
     shooter->altitude = 3 * board::elevationStep;
     shooter->undo = shooter->undoPoint();
     shooter->position.y = 6;
@@ -422,9 +422,9 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
     CHECK(session->battleView->refresh_hint);
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_AircraftWouldTouchGround", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_FlyerWouldTouchGround", "[battle][orders]")
 {
-    shooter->flags |= unit_flag::aircraft;
+    shooter->flags |= unit_flag::flyer;
     shooter->altitude = board::elevationStep;
     CHECK_FALSE(adjustFlight(*game, *shooter, -board::elevationStep));
 }
@@ -525,7 +525,7 @@ struct Charge : Orders
 
     void fly(int levels)
     {
-        shooter->flags |= unit_flag::aircraft;
+        shooter->flags |= unit_flag::flyer;
         shooter->altitude = levels * board::elevationStep;
     }
 };

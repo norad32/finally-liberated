@@ -118,7 +118,7 @@ struct CrashArt
     static constexpr int shadowOffsetX = -1;
     static constexpr size_t framesPerLevel = 8;
     using Directions = std::array<std::array<Pose, framesPerLevel>, record_size::directions>;
-    Directions aircraft{};
+    Directions flyer{};
     Directions shadow{};
 };
 

@@ -149,7 +149,7 @@ TEST_CASE_METHOD(Tower, "TargetValue_Should_Rise_If_SquadsPowerTheTower", "[batt
     CHECK(value() == 1152);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantAircraft_If_WeaponIsNotAntiAir", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantFlyer_If_WeaponIsNotAntiAir", "[battle][targeting]")
 {
     foe.flags = 0x4000U;
     target->position.y = 18;
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_IgnoreDistantAircraft_If_WeaponI
     CHECK(shooter->target == -1);
 }
 
-TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ReachTwiceAsFar_If_AntiAirAimsAtAircraft", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "ChooseTarget_Should_ReachTwiceAsFar_If_AntiAirAimsAtFlyer", "[battle][targeting]")
 {
     foe.flags = 0x4000U;
     gun.flags = 0x10U;

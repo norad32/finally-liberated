@@ -286,7 +286,7 @@ bool issueOrder(BattleGame & game, int x, int y)
 
         /* The viewport may pan immediately, before the turning SET
            installs its first channel. Keep the previous air pose until then. */
-        if (lead.isAircraft())
+        if (lead.isFlyer())
         {
             battlefield.battle->rotationPending = true;
         }
@@ -314,7 +314,7 @@ bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & 
 {
     const auto blocks = [&](const Unit & other)
     {
-        if ((&other == &unit) || !other.isActive() || other.isAircraft())
+        if ((&other == &unit) || !other.isActive() || other.isFlyer())
         {
             return false;
         }
@@ -327,7 +327,7 @@ bool isBlocked(const Battlefield & battlefield, const Unit & unit, const Unit & 
         return sameTile(other.undo.position, unit.undo.position) && !goesFirst(unit, other, lead);
     };
 
-    return !unit.isAircraft() && std::ranges::any_of(battlefield.allUnits(), blocks);
+    return !unit.isFlyer() && std::ranges::any_of(battlefield.allUnits(), blocks);
 }
 
 void keepBlockedUnits(Battlefield & battlefield, const Unit & lead)

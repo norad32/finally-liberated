@@ -315,10 +315,10 @@ struct UnitSelected
     bool operator==(const UnitSelected &) const = default;
 };
 
-struct StrikeEnded
+struct AirStrikeEnded
 {
     int unitIndex{};
-    bool operator==(const StrikeEnded &) const = default;
+    bool operator==(const AirStrikeEnded &) const = default;
 };
 
 struct MoveInterrupted
@@ -457,20 +457,20 @@ struct ChannelDamaged
     bool operator==(const ChannelDamaged &) const = default;
 };
 
-struct AircraftLaunched
+struct FlyerLaunched
 {
     int unitIndex{};
-    bool operator==(const AircraftLaunched &) const = default;
+    bool operator==(const FlyerLaunched &) const = default;
 };
 
 // It is off the map at once, but still seen leaving.
-struct AircraftRecalled
+struct FlyerRecalled
 {
     int unitIndex{};
     int x{};
     int ground{};
     int distance{};
-    bool operator==(const AircraftRecalled &) const = default;
+    bool operator==(const FlyerRecalled &) const = default;
 };
 
 } // namespace battle_event
@@ -523,7 +523,7 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::TargetFound,
                            battle_event::SelectionLeft,
                            battle_event::UnitSelected,
-                           battle_event::StrikeEnded,
+                           battle_event::AirStrikeEnded,
                            battle_event::MoveInterrupted,
                            battle_event::ImpactAwaited,
                            battle_event::PhaseEnding,
@@ -546,8 +546,8 @@ using Event = std::variant<battle_event::MotionStarted,
                            battle_event::RecoilStarted,
                            battle_event::SquadMemberFell,
                            battle_event::ChannelDamaged,
-                           battle_event::AircraftLaunched,
-                           battle_event::AircraftRecalled>;
+                           battle_event::FlyerLaunched,
+                           battle_event::FlyerRecalled>;
 
 // Handle each event at once: a listener may draw from the random stream the rules share.
 using EventListener = std::function<void(const Event &)>;

@@ -102,19 +102,19 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_LeaveRetreatingUnitWithoutMovement", "
     CHECK(repairs == Repairs{"movement of a retreating unit 10 instead of 0"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_SelectAircraftInTheAir", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_SelectFlyerInTheAir", "[io][save][repair]")
 {
-    addActiveStrike();
+    addActiveAirStrike();
     const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.selection.selected = 18; });
     const Unit & selected = game->session.units.at(game->session.selected);
     CHECK(selected.id == UnitId{23});
-    CHECK(game->session.battle->sortie == &selected);
-    CHECK(repairs == Repairs{"aircraft 23 was in the air without being selected"});
+    CHECK(game->session.battle->airStrikeUnit == &selected);
+    CHECK(repairs == Repairs{"flyer 23 was in the air without being selected"});
 }
 
-TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReturnToFirstUnit_If_UnitBeforeStrikeIsHostile", "[io][save][repair]")
+TEST_CASE_METHOD(Repair, "LoadSlot_Should_ReturnToFirstUnit_If_UnitBeforeAirStrikeIsHostile", "[io][save][repair]")
 {
-    addActiveStrike();
+    addActiveAirStrike();
     const auto repairs = loadChanged([](save_io::SavedBattle & battle) { battle.selection.priorSelection = 19; });
     CHECK(game->session.battle->priorSelection == 0);
     CHECK(repairs == Repairs{"unit before the air strike 19 instead of 18"});

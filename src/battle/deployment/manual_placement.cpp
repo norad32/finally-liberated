@@ -191,7 +191,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int dir, const Unit
 
     for (int i = 0; i < n; i++)
     {
-        placeAircraft(battlefield, battlefield.units.at(battlefield.selected + i));
+        placeFlyer(battlefield, battlefield.units.at(battlefield.selected + i));
     }
 
     return true;
@@ -218,7 +218,7 @@ bool placeSelected(Battlefield & battlefield, int x, int y, int direction)
         }
 
         first.position = Position{.x = x, .y = y, .facing = board::standing(direction)};
-        placeAircraft(battlefield, first);
+        placeFlyer(battlefield, first);
         return true;
     }
 

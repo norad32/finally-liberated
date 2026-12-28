@@ -55,10 +55,10 @@ void weapon::project(const Battlefield & battlefield, const Unit & attacker, int
 {
     /* Fire from the displayed anchor. Unlike the impact marker, a plane above a flat tile set
        has no slope bias. */
-    const bool aircraft = attacker.isAircraft();
+    const bool flyer = attacker.isFlyer();
     Pixel anchor{
         .x = attacker.position.x * board::tilePixels,
-        .y = (aircraft ? groundY(battlefield.map, attacker.position) : screenY(battlefield.map, attacker.position)) -
+        .y = (flyer ? groundY(battlefield.map, attacker.position) : screenY(battlefield.map, attacker.position)) -
              attacker.altitude,
     };
 

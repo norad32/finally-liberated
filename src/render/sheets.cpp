@@ -266,15 +266,15 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
     art->crash = std::make_unique<CrashArt>();
 
     if (!actions(game, set, unitType->type, 0, board::directions, art->shadow, 1) ||
-        !actions(game, set, key, sprite_art::fallAction, board::directions, art->crash->aircraft) ||
+        !actions(game, set, key, sprite_art::fallAction, board::directions, art->crash->flyer) ||
         !actions(game, set, unitType->type, sprite_art::fallAction, board::directions, art->crash->shadow))
     {
         return false;
     }
 
-    for (size_t d = 0; d < art->crash->aircraft.size(); d++)
+    for (size_t d = 0; d < art->crash->flyer.size(); d++)
     {
-        const auto & sequence = art->crash->aircraft.at(d);
+        const auto & sequence = art->crash->flyer.at(d);
 
         for (size_t frame = 0; frame < sequence.size(); frame++)
         {
@@ -293,7 +293,7 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
 
 bool loadFlightActions(int key, File set, UnitArt * art, Game * game, const UnitType * unitType)
 {
-    if ((unitType->flags & unit_type_flag::classMask) == unit_type_flag::aircraft)
+    if ((unitType->flags & unit_type_flag::classMask) == unit_type_flag::flyer)
     {
         if (!loadCrashActions(key, set, art, game, unitType))
         {
@@ -917,11 +917,11 @@ UnitTiming::Motion motionOf(const UnitArt::Directions & directions)
     return motion;
 }
 
-CrashStep crashStep(const Pose & aircraft, const Pose & shadow)
+CrashStep crashStep(const Pose & flyer, const Pose & shadow)
 {
-    const ChannelStep & step = aircraft.layers.front().ordinary;
+    const ChannelStep & step = flyer.layers.front().ordinary;
     const ChannelStep & offset = shadow.layers.front().ordinary;
-    return {.ms = aircraft.duration, .dy = step.dy, .depth = step.z, .shadowDy = offset.dy, .shadowDepth = offset.z};
+    return {.ms = flyer.duration, .dy = step.dy, .depth = step.z, .shadowDy = offset.dy, .shadowDepth = offset.z};
 }
 
 UnitTiming unitTiming(const UnitArt & art)
@@ -947,9 +947,9 @@ UnitTiming unitTiming(const UnitArt & art)
         std::ranges::transform(art.flight.at(down), times.altitude.at(down).begin(), motionStep);
     }
 
-    for (size_t d = 0; art.crash && (d < art.crash->aircraft.size()); d++)
+    for (size_t d = 0; art.crash && (d < art.crash->flyer.size()); d++)
     {
-        std::ranges::transform(art.crash->aircraft.at(d), art.crash->shadow.at(d), times.crash.at(d).begin(), crashStep);
+        std::ranges::transform(art.crash->flyer.at(d), art.crash->shadow.at(d), times.crash.at(d).begin(), crashStep);
     }
 
     return times;
@@ -1168,7 +1168,7 @@ bool loadBattleSheets(Game * game, Session * session)
             ok = loadDeploymentPoses(game, set.asFile(), *sheet) &&
                  actions(game, set.asFile(), marker, bank, 1, sheet->marker, 3);
 
-            if (ok && ((unit->flags & unit_flag::aircraft) != 0U))
+            if (ok && ((unit->flags & unit_flag::flyer) != 0U))
             {
                 ok = actions(game, set.asFile(), unit->unitType->type, 0, board::directions, sheet->shadow, 1);
             }

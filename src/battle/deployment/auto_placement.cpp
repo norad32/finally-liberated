@@ -202,13 +202,13 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
         clearZone(battlefield.map, scores, battlefield.zones.find(chosen.x, chosen.y)->area);
     }
 
-    if (unit.isAircraft())
+    if (unit.isFlyer())
     {
         /* Placement overwrites the altitude but retains the flight floor calculated at
            construction. */
         unit.flightFloor = binary::masked(mapCell(battlefield.map, 0, 0)->feature, board::heightMask);
         unit.altitude = groundAltitude;
-        placeAircraft(battlefield, unit);
+        placeFlyer(battlefield, unit);
     }
 
     if (!isHuman(battlefield, unit.armyIndex) && (squadSize(*unit.unitType) == board::squadMembers) && !battlefield.map.city)

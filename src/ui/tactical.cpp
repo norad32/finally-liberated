@@ -130,8 +130,8 @@ constexpr int noTransportError = 0x2727;
 constexpr int transportFullError = 0x2728;
 constexpr int tooFarError = 0x2729;
 constexpr int tooTiredError = 0x272b;
-constexpr int strikeUsedError = 0x273e;
-constexpr int noAircraftError = 0x273f;
+constexpr int airStrikeUsedError = 0x273e;
+constexpr int noFlyerError = 0x273f;
 constexpr int airborneError = 0x2741;
 constexpr int wrongGroundError = 0x2750;
 constexpr int entrenchError = 0x2724;
@@ -477,7 +477,7 @@ int panelWeaponRow(Game & game, int y, bool click)
             return tactical_layout::lockedHint;
         }
 
-        return ((unit->flags & unit_flag::aircraft) != 0U) ? tactical_layout::alternateHint : tactical_layout::defaultHint;
+        return ((unit->flags & unit_flag::flyer) != 0U) ? tactical_layout::alternateHint : tactical_layout::defaultHint;
     }
 
     const UnitType * unitType = unit->unitType;
@@ -624,7 +624,7 @@ bool hintUnit(Game * game, Session * session, const Unit * unit, const Reader & 
 {
     const Unit * hit = &session->units.at(picked->owner - 1);
 
-    if ((hit == unit) && ((unit->flags & unit_flag::aircraft) != 0U))
+    if ((hit == unit) && ((unit->flags & unit_flag::flyer) != 0U))
     {
         session->pointer = picked->shadow ? tactical_layout::shadowPointer : tactical_layout::targetPointer;
         return true;
@@ -1167,7 +1167,7 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
     for (int i = 0; i < session->armyCount; i++)
     {
         int score = session->armies.at(i).points;
-        /* The victory prompt covers the last painted scores. An army whose last aircraft just
+        /* The victory prompt covers the last painted scores. An army whose last flyer just
            parked can already have zero points. */
         const bool parked = !session->battle->noSelection && (session->units.at(session->selected).recallFrame != 0) &&
                             (session->units.at(session->selected).armyIndex == i);
@@ -1546,7 +1546,7 @@ void drawDefenceStatus(bool dismissed,
                   tactical_layout::statusY,
                   palette::light);
     }
-    else if ((unit->flags & unit_flag::aircraft) != 0U)
+    else if ((unit->flags & unit_flag::flyer) != 0U)
     {
         const int height = (unit->flightDelta != 0) ? unit->flightStart : unit->altitude;
         text::write(text, "Height %d", height / board::elevationStep);
@@ -1983,10 +1983,10 @@ int messageFor(Rejection reason)
             return tactical_layout::tooTiredError;
         case Rejection::WrongGround:
             return tactical_layout::wrongGroundError;
-        case Rejection::StrikeUsed:
-            return tactical_layout::strikeUsedError;
-        case Rejection::NoAircraft:
-            return tactical_layout::noAircraftError;
+        case Rejection::AirStrikeUsed:
+            return tactical_layout::airStrikeUsedError;
+        case Rejection::NoFlyer:
+            return tactical_layout::noFlyerError;
         case Rejection::TransportAirborne:
             return tactical_layout::airborneError;
         default:
@@ -2007,19 +2007,19 @@ bool orderOrExplain(Game * game, const BattleOrder & order)
 }
 
 // Returns false if there is no unit to select again.
-bool returnFromStrike(Game * game)
+bool returnFromAirStrike(Game * game)
 {
     const Session & session = game->session;
-    return submit(*game, battle_order::RecallAircraft{}) && !session.units.at(session.selected).detached;
+    return submit(*game, battle_order::RecallAirStrike{}) && !session.units.at(session.selected).detached;
 }
 
 void callAirStrike(Game * game)
 {
     Session & session = game->session;
     BattleView & view = *session.battleView;
-    returnFromStrike(game);
+    returnFromAirStrike(game);
 
-    if (!orderOrExplain(game, battle_order::CallAircraft{}))
+    if (!orderOrExplain(game, battle_order::CallAirStrike{}))
     {
         return;
     }
@@ -2178,7 +2178,7 @@ void issueBattleOrder(Game * game, int id, Session * session, const Battle * bat
     }
     else if (id == tactical_id::finish)
     {
-        returnFromStrike(game);
+        returnFromAirStrike(game);
         endBattlePhase(game, session);
 
         if (!session->battle)
@@ -2409,7 +2409,7 @@ bool handlePendingPointer(Game * game, Input input, Session * session, const Bat
 
     if (!blocked && (!view.embarking || (input.type != EventType::Down)) &&
         ((input.type != EventType::Up) ||
-         (((session->units.at(session->selected).flags & unit_flag::aircraft) == 0U) && !view.board_clicked)))
+         (((session->units.at(session->selected).flags & unit_flag::flyer) == 0U) && !view.board_clicked)))
     {
         hint(game);
     }
@@ -2442,7 +2442,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
     BattleView & view = *session->battleView;
 
     if ((unitIndex == session->selected) && (session->review == 0) &&
-        ((session->units.at(unitIndex).flags & unit_flag::aircraft) != 0U))
+        ((session->units.at(unitIndex).flags & unit_flag::flyer) != 0U))
     {
         const int change = picked->shadow ? -tactical_layout::heightStep : tactical_layout::heightStep;
         std::ignore = submit(*game, battle_order::ChangeAltitude{.unitIndex = unitIndex, .change = change});
@@ -2465,7 +2465,7 @@ void handlePickedUnit(Game * game, Session * session, Battle * battle, const Spr
              ((session->armies.at(session->viewer).detachmentFlags.at(session->units.at(unitIndex).detachment) &
                detachment_flag::done) == 0U))
     {
-        if (returnFromStrike(game))
+        if (returnFromAirStrike(game))
         {
             return;
         }

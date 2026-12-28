@@ -45,7 +45,7 @@ namespace air_support
 
 /* Entry is randomized along the deployment edge, but the initial flight bearing always
    follows player zero's army type. */
-Unit * launchAircraft(BattleGame & game)
+Unit * launchFlyer(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
 
@@ -84,7 +84,7 @@ Unit * launchAircraft(BattleGame & game)
                 unit.position = position;
                 unit.route = Route{.goal = position};
                 unit.recallFrame = 0;
-                game.events(battle_event::AircraftLaunched{.unitIndex = battlefield.unitIndex(unit)});
+                game.events(battle_event::FlyerLaunched{.unitIndex = battlefield.unitIndex(unit)});
                 unit.altitude = board::cruiseAltitude;
                 updateLinesOfSight(battlefield, unit);
                 return &unit;
@@ -105,7 +105,7 @@ Unit * launchAircraft(BattleGame & game)
 void recall(BattleGame & game)
 {
     Battlefield & battlefield = game.battlefield;
-    Unit * unit = battlefield.battle->sortie;
+    Unit * unit = battlefield.battle->airStrikeUnit;
 
     if (unit == nullptr)
     {
@@ -120,7 +120,7 @@ void recall(BattleGame & game)
         const int x = unit->position.x * board::tilePixels;
         const int edge = board::heading(unit->recallFrame) == board::west ? 0 : eastEdge;
         const int distance = abs(x - edge);
-        game.events(battle_event::AircraftRecalled{
+        game.events(battle_event::FlyerRecalled{
             .unitIndex = battlefield.unitIndex(*unit),
             .x = x,
             .ground = groundY(battlefield.map, unit->position),
@@ -131,7 +131,7 @@ void recall(BattleGame & game)
         unit->route = Route{.goal = unit->position};
     }
 
-    battlefield.battle->sortie = nullptr;
+    battlefield.battle->airStrikeUnit = nullptr;
 }
 
 } // namespace air_support

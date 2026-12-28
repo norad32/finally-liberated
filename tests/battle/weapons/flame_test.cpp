@@ -79,9 +79,9 @@ TEST_CASE_METHOD(Flame, "Flame_Should_BurnBesideItsTip_If_TwoTilesFromShooter", 
     CHECK_FALSE(besideShooter.isDestroyed());
 }
 
-TEST_CASE_METHOD(Flame, "Flame_Should_SpareAircraftInTheAir", "[battle][weapons]")
+TEST_CASE_METHOD(Flame, "Flame_Should_SpareFlyerInTheAir", "[battle][weapons]")
 {
-    target->flags |= unit_flag::aircraft;
+    target->flags |= unit_flag::flyer;
     target->altitude = 64;
     fireOften();
     CHECK_FALSE(target->isDestroyed());

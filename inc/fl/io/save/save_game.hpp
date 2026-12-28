@@ -91,7 +91,7 @@ struct SavedCampaign
 struct SavedUnit
 {
     battle_file::UnitRecord unit;
-    std::optional<battle_file::AircraftRecord> aircraft;
+    std::optional<battle_file::FlyerRecord> flyer;
     std::optional<battle_file::EquipmentRecord> equipment;
     std::optional<battle_file::TitanRecord> titan;
     std::optional<battle_file::SquadRecord> squad;
@@ -101,7 +101,7 @@ struct SavedUnit
         file(saved.unit);
         const auto has = [&saved](uint32_t flag) { return (saved.unit.flags & flag) != 0U; };
         const bool equipped = has(unit_flag::shielded);
-        file.optional(saved.aircraft, has(unit_flag::aircraft));
+        file.optional(saved.flyer, has(unit_flag::flyer));
         file.optional(saved.equipment, equipped);
         file.optional(saved.titan, equipped && has(unit_flag::titan));
         file.optional(saved.squad, !equipped && has(unit_flag::squad));

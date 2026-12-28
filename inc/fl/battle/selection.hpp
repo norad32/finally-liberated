@@ -16,6 +16,6 @@ void replaceSelected(BattleGame & game);
 namespace air_support
 {
 
-bool endStrike(BattleGame & game);
+bool endAirStrike(BattleGame & game);
 
 } // namespace air_support

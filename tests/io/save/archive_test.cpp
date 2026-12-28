@@ -56,7 +56,7 @@ TEMPLATE_TEST_CASE("Decode_Should_KeepEveryByte",
                    battle::DetachmentRecord,
                    battle::UnitRecord,
                    battle::SquadRecord,
-                   battle::AircraftRecord,
+                   battle::FlyerRecord,
                    battle::EquipmentRecord,
                    battle::TitanRecord,
                    battle::SelectionRecord,
@@ -88,5 +88,5 @@ TEST_CASE("Encode_Should_KeepOriginalRecordSizes", "[io][save][archive]")
 
 TEST_CASE("Encode_Should_WriteLowestByteFirst", "[io][save][archive]")
 {
-    CHECK(save_io::encode(battle::AircraftRecord{.altitude = 0x12345678U}) == std::vector<uint8_t>{0x78, 0x56, 0x34, 0x12});
+    CHECK(save_io::encode(battle::FlyerRecord{.altitude = 0x12345678U}) == std::vector<uint8_t>{0x78, 0x56, 0x34, 0x12});
 }

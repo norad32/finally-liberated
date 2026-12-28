@@ -49,10 +49,10 @@ TEST_CASE_METHOD(Poses, "Listen_Should_KeepFrameOfSquadMember_If_ItsPlaceStaysTh
     CHECK(view().poseFrame.at(1) == 2);
 }
 
-TEST_CASE_METHOD(Poses, "Listen_Should_ShowRecalledAircraftLeaving", "[battle_view][poses]")
+TEST_CASE_METHOD(Poses, "Listen_Should_ShowRecalledFlyerLeaving", "[battle_view][poses]")
 {
-    game->events(battle_event::AircraftRecalled{.unitIndex = 0, .x = 320, .ground = 64, .distance = 320});
+    game->events(battle_event::FlyerRecalled{.unitIndex = 0, .x = 320, .ground = 64, .distance = 320});
     CHECK(view().returning.remaining == 320);
-    game->events(battle_event::AircraftLaunched{.unitIndex = 0});
+    game->events(battle_event::FlyerLaunched{.unitIndex = 0});
     CHECK(view().returning.remaining == 0);
 }

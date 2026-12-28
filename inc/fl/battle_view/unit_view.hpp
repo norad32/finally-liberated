@@ -16,7 +16,7 @@ struct UnitView
     unsigned motionToken{};
     std::array<int, game_limits::squadMembers> poseFrame{};
     std::array<int, game_limits::squadMembers> poseDelay{};
-    // The sortie is already parked for orders and saves while its SET
+    // The flyer is already parked for orders and saves while its SET
     // continues travelling to the edge of the battlefield.
     struct ReturnFlight
     {

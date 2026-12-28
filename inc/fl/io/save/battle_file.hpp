@@ -248,11 +248,11 @@ struct SquadRecord
     }
 };
 
-struct AircraftRecord
+struct FlyerRecord
 {
     uint32_t altitude{};
 
-    static void fields(auto & file, auto & aircraft) { file(aircraft.altitude); }
+    static void fields(auto & file, auto & flyer) { file(flyer.altitude); }
 };
 
 struct EquipmentRecord
@@ -289,12 +289,12 @@ struct SelectionRecord
 {
     uint32_t selected{};
     uint32_t laterTarget{};
-    uint32_t strikeUsed{};
+    uint32_t airStrikeUsed{};
     uint32_t priorSelection{};
 
     static void fields(auto & file, auto & selection)
     {
-        file(selection.selected, selection.laterTarget, selection.strikeUsed, selection.priorSelection);
+        file(selection.selected, selection.laterTarget, selection.airStrikeUsed, selection.priorSelection);
     }
 };
 

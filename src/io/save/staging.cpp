@@ -155,10 +155,10 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
     game.session = std::move(next->session);
     game.playMode = next->playMode;
 
-    // The staged sortie pointed into the old unit array before the session move.
+    // The staged air strike unit pointed into the old unit array before the session move.
     if (game.session.battle && (game.session.battle->priorSelection >= 0))
     {
-        game.session.battle->sortie = &game.session.units.at(game.session.selected);
+        game.session.battle->airStrikeUnit = &game.session.units.at(game.session.selected);
     }
 
     // As in the original, loading during a battle forgets the selected unit.

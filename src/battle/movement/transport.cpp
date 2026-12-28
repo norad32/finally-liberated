@@ -257,7 +257,7 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
         return std::unexpected{Rejection::TooFar};
     }
 
-    if (transport.isAircraft() && ((transport.altitude - transport.flightFloor) / board::elevationStep > 1))
+    if (transport.isFlyer() && ((transport.altitude - transport.flightFloor) / board::elevationStep > 1))
     {
         return std::unexpected{Rejection::TransportAirborne};
     }

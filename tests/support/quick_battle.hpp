@@ -27,10 +27,10 @@ struct QuickBattle : test_support::BattleFiles
     static constexpr size_t zoomOffset = battleOffset + 40;
 
     UnitType type{.key = 1, .price = 100, .flags = 0x20U, .halfMovementRate = 10};
-    UnitType aircraft{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
+    UnitType flyer{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
     std::array<DetachmentCard, 2> cards{
         DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
-        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&aircraft}},
+        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&flyer}},
     };
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
 
@@ -78,7 +78,7 @@ struct QuickBattle : test_support::BattleFiles
         }
     }
 
-    void addActiveStrike()
+    void addActiveAirStrike()
     {
         auto & session = game->session;
         session.armies.front().cards.at(1) = &cards.back();
@@ -89,17 +89,17 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.front().points = 200;
         session.count = 3;
         auto & flight = session.units.at(2);
-        flight.unitType = &aircraft;
+        flight.unitType = &flyer;
         flight.detachment = 1;
-        flight.flags = unit_flag::aircraft | 0x400000U;
+        flight.flags = unit_flag::flyer | 0x400000U;
         flight.id = UnitId{23};
         flight.position = {.x = 12, .y = 40, .facing = 18};
         flight.route.goal = flight.position;
         flight.altitude = 256;
         session.selected = 2;
         session.battle->priorSelection = 0;
-        session.battle->strikeUsed = true;
-        session.battle->sortie = &flight;
+        session.battle->airStrikeUsed = true;
+        session.battle->airStrikeUnit = &flight;
     }
 
     void saveAndExit() const

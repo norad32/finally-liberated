@@ -14,7 +14,7 @@ enum class BattleActivity : uint8_t
     FacingEnemy = 5,
     CloseCombat = 6,
     Pause = 7,
-    AircraftCrashing = 8,
+    FlyerCrashing = 8,
     FollowingShotToTile = 9,
     UnitDone = 10,
     Withdrawing = 11,
@@ -60,7 +60,7 @@ public:
     void followToTile(int ms) { enter(BattleActivity::FollowingShotToTile, ms); }
     void pause(int ms) { enter(BattleActivity::Pause, ms); }
     void finishUnit(int ms) { enter(BattleActivity::UnitDone, ms); }
-    void crash() { enter(BattleActivity::AircraftCrashing, 0); }
+    void crash() { enter(BattleActivity::FlyerCrashing, 0); }
     void repeatBarrage() { enter(BattleActivity::Barrage, 0); }
     void stop() { enter(BattleActivity::Idle, 0); }
     void resume(const BattleActivityState & earlier) { *this = earlier; }

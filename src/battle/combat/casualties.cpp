@@ -205,7 +205,7 @@ void showCasualty(BattleGame & game, Unit & target, int squadMember)
     const auto direction = static_cast<unsigned>(board::heading(frame + rotation - 1));
     item.frame = static_cast<int>(fallingPose | (entrenched ? entrenchedBit : 0U) | direction);
 
-    if (target.isAircraft())
+    if (target.isFlyer())
     {
         combat::beginCrash(game, target, item);
         return;
@@ -353,7 +353,7 @@ void combat::impactLoss(BattleGame & game, Unit & unit, const char * site)
     const int before = battle->fallenCount;
     combat::casualty(game, unit, site);
 
-    if ((battle->fallenCount > before) && ((unit.flags & (unit_flag::squad | unit_flag::aircraft)) == 0U) &&
+    if ((battle->fallenCount > before) && ((unit.flags & (unit_flag::squad | unit_flag::flyer)) == 0U) &&
         (unit.unitType->unitClass() != UnitClass::Cavalry))
     {
         game.events(battle_event::WreckIgnited{.fallenIndex = before});

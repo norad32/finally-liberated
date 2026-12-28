@@ -259,12 +259,12 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
         return std::nullopt;
     }
 
-    constexpr unsigned aircraftMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
-    constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
-    const bool strike = ((ai && (session.forceCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
-                        ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
+    constexpr unsigned flyerMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
+    constexpr unsigned strikeCraftFlags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
+    const bool parkedStrikeCraft = ((ai && (session.forceCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
+                                   ((card->unitTypes.front()->flags & flyerMask) == strikeCraftFlags);
 
-    if (((header.flags & detachment_flag::parked) != 0U) != strike)
+    if (((header.flags & detachment_flag::parked) != 0U) != parkedStrikeCraft)
     {
         log.reject(LoadFailure::Damaged, "flags {:#x} for detachment {}", header.flags, key);
         return std::nullopt;
