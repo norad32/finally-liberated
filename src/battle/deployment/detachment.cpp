@@ -60,7 +60,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
     battlefield.armies.at(armyIndex).anchors.at(detachment) = anchor;
     int offset = 0;
     const int first = battlefield.count;
-    int points = 0;
+    int detachmentCost = 0;
 
     for (int j = 0; j < card.count; j++)
     {
@@ -74,7 +74,7 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
         Unit & unit = battlefield.units.at(battlefield.count++);
         unit.unitType = card.unitTypes.at(j);
-        points += unit.unitType->price;
+        detachmentCost += unit.unitType->cost;
         unit.target = -1;
         unit.detachment = detachment;
         unit.armyIndex = armyIndex;
@@ -114,11 +114,11 @@ void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card
 
     /* Count linked units before losses. The detachment total also includes empty strategic
        slots. */
-    battlefield.armies.at(armyIndex).baseline.at(detachment) = static_cast<int16_t>((points != 0) ? points : 1);
+    battlefield.armies.at(armyIndex).baseline.at(detachment) = static_cast<int16_t>((detachmentCost != 0) ? detachmentCost : 1);
     battlefield.armies.at(armyIndex).missingUnits.at(detachment) = card.count - (battlefield.count - first);
 
     if (strip == nullptr)
     {
-        battlefield.armies.at(armyIndex).points += points;
+        battlefield.armies.at(armyIndex).moraleScore += detachmentCost;
     }
 }

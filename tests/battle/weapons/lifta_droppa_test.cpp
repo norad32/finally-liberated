@@ -29,7 +29,7 @@ TEST_CASE_METHOD(test_support::Impact,
                  "AdvanceProjectiles_Should_KillWholeSquadBelow_If_LiftedUnitFallsOnIt",
                  "[battle][weapons]")
 {
-    const UnitType infantry{.price = 100, .flags = unit_type_flag::infantry};
+    const UnitType infantry{.cost = 100, .flags = unit_type_flag::infantry};
     Unit & squad = add(infantry, 0, target->position);
     squad.flags |= unit_flag::squad;
     squad.squadMemberDelays = {1, 1, 1, 1, 1};

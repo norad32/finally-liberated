@@ -19,7 +19,7 @@
 
 bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
 {
-    std::array<int, DeploymentAreas::capacity> points{};
+    std::array<int, DeploymentAreas::capacity> areaCost{};
     int total = 0;
 
     for (const Unit & unit : battlefield.allUnits())
@@ -29,7 +29,7 @@ bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
             continue;
         }
 
-        total += unit.unitType->price;
+        total += unit.unitType->cost;
 
         if ((unit.unitType->flags & unit_type_flag::strikeCraft) != 0U)
         {
@@ -40,7 +40,7 @@ bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
         {
             if (battlefield.deploymentAreas.entries.at(i).contains(unit.position.x, unit.position.y))
             {
-                points.at(i) += unit.unitType->price;
+                areaCost.at(i) += unit.unitType->cost;
             }
         }
     }
@@ -48,7 +48,7 @@ bool withinDeploymentAreaLimits(const Battlefield & battlefield, int armyIndex)
     for (size_t i = 0; i < battlefield.deploymentAreas.count; i++)
     {
         // Shares round down, so 25.9% still meets a limit of 25%.
-        if ((total > 0) && (board::percent * points.at(i) / total > battlefield.deploymentAreas.entries.at(i).percentLimit))
+        if ((total > 0) && (board::percent * areaCost.at(i) / total > battlefield.deploymentAreas.entries.at(i).percentLimit))
         {
             return false;
         }

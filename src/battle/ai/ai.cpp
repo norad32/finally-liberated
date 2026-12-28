@@ -190,20 +190,20 @@ int chooseDetachment(const Battlefield & battlefield, bool detachmentMode)
     const auto & cards = battlefield.armies.at(battlefield.currentPlayer).cards;
     const auto & flags = battlefield.armies.at(battlefield.currentPlayer).detachmentFlags;
     int detachment = -1;
-    int price = detachmentMode ? 0 : INT_MAX;
+    int cost = detachmentMode ? 0 : INT_MAX;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         const auto * card = cards.at(i);
 
         if ((card == nullptr) || ((flags.at(i) & skipDetachment) != 0U) ||
-            (detachmentMode ? card->price <= price : card->price >= price))
+            (detachmentMode ? card->cost <= cost : card->cost >= cost))
         {
             continue;
         }
 
         detachment = i;
-        price = card->price;
+        cost = card->cost;
     }
 
     return detachment;

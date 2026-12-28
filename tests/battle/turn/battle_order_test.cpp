@@ -43,7 +43,7 @@ struct Orders : test_support::Skirmish
         session->search.influence.allocate(tiles);
         shooter->movementPoints = 8;
         type.halfMovementRate = 8;
-        session->armies.front().points = session->armies.at(1).points = 100;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
     }
 
     [[nodiscard]] uint64_t hash() const { return stateHash(*session, game->rng); }

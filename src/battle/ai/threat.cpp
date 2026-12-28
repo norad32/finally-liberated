@@ -58,7 +58,7 @@ void denseSight(const Map & map, const Unit & unit, Position position, bool weig
         }
     }
 
-    const int cost = weighted ? unit.unitType->price : 0;
+    const int cost = weighted ? unit.unitType->cost : 0;
     int row = position.y - radius;
     int span = 0;
 

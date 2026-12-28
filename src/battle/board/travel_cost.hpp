@@ -31,7 +31,8 @@ struct Step
 };
 
 [[nodiscard]] Step toward(Position from, int direction, Occupancy mode, bool originMarked = true);
-[[nodiscard]] int price(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker = nullptr);
+[[nodiscard]] int
+movementCost(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker = nullptr);
 
 } // namespace routes
 

@@ -223,7 +223,7 @@ struct UnitType
 {
     int16_t key;
     int16_t type;
-    int16_t price;
+    int16_t cost;
     int16_t split;
     std::array<int16_t, 2> lastBankStarts;
     std::array<int16_t, record_size::weaponSlots> weapons;
@@ -282,7 +282,7 @@ struct DetachmentCard
     uint32_t nationality;
     uint32_t class_mask;
     uint8_t experience;
-    int price;
+    int cost;
     int count;
     std::array<const UnitType *, record_size::unitsPerCard> unitTypes;
 };

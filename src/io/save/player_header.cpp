@@ -18,9 +18,9 @@ namespace save_io
 namespace
 {
 
-constexpr int defaultPoints = 1000;
+constexpr int defaultResourcePoints = 1000;
 constexpr int computer = 2;
-constexpr int minimumAiBudget = 500;
+constexpr int minimumAiResourcePoints = 500;
 
 bool isLastHuman(const Session & session, int armyIndex)
 {
@@ -36,23 +36,24 @@ bool validArmyType(const Session & session, int armyIndex)
 }
 
 // Quick setup leaves the last human's unspent points in the session.
-// In hotseat each player also retains a separate roster budget.
-void restoreBudget(LoadLog & log, Session & session, int armyIndex, bool quick, int budget)
+// In hotseat each player also retains a separate roster resource points.
+void restoreResourcePoints(LoadLog & log, Session & session, int armyIndex, bool quick, int resourcePoints)
 {
     Army & army = session.armies.at(armyIndex);
-    int used = quick ? session.budget : defaultPoints;
+    int used = quick ? session.resourcePoints : defaultResourcePoints;
 
     if (quick && !isHuman(session, armyIndex))
     {
-        used = army.budget = std::clamp(budget, minimumAiBudget, slot_rules::maxBudget);
+        used = army.resourcePoints = std::clamp(resourcePoints, minimumAiResourcePoints, slot_rules::maxResourcePoints);
     }
     else if (isHotseat(session))
     {
-        used = isLastHuman(session, armyIndex) ? session.budget : std::clamp(budget, 0, slot_rules::maxBudget);
-        army.roster.budget = used;
+        used = isLastHuman(session, armyIndex) ? session.resourcePoints
+                                               : std::clamp(resourcePoints, 0, slot_rules::maxResourcePoints);
+        army.roster.resourcePoints = used;
     }
 
-    log.replace("budget", budget, used);
+    log.replace("resource points", resourcePoints, used);
 }
 
 } // namespace
@@ -61,12 +62,12 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyI
 {
     const bool quick = (session.flags & session_flag::quickBattle) != 0;
     const Army & army = session.armies.at(armyIndex);
-    int budget = defaultPoints;
+    int resourcePoints = defaultResourcePoints;
 
     if (quick)
     {
-        const int remaining = isHotseat(session) ? army.roster.budget : session.budget;
-        budget = army.human ? remaining : army.budget;
+        const int remaining = isHotseat(session) ? army.roster.resourcePoints : session.resourcePoints;
+        resourcePoints = army.human ? remaining : army.resourcePoints;
     }
 
     battle_file::PlayerRecord record;
@@ -76,9 +77,9 @@ battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyI
     record.edgeY = edge.y;
     record.controller = isHuman(session, armyIndex) ? 0 : computer;
     record.armyType = army.armyType;
-    record.budget = budget;
+    record.resourcePoints = resourcePoints;
     record.map = quick ? session.scenario : slot_rules::defaultMap;
-    record.points = army.points;
+    record.moraleScore = army.moraleScore;
     record.armyLeader = army.armyLeader;
     return record;
 }
@@ -123,7 +124,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
 
     log.replace("second army number", record.secondArmyIndex, armyIndex);
     log.replace("scenario", record.map, quick ? session.scenario : slot_rules::defaultMap);
-    restoreBudget(log, session, armyIndex, quick, record.budget);
+    restoreResourcePoints(log, session, armyIndex, quick, record.resourcePoints);
 
     // Win32 saves can contain nonzero bytes after the terminator.
     army.armyLeader = record.armyLeader;
@@ -134,7 +135,7 @@ restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Ses
         army.armyLeader.back() = '\0';
     }
 
-    return PlayerHeader{.companies = record.companies, .points = record.points, .quick = quick, .ai = ai};
+    return PlayerHeader{.companies = record.companies, .moraleScore = record.moraleScore, .quick = quick, .ai = ai};
 }
 
 } // namespace save_io

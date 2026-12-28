@@ -93,9 +93,9 @@ struct PlayerRecord
     int32_t unused2{};
     int32_t armyType{};
     int32_t secondArmyIndex{};
-    int32_t budget{};
+    int32_t resourcePoints{};
     uint32_t map{};
-    int32_t points{};
+    int32_t moraleScore{};
     std::array<char, game_limits::armyLeaderBytes> armyLeader{};
 
     static void fields(auto & file, auto & player)
@@ -109,9 +109,9 @@ struct PlayerRecord
              player.unused2,
              player.armyType,
              player.secondArmyIndex,
-             player.budget,
+             player.resourcePoints,
              player.map,
-             player.points,
+             player.moraleScore,
              player.armyLeader);
     }
 };
@@ -141,7 +141,7 @@ struct DetachmentRecord
     uint16_t armyIndex{};
     uint16_t slot{};
     uint16_t unused{};
-    uint16_t points{};
+    uint16_t detachmentCost{};
     uint16_t experience{};
     int16_t losses{};
     uint16_t card{};
@@ -158,7 +158,7 @@ struct DetachmentRecord
              detachment.armyIndex,
              detachment.slot,
              detachment.unused,
-             detachment.points,
+             detachment.detachmentCost,
              detachment.experience,
              detachment.losses,
              detachment.card,
@@ -229,7 +229,7 @@ struct SquadRecord
     int16_t pose{};
     int16_t flags{};
     uint32_t transport{};
-    int16_t transportMovementBudget{};
+    int16_t transportMovementAllowance{};
     uint16_t squadMembers{};
 
     static void fields(auto & file, auto & squad)
@@ -243,7 +243,7 @@ struct SquadRecord
              squad.pose,
              squad.flags,
              squad.transport,
-             squad.transportMovementBudget,
+             squad.transportMovementAllowance,
              squad.squadMembers);
     }
 };

@@ -242,7 +242,7 @@ void mark(const Game & game, const battle_event::ObjectiveTaken & event)
 
 void mark(const Game & game, const battle_event::ScoresSettled & /*event*/)
 {
-    std::ranges::transform(game.session.armies, game.session.battleView->displayed_score.begin(), &Army::points);
+    std::ranges::transform(game.session.armies, game.session.battleView->displayed_score.begin(), &Army::moraleScore);
 }
 
 void mark(Game & game, const battle_event::TargetFound & event)

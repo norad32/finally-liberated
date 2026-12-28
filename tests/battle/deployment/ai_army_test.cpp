@@ -48,9 +48,9 @@ struct ArmyRequest
         region->strength.at(index) = 5;
     }
 
-    std::vector<int16_t> keys(int armyType, int points)
+    std::vector<int16_t> keys(int armyType, int resourcePoints)
     {
-        const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, armyType, points, rng));
+        const auto army = std::make_unique<Regiment>(aiArmy(catalogue, *region, armyType, resourcePoints, rng));
         const auto used = std::span{army->keys}.first(army->detachmentCount);
         return {used.begin(), used.end()};
     }
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepStandardWeapons_If_NotConfigura
     CHECK(unit.weaponSlots.front() == nullptr);
 }
 
-TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000PointsOrFewer", "[battle][ai]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000ResourcePointsOrFewer", "[battle][ai]")
 {
     addDetachment(13162);
     addDetachment(13128);
@@ -141,16 +141,16 @@ TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_GrowEvery1000Points_If_LargeOrkArmy
 {
     struct Example
     {
-        int points;
+        int resourcePoints;
         std::vector<int16_t> firstCompany;
     };
 
-    const auto example = GENERATE(Example{.points = 3001, .firstCompany = {13166, 13162, 13132, 13142}},
-                                  Example{.points = 4000, .firstCompany = {13166, 13162, 13132, 13142}},
-                                  Example{.points = 4001, .firstCompany = {13166, 13170, 13166, 13170}},
-                                  Example{.points = 5001, .firstCompany = {13164, 13164, 13170, 13170}},
-                                  Example{.points = 8000, .firstCompany = {13164, 13164, 13164, 13164}});
-    CHECK(keys(army_type::ork, example.points) == example.firstCompany);
+    const auto example = GENERATE(Example{.resourcePoints = 3001, .firstCompany = {13166, 13162, 13132, 13142}},
+                                  Example{.resourcePoints = 4000, .firstCompany = {13166, 13162, 13132, 13142}},
+                                  Example{.resourcePoints = 4001, .firstCompany = {13166, 13170, 13166, 13170}},
+                                  Example{.resourcePoints = 5001, .firstCompany = {13164, 13164, 13170, 13170}},
+                                  Example{.resourcePoints = 8000, .firstCompany = {13164, 13164, 13164, 13164}});
+    CHECK(keys(army_type::ork, example.resourcePoints) == example.firstCompany);
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseImperialList_If_LargeImperialArmy", "[battle][ai]")

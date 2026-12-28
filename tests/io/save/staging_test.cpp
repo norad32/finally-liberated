@@ -85,7 +85,7 @@ struct SecondPlayer : QuickBattle
         setOnlyHuman(session, 1);
         session.viewer = session.currentPlayer = 1;
         session.selected = 1;
-        session.armies.front().budget = 1000;
+        session.armies.front().resourcePoints = 1000;
         session.armies.front().detachmentFlags.front() = 0x80U;
     }
 };
@@ -132,7 +132,12 @@ struct FourArmies : QuickBattle
         for (int armyIndex = 2; armyIndex < 4; armyIndex++)
         {
             auto & army = session.armies.at(armyIndex);
-            army = {.points = 100, .budget = 1000, .armyType = session.armies.at(armyIndex - 2).armyType, .companies = 1};
+            army = {
+                .moraleScore = 100,
+                .resourcePoints = 1000,
+                .armyType = session.armies.at(armyIndex - 2).armyType,
+                .companies = 1,
+            };
             army.cards.front() = &cards.front();
             army.slots.front() = 1;
             army.baseline.front() = 100;
@@ -240,7 +245,7 @@ TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_PreserveActiveBattleAfterFailedReg
     CHECK(autosave() == before);
 }
 
-TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_KeepMenuBudget_If_CompleteHeaderHasNoBody", "[io][save][staging]")
+TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_KeepMenuResourcePoints_If_CompleteHeaderHasNoBody", "[io][save][staging]")
 {
     auto truncated = autosave().substr(0, 2331);
     truncated.at(36) = 42;
@@ -389,7 +394,7 @@ TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LoadBattle_If_FirstArmyIsLost", "
     unit.detached = true;
     unit.flags |= unit_flag::destroyed;
     session.armies.front().detachmentFlags.front() = detachment_flag::empty;
-    session.armies.front().points = 0;
+    session.armies.front().moraleScore = 0;
     session.selected = 1;
     session.battle->noSelection = true;
     saveAndExit();

@@ -84,7 +84,8 @@ bool restorePassengers(Battlefield & battlefield)
 
         if ((&unit == &transport) || (transport.armyIndex != unit.armyIndex) ||
             ((transport.unitType->flags & unit_type_flag::transport) == 0U) || transport.transportId ||
-            (unit.transportMovementBudget < 0) || (unit.transportMovementBudget > 2 * transport.unitType->halfMovementRate))
+            (unit.transportMovementAllowance < 0) ||
+            (unit.transportMovementAllowance > 2 * transport.unitType->halfMovementRate))
         {
             return false;
         }
@@ -264,7 +265,7 @@ std::expected<void, Rejection> embark(Battlefield & battlefield, Unit & unit, Un
 
     unit.transportId = transport.id;
     unit.passengerOrder = passengerOrder;
-    unit.transportMovementBudget = static_cast<int16_t>(transport.movementPoints);
+    unit.transportMovementAllowance = static_cast<int16_t>(transport.movementPoints);
     unit.flags |= unit_flag::done | unit_flag::embarked;
 
     if (!battlefield.battle)
@@ -317,8 +318,9 @@ bool disembark(Battlefield & battlefield, const Unit & transport)
     updateLinesOfSight(battlefield, *unit);
     refreshBuildings(battlefield, unit->position, unit->position);
     transfer(battlefield, *unit, transport, rear);
-    const int percent =
-        (unit->transportMovementBudget != 0) ? percentScale * transport.movementPoints / unit->transportMovementBudget : 0;
+    const int percent = (unit->transportMovementAllowance != 0)
+                            ? percentScale * transport.movementPoints / unit->transportMovementAllowance
+                            : 0;
     unit->movementPoints = unit->movementPoints * percent / percentScale;
 
     if (binary::masked(unit->shotsRemaining, useMask) > 1)

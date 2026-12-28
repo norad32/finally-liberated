@@ -111,7 +111,7 @@ header_file::SlotRecord captureSlot(const Session & session, const char * title,
     record.version = saveVersion;
     record.battle = static_cast<uint32_t>(session.battle != nullptr);
     record.scenario = quick ? session.scenario : region.scenario;
-    record.budget = session.budget;
+    record.resourcePoints = session.resourcePoints;
     record.armyType = session.armyType;
     record.flags = session.battle ? session.flags | session_flag::tacticalSave : session.flags;
 

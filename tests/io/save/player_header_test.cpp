@@ -36,29 +36,29 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkSecondPlayerAsHuman_If_Hotseat
     CHECK(savedPlayers().substr(64 + 20, 4) == "\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterBudget_If_Hotseat", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepFirstRosterResourcePoints_If_Hotseat", "[io][save][player]")
 {
     auto & session = game->session;
     session.armies.at(1).human = true;
-    session.budget = 790;
-    session.armies.front().roster.budget = 635;
-    session.armies.at(1).roster.budget = 790;
+    session.resourcePoints = 790;
+    session.armies.front().roster.resourcePoints = 635;
+    session.armies.at(1).roster.resourcePoints = 790;
 
     CHECK(savedPlayers().substr(36, 4) == "\x7b\x02\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiBudget_If_QuickBattle", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiResourcePoints_If_QuickBattle", "[io][save][player]")
 {
-    game->session.budget = 635;
-    game->session.armies.at(1).budget = 1500;
+    game->session.resourcePoints = 635;
+    game->session.armies.at(1).resourcePoints = 1500;
     CHECK(savedPlayers().substr(64 + 36, 4) == "\xdc\x05\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_WriteOpponentScoreSeparatelyFromBudget", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_WriteOpponentScoreSeparatelyFromResourcePoints", "[io][save][player]")
 {
-    game->session.armies.front().points = 315;
-    game->session.armies.at(1).budget = 1000;
-    game->session.armies.at(1).points = 940;
+    game->session.armies.front().moraleScore = 315;
+    game->session.armies.at(1).resourcePoints = 1000;
+    game->session.armies.at(1).moraleScore = 940;
     CHECK(savedPlayers().substr(64 + 44, 4) == "\xac\x03\0\0"sv);
 }
 
@@ -75,11 +75,11 @@ TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkFirstPlayerAsAi_If_HumanPlaysS
     CHECK(savedPlayers().substr(20, 4) == "\x02\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiBudget_If_HumanPlaysSecond", "[io][save][player]")
+TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_KeepAiResourcePoints_If_HumanPlaysSecond", "[io][save][player]")
 {
     game->session.viewer = 1;
     setOnlyHuman(game->session, 1);
-    game->session.budget = 635;
-    game->session.armies.front().budget = 1500;
+    game->session.resourcePoints = 635;
+    game->session.armies.front().resourcePoints = 1500;
     CHECK(savedPlayers().substr(36, 4) == "\xdc\x05\0\0"sv);
 }

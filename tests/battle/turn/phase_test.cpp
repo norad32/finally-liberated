@@ -19,7 +19,7 @@ constexpr unsigned done = 0x80U;
 // The human's army faces two Ork armies of the AI. Each has one unit.
 struct ThreeArmies : test_support::Skirmish
 {
-    DetachmentCard card{.price = 100, .count = 1, .unitTypes = {&foe}};
+    DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&foe}};
     Unit * third = &add(foe, 2, {.x = 14, .y = 14});
 
     ThreeArmies()
@@ -31,7 +31,7 @@ struct ThreeArmies : test_support::Skirmish
 
         for (Army & army : std::span{session->armies}.first(3))
         {
-            army.points = 100;
+            army.moraleScore = 100;
             army.cards.front() = &card;
         }
     }
@@ -45,7 +45,7 @@ struct ThreeArmies : test_support::Skirmish
         session->objectiveOwner.front() = -1;
     }
 
-    [[nodiscard]] int points(int armyIndex) const { return session->armies.at(armyIndex).points; }
+    [[nodiscard]] int moraleScore(int armyIndex) const { return session->armies.at(armyIndex).moraleScore; }
 };
 
 } // namespace
@@ -77,8 +77,8 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeOnlyIncomingArmy_If_EnemyH
     target->position = {.x = 10, .y = 20};
     third->position = {.x = 20, .y = 20};
     passPhase(*game);
-    CHECK(points(1) == 75);
-    CHECK(points(2) == 100);
+    CHECK(moraleScore(1) == 75);
+    CHECK(moraleScore(2) == 100);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipArmyWithoutOrders_If_ActivationsAlternate", "[battle][phase]")
@@ -99,8 +99,8 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_DetachmentTur
     session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = done;
     passPhase(*game);
     CHECK(session->turn == 2);
-    CHECK(points(1) == 75);
-    CHECK(points(2) == 75);
+    CHECK(moraleScore(1) == 75);
+    CHECK(moraleScore(2) == 75);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAlliesAreEquallyClose", "[battle][phase]")
@@ -131,14 +131,14 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_FinishDetachmentsOfOutgoingArmy"
     CHECK_FALSE(shooter->undo.valid);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "ClearDefeatedArmy_Should_RemovePoints_If_ArmyHasNoUnits", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "ClearDefeatedArmy_Should_ClearMoraleScore_If_ArmyHasNoUnits", "[battle][phase]")
 {
     clearDefeatedArmy(*session, 1);
-    CHECK(session->armies.at(1).points == 100);
+    CHECK(session->armies.at(1).moraleScore == 100);
     target->flags |= unit_flag::destroyed;
     clearDefeatedArmy(*session, 1);
-    CHECK(session->armies.at(1).points == 0);
-    CHECK(points(1) == 0);
+    CHECK(session->armies.at(1).moraleScore == 0);
+    CHECK(moraleScore(1) == 0);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "RequestEndPhase_Should_EndPhase_If_DetachmentHasActed", "[battle][phase]")

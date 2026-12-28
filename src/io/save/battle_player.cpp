@@ -32,7 +32,7 @@ struct DeploymentTotals
     std::array<int, map_limits::detachmentSlots> indices{};
     int deployed{};
     int detachment{};
-    int points{};
+    int moraleScore{};
 };
 
 std::optional<SavedCompany> captureCompany(const Session & session, int armyIndex, int company)
@@ -160,7 +160,7 @@ bool restoreCompany(LoadLog & log,
             return log.reject(LoadFailure::Damaged, "its values don't fit");
         }
 
-        totals.points += session.armies.at(armyIndex).baseline.at(index);
+        totals.moraleScore += session.armies.at(armyIndex).baseline.at(index);
     }
 
     return true;
@@ -222,7 +222,7 @@ bool validDeployment(LoadLog & log,
     }
 
     return ((totals.deployed == 0) || log.expect("detachments", totals.detachment, totals.deployed)) &&
-           ((header.points >= 0) || log.reject(LoadFailure::Damaged, "points {}", header.points));
+           ((header.moraleScore >= 0) || log.reject(LoadFailure::Damaged, "points {}", header.moraleScore));
 }
 
 bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int armyIndex)
@@ -257,7 +257,7 @@ bool restorePlayer(LoadLog & log, const SavedPlayer & saved, Game & game, int ar
         return false;
     }
 
-    session.armies.at(armyIndex).points = std::min(header->points, totals.points);
+    session.armies.at(armyIndex).moraleScore = std::min(header->moraleScore, totals.moraleScore);
     return true;
 }
 

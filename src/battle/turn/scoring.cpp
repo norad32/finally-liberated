@@ -18,7 +18,7 @@ namespace
 
 constexpr int initialDistance = 6;
 constexpr int objectiveRadius = 5;
-constexpr int objectivePoints = 25;
+constexpr int objectiveScore = 25;
 
 } // namespace
 
@@ -67,7 +67,7 @@ void scoreObjectives(Battlefield & battlefield, std::array<int, 2> & scores)
 
         if (owner >= 0)
         {
-            scores.at(owner) += objectivePoints;
+            scores.at(owner) += objectiveScore;
         }
     }
 }
@@ -84,7 +84,7 @@ bool isBattleOver(const BattleGame & game)
 
 void chargeObjectives(Army & army, const std::array<int, 2> & scores)
 {
-    army.points = std::max(0, army.points - scores.at(army.armyType == army_type::imperial ? 1 : 0));
+    army.moraleScore = std::max(0, army.moraleScore - scores.at(army.armyType == army_type::imperial ? 1 : 0));
 }
 
 } // namespace
@@ -126,7 +126,8 @@ bool scorePhase(BattleGame & game)
     /* Victory interrupts scoring before the new turn is numbered, allowances refreshed or the
        autosave published. */
     battlefield.review = 1;
-    const auto * const winner = std::ranges::find_if(battlefield.armies, [](const Army & army) { return army.points != 0; });
+    const auto * const winner =
+        std::ranges::find_if(battlefield.armies, [](const Army & army) { return army.moraleScore != 0; });
     const auto armyIndex = static_cast<int>(winner - battlefield.armies.begin());
     battlefield.battle->awaitingAnswer = false;
     game.events(

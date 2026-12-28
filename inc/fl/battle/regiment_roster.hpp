@@ -21,5 +21,5 @@ struct RegimentRoster
     std::array<uint8_t, map_limits::detachmentSlots> status;
     std::array<uint8_t, map_limits::detachmentSlots> hasMissingUnits;
     std::array<uint32_t, map_limits::detachmentSlots> live;
-    int budget;
+    int resourcePoints;
 };

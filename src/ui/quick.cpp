@@ -82,7 +82,7 @@ constexpr int sideSlotY = 175;
 constexpr int sideTitle = 10005;
 constexpr int sideCentre = 506;
 constexpr int sideBottom = 173;
-constexpr int rankPrice = 50;
+constexpr int rankCost = 50;
 constexpr int footerY = 262;
 constexpr int nameX = 104;
 constexpr int rankTop = 6;
@@ -106,7 +106,7 @@ constexpr int incompatibleNationality = 903;
 constexpr int wrongClass = 904;
 constexpr int regimentMessage = 203;
 constexpr unsigned edited = 8U;
-constexpr int budgetThreshold = 50;
+constexpr int resourcePointsThreshold = 50;
 
 } // namespace quick_layout
 
@@ -284,7 +284,7 @@ bool loadCompanyCommanders(Game * game, QuickGame * quick, bool ork)
 
             if (companyCommander.package.at(j) != nullptr)
             {
-                companyCommander.cost += companyCommander.package.at(j)->price;
+                companyCommander.cost += companyCommander.package.at(j)->cost;
             }
         }
 
@@ -346,7 +346,7 @@ bool openArmy(Game * game)
     quick->strings = resource(quick->global.asFile(), "Strings");
     fitPanel(&quick->chooser);
     game->session.armyType = army_type::imperial + static_cast<int>(ork);
-    game->session.budget = game->setup.points.at(quick->player);
+    game->session.resourcePoints = game->setup.resourcePoints.at(quick->player);
     quick->focus = quick_ui::add;
     game->screen = Screen::Army;
     const Input hover{.type = EventType::Move, .x = game->x, .y = game->y};
@@ -376,7 +376,7 @@ void selectRosterCompany(Game * game, int slot)
     {
         session->armies.front().roster.currentCompany = slot;
         session->armies.front().roster.currentSlot.at(slot) = 0;
-        session->armies.front().roster.budget = game->setup.points.front();
+        session->armies.front().roster.resourcePoints = game->setup.resourcePoints.front();
 
         for (int i = 0; (i < board::detachmentSlots) && (session->armies.front().cards.at(i) != nullptr); i++)
         {
@@ -467,7 +467,7 @@ bool editCompany(Game * game, int index)
 
     game->quick.reset(new (std::nothrow) QuickGame{});
     auto * quick = game->quick.get();
-    game->setup.points.front() = session->budget;
+    game->setup.resourcePoints.front() = session->resourcePoints;
 
     if ((quick != nullptr) && mapControls(game, quick) && imageLoad(game->root, "bin/scroll.img", &game->setup.scroll, false) &&
         openArmy(game))
@@ -529,7 +529,7 @@ int insertCard(Game * game, const Company * c, int slot)
            sizeof army->detachmentCommanders.at(i));
     army->nextSerial.at(company) = c->assigned + 1;
     army->currentSlot.at(company) = slot;
-    army->budget = game->setup.points.front();
+    army->resourcePoints = game->setup.resourcePoints.front();
     return i;
 }
 
@@ -544,7 +544,7 @@ bool editArmy(Game & game, int armyIndex)
     session.overview_timer.cancel();
     session.viewer = armyIndex;
     setup.armyType.at(armyIndex) = army.armyType - army_type::imperial;
-    setup.points.at(armyIndex) = army.budget;
+    setup.resourcePoints.at(armyIndex) = army.resourcePoints;
     setup.scenario = session.scenario;
     game.pressed = game.focus = 0;
 
@@ -657,7 +657,7 @@ bool drawListRow(const Game * game, bool maps, Rect rect, QuickGame * quick, Sur
 
         text::write(label, "%s %s", rank.data(), companyCommander->name.data());
         const int availableInk = selected ? quick_ui::highlight : quick_ui::dim;
-        const int ink = companyCommander->rank * 50 > game->session.budget ? 0x3000 : availableInk;
+        const int ink = companyCommander->rank * 50 > game->session.resourcePoints ? 0x3000 : availableInk;
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = pitch}, selected ? quick_layout::selected : quick_ui::paper);
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = 1}, ink);
         fill(surface, Rect{.x = rect.x, .y = y + pitch - 1, .w = w, .h = 1}, ink);
@@ -835,7 +835,7 @@ void companyCommanderPreview(Game * game)
                quick_ui::light);
     }
 
-    text::write(text, "Cost: %d/%d", companyCommander->rank * quick_layout::rankPrice, companyCommander->cost);
+    text::write(text, "Cost: %d/%d", companyCommander->rank * quick_layout::rankCost, companyCommander->cost);
     centre(game, font, text.data(), quick_layout::panelCentre, quick_layout::footerY - art::fontHeight(font), quick_ui::light);
 }
 
@@ -928,7 +928,7 @@ void regimentCards(Game * game)
     std::array<char, game_limits::labelBytes> label{};
     text::write(label, "Regiment %d", game->session.strategicMap ? game->session.campaignRegimentIndex + 1 : 1);
     centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::regimentY, palette::white);
-    text::write(label, "%d available", game->setup.points.at(quick->player));
+    text::write(label, "%d available", game->setup.resourcePoints.at(quick->player));
     centre(game, game->font.asFile(), label.data(), x + quick_layout::nameX, y + quick_layout::detailTop, palette::white);
 
     for (int i = 0; i < 4; i++)
@@ -1077,7 +1077,7 @@ int buyCard(Game * game, const DetachmentCard * card)
     auto * quick = game->quick.get();
     Company * company = &quick->companies.at(quick->slot);
 
-    if (card->price > game->setup.points.at(quick->player))
+    if (card->cost > game->setup.resourcePoints.at(quick->player))
     {
         return quick_layout::empty;
     }
@@ -1110,7 +1110,7 @@ int buyCard(Game * game, const DetachmentCard * card)
             const auto name =
                 chooseName(&game->rng, quick->detachmentCommanderPool, game->session.usedNames, card->nationality);
             text::write(company->detachmentCommanders.at(j), "%s", name.data());
-            game->setup.points.at(quick->player) -= card->price;
+            game->setup.resourcePoints.at(quick->player) -= card->cost;
 
             if (game->session.strategicMap)
             {
@@ -1133,8 +1133,8 @@ void purchase(Game * game, bool defaults)
     const CompanyCommander * companyCommander = &quick->companyCommanders.at(quick->index);
     Company * company = &quick->companies.at(quick->slot);
     company->companyCommander = companyCommander;
-    game->session.budget -= companyCommander->rank * quick_layout::rankPrice;
-    game->setup.points.at(quick->player) = game->session.budget;
+    game->session.resourcePoints -= companyCommander->rank * quick_layout::rankCost;
+    game->setup.resourcePoints.at(quick->player) = game->session.resourcePoints;
 
     if (!defaults)
     {
@@ -1147,7 +1147,7 @@ void purchase(Game * game, bool defaults)
         buyCard(game, companyCommander->package.at(i));
     }
 
-    game->session.budget = game->setup.points.at(quick->player);
+    game->session.resourcePoints = game->setup.resourcePoints.at(quick->player);
     game->screen = Screen::Army;
     quick->focus = 0;
     message(
@@ -1347,7 +1347,7 @@ void assignArmies(Session & session, const Setup & setup)
         Army & army = session.armies.at(session.armyCount++);
         army.armyType = army_type::imperial + setup.armyType.at(slot);
         army.human = setup.computer.at(slot) == 0;
-        army.budget = setup.points.at(slot);
+        army.resourcePoints = setup.resourcePoints.at(slot);
         memcpy(army.armyLeader.data(), setup.armyLeaders.at(slot).data(), sizeof army.armyLeader);
     }
 }
@@ -1381,7 +1381,7 @@ void finishArmy(Game * game)
 
     if (session->strategicMap)
     {
-        session->budget = game->editor_points = d->points.front();
+        session->resourcePoints = game->editorResourcePoints = d->resourcePoints.front();
         commitRegiment(*session);
         closeQuick(game);
         freeSetup(d);
@@ -1394,7 +1394,7 @@ void finishArmy(Game * game)
     if (quick->roster.active)
     {
         d->update.cancel();
-        session->budget = d->points.at(quick->player);
+        session->resourcePoints = d->resourcePoints.at(quick->player);
         quick->optionalWeapons.from_roster = true;
         quick->roster.active = false;
     }
@@ -1408,7 +1408,7 @@ void finishArmy(Game * game)
 
     RegimentRoster * army = &session->armies.at(armyIndex).roster;
     army->currentCompany = chosenCompany(*quick);
-    army->budget = session->budget;
+    army->resourcePoints = session->resourcePoints;
 
     const int first = session->count;
     int detachmentCount = 0;
@@ -1435,9 +1435,9 @@ void acceptArmy(Game * game)
     }
 
     // The regiment dialog checks the published balance before applying a disband refund.
-    const int balance = quick->roster.active ? game->setup.points.at(quick->player) : game->session.budget;
+    const int balance = quick->roster.active ? game->setup.resourcePoints.at(quick->player) : game->session.resourcePoints;
 
-    if (!empty && (balance <= quick_layout::budgetThreshold))
+    if (!empty && (balance <= quick_layout::resourcePointsThreshold))
     {
         finishArmy(game);
         return;
@@ -1560,7 +1560,7 @@ bool handlePurchaseCommand(int id, Game * game, QuickGame * quick)
     else if (id == quick_ui::done)
     {
         const CompanyCommander * companyCommander = &quick->companyCommanders.at(quick->index);
-        const int left = game->session.budget - (companyCommander->rank * 50);
+        const int left = game->session.resourcePoints - (companyCommander->rank * 50);
 
         if (left < 0)
         {
@@ -1591,20 +1591,20 @@ bool handlePurchaseCommand(int id, Game * game, QuickGame * quick)
 void refundPurchase(Game * game, QuickGame & quick)
 {
     const int slot = quick.roster.transfer.slot;
-    auto & points = game->setup.points.at(quick.player);
+    auto & resourcePoints = game->setup.resourcePoints.at(quick.player);
 
     if (!quick.roster.active)
     {
         auto & company = quick.companies.at(slot);
-        game->session.budget += transfer_list::companyPoints(company);
-        points = game->session.budget;
+        game->session.resourcePoints += transfer_list::companyCost(company);
+        resourcePoints = game->session.resourcePoints;
         company = {};
         return;
     }
 
     auto & company = quick.companies.at(quick.slot);
     auto & card = company.cards.at(slot);
-    points += card->price;
+    resourcePoints += card->cost;
     card = nullptr;
     company.current = slot;
     refreshRoster(game);

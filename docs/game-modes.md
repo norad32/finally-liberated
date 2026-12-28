@@ -13,7 +13,7 @@ fortress, defeat it first, then attack again to beat the garrison.
 
 ### Difficulty
 
-Difficulty sets the Orks' budget for detachments. When you attack, the game
+Difficulty sets the Orks' resource points for detachments. When you attack, the game
 adds up the value of your surviving units, raises it to the minimum if needed,
 then applies the multiplier.
 
@@ -30,7 +30,7 @@ and can only field detachments available in that region.
 ### Strategic Map
 
 - Each regiment gets one action per turn. Select it and click a neighbouring region to move or attack.
-- End the turn to collect resource points from every region you control. All regiments share this budget.
+- End the turn to collect resource points from every region you control. All regiments share these resource points.
 - Losses carry over. Losing a battle costs you the regiment. Losing your last regiment ends the campaign.
 
 ### Reinforcements
@@ -62,8 +62,8 @@ To buy a detachment:
 ## Quick Battle
 
 Fight a standalone battle as the Imperials or Orks. Choose the map, scenario
-and direction of attack. Set a budget of 500 to 8,000 points per army.
-Use equal budgets for an even match or give the attacker more points.
+and direction of attack. Give each army 500 to 8,000 resource points.
+Give both armies the same number of resource points for an even match or give the attacker more points.
 
 Choose company commanders, buy detachments and select optional weapons.
 Deploy your army and fight for objectives. The closest active unit within
@@ -92,8 +92,8 @@ play two against two or one against three.
 - Every army takes its own phase, in order. A destroyed army is skipped.
 - Each army sees only what its own units see. Allies don't share spotted enemies,
   and their units disappear when none of yours can see them.
-- An objective belongs to a side. Each opposing army loses 25 points for it every turn.
-- The battle ends when all armies of one side are out of points. Every human player
+- An objective belongs to a side. Each opposing army loses 25 morale points for it every turn.
+- The battle ends when all armies of one side have a morale score of zero. Every human player
   then sees their own report.
 
 ## Play Mode

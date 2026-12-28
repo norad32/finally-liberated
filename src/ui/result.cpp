@@ -165,7 +165,7 @@ void reviewRoster(Game * game)
 
 bool won(const Session * session)
 {
-    return session->armies.at(session->viewer).points > 0;
+    return session->armies.at(session->viewer).moraleScore > 0;
 }
 
 void loadRewardLabels(const Game * game, Session * session, const Reader & text, bool & ok)
@@ -630,7 +630,7 @@ void drawResult(Game * game)
         const int y = 60 + (i * 15);
         const int ink = palette::armies.at(i);
         label(game, result_layout::scoreX, y, session->view.report.players.at(i).data(), ink);
-        text::write(score, "%d", session->armies.at(i).points);
+        text::write(score, "%d", session->armies.at(i).moraleScore);
         label(game, result_layout::rightScore - textWidth(game->font.asFile(), score.data()), y, score.data(), ink);
     }
 

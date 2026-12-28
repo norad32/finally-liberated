@@ -670,8 +670,8 @@ bool needsObjective(const Session & session)
 
     for (int armyIndex = 0; armyIndex <= session.viewer; armyIndex++)
     {
-        constexpr int pointsPerMarker = 2000;
-        const int share = (session.armies.at(armyIndex).points + (pointsPerMarker / 2)) / pointsPerMarker;
+        constexpr int moralePerMarker = 2000;
+        const int share = (session.armies.at(armyIndex).moraleScore + (moralePerMarker / 2)) / moralePerMarker;
         required += hostile(session, armyIndex, session.viewer) ? 0 : std::max(1, share);
     }
 

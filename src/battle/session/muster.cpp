@@ -20,7 +20,7 @@
 namespace
 {
 
-constexpr int minimumBudget = 250;
+constexpr int minimumResourcePoints = 250;
 constexpr int mapCount = 35;
 
 } // namespace
@@ -29,13 +29,13 @@ constexpr int mapCount = 35;
    Equality with the spending cap is refused. */
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
-                    int budget,
+                    int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices)
 {
     const Session * session = &game->session;
     int spent = 0;
     int strip = 0;
-    int floor = minimumBudget;
+    int floor = minimumResourcePoints;
 
     if ((session->flags & session_flag::quickBattle) == 0)
     {
@@ -50,7 +50,7 @@ int deploymentCards(const Game * game,
         }
     }
 
-    const int points = budget < floor ? floor : budget;
+    const int availableResourcePoints = resourcePoints < floor ? floor : resourcePoints;
 
     for (int i = 0; i < enemy->detachmentCount; i++)
     {
@@ -69,7 +69,7 @@ int deploymentCards(const Game * game,
         const auto & tiles = enemy->strips.at(strip);
 
         if ((tiles.front().x < 0) || (tiles.front().y < 0) ||
-            (spent + card->price >= session->difficulty * points / board::percent))
+            (spent + card->cost >= session->difficulty * availableResourcePoints / board::percent))
         {
             continue;
         }
@@ -79,7 +79,7 @@ int deploymentCards(const Game * game,
             return 0;
         }
 
-        spent += card->price;
+        spent += card->cost;
         indices.at(strip++) = i;
     }
 
@@ -89,12 +89,12 @@ int deploymentCards(const Game * game,
 namespace
 {
 
-bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int budget)
+bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int resourcePoints)
 {
     Session * session = &game->session;
     std::array<int, map_limits::detachmentSlots> indices{};
     int spent = 0;
-    const int count = deploymentCards(game, enemy, budget, indices);
+    const int count = deploymentCards(game, enemy, resourcePoints, indices);
 
     for (int strip = 0; strip < count; strip++)
     {
@@ -125,10 +125,10 @@ bool regionalArmy(Game * game, int armyIndex, const Regiment * enemy, int budget
         army.company.at(i) = enemy->company.at(i);
         army.slots.at(i) = enemy->slots.at(i);
         addDetachment(*game, armyIndex, *card, i, &tiles);
-        spent += card->price;
+        spent += card->cost;
     }
 
-    session->armies.at(armyIndex).points = spent;
+    session->armies.at(armyIndex).moraleScore = spent;
 
     return spent > 0;
 }
@@ -139,7 +139,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
 {
     Session * session = &game->session;
 
-    /* On a counterattack the AI builds first, against the empty player's minimum budget.
+    /* On a counterattack the AI builds first, against the empty player's minimum resource points.
        Both armies auto-place. */
     if ((session->flags & session_flag::defence) != 0)
     {
@@ -201,7 +201,7 @@ bool deployArmies(Game * game, const Regiment * enemy)
         positionSquadMembers(*game, session->units.at(i));
     }
 
-    if (!regionalArmy(game, 1, enemy, session->armies.front().points))
+    if (!regionalArmy(game, 1, enemy, session->armies.front().moraleScore))
     {
         return false;
     }
@@ -234,11 +234,11 @@ bool musterAi(Game * game, int armyIndex)
     }
 
     const Regiment & region = session->regions.at(session->enemyRegion).enemy;
-    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).budget, game->rng);
+    const Regiment army = aiArmy(game->catalogue, region, armyType, session->armies.at(armyIndex).resourcePoints, game->rng);
     const int first = session->count;
     session->armies.at(armyIndex).companies = army.companies;
 
-    if (!regionalArmy(game, armyIndex, &army, session->armies.at(armyIndex).budget) ||
+    if (!regionalArmy(game, armyIndex, &army, session->armies.at(armyIndex).resourcePoints) ||
         !deployArmy(*session, armyIndex, &game->rng, game->playMode != 0))
     {
         return false;

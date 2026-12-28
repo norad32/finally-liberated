@@ -56,8 +56,8 @@ void loseDeflectorShield(BattleGame & game, const Unit & target)
 void loseUnit(BattleGame & game, Unit & target, bool armed, int16_t * loss)
 {
     Battlefield & battlefield = game.battlefield;
-    int & points = battlefield.armies.at(target.armyIndex).points;
-    points = std::max(0, points - target.unitType->price);
+    int & moraleScore = battlefield.armies.at(target.armyIndex).moraleScore;
+    moraleScore = std::max(0, moraleScore - target.unitType->cost);
     *loss = chargeLoss(*loss, target, 0);
     target.flags |= unit_flag::destroyed;
     target.detached = true;

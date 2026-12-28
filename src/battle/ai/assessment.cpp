@@ -77,7 +77,7 @@ void closeRating(Battlefield & battlefield, Unit & attacker, int i, Choices * c)
     }
 }
 
-void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bool first, int i, int d, int points)
+void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bool first, int i, int d, int targetScore)
 {
     if (first)
     {
@@ -86,9 +86,10 @@ void rateFirstTarget(Choices * c, Unit & attacker, Battlefield & battlefield, bo
             closeRating(battlefield, attacker, i, c);
         }
 
-        if (((points != 0) || ((attacker.flags & unit_flag::strikeCraft) == 0U)) && (points - (distancePenalty * d) > c->move))
+        if (((targetScore != 0) || ((attacker.flags & unit_flag::strikeCraft) == 0U)) &&
+            (targetScore - (distancePenalty * d) > c->move))
         {
-            c->move = points - (distancePenalty * d);
+            c->move = targetScore - (distancePenalty * d);
             c->approach = i;
         }
     }
@@ -130,28 +131,29 @@ void selectTarget(Battlefield & battlefield, Dice dice, Unit & attacker, const W
             continue;
         }
 
-        const int points = targetValue(battlefield, dice, attacker, target, slot);
+        const int targetScore = targetValue(battlefield, dice, attacker, target, slot);
         /* The initial search rates every enemy. Subsequent searches update the scratch target only
            for enemies in range. */
         c->scanned = i;
 
-        rateFirstTarget(c, attacker, battlefield, first, i, d, points);
+        rateFirstTarget(c, attacker, battlefield, first, i, d, targetScore);
 
-        if ((points == 0) || !weaponReaches(weapon, d))
+        if ((targetScore == 0) || !weaponReaches(weapon, d))
         {
             continue;
         }
 
-        if (((points > value) || ((points == value) && (d < range))) && hasLineOfSight(battlefield.map, attacker, target))
+        if (((targetScore > value) || ((targetScore == value) && (d < range))) &&
+            hasLineOfSight(battlefield.map, attacker, target))
         {
             best = i;
             range = d;
-            value = points;
+            value = targetScore;
         }
-        else if (indirect && ((target.flags & binary::bit(attacker.armyIndex)) != 0U) && (points > spotted))
+        else if (indirect && ((target.flags & binary::bit(attacker.armyIndex)) != 0U) && (targetScore > spotted))
         {
             fallback = i;
-            spotted = points;
+            spotted = targetScore;
         }
     }
 

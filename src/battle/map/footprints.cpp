@@ -209,7 +209,7 @@ bool damageObject(Map & map, Building * building)
     }
 
     apply(map, building, FootprintMode::Remove);
-    /* The ruin can be smaller. Reprice every original tile first. */
+    /* The ruin can be smaller. Recalculate the movement cost of each original tile first. */
     Reader reader = building->footprint;
 
     while (reader.left != 0U)

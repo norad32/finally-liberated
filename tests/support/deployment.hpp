@@ -67,21 +67,21 @@ struct Muster : Deployment
     UnitType heavy{.flags = unit_type_flag::infantry};
 
     // One light unit on the flank and one heavy unit on the home edge.
-    void split(int flankPoints, int homePoints)
+    void split(int flankCost, int homeCost)
     {
         session->deploymentAreas = deploymentAreas(flankAttack, 0);
         session->count = 2;
-        infantry.price = static_cast<int16_t>(flankPoints);
-        heavy.price = static_cast<int16_t>(homePoints);
+        infantry.cost = static_cast<int16_t>(flankCost);
+        heavy.cost = static_cast<int16_t>(homeCost);
         session->units.front().position = {.x = flank, .y = 5};
         session->units.at(1).unitType = &heavy;
         session->units.at(1).position = {.x = home, .y = 5};
     }
 
-    void enlist(int count, int price)
+    void enlist(int count, int cost)
     {
-        infantry.price = static_cast<int16_t>(price);
-        card.price = static_cast<int16_t>(count * price);
+        infantry.cost = static_cast<int16_t>(cost);
+        card.cost = static_cast<int16_t>(count * cost);
         session->count = count;
 
         for (Unit & unit : std::span{session->units}.first(static_cast<size_t>(count)))

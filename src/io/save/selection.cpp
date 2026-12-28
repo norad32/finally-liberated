@@ -71,7 +71,7 @@ bool validSelectionArmy(const Session & session, BattleActivity activity, int ar
     const bool handover = activity == BattleActivity::Handover;
     const bool terminal =
         (session.review != 0) || ((session.campaignRegimentCount != 0) && (session.currentPlayer != session.viewer) &&
-                                  (session.armies.at(session.currentPlayer).points == 0));
+                                  (session.armies.at(session.currentPlayer).moraleScore == 0));
 
     if (handover && terminal)
     {

@@ -17,7 +17,7 @@ int detachmentExperience(const Battlefield & battlefield, int armyIndex, int det
 
 void clearDefeatedArmy(Battlefield & battlefield, int armyIndex)
 {
-    int & points = battlefield.armies.at(armyIndex).points;
+    int & moraleScore = battlefield.armies.at(armyIndex).moraleScore;
 
     for (int i = 0; i < battlefield.count; i++)
     {
@@ -27,7 +27,7 @@ void clearDefeatedArmy(Battlefield & battlefield, int armyIndex)
         }
     }
 
-    points = 0;
+    moraleScore = 0;
 }
 
 bool isHuman(const Battlefield & battlefield, int armyIndex)
@@ -106,7 +106,7 @@ int sideMoraleScore(const Battlefield & battlefield, int armyIndex)
                            armies.end(),
                            0,
                            [armyType](int sum, const Army & army)
-                           { return army.armyType == armyType ? sum + army.points : sum; });
+                           { return army.armyType == armyType ? sum + army.moraleScore : sum; });
 }
 
 bool isContested(const Battlefield & battlefield)

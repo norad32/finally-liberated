@@ -294,7 +294,7 @@ void drawStrategicMapControls(Game * game,
               strategic_map_rules::regionLeft,
               strategic_map_rules::statusBaseline,
               ink);
-    text::write(text, "%d", game->screen == Screen::StrategicMapAttack ? a->previous_budget : session->budget);
+    text::write(text, "%d", game->screen == Screen::StrategicMapAttack ? a->previousResourcePoints : session->resourcePoints);
     paintText(out,
               game->font.asFile(),
               text.data(),

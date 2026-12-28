@@ -54,7 +54,7 @@ bool restoreSkirmish(LoadLog & log,
         return log.reject(LoadFailure::Damaged, "scenario {:#x}", scenario);
     }
 
-    if (!log.inRange("budget", session.budget, 0, slot_rules::maxBudget))
+    if (!log.inRange("resource points", session.resourcePoints, 0, slot_rules::maxResourcePoints))
     {
         return false;
     }
@@ -130,7 +130,8 @@ bool restorePreset(const SavedCampaign & saved, Session & session, Random & rng,
     constexpr int tutorialRegion = 39;
     const bool opening = session.flags == (session_flag::opening | session_flag::tacticalSave);
 
-    if (opening ? (session.budget != 0) : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
+    if (opening ? (session.resourcePoints != 0)
+                : ((session.flags != tutorialSave) || (session.difficulty != tutorialDifficulty)))
     {
         return false;
     }

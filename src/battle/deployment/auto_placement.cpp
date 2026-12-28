@@ -38,24 +38,24 @@ constexpr int minimumWeight = 12;
 constexpr int groundAltitude = 48;
 constexpr int occupancyPenalty = 30;
 constexpr int halfMarker = 1000;
-constexpr int pointsPerMarker = 2000;
+constexpr int moralePerMarker = 2000;
 
 class DeploymentAreaLimit
 {
 public:
-    DeploymentAreaLimit(const DeploymentAreas & deploymentAreas, int armyPoints) : deploymentAreas_{deploymentAreas}
+    DeploymentAreaLimit(const DeploymentAreas & deploymentAreas, int armyCost) : deploymentAreas_{deploymentAreas}
     {
         for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
-            remaining_.at(i) = deploymentAreas_.entries.at(i).percentLimit * armyPoints / board::percent;
+            remaining_.at(i) = deploymentAreas_.entries.at(i).percentLimit * armyCost / board::percent;
         }
     }
 
-    [[nodiscard]] bool affords(int x, int y, int price) const
+    [[nodiscard]] bool affords(int x, int y, int cost) const
     {
         for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
-            if (deploymentAreas_.entries.at(i).contains(x, y) && affords(i, price))
+            if (deploymentAreas_.entries.at(i).contains(x, y) && affords(i, cost))
             {
                 return true;
             }
@@ -64,14 +64,14 @@ public:
         return false;
     }
 
-    [[nodiscard]] bool spend(int x, int y, int price)
+    [[nodiscard]] bool spend(int x, int y, int cost)
     {
         for (size_t i = 0; i < deploymentAreas_.count; i++)
         {
             if (deploymentAreas_.entries.at(i).contains(x, y))
             {
-                remaining_.at(i) -= price;
-                return !affords(i, price);
+                remaining_.at(i) -= cost;
+                return !affords(i, cost);
             }
         }
 
@@ -79,10 +79,10 @@ public:
     }
 
 private:
-    [[nodiscard]] bool affords(size_t areaIndex, int price) const
+    [[nodiscard]] bool affords(size_t areaIndex, int cost) const
     {
         return (deploymentAreas_.entries.at(areaIndex).percentLimit == DeploymentArea::unlimited) ||
-               (price <= remaining_.at(areaIndex));
+               (cost <= remaining_.at(areaIndex));
     }
 
     DeploymentAreas deploymentAreas_;
@@ -92,15 +92,15 @@ private:
 struct Placement
 {
     std::span<uint8_t> scores;
-    DeploymentAreaLimit budget;
+    DeploymentAreaLimit areaLimit;
     Rect strip;
     Random * rng;
     bool ready;
 
-    [[nodiscard]] bool allows(int x, int y, int price) const
+    [[nodiscard]] bool allows(int x, int y, int cost) const
     {
         return (x >= strip.x) && (y >= strip.y) && (x < strip.x + strip.w) && (y < strip.y + strip.h) &&
-               budget.affords(x, y, price);
+               areaLimit.affords(x, y, cost);
     }
 };
 
@@ -160,11 +160,11 @@ void clearDeploymentArea(const Map & map, std::span<uint8_t> scores, const Rect 
 
 /* A tile scores zero if it is poor or its deployment area is full. The original then took the first free
    tile on the map, even outside the deployment areas. Fall back to the army's own edge first. */
-int placementRank(const Battlefield & battlefield, int points, int x, int y)
+int placementRank(const Battlefield & battlefield, int placementScore, int x, int y)
 {
-    if (points > 0)
+    if (placementScore > 0)
     {
-        return points + 1;
+        return placementScore + 1;
     }
 
     return static_cast<int>(battlefield.deploymentAreas.entries.front().contains(x, y));
@@ -198,7 +198,7 @@ bool placeUnit(Battlefield & battlefield, Unit & unit, Placement & placement)
     unit.position = chosen;
     unit.unplaced = false;
 
-    if (placement.budget.spend(chosen.x, chosen.y, unit.unitType->price))
+    if (placement.areaLimit.spend(chosen.x, chosen.y, unit.unitType->cost))
     {
         clearDeploymentArea(battlefield.map, scores, battlefield.deploymentAreas.find(chosen.x, chosen.y)->area);
     }
@@ -257,7 +257,7 @@ int chooseDetachment(const std::array<const DetachmentCard *, map_limits::detach
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
-        if (pending.at(i) && ((detachment < 0) || (cards.at(i)->price < cards.at(detachment)->price)))
+        if (pending.at(i) && ((detachment < 0) || (cards.at(i)->cost < cards.at(detachment)->cost)))
         {
             detachment = i;
         }
@@ -291,7 +291,7 @@ void scorePositions(const Battlefield & battlefield,
     {
         for (int y = 0; y < map.height - (2 * map_limits::rowBias); y++)
         {
-            if (placement.allows(x, y, unit.unitType->price) && canDeployAt(battlefield, unit, x, y))
+            if (placement.allows(x, y, unit.unitType->cost) && canDeployAt(battlefield, unit, x, y))
             {
                 storage::at(placement.scores, tileIndex(map, x, y)) =
                     score(battlefield, unit, x, y, radius, minimum, linesOfSight);
@@ -384,8 +384,8 @@ bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool pla
         markObjects(map);
     }
 
-    const int points = battlefield.armies.at(armyIndex).points;
-    int markers = (points + halfMarker) / pointsPerMarker;
+    const int moraleScore = battlefield.armies.at(armyIndex).moraleScore;
+    int markers = (moraleScore + halfMarker) / moralePerMarker;
 
     if (markers == 0)
     {
@@ -396,13 +396,13 @@ bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool pla
     /* Ties favor the first detachment. All copies of the same card share a score map for each
        distinct unit type. */
     std::array<bool, map_limits::detachmentSlots> pending{};
-    int armyPoints = 0;
+    int armyCost = 0;
 
     for (int i = 0; i < board::detachmentSlots; i++)
     {
         pending.at(i) = (cards.at(i) != nullptr) &&
                         ((battlefield.armies.at(armyIndex).detachmentFlags.at(i) & detachment_flag::parked) == 0U);
-        armyPoints += pending.at(i) ? cards.at(i)->price : 0;
+        armyCost += pending.at(i) ? cards.at(i)->cost : 0;
     }
 
     releaseTiles(battlefield, armyIndex);
@@ -411,7 +411,7 @@ bool deployArmy(Battlefield & battlefield, int armyIndex, Random * rng, bool pla
     const Rect strip = deploymentStrip(battlefield.deploymentAreas.entries.front().facing, position, std::popcount(side));
     Placement placement{
         .scores = scores,
-        .budget = {battlefield.deploymentAreas, armyPoints},
+        .areaLimit = {battlefield.deploymentAreas, armyCost},
         .strip = strip,
         .rng = rng,
         .ready = playMode || (armyIndex == 0),

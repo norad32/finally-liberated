@@ -182,7 +182,7 @@ bool readUnitTypes(Reader reader, CatalogueStorage * catalogue)
         unitType->shield_mode = byte(&reader);
         unitType->shields = byte(&reader);
         unitType->hits = byte(&reader);
-        unitType->price = binary::signedWord(&reader);
+        unitType->cost = binary::signedWord(&reader);
 
         for (auto & facing : unitType->facing)
         {
@@ -293,7 +293,7 @@ bool readDetachmentCards(Reader reader, CatalogueStorage * catalogue)
             }
 
             card->unitTypes.at(j) = &*found;
-            card->price += found->price;
+            card->cost += found->cost;
         }
     }
 

@@ -110,21 +110,21 @@ bool assignSlot(Session & session, DetachmentContext context, int rosterIndex, i
     return true;
 }
 
-int deploymentPoints(Session & session,
-                     DetachmentContext context,
-                     const DetachmentCard & card,
-                     bool ai,
-                     DetachmentHeader & header)
+int detachmentCost(Session & session,
+                   DetachmentContext context,
+                   const DetachmentCard & card,
+                   bool ai,
+                   DetachmentHeader & header)
 {
     if (ai || (session.campaignRegimentCount == 0))
     {
-        return card.price;
+        return card.cost;
     }
 
     // Missing units count towards size, but not towards the suppression baseline.
     const RegimentRoster & roster = session.armies.at(context.armyIndex).roster;
     const unsigned live = roster.live.at(context.index);
-    int points = 0;
+    int detachmentCost = 0;
 
     for (int i = 0; i < card.count; i++)
     {
@@ -132,7 +132,7 @@ int deploymentPoints(Session & session,
 
         if ((live & regiment_record::unitBit(i)) != 0U)
         {
-            points += type->price;
+            detachmentCost += type->cost;
         }
         else
         {
@@ -141,7 +141,7 @@ int deploymentPoints(Session & session,
     }
 
     session.armies.at(context.armyIndex).missingUnits.at(context.index) = card.count - roster.strength.at(context.index);
-    return points;
+    return detachmentCost;
 }
 
 bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, DetachmentHeader & header, int missingUnits)
@@ -188,7 +188,7 @@ captureDetachmentHeader(const Session & session, DetachmentContext context, cons
     record.flags = header.flags;
     record.armyIndex = armyIndex;
     record.slot = slot;
-    record.points = army.baseline.at(index);
+    record.detachmentCost = army.baseline.at(index);
     record.experience = experience;
     record.losses = army.losses.at(index);
     record.card = card.key;
@@ -213,7 +213,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     const auto [armyIndex, index, experience] = context;
     DetachmentHeader header{.count = record.units, .flags = record.flags};
     const int slot = record.slot;
-    const int baseline = record.points;
+    const int baseline = record.detachmentCost;
     const int key = record.card;
 
     if (!log.inRange("facing", record.facing, 0, slot_rules::lastFacing) || !log.expect("rows", record.rows, 1) ||
@@ -272,7 +272,7 @@ std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
     }
 
     if ((baseline == 0) || !collectUnitTypes(header, *card) ||
-        !log.expect("price", baseline, deploymentPoints(session, context, *card, ai, header)))
+        !log.expect("cost", baseline, detachmentCost(session, context, *card, ai, header)))
     {
         return std::nullopt;
     }

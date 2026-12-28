@@ -14,13 +14,13 @@ struct SlotRecord
     int32_t version{};
     uint32_t battle{};
     uint32_t scenario{};
-    int32_t budget{};
+    int32_t resourcePoints{};
     int32_t armyType{};
     uint32_t flags{};
 
     static void fields(auto & file, auto & slot)
     {
-        file(slot.title, slot.version, slot.battle, slot.scenario, slot.budget, slot.armyType, slot.flags);
+        file(slot.title, slot.version, slot.battle, slot.scenario, slot.resourcePoints, slot.armyType, slot.flags);
     }
 };
 

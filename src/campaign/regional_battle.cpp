@@ -171,7 +171,7 @@ bool attackRegion(Game * game, int region)
     next->extra_clock_env = game->extra_clock_env;
     Session * session = &next->session;
     session->difficulty = old->difficulty;
-    session->budget = old->budget;
+    session->resourcePoints = old->resourcePoints;
     session->armyType = old->armyType;
     session->flags = old->flags | session_flag::deployment;
     /* Keep the previous turn counters through the briefing, until tactical play starts. */

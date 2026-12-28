@@ -1166,7 +1166,7 @@ void drawScores(const Game * game, Session * session, Surface * out, std::array<
 {
     for (int i = 0; i < session->armyCount; i++)
     {
-        int score = session->armies.at(i).points;
+        int score = session->armies.at(i).moraleScore;
         /* The victory prompt covers the last painted scores. An army whose last flyer just
            parked can already have zero points. */
         const bool parked = !session->battle->noSelection && (session->units.at(session->selected).recallFrame != 0) &&
@@ -1240,7 +1240,7 @@ bool drawPhaseStatus(Game * game,
 
     for (int i = 0; i < session->armyCount; i++)
     {
-        text::write(text, "%d", session->armies.at(i).points);
+        text::write(text, "%d", session->armies.at(i).moraleScore);
         /* Measure all four positions, including padding spaces, but stop painting at the
            terminator. */
         const int padding = 4 - static_cast<int>(strlen(text.data()));

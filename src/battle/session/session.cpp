@@ -84,7 +84,7 @@ void endSession(Game * game)
     /* Leaving deployment releases the heap-backed resources. The last
        session parameters and grid dimensions remain visible at the menu. */
     const int difficulty = s->difficulty;
-    const int budget = s->budget;
+    const int resourcePoints = s->resourcePoints;
     const int armyType = s->armyType;
     const int flags = static_cast<int>(s->flags & ~session_flag::deployment);
     const int width = s->map.width;
@@ -113,7 +113,7 @@ void endSession(Game * game)
     freePages(s);
     s->reset(retain);
     s->difficulty = difficulty;
-    s->budget = budget;
+    s->resourcePoints = resourcePoints;
     s->armyType = armyType;
     s->flags = flags;
     s->turn = turn;

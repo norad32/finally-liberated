@@ -5,7 +5,7 @@
 
 | Column | Meaning |
 | --- | --- |
-| Points | Base cost per unit. Detachment prices can differ. |
+| Points | Base cost per unit. Detachment costs can differ. |
 | Move | Codex movement allowance |
 | CAF | Close Assault Factor |
 | Armour | Average front/side/rear ratings |

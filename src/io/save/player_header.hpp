@@ -14,7 +14,7 @@ class LoadLog;
 struct PlayerHeader
 {
     unsigned companies;
-    int points;
+    int moraleScore;
     bool quick;
     bool ai;
 };

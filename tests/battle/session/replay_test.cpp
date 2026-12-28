@@ -22,8 +22,8 @@ namespace
 // Two units on each side, against the computer.
 struct Match : test_support::Skirmish
 {
-    DetachmentCard card{.price = 100, .count = 2, .unitTypes = {&foe, &foe}};
-    DetachmentCard own{.price = 100, .count = 2, .unitTypes = {&type, &type}};
+    DetachmentCard card{.cost = 100, .count = 2, .unitTypes = {&foe, &foe}};
+    DetachmentCard own{.cost = 100, .count = 2, .unitTypes = {&type, &type}};
 
     int rejected{};
 
@@ -66,7 +66,7 @@ struct Match : test_support::Skirmish
         gun.primary = 5;
         battle->timing.missiles.front().flight.fill({.ms = {10}, .count = 1});
         battle->timing.blast = {.ms = {40}, .count = 1};
-        session->armies.front().points = session->armies.at(1).points = 2000;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 2000;
         battle->lastUnitIndex = -1;
         session->zoom = 2; // The whole map fits, so the view never pans.
         game->x = canvas::width - 1;

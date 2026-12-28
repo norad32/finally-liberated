@@ -188,20 +188,20 @@ void transfer_list::openCompany(Game & game, int slot)
     notice(&game, lastCompany);
 }
 
-int transfer_list::companyPoints(const Company & company)
+int transfer_list::companyCost(const Company & company)
 {
-    constexpr int rankPrice = 50;
-    int points = rankPrice * company.companyCommander->rank;
+    constexpr int rankCost = 50;
+    int companyCost = rankCost * company.companyCommander->rank;
 
     for (const auto * card : company.cards)
     {
         if (card != nullptr)
         {
-            points += card->price;
+            companyCost += card->cost;
         }
     }
 
-    return points;
+    return companyCost;
 }
 
 void openTransfer(Game * game, int slot)
@@ -254,7 +254,7 @@ void openTransfer(Game * game, int slot)
 }
 
 /* Moving into the list costs nothing and stamps the home region. Removing permanently
-   refunds half price. Preserve sparse slots while closing the gap in the compact tactical
+   refunds half cost. Preserve sparse slots while closing the gap in the compact tactical
    order. */
 namespace
 {
@@ -307,15 +307,15 @@ bool removeCard(Game * game, int slot, bool transfer)
     }
     else
     {
-        const int refund = card->price / 2;
+        const int refund = card->cost / 2;
 
-        if ((refund < 0) || (game->setup.points.front() > INT_MAX - refund))
+        if ((refund < 0) || (game->setup.resourcePoints.front() > INT_MAX - refund))
         {
             return false;
         }
 
-        game->setup.points.front() += refund;
-        army->budget = game->setup.points.front();
+        game->setup.resourcePoints.front() += refund;
+        army->resourcePoints = game->setup.resourcePoints.front();
     }
 
     company->cards.at(slot) = nullptr;
@@ -517,7 +517,7 @@ void removeCompany(Game & game, int slot, bool store)
         return;
     }
 
-    const int points = transfer_list::companyPoints(company);
+    const int companyCost = transfer_list::companyCost(company);
     int dest = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (session.armies.front().cards.at(i) != nullptr); i++)
@@ -547,8 +547,8 @@ void removeCompany(Game & game, int slot, bool store)
 
     if (!store)
     {
-        game.setup.points.front() += points / 2;
-        army.budget = game.setup.points.front();
+        game.setup.resourcePoints.front() += companyCost / 2;
+        army.resourcePoints = game.setup.resourcePoints.front();
     }
 }
 

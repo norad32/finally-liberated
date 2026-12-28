@@ -49,7 +49,7 @@ void initialiseStage(Game & next, const Game & game, const SaveGame & saved, boo
 
     Session & session = next.session;
     session.savedProgress = encode(saved.progress);
-    session.budget = saved.slot.budget;
+    session.resourcePoints = saved.slot.resourcePoints;
     session.armyType = saved.slot.armyType;
     session.flags = std::bit_cast<int>(saved.slot.flags);
     session.resumed_loop = game.session.battle && game.session.restored;
@@ -73,7 +73,7 @@ void exposeSlot(Game & game, std::span<const uint8_t> bytes)
     if (slot && (slot->version == saveVersion) && (reader.left < encode(header_file::CampaignRecord{}).size()) &&
         !game.session.battle && !game.session.strategicMap)
     {
-        game.session.budget = slot->budget;
+        game.session.resourcePoints = slot->resourcePoints;
         game.session.armyType = slot->armyType;
         game.session.flags = std::bit_cast<int>(slot->flags);
     }
@@ -169,7 +169,7 @@ std::expected<Repairs, LoadError> restoreSlot(Game & game, std::span<const uint8
 
     if (game.session.strategicMap)
     {
-        game.session.armies.front().roster.budget = game.editor_points;
+        game.session.armies.front().roster.resourcePoints = game.editorResourcePoints;
     }
 
     game.rng = next->rng;

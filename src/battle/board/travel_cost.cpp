@@ -154,7 +154,7 @@ routes::Step routes::toward(Position from, int direction, Occupancy mode, bool o
 
 /* Each endpoint has its own edge permissions. Cardinal moves additionally have to fit
    through both sides of the corner. */
-int routes::price(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker)
+int routes::movementCost(const Battlefield & battlefield, const Unit & unit, const Step & step, const Unit ** blocker)
 {
     const int d = step.direction;
     const Tile * from = mapTile(battlefield.map, step.from.x, step.from.y);
@@ -216,7 +216,7 @@ int routes::price(const Battlefield & battlefield, const Unit & unit, const Step
 bool canDisembark(const Battlefield & battlefield, const Unit & unit, Position from, int x, int y, int facing)
 {
     const routes::Step step{.from = from, .to = {.x = x, .y = y}, .direction = facing};
-    return routes::price(battlefield, unit, step) <= passableLimit;
+    return routes::movementCost(battlefield, unit, step) <= passableLimit;
 }
 
 bool canLand(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction)
@@ -227,7 +227,7 @@ bool canLand(const Battlefield & battlefield, const Unit & unit, int x, int y, i
         .to = goal,
         .direction = sameTile(unit.position, goal) ? -1 : direction,
     };
-    return routes::price(battlefield, unit, step) <= passableLimit;
+    return routes::movementCost(battlefield, unit, step) <= passableLimit;
 }
 
 int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, int direction, bool check, const Unit ** blocker)
@@ -238,11 +238,11 @@ int stepCost(const Battlefield & battlefield, const Unit & unit, int x, int y, i
     }
 
     const Occupancy mode = check ? Occupancy::Live : Occupancy::Ignore;
-    return routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, direction, mode), blocker);
+    return routes::movementCost(battlefield, unit, routes::toward({.x = x, .y = y}, direction, mode), blocker);
 }
 
 int placementCost(const Battlefield & battlefield, const Unit & unit, int x, int y, bool check)
 {
     const Occupancy mode = check ? Occupancy::Live : Occupancy::Ignore;
-    return routes::price(battlefield, unit, routes::toward({.x = x, .y = y}, -1, mode));
+    return routes::movementCost(battlefield, unit, routes::toward({.x = x, .y = y}, -1, mode));
 }

@@ -30,7 +30,7 @@ struct Skirmish : BattleFeedback
 {
     static constexpr int size = 24;
     Weapon gun{.range = 20, .penetration = 50, .rateOfFire = 1};
-    UnitType foe{.price = 100};
+    UnitType foe{.cost = 100};
     std::unique_ptr<UnitArt> art = std::make_unique<UnitArt>();
     std::unique_ptr<UnitTiming> timing = std::make_unique<UnitTiming>();
     Session * session = &game->session;
@@ -58,7 +58,7 @@ struct Skirmish : BattleFeedback
         type.weaponsInSlot.front() = 1;
         type.baseHitChance.front() = 80;
         type.weapon.front() = &gun;
-        type.price = 100;
+        type.cost = 100;
         shooter->position = {.x = 10, .y = 10};
         shooter->shotsRemaining = 1;
         add(foe, 1, {.x = 10, .y = 14});

@@ -12,7 +12,7 @@ inline constexpr unsigned entrenchedPose = 0x1000U;
 inline constexpr int selectionBytes = 8;
 inline constexpr int sessionHeaderBytes = 16;
 
-inline constexpr int maxBudget = 8000;
+inline constexpr int maxResourcePoints = 8000;
 inline constexpr int defaultMap = 800;
 
 inline constexpr unsigned reinforcedFlag = 16U;

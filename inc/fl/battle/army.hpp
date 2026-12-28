@@ -28,8 +28,8 @@ inline constexpr size_t armyLeaderBytes = 16;
 
 struct Army
 {
-    int points{};
-    int budget{};
+    int moraleScore{};
+    int resourcePoints{};
     int armyType{};
     bool human{};
     int companies{};

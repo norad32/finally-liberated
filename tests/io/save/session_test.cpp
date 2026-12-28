@@ -79,11 +79,11 @@ TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawOpeningEnemyAtCampaignDifficul
     CHECK(reachesEnemyDraw(saved()));
 }
 
-TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_BudgetIsNonzero", "[io][save][session]")
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_ResourcePointsAreNonzero", "[io][save][session]")
 {
     session.flags = session_flag::opening;
     session.difficulty = 75;
-    session.budget = 1;
+    session.resourcePoints = 1;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }
 

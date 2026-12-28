@@ -269,7 +269,7 @@ bool refreshTurn(BattleGame & game)
             {
                 if (battlefield.units.at(j).transportId == f.id)
                 {
-                    battlefield.units.at(j).transportMovementBudget = static_cast<int16_t>(f.movementPoints);
+                    battlefield.units.at(j).transportMovementAllowance = static_cast<int16_t>(f.movementPoints);
                 }
             }
         }
@@ -344,7 +344,7 @@ void handOverTurn(BattleGame & game, bool movingRoutedUnits)
     {
         const bool blocked = battle->noSelection ||
                              (battlefield.units.at(battlefield.selected).armyIndex == battlefield.viewer) ||
-                             (battlefield.restored && (battlefield.armies.at(1).points == 0));
+                             (battlefield.restored && (battlefield.armies.at(1).moraleScore == 0));
         game.events(battle_event::TurnStarted{.blocked = blocked});
     }
 

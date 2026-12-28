@@ -16,12 +16,12 @@ namespace
 
 struct Losses : test_support::Skirmish
 {
-    UnitType carrier{.price = 60, .flags = unit_type_flag::transport, .category = 2};
-    UnitType troops{.price = 40, .flags = unit_type_flag::infantry};
+    UnitType carrier{.cost = 60, .flags = unit_type_flag::transport, .category = 2};
+    UnitType troops{.cost = 40, .flags = unit_type_flag::infantry};
 
     Losses()
     {
-        session->armies.front().points = 200;
+        session->armies.front().moraleScore = 200;
         shooter->unitType = &carrier;
     }
 
@@ -60,12 +60,12 @@ TEST_CASE_METHOD(Losses, "RoutLoss_Should_LosePassengersWithTheirTransport", "[b
     CHECK((lost(first) && lost(second)));
 }
 
-TEST_CASE_METHOD(Losses, "RoutLoss_Should_SubtractPriceOfTransportAndPassengers", "[battle][losses]")
+TEST_CASE_METHOD(Losses, "RoutLoss_Should_SubtractCostOfTransportAndPassengers", "[battle][losses]")
 {
     add(troops, 0, {.x = 2, .y = 2});
     board(1);
     routLoss(*game, *shooter);
-    CHECK(session->armies.front().points == 100);
+    CHECK(session->armies.front().moraleScore == 100);
 }
 
 TEST_CASE_METHOD(Losses, "RoutLoss_Should_KeepEnemyPassengersAlive", "[battle][losses]")

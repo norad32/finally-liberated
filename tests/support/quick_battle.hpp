@@ -26,11 +26,11 @@ struct QuickBattle : test_support::BattleFiles
     static constexpr size_t battleOffset = 10815;
     static constexpr size_t zoomOffset = battleOffset + 40;
 
-    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .halfMovementRate = 10};
-    UnitType flyer{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
+    UnitType type{.key = 1, .cost = 100, .flags = 0x20U, .halfMovementRate = 10};
+    UnitType flyer{.key = 2, .type = 2, .cost = 100, .flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
     std::array<DetachmentCard, 2> cards{
-        DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
-        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&flyer}},
+        DetachmentCard{.key = 123, .experience = 1, .cost = 100, .count = 1, .unitTypes = {&type}},
+        DetachmentCard{.key = 124, .experience = 1, .cost = 100, .count = 1, .unitTypes = {&flyer}},
     };
     std::unique_ptr<Game> game{new (std::nothrow) Game{}};
 
@@ -59,7 +59,7 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.at(1).cards.front() = &cards.front();
         session.armies.front().slots.front() = 1;
         session.armies.at(1).slots.front() = 1;
-        session.armies.front().points = session.armies.at(1).points = 100;
+        session.armies.front().moraleScore = session.armies.at(1).moraleScore = 100;
         session.count = 2;
 
         for (int armyIndex = 0; armyIndex < 2; armyIndex++)
@@ -86,7 +86,7 @@ struct QuickBattle : test_support::BattleFiles
         session.armies.front().roster.serial.at(1) = 2;
         session.armies.front().baseline.at(1) = 100;
         session.armies.front().detachmentFlags.at(1) = 0x200000U;
-        session.armies.front().points = 200;
+        session.armies.front().moraleScore = 200;
         session.count = 3;
         auto & flight = session.units.at(2);
         flight.unitType = &flyer;

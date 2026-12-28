@@ -66,7 +66,7 @@ TEST_CASE_METHOD(Muster, "WithinDeploymentAreaLimits_Should_IgnoreStrikeCraftPos
 TEST_CASE_METHOD(Muster, "WithinDeploymentAreaLimits_Should_RejectRelief_If_CentreIsEmpty", "[battle][deployment]")
 {
     session->deploymentAreas = deploymentAreas(relief, 1);
-    infantry.price = 10;
+    infantry.cost = 10;
     session->units.front().armyIndex = 1;
     session->units.front().position = {.x = 60, .y = 35};
     CHECK_FALSE(withinDeploymentAreaLimits(*session, 1));

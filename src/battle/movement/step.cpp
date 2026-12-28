@@ -308,7 +308,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     {
         routes::stop(game, unit);
 
-        /* Price the step with the squad's new facing while the squad leader still displays the preceding
+        /* Movement cost the step with the squad's new facing while the squad leader still displays the preceding
            direction. */
         if (!animate && unit.isSquad())
         {
@@ -326,10 +326,10 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
     }
 
     const int speed = binary::signExtend(unit.unitType->halfMovementRate);
-    const int budget = unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
+    const int movementAllowance = unit.movementPoints + (((unit.flags & unit_flag::fireAndMove) != 0U) ? 0 : speed);
 
-    if (!unit.isFlyer() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (budget < 2 * speed)) ||
-                            ((budget >= speed) && (budget - cost < speed))))
+    if (!unit.isFlyer() && ((((unit.flags & unit_flag::moveOrFire) != 0U) && (movementAllowance < 2 * speed)) ||
+                            ((movementAllowance >= speed) && (movementAllowance - cost < speed))))
     {
         unit.flags &= ~unit_flag::moveOrFire;
 

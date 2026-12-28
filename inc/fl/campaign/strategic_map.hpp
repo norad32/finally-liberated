@@ -53,7 +53,7 @@ struct StrategicMap
     int actions;
     int hover;
     int focus;
-    int previous_budget;
+    int previousResourcePoints;
     bool tint;
     bool briefing;
     bool clear_hint;

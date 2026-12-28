@@ -83,7 +83,7 @@ struct Roster
     Bitmap box;
     Bitmap empty;
     Bitmap banner;
-    Bitmap points;
+    Bitmap costImage;
     Reader strings;
     bool active;
     bool repaint_list;
@@ -92,7 +92,7 @@ struct Roster
     storage::Buffer<UnitPreview> previews;
     std::list<Page> previewPages;
     int repairDetachment;
-    int repair_price;
+    int repairCost;
     std::unique_ptr<Setup> parent;
     std::list<Page> pages;
     std::list<DeploymentArt> sheets;
@@ -177,7 +177,7 @@ namespace transfer_list
 {
 
 void openCompany(Game & game, int slot);
-int companyPoints(const Company & company);
+int companyCost(const Company & company);
 void importCompanyCommander(QuickGame & quick, const RegimentRoster & army, int slot);
 
 } // namespace transfer_list

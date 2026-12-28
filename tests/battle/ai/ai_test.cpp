@@ -19,8 +19,8 @@ namespace
 // The AI moves the Orks. Its only gunner has the human's unit in range.
 struct AiTurn : test_support::Skirmish
 {
-    DetachmentCard cheap{.price = 100, .count = 1, .unitTypes = {&foe}};
-    DetachmentCard expensive{.price = 200, .count = 1, .unitTypes = {&foe}};
+    DetachmentCard cheap{.cost = 100, .count = 1, .unitTypes = {&foe}};
+    DetachmentCard expensive{.cost = 200, .count = 1, .unitTypes = {&foe}};
 
     AiTurn()
     {
@@ -31,7 +31,7 @@ struct AiTurn : test_support::Skirmish
         REQUIRE(session->search.routeCosts);
         REQUIRE(session->search.influence);
         battle->lastUnitIndex = -1;
-        session->armies.front().points = session->armies.at(1).points = 100;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
         session->armies.at(1).cards.front() = &expensive;
         type.armour.front() = foe.armour.front() = {10, 10, 10, 10, 10};
         foe.flags = unit_type_flag::vehicle;

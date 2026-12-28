@@ -26,26 +26,26 @@ constexpr int weightLimit = 10;
 /* Losses include the low update bit, even in the percentage calculation. */
 int16_t chargeLoss(int16_t losses, const Unit & unit, int mode)
 {
-    int price = unit.unitType->price;
+    int cost = unit.unitType->cost;
     const int hits = binary::signExtend(unit.unitType->hits);
 
     if ((mode == 2) || ((mode == 3) && ((unit.flags & unit_flag::shielded) != 0U)))
     {
-        price = (hits != 0) ? price / (2 * hits) : 0;
+        cost = (hits != 0) ? cost / (2 * hits) : 0;
     }
 
     if (mode == 3)
     {
-        price /= 3;
+        cost /= 3;
     }
 
     if ((mode != 0) && (mode != 2) && (mode != 3))
     {
-        price = 0;
+        cost = 0;
     }
 
     // The saved loss counter wraps at 16 bits, including its update flag.
-    const unsigned total = (static_cast<unsigned>(losses) & ~1U) + static_cast<unsigned>(price);
+    const unsigned total = (static_cast<unsigned>(losses) & ~1U) + static_cast<unsigned>(cost);
     return static_cast<int16_t>(total | 1U);
 }
 
@@ -165,10 +165,10 @@ int closeCombatValue(const Unit & left, const Unit & right)
 
     if (weight > weightLimit)
     {
-        return board::percent * right.unitType->price;
+        return board::percent * right.unitType->cost;
     }
 
-    return (right.unitType->price * gain.at(weight)) - (left.unitType->price * gain.at(weightLimit - weight));
+    return (right.unitType->cost * gain.at(weight)) - (left.unitType->cost * gain.at(weightLimit - weight));
 }
 
 int coverValue(const Tile & tile)

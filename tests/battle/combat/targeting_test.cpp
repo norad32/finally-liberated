@@ -47,7 +47,7 @@ TEST_CASE_METHOD(Skirmish, "TargetValue_Should_BeZero_If_ArmourStopsEveryShot", 
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 0);
 }
 
-TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScalePriceByHitChance", "[battle][targeting]")
+TEST_CASE_METHOD(Skirmish, "TargetValue_Should_ScaleCostByHitChance", "[battle][targeting]")
 {
     CHECK(targetValue(*session, Dice{game->rng}, *shooter, *target, 0) == 9200);
 }

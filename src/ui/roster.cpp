@@ -101,9 +101,9 @@ constexpr int leftAnchor = 80;
 constexpr int rightAnchor = 77;
 constexpr int candidateAnchor = 75;
 constexpr int candidateSlot = 4;
-constexpr int pointsY = 397;
-constexpr int pointsCentre = 524;
-constexpr int pointsBaseline = 405;
+constexpr int costY = 397;
+constexpr int costCentre = 524;
+constexpr int costBaseline = 405;
 constexpr int hintLeft = 27;
 constexpr int hintWidth = 363;
 constexpr int confirmMessage = 906;
@@ -163,12 +163,12 @@ bool loadRoster(Game * game)
            imageLoad(root, ork ? "bin/odtchbox.img" : "bin/idtchbox.img", &roster->box, false) &&
            imageLoad(root, ork ? "bin/odchbxdk.img" : "bin/idchbxdk.img", &roster->empty, false) &&
            imageLoad(root, ork ? "bin/odtchhdr.img" : "bin/idtchhdr.img", &roster->banner, false) &&
-           imageLoad(root, ork ? "bin/odtchrc.img" : "bin/idtchrc.img", &roster->points, false);
+           imageLoad(root, ork ? "bin/odtchrc.img" : "bin/idtchrc.img", &roster->costImage, false);
 }
 
-bool priceOrder(const DetachmentCard * card, const DetachmentCard * b)
+bool costOrder(const DetachmentCard * card, const DetachmentCard * b)
 {
-    return card->price == b->price ? card->key < b->key : card->price < b->price;
+    return card->cost == b->cost ? card->key < b->key : card->cost < b->cost;
 }
 
 bool isAvailable(const Session & session, const Company & company, const DetachmentCard * item)
@@ -238,7 +238,7 @@ void collectRosterCards(const Game * game, bool narrow, Roster * roster, const C
 
     if (!narrow)
     {
-        std::ranges::sort(roster->cards.view().first(roster->count), priceOrder);
+        std::ranges::sort(roster->cards.view().first(roster->count), costOrder);
     }
 }
 
@@ -602,10 +602,10 @@ void cardRow(Game * game, const DetachmentCard * card, int x, int y, bool select
          x + roster_layout::secondIcon,
          y + roster_layout::entryIconTop);
     std::array<char, roster_layout::fieldBytes> text{};
-    text::write(text, "Cost:  %d", card->price);
+    text::write(text, "Cost:  %d", card->cost);
     centre(game, font, text.data(), x + roster_layout::entryCentre, y + roster_layout::entryDetail, roster_id::white);
 
-    if (card->price > game->setup.points.at(game->quick->player))
+    if (card->cost > game->setup.resourcePoints.at(game->quick->player))
     {
         for (int j = y; j < y + roster_id::rowHeight; j++)
         {
@@ -740,9 +740,9 @@ void drawRoster(Game * game)
              0);
     }
 
-    blit(surface, &roster->points, 0, roster_layout::candidateX, roster_layout::pointsY, false);
-    text::write(text, "Resources: %d", game->setup.points.at(quick->player));
-    centre(game, game->font.asFile(), text.data(), roster_layout::pointsCentre, roster_layout::pointsBaseline, quick_ui::light);
+    blit(surface, &roster->costImage, 0, roster_layout::candidateX, roster_layout::costY, false);
+    text::write(text, "Resources: %d", game->setup.resourcePoints.at(quick->player));
+    centre(game, game->font.asFile(), text.data(), roster_layout::costCentre, roster_layout::costBaseline, quick_ui::light);
     const bool focus = (quick->focus == roster_id::listControl) && (game->screen == Screen::Roster);
     /* The list shrinks to whole rows but the scrollbar keeps its 149-pixel extent. Its frame
        overlaps the outer bevel when only the rows are repainted. */
@@ -811,7 +811,7 @@ void selectCard(Game * game, int index, bool page)
     roster->first = std::max(roster->first, 0);
 }
 
-/* Charge half the sum of the missing units' individual prices, even for mixed detachments
+/* Charge half the sum of the missing units' individual costs, even for mixed detachments
    or gaps in the survival mask. */
 void quoteRepair(Game * game, int slot)
 {
@@ -830,19 +830,19 @@ void quoteRepair(Game * game, int slot)
     {
         if ((live & regiment_record::unitBit(j)) == 0U)
         {
-            total += card->unitTypes.at(j)->price;
+            total += card->unitTypes.at(j)->cost;
         }
     }
 
-    const int price = total / 2;
+    const int cost = total / 2;
 
-    if (price <= 0)
+    if (cost <= 0)
     {
         return;
     }
 
     auto * quick = game->quick.get();
-    const bool enough = price <= game->setup.points.front();
+    const bool enough = cost <= game->setup.resourcePoints.front();
     std::array<char, roster_layout::captionBytes> text{};
 
     if (!message(quick->roster.strings,
@@ -861,7 +861,7 @@ void quoteRepair(Game * game, int slot)
     }
 
     *token = 0;
-    text::write(quick->prompt, "%s%d%s", text.data(), price, &text.at(static_cast<size_t>(token - text.data()) + 2));
+    text::write(quick->prompt, "%s%d%s", text.data(), cost, &text.at(static_cast<size_t>(token - text.data()) + 2));
 
     if (!layoutPrompt(game, quick->prompt.data()))
     {
@@ -869,7 +869,7 @@ void quoteRepair(Game * game, int slot)
     }
 
     quick->roster.repairDetachment = detachment;
-    quick->roster.repair_price = price;
+    quick->roster.repairCost = cost;
     game->focus = 0;
     game->screen = enough ? Screen::RepairQuote : Screen::EmptyArmy;
 
@@ -892,8 +892,8 @@ void confirmRepair(Game * game, bool accept)
         army->strength.at(i) = game->session.armies.front().cards.at(i)->count;
         army->hasMissingUnits.at(i) = 0U;
         army->live.at(i) = regiment_record::liveUnits(army->strength.at(i));
-        game->setup.points.front() -= roster->repair_price;
-        army->budget = game->setup.points.front();
+        game->setup.resourcePoints.front() -= roster->repairCost;
+        army->resourcePoints = game->setup.resourcePoints.front();
         roster->preview_cleared = true;
 
         hint(game, roster_id::detachment + game->session.armies.front().slots.at(i) - 1);
@@ -1005,7 +1005,7 @@ void command(Game * game, int id)
     {
         game->setup.update.cancel();
         roster->active = false;
-        game->session.budget = game->setup.points.at(quick->player);
+        game->session.resourcePoints = game->setup.resourcePoints.at(quick->player);
         quick->focus = quick_ui::add;
         quick->hint.front() = 0;
         game->screen = Screen::Army;

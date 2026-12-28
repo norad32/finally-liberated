@@ -100,16 +100,16 @@ int rollWeapon(const Catalogue & catalogue, const WeaponSlot & weaponSlot, Rando
 
 } // namespace
 
-Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int points, Random & rng)
+Regiment aiArmy(const Catalogue & catalogue, const Regiment & region, int armyType, int resourcePoints, Random & rng)
 {
     Regiment army = region;
 
-    if (points > largestRegionalArmy)
+    if (resourcePoints > largestRegionalArmy)
     {
         constexpr int step = 1000;
         drawAt(&rng, "build_force:1"); // The result is unused, but later rolls depend on it.
         const auto & lists = armyType == army_type::ork ? orkLists : imperialLists;
-        const int size = std::min((points - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
+        const int size = std::min((resourcePoints - largestRegionalArmy - 1) / step, static_cast<int>(lists.size()) - 1);
         useList(catalogue, army, lists.at(size));
     }
     else if (armyType == army_type::imperial)

@@ -12,8 +12,8 @@ struct TwoArmies
 
     TwoArmies()
     {
-        battlefield->armies.front() = {.points = 300, .armyType = army_type::imperial};
-        battlefield->armies.at(1) = {.points = 200, .armyType = army_type::ork};
+        battlefield->armies.front() = {.moraleScore = 300, .armyType = army_type::imperial};
+        battlefield->armies.at(1) = {.moraleScore = 200, .armyType = army_type::ork};
     }
 };
 
@@ -77,14 +77,14 @@ TEST_CASE_METHOD(TwoArmies, "SideMoraleScore_Should_IncludeAllies", "[battle][ar
     CHECK(sideMoraleScore(*battlefield, 0) == 500);
 }
 
-TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeTrue_If_BothSidesHavePoints", "[battle][army]")
+TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeTrue_If_BothSidesHaveMorale", "[battle][army]")
 {
     CHECK(isContested(*battlefield));
 }
 
 TEST_CASE_METHOD(TwoArmies, "IsContested_Should_BeFalse_If_OneSideIsOut", "[battle][army]")
 {
-    battlefield->armies.at(1).points = 0;
+    battlefield->armies.at(1).moraleScore = 0;
     CHECK_FALSE(isContested(*battlefield));
 }
 
@@ -97,8 +97,8 @@ struct FourArmies : TwoArmies
     FourArmies()
     {
         battlefield->armyCount = 4;
-        battlefield->armies.at(2) = {.points = 150, .armyType = army_type::imperial};
-        battlefield->armies.at(3) = {.points = 100, .armyType = army_type::ork};
+        battlefield->armies.at(2) = {.moraleScore = 150, .armyType = army_type::imperial};
+        battlefield->armies.at(3) = {.moraleScore = 100, .armyType = army_type::ork};
     }
 };
 
@@ -148,6 +148,6 @@ TEST_CASE_METHOD(FourArmies, "SideMask_Should_IgnoreUnusedArmies", "[battle][arm
 
 TEST_CASE_METHOD(FourArmies, "IsContested_Should_BeTrue_If_OnlyOneAllyIsOut", "[battle][army]")
 {
-    battlefield->armies.front().points = 0;
+    battlefield->armies.front().moraleScore = 0;
     CHECK(isContested(*battlefield));
 }

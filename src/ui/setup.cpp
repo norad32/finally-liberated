@@ -35,7 +35,7 @@ constexpr int lineHeight = 13;
 constexpr int singleRow = 20001;
 constexpr int thumbWidth = 16;
 constexpr int formatBytes = 32;
-constexpr int defaultPoints = 1000;
+constexpr int defaultResourcePoints = 1000;
 constexpr int campaignDifficulty = 75;
 constexpr int browseMs = 5000;
 constexpr int updateMs = 500;
@@ -64,9 +64,9 @@ constexpr int hintX = 130;
 constexpr int hintY = 450;
 constexpr int hintWidth = 385;
 constexpr int pointStep = 5;
-constexpr int minPoints = 500;
-constexpr int maxPoints = 8000;
-constexpr int steps = (maxPoints - minPoints) / pointStep;
+constexpr int minResourcePoints = 500;
+constexpr int maxResourcePoints = 8000;
+constexpr int steps = (maxResourcePoints - minResourcePoints) / pointStep;
 constexpr int controlStride = 10;
 
 } // namespace setup_layout
@@ -81,7 +81,7 @@ constexpr int help = 221;
 constexpr int armyType = 500;
 constexpr int controlButton = 510;
 constexpr int nameControl = 520;
-constexpr int pointsControl = 530;
+constexpr int resourcePointsControl = 530;
 constexpr int sliderControl = 540;
 constexpr int radioControl = 800;
 constexpr int pictureControl = 810;
@@ -326,7 +326,7 @@ void initialisePlayers(Setup * d, std::array<char, setup_layout::formatBytes> & 
     {
         d->armyType.at(i) = i < 2 ? i : 2;
         d->computer.at(i) = static_cast<int>(i != 0);
-        d->points.at(i) = setup_layout::defaultPoints;
+        d->resourcePoints.at(i) = setup_layout::defaultResourcePoints;
         text::write(d->armyLeaders.at(i), "%.*s%d", static_cast<int>(number - format.data()), format.data(), i + 1);
     }
 }
@@ -362,7 +362,7 @@ bool prepareSkirmish(Game * game, Setup * d)
     /* Both timers run even without a network session. */
     game->timers.schedule(d->browse, d, setup_layout::browseMs, game->now);
     game->timers.schedule(d->update, d, setup_layout::updateMs, game->now);
-    game->session.budget = setup_layout::defaultPoints;
+    game->session.resourcePoints = setup_layout::defaultResourcePoints;
     game->session.difficulty = board::percent;
     game->session.armyType = army_type::imperial;
     game->session.flags = 2;
@@ -664,7 +664,7 @@ void drawSlider(Game & game, const OptionControl * c, int row, const Rect & rect
 {
     auto * setup = &game.setup;
     auto * surface = &game.surface;
-    const int x = rect.x + 16 + ((rect.w - 48) * (setup->points.at(row) - 500) / 7500);
+    const int x = rect.x + 16 + ((rect.w - 48) * (setup->resourcePoints.at(row) - 500) / 7500);
     bevel(surface, rect, 1, focus);
     fill(surface,
          Rect{.x = rect.x + setup_layout::sliderInset, .y = rect.y, .w = rect.w - setup_layout::sliderEnds, .h = rect.h},
@@ -746,9 +746,9 @@ void drawQuick(Game * game)
             {
                 drawSlider(*game, c, row, rect, focus, enabled);
             }
-            else if (id >= setup_id::pointsControl)
+            else if (id >= setup_id::resourcePointsControl)
             {
-                text::write(label, "%d", setup->points.at(row));
+                text::write(label, "%d", setup->resourcePoints.at(row));
                 fill(surface, rect, c->paper);
                 paintText(surface,
                           game->font.asFile(),
@@ -816,10 +816,10 @@ void cycleArmyType(Setup * setup, int id)
     }
 }
 
-void selectPoints(Game & game, int index)
+void selectResourcePoints(Game & game, int index)
 {
     const int row = game.setup.focus - setup_id::sliderControl;
-    game.setup.points.at(row) = setup_layout::minPoints + (setup_layout::pointStep * index);
+    game.setup.resourcePoints.at(row) = setup_layout::minResourcePoints + (setup_layout::pointStep * index);
 }
 
 void pressSetupScroll(Game & game, const OptionControl & control)
@@ -829,8 +829,8 @@ void pressSetupScroll(Game & game, const OptionControl & control)
 
     if ((game.screen == Screen::Quick) && (row >= 0) && (row < 4) && (setup.armyType.at(row) != 2))
     {
-        const int index = (setup.points.at(row) - setup_layout::minPoints) / setup_layout::pointStep;
-        scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectPoints);
+        const int index = (setup.resourcePoints.at(row) - setup_layout::minResourcePoints) / setup_layout::pointStep;
+        scroll_bar::press(game, control.rect, index, setup_layout::steps + 1, control.page, selectResourcePoints);
     }
     else if ((game.screen == Screen::Codex) && (control.type == setup_layout::listType) &&
              (game.x >= scroll_bar::listBar(control.rect).x - 1))

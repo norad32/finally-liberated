@@ -21,7 +21,7 @@ namespace
 {
 
 constexpr int initialDifficulty = 50;
-constexpr int openingBudget = 1200;
+constexpr int openingResourcePoints = 1200;
 constexpr int tutorialRegion = 39;
 constexpr int lastCoordinate = 127;
 
@@ -41,7 +41,7 @@ bool presetCards(Session * session, const Catalogue * catalogue)
 
         const DetachmentCard * card = findDetachmentCard(catalogue, preset.at(i));
 
-        if ((card == nullptr) || (card->count == 0) || (card->price <= 0))
+        if ((card == nullptr) || (card->count == 0) || (card->cost <= 0))
         {
             return false;
         }
@@ -132,7 +132,7 @@ bool beginPreset(Game * game, bool opening)
     session->viewer = 0;
     session->armies = imperialVersusOrk();
     session->armyCount = 2;
-    session->budget = opening ? 0 : openingBudget;
+    session->resourcePoints = opening ? 0 : openingResourcePoints;
     session->armyType = army_type::imperial;
     session->flags = (opening ? session_flag::opening : session_flag::tutorial) | session_flag::deployment;
     session->enemyRegion = opening ? 0 : tutorialRegion;

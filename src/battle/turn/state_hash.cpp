@@ -87,14 +87,15 @@ void addUnit(Hash & hash, const Unit & unit)
         hash.add(keyOf(weapon));
     }
 
-    hash.add(unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementBudget);
+    hash.add(
+        unit.transportId ? std::to_underlying(*unit.transportId) : 0U, unit.passengerOrder, unit.transportMovementAllowance);
     hash.add(unit.undo.valid, unit.arrived, unit.reserved, unit.stripped);
     hash.add(unit.route.active, unit.route.rotating, unit.route.charging, unit.route.resume, unit.route.count);
 }
 
 void addArmy(Hash & hash, const Army & army)
 {
-    hash.add(army.points, army.detachmentFlags, army.missingUnits, army.baseline, army.losses);
+    hash.add(army.moraleScore, army.detachmentFlags, army.missingUnits, army.baseline, army.losses);
 }
 
 void addMap(Hash & hash, const Map & map)

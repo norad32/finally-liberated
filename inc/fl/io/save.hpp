@@ -48,7 +48,7 @@ struct SaveError
     std::string detail;
 };
 
-// What loading changed in a save, for example "army 1: budget 5 instead of 1000".
+// What loading changed in a save, for example "army 1: resource points 5 instead of 1000".
 using Repairs = std::vector<std::string>;
 
 // Doesn't check whether the game can load it.

@@ -6,7 +6,9 @@
 
 using test_support::Patrol;
 
-TEST_CASE_METHOD(Patrol, "WithinMovement_Should_AllowDestination_If_LastStepSpendsRemainingPoints", "[battle][range_overlay]")
+TEST_CASE_METHOD(Patrol,
+                 "WithinMovement_Should_AllowDestination_If_LastStepSpendsRemainingMovementPoints",
+                 "[battle][range_overlay]")
 {
     CHECK(withinMovement(*session, 6, 0));
 }

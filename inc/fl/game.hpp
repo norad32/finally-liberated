@@ -136,7 +136,7 @@ struct Setup
     int scenario{};
     std::array<int, 4> armyType{};
     std::array<int, 4> computer{};
-    std::array<int, 4> points{};
+    std::array<int, 4> resourcePoints{};
     std::array<std::array<char, game_limits::armyLeaderBytes>, 4> armyLeaders{};
     std::array<char, game_limits::setupHintBytes> hint{};
     Bitmap background;
@@ -229,7 +229,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     Picker picker{};
     Setup setup{};
     std::unique_ptr<QuickGame, ReleaseQuick> quick;
-    int editor_points{};
+    int editorResourcePoints{};
     uint32_t initial_counter{};
     uint32_t nextUnitId{};
     int sessions_begun{};
@@ -337,7 +337,7 @@ bool musterAi(Game * game, int armyIndex);
 bool presetCards(Session * session, const Catalogue * catalogue);
 int deploymentCards(const Game * game,
                     const Regiment * enemy,
-                    int budget,
+                    int resourcePoints,
                     std::array<int, map_limits::detachmentSlots> & indices);
 bool startSkirmish(Game * game);
 // Musters the AI's armies in order, up to the next human who has to buy one. After the

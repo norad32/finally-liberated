@@ -560,7 +560,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::firstLine, text.data(), codex_id::accent);
     text::write(text, "Close Assault: %d", unitType->closeAssaultFactor);
     caption(game, x + 3, y + codex_layout::secondLine, text.data(), codex_id::accent);
-    text::write(text, "Cost: %d", unitType->price);
+    text::write(text, "Cost: %d", unitType->cost);
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::secondLine, text.data(), codex_id::accent);
     int heading = y + codex_layout::shortHeading;
 

@@ -109,7 +109,7 @@ int liftValue(const UnitType & unitType)
         return 0;
     }
 
-    return unitType.price * ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? thirdShare : halfShare);
+    return unitType.cost * ((unitClass == UnitClass::Walker) || (unitClass == UnitClass::SuperHeavy) ? thirdShare : halfShare);
 }
 
 int penetrationShare(int penetration, int armour)
@@ -173,7 +173,7 @@ int targetValue(const Battlefield & battlefield, Dice dice, const Unit & attacke
         chance = hitChance(battlefield, attacker, target, slot);
     }
 
-    int value = target.unitType->price * (chance > board::percent ? board::percent : chance);
+    int value = target.unitType->cost * (chance > board::percent ? board::percent : chance);
     value = value * penetrationShare(weapon->penetration, combat::averageArmour(attacker, target)) / board::percent;
 
     if ((target.flags & unit_flag::shielded) != 0U)

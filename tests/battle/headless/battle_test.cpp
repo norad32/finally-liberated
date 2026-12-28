@@ -30,7 +30,7 @@ class Arena
     static constexpr int speed = 4;
     Weapon gun_{.primary = 5, .range = 20, .penetration = 50, .rateOfFire = 1};
     UnitType tank_{};
-    DetachmentCard card_{.price = 300, .count = 3, .unitTypes = {&tank_, &tank_, &tank_}};
+    DetachmentCard card_{.cost = 300, .count = 3, .unitTypes = {&tank_, &tank_, &tank_}};
     std::unique_ptr<UnitTiming> timing_ = std::make_unique<UnitTiming>();
     std::unique_ptr<Battlefield> battlefield_ = std::make_unique<Battlefield>();
     BattleGame game_{.battlefield = *battlefield_};
@@ -59,7 +59,7 @@ public:
         tank_.weaponsInSlot.front() = 1;
         tank_.baseHitChance.front() = 80;
         tank_.weapon.front() = &gun_;
-        tank_.price = 100;
+        tank_.cost = 100;
         tank_.hits = 20;
         tank_.halfMovementRate = speed;
         timing_->idle.fill({.ms = 100});
@@ -89,7 +89,7 @@ public:
             Army & army = battlefield.armies.at(armyIndex);
             army.armyType = armyIndex == 0 ? army_type::imperial : army_type::ork;
             army.human = false;
-            army.points = 1000;
+            army.moraleScore = 1000;
             army.cards.front() = &card_;
 
             for (int i = 0; i < 3; i++)

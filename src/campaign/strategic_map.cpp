@@ -195,9 +195,9 @@ void selectCampaignRegiment(Session * session, int index)
     const CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(index);
     session->campaignRegimentIndex = index;
     session->armies.front().source = campaignRegiment->source;
-    const int balance = session->armies.front().roster.budget;
+    const int balance = session->armies.front().roster.resourcePoints;
     session->armies.front().roster = campaignRegiment->roster;
-    session->armies.front().roster.budget = balance;
+    session->armies.front().roster.resourcePoints = balance;
     session->armies.front().companies = campaignRegiment->companies;
 
     if (session->strategicMap)
@@ -1236,8 +1236,8 @@ void nextCampaignTurn(Game * game, bool pointer)
 
     game->screen = Screen::StrategicMap;
 
-    if ((session->campaignTurn == UINT8_MAX) || (session->budget < -income) ||
-        ((income > 0) && (session->budget > INT_MAX - income)))
+    if ((session->campaignTurn == UINT8_MAX) || (session->resourcePoints < -income) ||
+        ((income > 0) && (session->resourcePoints > INT_MAX - income)))
     {
         return;
     }
@@ -1253,8 +1253,8 @@ void nextCampaignTurn(Game * game, bool pointer)
     selectCampaignRegiment(session, 0);
     strategicMap->back_enabled = false;
     shade(session);
-    strategicMap->previous_budget = session->budget;
-    session->budget += income;
+    strategicMap->previousResourcePoints = session->resourcePoints;
+    session->resourcePoints += income;
 
     finishIncome(game, pointer, session, strategicMap);
 }

@@ -20,7 +20,7 @@ namespace
 using std::literals::string_view_literals::operator""sv;
 
 // Version-1090 campaign header fields, observed through the following battle's autosave.
-constexpr size_t budgetOffset = 36;
+constexpr size_t resourcePointsOffset = 36;
 constexpr size_t requestedScenesOffset = 52;
 constexpr size_t unlocksOffset = 56;
 constexpr size_t campaignTurnOffset = 2061;
@@ -40,7 +40,7 @@ struct CampaignTurn : test_support::CampaignSave
         session.campaignRegimentCount = 2;
         session.campaignRegiments.front().companies = 1;
         session.campaignRegiments.front().roster.mask = 1;
-        session.budget = 100;
+        session.resourcePoints = 100;
         session.regions.front().income = 15;
         session.regions.front().text = {'h', 'o', 'm', 'e'};
         std::filesystem::create_directory(root / "txt");
@@ -82,7 +82,7 @@ struct Conquest : test_support::CampaignSave
 
 TEST_CASE_METHOD(CampaignTurn, "HandleStrategicMapInput_Should_CollectIncomeOnlyFromFriendlyRegions", "[campaign][turn]")
 {
-    CHECK(afterPrompt(key_code::enter).substr(budgetOffset, 4) == "\x73\0\0\0"sv);
+    CHECK(afterPrompt(key_code::enter).substr(resourcePointsOffset, 4) == "\x73\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(CampaignTurn, "HandleStrategicMapInput_Should_AdvanceCampaignTurn_If_TurnIsConfirmed", "[campaign][turn]")
@@ -92,14 +92,14 @@ TEST_CASE_METHOD(CampaignTurn, "HandleStrategicMapInput_Should_AdvanceCampaignTu
 
 TEST_CASE_METHOD(CampaignTurn, "HandleStrategicMapInput_Should_WithholdIncome_If_TurnIsCancelled", "[campaign][turn]")
 {
-    CHECK(afterPrompt(key_code::escape).substr(budgetOffset, 4) == "\x64\0\0\0"sv);
+    CHECK(afterPrompt(key_code::escape).substr(resourcePointsOffset, 4) == "\x64\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(CampaignTurn,
-                 "HandleStrategicMapInput_Should_KeepCampaignTurn_If_IncomeWouldOverdrawBudget",
+                 "HandleStrategicMapInput_Should_KeepCampaignTurn_If_IncomeWouldOverdrawResourcePoints",
                  "[campaign][turn]")
 {
-    session.budget = 10;
+    session.resourcePoints = 10;
     session.regions.front().income = -11;
     CHECK(afterPrompt(key_code::enter).at(campaignTurnOffset) == 2);
 }
