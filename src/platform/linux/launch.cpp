@@ -204,7 +204,7 @@ bool prepareProfile(const GamePaths & paths)
 
     const auto destination = fs::weakly_canonical(profile, error);
 
-    if (error || std::ranges::starts_with(destination, installation))
+    if (error || (std::ranges::mismatch(installation, destination).in1 == installation.end()))
     {
         return false;
     }
