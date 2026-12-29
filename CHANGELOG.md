@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

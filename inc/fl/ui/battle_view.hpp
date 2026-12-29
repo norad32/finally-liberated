@@ -53,6 +53,7 @@ struct BattleView
     bool autosaveFailed{};
     bool autosaveFailureShown{};
     bool errorKeepsHint{};
+    bool leaveAfterError{};
     bool skipHover{};
     std::array<char, game_limits::messageBytes> end_question{};
     std::array<char, game_limits::messageBytes> detachmentDoneQuestion{};
