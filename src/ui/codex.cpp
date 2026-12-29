@@ -1,9 +1,12 @@
 #include "fl/buffer.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
+#include "fl/io/asset.hpp"
+#include "fl/io/catalogue.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
-#include "ui/quick.hpp"
+#include "ui/quick_battle.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -18,17 +21,17 @@ namespace codex_layout
 {
 
 constexpr int infantry = 0x10;
-constexpr int mounted = 0x30;
+constexpr int weaponSlots = 0x30;
 constexpr int lightVehicle = 0x20;
 constexpr int vehicle = 0x50;
 constexpr int heavy = 0x60;
 constexpr int engine = 0x80;
 constexpr int walker = 0x40;
 constexpr int titan = 0x70;
-constexpr int aircraft = 0x90;
+constexpr int flyer = 0x90;
 constexpr int imperialException = 1206;
 constexpr int orkException = 3224;
-constexpr int factionStride = 1000;
+constexpr int armyTypeStride = 1000;
 constexpr int keyModulus = 10000;
 constexpr int fieldBytes = 32;
 constexpr int rowHeight = 30;
@@ -54,7 +57,7 @@ constexpr int thirdLine = 41;
 constexpr int longHeading = 57;
 constexpr int middleColumn = 80;
 constexpr int ruleWidth = 195;
-constexpr int ruleColor = 16;
+constexpr int ruleColour = 16;
 constexpr int columnCount = 5;
 constexpr int labelHeight = 11;
 constexpr int photoWidth = 448;
@@ -85,7 +88,7 @@ constexpr int tyranid = credits + 1;
 constexpr int chaos = tyranid + 1;
 constexpr int infantry = 3300;
 constexpr int other = 3303;
-constexpr int accent = quick_ui::light;
+constexpr int accent = quick_battle_ui::light;
 constexpr int white = 0x7fff;
 
 } // namespace codex_id
@@ -95,10 +98,10 @@ namespace
 
 int category(const UnitType * unitType)
 {
-    switch (unitType->flags & unit_type_flag::kindMask)
+    switch (unitType->flags & unit_type_flag::classMask)
     {
         case codex_layout::infantry:
-        case codex_layout::mounted:
+        case codex_layout::weaponSlots:
             return 0;
 
         case codex_layout::lightVehicle:
@@ -111,7 +114,7 @@ int category(const UnitType * unitType)
         case codex_layout::titan:
             return 2;
 
-        case codex_layout::aircraft:
+        case codex_layout::flyer:
             return 3;
 
         default:
@@ -124,16 +127,16 @@ void directory(Game * game)
     Setup * setup = &game->setup;
     setup->first = setup->index = setup->total = 0;
 
-    for (size_t i = 0; i < game->catalog.unitTypeCount; i++)
+    for (size_t i = 0; i < game->catalogue.unitTypeCount; i++)
     {
-        const UnitType * unitType = &storage::at(std::span{game->catalog.unitTypes, game->catalog.unitTypeCount}, i);
+        const UnitType * unitType = &storage::at(std::span{game->catalogue.unitTypes, game->catalogue.unitTypeCount}, i);
 
         if ((unitType->key == codex_layout::imperialException) || (unitType->key == codex_layout::orkException))
         {
             continue;
         }
 
-        if ((static_cast<int>(unitType->key / codex_layout::factionStride == 3) == setup->faction) &&
+        if ((static_cast<int>(unitType->key / codex_layout::armyTypeStride == 3) == setup->codexArmyType) &&
             (category(unitType) == setup->category))
         {
             setup->rows.at(setup->total++) = unitType;
@@ -163,7 +166,7 @@ void selectPage(Game * game, const char * name)
         // Some entries have their own article but share the unit type's portrait.
         if ((u != nullptr) && !probeAsset(game->root, path.data()))
         {
-            text::write(path, "pedia/unit%d.tga", u->type % codex_layout::keyModulus);
+            text::write(path, "pedia/unit%d.tga", u->auxiliarySpriteKey % codex_layout::keyModulus);
         }
 
         imageLoad(game->root, path.data(), &setup->photo, true);
@@ -188,7 +191,7 @@ void selectPage(Game * game, const char * name)
 bool openCodex(Game * game)
 {
     Setup * setup = &game->setup;
-    setup->rows.allocate(game->catalog.unitTypeCount);
+    setup->rows.allocate(game->catalogue.unitTypeCount);
     setup->plane.allocate(art::previewArea);
 
     if (!setup->rows || !setup->plane || !readAsset(game->root, "char77.fnt", &setup->small_font) ||
@@ -197,12 +200,12 @@ bool openCodex(Game * game)
         return false;
     }
 
-    const UnitType * initial = game->quick ? game->quick->roster.codex_unit : setup->codexUnit;
+    const UnitType * initial = game->quickBattleSetup ? game->quickBattleSetup->companyScreen.codex_unit : setup->codexUnit;
 
     if ((initial != nullptr) && (category(initial) >= 0))
     {
         setup->category = category(initial);
-        setup->faction = static_cast<int>(initial->key / codex_layout::factionStride == 3);
+        setup->codexArmyType = static_cast<int>(initial->key / codex_layout::armyTypeStride == 3);
     }
 
     directory(game);
@@ -287,9 +290,9 @@ void codexSelect(Game * game, int id)
 
     if (id == codex_id::credits)
     {
-        if (game->session.owner == game->session.turn)
+        if (game->session.viewer == game->session.currentPlayer)
         {
-            playMovie(game, "video/Scene18.smk");
+            playCinematic(game, "video/Scene18.smk");
             startTrack(game, game->session.battle ? game->playlist.at(game->track_index) : 1);
         }
 
@@ -304,7 +307,7 @@ void codexSelect(Game * game, int id)
         }
         else
         {
-            setup->faction = id - codex_id::imperial;
+            setup->codexArmyType = id - codex_id::imperial;
         }
 
         directory(game);
@@ -419,7 +422,7 @@ void drawRows(Game * game)
         const int w = rect.w - 18;
         fill(surface,
              Rect{.x = rect.x, .y = y, .w = w, .h = codex_layout::rowHeight},
-             game->quick ? codex_layout::activeRow : 0);
+             game->quickBattleSetup ? codex_layout::activeRow : 0);
         fill(surface, Rect{.x = rect.x, .y = y, .w = w, .h = 1}, palette::highlight);
         fill(surface, Rect{.x = rect.x, .y = y + codex_layout::rowEdge, .w = w, .h = 1}, palette::dim);
         blit(surface, &icon, art::iconIndex(unitType->icon), rect.x + 2, y + codex_layout::iconTop, true);
@@ -493,27 +496,27 @@ void armourCaption(const UnitType * unitType, std::array<char, game_limits::labe
 
 } // namespace
 
-void weaponStats(Game * game, const Weapon * weapon, int qty, int accuracy, int x, int y)
+void weaponStats(Game * game, const Weapon * weapon, int quantity, int baseHitChance, int x, int y)
 {
-    if (qty == 0)
+    if (quantity == 0)
     {
-        qty = 1;
+        quantity = 1;
     }
 
     std::array<char, codex_layout::fieldBytes> text{};
-    text::write(text, "%d", qty);
+    text::write(text, "%d", quantity);
     caption(game, x, y, text.data(), codex_id::white);
     caption(game,
-            x + (qty >= codex_layout::twoDigits ? codex_layout::twoDigitInset : codex_layout::singleDigitInset),
+            x + (quantity >= codex_layout::twoDigits ? codex_layout::twoDigitInset : codex_layout::singleDigitInset),
             y,
             (weapon != nullptr) ? weapon->name.data() : "Selected Weapon",
             codex_id::white);
     const std::array<int, 4> values = {
         {
             (weapon != nullptr) && (weapon->range != 255) ? weapon->range : 0,
-            (weapon != nullptr) ? weapon->multiplier : 0,
+            (weapon != nullptr) ? weapon->rateOfFire : 0,
             (weapon != nullptr) && (weapon->penetration > 0) ? weapon->penetration : 0,
-            accuracy,
+            baseHitChance,
         },
     };
     const std::array<int, 4> offsets = {{122, 140, 170, 195}};
@@ -551,35 +554,35 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
     }
 
     paintText(&game->surface, game->font.asFile(), unitType->name.data(), x + 3, y + 3, codex_id::white);
-    text::write(text, "Move: %d", 2 * unitType->speed);
+    text::write(text, "Move: %d", 2 * unitType->halfMovementRate);
     caption(game, x + 3, y + codex_layout::firstLine, text.data(), codex_id::accent);
     armourCaption(unitType, text);
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::firstLine, text.data(), codex_id::accent);
     text::write(text, "Close Assault: %d", unitType->closeAssaultFactor);
     caption(game, x + 3, y + codex_layout::secondLine, text.data(), codex_id::accent);
-    text::write(text, "Cost: %d", unitType->price);
+    text::write(text, "Cost: %d", unitType->cost);
     caption(game, -x - codex_layout::rightEdge, y + codex_layout::secondLine, text.data(), codex_id::accent);
     int heading = y + codex_layout::shortHeading;
 
-    if (unitType->category != 0U)
+    if (unitType->transportCapacity != 0U)
     {
-        text::write(text, "Transports %d", static_cast<int8_t>(unitType->category));
+        text::write(text, "Transports %d", static_cast<int8_t>(unitType->transportCapacity));
         caption(game, x + 3, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         heading = y + codex_layout::longHeading;
     }
 
-    if ((unitType->capacity != 0U) || (static_cast<int8_t>(unitType->limit) > 1))
+    if ((unitType->shields != 0U) || (static_cast<int8_t>(unitType->hits) > 1))
     {
-        if (unitType->capacity != 0U)
+        if (unitType->shields != 0U)
         {
-            const int shields = binary::signExtend(unitType->capacity);
+            const int shields = binary::signExtend(unitType->shields);
             const char * kind = "Power Fields";
 
-            if (unitType->shield_mode == 1)
+            if (unitType->shieldType == shield_type::voidShield)
             {
                 kind = "Void Shields";
             }
-            else if (unitType->shield_mode == 4)
+            else if (unitType->shieldType == shield_type::kustomForceField)
             {
                 kind = "Kustom Field";
             }
@@ -588,12 +591,12 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
             caption(game, x + codex_layout::middleColumn, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         }
 
-        text::write(text, "%d Hits", static_cast<int8_t>(unitType->limit));
+        text::write(text, "%d Hits", static_cast<int8_t>(unitType->hits));
         caption(game, -x - codex_layout::rightEdge, y + codex_layout::thirdLine, text.data(), codex_id::accent);
         heading = y + codex_layout::longHeading;
     }
 
-    fill(&game->surface, Rect{.x = x + 2, .y = heading - 4, .w = codex_layout::ruleWidth, .h = 1}, codex_layout::ruleColor);
+    fill(&game->surface, Rect{.x = x + 2, .y = heading - 4, .w = codex_layout::ruleWidth, .h = 1}, codex_layout::ruleColour);
     const std::array<int, 5> keys = {{1040, 1050, 1045, 1060, 1070}};
     const std::array<int, 5> offsets = {{3, 108, 138, 152, 181}};
 
@@ -614,7 +617,7 @@ void templateStats(Game * game, const UnitType * unitType, int x, int y)
             continue;
         }
 
-        weaponStats(game, unitType->weapon.at(i), unitType->first.at(i), unitType->second.at(i), x + 3, line);
+        weaponStats(game, unitType->weapon.at(i), unitType->weaponsInSlot.at(i), unitType->baseHitChance.at(i), x + 3, line);
         line += art::fontHeight(game->setup.small_font) + 2;
     }
 }
@@ -641,7 +644,7 @@ void drawCodex(Game * game)
         art::drawPreview(game, setup->preview, codex_layout::previewBounds, art::previewWidth / 2, 0, game->now);
     }
 
-    if (game->quick)
+    if (game->quickBattleSetup)
     {
         fill(&game->surface,
              Rect{
@@ -650,7 +653,7 @@ void drawCodex(Game * game)
                  .w = codex_layout::hintWidth,
                  .h = art::fontHeight(game->font),
              },
-             quick_ui::paper);
+             quick_battle_ui::paper);
         paintText(&game->surface,
                   game->font.asFile(),
                   setup->hint.data(),

@@ -7,5 +7,6 @@ namespace art
 {
 
 inline constexpr std::array<uint8_t, @menu_size@> menuPng = {@menu_bytes@};
+inline constexpr std::array<uint8_t, @icon_size@> iconPng = {@icon_bytes@};
 
 } // namespace art

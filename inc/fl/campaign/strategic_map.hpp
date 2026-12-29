@@ -2,7 +2,7 @@
 
 #include "fl/battle/limits.hpp"
 #include "fl/buffer.hpp"
-#include "fl/campaign/forces.hpp" // IWYU pragma: export
+#include "fl/campaign/regiments.hpp" // IWYU pragma: export
 #include "fl/core/input.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/surface.hpp"
@@ -53,7 +53,7 @@ struct StrategicMap
     int actions;
     int hover;
     int focus;
-    int previous_budget;
+    int previousResourcePoints;
     bool tint;
     bool briefing;
     bool clear_hint;
@@ -64,17 +64,17 @@ struct StrategicMap
     Asset article;
     std::array<std::array<char, game_limits::labelBytes>, 2> status;
     std::array<char, game_limits::messageBytes> leave;
-    std::array<char, game_limits::messageBytes> turn;
+    std::array<char, game_limits::messageBytes> campaignTurnPrompt;
 };
 
-int regionHop(const Session * s, int origin, int goal);
-bool openStrategicMap(Game * g, bool reinforce);
-void resumeStrategicMap(Game * g);
-void selectForce(Session * s, int index);
-void moveCard(Session * s, int dest, int src);
-void finishForce(Session * s);
-bool settleRegion(Game * g);
-bool resumeDefense(Game * g);
-void requestedScenes(Game * g, bool all);
-void drawStrategicMap(Game * g);
-void handleStrategicMapInput(Game * g, Input in);
+int regionHop(const Session * session, int origin, int goal);
+bool openStrategicMap(Game * game, bool reinforce);
+void resumeStrategicMap(Game * game);
+void selectCampaignRegiment(Session * session, int index);
+void moveCard(Session * session, int destination, int source);
+void finishCampaignRegiment(Session * session);
+bool settleRegion(Game * game);
+bool resumeDefence(Game * game);
+void requestedScenes(Game * game, bool all);
+void drawStrategicMap(Game * game);
+void handleStrategicMapInput(Game * game, Input input);

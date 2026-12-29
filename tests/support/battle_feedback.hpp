@@ -1,7 +1,8 @@
 #pragma once
 
+#include "fl/audio/battle_sound.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <new>
@@ -36,6 +37,7 @@ struct BattleFeedback
         game->options.effects = 57;
         game->options.voices = 39;
         samples.clear();
+        battle_sound::listen(*game);
         game->observeSample = [](const char * site, int key, int volume, int pan)
         { samples.push_back({.site = site, .key = key, .volume = volume, .pan = pan}); };
     }

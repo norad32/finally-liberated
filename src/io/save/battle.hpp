@@ -1,16 +1,19 @@
 #pragma once
 
+#include "fl/io/save.hpp"
+#include "fl/io/save/save_game.hpp"
+#include <expected>
+
 struct Game;
-struct Reader;
 struct Session;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
-[[nodiscard]] bool canSaveBattle(const Session & session, int slot);
-void writeBattle(Writer & writer, const Session & session);
-[[nodiscard]] bool restoreBattle(Reader & reader, Game & game);
+[[nodiscard]] std::expected<void, SaveError> canSaveBattle(const Session & session, int saveSlotNumber);
+[[nodiscard]] std::optional<SavedBattle> captureBattle(const Session & session);
+[[nodiscard]] bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game);
 
 } // namespace save_io

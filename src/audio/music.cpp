@@ -139,8 +139,7 @@ void beginTrack(Game & game, int track, int volume)
 
 void enqueue(audio::Fades & fades, unsigned duration_ms, int track)
 {
-    // Win32 arms each request separately. A third request is discarded,
-    // even if it is the second half of a change of track.
+    // A third request is discarded even if it completes a track change.
     const audio::Transition request{.interval_ms = duration_ms / maximumLevel, .track = track};
 
     if (fades.current.interval_ms == 0)
@@ -155,7 +154,7 @@ void enqueue(audio::Fades & fades, unsigned duration_ms, int track)
 
 void updateTheme(Game & game)
 {
-    // Staging a save or neighboring battle can cross the menu internally.
+    // Staging a save or neighbouring battle can cross the menu internally.
     // Only dispatch the theme when that screen reaches the host.
     if ((game.screen != Screen::Menu) && (game.screen != Screen::StrategicMap))
     {
@@ -267,7 +266,7 @@ void startTrack(Game * game, int track)
     if (game->session.battle)
     {
         constexpr int mutedTicks = 3;
-        game->session.battle->music_delay = (game->requested_volume == 0) ? mutedTicks : 0;
+        game->session.battleView->music_delay = (game->requested_volume == 0) ? mutedTicks : 0;
     }
 
     if (game->audio_unavailable || (game->requested_volume == 0))
@@ -289,7 +288,7 @@ void startTrack(Game * game, int track)
 void pollPlaylist(Game * game, int ticks)
 {
     constexpr int afterTrackTicks = 2;
-    int & delay = game->session.battle->music_delay;
+    int & delay = game->session.battleView->music_delay;
 
     if (delay == 0)
     {

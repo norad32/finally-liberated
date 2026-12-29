@@ -1,68 +1,70 @@
 #include "io/save/roster_detachment.hpp"
-#include "fl/battle.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/record_size.hpp"
+#include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
-#include "io/save/writer.hpp"
-#include <utility>
+#include "io/save/load_log.hpp"
+#include <algorithm>
+#include <cstdint>
 
 namespace save_io
 {
 
-void writeRosterDetachment(Writer & writer,
-                           const PlayerRoster & roster,
-                           const DetachmentCard & card,
-                           int index,
-                           RosterKind kind)
+roster_file::DetachmentRecord
+captureRosterDetachment(const RegimentRoster & roster, const DetachmentCard & card, int index, RosterKind kind)
 {
     const bool campaign = kind == RosterKind::Campaign;
     const int startingExperience = kind == RosterKind::QuickBattle ? card.experience : 1;
-    put8(&writer, campaign ? roster.experience.at(index) : startingExperience);
-    put8(&writer, kind == RosterKind::Preset ? index + 1 : roster.serial.at(index));
-    append(&writer, roster.names.at(index).data(), record_size::titleBytes);
-    put8(&writer, campaign ? roster.strength.at(index) : card.count);
-
-    // Only the three-byte survivor mask is big-endian. The card key is little-endian.
-    const unsigned live = campaign ? roster.live.at(index) : regiment_field::liveUnits(card.count);
-    put8(&writer, live >> binary::wordBits);
-    put8(&writer, live >> binary::byteBits);
-    put8(&writer, live);
-    put16(&writer, card.key);
-    put8(&writer, roster.status.at(index));
-    put8(&writer, roster.understrength.at(index));
-    put8(&writer, roster.tail.at(index));
+    roster_file::DetachmentRecord record;
+    record.experience = campaign ? roster.experience.at(index) : startingExperience;
+    record.serial = kind == RosterKind::Preset ? index + 1 : roster.serial.at(index);
+    std::copy_n(roster.detachmentCommanders.at(index).begin(), record.name.size(), record.name.begin());
+    record.strength = campaign ? roster.strength.at(index) : card.count;
+    const unsigned live = campaign ? roster.live.at(index) : regiment_record::liveUnits(card.count);
+    record.live = {
+        static_cast<uint8_t>(live >> binary::wordBits),
+        static_cast<uint8_t>(live >> binary::byteBits),
+        static_cast<uint8_t>(live),
+    };
+    record.card = card.key;
+    record.status = roster.status.at(index);
+    record.hasMissingUnits = roster.hasMissingUnits.at(index);
+    record.home = roster.tail.at(index);
+    return record;
 }
 
-bool restoreQuickDetachments(MatchState & match, const Catalog & catalog, const Regiment & army, int side)
+bool restoreQuickBattleDetachments(LoadLog & log,
+                                   Session & session,
+                                   const Catalogue & catalogue,
+                                   const Regiment & army,
+                                   int armyIndex)
 {
-    auto & cards = side != 0 ? match.opponent : match.local;
-    auto & roster = match.roster.at(side);
+    Army & target = session.armies.at(armyIndex);
+    auto & roster = session.armies.at(armyIndex).roster;
 
     for (int i = 0; i < army.detachmentCount; i++)
     {
-        // The purchased roster is full strength. Casualties belong to the tactical list.
-        const DetachmentCard * card = findDetachmentCard(&catalog, army.keys.at(i));
+        const DetachmentCard * card = findDetachmentCard(&catalogue, army.keys.at(i));
 
-        if ((card == nullptr) || (card->count == 0) || std::cmp_not_equal(card->count, army.strength.at(i)))
+        if ((card == nullptr) || (card->count == 0))
+        {
+            return log.reject(LoadFailure::ContentMissing, "unknown detachment {}", army.keys.at(i));
+        }
+
+        if (!log.expect("units of a detachment", army.strength.at(i), card->count))
         {
             return false;
         }
 
-        cards.at(i) = card;
-
-        if (side != 0)
-        {
-            match.enemyDetachmentSlot.at(i) = army.slots.at(i);
-        }
-        else
-        {
-            match.localDetachmentSlot.at(i) = army.slots.at(i);
-        }
-
-        match.detachmentCompany.at(side).at(i) = army.company.at(i);
+        target.cards.at(i) = card;
+        target.detachmentSlots.at(i) = army.detachmentSlots.at(i);
+        target.company.at(i) = army.company.at(i);
         roster.serial.at(i) = army.serial.at(i);
-        roster.names.at(i) = army.names.at(i);
+        roster.detachmentCommanders.at(i) = army.detachmentCommanders.at(i);
     }
 
     return true;

@@ -1,25 +1,27 @@
 target_sources(fl_game PRIVATE
-    aircraft_pose.cpp
+    flyer_pose.cpp
     battle.cpp
     battle_detachment.cpp
     battle_header.cpp
     battle_player.cpp
     battle_unit.cpp
-    campaign_forces.cpp
+    campaign_regiments.cpp
     campaign_regions.cpp
-    campaign_stage.cpp
+    campaign_turn.cpp
     company_header.cpp
     detachment_header.cpp
     equipment.cpp
-    fallen.cpp
-    fields.cpp
+    losses.cpp
+    moving_barrages.cpp
     header.cpp
+    load_log.cpp
     objectives.cpp
     player_header.cpp
-    reserves.cpp
+    transfer_list.cpp
     roster.cpp
     roster_company.cpp
     roster_detachment.cpp
+    save_game.cpp
     selection.cpp
     session.cpp
     squad_pose.cpp

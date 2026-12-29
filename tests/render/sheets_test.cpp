@@ -53,19 +53,19 @@ TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RejectZeroDurationIdleFrame", "
     CHECK_FALSE(loadSprites(game.get()));
 }
 
-TEST_CASE_METHOD(Deployment, "LoadSprites_Should_SkipOtherSide_If_StartingHotseatDeployment", "[render][sheets]")
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_SkipOtherArmy_If_StartingHotseatDeployment", "[render][sheets]")
 {
-    game->session.hotseat = true;
-    game->session.units.front().side = 1;
+    game->session.armies.at(1).human = true;
+    game->session.units.front().armyIndex = 1;
     directions(7);
     CHECK(loadSprites(game.get()));
 }
 
-TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RequireOtherSide_If_RestoringHotseat", "[render][sheets]")
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_RequireOtherArmy_If_RestoringHotseat", "[render][sheets]")
 {
-    game->session.hotseat = true;
+    game->session.armies.at(1).human = true;
     game->session.restored = true;
-    game->session.units.front().side = 1;
+    game->session.units.front().armyIndex = 1;
     directions(7);
     CHECK_FALSE(loadSprites(game.get()));
 }

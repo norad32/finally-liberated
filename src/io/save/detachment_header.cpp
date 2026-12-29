@@ -1,12 +1,17 @@
 #include "io/save/detachment_header.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/catalog.hpp"
-#include "fl/io/reader.hpp"
+#include "fl/io/catalogue.hpp"
+#include "fl/io/regiment_record.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include "fl/session.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -17,11 +22,8 @@ namespace save_io
 namespace
 {
 
-constexpr unsigned emptyDetachment = 0x40U;
-constexpr unsigned parkedDetachment = 0x200000U;
-constexpr unsigned detachmentState = parkedDetachment | slot_rules::spent;
+constexpr unsigned detachmentState = detachment_flag::parked | detachment_flag::done;
 
-// The card determines the order, including types with no survivors.
 bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
 {
     for (int i = 0; i < card.count; i++)
@@ -42,16 +44,16 @@ bool collectUnitTypes(DetachmentHeader & header, const DetachmentCard & card)
     return true;
 }
 
-bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentContext context)
+bool countUnits(DetachmentHeader & header, const Session & session, DetachmentContext context)
 {
     // Never rewind: returning to an earlier type would split its run.
     auto * run = header.runs.begin();
 
-    for (int i = 0; i < match.count; i++)
+    for (int i = 0; i < session.count; i++)
     {
-        const Unit & unit = match.units.at(i);
+        const Unit & unit = session.units.at(i);
 
-        if ((unit.side != context.side) || (unit.detachment != context.index) || unit.detached)
+        if ((unit.armyIndex != context.armyIndex) || (unit.detachment != context.index) || unit.detached)
         {
             continue;
         }
@@ -67,114 +69,98 @@ bool countUnits(DetachmentHeader & header, const MatchState & match, DetachmentC
         header.count++;
     }
 
-    header.count += match.vacancies.at(context.side).at(context.index);
-    return (header.count == 0) == ((header.flags & emptyDetachment) != 0U);
+    header.count += session.armies.at(context.armyIndex).missingUnits.at(context.index);
+    return (header.count == 0) == ((header.flags & detachment_flag::empty) != 0U);
 }
 
-bool assignSlot(Session & session,
-                DetachmentContext context,
-                int rosterIndex,
-                int slot,
-                const DetachmentCard & card,
-                bool computer)
+bool assignDetachmentSlot(Session & session,
+                          DetachmentContext context,
+                          int rosterIndex,
+                          int detachmentSlot,
+                          const DetachmentCard & card,
+                          bool computerControlled)
 {
-    const int side = context.side;
+    const int armyIndex = context.armyIndex;
     const int index = context.index;
-    auto & cards = side != 0 ? session.opponent : session.local;
-    const auto & companies = session.detachmentCompany.at(side);
-    const bool quick = (session.flags & match_flag::quickBattle) != 0;
+    Army & army = session.armies.at(armyIndex);
+    const auto & companies = army.company;
+    const bool quickBattle = (session.flags & session_flag::quickBattle) != 0;
 
-    if (!computer)
+    if (!computerControlled)
     {
-        const int expected = side != 0 ? session.enemyDetachmentSlot.at(index) : session.localDetachmentSlot.at(index);
-
-        if ((cards.at(index) != &card) || (expected != slot))
+        if ((army.cards.at(index) != &card) || (army.detachmentSlots.at(index) != detachmentSlot))
         {
             return false;
         }
     }
-    else if (!quick)
+    else if (!quickBattle)
     {
-        const Regiment & enemy = battleRegion(&session)->enemy;
+        const Regiment & enemy = battleRegion(session)->enemy;
 
-        if ((rosterIndex >= enemy.detachmentCount) || std::cmp_not_equal(slot, enemy.slots.at(rosterIndex)) ||
+        if ((rosterIndex >= enemy.detachmentCount) ||
+            std::cmp_not_equal(detachmentSlot, enemy.detachmentSlots.at(rosterIndex)) ||
             (enemy.keys.at(rosterIndex) != card.key) || (enemy.company.at(rosterIndex) != companies.at(index)))
         {
             return false;
         }
     }
 
-    if (side != 0)
+    if ((armyIndex != 0) && quickBattle && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
+        (detachmentSlot <= army.detachmentSlots.at(index - 1)))
     {
-        if (quick && (index != 0) && (companies.at(index - 1) == companies.at(index)) &&
-            std::cmp_less_equal(slot, session.enemyDetachmentSlot.at(index - 1)))
-        {
-            return false;
-        }
-
-        session.enemyDetachmentSlot.at(index) = static_cast<uint8_t>(slot);
-    }
-    else
-    {
-        session.localDetachmentSlot.at(index) = slot;
+        return false;
     }
 
-    cards.at(index) = &card;
+    army.detachmentSlots.at(index) = detachmentSlot;
+    army.cards.at(index) = &card;
     return true;
 }
 
-int deploymentPoints(MatchState & match,
-                     DetachmentContext context,
-                     const DetachmentCard & card,
-                     bool computer,
-                     DetachmentHeader & header)
+int detachmentCost(Session & session,
+                   DetachmentContext context,
+                   const DetachmentCard & card,
+                   bool computerControlled,
+                   DetachmentHeader & header)
 {
-    if (computer || (match.force_count == 0))
+    if (computerControlled || (session.campaignRegimentCount == 0))
     {
-        return card.price;
+        return card.cost;
     }
 
-    // Vacancies count towards size, but not towards the suppression baseline.
-    const PlayerRoster & roster = match.roster.at(context.side);
+    // Missing units count towards size, but not towards the suppression baseline.
+    const RegimentRoster & roster = session.armies.at(context.armyIndex).roster;
     const unsigned live = roster.live.at(context.index);
-    int points = 0;
+    int detachmentCost = 0;
 
     for (int i = 0; i < card.count; i++)
     {
         const UnitType * type = card.unitTypes.at(i);
 
-        if ((live & regiment_field::unitBit(i)) != 0U)
+        if ((live & regiment_record::unitBit(i)) != 0U)
         {
-            points += type->price;
+            detachmentCost += type->cost;
         }
         else
         {
-            // collectUnitTypes has already assigned every card entry to a run.
             std::ranges::find(header.runs, type, &UnitRun::type)->capacity--;
         }
     }
 
-    match.vacancies.at(context.side).at(context.index) = card.count - roster.strength.at(context.index);
-    return points;
+    session.armies.at(context.armyIndex).missingUnits.at(context.index) = card.count - roster.strength.at(context.index);
+    return detachmentCost;
 }
 
-bool readRuns(Reader & reader, DetachmentHeader & header, int vacancies)
+bool restoreRuns(LoadLog & log, const battle_file::DetachmentRecord & record, DetachmentHeader & header, int missingUnits)
 {
-    for (const auto & run : header.runs)
+    int total = missingUnits;
+
+    for (size_t i = 0; i < header.runs.size(); i++)
     {
-        if (word(&reader) != (run.type != nullptr ? run.type->key : 0))
-        {
-            return false;
-        }
-    }
+        UnitRun & run = header.runs.at(i);
+        run.live = record.live.at(i);
 
-    int total = vacancies;
-
-    for (auto & run : header.runs)
-    {
-        run.live = word(&reader);
-
-        if (run.live > run.capacity)
+        if (!log.expect("unit type", record.unitTypes.at(i), run.type != nullptr ? run.type->key : 0) ||
+            !log.inRange("units of a type", run.live, 0, run.capacity))
         {
             return false;
         }
@@ -182,131 +168,125 @@ bool readRuns(Reader & reader, DetachmentHeader & header, int vacancies)
         total += static_cast<int>(run.live);
     }
 
-    return !reader.failed && (total == header.count);
+    return log.expect("units", total, header.count);
 }
 
 } // namespace
 
-int DetachmentHeader::missingUnitPoints() const
+std::optional<battle_file::DetachmentRecord>
+captureDetachmentHeader(const Session & session, DetachmentContext context, const DetachmentCard & card)
 {
-    int points = 0;
+    const auto [armyIndex, index, experience] = context;
+    const int detachmentSlot = session.armies.at(armyIndex).detachmentSlots.at(index);
+    DetachmentHeader header{.flags = session.armies.at(armyIndex).detachmentFlags.at(index)};
 
-    for (const auto & run : runs)
+    if (!collectUnitTypes(header, card) || !countUnits(header, session, context) || (header.count > card.count))
     {
-        if (run.type != nullptr)
-        {
-            points += static_cast<int>(run.capacity - run.live) * run.type->price;
-        }
+        return std::nullopt;
     }
 
-    return points;
+    const Army & army = session.armies.at(armyIndex);
+    battle_file::DetachmentRecord record;
+    record.facing = board::facing(army.anchors.at(index).facing);
+    record.units = header.count;
+    record.rows = 1;
+    record.columns = slot_rules::lineFormation;
+    record.flags = header.flags;
+    record.armyIndex = armyIndex;
+    record.detachmentSlot = detachmentSlot;
+    record.detachmentCost = army.baseline.at(index);
+    record.experience = experience;
+    record.losses = army.losses.at(index);
+    record.card = card.key;
+
+    for (size_t i = 0; i < header.runs.size(); i++)
+    {
+        const UnitRun & run = header.runs.at(i);
+        record.unitTypes.at(i) = run.type != nullptr ? run.type->key : 0;
+        record.live.at(i) = run.live;
+    }
+
+    return record;
 }
 
-bool writeDetachmentHeader(Writer & writer, const MatchState & match, DetachmentContext context, const DetachmentCard & card)
+std::optional<DetachmentHeader> restoreDetachmentHeader(LoadLog & log,
+                                                        const battle_file::DetachmentRecord & record,
+                                                        Session & session,
+                                                        const Catalogue & catalogue,
+                                                        DetachmentContext context,
+                                                        int rosterIndex)
 {
-    const auto [side, index, experience] = context;
-    const int slot = side != 0 ? match.enemyDetachmentSlot.at(index) : match.localDetachmentSlot.at(index);
-    DetachmentHeader header{.flags = match.detachmentFlags.at(side).at(index)};
+    const auto [armyIndex, index, experience] = context;
+    DetachmentHeader header{.count = record.units, .flags = record.flags};
+    const int detachmentSlot = record.detachmentSlot;
+    const int baseline = record.detachmentCost;
+    const int key = record.card;
 
-    if (!collectUnitTypes(header, card) || !countUnits(header, match, context) || (header.count > card.count))
-    {
-        return false;
-    }
-
-    put16(&writer, board::heading(match.anchors.at(side).at(index).facing));
-    put16(&writer, header.count);
-    put16(&writer, 1);
-    put16(&writer, slot_rules::formationWidth);
-    put32(&writer, header.flags);
-    put16(&writer, side);
-    put16(&writer, slot);
-    put16(&writer, 0);
-    put16(&writer, match.baseline.at(side).at(index));
-    put16(&writer, experience);
-    put16(&writer, match.losses.at(side).at(index));
-    put16(&writer, card.key);
-
-    for (const auto & run : header.runs)
-    {
-        put16(&writer, run.type != nullptr ? run.type->key : 0);
-    }
-
-    for (const auto & run : header.runs)
-    {
-        put16(&writer, run.live);
-    }
-
-    return !writer.failed;
-}
-
-std::optional<DetachmentHeader>
-readDetachmentHeader(Reader & reader, Session & session, const Catalog & catalog, DetachmentContext context, int rosterIndex)
-{
-    const auto [side, index, experience] = context;
-    const int facing = word(&reader);
-    DetachmentHeader header{.count = word(&reader)};
-
-    if ((facing > slot_rules::lastHeading) || (word(&reader) != 1) || (word(&reader) != slot_rules::formationWidth))
+    if (!log.inRange("facing", record.facing, 0, slot_rules::lastFacing) || !log.expect("rows", record.rows, 1) ||
+        !log.expect("columns", record.columns, slot_rules::lineFormation) ||
+        !log.expect("army number", record.armyIndex, armyIndex) || !log.inRange("detachment slot", detachmentSlot, 1, 4) ||
+        !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
     }
 
-    header.flags = dword(&reader);
+    if ((header.flags & ~detachmentState) != (header.count == 0 ? detachment_flag::empty : 0U))
+    {
+        log.reject(LoadFailure::Damaged, "flags {:#x} with {} units", header.flags, header.count);
+        return std::nullopt;
+    }
 
-    if (((header.flags & ~detachmentState) != (header.count == 0 ? emptyDetachment : 0U)) ||
-        std::cmp_not_equal(word(&reader), side))
+    if (record.losses < 0)
+    {
+        log.reject(LoadFailure::Damaged, "losses {}", record.losses);
+        return std::nullopt;
+    }
+
+    session.armies.at(armyIndex).detachmentFlags.at(index) = header.flags;
+    session.armies.at(armyIndex).losses.at(index) = record.losses;
+    const DetachmentCard * card = findDetachmentCard(&catalogue, key);
+
+    if (card == nullptr)
+    {
+        log.reject(LoadFailure::ContentMissing, "unknown detachment {}", key);
+        return std::nullopt;
+    }
+
+    const bool computerControlled = !isHuman(session, armyIndex);
+
+    if ((card->count == 0) || !log.inRange("units", header.count, 0, card->count))
     {
         return std::nullopt;
     }
 
-    session.detachmentFlags.at(side).at(index) = header.flags;
-    const int slot = word(&reader);
+    if (!assignDetachmentSlot(session, context, rosterIndex, detachmentSlot, *card, computerControlled))
+    {
+        log.reject(LoadFailure::Damaged, "detachment {} in detachment slot {} isn't the one of the army", key, detachmentSlot);
+        return std::nullopt;
+    }
 
-    if ((slot < 1) || (slot > 4) || (word(&reader) != 0U))
+    constexpr unsigned flyerMask = unit_type_flag::classMask | unit_type_flag::strikeCraft;
+    constexpr unsigned strikeCraftFlags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
+    const bool parkedStrikeCraft =
+        ((computerControlled && (session.campaignRegimentCount != 0)) || ((session.flags & session_flag::quickBattle) != 0)) &&
+        ((card->unitTypes.front()->flags & flyerMask) == strikeCraftFlags);
+
+    if (((header.flags & detachment_flag::parked) != 0U) != parkedStrikeCraft)
+    {
+        log.reject(LoadFailure::Damaged, "flags {:#x} for detachment {}", header.flags, key);
+        return std::nullopt;
+    }
+
+    if ((baseline == 0) || !collectUnitTypes(header, *card) ||
+        !log.expect("cost", baseline, detachmentCost(session, context, *card, computerControlled, header)))
     {
         return std::nullopt;
     }
 
-    const int baseline = word(&reader);
+    session.armies.at(armyIndex).baseline.at(index) = static_cast<int16_t>(baseline);
+    session.armies.at(armyIndex).anchors.at(index).facing = record.facing;
 
-    if (std::cmp_not_equal(word(&reader), experience))
-    {
-        return std::nullopt;
-    }
-
-    auto & losses = session.losses.at(side).at(index);
-    losses = binary::signedWord(&reader);
-
-    if (losses < 0)
-    {
-        return std::nullopt;
-    }
-
-    const DetachmentCard * card = findDetachmentCard(&catalog, word(&reader));
-    const bool computer = (side != session.owner) && !session.hotseat;
-
-    if ((card == nullptr) || (card->count == 0) || (header.count > card->count) || (baseline == 0) ||
-        !assignSlot(session, context, rosterIndex, slot, *card, computer))
-    {
-        return std::nullopt;
-    }
-
-    constexpr unsigned aircraftMask = unit_type_flag::kindMask | unit_type_flag::strikeCraft;
-    constexpr unsigned strikeAircraft = unit_type_flag::aircraft | unit_type_flag::strikeCraft;
-    const bool strike = ((computer && (session.force_count != 0)) || ((session.flags & match_flag::quickBattle) != 0)) &&
-                        ((card->unitTypes.front()->flags & aircraftMask) == strikeAircraft);
-
-    if ((((header.flags & parkedDetachment) != 0U) != strike) || !collectUnitTypes(header, *card) ||
-        (deploymentPoints(session, context, *card, computer, header) != baseline))
-    {
-        return std::nullopt;
-    }
-
-    session.baseline.at(side).at(index) = static_cast<int16_t>(baseline);
-    // Only the facing is serialized. Unit positions are restored separately.
-    session.anchors.at(side).at(index).facing = facing;
-
-    if (!readRuns(reader, header, session.vacancies.at(side).at(index)))
+    if (!restoreRuns(log, record, header, session.armies.at(armyIndex).missingUnits.at(index)))
     {
         return std::nullopt;
     }

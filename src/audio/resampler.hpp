@@ -23,8 +23,8 @@ inline constexpr int maximumLevel = 127;
     constexpr double attenuationPerOctave = 600.0;
     constexpr unsigned fullGain = 65'535;
     const int attenuation = static_cast<int>(attenuationScale * log10(static_cast<double>(level) / maximumLevel));
-    const unsigned quantized = static_cast<unsigned>(fullGain * exp2(attenuation / attenuationPerOctave));
-    return static_cast<float>(quantized) / fullGain;
+    const unsigned quantised = static_cast<unsigned>(fullGain * exp2(attenuation / attenuationPerOctave));
+    return static_cast<float>(quantised) / fullGain;
 }
 
 namespace filter
@@ -91,7 +91,7 @@ public:
 private:
     static constexpr unsigned maximumRate_Hz = 200'000;
     static constexpr uint64_t phaseMask = ~uint64_t{3};
-    // Equalize the 31-tap lead to the maximum DirectSound input frequency.
+    // Equalise the 31-tap lead to the maximum DirectSound input frequency.
     static constexpr int inputDelay = (((taps - 1) * maximumRate_Hz) + outputRate_Hz - 1) / outputRate_Hz;
     unsigned rate_;
     uint64_t step_;

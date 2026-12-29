@@ -1,25 +1,32 @@
 #include "io/save/battle.hpp"
-#include "fl/battle.hpp"
-#include "fl/battle/effects.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/state.hpp"
-#include "fl/battle/unit.hpp"
+#include "fl/campaign/regions.hpp"
 #include "fl/game.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
-#include "fl/io/save/fields.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include "fl/io/save/moving_barrages.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/runtime.hpp"
 #include "fl/session.hpp"
+#include "io/buildings.hpp"
 #include "io/save/battle_header.hpp"
 #include "io/save/battle_player.hpp"
 #include "io/save/battle_unit.hpp"
-#include "io/save/campaign_stage.hpp"
-#include "io/save/fallen.hpp"
-#include "io/save/format.hpp"
+#include "io/save/load_log.hpp"
+#include "io/save/losses.hpp"
 #include "io/save/objectives.hpp"
 #include "io/save/selection.hpp"
-#include "io/save/writer.hpp"
-#include "io/structures.hpp"
-#include <algorithm>
+#include <expected>
+#include <optional>
 #include <span>
+#include <utility>
 
 namespace save_io
 {
@@ -27,178 +34,194 @@ namespace save_io
 namespace
 {
 
-bool canSaveTurn(const Session & session, int slot, bool regional)
+bool canSavePhase(const Session & session, int saveSlotNumber)
 {
     const Battle & battle = *session.battle;
     const bool review = session.review != 0;
-    const bool extraRound = (regional || ((session.flags & match_flag::opening) != 0)) && review;
-    const int limit = combatRoundLimit(session, regional && (slot == 0)) + static_cast<int>(extraRound);
 
-    if ((battle.recorded_count != battle.fallen_count) || (session.round < 1) || (session.round > limit) ||
-        (battle.shot_count != 0) || ((battle.blast_count != 0) && (!review || (slot != 0))) || (battle.push_count != 0))
+    if ((battle.recordedCount != battle.lossCount) || (session.turn < 1) ||
+        (session.turn > longestBattle + static_cast<int>(review)) || (battle.shotCount != 0) ||
+        ((battle.blastCount != 0) && (!review || (saveSlotNumber != 0))) || (battle.pushCount != 0) ||
+        isMovingBarrageSpreading(battle))
     {
         return false;
     }
 
-    return (battle.pending == field_action::idle) ||
-           ((slot == 0) && ((battle.pending == field_action::handover) || (battle.pending == field_action::withdraw) ||
-                            (battle.pending == field_action::turnEffects)));
+    return battle.activity.idle() || ((saveSlotNumber == 0) && (battle.activity.is(BattleActivity::Handover) ||
+                                                                battle.activity.is(BattleActivity::MovingRoutedUnits) ||
+                                                                battle.activity.is(BattleActivity::MovingBarrages)));
 }
 
-bool canSaveMatch(const Session & session, int slot, bool regional)
+bool canSaveBattleState(const Session & session, int saveSlotNumber)
 {
-    const auto flags = session.flags & ~match_flag::tacticalSave;
-
-    if (!regional && (flags != match_flag::tutorial) && (flags != match_flag::quickBattle))
-    {
-        return (flags == match_flag::opening) && (session.difficulty == slot_rules::campaignDifficulty) &&
-               (session.enemy_region == 0);
-    }
-
-    if (((flags & match_flag::quickBattle) == 0) || (slot == 0))
+    if (((session.flags & session_flag::quickBattle) == 0) || (saveSlotNumber == 0))
     {
         return true;
     }
 
-    return ((session.side == faction_id::imperial) || (session.side == faction_id::ork)) &&
-           (session.faction.front() + session.faction.at(1) == slot_rules::factionSum) &&
-           (session.hotseat || (session.enemy_budget <= slot_rules::computerBudget));
+    return ((session.armyType == army_type::imperial) || (session.armyType == army_type::ork)) && hostile(session, 0, 1);
 }
 
-bool readBattleEntities(Reader & reader, Game & game, const BattleHeader & header)
+bool restoreOpponent(Session & session, const Catalogue & catalogue)
+{
+    Region & region = session.regions.at(session.enemyRegion);
+    Reader mobile = readerOf(region.mobile);
+
+    if (!region.mobile.empty() && !readRegiment(&mobile, &region.enemy, &catalogue))
+    {
+        return false;
+    }
+
+    return (session.campaignRegimentCount == 0) || (region.enemy.detachmentCount != 0);
+}
+
+bool restoreEntities(LoadLog & log, const SavedBattle & saved, Game & game, const BattleHeader & header)
 {
     Session & session = game.session;
-    Region & region = header.quick ? session.skirmish : session.regions.at(session.enemy_region);
+    Region & region = header.quickBattle ? session.quickBattleRegion : session.regions.at(session.enemyRegion);
 
-    if (!loadMap(game.root, header.quick ? session.quick_map.data() : region.map.data(), &session.map) ||
-        !restoreStructures(&reader, &session.map) || !readObjectives(reader, session, region, header.quick))
+    const char * map = header.quickBattle ? session.quick_battle_map.data() : region.map.data();
+
+    if (!loadMap(game.root, map, session.map))
+    {
+        return log.reject(LoadFailure::ContentMissing, "cannot load the map {}", map);
+    }
+
+    if (!restoreBuildings(saved.buildings, session.map))
+    {
+        return log.reject(LoadFailure::Damaged, "the buildings don't fit the map");
+    }
+
+    if (!restoreObjectives(log, saved.objectives, session, region, header.quickBattle) ||
+        !restorePlayers(log, saved.players, game))
     {
         return false;
     }
 
-    if (!readPlayers(reader, game) || (session.count == 0) || (session.units.front().side != 0) || !restorePassengers(&session))
+    if (session.count == 0)
     {
-        return false;
+        return log.reject(LoadFailure::Damaged, "no units are left");
     }
 
-    // Only the incoming force must have cleared its engagement counters at handover.
-    if ((header.pending != 0U) && (game.shared_turn == 0))
+    if (!restorePassengers(session))
     {
-        for (int i = 0; i < session.count; i++)
-        {
-            const Unit & unit = session.units.at(i);
-
-            if ((unit.side == session.turn) && (unit.engagements != 0))
-            {
-                return false;
-            }
-        }
+        return log.reject(LoadFailure::Damaged, "a passenger has no transport");
     }
 
-    return (session.review == 0) || (session.points == 0) || (session.enemy_points == 0);
+    return true;
 }
 
-bool prepareRestoredUnits(const Reader & reader, Session & session, Random & rng)
+void prepareRestoredUnits(Session & session, Random & random)
 {
-    if (reader.failed || (reader.left < slot_rules::selectionBytes))
-    {
-        return false;
-    }
-
     // Every load prepares the units once. Entering the controller adds a second pass;
     // a reload inside the battle loop returns directly to tactical play.
     for (int pass = 0; pass < (session.resumed_loop ? 1 : 2); pass++)
     {
         for (int i = 0; i < session.count; i++)
         {
-            scatterSquadMembers(&session.units.at(i), &rng);
+            positionSquadMembers(session.units.at(i), CosmeticRandom{random});
         }
     }
-
-    return true;
 }
 
-bool checkBattleFields(Session & session, const BattleHeader & header)
+// Only a hot-seat turn announcement survives entry. The current player and outgoing unit are saved separately.
+void restoreHandover(Session & session, BattleActivity activity)
 {
-    Battle & battle = *session.battle;
-
-    // The saved flag describes the previous setup. Its last Dragster may have been destroyed.
-    if (header.fields != static_cast<unsigned>(battle.fields))
+    if (isHotseat(session) && ((session.currentPlayer != session.viewer) || (activity == BattleActivity::Handover)))
     {
-        constexpr int fieldUnit = 3120;
-        const auto fallen = std::span{battle.fallen}.first(battle.fallen_count);
-
-        if ((header.fields == 0U) || !std::ranges::contains(fallen, fieldUnit, &Fallen::key))
-        {
-            return false;
-        }
+        session.battle->activity.handOver();
     }
-
-    // Only a hotseat player card survives entry. The turn and outgoing unit are saved separately.
-    const bool handover = session.hotseat && ((session.turn != session.owner) || (header.pending == field_action::handover));
-    battle.pending = handover ? field_action::handover : field_action::idle;
-    return true;
 }
 
 } // namespace
 
-bool canSaveBattle(const Session & session, int slot)
+std::expected<void, SaveError> canSaveBattle(const Session & session, int saveSlotNumber)
 {
-    const bool regional = isRegionalBattle(session);
-    return session.battle && canSaveTurn(session, slot, regional) && (slot >= 0) && canSaveMatch(session, slot, regional) &&
-           canSaveUnits(session, slot, regional);
-}
-
-void writeBattle(Writer & writer, const Session & session)
-{
-    writeBattleHeader(writer, session);
-    structure_io::write(writer, session.map);
-    writeObjectives(writer, session, *battleRegion(&session));
-    writePlayers(writer, session);
-    writeSelection(writer, session);
-
-    if (session.battle->pulse_count == 0)
+    if (!session.battle || !canSaveBattleState(session, saveSlotNumber))
     {
-        put32(&writer, 0);
-    }
-    else
-    {
-        const auto fields = combat_effects::saveFields(*session.battle);
-
-        if (fields.bytes == nullptr)
-        {
-            writer.failed = true;
-            return;
-        }
-
-        append(&writer, fields.bytes, fields.size);
+        return std::unexpected(SaveError{.kind = SaveFailure::Unsupported, .detail = "this battle can't be saved"});
     }
 
-    writeFallen(&writer, *session.battle);
+    if (!canSavePhase(session, saveSlotNumber))
+    {
+        return std::unexpected(SaveError{.kind = SaveFailure::Busy, .detail = "an action is still running"});
+    }
+
+    if (!canSaveUnits(session, saveSlotNumber))
+    {
+        return std::unexpected(
+            SaveError{.kind = SaveFailure::Busy, .detail = "a unit is embarking, disembarking or in the air"});
+    }
+
+    return {};
 }
 
-bool restoreBattle(Reader & reader, Game & game)
+std::optional<SavedBattle> captureBattle(const Session & session)
+{
+    auto players = capturePlayers(session);
+    auto movingBarrages = captureMovingBarrages(*session.battle);
+
+    if (!players || !movingBarrages)
+    {
+        return std::nullopt;
+    }
+
+    return SavedBattle{
+        .battle = captureBattleHeader(session),
+        .buildings = building_io::capture(session.map),
+        .objectives = captureObjectives(session, *battleRegion(session)),
+        .players = std::move(*players),
+        .selection = captureSelection(session),
+        .movingBarrages = std::move(*movingBarrages),
+        .losses = captureLosses(*session.battle),
+    };
+}
+
+bool restoreBattle(LoadLog & log, const SavedBattle & saved, Game & game)
 {
     Session & session = game.session;
-    const auto header = readBattleHeader(reader, session, game.shared_turn != 0);
+    const auto header = restoreBattleHeader(log, saved.battle, session);
 
-    if (!header || !readBattleEntities(reader, game, *header))
+    if (!header)
     {
         return false;
     }
 
-    const auto selection = readSelection(reader, session, header->pending);
+    if (!restoreOpponent(session, game.catalogue))
+    {
+        return log.reject(LoadFailure::Damaged, "the enemy regiment doesn't fit");
+    }
 
-    if ((selection == SelectionStatus::Invalid) || !trainingResources(&game) || !prepareBattle(&game) ||
-        !readStrike(reader, session, selection) || !prepareRestoredUnits(reader, session, game.rng) ||
-        !combat_effects::loadFields(&game, &reader, header->pending) || !readFallen(&session, &reader))
+    if (!restoreEntities(log, saved, game, *header))
     {
         return false;
     }
 
-    // A null saved pointer is distinct from the first unit of side zero.
-    session.battle->no_selection = selection == SelectionStatus::Empty;
-    return checkBattleFields(session, *header);
+    auto selection = restoreSelection(log, session, saved.selection.selected, header->activity);
+
+    if (selection == SelectionStatus::Invalid)
+    {
+        return log.reject(LoadFailure::Damaged, "the selected unit doesn't exist");
+    }
+
+    if (!loadSessionResources(&game) || !prepareBattle(&game))
+    {
+        return log.reject(LoadFailure::ContentMissing, "cannot load the pictures of the battle");
+    }
+
+    selection = restoreAirStrike(log, session, saved.selection, selection);
+    prepareRestoredUnits(session, game.random);
+
+    if (!restoreMovingBarrages(game, saved.movingBarrages, header->activity))
+    {
+        return log.reject(LoadFailure::Damaged, "the moving barrages don't fit");
+    }
+
+    restoreLosses(log, session, saved.losses);
+    session.battle->noSelection = selection == SelectionStatus::Empty;
+    log.replace("deflector shields", saved.battle.deflectorShields, static_cast<int>(session.battle->deflectorShields));
+    restoreHandover(session, header->activity);
+    return true;
 }
 
 } // namespace save_io

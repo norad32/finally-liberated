@@ -1,13 +1,10 @@
 #include "io/save/squad_pose.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/buffer.hpp"
-#include "fl/io/reader.hpp"
-#include "io/save/writer.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include "io/save/load_log.hpp"
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
-#include <cstdint>
 #include <utility>
 
 namespace save_io
@@ -16,123 +13,85 @@ namespace save_io
 namespace
 {
 
-// The leader is always counted. Each other member occupies a full nibble.
-constexpr std::array memberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
+// The squad leader is always counted. Each other squad member occupies a full nibble.
+constexpr std::array squadMemberMasks{0x000fU, 0x00f0U, 0x0f00U, 0xf000U};
 
 } // namespace
 
-void writeSquadPose(Writer & writer, const Unit & unit)
+battle_file::SquadRecord captureSquadPose(const Unit & unit)
 {
-    // Version 1090 writes X scatter twice in place of separate X and Y arrays.
-    for (int copy = 0; copy < 2; copy++)
+    battle_file::SquadRecord record;
+    std::ranges::transform(
+        unit.memberOffsets, record.memberOffsetsX.begin(), [](const auto & offset) { return offset.front(); });
+    record.duplicateMemberOffsetsX = record.memberOffsetsX;
+    record.x = unit.squadX;
+    record.y = unit.squadY;
+    record.live = 1;
+
+    for (size_t i = 0; i < squadMemberMasks.size(); i++)
     {
-        for (const auto & offset : unit.scatter)
+        if (unit.isAlive(i))
         {
-            put8(&writer, offset.front());
+            record.live++;
+            record.squadMembers |= squadMemberMasks.at(i);
         }
     }
 
-    for (const auto x : unit.squad_x)
+    record.secondHalf = unit.secondHalf;
+    record.pose = unit.squadPose;
+    record.flags = unit.squadFlags;
+    record.transport = unit.transportId ? std::to_underlying(*unit.transportId) + 1 : 0;
+    record.initialTransportMovementPoints = unit.initialTransportMovementPoints;
+    return record;
+}
+
+void restoreSquadPose(LoadLog & log, const battle_file::SquadRecord & record, Unit & unit, int size)
+{
+    if ((size == 2) && (unit.entrenching || unit.entrenched))
     {
-        put16(&writer, x);
+        log.repair("a pair of squad members was entrenched");
+        unit.entrenching = unit.entrenched = false;
     }
 
-    for (const auto y : unit.squad_y)
+    if (record.memberOffsetsX != record.duplicateMemberOffsetsX)
     {
-        put16(&writer, y);
+        log.repair("the two copies of the squad member positions differ");
+    }
+
+    for (size_t i = 0; i < unit.memberOffsets.size(); i++)
+    {
+        unit.memberOffsets.at(i).front() = record.memberOffsetsX.at(i);
+    }
+
+    unit.squadX = record.x;
+    unit.squadY = record.y;
+    unit.secondHalf = record.secondHalf;
+    unit.squadPose = record.pose;
+    unit.squadFlags = record.flags;
+    unit.initialTransportMovementPoints = record.initialTransportMovementPoints;
+
+    if ((record.transport != 0U) != ((unit.flags & unit_flag::embarked) != 0U))
+    {
+        log.repair("transport {} doesn't carry the squad", record.transport);
+        unit.flags &= ~unit_flag::embarked;
+    }
+    else if (record.transport != 0U)
+    {
+        unit.transportId = UnitId{record.transport - 1};
     }
 
     int live = 1;
-    unsigned mask = 0;
-
-    for (size_t i = 0; i < memberMasks.size(); i++)
-    {
-        if (unit.rolls.at(i) != 0U)
-        {
-            live++;
-            mask |= memberMasks.at(i);
-        }
-    }
-
-    put16(&writer, live);
-    put16(&writer, unit.second_half);
-    put16(&writer, unit.squad_pose);
-    put16(&writer, unit.squad_flags);
-    put32(&writer, unit.transportId ? std::to_underlying(*unit.transportId) + 1 : 0);
-    put16(&writer, unit.transportMovementBudget);
-    put16(&writer, mask);
-}
-
-bool readSquadPose(Reader & reader, Unit & unit, int size)
-{
-    if ((size == 2) && (unit.digging || unit.covered))
-    {
-        return false;
-    }
-
-    const auto x = reader.read(game_limits::squadMembers);
-    const auto duplicate = reader.read(game_limits::squadMembers);
-
-    if (!x || !duplicate || !std::ranges::equal(*x, *duplicate))
-    {
-        return false;
-    }
-
-    for (size_t i = 0; i < unit.scatter.size(); i++)
-    {
-        unit.scatter.at(i).front() = std::bit_cast<int8_t>(storage::at(*duplicate, i));
-    }
-
-    for (auto & coordinate : unit.squad_x)
-    {
-        coordinate = binary::signedWord(&reader);
-    }
-
-    for (auto & coordinate : unit.squad_y)
-    {
-        coordinate = binary::signedWord(&reader);
-    }
-
-    int live = word(&reader);
-    unit.second_half = binary::signedWord(&reader);
-    unit.squad_pose = binary::signedWord(&reader);
-    unit.squad_flags = binary::signedWord(&reader);
-
-    if (const auto link = dword(&reader))
-    {
-        unit.transportId = UnitId{link - 1};
-    }
-
-    if (unit.transportId.has_value() != ((unit.flags & unit_flag::embarked) != 0U))
-    {
-        return false;
-    }
-
-    unit.transportMovementBudget = binary::signedWord(&reader);
-    const unsigned mask = word(&reader);
 
     // Keep the freshly rolled sprites for survivors. Mounted pairs use only
     // the first nibble despite having the same on-disk layout as infantry.
-    for (size_t i = 0; i < memberMasks.size(); i++)
+    for (size_t i = 0; i < squadMemberMasks.size(); i++)
     {
-        const unsigned member = memberMasks.at(i);
-        const unsigned bits = mask & member;
-
-        if (bits == 0U)
-        {
-            unit.rolls.at(i) = 0;
-        }
-        else if ((bits == member) && std::cmp_less(i, size - 1))
-        {
-            live--;
-        }
-        else
-        {
-            return false;
-        }
+        const bool alive = ((record.squadMembers & squadMemberMasks.at(i)) != 0U) && std::cmp_less(i, size - 1);
+        unit.squadMemberDelays.at(i) = alive ? unit.squadMemberDelays.at(i) : 0;
+        live += static_cast<int>(alive);
     }
 
-    return live == 1;
+    log.replace("squad members", record.live, live);
 }
 
 } // namespace save_io

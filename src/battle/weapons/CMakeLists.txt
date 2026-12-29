@@ -1,0 +1,26 @@
+target_sources(fl_battle PRIVATE
+    barrage.cpp
+    barrage_missile.cpp
+    bubble_chukka.cpp
+    destruktor_rokkits.cpp
+    moving_barrage_tiles.cpp
+    firing.cpp
+    flame.cpp
+    gunnery.cpp
+    kustom_kannon.cpp
+    landing.cpp
+    launch.cpp
+    lifta_droppa.cpp
+    missile.cpp
+    projectiles.cpp
+    pulsa_rokkit.cpp
+    moving_barrage.cpp
+    recoil.cpp
+    shot.cpp
+    snap_fire.cpp
+    fire_at_location.cpp
+    volley.cpp
+    vortex_missile.cpp
+    warp_missile.cpp
+    weirdboy_tower.cpp
+)

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "fl/io/asset.hpp" // IWYU pragma: export
+#include "fl/core/options.hpp" // IWYU pragma: export
+#include "fl/io/asset.hpp"     // IWYU pragma: export
 #include "fl/io/record_size.hpp"
 #include "fl/platform/music.hpp" // IWYU pragma: export
 #include <array>
@@ -12,24 +13,13 @@
 bool readAsset(const char * root, const char * name, Asset * file);
 bool probeAsset(const char * root, const char * name);
 
-struct Options
-{
-    int music;
-    int effects;
-    int voices;
-    int grid;
-    int movies;
-    int watch_ai;
-    int autosave;
-};
-
 bool readOptions(const char * path, Options * options);
 bool writeOptions(const char * path, const Options * options);
 
 struct SaveRow
 {
     std::array<char, record_size::titleBytes> title;
-    int slot;
+    int saveSlotNumber;
     uint32_t version;
 };
 
@@ -55,10 +45,10 @@ public:
     ~SaveFile();
     [[nodiscard]] CreateResult tryCreate(const char * root, int number);
     [[nodiscard]] bool create(const char * root, int number);
-    [[nodiscard]] bool commit(int slot, File contents);
+    [[nodiscard]] bool commit(int saveSlotNumber, std::span<const uint8_t> contents);
 };
 
-bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
+bool listSaveSlots(const char * root, std::vector<SaveRow> & rows, int * highest);
 
 struct MapRow
 {

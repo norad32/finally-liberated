@@ -42,6 +42,7 @@ CheckOptions:
   modernize-use-auto.MinTypeNameLength: "99" # Discourage auto except for complex types
   misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
   misc-unused-parameters.StrictMode: 1
+  readability-inconsistent-declaration-parameter-name.Strict: true
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase

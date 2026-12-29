@@ -6,10 +6,10 @@
 TEST_CASE("RegionHop_Should_ReturnFirstStepOfShortestRoute", "[campaign][regions]")
 {
     auto session = std::make_unique<Session>();
-    session->regions.at(1).neighbors = {2, 3, -1};
-    session->regions.at(2).neighbors = {4, -1};
-    session->regions.at(4).neighbors = {5, -1};
-    session->regions.at(3).neighbors = {5, -1};
+    session->regions.at(1).neighbours = {2, 3, -1};
+    session->regions.at(2).neighbours = {4, -1};
+    session->regions.at(4).neighbours = {5, -1};
+    session->regions.at(3).neighbours = {5, -1};
 
     CHECK(regionHop(session.get(), 1, 5) == 3);
 }
@@ -17,8 +17,8 @@ TEST_CASE("RegionHop_Should_ReturnFirstStepOfShortestRoute", "[campaign][regions
 TEST_CASE("RegionHop_Should_ReportNoRoute_If_OnlyLinksFormACycle", "[campaign][regions]")
 {
     auto session = std::make_unique<Session>();
-    session->regions.at(1).neighbors = {2, -1};
-    session->regions.at(2).neighbors = {1, -1};
+    session->regions.at(1).neighbours = {2, -1};
+    session->regions.at(2).neighbours = {1, -1};
 
     CHECK(regionHop(session.get(), 1, 3) == -1);
 }
@@ -26,9 +26,9 @@ TEST_CASE("RegionHop_Should_ReportNoRoute_If_OnlyLinksFormACycle", "[campaign][r
 TEST_CASE("RegionHop_Should_PreferLowerRegionNumber_If_RoutesAreEquallyShort", "[campaign][regions]")
 {
     auto session = std::make_unique<Session>();
-    session->regions.at(1).neighbors = {4, 2, -1};
-    session->regions.at(4).neighbors = {5, -1};
-    session->regions.at(2).neighbors = {5, -1};
+    session->regions.at(1).neighbours = {4, 2, -1};
+    session->regions.at(4).neighbours = {5, -1};
+    session->regions.at(2).neighbours = {5, -1};
 
     CHECK(regionHop(session.get(), 1, 5) == 2);
 }
@@ -36,7 +36,7 @@ TEST_CASE("RegionHop_Should_PreferLowerRegionNumber_If_RoutesAreEquallyShort", "
 TEST_CASE("RegionHop_Should_IgnoreEighthLink", "[campaign][regions]")
 {
     auto session = std::make_unique<Session>();
-    session->regions.at(1).neighbors = {1, 1, 1, 1, 1, 1, 1, 2};
+    session->regions.at(1).neighbours = {1, 1, 1, 1, 1, 1, 1, 2};
 
     CHECK(regionHop(session.get(), 1, 2) == -1);
 }

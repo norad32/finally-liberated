@@ -19,7 +19,7 @@ constexpr int pathBytes = 32;
 constexpr int minimumPageBytes = 38;
 constexpr int signatureBytes = 26;
 
-bool decodeFrame(File file, int index, int dir, Sprite * image)
+bool decodeFrame(File file, int index, int direction, Sprite * image)
 {
     constexpr size_t pageHeader = 34;
     constexpr size_t frameHeader = 14;
@@ -61,7 +61,7 @@ bool decodeFrame(File file, int index, int dir, Sprite * image)
     reader.left = bytes - frameHeader;
     *image = Sprite{
         .runs = reader,
-        .direction = dir,
+        .direction = direction,
         .depth = depth,
         .width = width,
         .height = height,
@@ -87,13 +87,13 @@ bool decodeFrame(File file, int index, int dir, Sprite * image)
 
 void freePages(Session * session)
 {
-    session->sheets.clear();
-    session->pages.clear();
+    session->view.sheets.clear();
+    session->view.pages.clear();
 }
 
 bool spritePage(Game * game, int number, File * out)
 {
-    for (const auto & page : game->session.pages)
+    for (const auto & page : game->session.view.pages)
     {
         if (page.number != number)
         {
@@ -114,7 +114,7 @@ bool spritePage(Game * game, int number, File * out)
         return false;
     }
 
-    auto * p = sprite_art::prepend(game->session.pages);
+    auto * p = sprite_art::prepend(game->session.view.pages);
 
     if (p == nullptr)
     {
@@ -127,14 +127,14 @@ bool spritePage(Game * game, int number, File * out)
     return true;
 }
 
-bool cel(Game * game, int number, int index, int dir, Sprite * image)
+bool cel(Game * game, int number, int index, int direction, Sprite * image)
 {
     File file{};
 
-    if (!spritePage(game, number, &file) || (index < 0) || ((dir != -1) && (dir != 1)))
+    if (!spritePage(game, number, &file) || (index < 0) || ((direction != -1) && (direction != 1)))
     {
         return false;
     }
 
-    return decodeFrame(file, index, dir, image);
+    return decodeFrame(file, index, direction, image);
 }

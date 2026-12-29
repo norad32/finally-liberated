@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/platform/files.hpp"
 #include "support/private_directory.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -51,7 +51,7 @@ struct Step
     int16_t direction{1};
     int16_t dx{};
     int16_t dy{};
-    uint8_t channel{};
+    uint8_t layer{};
     bool damaged{};
     int16_t depth{};
 };
@@ -62,7 +62,7 @@ struct Action
     std::vector<Step> steps;
 };
 
-inline std::string actionSet(const std::vector<Action> & actions, uint16_t channels = 1)
+inline std::string actionSet(const std::vector<Action> & actions, uint16_t layers = 1)
 {
     std::string directory;
     std::string body;
@@ -80,14 +80,14 @@ inline std::string actionSet(const std::vector<Action> & actions, uint16_t chann
         {
             body += littleWord(step.page) + littleWord(step.frame) + littleWord(step.duration) + littleWord(step.direction);
             body += littleWord(step.dx) + littleWord(step.dy);
-            body += static_cast<char>(step.channel);
+            body += static_cast<char>(step.layer);
             body += static_cast<char>(step.damaged);
             body += littleWord(step.depth);
         }
     }
 
     return "(C) 1996 H.D.I. Action Set Version 1.00\x1a" + littleWord(total) +
-           littleWord(static_cast<uint16_t>(actions.size())) + littleWord(channels) + directory + body;
+           littleWord(static_cast<uint16_t>(actions.size())) + littleWord(layers) + directory + body;
 }
 
 inline std::string archive(std::initializer_list<std::pair<std::string, std::string>> entries)
@@ -123,9 +123,9 @@ struct SpriteFiles : PrivateDirectory
         write("cel/page0001.cel", spritePageBytes());
     }
 
-    void preview(const std::vector<Action> & actions, uint16_t channels = 1) const
+    void preview(const std::vector<Action> & actions, uint16_t layers = 1) const
     {
-        write("set.muk", archive({{"set0001.bin", actionSet(actions, channels)}}));
+        write("set.muk", archive({{"set0001.bin", actionSet(actions, layers)}}));
         REQUIRE(readAsset(game->root, "set.muk", &game->setup.sets));
         art::loadPreview(game.get(), game->setup.preview, &type);
     }

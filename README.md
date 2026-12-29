@@ -3,7 +3,8 @@
 <img src="docs/images/logo.png" alt="Finally Liberated" width="720">
 <br><br>
 
-A C++23 source port of *Final Liberation: Warhammer Epic 40,000* (1997)<br>.
+An open-source C++23 reimplementation of *Final Liberation: Warhammer Epic 40,000* (1997) for Linux.<br>
+Requires the original game files.
 
 [![Linux CI](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/ci.yml?style=flat-square&logo=githubactions&logoColor=white&label=Linux%20CI&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/ci.yml)
 [![Workflow checks](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/workflows.yml?style=flat-square&logo=githubactions&logoColor=white&label=Workflow%20checks&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/workflows.yml)
@@ -39,22 +40,22 @@ at least as recent as Ubuntu 26.04.
 
 ## Play
 
-Set `game` to the original installation, the folder containing `BIN`, `DAT`
-and `VIDEO`. Then create a profile and start the game:
+Choose **Finally Liberated** from the Games menu, run `finally-liberated`
+or open the AppImage. The game looks for your original
+installation in common GOG, Wine and Steam locations. It creates a separate
+folder for saves and options, normally `~/.local/share/finally-liberated`.
+
+If the files are elsewhere, point the game at the folder containing `BIN`, `DAT`
+and `VIDEO`:
 
 ```sh
-game="/path/to/Final Liberation"
-profile="${XDG_DATA_HOME:-$HOME/.local/share}/finally-liberated"
-mkdir -p "$profile/SAV"
-touch "$profile/epic.ini"
-
-finally-liberated "$game" "$profile/epic.ini" "$profile/SAV"
+FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
 ```
 
 For the AppImage, replace `finally-liberated` with the path to the file.
 
-The [player guide](docs/playing.md) covers original saves, settings,
-troubleshooting and known issues.
+The [player guide](docs/playing.md) covers the search order, custom paths,
+original saves, options and troubleshooting.
 
 ## Build from source
 
@@ -80,6 +81,7 @@ sanitizer presets, and VS Code tasks.
 | [Game modes](docs/game-modes.md) | [Testing](docs/testing.md) |
 | [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Architecture](docs/architecture.md) |
 | [Unit stats](docs/unit-stats.md) | [Releasing](docs/releasing.md) |
+| [Changelog](CHANGELOG.md) | [Bugs](docs/bugs.md) |
 
 ## Contributing
 

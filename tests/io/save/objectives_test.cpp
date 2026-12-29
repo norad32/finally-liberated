@@ -10,27 +10,27 @@ namespace
 using test_support::BattleSave;
 using std::literals::string_view_literals::operator""sv;
 
-// Version 1090, one empty Quick Battle roster and no structures.
+// Version 1090, one empty Quick Battle roster and no buildings.
 constexpr size_t objectiveOffset = 6523;
 
 } // namespace
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayerCountImmediatelyAfterEmptyObjectiveList", "[io][save][objectives]")
 {
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(objectiveOffset, 8) == "\0\0\0\0\x02\0\0\0"sv);
 }
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOwnersPairedWithReversedObjectives", "[io][save][objectives]")
 {
     auto & session = game->session;
-    session.skirmish.objective_count = 2;
-    session.skirmish.objectives.front() = {14, 27};
-    session.skirmish.objectives.at(1) = {60, 19};
-    session.objective_owner.front() = 0;
-    session.objective_owner.at(1) = 1;
+    session.quickBattleRegion.objectiveCount = 2;
+    session.quickBattleRegion.objectives.front() = {14, 27};
+    session.quickBattleRegion.objectives.at(1) = {60, 19};
+    session.objectiveOwner.front() = 0;
+    session.objectiveOwner.at(1) = 1;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     constexpr auto expected = "\x02\0\0\0"
                               "\0\0\0\0\x3c\0\0\0\x13\0\0\0\x01\0\0\0"
                               "\0\0\0\0\x0e\0\0\0\x1b\0\0\0\0\0\0\0"sv;
@@ -39,10 +39,10 @@ TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_KeepOwnersPairedWithReversedObject
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WriteAllOwnerBitsSet_If_ObjectiveIsUnclaimed", "[io][save][objectives]")
 {
-    game->session.skirmish.objective_count = 1;
-    game->session.skirmish.objectives.front() = {8, 12};
-    game->session.objective_owner.front() = -1;
+    game->session.quickBattleRegion.objectiveCount = 1;
+    game->session.quickBattleRegion.objectives.front() = {8, 12};
+    game->session.objectiveOwner.front() = -1;
 
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
+    REQUIRE(store());
     CHECK(read("0.dat").substr(objectiveOffset + 16, 4) == "\xff\xff\xff\xff"sv);
 }

@@ -1,9 +1,9 @@
 #include "render/actions.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
+#include "fl/battle/weapon_slots.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/text.hpp"
@@ -19,13 +19,13 @@
 namespace
 {
 
-constexpr int channelCount = 8;
+constexpr int layerCount = 8;
 constexpr int pairOffset = 13;
 constexpr int flagsOffset = 5;
 constexpr unsigned signBit = 128U;
 constexpr int setNameBytes = 24;
 constexpr int setSignatureBytes = 40;
-constexpr size_t channelOffset = setSignatureBytes + (2 * sizeof(uint16_t));
+constexpr size_t layerOffset = setSignatureBytes + (2 * sizeof(uint16_t));
 constexpr size_t keyBytes = 8;
 constexpr size_t stepBytes = 16;
 
@@ -38,9 +38,9 @@ Reader openSet(File archive, int key)
 
 bool readDefaultSteps(Reader & reader,
                       int & steps,
-                      int channels,
+                      int layers,
                       std::array<int16_t, game_limits::spritePages> & pages,
-                      std::array<int, channelCount> & largest)
+                      std::array<int, layerCount> & largest)
 {
     const int count = word(&reader);
     word(&reader);
@@ -63,16 +63,16 @@ bool readDefaultSteps(Reader & reader,
         }
 
         const int page = static_cast<int16_t>(step->front() | (unsigned{storage::at(*step, 1)} << binary::byteBits));
-        const int channel = storage::at(*step, 12);
+        const int layer = storage::at(*step, 12);
 
-        if ((channel >= channels) || (storage::at(*step, pairOffset) > 1) ||
-            ((paired >= 0) && ((channel != paired) || (storage::at(*step, pairOffset) != 0U) ||
+        if ((layer >= layers) || (storage::at(*step, pairOffset) > 1) ||
+            ((paired >= 0) && ((layer != paired) || (storage::at(*step, pairOffset) != 0U) ||
                                (binary::masked(storage::at(*step, flagsOffset), signBit) != 0))))
         {
             return false;
         }
 
-        paired = (storage::at(*step, pairOffset) != 0U) ? channel : -1;
+        paired = (storage::at(*step, pairOffset) != 0U) ? layer : -1;
 
         if ((page >= 0) || (binary::masked(storage::at(*step, 3), signBit) != 0))
         {
@@ -84,18 +84,18 @@ bool readDefaultSteps(Reader & reader,
             return false;
         }
 
-        pages.at(channel) = static_cast<int16_t>(-page);
+        pages.at(layer) = static_cast<int16_t>(-page);
         const int frame = static_cast<int>(storage::at(*step, 2) | (unsigned{storage::at(*step, 3)} << binary::byteBits));
 
-        largest.at(channel) = std::max(frame, largest.at(channel));
+        largest.at(layer) = std::max(frame, largest.at(layer));
     }
 
     return paired < 0;
 }
 
-bool advanceLayer(std::span<Pose> & remaining, Pose *& pose, int channel)
+bool advanceLayer(std::span<Pose> & remaining, Pose *& pose, int layer)
 {
-    if ((pose->count != 0) && (channel == 0))
+    if ((pose->count != 0) && (layer == 0))
     {
         remaining = remaining.subspan(1);
 
@@ -110,25 +110,25 @@ bool advanceLayer(std::span<Pose> & remaining, Pose *& pose, int channel)
     return false;
 }
 
-bool appendLayer(Game * game, Pose * pose, int channels, const ChannelStep & step, ChannelStep & variant, int duration)
+bool appendLayer(Game * game, Pose * pose, int layers, const ChannelStep & step, ChannelStep & variant, int duration)
 {
-    const int channel = step.channel;
+    const int layer = step.layer;
 
-    if (((pose->count == 0) && (channel != 0)) || (pose->count >= channels) ||
-        ((variant.page != 0) && std::cmp_not_equal(variant.channel, channel)))
+    if (((pose->count == 0) && (layer != 0)) || (pose->count >= layers) ||
+        ((variant.page != 0) && std::cmp_not_equal(variant.layer, layer)))
     {
         return false;
     }
 
-    if (channel == 0)
+    if (layer == 0)
     {
         pose->duration = duration;
     }
 
     Sprite * sprite = &pose->layers.at(pose->count++);
 
-    /* Negative sheets designate replaceable mounts. The magnitude selects the default page.
-       Secondary channels use an absolute depth adjustment. */
+    /* Negative sheets designate replaceable weapon slots. The magnitude selects the default page.
+       Secondary layers use an absolute depth adjustment. */
     if (!cel(game, abs(step.page), step.frame, step.direction, sprite))
     {
         return false;
@@ -138,7 +138,7 @@ bool appendLayer(Game * game, Pose * pose, int channels, const ChannelStep & ste
     sprite->damaged = variant;
     variant = ChannelStep{};
 
-    if (channel != 0)
+    if (layer != 0)
     {
         sprite->depth += step.z;
     }
@@ -149,11 +149,11 @@ bool appendLayer(Game * game, Pose * pose, int channels, const ChannelStep & ste
     return true;
 }
 
-bool readActionSteps(Game * game, Reader first, int count, int channels, int key, std::span<Pose> remaining)
+bool readActionSteps(Game * game, Reader first, int count, int layers, int key, std::span<Pose> remaining)
 {
     Pose * pose = &remaining.front();
-    /* A step on channel zero starts the next frame. The selection
-       arrows occupy six additional channels relative to its anchor. */
+    /* A step on layer zero starts the next frame. The selection
+       arrows occupy six additional layers relative to its anchor. */
     ChannelStep variant = {};
 
     for (int j = 0; j < count; j++)
@@ -161,14 +161,14 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
         const int number = static_cast<int16_t>(word(&first));
         const int id = word(&first);
         const int duration = word(&first);
-        const int dir = static_cast<int16_t>(word(&first));
+        const int direction = static_cast<int16_t>(word(&first));
         const int dx = static_cast<int16_t>(word(&first));
         const int dy = static_cast<int16_t>(word(&first));
-        const int channel = byte(&first);
+        const int layer = byte(&first);
         const int damaged = byte(&first);
         const int z = static_cast<int16_t>(word(&first));
 
-        /* Negative durations signal callbacks, not CELs. */
+        // A negative duration is a mark, not a frame.
         if (static_cast<int16_t>(duration) < 0)
         {
             if (variant.page != 0)
@@ -176,10 +176,11 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
                 return false;
             }
 
+            (pose->count == 0 ? pose->markBefore : pose->markAfter) = true;
             continue;
         }
 
-        if ((channel >= channels) || ((dir != 1) && (dir != -1)) || (number == INT16_MIN))
+        if ((layer >= layers) || ((direction != 1) && (direction != -1)) || (number == INT16_MIN))
         {
             return false;
         }
@@ -190,8 +191,8 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
             .dy = static_cast<int16_t>(dy),
             .z = static_cast<int16_t>(z),
             .frame = static_cast<uint16_t>(id),
-            .direction = static_cast<int8_t>(dir),
-            .channel = static_cast<uint8_t>(channel),
+            .direction = static_cast<int8_t>(direction),
+            .layer = static_cast<uint8_t>(layer),
         };
 
         if (damaged != 0)
@@ -205,12 +206,12 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
             continue;
         }
 
-        if (advanceLayer(remaining, pose, channel))
+        if (advanceLayer(remaining, pose, layer))
         {
             break;
         }
 
-        if (!appendLayer(game, pose, channels, step, variant, duration))
+        if (!appendLayer(game, pose, layers, step, variant, duration))
         {
             return false;
         }
@@ -224,21 +225,21 @@ bool readActionSteps(Game * game, Reader first, int count, int channels, int key
 namespace sprite_art
 {
 
-bool readChannels(File set, int key, int & channels)
+bool readLayers(File set, int key, int & layers)
 {
     Reader header = openSet(set, key);
 
-    if (take(&header, channelOffset) == nullptr)
+    if (take(&header, layerOffset) == nullptr)
     {
         return false;
     }
 
-    channels = word(&header);
+    layers = word(&header);
 
-    return (channels >= 1) && (channels <= channelCount);
+    return (layers >= 1) && (layers <= layerCount);
 }
 
-/* A replaceable channel gives the whole sprite a page table. Even channels with only
+/* A replaceable layer gives the whole sprite a page table. Even layers with only
    positive steps retain their sheet ID. */
 bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
 {
@@ -252,24 +253,24 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
 
     int steps = word(&reader);
     const int keys = word(&reader);
-    const int channels = word(&reader);
+    const int layers = word(&reader);
 
-    if ((channels == 0) || (channels > channelCount) || (take(&reader, keyBytes * keys) == nullptr))
+    if ((layers == 0) || (layers > layerCount) || (take(&reader, keyBytes * keys) == nullptr))
     {
         return false;
     }
 
     std::array<int16_t, game_limits::spritePages> pages = {};
-    std::array<int, channelCount> largest = {};
+    std::array<int, layerCount> largest = {};
 
-    for (int i = 0; i < channels; i++)
+    for (int i = 0; i < layers; i++)
     {
         pages.at(i) = static_cast<int16_t>(key);
     }
 
     for (int i = 0; i < keys; i++)
     {
-        if (!readDefaultSteps(reader, steps, channels, pages, largest))
+        if (!readDefaultSteps(reader, steps, layers, pages, largest))
         {
             return false;
         }
@@ -280,9 +281,9 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
         return false;
     }
 
-    if ((unit->unitType->flags & unit_type_flag::configurable) != 0U)
+    if ((unit->unitType->flags & unit_type_flag::hasOptionalWeapons) != 0U)
     {
-        if (!validMounts(unit))
+        if (!validWeaponSlots(*unit))
         {
             return false;
         }
@@ -296,18 +297,18 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
                 continue;
             }
 
-            const Mount * mount = mountOptions(key, button++);
+            const WeaponSlot * weaponSlot = weaponSlotOptions(key, button++);
 
-            if ((mount == nullptr) || (mount->channel < 0) || (mount->channel >= channels))
+            if ((weaponSlot == nullptr) || (weaponSlot->layer < 0) || (weaponSlot->layer >= layers))
             {
                 return false;
             }
 
-            const int channel = mount->channel;
-            pages.at(channel) = unit->pages.at(channel);
+            const int layer = weaponSlot->layer;
+            pages.at(layer) = unit->pages.at(layer);
             Sprite last{};
 
-            if (!cel(game, pages.at(channel), largest.at(channel), 1, &last))
+            if (!cel(game, pages.at(layer), largest.at(layer), 1, &last))
             {
                 return false;
             }
@@ -337,9 +338,9 @@ bool readActions(Game * game, File archive, int key, unsigned base, unsigned len
 
     int total = word(&reader);
     const int keys = word(&reader);
-    const int channels = word(&reader);
+    const int layers = word(&reader);
 
-    if ((channels < 1) || (channels > channelCount))
+    if ((layers < 1) || (layers > layerCount))
     {
         return false;
     }
@@ -381,7 +382,7 @@ bool readActions(Game * game, File archive, int key, unsigned base, unsigned len
             return false;
         }
 
-        if (!readActionSteps(game, first, count, channels, key, remaining))
+        if (!readActionSteps(game, first, count, layers, key, remaining))
         {
             return false;
         }
@@ -397,7 +398,7 @@ bool readActions(Game * game, File archive, int key, unsigned base, unsigned len
     /* A Dragster has weapon slots but no recoil poses. Like the
        optional Close Combat banks, an incomplete directional set is invalid. */
     const bool absent = (found == 0U) && ((base == 0x100) || (base == 0x1100) || (base == 0x2008) || (base == 0x4008) ||
-                                          ((key == 3120) && ((base == 0x20) || (base == 0x40))));
+                                          ((key == unit_key::dragster) && ((base == 0x20) || (base == 0x40))));
     return (absent || (found == binary::bit(length) - 1)) && (total == 0) && (reader.left == 0U);
 }
 
@@ -424,7 +425,7 @@ bool actions(Game * game, File archive, int key, unsigned base, unsigned length,
 bool unitLayer(Game * game, const Unit * unit, Sprite * layer)
 {
     ChannelStep step = layer->ordinary;
-    const bool damaged = (layer->damaged.page != 0) && ((unit->damaged_channels & (1U << step.channel)) != 0U);
+    const bool damaged = (layer->damaged.page != 0) && ((unit->damagedSystems & (1U << step.layer)) != 0U);
 
     if (damaged)
     {
@@ -435,7 +436,7 @@ bool unitLayer(Game * game, const Unit * unit, Sprite * layer)
 
     if (page < 0)
     {
-        page = (unit->pages.at(step.channel) != 0) ? unit->pages.at(step.channel) : -page;
+        page = (unit->pages.at(step.layer) != 0) ? unit->pages.at(step.layer) : -page;
     }
 
     if (!damaged && (page == abs(step.page)))
@@ -451,7 +452,7 @@ bool unitLayer(Game * game, const Unit * unit, Sprite * layer)
     layer->dx = step.dx;
     layer->dy = step.dy;
 
-    if (step.channel != 0U)
+    if (step.layer != 0U)
     {
         layer->depth += step.z;
     }

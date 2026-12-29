@@ -1,17 +1,18 @@
 #pragma once
 
-struct Catalog;
-struct Reader;
+#include "fl/io/save/save_game.hpp"
+
+struct Catalogue;
 struct Unit;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
-void writeEquipment(Writer & writer, const Unit & unit);
+[[nodiscard]] battle_file::EquipmentRecord captureEquipment(const Unit & unit);
+[[nodiscard]] battle_file::TitanRecord captureTitan(const Unit & unit);
 
-// Overlay the saved state on the mounts and capacity initialized by equipUnit.
-[[nodiscard]] bool readEquipment(Reader & reader, Unit & unit, const Catalog & catalog);
+[[nodiscard]] bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const Catalogue & catalogue);
 
 } // namespace save_io

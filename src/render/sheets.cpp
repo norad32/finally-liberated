@@ -1,13 +1,23 @@
 #include "render/sheets.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/squad_layout.hpp"
+#include "fl/battle/timing.hpp"
+#include "fl/battle/weapons.hpp"
+#include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp"
+#include "fl/session.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "render/actions.hpp"
 #include "render/sprite_cache.hpp"
 #include <algorithm>
@@ -38,8 +48,6 @@ constexpr int driveLimit = 128;
 constexpr int halfStep = 8;
 constexpr int primaryRecoil = 0x20;
 constexpr int secondaryRecoil = 0x40;
-constexpr int pulsa = 3122;
-constexpr int deathstrike = 1106;
 constexpr int launcherRecoil = 0x80;
 constexpr int descending = 0x1000;
 constexpr int ascending = 0x800;
@@ -47,10 +55,12 @@ constexpr int fallAction = 0x200;
 constexpr int idleBanks = 9;
 constexpr int idleFrames = 8;
 constexpr int stepCount = 64;
-constexpr int digFrames = 9;
-constexpr int coveredLoss = 0x1400;
+constexpr int entrenchedFrames = 9;
+constexpr int entrenchedLoss = 0x1400;
 constexpr int closeCombatAction = 0x100;
-constexpr int coveredCloseCombat = 0x1100;
+constexpr int entrenchedCloseCombat = 0x1100;
+constexpr int entrenchedPrimaryRecoil = 0x1020;
+constexpr int entrenchedSecondaryRecoil = 0x1040;
 constexpr int lastFacing = 7;
 constexpr int uphillDrive = 0x2008;
 constexpr int downhillDrive = 0x4008;
@@ -59,29 +69,26 @@ constexpr int areaFrames = 16;
 constexpr int secondaryFrames = 10;
 constexpr int primaryFrames = 20;
 constexpr int blastTypes = 6;
-constexpr int fieldPage = 986;
-constexpr unsigned pulseMask = 0x8000000f;
-constexpr unsigned pulseEffect = 0x80000000;
+constexpr int deflectorShieldPage = 986;
 constexpr int pulsePage = 988;
 constexpr int pulseStartPage = 987;
-constexpr int pulseFrames = 24;
+constexpr int movingBarrageFrames = 24;
 constexpr int pulseEndPage = 989;
-constexpr int lastPulseSheet = 5;
-constexpr int pulseSheets = 6;
+constexpr int lastMovingBarrageSheet = 5;
+constexpr int movingBarrageSheets = 6;
 constexpr int beamPage = 898;
 constexpr int objectivePage = 975;
 constexpr int objectiveFrames = 20;
 constexpr int markerPage = 871;
 constexpr int flashPage = 995;
 constexpr int explosionPage = 999;
-constexpr int collapseStages = 7;
 constexpr int smokePage = 997;
 constexpr int wreckFrames = 6;
 constexpr int previewAction = 19;
 
-const AreaAnimation * animationFor(const Battle & battle, const Area & area)
+const AreaAnimation * animationFor(const BattleView & view, const Area & area)
 {
-    for (const auto & animation : battle.areas)
+    for (const auto & animation : view.areas)
     {
         if ((animation.image == area.image) && (animation.action == area.actions.front()))
         {
@@ -137,17 +144,17 @@ bool driveActions(Game * game,
                   File set,
                   int key,
                   std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions> & steps,
-                  int bank)
+                  int slope)
 {
     static const std::array<unsigned, 3> base = {{16, 0x2008, 0x4008}};
-    const int rise = board::risePixels(bank);
+    const int rise = board::risePixels(slope);
 
-    if (!actions(game, set, key, base.at(bank), board::directions, steps))
+    if (!actions(game, set, key, base.at(slope), board::directions, steps))
     {
         return false;
     }
 
-    if ((bank != 0) && (steps.front().front().count == 0))
+    if ((slope != 0) && (steps.front().front().count == 0))
     {
         return true;
     }
@@ -187,10 +194,10 @@ bool driveActions(Game * game,
         }
 
         /* SET3502's descending SW cycle never reaches its target.
-           Fall back to the validated level bank for unusable slopes. */
+           Fall back to the validated level frames for unusable slopes. */
         if (target <= 2)
         {
-            if (bank == 0)
+            if (slope == 0)
             {
                 return false;
             }
@@ -202,9 +209,9 @@ bool driveActions(Game * game,
     return true;
 }
 
-bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, const UnitType * unitType)
+bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex, const UnitType * unitType)
 {
-    if (!sprite_art::readChannels(set, key, art->channels))
+    if (!sprite_art::readLayers(set, key, art->layers))
     {
         return false;
     }
@@ -214,7 +221,7 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    const bool needsMarker = (side != 0) || ((game->session.flags & match_flag::defense) != 0);
+    const bool needsMarker = (armyIndex != 0) || !isHuman(game->session, armyIndex);
 
     if (needsMarker && (!actions(game, set, key, 0, board::directions, art->still, 1) ||
                         !actions(game, set, markerSheet(unitType->key), markerBank(unitType->voice), 1, art->marker, 3)))
@@ -222,25 +229,33 @@ bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int side, cons
         return false;
     }
 
-    // Computer vehicles can fire in view, including Snap Fire during a human turn.
-    if ((side == 0) || game->session.hotseat || (game->session.force_count != 0) || (squadSize(unitType) == 1))
+    if (!actions(game, set, key, sprite_art::primaryRecoil, board::directions, art->recoil.front()))
     {
-        if (!actions(game, set, key, sprite_art::primaryRecoil, board::directions, art->recoil.front()))
-        {
-            return false;
-        }
+        return false;
+    }
 
-        if ((unitType->split != 0) &&
-            !actions(game, set, key, sprite_art::secondaryRecoil, board::directions, art->recoil.at(1)))
-        {
-            return false;
-        }
+    if ((unitType->key == unit_key::weirdboyTower) && !actions(game, set, key, board::charge, board::directions, art->charge))
+    {
+        return false;
+    }
 
-        if (((unitType->key == sprite_art::pulsa) || (unitType->key == sprite_art::deathstrike)) &&
-            !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
-        {
-            return false;
-        }
+    if ((unitType->split != 0) && !actions(game, set, key, sprite_art::secondaryRecoil, board::directions, art->recoil.at(1)))
+    {
+        return false;
+    }
+
+    if ((unitType->lastBankStarts.front() != 0) &&
+        !actions(game, set, key, sprite_art::launcherRecoil, board::directions, art->recoil.at(2)))
+    {
+        return false;
+    }
+
+    if ((squadSize(*unitType) == board::squadMembers) &&
+        (!actions(game, set, key, sprite_art::entrenchedPrimaryRecoil, board::directions, art->entrenchedRecoil.front()) ||
+         ((unitType->split != 0) &&
+          !actions(game, set, key, sprite_art::entrenchedSecondaryRecoil, board::directions, art->entrenchedRecoil.at(1)))))
+    {
+        return false;
     }
 
     return true;
@@ -250,16 +265,16 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
 {
     art->crash = std::make_unique<CrashArt>();
 
-    if (!actions(game, set, unitType->type, 0, board::directions, art->shadow, 1) ||
-        !actions(game, set, key, sprite_art::fallAction, board::directions, art->crash->aircraft) ||
-        !actions(game, set, unitType->type, sprite_art::fallAction, board::directions, art->crash->shadow))
+    if (!actions(game, set, unitType->auxiliarySpriteKey, 0, board::directions, art->shadow, 1) ||
+        !actions(game, set, key, sprite_art::fallAction, board::directions, art->crash->flyer) ||
+        !actions(game, set, unitType->auxiliarySpriteKey, sprite_art::fallAction, board::directions, art->crash->shadow))
     {
         return false;
     }
 
-    for (size_t d = 0; d < art->crash->aircraft.size(); d++)
+    for (size_t d = 0; d < art->crash->flyer.size(); d++)
     {
-        const auto & sequence = art->crash->aircraft.at(d);
+        const auto & sequence = art->crash->flyer.at(d);
 
         for (size_t frame = 0; frame < sequence.size(); frame++)
         {
@@ -278,7 +293,7 @@ bool loadCrashActions(int key, File set, UnitArt * art, Game * game, const UnitT
 
 bool loadFlightActions(int key, File set, UnitArt * art, Game * game, const UnitType * unitType)
 {
-    if ((unitType->flags & unit_type_flag::kindMask) == unit_type_flag::aircraft)
+    if ((unitType->flags & unit_type_flag::classMask) == unit_type_flag::flyer)
     {
         if (!loadCrashActions(key, set, art, game, unitType))
         {
@@ -317,9 +332,9 @@ bool loadDriveActions(int key, File set, UnitArt * art, Game * game, bool squad)
 {
     if (!squad)
     {
-        for (int bank = 0; bank < 3; bank++)
+        for (int slope = 0; slope < 3; slope++)
         {
-            if (!driveActions(game, set, key, art->drive.at(bank), bank))
+            if (!driveActions(game, set, key, art->drive.at(slope), slope))
             {
                 return false;
             }
@@ -420,19 +435,19 @@ bool positionInfantry(UnitArt * art, bool infantry)
     return true;
 }
 
-bool positionDriveSteps(UnitArt * art, int bank)
+bool positionDriveSteps(UnitArt * art, int slope)
 {
     for (int d = 0; d < board::directions; d++)
     {
-        const auto & steps = art->drive.at(bank).at(d);
+        const auto & steps = art->drive.at(slope).at(d);
         constexpr std::array<int, board::directions> strideWidth{0, 2, 4, 2, 0, 2, 4, 2};
         const int dx = strideWidth.at(d);
-        const int dy = (d < 4 ? d - 2 : 6 - d) + (bank == 1 ? -1 : 1);
+        const int dy = (d < 4 ? d - 2 : 6 - d) + (slope == 1 ? -1 : 1);
 
         for (int j = 0; j < sprite_art::driveFrames; j++)
         {
             const Pose * a0 = &steps.at(j);
-            const Pose * a1 = &steps.at(board::heading(j + 1));
+            const Pose * a1 = &steps.at(board::facing(j + 1));
 
             if ((a0->count == 0) || (a0->duration <= 0) ||
                 (a0->layers.front().dx + a1->layers.front().dx != (d > 4 ? -dx : dx)) ||
@@ -448,46 +463,46 @@ bool positionDriveSteps(UnitArt * art, int bank)
 
 bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
 {
-    if (!actions(game, set, key, board::digPose, 1, art->dig, sprite_art::digFrames))
+    if (!actions(game, set, key, board::entrenchedPose, 1, art->entrenchAnimation, sprite_art::entrenchedFrames))
     {
         return false;
     }
 
-    /* Standard bearers combine repeated digging poses into longer steps. */
-    for (int i = 0; (i < sprite_art::idleBanks) && (art->dig.at(i).count != 0); i++)
+    /* Standard bearers combine repeated entrenching poses into longer steps. */
+    for (int i = 0; (i < sprite_art::idleBanks) && (art->entrenchAnimation.at(i).count != 0); i++)
     {
-        if (art->dig.at(i).duration <= 0)
+        if (art->entrenchAnimation.at(i).duration <= 0)
         {
             return false;
         }
 
-        art->dig_frames++;
+        art->entrenched_frames++;
     }
 
-    if (art->dig_frames == 0)
+    if (art->entrenched_frames == 0)
     {
         return false;
     }
 
-    if (!actions(game, set, key, board::covered, board::directions, art->cover) ||
-        !actions(game, set, key, sprite_art::coveredLoss, board::directions, art->covered_loss, 1))
+    if (!actions(game, set, key, board::entrenched, board::directions, art->entrenched) ||
+        !actions(game, set, key, sprite_art::entrenchedLoss, board::directions, art->entrenchedLoss, 1))
     {
         return false;
     }
 
     for (int d = 0; d < board::directions; d++)
     {
-        for (int j = 0; (j < sprite_art::idleFrames) && (art->cover.at(d).at(j).count != 0); j++)
+        for (int j = 0; (j < sprite_art::idleFrames) && (art->entrenched.at(d).at(j).count != 0); j++)
         {
-            if (art->cover.at(d).at(j).duration <= 0)
+            if (art->entrenched.at(d).at(j).duration <= 0)
             {
                 return false;
             }
 
-            art->cover_frames.at(d)++;
+            art->entrenchedFrames.at(d)++;
         }
 
-        if (art->cover_frames.at(d) == 0)
+        if (art->entrenchedFrames.at(d) == 0)
         {
             return false;
         }
@@ -496,22 +511,22 @@ bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
     return true;
 }
 
-bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType, int side, int key)
+bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType, int armyIndex, int key)
 {
-    if (!loadUnitPages(key, set, art, game, side, unitType))
+    if (!loadUnitPages(key, set, art, game, armyIndex, unitType))
     {
         return false;
     }
 
-    const bool squad = squadSize(unitType) > 1;
-    const bool infantry = squadSize(unitType) == 5;
+    const bool squad = squadSize(*unitType) > 1;
+    const bool infantry = squadSize(*unitType) == 5;
 
     if (!actions(game, set, key, sprite_art::closeCombatAction, board::directions, art->closeCombat.front()))
     {
         return false;
     }
 
-    if (infantry && !actions(game, set, key, sprite_art::coveredCloseCombat, board::directions, art->closeCombat.at(1)))
+    if (infantry && !actions(game, set, key, sprite_art::entrenchedCloseCombat, board::directions, art->closeCombat.at(1)))
     {
         return false;
     }
@@ -526,7 +541,7 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return false;
     }
 
-    /* The leader can retain the next walking index across the last
+    /* The squad leader can retain the next walking index across the last
        idle direction, so keep the following action contiguous. */
     int used = 0;
 
@@ -565,24 +580,24 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
     /* A pair of slope frames must advance exactly one approach vector,
        including the extra vertical pixel. Otherwise a run could never
        arrive at its callback endpoint. */
-    for (int bank = 1; bank <= 2; bank++)
+    for (int slope = 1; slope <= 2; slope++)
     {
         if (!actions(game,
                      set,
                      key,
-                     bank == 1 ? sprite_art::uphillDrive : sprite_art::downhillDrive,
+                     slope == 1 ? sprite_art::uphillDrive : sprite_art::downhillDrive,
                      board::directions,
-                     art->drive.at(bank)))
+                     art->drive.at(slope)))
         {
             return false;
         }
 
-        if (art->drive.at(bank).front().front().count == 0)
+        if (art->drive.at(slope).front().front().count == 0)
         {
             continue;
         }
 
-        if (!positionDriveSteps(art, bank))
+        if (!positionDriveSteps(art, slope))
         {
             return false;
         }
@@ -594,13 +609,13 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
 bool loadAreas(Game * game, File set)
 {
     const Map * map = &game->session.map;
-    Battle * battle = game->session.battle.get();
+    const BattleView & view = *game->session.battleView;
 
     for (int i = 0; i < map->areas; i++)
     {
         const Area * area = &map->decorations.at(i);
 
-        if (sprite_art::animationFor(*battle, *area) != nullptr)
+        if (sprite_art::animationFor(view, *area) != nullptr)
         {
             continue;
         }
@@ -610,7 +625,7 @@ bool loadAreas(Game * game, File set)
             return false;
         }
 
-        auto * a = sprite_art::prepend(battle->areas);
+        auto * a = sprite_art::prepend(game->session.battleView->areas);
 
         if (a == nullptr)
         {
@@ -644,11 +659,11 @@ bool loadAreas(Game * game, File set)
     return true;
 }
 
-void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle * battle, bool & ok, int i)
+void loadDetachmentArt(Game * game, const Asset & set, Session * session, bool & ok, int i)
 {
-    for (int side = 0; ok && (side < 2); side++)
+    for (int armyIndex = 0; ok && (armyIndex < session->armyCount); armyIndex++)
     {
-        const DetachmentCard * card = (side != 0) ? session->opponent.at(i) : session->local.at(i);
+        const DetachmentCard * card = session->armies.at(armyIndex).cards.at(i);
 
         if (card == nullptr)
         {
@@ -659,12 +674,12 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle
         {
             const UnitType * unitType = card->unitTypes.at(j);
 
-            if (std::ranges::contains(battle->art.at(side), unitType, &UnitArt::unitType))
+            if (std::ranges::contains(session->battleView->art.at(armyIndex), unitType, &UnitArt::unitType))
             {
                 continue;
             }
 
-            auto * art = sprite_art::prepend(battle->art.at(side));
+            auto * art = sprite_art::prepend(session->battleView->art.at(armyIndex));
 
             if (art == nullptr)
             {
@@ -673,12 +688,14 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle
             }
 
             art->unitType = unitType;
-            ok = loadUnitArt(game, set.asFile(), art, unitType, side, unitType->key % sprite_art::keyModulus);
+            ok = loadUnitArt(game, set.asFile(), art, unitType, armyIndex, unitType->key % sprite_art::keyModulus);
 
-            if (ok && (squadSize(unitType) > 1) && (unitType->type != 0))
+            if (ok && (squadSize(*unitType) > 1) && (unitType->auxiliarySpriteKey != 0))
             {
-                art->children.reset(new (std::nothrow) UnitArt{});
-                ok = art->children && loadUnitArt(game, set.asFile(), art->children.get(), unitType, side, unitType->type);
+                art->squadMembers.reset(new (std::nothrow) UnitArt{});
+                ok =
+                    art->squadMembers &&
+                    loadUnitArt(game, set.asFile(), art->squadMembers.get(), unitType, armyIndex, unitType->auxiliarySpriteKey);
             }
 
             if (!ok)
@@ -689,36 +706,38 @@ void loadDetachmentArt(Game * game, const Asset & set, Session * session, Battle
     }
 }
 
-void loadBlastArt(Battle * battle, bool & ok)
+void loadBlastArt(const BattleView & view, bool & ok)
 {
     for (int j = 0; j < 3; j++)
     {
         for (int i = 0; ok && (i < ((j != 0) ? sprite_art::secondaryFrames : sprite_art::primaryFrames)); i++)
         {
-            ok = battle->objective.at(j).at(i).duration > 0;
+            ok = view.objective.at(j).at(i).duration > 0;
         }
     }
 
     for (int i = 0; ok && (i < sprite_art::effectFrames); i++)
     {
-        ok = (battle->flash.at(i).duration > 0) && (battle->target_marker.at(i).duration > 0) &&
-             (battle->explosion.at(i).duration > 0) && (battle->hull_smoke.at(i).duration > 0);
+        ok = (view.flash.at(i).duration > 0) && (view.target_marker.at(i).duration > 0) &&
+             (view.explosion.at(i).duration > 0) && (view.hull_smoke.at(i).duration > 0);
     }
 
     for (int i = 0; ok && (i < sprite_art::blastTypes); i++)
     {
-        ok = battle->wreck_smoke.at(i).duration > 0;
+        ok = view.wreck_smoke.at(i).duration > 0;
     }
 }
 
-bool loadFieldArt(Game * game, const Asset & set, Battle * battle, bool & ok, const Unit * unit)
+bool loadDeflectorShieldArt(Game * game, const Asset & set, bool & ok, const Unit * unit)
 {
-    if ((unit->unitType->key == sprite_art::fieldUnit) && (battle->field.front().count == 0))
+    BattleView & view = *game->session.battleView;
+
+    if ((unit->unitType->key == unit_key::dragster) && (view.deflectorShield.front().count == 0))
     {
-        auto & collapse = battle->shieldArt.at(ShieldFlash::dragster);
-        ok = actions(game, set.asFile(), sprite_art::fieldPage, 1, 1, battle->field, 2) &&
-             (battle->field.front().duration > 0) && (battle->field.at(1).duration > 0) &&
-             actions(game, set.asFile(), sprite_art::fieldPage, 2, 1, collapse, collapse.size()) &&
+        auto & collapse = view.shieldArt.at(ShieldFlash::dragster);
+        ok = actions(game, set.asFile(), sprite_art::deflectorShieldPage, 1, 1, view.deflectorShield, 2) &&
+             (view.deflectorShield.front().duration > 0) && (view.deflectorShield.at(1).duration > 0) &&
+             actions(game, set.asFile(), sprite_art::deflectorShieldPage, 2, 1, collapse, collapse.size()) &&
              std::ranges::all_of(collapse, [](const Pose & pose) { return (pose.count == 1) && (pose.duration > 0); });
 
         if (!ok)
@@ -730,10 +749,26 @@ bool loadFieldArt(Game * game, const Asset & set, Battle * battle, bool & ok, co
     return false;
 }
 
-bool loadVortexArt(Game * game, const Asset & set, Battle * battle)
+template <size_t Frames>
+FrameTimes<Frames> frameTimes(const std::array<Pose, Frames> & poses)
+{
+    FrameTimes<Frames> times;
+
+    while (std::cmp_less(times.count, Frames) && (poses.at(times.count).count != 0))
+    {
+        const Pose & pose = poses.at(times.count);
+        times.ms.at(times.count) = pose.duration;
+        times.marks |= pose.markBefore ? binary::bit(times.count) : 0U;
+        times.count++;
+        times.marks |= pose.markAfter ? binary::bit(times.count) : 0U;
+    }
+
+    return times;
+}
+bool loadVortexArt(Game * game, const Asset & set)
 {
     constexpr int vortexPage = 984;
-    auto & art = battle->vortexArt;
+    auto & art = game->session.battleView->vortexArt;
 
     if (!actions(game, set.asFile(), vortexPage, 0, art.size(), art))
     {
@@ -752,68 +787,210 @@ bool loadVortexArt(Game * game, const Asset & set, Battle * battle)
             }
         }
     }
+
+    std::ranges::transform(art, game->session.battle->timing.vortex.begin(), frameTimes<game_limits::movingBarrageFrames>);
     return true;
 }
 
-void loadPulseArt(Game * game, const Asset & set, Battle * battle, bool & ok, const Weapon * w)
+void loadMovingBarrageArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
 {
-    constexpr unsigned vortex = sprite_art::pulseEffect | 4U;
+    BattleView & view = *game->session.battleView;
 
-    if (((w->flags & sprite_art::pulseMask) == vortex) && (battle->vortexArt.front().front().count == 0))
+    if ((w->effect() == WeaponEffect::VortexMissile) && (view.vortexArt.front().front().count == 0))
     {
-        ok = ok && loadVortexArt(game, set, battle);
+        ok = ok && loadVortexArt(game, set);
         return;
     }
 
-    if (((w->flags & sprite_art::pulseMask) == sprite_art::pulseEffect) && (battle->pulse_art.front().front().count == 0))
+    if ((w->effect() == WeaponEffect::PulsaRokkit) && (view.moving_barrage_art.front().front().count == 0))
     {
-        if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, battle->pulse_art) ||
-            !actions(game, set.asFile(), sprite_art::pulseStartPage, 0, 1, battle->pulse_art.at(4), sprite_art::pulseFrames) ||
+        if (!actions(game, set.asFile(), sprite_art::pulsePage, 0, 4, view.moving_barrage_art) ||
+            !actions(game,
+                     set.asFile(),
+                     sprite_art::pulseStartPage,
+                     0,
+                     1,
+                     view.moving_barrage_art.at(4),
+                     sprite_art::movingBarrageFrames) ||
             !actions(game,
                      set.asFile(),
                      sprite_art::pulseEndPage,
                      0,
                      1,
-                     battle->pulse_art.at(sprite_art::lastPulseSheet),
-                     sprite_art::pulseFrames))
+                     view.moving_barrage_art.at(sprite_art::lastMovingBarrageSheet),
+                     sprite_art::movingBarrageFrames))
         {
             ok = false;
         }
 
-        for (int k = 0; ok && (k < sprite_art::pulseSheets); k++)
+        for (int k = 0; ok && (k < sprite_art::movingBarrageSheets); k++)
         {
-            for (int n = 0; (n < sprite_art::pulseFrames) && (battle->pulse_art.at(k).at(n).count != 0); n++)
-            {
-                if (battle->pulse_art.at(k).at(n).duration <= 0)
-                {
-                    ok = false;
-                }
-            }
+            auto & times = game->session.battle->timing.movingBarrage.at(k);
+            times = frameTimes(view.moving_barrage_art.at(k));
+            ok = std::ranges::all_of(std::span{times.ms}.first(times.count), [](int ms) { return ms > 0; });
         }
     }
 }
 
-void loadBeamArt(Game * game, const Asset & set, Battle * battle, bool & ok)
+void loadSparkArt(Game * game, const Asset & set, bool & ok, const Weapon * w)
+{
+    constexpr int sparkPage = 896;
+    auto & art = game->session.battleView->sparkArt;
+
+    if ((w->effect() != WeaponEffect::WeirdboyTower) || (art.front().front().count != 0))
+    {
+        return;
+    }
+
+    ok = ok && actions(game, set.asFile(), sparkPage, 0, art.size(), art);
+    std::ranges::transform(art, game->session.battle->timing.spark.begin(), frameTimes<game_limits::movingBarrageFrames>);
+}
+
+// The tip of a flame looks like the fires it leaves behind.
+void loadFlameArt(Game * game, const Asset & set, bool & ok, int & sheets, const Weapon * w)
+{
+    constexpr int emberPage = 998;
+    constexpr int flameAction = 2;
+    BattleView & view = *game->session.battleView;
+    BattleTiming & timing = game->session.battle->timing;
+
+    if ((w->effect() != WeaponEffect::Flame) || (timing.flameSheet >= 0))
+    {
+        return;
+    }
+
+    ok = ok && (sheets < missile_art::missileSheets) &&
+         actions(game, set.asFile(), emberPage, 0, view.emberArt.size(), view.emberArt);
+
+    if (!ok)
+    {
+        return;
+    }
+
+    const auto & fire = view.collapse.at(flameAction);
+    timing.fire = frameTimes(fire);
+    std::ranges::transform(view.emberArt, timing.embers.begin(), frameTimes<BattleTiming::fireFrames>);
+    timing.flameSheet = sheets++;
+    timing.missiles.at(timing.flameSheet).key = sprite_art::explosionPage;
+
+    for (int d = 0; d < board::directions; d++)
+    {
+        auto & tip = view.missiles.at(timing.flameSheet).at(d);
+        std::ranges::copy(std::span{fire}.first(tip.size()), tip.begin());
+        timing.missiles.at(timing.flameSheet).flight.at(d) = frameTimes(tip);
+    }
+}
+
+void loadBeamArt(Game * game, const Asset & set, bool & ok)
 {
     for (int size = 0; size < 2; size++)
     {
-        auto & frames = battle->lift_beam.at(size);
+        auto & frames = game->session.battleView->lift_beam.at(size);
 
         if (!actions(game, set.asFile(), sprite_art::beamPage - size, 0, 1, frames, 2) || (frames.front().duration <= 0) ||
             (frames.at(1).duration <= 0))
         {
             ok = false;
         }
+
+        game->session.battle->timing.liftBeam.at(size) = frameTimes(frames);
     }
 }
 
-void loadMissiles(Game * game, const Asset & set, Battle * battle, bool & ok, int & sheets, const std::array<int, 2> & keys)
+UnitTiming::Directions directionTimes(const UnitArt::Directions & directions)
 {
+    UnitTiming::Directions times;
+    std::ranges::transform(directions, times.begin(), [](const UnitArt::Steps & steps) { return frameTimes(steps); });
+    return times;
+}
+
+MotionStep motionStep(const Pose & pose)
+{
+    const Sprite & layer = pose.layers.front();
+    return {.ms = pose.duration, .dx = layer.dx, .dy = layer.dy};
+}
+
+MotionSteps motionSteps(const UnitArt::Steps & poses)
+{
+    MotionSteps motion{.count = frameTimes(poses).count};
+    std::ranges::transform(poses, motion.steps.begin(), motionStep);
+    return motion;
+}
+
+UnitTiming::Motion motionOf(const UnitArt::Directions & directions)
+{
+    UnitTiming::Motion motion;
+    std::ranges::transform(directions, motion.begin(), motionSteps);
+    return motion;
+}
+
+CrashStep crashStep(const Pose & flyer, const Pose & shadow)
+{
+    const ChannelStep & step = flyer.layers.front().ordinary;
+    const ChannelStep & offset = shadow.layers.front().ordinary;
+    return {.ms = flyer.duration, .dy = step.dy, .depth = step.z, .shadowDy = offset.dy, .shadowDepth = offset.z};
+}
+
+UnitTiming unitTiming(const UnitArt & art)
+{
+    UnitTiming times{
+        .unitType = art.unitType,
+        .walk = motionOf(art.walk),
+        .idleStart = art.start,
+        .idleCount = art.frames,
+        .entrenched = directionTimes(art.entrenched),
+        .entrenchAnimation = frameTimes(art.entrenchAnimation),
+        .layers = art.layers,
+    };
+    std::ranges::transform(art.recoil, times.recoil.begin(), directionTimes);
+    std::ranges::transform(art.entrenchedRecoil, times.entrenchedRecoil.begin(), directionTimes);
+    times.charge = directionTimes(art.charge);
+    std::ranges::transform(art.closeCombat, times.closeCombat.begin(), directionTimes);
+    std::ranges::transform(art.drive, times.drive.begin(), motionOf);
+    std::ranges::transform(art.idle, times.idle.begin(), motionStep);
+
+    for (size_t down = 0; down < art.flight.size(); down++)
+    {
+        std::ranges::transform(art.flight.at(down), times.altitude.at(down).begin(), motionStep);
+    }
+
+    for (size_t d = 0; art.crash && (d < art.crash->flyer.size()); d++)
+    {
+        std::ranges::transform(art.crash->flyer.at(d), art.crash->shadow.at(d), times.crash.at(d).begin(), crashStep);
+    }
+
+    return times;
+}
+
+const UnitTiming & timingOf(BattleTiming & timing, const UnitArt & art)
+{
+    const auto found = std::ranges::find(timing.units, art.unitType, &UnitTiming::unitType);
+
+    if (found != timing.units.end())
+    {
+        return *found;
+    }
+
+    UnitTiming & times = timing.units.emplace_back(unitTiming(art));
+
+    if (art.squadMembers)
+    {
+        times.squadMembers = std::make_unique<UnitTiming>(unitTiming(*art.squadMembers));
+    }
+
+    return times;
+}
+
+void loadMissiles(Game * game, const Asset & set, bool & ok, int & sheets, const std::array<int, 2> & keys)
+{
+    BattleView & view = *game->session.battleView;
+    BattleTiming & timing = game->session.battle->timing;
+
     for (int m = 0; ok && (m < 2) && (keys.at(m) > 0); m++)
     {
         int k = 0;
 
-        while ((k < sheets) && (battle->missile_key.at(k) != keys.at(m)))
+        while ((k < sheets) && (timing.missiles.at(k).key != keys.at(m)))
         {
             k++;
         }
@@ -824,7 +1001,7 @@ void loadMissiles(Game * game, const Asset & set, Battle * battle, bool & ok, in
         }
 
         if ((sheets == missile_art::missileSheets) ||
-            !actions(game, set.asFile(), keys.at(m), 0, board::directions, battle->missiles.at(k)))
+            !actions(game, set.asFile(), keys.at(m), 0, board::directions, view.missiles.at(k)))
         {
             ok = false;
             break;
@@ -832,42 +1009,27 @@ void loadMissiles(Game * game, const Asset & set, Battle * battle, bool & ok, in
 
         for (int d = 0; d < board::directions; d++)
         {
-            const auto & steps = battle->missiles.at(k).at(d);
-            int length = 0;
-
-            while ((length < missile_art::missileFrames) && (steps.at(length).count != 0))
-            {
-                if (steps.at(length).duration <= 0)
-                {
-                    ok = false;
-                }
-
-                length++;
-            }
-
-            if (length == 0)
-            {
-                ok = false;
-            }
-
-            battle->missile_length.at(k).at(d) = length;
+            auto & times = timing.missiles.at(k).flight.at(d);
+            times = frameTimes(view.missiles.at(k).at(d));
+            ok = ok && (times.count > 0) &&
+                 std::ranges::all_of(std::span{times.ms}.first(times.count), [](int ms) { return ms > 0; });
         }
 
-        battle->missile_key.at(sheets++) = keys.at(m);
+        timing.missiles.at(sheets++).key = keys.at(m);
     }
 }
 
-bool loadShieldArt(Game * game, const Asset & set, Battle & battle, const Unit & unit)
+bool loadShieldArt(Game * game, const Asset & set, const Unit & unit)
 {
     constexpr std::array pages{983, 985};
     const size_t bank = ((unit.unitType->key / 1000) % 10 == 3) ? 1 : 0;
-    auto & frames = battle.shieldArt.at(bank);
+    auto & frames = game->session.battleView->shieldArt.at(bank);
     return (frames.front().count != 0) ||
            (actions(game, set.asFile(), pages.at(bank), 0, 1, frames, frames.size()) &&
             std::ranges::all_of(frames, [](const Pose & pose) { return (pose.count == 1) && (pose.duration > 0); }));
 }
 
-void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & set, bool & ok)
+void loadUnitArt(Game * game, Session * session, const Asset & set, bool & ok)
 {
     /* Projectiles and exhaust use the same directional SET format. A
        sheet may be a primary on one weapon and a trail on another. */
@@ -876,7 +1038,7 @@ void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & 
     for (int i = 0; ok && (i < session->count); i++)
     {
         Unit * unit = &session->units.at(i);
-        const auto & cache = battle->art.at(unit->side);
+        const auto & cache = session->battleView->art.at(unit->armyIndex);
         const auto found = std::ranges::find(cache, unit->unitType, &UnitArt::unitType);
 
         if (found == cache.end())
@@ -886,14 +1048,15 @@ void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & 
         }
 
         unit->art = &*found;
+        unit->timing = &timingOf(session->battle->timing, *found);
 
-        if (((unit->flags & unit_flag::shielded) != 0U) && !loadShieldArt(game, set, *battle, *unit))
+        if (((unit->flags & unit_flag::multipleHits) != 0U) && !loadShieldArt(game, set, *unit))
         {
             ok = false;
             break;
         }
 
-        if (loadFieldArt(game, set, battle, ok, unit))
+        if (loadDeflectorShieldArt(game, set, ok, unit))
         {
             break;
         }
@@ -907,25 +1070,28 @@ void loadUnitArt(Game * game, Session * session, Battle * battle, const Asset & 
 
         for (int j = 0; std::cmp_less(j, unit->unitType->count); j++)
         {
-            const Weapon * w = unitWeapon(unit, j);
+            const Weapon * w = unitWeapon(*unit, j);
 
             if ((w == nullptr) || (w->primary == 0))
             {
                 continue;
             }
 
-            loadPulseArt(game, set, battle, ok, w);
+            loadMovingBarrageArt(game, set, ok, w);
 
-            const bool lift = (w->flags & 0x4000000fU) == 0x4000000b;
+            loadSparkArt(game, set, ok, w);
+            loadFlameArt(game, set, ok, sheets, w);
 
-            if (lift && (battle->lift_beam.front().front().count == 0))
+            const bool lift = w->effect() == WeaponEffect::LiftaDroppa;
+
+            if (lift && (session->battleView->lift_beam.front().front().count == 0))
             {
-                loadBeamArt(game, set, battle, ok);
+                loadBeamArt(game, set, ok);
             }
 
             const std::array<int, 2> keys = {{w->primary, lift ? 899 : w->secondary}};
 
-            loadMissiles(game, set, battle, ok, sheets, keys);
+            loadMissiles(game, set, ok, sheets, keys);
         }
     }
 }
@@ -938,24 +1104,25 @@ bool validDeploymentSequence(const DeploymentPoses::Sequence & sequence)
 bool loadDeploymentPoses(Game * game, File set, DeploymentArt & sheet)
 {
     const auto & type = *sheet.unitType;
-    const int members = squadSize(&type);
+    const int squadMembers = squadSize(type);
     const auto load = [&](int key, DeploymentPoses & poses)
     {
         return actions(game, set, key, 0, board::directions, poses.idle) &&
                std::ranges::all_of(poses.idle, validDeploymentSequence) &&
-               ((members != board::squadMembers) || (actions(game, set, key, board::covered, board::directions, poses.cover) &&
-                                                     std::ranges::all_of(poses.cover, validDeploymentSequence)));
+               ((squadMembers != board::squadMembers) ||
+                (actions(game, set, key, board::entrenched, board::directions, poses.entrenched) &&
+                 std::ranges::all_of(poses.entrenched, validDeploymentSequence)));
     };
 
-    if (!load(type.key % sprite_art::keyModulus, sheet.leader))
+    if (!load(type.key % sprite_art::keyModulus, sheet.squadLeader))
     {
         return false;
     }
 
-    if ((members > 1) && (type.type != 0))
+    if ((squadMembers > 1) && (type.auxiliarySpriteKey != 0))
     {
-        sheet.children.reset(new (std::nothrow) DeploymentPoses{});
-        return sheet.children && load(type.type, *sheet.children);
+        sheet.squadMembers.reset(new (std::nothrow) DeploymentPoses{});
+        return sheet.squadMembers && load(type.auxiliarySpriteKey, *sheet.squadMembers);
     }
 
     return true;
@@ -976,9 +1143,9 @@ bool loadBattleSheets(Game * game, Session * session)
     {
         Unit * unit = &session->units.at(i);
 
-        /* A hotseat restart skips both deployments. Both players must
+        /* A hot-seat restart skips both deployments. Both players must
            have their sheets before the first change of viewer. */
-        if ((unit->side != session->owner) && !(session->restored && session->hotseat))
+        if (hostile(*session, unit->armyIndex, session->viewer) && !(session->restored && isHuman(*session, unit->armyIndex)))
         {
             continue;
         }
@@ -989,12 +1156,12 @@ bool loadBattleSheets(Game * game, Session * session)
             break;
         }
 
-        const auto found = std::ranges::find(session->sheets, unit->unitType, &DeploymentArt::unitType);
-        DeploymentArt * sheet = found == session->sheets.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(session->view.sheets, unit->unitType, &DeploymentArt::unitType);
+        DeploymentArt * sheet = found == session->view.sheets.end() ? nullptr : &*found;
 
         if (sheet == nullptr)
         {
-            sheet = sprite_art::prepend(session->sheets);
+            sheet = sprite_art::prepend(session->view.sheets);
 
             if (sheet == nullptr)
             {
@@ -1008,9 +1175,9 @@ bool loadBattleSheets(Game * game, Session * session)
             ok = loadDeploymentPoses(game, set.asFile(), *sheet) &&
                  actions(game, set.asFile(), marker, bank, 1, sheet->marker, 3);
 
-            if (ok && ((unit->flags & unit_flag::aircraft) != 0U))
+            if (ok && ((unit->flags & unit_flag::flyer) != 0U))
             {
-                ok = actions(game, set.asFile(), unit->unitType->type, 0, board::directions, sheet->shadow, 1);
+                ok = actions(game, set.asFile(), unit->unitType->auxiliarySpriteKey, 0, board::directions, sheet->shadow, 1);
             }
 
             if (!ok)
@@ -1038,27 +1205,28 @@ bool loadWalk(Game * game)
     }
 
     Session * session = &game->session;
-    Battle * battle = session->battle.get();
+    BattleView & view = *session->battleView;
     bool ok =
-        actions(game, set.asFile(), sprite_art::objectivePage, 0, 1, battle->objective.front(), sprite_art::objectiveFrames) &&
-        actions(game, set.asFile(), sprite_art::markerPage, 0, 1, battle->target_marker, sprite_art::effectFrames) &&
-        actions(game, set.asFile(), sprite_art::flashPage, 0, 1, battle->flash, sprite_art::effectFrames) &&
-        actions(game, set.asFile(), sprite_art::explosionPage, 0, 1, battle->explosion, sprite_art::effectFrames) &&
-        actions(game, set.asFile(), sprite_art::explosionPage, 0, sprite_art::collapseStages, battle->collapse) &&
-        actions(game, set.asFile(), sprite_art::smokePage, 0, 1, battle->wreck_smoke, sprite_art::wreckFrames) &&
-        actions(game, set.asFile(), sprite_art::smokePage, 2, 1, battle->hull_smoke, sprite_art::effectFrames) &&
-        actions(game, set.asFile(), sprite_art::objectivePage, 1, 1, battle->objective.at(1), sprite_art::objectiveFrames) &&
-        actions(game, set.asFile(), sprite_art::objectivePage, 2, 1, battle->objective.at(2), sprite_art::objectiveFrames) &&
+        actions(game, set.asFile(), sprite_art::objectivePage, 0, 1, view.objective.front(), sprite_art::objectiveFrames) &&
+        actions(game, set.asFile(), sprite_art::markerPage, 0, 1, view.target_marker, sprite_art::effectFrames) &&
+        actions(game, set.asFile(), sprite_art::flashPage, 0, 1, view.flash, sprite_art::effectFrames) &&
+        actions(game, set.asFile(), sprite_art::explosionPage, 0, 1, view.explosion, sprite_art::effectFrames) &&
+        actions(game, set.asFile(), sprite_art::explosionPage, 0, static_cast<int>(view.collapse.size()), view.collapse) &&
+        actions(game, set.asFile(), sprite_art::smokePage, 0, 1, view.wreck_smoke, sprite_art::wreckFrames) &&
+        actions(game, set.asFile(), sprite_art::smokePage, 2, 1, view.hull_smoke, sprite_art::effectFrames) &&
+        actions(game, set.asFile(), sprite_art::objectivePage, 1, 1, view.objective.at(1), sprite_art::objectiveFrames) &&
+        actions(game, set.asFile(), sprite_art::objectivePage, 2, 1, view.objective.at(2), sprite_art::objectiveFrames) &&
         loadAreas(game, set.asFile());
 
     for (int i = 0; ok && (i < sprite_art::areaFrames); i++)
     {
-        loadDetachmentArt(game, set, session, battle, ok, i);
+        loadDetachmentArt(game, set, session, ok, i);
     }
 
-    loadBlastArt(battle, ok);
+    loadBlastArt(*session->battleView, ok);
+    session->battle->timing.blast = frameTimes(view.flash);
 
-    loadUnitArt(game, session, battle, set, ok);
+    loadUnitArt(game, session, set, ok);
 
     set = {};
     return ok;
@@ -1068,22 +1236,22 @@ bool loadSprites(Game * game)
 {
     Session * session = &game->session;
 
-    if (!session->overlay)
+    if (!session->view.overlay)
     {
-        session->overlay.allocate(viewport::paddedArea);
+        session->view.overlay.allocate(viewport::paddedArea);
     }
 
-    if (!session->color)
+    if (!session->view.colour)
     {
-        session->color.allocate(viewport::paddedArea);
+        session->view.colour.allocate(viewport::paddedArea);
     }
 
-    if (!session->depth)
+    if (!session->view.depth)
     {
-        session->depth.allocate(viewport::paddedArea);
+        session->view.depth.allocate(viewport::paddedArea);
     }
 
-    if (!session->overlay || !session->color || !session->depth)
+    if (!session->view.overlay || !session->view.colour || !session->view.depth)
     {
         return false;
     }
@@ -1109,8 +1277,13 @@ void art::loadPreview(Game * game, UnitPreview & image, const UnitType * unitTyp
         image.poses.front() = {};
     }
 
-    if ((unitType->type != 0) &&
-        !actions(game, sets, unitType->type, sprite_art::previewAction, 1, image.poses.at(1), game_limits::previewFrames))
+    if ((unitType->auxiliarySpriteKey != 0) && !actions(game,
+                                                        sets,
+                                                        unitType->auxiliarySpriteKey,
+                                                        sprite_art::previewAction,
+                                                        1,
+                                                        image.poses.at(1),
+                                                        game_limits::previewFrames))
     {
         image.poses.at(1) = {};
     }

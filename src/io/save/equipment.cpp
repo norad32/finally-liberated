@@ -1,12 +1,16 @@
 #include "io/save/equipment.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/battle/weapons.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/battle/weapon_slots.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
+#include "fl/io/save.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "io/save/format.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -18,48 +22,46 @@ namespace save_io
 namespace
 {
 
-// Titan records include every slot, even for units with fewer weapons.
-static_assert(record_size::weaponSlots == slot_rules::mountSlots);
+static_assert(record_size::weaponSlots == slot_rules::weaponSlots);
 static_assert(game_limits::spritePages == slot_rules::pageSlots);
 
-int mountedKey(const Unit & unit, int slot)
+int slotWeaponKey(const Unit & unit, int weaponSlotIndex)
 {
-    if (std::cmp_greater_equal(slot, unit.unitType->count))
+    if (std::cmp_greater_equal(weaponSlotIndex, unit.unitType->count))
     {
         return 0;
     }
 
-    const auto * weapon = unit.mounted.at(slot);
+    const auto * weapon = unit.weaponSlots.at(weaponSlotIndex);
     return weapon != nullptr ? weapon->key : -1;
 }
 
-bool validCapacity(int capacity, const UnitType & type)
+bool validShields(int shields, const UnitType & type)
 {
-    const int base = binary::signExtend(type.capacity);
+    const int base = binary::signExtend(type.shields);
 
     if (base >= 0)
     {
-        return capacity == base;
+        return shields == base;
     }
 
-    // A negative base adds a die roll. The saved roll can differ from the new one.
-    return (capacity > -base) && (capacity <= board::dieSides - base);
+    return (shields > -base) && (shields <= board::dieSides - base);
 }
 
 bool validBanks(const Unit & unit)
 {
     const UnitType & type = *unit.unitType;
-    const std::array<int, 4> banks{0, type.split, type.mount.front(), type.mount.at(1)};
-    constexpr int thirdBank = 2;
+    const std::array<int, 4> banks{0, type.split, type.lastBankStarts.front(), type.lastBankStarts.at(1)};
 
-    // Each bank has its own nibble. Bank three never reacts.
+    // The One Shot bank has no Snap Fire shots.
     for (int i = 0; std::cmp_less(i, banks.size()); i++)
     {
-        const int uses = weapon_bank::value(unit.uses, i);
+        const int shotsRemaining = weapon_bank::value(unit.shotsRemaining, i);
         const int shots = weapon_bank::value(unit.snapFireShots, i);
         const bool empty = (i != 0) && (banks.at(i) == 0);
 
-        if ((empty && ((uses != 0) || (shots != 0))) || (uses > (i == thirdBank ? 1 : 2)) || (shots > (i == thirdBank ? 0 : 1)))
+        if ((empty && ((shotsRemaining != 0) || (shots != 0))) || (shotsRemaining > (i == weapon_bank::oneShot ? 1 : 2)) ||
+            (shots > (i == weapon_bank::oneShot ? 0 : 1)))
         {
             return false;
         }
@@ -68,138 +70,153 @@ bool validBanks(const Unit & unit)
     return true;
 }
 
-void restoreDamagedChannels(Unit & unit)
+void restoreDamagedSystems(Unit & unit)
 {
     constexpr unsigned layerMask = 0xff00U;
-    constexpr unsigned channelMask = 31U;
+    constexpr unsigned systemMask = 31U;
     const UnitType & type = *unit.unitType;
 
     for (int i = 0; std::cmp_less(i, type.count); i++)
     {
-        if ((unit.marked_slots & binary::bit(i)) == 0U)
+        if ((unit.markedWeaponSlotsAndDrive & binary::bit(i)) == 0U)
         {
             continue;
         }
 
-        // Entry zero is the smoke anchor. Only the first active layer for a mount counts.
+        // Entry zero is the smoke anchor. Only the first active layer for a weapon slot counts.
         for (size_t j = 1; j < type.damage.size(); j++)
         {
             const uint32_t layer = type.damage.at(j);
 
             if (((layer & layerMask) != 0U) && (static_cast<int8_t>(layer >> binary::wordBits) == i))
             {
-                unit.damaged_channels |= binary::bit((layer >> binary::highByteShift) & channelMask);
+                unit.damagedSystems |= binary::bit((layer >> binary::highByteShift) & systemMask);
                 break;
             }
         }
     }
 }
 
-bool readTitanEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
+bool restoreTitan(LoadLog & log, const battle_file::TitanRecord & record, Unit & unit, const Catalogue & catalogue)
 {
     const UnitType & type = *unit.unitType;
 
-    for (const int quantity : unit.quantity)
+    if (record.quantity != unit.quantity)
     {
-        if (dword(&reader) != static_cast<uint32_t>(quantity))
-        {
-            return false;
-        }
+        return log.reject(LoadFailure::Damaged, "other weapon counts than unit type {}", type.key);
     }
 
-    for (int i = 0; i < slot_rules::mountSlots; i++)
+    for (int i = 0; i < slot_rules::weaponSlots; i++)
     {
-        const int key = binary::signedDword(&reader);
-        const bool configurable =
-            std::cmp_less(i, type.count) && ((type.flags & unit_type_flag::configurable) != 0U) && (type.weapons.at(i) == -1);
+        const int key = record.weapons.at(i);
+        const bool hasOptionalWeapons = std::cmp_less(i, type.count) &&
+                                        ((type.flags & unit_type_flag::hasOptionalWeapons) != 0U) && (type.weapons.at(i) == -1);
 
-        if (configurable)
+        if (hasOptionalWeapons)
         {
-            if (!mountWeapon(&catalog, &unit, i, key))
+            if (!setSlotWeapon(&catalogue, unit, i, key))
             {
-                return false;
+                return log.reject(LoadFailure::ContentMissing, "unknown weapon {}", key);
             }
         }
-        else if (key != mountedKey(unit, i))
+        else if (!log.expect("weapon", key, slotWeaponKey(unit, i)))
         {
             return false;
         }
     }
 
-    // The saved pages override mount defaults. Art loading validates the SET page IDs.
-    for (auto & page : unit.pages)
-    {
-        const uint32_t saved = dword(&reader);
-
-        if (saved > INT16_MAX)
-        {
-            return false;
-        }
-
-        page = static_cast<int16_t>(saved);
-    }
-
-    restoreDamagedChannels(unit);
-    return !reader.failed && validMounts(&unit);
-}
-
-} // namespace
-
-void writeEquipment(Writer & writer, const Unit & unit)
-{
-    put8(&writer, unit.capacity);
-    put8(&writer, unit.shields_down);
-    put8(&writer, unit.damage);
-    put8(&writer, unit.equipment_reserved);
-    put16(&writer, unit.disabled_slots);
-    put16(&writer, unit.marked_slots);
-
-    if ((unit.flags & unit_flag::titan) == 0U)
-    {
-        return;
-    }
-
-    for (const int quantity : unit.quantity)
-    {
-        put32(&writer, quantity);
-    }
-
-    for (int i = 0; i < slot_rules::mountSlots; i++)
-    {
-        put32(&writer, mountedKey(unit, i));
-    }
-
-    for (const auto page : unit.pages)
-    {
-        put32(&writer, page);
-    }
-}
-
-bool readEquipment(Reader & reader, Unit & unit, const Catalog & catalog)
-{
-    constexpr unsigned driveMask = 0xc000U;
-    const UnitType & type = *unit.unitType;
-    unit.capacity = byte(&reader);
-    unit.shields_down = byte(&reader);
-    unit.damage = byte(&reader);
-    unit.equipment_reserved = byte(&reader);
-    unit.disabled_slots = word(&reader);
-    unit.marked_slots = word(&reader);
-
-    const unsigned allowedSlots = driveMask | (binary::bit(type.count) - 1);
-
-    if (!validCapacity(unit.capacity, type) || (unit.shields_down > unit.capacity) ||
-        std::cmp_greater_equal(unit.damage, type.limit) || (((unit.marked_slots | unit.disabled_slots) & ~allowedSlots) != 0U))
+    if (std::ranges::any_of(record.pages, [](uint32_t page) { return page > INT16_MAX; }))
     {
         return false;
     }
 
-    if ((unit.flags & unit_flag::titan) == 0U)
+    std::ranges::transform(record.pages, unit.pages.begin(), [](uint32_t page) { return static_cast<int16_t>(page); });
+    restoreDamagedSystems(unit);
+    return validWeaponSlots(unit);
+}
+
+} // namespace
+
+battle_file::EquipmentRecord captureEquipment(const Unit & unit)
+{
+    battle_file::EquipmentRecord record;
+    record.shields = unit.shields;
+    record.shieldsDown = unit.shieldsDown;
+    record.hitsTaken = unit.hitsTaken;
+    record.reserved = unit.equipmentReserved;
+    record.disabledWeaponSlotsAndDrive = unit.disabledWeaponSlotsAndDrive;
+    record.markedWeaponSlotsAndDrive = unit.markedWeaponSlotsAndDrive;
+    return record;
+}
+
+battle_file::TitanRecord captureTitan(const Unit & unit)
+{
+    battle_file::TitanRecord titan;
+    titan.quantity = unit.quantity;
+
+    for (int i = 0; i < slot_rules::weaponSlots; i++)
     {
-        return !reader.failed;
+        titan.weapons.at(i) = slotWeaponKey(unit, i);
     }
 
-    return validBanks(unit) && readTitanEquipment(reader, unit, catalog);
+    std::ranges::copy(unit.pages, titan.pages.begin());
+    return titan;
+}
+
+bool restoreEquipment(LoadLog & log, const SavedUnit & saved, Unit & unit, const Catalogue & catalogue)
+{
+    constexpr unsigned driveMask = 0xc000U;
+    const UnitType & type = *unit.unitType;
+    const auto & record = saved.equipment;
+
+    if (!record)
+    {
+        return false;
+    }
+
+    unit.shields = record->shields;
+    unit.shieldsDown = record->shieldsDown;
+    unit.hitsTaken = record->hitsTaken;
+    unit.equipmentReserved = record->reserved;
+    unit.disabledWeaponSlotsAndDrive = record->disabledWeaponSlotsAndDrive;
+    unit.markedWeaponSlotsAndDrive = record->markedWeaponSlotsAndDrive;
+
+    const unsigned allowedDamageFlags = driveMask | (binary::bit(type.count) - 1);
+
+    if (!validShields(unit.shields, type))
+    {
+        return log.reject(LoadFailure::Damaged, "{} shields for unit type {}", unit.shields, type.key);
+    }
+
+    if ((unit.shieldsDown > unit.shields) || std::cmp_greater_equal(unit.hitsTaken, type.hits))
+    {
+        return log.reject(LoadFailure::Damaged,
+                          "{} of {} shields down, damage {} of {}",
+                          unit.shieldsDown,
+                          unit.shields,
+                          unit.hitsTaken,
+                          type.hits);
+    }
+
+    if (((unit.markedWeaponSlotsAndDrive | unit.disabledWeaponSlotsAndDrive) & ~allowedDamageFlags) != 0U)
+    {
+        return log.reject(LoadFailure::Damaged,
+                          "damaged weapons {:#x}, {:#x}",
+                          unit.markedWeaponSlotsAndDrive,
+                          unit.disabledWeaponSlotsAndDrive);
+    }
+
+    if ((unit.flags & unit_flag::titan) == 0U)
+    {
+        return true;
+    }
+
+    if (!validBanks(unit))
+    {
+        return log.reject(LoadFailure::Damaged, "shots {:#x}, snap fire {:#x}", unit.shotsRemaining, unit.snapFireShots);
+    }
+
+    return saved.titan && restoreTitan(log, *saved.titan, unit, catalogue);
 }
 
 } // namespace save_io

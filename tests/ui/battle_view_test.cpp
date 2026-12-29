@@ -1,4 +1,6 @@
-#include "fl/battle.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
 #include "fl/surface.hpp"
@@ -16,7 +18,7 @@ struct Briefing
     Briefing()
     {
         REQUIRE(game);
-        game->screen = Screen::Training;
+        game->screen = Screen::Briefing;
         auto & button = game->answers.front().art;
         button.width = 1;
         button.height = 1;
@@ -38,16 +40,16 @@ struct Battlefield
         auto & session = game->session;
         session.battle = std::make_unique<Battle>();
         session.zoom = board::fullZoom;
-        session.color.allocate(viewport::paddedArea);
-        session.depth.allocate(viewport::paddedArea);
-        REQUIRE(session.color);
-        REQUIRE(session.depth);
+        session.view.colour.allocate(viewport::paddedArea);
+        session.view.depth.allocate(viewport::paddedArea);
+        REQUIRE(session.view.colour);
+        REQUIRE(session.view.depth);
         session.map.width = 64;
         session.map.height = 64;
-        session.map.cells.allocate(4096);
-        REQUIRE(session.map.cells);
-        session.map.sets.front().colors.allocate(1);
-        REQUIRE(session.map.sets.front().colors);
+        session.map.tiles.allocate(4096);
+        REQUIRE(session.map.tiles);
+        session.map.sets.front().colours.allocate(1);
+        REQUIRE(session.map.sets.front().colours);
         session.count = 2;
         auto & unit = session.units.front();
         unit.flags = 1;
@@ -59,22 +61,22 @@ struct Battlefield
 
 } // namespace
 
-TEST_CASE_METHOD(Briefing, "DrawTraining_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
+TEST_CASE_METHOD(Briefing, "DrawSession_Should_ShowPressedFrame_If_ButtonIsHeld", "[ui][feedback]")
 {
-    trainingInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
-    drawTraining(game.get());
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 339, .y = 279});
+    drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x5678);
 }
 
-TEST_CASE_METHOD(Briefing, "DrawTraining_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
+TEST_CASE_METHOD(Briefing, "DrawSession_Should_RestoreIdleFrame_If_ReleasedOutside", "[ui][feedback]")
 {
-    trainingInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
-    trainingInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
-    drawTraining(game.get());
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Down, .x = 301, .y = 241});
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Up, .x = 301, .y = 280});
+    drawSession(game.get());
     CHECK(game->surface.pixels.at(240).at(300) == 0x1234);
 }
 
-TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveOverviewFrameImmediately", "[ui][feedback]")
+TEST_CASE_METHOD(Battlefield, "FollowUnit_Should_MoveCornerMapFrameImmediately", "[ui][feedback]")
 {
     followUnit(game.get(), &game->session.units.front(), false);
     CHECK(game->surface.pixels.at(44).at(522) == whitePixel);

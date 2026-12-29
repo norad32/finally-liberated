@@ -1,0 +1,67 @@
+name: Release pull request
+
+on:
+    pull_request:
+        branches: [main]
+        types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release-notes-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    describe:
+        name: Update release notes
+        if: github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/v')
+        runs-on: ubuntu-26.04
+        timeout-minutes: 5
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha }}
+                  persist-credentials: false
+
+            - name: Prepare the release and refresh the description
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR: ${{ github.event.pull_request.number }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  version=$(cut -d ' ' -f 1 version.txt)
+                  [[ $GITHUB_HEAD_REF == "release/v$version" ]]
+                  endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
+                  gh api "$endpoint" > pull.json
+                  jq -e --arg head "$HEAD_SHA" \
+                      '.state == "open" and .base.ref == "main" and .head.sha == $head' pull.json > /dev/null
+
+                  if jq -e '.draft == false' pull.json > /dev/null; then
+                      python3 .github/scripts/release-notes.py --prepare > /dev/null
+                      if ! git diff --quiet -- CHANGELOG.md; then
+                          base64 -w0 CHANGELOG.md > changelog.b64
+                          HEAD_SHA=$(gh api graphql --jq '.data.createCommitOnBranch.commit.oid' \
+                              -f repo="$GITHUB_REPOSITORY" -f branch="$GITHUB_HEAD_REF" \
+                              -f head="$HEAD_SHA" -f title="Prepare the $version changelog" \
+                              -F contents=@changelog.b64 -f query='
+                              mutation($repo: String!, $branch: String!, $head: GitObjectID!,
+                                       $title: String!, $contents: Base64String!) {
+                                  createCommitOnBranch(input: {
+                                      branch: {repositoryNameWithOwner: $repo, branchName: $branch}
+                                      expectedHeadOid: $head
+                                      message: {headline: $title}
+                                      fileChanges: {additions: [{path: "CHANGELOG.md", contents: $contents}]}
+                                  }) { commit { oid } }
+                              }')
+                      fi
+                  fi
+
+                  jq -r '.body // ""' pull.json > current.md
+                  python3 .github/scripts/release-notes.py --pr-commit "$HEAD_SHA" < current.md > updated.md
+                  if ! cmp -s current.md updated.md; then
+                      gh api --method PATCH "$endpoint" -f body="$(cat updated.md)" --silent
+                  fi

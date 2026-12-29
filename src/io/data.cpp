@@ -99,7 +99,7 @@ Reader archiveMember(File archive, const char * key)
     }
 
     // Offsets are absolute. A member cannot overlap the directory it borrows from.
-    const size_t firstMember = (archive.size - directory.left) + (entryBytes * count);
+    const size_t firstSquadMember = (archive.size - directory.left) + (entryBytes * count);
 
     for (size_t i = 0; i < count; i++)
     {
@@ -109,7 +109,7 @@ Reader archiveMember(File archive, const char * key)
 
         if (matchesMember(*field, key))
         {
-            return (offset < firstMember) ? Reader{.failed = true} : slice(archive, offset, length);
+            return (offset < firstSquadMember) ? Reader{.failed = true} : slice(archive, offset, length);
         }
     }
 

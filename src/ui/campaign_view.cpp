@@ -1,11 +1,13 @@
 #include "campaign/map_layout.hpp"
 #include "campaign/view.hpp"
-#include "fl/battle.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/region.hpp"
 #include "fl/buffer.hpp"
 #include "fl/campaign/strategic_map.hpp"
-#include "fl/data.hpp"
 #include "fl/game.hpp"
-#include "fl/media/movie.hpp"
+#include "fl/io/catalogue.hpp"
+#include "fl/io/reader.hpp"
+#include "fl/media/cinematic.hpp"
 #include "fl/surface.hpp"
 #include "fl/text.hpp"
 #include "fl/ui/button.hpp"
@@ -38,7 +40,7 @@ constexpr int statusHeight = 15;
 constexpr int statusBaseline = 441;
 constexpr int actionLeft = 177;
 constexpr int regionLeft = 247;
-constexpr int countCenter = 25;
+constexpr int countCentre = 25;
 constexpr int countY = 459;
 constexpr int selectedTint = 0x6000;
 constexpr int normalTint = 0x1800;
@@ -87,15 +89,15 @@ void marker(const Game * game, const Region * region, int icon, int edge, int of
                 continue;
             }
 
-            uint16_t * dst = &strategicMap->scaled.at(y + top).at(x + left);
+            uint16_t * destination = &strategicMap->scaled.at(y + top).at(x + left);
 
             if ((edge != 0) && ((x == 0) || (y == 0) || (x == w - 1) || (y == h)))
             {
-                *dst = color565(edge);
+                *destination = colour565(edge);
             }
             else if (y < h)
             {
-                *dst = storage::at(pixels, ((y * iconSide / h) * iconSide) + (x * iconSide / w));
+                *destination = storage::at(pixels, ((y * iconSide / h) * iconSide) + (x * iconSide / w));
             }
         }
     }
@@ -136,8 +138,13 @@ void drawArticle(Game * game, const StrategicMap * strategicMap, int & x, int & 
 
         if (x < strategic_map_rules::articleRight)
         {
-            x += briefLetter(
-                &game->surface, game->session.small_font.asFile(), ch, x, y, highlight ? palette::light : palette::white, 0);
+            x += briefLetter(&game->surface,
+                             game->session.view.small_font.asFile(),
+                             ch,
+                             x,
+                             y,
+                             highlight ? palette::light : palette::white,
+                             0);
         }
     }
 
@@ -174,7 +181,7 @@ void drawRewards(Game * game, const Session * session, int j)
 {
     for (int i = 0; i < board::directions; i++)
     {
-        const int region = binary::signExtend(session->regions.at(j).neighbors.at(i));
+        const int region = binary::signExtend(session->regions.at(j).neighbours.at(i));
 
         if (static_cast<unsigned>(region) >= map_limits::regionCount)
         {
@@ -183,14 +190,13 @@ void drawRewards(Game * game, const Session * session, int j)
 
         const Region * other = &session->regions.at(region);
 
-        if ((other->enemy.detachmentCount == 0) ||
-            ((game->screen == Screen::StrategicMapAttack) && (other->mobile.p != nullptr)))
+        if ((other->enemy.detachmentCount == 0) || ((game->screen == Screen::StrategicMapAttack) && !other->mobile.empty()))
         {
             continue;
         }
 
         const DetachmentCard * last =
-            findDetachmentCard(&game->catalog, other->enemy.keys.at(other->enemy.detachmentCount - 1));
+            findDetachmentCard(&game->catalogue, other->enemy.keys.at(other->enemy.detachmentCount - 1));
 
         if (last != nullptr)
         {
@@ -201,9 +207,9 @@ void drawRewards(Game * game, const Session * session, int j)
                    0);
         }
 
-        if (other->mobile.p != nullptr)
+        if (!other->mobile.empty())
         {
-            last = findDetachmentCard(&game->catalog, other->mobileCardKey);
+            last = findDetachmentCard(&game->catalogue, other->mobileCardKey);
 
             if (last != nullptr)
             {
@@ -222,14 +228,14 @@ void drawStrategicMapControls(Game * game,
                               StrategicMap * a,
                               Surface * out,
                               int selected,
-                              const CampaignForce * force,
+                              const CampaignRegiment * campaignRegiment,
                               const Region * home)
 {
     for (int i = 0; i < strategic_map_rules::buttonCount; i++)
     {
         const Button * button = &a->controls.at(i);
         const bool disabled = ((button->command == 100) && !a->back_enabled) ||
-                              ((button->command == 101) && (selected + 1 >= session->force_count));
+                              ((button->command == 101) && (selected + 1 >= session->campaignRegimentCount));
         const bool focused = (game->screen == Screen::StrategicMap) && (a->focus == button->command);
         const int state = game->pressed == button->command ? 2 : static_cast<int>(focused);
         const int frame = disabled ? 3 : state;
@@ -271,28 +277,28 @@ void drawStrategicMapControls(Game * game,
          palette::paper);
     const int ink = (a->actions != 0) ? 0x738e : 0x39c7;
     paintText(out,
-              session->small_font.asFile(),
-              force->name.data(),
+              session->view.small_font.asFile(),
+              campaignRegiment->name.data(),
               strategic_map_rules::companyLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               a->status.at(static_cast<size_t>(a->actions == 0)).data(),
               strategic_map_rules::actionLeft,
               strategic_map_rules::statusBaseline,
               ink);
     paintText(out,
-              session->small_font.asFile(),
+              session->view.small_font.asFile(),
               home->label.data(),
               strategic_map_rules::regionLeft,
               strategic_map_rules::statusBaseline,
               ink);
-    text::write(text, "%d", game->screen == Screen::StrategicMapAttack ? a->previous_budget : session->budget);
+    text::write(text, "%d", game->screen == Screen::StrategicMapAttack ? a->previousResourcePoints : session->resourcePoints);
     paintText(out,
               game->font.asFile(),
               text.data(),
-              strategic_map_rules::countCenter - (textWidth(game->font.asFile(), text.data()) / 2),
+              strategic_map_rules::countCentre - (textWidth(game->font.asFile(), text.data()) / 2),
               strategic_map_rules::countY,
               palette::white);
     Image icons = game->unit_icons.asImage();
@@ -312,12 +318,12 @@ void drawStrategicMapControls(Game * game,
              palette::paper);
     }
 
-    for (int i = 0; (i < board::detachmentSlots) && (force->cards.at(i) != nullptr); i++)
+    for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        const int left = 57 + (99 * force->company.at(i)) + (21 * (force->slots.at(i) - 1));
+        const int left = 57 + (99 * campaignRegiment->company.at(i)) + (21 * (campaignRegiment->detachmentSlots.at(i) - 1));
         blit(out,
              &icons,
-             art::iconIndex(force->cards.at(i)->unitTypes.front()->icon),
+             art::iconIndex(campaignRegiment->cards.at(i)->unitTypes.front()->icon),
              left,
              strategic_map_rules::companyTop,
              true);
@@ -325,13 +331,13 @@ void drawStrategicMapControls(Game * game,
 
     if ((game->screen == Screen::StrategicMapExit) || (game->screen == Screen::StrategicMapTurn))
     {
-        drawPrompt(game, (game->screen == Screen::StrategicMapExit ? a->leave : a->turn).data());
+        drawPrompt(game, (game->screen == Screen::StrategicMapExit ? a->leave : a->campaignTurnPrompt).data());
     }
 
     if ((game->screen == Screen::StrategicMapAttack) || (game->screen == Screen::StrategicMapOrders) ||
-        (game->screen == Screen::StrategicMapSpent))
+        (game->screen == Screen::StrategicMapDone))
     {
-        drawPrompt(game, session->caption.data());
+        drawPrompt(game, session->view.caption.data());
     }
 }
 
@@ -357,15 +363,15 @@ void drawStrategicMap(Game * game)
 
     /* Refresh regiment zero before paying income. The attack prompt still covers that view
        after the defender is selected. */
-    const int selected = game->screen == Screen::StrategicMapAttack ? 0 : session->force_index;
-    const CampaignForce * force = &session->forces.at(selected);
-    const Region * home = &session->regions.at(force->roster.region);
+    const int selected = game->screen == Screen::StrategicMapAttack ? 0 : session->campaignRegimentIndex;
+    const CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(selected);
+    const Region * home = &session->regions.at(campaignRegiment->roster.region);
     std::array<int, map_limits::regionCount> offsets = {};
 
-    for (int j = 0; j < session->force_count; j++)
+    for (int j = 0; j < session->campaignRegimentCount; j++)
     {
         const int i = a->marker_order.at(j);
-        const int region = session->forces.at(i).roster.region;
+        const int region = session->campaignRegiments.at(i).roster.region;
         marker(game,
                &session->regions.at(region),
                0,
@@ -374,7 +380,7 @@ void drawStrategicMap(Game * game)
         offsets.at(region) -= strategic_map_rules::iconOverlap;
     }
 
-    /* Each occupied region reveals its own neighbors, independently
+    /* Each occupied region reveals its own neighbours, independently
        of the selected regiment's movement shading. */
     for (int j = 0; j < map_limits::regionCount; j++)
     {
@@ -386,18 +392,18 @@ void drawStrategicMap(Game * game)
         drawRewards(game, session, j);
     }
 
-    /* Show mobile armies even beyond neighboring regions. The counterattack prompt still
+    /* Show mobile armies even beyond neighbouring regions. The counterattack prompt still
        covers the previous Strategic Map. */
     for (int i = 0; (i < strategic_map_rules::regionLimit) && (game->screen != Screen::StrategicMapAttack); i++)
     {
         const Region * r = &session->regions.at(i);
 
-        if (r->mobile.p == nullptr)
+        if (r->mobile.empty())
         {
             continue;
         }
 
-        const DetachmentCard * last = findDetachmentCard(&game->catalog, r->mobileCardKey);
+        const DetachmentCard * last = findDetachmentCard(&game->catalogue, r->mobileCardKey);
 
         if (last != nullptr)
         {
@@ -411,7 +417,7 @@ void drawStrategicMap(Game * game)
 
     memcpy(&out->pixels.at(strategic_map_layout::top), a->scaled.data(), sizeof a->scaled);
 
-    drawStrategicMapControls(game, session, a, out, selected, force, home);
+    drawStrategicMapControls(game, session, a, out, selected, campaignRegiment, home);
 }
 
 namespace campaign_view
@@ -432,7 +438,7 @@ bool loadControls(const char * root, StrategicMap * strategicMap, Reader & dialo
 
 bool prepareNotice(Game * game)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return false;
     }
@@ -443,7 +449,7 @@ bool prepareNotice(Game * game)
 
 void offerOrders(Game * game, StrategicMap * strategicMap, int region)
 {
-    if (!layoutPrompt(game, game->session.caption.data()))
+    if (!layoutPrompt(game, game->session.view.caption.data()))
     {
         return;
     }
@@ -467,9 +473,9 @@ void confirmExit(Game * game)
     }
 }
 
-void confirmTurn(Game * game)
+void confirmCampaignTurn(Game * game)
 {
-    if (layoutPrompt(game, game->session.strategicMap->turn.data()))
+    if (layoutPrompt(game, game->session.strategicMap->campaignTurnPrompt.data()))
     {
         game->screen = Screen::StrategicMapTurn;
     }
@@ -495,7 +501,7 @@ void openCodex(Game * game)
     codex::openFromMap(*game, nullptr);
 }
 
-void openSlots(Game * game, bool saving)
+void openSaveSlots(Game * game, bool saving)
 {
     game->session.strategicMap->briefing = true;
     openPicker(game, saving);
@@ -503,7 +509,7 @@ void openSlots(Game * game, bool saving)
 
 void playScene(Game * game, const char * path)
 {
-    playMovie(game, path);
+    playCinematic(game, path);
 }
 
 } // namespace campaign_view

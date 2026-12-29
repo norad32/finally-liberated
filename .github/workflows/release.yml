@@ -37,6 +37,17 @@ jobs:
                   echo "title=$title" >> "$GITHUB_OUTPUT"
                   echo "version=$version" >> "$GITHUB_OUTPUT"
 
+            - name: Extract the tagged changelog section
+              if: github.event_name == 'push'
+              run: python3 .github/scripts/release-notes.py > release-notes.md
+
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: github.event_name == 'push'
+              with:
+                  name: linux-notes
+                  path: release-notes.md
+                  if-no-files-found: error
+
     package:
         name: Package Linux x86-64 / ${{ matrix.format }}
         needs: metadata
@@ -129,6 +140,5 @@ jobs:
                   )
                   sha256sum "${files[@]}" > SHA256SUMS
                   gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-                      --verify-tag --title "Finally Liberated $TITLE" --generate-notes \
-                      --notes "Linux x86-64: Arch Linux, Ubuntu 26.04 and AppImage. Original game data required." \
+                      --verify-tag --title "Finally Liberated $TITLE" --notes-file release-notes.md \
                       "${files[@]}" SHA256SUMS

@@ -1,14 +1,15 @@
 #pragma once
 
+#include "fl/battle/battle_activity.hpp"
+#include "fl/io/save/save_game.hpp"
 #include <cstdint>
 
-struct MatchState;
-struct Reader;
+struct Session;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
 enum class SelectionStatus : uint8_t
 {
@@ -17,10 +18,11 @@ enum class SelectionStatus : uint8_t
     Selected,
 };
 
-void writeSelection(Writer & writer, const MatchState & match);
+[[nodiscard]] battle_file::SelectionRecord captureSelection(const Session & session);
 
-// Resolve the unit before battle preparation, then restore the strike on the new Battle.
-[[nodiscard]] SelectionStatus readSelection(Reader & reader, MatchState & match, unsigned pending);
-[[nodiscard]] bool readStrike(Reader & reader, MatchState & match, SelectionStatus selection);
+// Resolve the unit before battle preparation, then restore the air strike on the new Battle.
+[[nodiscard]] SelectionStatus restoreSelection(LoadLog & log, Session & session, unsigned selected, BattleActivity activity);
+[[nodiscard]] SelectionStatus
+restoreAirStrike(LoadLog & log, Session & session, const battle_file::SelectionRecord & record, SelectionStatus selection);
 
 } // namespace save_io

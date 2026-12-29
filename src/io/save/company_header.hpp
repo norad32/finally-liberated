@@ -1,24 +1,28 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 #include <span>
 
-struct MatchState;
-struct Reader;
+struct Session;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
 struct CompanyHeader
 {
     unsigned detachmentCount;
-    unsigned heading;
+    unsigned facing;
 };
 
-void writeCompanyHeader(Writer & writer, const MatchState & match, int side, int company, std::span<const int> detachments);
-[[nodiscard]] std::optional<CompanyHeader>
-readCompanyHeader(Reader & reader, const MatchState & match, unsigned company, unsigned compact);
+[[nodiscard]] battle_file::CompanyRecord
+captureCompanyHeader(const Session & session, int armyIndex, int company, std::span<const int> detachments);
+[[nodiscard]] std::optional<CompanyHeader> restoreCompanyHeader(LoadLog & log,
+                                                                const battle_file::CompanyRecord & record,
+                                                                const Session & session,
+                                                                unsigned company,
+                                                                unsigned compact);
 
 } // namespace save_io

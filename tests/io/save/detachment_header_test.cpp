@@ -1,5 +1,5 @@
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -19,18 +19,18 @@ struct DetachmentSave : test_support::BattleSave
     DetachmentSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 3;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).detachmentSlots.front() = 3;
         session.count = 3;
-        session.units.front() = {.unitType = &first, .side = 1, .id = UnitId{0}};
-        session.units.at(1) = {.unitType = &first, .side = 1, .id = UnitId{1}};
-        session.units.at(2) = {.unitType = &second, .side = 1, .id = UnitId{2}};
+        session.units.front() = {.unitType = &first, .armyIndex = 1, .id = UnitId{0}};
+        session.units.at(1) = {.unitType = &first, .armyIndex = 1, .id = UnitId{1}};
+        session.units.at(2) = {.unitType = &second, .armyIndex = 1, .id = UnitId{2}};
     }
 
     [[nodiscard]] std::string savedDetachment() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         // Version 1090, after the empty human roster, two players and one company header.
         return read("0.dat").substr(6693, 42);
     }
@@ -49,10 +49,10 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_ExcludeDetachedUnitsFromLiveCo
     CHECK(savedDetachment().substr(34, 8) == "\x01\0\x01\0\0\0\0\0"sv);
 }
 
-TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_IncludeVacanciesInDetachmentSize", "[io][save][detachment]")
+TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_IncludeMissingUnitsInDetachmentSize", "[io][save][detachment]")
 {
     game->session.count = 2;
-    game->session.vacancies.at(1).front() = 1;
+    game->session.armies.at(1).missingUnits.front() = 1;
     CHECK(savedDetachment().substr(2, 2) == "\x03\0"sv);
 }
 
@@ -61,9 +61,9 @@ TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_KeepOneBasedDetachmentSlot", "
     CHECK(savedDetachment().substr(14, 2) == "\x03\0"sv);
 }
 
-TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_StripPoseFlagsFromDetachmentHeading", "[io][save][detachment]")
+TEST_CASE_METHOD(DetachmentSave, "SaveSlot_Should_StripPoseFlagsFromDetachmentFacing", "[io][save][detachment]")
 {
-    game->session.anchors.at(1).front().facing = 0x15;
+    game->session.armies.at(1).anchors.front().facing = 0x15;
     CHECK(savedDetachment().starts_with("\x05\0"sv));
 }
 

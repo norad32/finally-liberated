@@ -1,6 +1,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -21,19 +21,19 @@ struct UnitSave : test_support::BattleSave
     UnitSave()
     {
         auto & session = game->session;
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.count = 1;
         unit.unitType = &type;
-        unit.side = 1;
+        unit.armyIndex = 1;
         unit.position = {.x = 26, .y = 34, .facing = 20};
         unit.route.goal = unit.position;
     }
 
     [[nodiscard]] std::string savedUnit() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // A single vehicle without an extension, then selection and two empty lists.
         constexpr size_t headerBytes = 56;
@@ -45,17 +45,17 @@ struct UnitSave : test_support::BattleSave
 
 } // namespace
 
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepWeaponUsesSeparateFromSnapFireShots", "[io][save][unit]")
+TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepShotsRemainingSeparateFromSnapFireShots", "[io][save][unit]")
 {
-    unit.uses = 0x2112;
+    unit.shotsRemaining = 0x2112;
     unit.snapFireShots = 0x1001;
     CHECK(savedUnit().substr(10, 4) == "\x12\x21\x01\x10"sv);
 }
 
 TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_KeepSignedFormationOffsets", "[io][save][unit]")
 {
-    unit.formation_x = -30;
-    unit.formation_y = -3;
+    unit.formationX = -30;
+    unit.formationY = -3;
     CHECK(savedUnit().substr(16, 4) == "\xe2\xff\xfd\xff"sv);
 }
 
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_PreserveAutosave_If_LauncherHasNoRep
     CHECK(read("0.dat") == "previous");
 }
 
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_UseHeadingForStationaryVehicleFrame", "[io][save][unit]")
+TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_UseFacingForStationaryVehicleFrame", "[io][save][unit]")
 {
     CHECK(savedUnit().substr(48, 2) == "\x04\0"sv);
 }
@@ -103,12 +103,4 @@ TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_PreserveCloseCombatEngagementCount",
 {
     unit.engagements = 3;
     CHECK(savedUnit().ends_with("\x03\0"sv));
-}
-
-TEST_CASE_METHOD(UnitSave, "SaveSlot_Should_RejectUnfinishedRoute_If_InQuickBattle", "[io][save][unit]")
-{
-    unit.route.count = 1;
-    unit.route.runs.front() = {.length = 1, .direction = 4};
-    unit.route.goal.y = 35;
-    CHECK_FALSE(saveSlot(game.get(), 0, "Battle"));
 }

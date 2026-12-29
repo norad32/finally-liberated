@@ -1,6 +1,8 @@
 #pragma once
 
+#include "fl/battle/limits.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace map_limits
@@ -24,8 +26,36 @@ struct Position
     int32_t facing;
 };
 
-int staggeredDistance(int x, int y, int tx, int ty);
-int tileDirection(int x, int y, int tx, int ty, int fallback);
+// Column and row offsets by facing, clockwise from north. Neighbouring columns are half a row apart.
+inline constexpr std::array<int, board::directions> step_x = {{0, 1, 2, 1, 0, -1, -2, -1}};
+inline constexpr std::array<std::array<int, board::directions>, 2> step_y = {
+    {{-1, 0, 0, 1, 1, 1, 0, 0}, {-1, -1, 0, 0, 1, 0, 0, -1}},
+};
+
+namespace board
+{
+
+[[nodiscard]] constexpr Position adjacent(Position position, int direction)
+{
+    const auto odd = static_cast<size_t>(static_cast<unsigned>(position.x) & 1U);
+    position.y += step_y.at(odd).at(direction);
+    position.x += step_x.at(direction);
+    return position;
+}
+
+} // namespace board
+
+[[nodiscard]] constexpr bool sameTile(Position left, Position right) noexcept
+{
+    return (left.x == right.x) && (left.y == right.y);
+}
+
+int staggeredDistance(int x, int y, int targetX, int targetY);
+[[nodiscard]] inline int staggeredDistance(Position from, Position to)
+{
+    return staggeredDistance(from.x, from.y, to.x, to.y);
+}
+int tileDirection(int x, int y, int targetX, int targetY, int fallback);
 
 struct RouteNode
 {

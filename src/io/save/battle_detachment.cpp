@@ -1,11 +1,12 @@
 #include "io/save/battle_detachment.hpp"
-#include "fl/battle/formation.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "io/save/battle_unit.hpp"
 #include "io/save/detachment_header.hpp"
-#include "io/save/format.hpp"
-#include "io/save/writer.hpp"
+#include "io/save/load_log.hpp"
+#include <cstddef>
 #include <optional>
 
 namespace save_io
@@ -14,96 +15,77 @@ namespace save_io
 namespace
 {
 
-DetachmentContext detachmentContext(const Session & session, int side, int index)
+DetachmentContext detachmentContext(const Session & session, int armyIndex, int index)
 {
-    return {.side = side, .index = index, .experience = detachmentExperience(&session, side, index)};
-}
-
-bool checkOrders(const Session & session, bool shared, int side, const DetachmentHeader & header, bool actionable)
-{
-    const bool spent = (header.flags & slot_rules::spent) != 0U;
-
-    if (header.count == 0)
-    {
-        return spent;
-    }
-
-    // In shared rounds a finished detachment can have unused allowances,
-    // and either side can have detachments waiting for another activation.
-    if (shared)
-    {
-        return true;
-    }
-
-    if ((side != session.turn) && ((session.round > 1) || (session.turn != 0)))
-    {
-        return spent;
-    }
-
-    return !spent || !actionable;
+    return {.armyIndex = armyIndex, .index = index, .experience = detachmentExperience(session, armyIndex, index)};
 }
 
 } // namespace
 
-void writeBattleDetachment(Writer & writer, const Session & session, int side, int index, const DetachmentCard & card)
+std::optional<SavedDetachment> captureDetachment(const Session & session, int armyIndex, int index, const DetachmentCard & card)
 {
-    if (!writeDetachmentHeader(writer, session, detachmentContext(session, side, index), card))
-    {
-        writer.failed = true;
-        return;
-    }
-
-    for (int i = 0; i < session.count; i++)
-    {
-        const Unit & unit = session.units.at(i);
-
-        if ((unit.side == side) && (unit.detachment == index) && !unit.detached)
-        {
-            writeUnit(writer, unit);
-        }
-    }
-}
-
-std::optional<int> readBattleDetachment(Reader & reader,
-                                        Session & session,
-                                        const Catalog & catalog,
-                                        Random & rng,
-                                        DetachmentSlot slot,
-                                        bool shared)
-{
-    const auto context = detachmentContext(session, slot.side, slot.index);
-    const auto header = readDetachmentHeader(reader, session, catalog, context, slot.rosterIndex);
+    const auto header = captureDetachmentHeader(session, detachmentContext(session, armyIndex, index), card);
 
     if (!header)
     {
         return std::nullopt;
     }
 
-    bool actionable = false;
-    int unitSlot = 0;
+    SavedDetachment saved{.detachment = *header};
+
+    for (int i = 0; i < session.count; i++)
+    {
+        const Unit & unit = session.units.at(i);
+
+        if ((unit.armyIndex == armyIndex) && (unit.detachment == index) && !unit.detached)
+        {
+            saved.units.push_back(captureUnit(unit));
+        }
+    }
+
+    return saved;
+}
+
+bool restoreDetachment(LoadLog & log,
+                       const SavedDetachment & saved,
+                       Session & session,
+                       const Catalogue & catalogue,
+                       Random & random,
+                       DetachmentSlot detachmentSlot)
+{
+    const auto context = detachmentContext(session, detachmentSlot.armyIndex, detachmentSlot.index);
+    const auto header = restoreDetachmentHeader(log, saved.detachment, session, catalogue, context, detachmentSlot.rosterIndex);
+
+    if (!header)
+    {
+        return false;
+    }
+
+    size_t unitSlot = 0;
 
     for (const auto & run : header->runs)
     {
         for (unsigned j = 0; j < run.live; j++)
         {
-            if (!readUnit(reader, session, catalog, rng, *run.type, context, unitSlot++))
+            const Place place{log, "unit", static_cast<int>(unitSlot) + 1};
+
+            if ((unitSlot >= saved.units.size()) ||
+                !restoreUnit(
+                    log, saved.units.at(unitSlot), session, catalogue, random, *run.type, context, static_cast<int>(unitSlot)))
             {
-                return std::nullopt;
+                return false;
             }
 
-            const Unit & unit = session.units.at(session.count - 1);
-            actionable = actionable || (unit.uses != 0) || (unit.movement != 0);
+            unitSlot++;
         }
     }
 
-    if (!checkOrders(session, shared, slot.side, *header, actionable))
+    if (header->count == 0)
     {
-        return std::nullopt;
+        session.armies.at(detachmentSlot.armyIndex).detachmentFlags.at(detachmentSlot.index) |= detachment_flag::done;
     }
 
-    // Quick Battle deploys every purchase. A first-turn manual save can
-    // already have casualties, including ones without wrecks.
-    return (session.flags & match_flag::quickBattle) != 0 ? header->missingUnitPoints() : 0;
+    return true;
 }
 
 } // namespace save_io

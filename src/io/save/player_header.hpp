@@ -1,27 +1,26 @@
 #pragma once
 
+#include "fl/io/save/save_game.hpp"
 #include <optional>
 
-struct MatchState;
-struct Position;
-struct Reader;
 struct Session;
+struct Position;
 
 namespace save_io
 {
 
-struct Writer;
+class LoadLog;
 
-// The score can only be checked and published after loading the companies.
 struct PlayerHeader
 {
     unsigned companies;
-    int points;
-    bool quick;
-    bool computer;
+    int moraleScore;
+    bool quickBattle;
+    bool computerControlled;
 };
 
-void writePlayerHeader(Writer & writer, const MatchState & match, int side, Position edge);
-[[nodiscard]] std::optional<PlayerHeader> readPlayerHeader(Reader & reader, Session & session, int side, Position edge);
+[[nodiscard]] battle_file::PlayerRecord capturePlayerHeader(const Session & session, int armyIndex, Position edge);
+[[nodiscard]] std::optional<PlayerHeader>
+restorePlayerHeader(LoadLog & log, const battle_file::PlayerRecord & record, Session & session, int armyIndex);
 
 } // namespace save_io

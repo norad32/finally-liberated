@@ -23,6 +23,7 @@
 #include <span>
 #include <stdio.h>  // NOLINT(modernize-deprecated-headers) POSIX fdopen, getline, renameat
 #include <stdlib.h> // NOLINT(modernize-deprecated-headers) POSIX mkstemp
+#include <string>
 #include <string_view>
 #include <strings.h>
 #include <sys/stat.h>
@@ -55,7 +56,7 @@ struct Descriptor
 
 struct CloseDirectory
 {
-    void operator()(DIR * dir) const noexcept { closedir(dir); }
+    void operator()(DIR * directoryHandle) const noexcept { closedir(directoryHandle); }
 };
 
 using Directory = std::unique_ptr<DIR, CloseDirectory>;
@@ -106,19 +107,19 @@ public:
             return {};
         }
 
-        Descriptor tmp{mkstemp(path_.data())};
+        Descriptor temporary{mkstemp(path_.data())};
 
-        if (tmp.fd < 0)
+        if (temporary.fd < 0)
         {
             return {};
         }
 
         pending_ = true;
-        Stream stream{fdopen(tmp.fd, "w")};
+        Stream stream{fdopen(temporary.fd, "w")};
 
         if (stream)
         {
-            tmp.release();
+            temporary.release();
         }
 
         return stream;
@@ -138,14 +139,14 @@ public:
 
 Directory directoryStream(int fd)
 {
-    Directory dir{fdopendir(fd)};
+    Directory directoryHandle{fdopendir(fd)};
 
-    if (!dir)
+    if (!directoryHandle)
     {
         close(fd);
     }
 
-    return dir;
+    return directoryHandle;
 }
 
 /* Resolve each DOS component once, refusing ambiguous Linux spellings. */
@@ -156,9 +157,9 @@ int openAsset(const char * root, const char * name, bool directory)
 
     while (fd >= 0)
     {
-        const auto dir = directoryStream(fd);
+        const auto directoryHandle = directoryStream(fd);
 
-        if (!dir)
+        if (!directoryHandle)
         {
             return -1;
         }
@@ -171,7 +172,7 @@ int openAsset(const char * root, const char * name, bool directory)
 
         int found = -1;
 
-        while (const auto * e = readdir(dir.get()))
+        while (const auto * e = readdir(directoryHandle.get()))
         {
             if ((e->d_name[0] == '.') || (strlen(std::data(e->d_name)) != component.size()) ||
                 (strncasecmp(component.data(), std::data(e->d_name), component.size()) != 0))
@@ -249,9 +250,9 @@ std::expected<Asset, AssetError> loadAsset(const char * root, const char * name)
         return std::unexpected(AssetError{.name = name, .offset = 0, .reason = ENOMEM});
     }
 
-    for (size_t pos = 0; pos < data.size;)
+    for (size_t position = 0; position < data.size;)
     {
-        const auto pending = std::span{data.bytes, data.size}.subspan(pos);
+        const auto pending = std::span{data.bytes, data.size}.subspan(position);
         const auto n = read(file.fd, pending.data(), pending.size());
 
         if ((n < 0) && (errno == EINTR))
@@ -261,10 +262,10 @@ std::expected<Asset, AssetError> loadAsset(const char * root, const char * name)
 
         if (n <= 0)
         {
-            return std::unexpected(AssetError{.name = name, .offset = pos, .reason = (n != 0) ? errno : EIO});
+            return std::unexpected(AssetError{.name = name, .offset = position, .reason = (n != 0) ? errno : EIO});
         }
 
-        pos += static_cast<size_t>(n);
+        position += static_cast<size_t>(n);
     }
 
     return data;
@@ -317,12 +318,12 @@ int openMusic(const char * root, int track)
 
 size_t readMusic(int fd, std::span<audio::PcmFrame> pcm)
 {
-    size_t pos = 0;
+    size_t position = 0;
     const auto bytes = std::as_writable_bytes(pcm);
 
-    while (pos < bytes.size())
+    while (position < bytes.size())
     {
-        const auto pending = bytes.subspan(pos);
+        const auto pending = bytes.subspan(position);
         const ssize_t n = read(fd, pending.data(), pending.size());
 
         if ((n < 0) && (errno == EINTR))
@@ -335,10 +336,10 @@ size_t readMusic(int fd, std::span<audio::PcmFrame> pcm)
             break;
         }
 
-        pos += n;
+        position += n;
     }
 
-    return pos / sizeof(audio::PcmFrame);
+    return position / sizeof(audio::PcmFrame);
 }
 
 void closeMusic(int fd)
@@ -382,16 +383,16 @@ int countTracks(const char * root)
         return 0;
     }
 
-    const auto dir = directoryStream(fd);
+    const auto directoryHandle = directoryStream(fd);
 
-    if (!dir)
+    if (!directoryHandle)
     {
         return 0;
     }
 
     int count = 0;
 
-    while (const auto * e = readdir(dir.get()))
+    while (const auto * e = readdir(directoryHandle.get()))
     {
         const char * ext = strrchr(std::data(e->d_name), '.');
         struct stat st{};
@@ -429,14 +430,14 @@ try
         return false;
     }
 
-    const auto dir = directoryStream(fd);
+    const auto directoryHandle = directoryStream(fd);
 
-    if (!dir)
+    if (!directoryHandle)
     {
         return false;
     }
 
-    while (const auto * e = readdir(dir.get()))
+    while (const auto * e = readdir(directoryHandle.get()))
     {
         const char * name = std::data(e->d_name);
         const char * ext = strrchr(name, '.');
@@ -495,14 +496,14 @@ namespace
 bool titleBefore(const SaveRow & left, const SaveRow & right)
 {
     const int order = compareText(left.title.data(), right.title.data());
-    return (order != 0) ? order < 0 : left.slot < right.slot;
+    return (order != 0) ? order < 0 : left.saveSlotNumber < right.saveSlotNumber;
 }
 
 } // namespace
 
-/* Numeric filenames, never player-entered text, identify the slots. The
+/* Numeric filenames, never player-entered text, identify the save slots. The
    caller may already have inserted the new-game sentinel at row zero. */
-bool listSlots(const char * root, std::vector<SaveRow> & rows, int * highest)
+bool listSaveSlots(const char * root, std::vector<SaveRow> & rows, int * highest)
 try
 {
     if (root == nullptr)
@@ -517,24 +518,24 @@ try
         return true;
     }
 
-    const auto dir = directoryStream(fd);
+    const auto directoryHandle = directoryStream(fd);
 
-    if (!dir)
+    if (!directoryHandle)
     {
         return false;
     }
 
     const auto first = rows.size();
 
-    while (const auto * e = readdir(dir.get()))
+    while (const auto * e = readdir(directoryHandle.get()))
     {
         const char * name = std::data(e->d_name);
         const size_t n = strspn(name, "0123456789");
 
-        constexpr size_t maxSlotDigits = 9;
+        constexpr size_t maxSaveSlotDigits = 9;
         const auto extension = std::string_view{name}.substr(n);
 
-        if ((n == 0U) || (n > maxSlotDigits) || ((n > 1) && (*name == '0')) || (extension.size() != sizeof(".dat") - 1) ||
+        if ((n == 0U) || (n > maxSaveSlotDigits) || ((n > 1) && (*name == '0')) || (extension.size() != sizeof(".dat") - 1) ||
             (strncasecmp(extension.data(), ".dat", extension.size()) != 0))
         {
             continue;
@@ -565,9 +566,9 @@ try
 
         char * end{};
         constexpr int decimal = 10;
-        const long slot = strtol(name, &end, decimal);
+        const long saveSlotNumber = strtol(name, &end, decimal);
 
-        if ((end != extension.data()) || !std::in_range<int>(slot))
+        if ((end != extension.data()) || !std::in_range<int>(saveSlotNumber))
         {
             continue;
         }
@@ -575,11 +576,11 @@ try
         SaveRow & row = rows.emplace_back();
         memcpy(row.title.data(), header.data(), sizeof row.title - 1);
         row.title.at(sizeof row.title - 1) = '\0';
-        row.slot = static_cast<int>(slot);
+        row.saveSlotNumber = static_cast<int>(saveSlotNumber);
         static_assert(std::endian::native == std::endian::little);
         memcpy(&row.version, std::span{header}.last(sizeof row.version).data(), sizeof row.version);
 
-        *highest = std::max(row.slot, *highest);
+        *highest = std::max(row.saveSlotNumber, *highest);
     }
 
     std::ranges::sort(std::span{rows}.subspan(first), titleBefore);
@@ -589,6 +590,36 @@ catch (const std::bad_alloc &)
 {
     return false;
 }
+
+namespace
+{
+
+// Windows treats 1.dat and 1.DAT as the same file. Returns every spelling that exists.
+std::vector<std::string> spellings(int directory, const char * name)
+{
+    std::vector<std::string> found;
+    const int copy = openat(directory, ".", O_RDONLY | O_DIRECTORY);
+
+    if (copy < 0)
+    {
+        return found;
+    }
+
+    if (const auto directoryHandle = directoryStream(copy))
+    {
+        while (const auto * entry = readdir(directoryHandle.get()))
+        {
+            if (strcasecmp(std::data(entry->d_name), name) == 0)
+            {
+                found.emplace_back(std::data(entry->d_name));
+            }
+        }
+    }
+
+    return found;
+}
+
+} // namespace
 
 SaveFile::~SaveFile()
 {
@@ -641,14 +672,14 @@ SaveFile::CreateResult SaveFile::tryCreate(const char * root, int number)
     return CreateResult::Created;
 }
 
-bool SaveFile::commit(int slot, File contents)
+bool SaveFile::commit(int saveSlotNumber, std::span<const uint8_t> contents)
 {
-    if ((fd_ < 0) || (contents.size == 0U))
+    if ((fd_ < 0) || contents.empty())
     {
         return false;
     }
 
-    auto remaining = contents.view();
+    auto remaining = std::as_bytes(contents);
 
     while (!remaining.empty())
     {
@@ -661,26 +692,42 @@ bool SaveFile::commit(int slot, File contents)
 
         if (n <= 0)
         {
+            errno = n == 0 ? EIO : errno;
             return false;
         }
 
         remaining = remaining.subspan(static_cast<size_t>(n));
     }
 
-    if (close(std::exchange(fd_, -1)) != 0)
+    // The contents must be on the disk before they replace the old save.
+    if ((fsync(fd_) != 0) || (close(std::exchange(fd_, -1)) != 0))
     {
         return false;
     }
 
-    std::array<char, record_size::temporaryNameBytes> target{};
-    text::write(target, "%d.dat", slot);
+    std::array<char, record_size::temporaryNameBytes> name{};
+    text::write(name, "%d.dat", saveSlotNumber);
+    const std::string usual{name.data()};
+    const std::vector<std::string> existing = spellings(directory_, usual.c_str());
+    const std::string target = existing.empty() || std::ranges::contains(existing, usual) ? usual : existing.front();
 
-    if (renameat(directory_, name_.data(), directory_, target.data()) != 0)
+    if (renameat(directory_, name_.data(), directory_, target.c_str()) != 0)
     {
         return false;
     }
 
     *name_.data() = '\0';
+
+    // A save slot that exists twice can't be loaded.
+    for (const std::string & other : existing)
+    {
+        if (other != target)
+        {
+            unlinkat(directory_, other.c_str(), 0);
+        }
+    }
+
+    fsync(directory_);
     return true;
 }
 
@@ -699,7 +746,7 @@ constexpr std::array profileKeys{
     ProfileKey{.name = "FX_Volume", .field = &Options::effects},
     ProfileKey{.name = "MV_Volume", .field = &Options::voices},
     ProfileKey{.name = "UseGrid", .field = &Options::grid},
-    ProfileKey{.name = "DoVideo", .field = &Options::movies},
+    ProfileKey{.name = "DoVideo", .field = &Options::cinematics},
     ProfileKey{.name = "WatchAI", .field = &Options::watch_ai},
     ProfileKey{.name = "AutoSave", .field = &Options::autosave},
 };
@@ -789,7 +836,7 @@ bool readOptions(const char * path, Options * options)
         .effects = 127,
         .voices = 127,
         .grid = 0,
-        .movies = 1,
+        .cinematics = 1,
         .watch_ai = 0,
         .autosave = 1,
     };

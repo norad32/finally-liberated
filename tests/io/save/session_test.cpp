@@ -1,5 +1,7 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
 #include "fl/game.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -19,30 +21,29 @@ struct PresetSave : test_support::BattleSave
     PresetSave()
     {
         game->root = root.c_str();
-        session.side = faction_id::imperial;
-        session.flags = match_flag::tutorial;
+        session.armyType = army_type::imperial;
+        session.flags = session_flag::tutorial;
         session.difficulty = 50;
+        session.regions.front().garrisonCount = 1;
+        session.regions.front().garrisonData = save_io::encode(save_io::SavedRegiment{});
     }
 
     [[nodiscard]] std::string saved() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         return read("0.dat");
     }
 
-    [[nodiscard]] bool reachesEnemyDraw(std::string data) const
+    // Whether the options are accepted. The regiments that follow are empty, so no save loads completely.
+    [[nodiscard]] bool reachesEnemyDraw(const std::string & data) const
     {
-        // End at the first enemy choice, before any units or map assets are needed.
-        data.resize(2339);
-        data.append(96, '\0');
-        data.push_back(1);
         write("1.dat", data);
         static bool observed;
         observed = false;
-        game->rng.observe = [](const char * site, uint32_t, uint32_t, int)
+        game->random.observe = [](const char * site, uint32_t, uint32_t, int)
         { observed = observed || (std::string_view{site} == "load_region:1"); };
         REQUIRE_FALSE(loadSlot(game.get(), 1));
-        game->rng.observe = nullptr;
+        game->random.observe = nullptr;
         return observed;
     }
 };
@@ -56,7 +57,7 @@ TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_PlaceTutorialDifficultyBeforeRegio
 
 TEST_CASE_METHOD(PresetSave, "SaveSlot_Should_StartQuickBattleWithRosterPresenceInsteadOfDifficulty", "[io][save][session]")
 {
-    session.flags = match_flag::quickBattle;
+    session.flags = session_flag::quickBattle;
     CHECK(saved().substr(2331, 4) == "\x01\0\0\0"sv);
 }
 
@@ -73,21 +74,21 @@ TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectTutorialBeforeEnemyDraw_If_D
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_DrawOpeningEnemyAtCampaignDifficulty", "[io][save][session]")
 {
-    session.flags = match_flag::opening;
+    session.flags = session_flag::opening;
     session.difficulty = 75;
     CHECK(reachesEnemyDraw(saved()));
 }
 
-TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_BudgetIsNonzero", "[io][save][session]")
+TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOpeningBeforeEnemyDraw_If_ResourcePointsAreNonzero", "[io][save][session]")
 {
-    session.flags = match_flag::opening;
+    session.flags = session_flag::opening;
     session.difficulty = 75;
-    session.budget = 1;
+    session.resourcePoints = 1;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }
 
 TEST_CASE_METHOD(PresetSave, "LoadSlot_Should_RejectOrkTutorialBeforeEnemyDraw", "[io][save][session]")
 {
-    session.side = faction_id::ork;
+    session.armyType = army_type::ork;
     CHECK_FALSE(reachesEnemyDraw(saved()));
 }

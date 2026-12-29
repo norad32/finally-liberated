@@ -20,9 +20,9 @@ struct BattleFiles : PrivateDirectory
 {
     BattleFiles()
     {
-        for (const auto * dir : {"mpp", "til", "bin", "tga", "cel"})
+        for (const auto * directory : {"mpp", "til", "bin", "tga", "cel"})
         {
-            REQUIRE(std::filesystem::create_directory(root / dir));
+            REQUIRE(std::filesystem::create_directory(root / directory));
         }
 
         writeMap();
@@ -33,7 +33,7 @@ struct BattleFiles : PrivateDirectory
 private:
     void writeMap() const
     {
-        // One flat tile, no structures or decorations. The map includes four
+        // One flat tile, no buildings or decorations. The map includes four
         // padding rows at either end of its 70 playable rows.
         write("til/plain.til", "Tileset (C) 1996 HDI Ver 3.00\x1a" + littleDword(1) + littleDword(0) + std::string(2051, 0));
         std::string map = "Copyright H.D.I., Version ";
@@ -137,7 +137,7 @@ private:
 
             vehicle.push_back({.key = 0x20 + i, .steps = {{}}});
             vehicle.push_back({.key = 0x400 + i, .steps = {{}}});
-            // The aircraft and its shadow share the same eight-frame fall.
+            // The flyer and its shadow share the same eight-frame fall.
             vehicle.push_back({.key = 0x200 + i, .steps = std::vector<Step>(8)});
             vehicle.push_back({.key = 0x800 + i, .steps = {{.dy = -1}}});
             vehicle.push_back({.key = 0x1000 + i, .steps = {{.dy = 1}}});
@@ -159,7 +159,9 @@ private:
               archive({
                   {"set0001.bin", unitSheet},
                   {"set0002.bin", unitSheet},
+                  {"set3122.bin", unitSheet},
                   {"set0871.bin", sheet},
+                  {"set0892.bin", sheet},
                   {"set0893.bin", sheet},
                   {"set0975.bin", sheet},
                   {"set0995.bin", sheet},

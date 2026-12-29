@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<diagram program="umlet" version="15.1">
+  <help_text>fontsize=14</help_text>
+  <zoom_level>10</zoom_level>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>10</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*finally-liberated*
+SDL window, input, audio
+bg=#1f6feb
+fg=#ffffff
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>110</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_game*
+live session, screens, saves
+bg=#cfe2ff
+fg=#10305c
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>10</x>
+      <y>210</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_media*
+cinematics
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>210</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_ui*
+buttons, Quick Battle state
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>610</x>
+      <y>210</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_campaign*
+regions, regiments
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>10</x>
+      <y>310</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_audio*
+samples, music
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>310</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_render*
+terrain, sprites
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>410</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_battle*
+grid, sight, combat rules
+bg=#d8f0df
+fg=#12401f
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>510</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_io*
+binary and catalogue readers
+bg=#e6e1f5
+fg=#35215c
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>610</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_platform*
+files, options, saves
+bg=#e6e1f5
+fg=#35215c
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>UMLGeneric</id>
+    <coordinates>
+      <x>310</x>
+      <y>710</y>
+      <w>230</w>
+      <h>60</h>
+    </coordinates>
+    <panel_attributes>*fl_core*
+runtime, text
+bg=#e6e1f5
+fg=#35215c
+transparency=0
+halign=center
+valign=center
+symbol=component</panel_attributes>
+    <additional_attributes/>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>50</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>150</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>250</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>350</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>450</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>550</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>405</x>
+      <y>650</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>105</x>
+      <y>250</y>
+      <w>40</w>
+      <h>80</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;60.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>105</x>
+      <y>120</y>
+      <w>225</w>
+      <h>110</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;90.0;20.0;20.0;205.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>520</x>
+      <y>120</y>
+      <w>225</w>
+      <h>110</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>205.0;90.0;205.0;20.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>105</x>
+      <y>350</y>
+      <w>225</w>
+      <h>110</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>205.0;90.0;20.0;90.0;20.0;20.0</additional_attributes>
+  </element>
+  <element>
+    <id>Relation</id>
+    <coordinates>
+      <x>520</x>
+      <y>250</y>
+      <w>225</w>
+      <h>310</h>
+    </coordinates>
+    <panel_attributes>lt=&lt;.
+lw=1.5
+fg=#6e7781</panel_attributes>
+    <additional_attributes>20.0;290.0;205.0;290.0;205.0;20.0</additional_attributes>
+  </element>
+</diagram>

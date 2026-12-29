@@ -8,24 +8,24 @@
 namespace
 {
 
-constexpr int advance(Random & rng) noexcept
+constexpr int advance(Random & random) noexcept
 {
     constexpr uint32_t multiplier = 1'103'515'245;
     constexpr uint32_t increment = 12'345;
     constexpr unsigned resultShift = 16;
     constexpr uint32_t resultMask = 0x7FFF;
-    rng.state = (rng.state * multiplier) + increment;
-    return static_cast<int>((rng.state >> resultShift) & resultMask);
+    random.state = (random.state * multiplier) + increment;
+    return static_cast<int>((random.state >> resultShift) & resultMask);
 }
 
-int observedDraw(Random & rng, const char * site)
+int observedDraw(Random & random, const char * site)
 {
-    const auto before = rng.state;
-    const auto result = advance(rng);
+    const auto before = random.state;
+    const auto result = advance(random);
 
-    if (rng.observe != nullptr)
+    if (random.observe != nullptr)
     {
-        rng.observe(site, before, rng.state, result);
+        random.observe(site, before, random.state, result);
     }
 
     return result;
@@ -33,39 +33,39 @@ int observedDraw(Random & rng, const char * site)
 
 } // namespace
 
-int runtimeDraw(Random * rng)
+int runtimeDraw(Random * random)
 {
-    return advance(*rng);
+    return advance(*random);
 }
 
-int drawAt(Random * rng, const char * site)
+int drawAt(Random * random, const char * site)
 {
-    return observedDraw(*rng, site);
+    return observedDraw(*random, site);
 }
 
-int battleDraw(Random * rng)
+int battleDraw(Random * random)
 {
-    rng->state = rng->counter++;
-    return advance(*rng);
+    random->state = random->counter++;
+    return advance(*random);
 }
 
-int battleDrawAt(Random * rng, const char * site)
+int battleDrawAt(Random * random, const char * site)
 {
-    if (rng->observe != nullptr)
+    if (random->observe != nullptr)
     {
-        rng->observe("next_seeded:1", rng->state, rng->counter, 0);
+        random->observe("next_seeded:1", random->state, random->counter, 0);
     }
 
-    rng->state = rng->counter++;
-    return observedDraw(*rng, site);
+    random->state = random->counter++;
+    return observedDraw(*random, site);
 }
 
-void shuffleTracks(Random * rng, int * playlist)
+void shuffleTracks(Random * random, int * playlist)
 {
     constexpr size_t trackCount = 9;
     constexpr int firstTrack = 7;
     std::array<bool, trackCount> used{};
-    const auto drawIndex = [rng] { return static_cast<size_t>(observedDraw(*rng, "setup_playlist:1")) % trackCount; };
+    const auto drawIndex = [random] { return static_cast<size_t>(observedDraw(*random, "setup_playlist:1")) % trackCount; };
 
     // Sampling without replacement still consumes duplicate draws.
     for (int & track : std::span<int, trackCount>{playlist, trackCount})

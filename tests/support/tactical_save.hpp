@@ -2,7 +2,7 @@
 
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -21,24 +21,24 @@ struct TacticalSave : BattleSave
 
     TacticalSave()
     {
-        session.companies.at(1) = 1;
-        session.opponent.front() = &card;
-        session.enemyDetachmentSlot.front() = 1;
+        session.armies.at(1).companies = 1;
+        session.armies.at(1).cards.front() = &card;
+        session.armies.at(1).detachmentSlots.front() = 1;
         session.count = 2;
-        first = {.unitType = &type, .side = 1, .id = UnitId{19}};
-        second = {.unitType = &type, .side = 1, .id = UnitId{7}};
+        first = {.unitType = &type, .armyIndex = 1, .id = UnitId{19}};
+        second = {.unitType = &type, .armyIndex = 1, .id = UnitId{7}};
     }
 
     void splitDetachments()
     {
-        session.opponent.at(1) = &card;
-        session.enemyDetachmentSlot.at(1) = 2;
+        session.armies.at(1).cards.at(1) = &card;
+        session.armies.at(1).detachmentSlots.at(1) = 2;
         second.detachment = 1;
     }
 
     [[nodiscard]] std::string players() const
     {
-        REQUIRE(saveSlot(game.get(), 0, "Battle"));
+        REQUIRE(store());
         const auto data = read("0.dat");
         // Empty human roster and map, then player count, two players, selection and empty lists.
         constexpr auto start = 6531;

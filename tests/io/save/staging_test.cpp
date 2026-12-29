@@ -1,17 +1,27 @@
-#include "fl/battle.hpp"
+#include "fl/battle/army.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
+#include "fl/battle/phase.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
-#include "fl/io/catalog.hpp"
+#include "fl/io/save/archive.hpp"
+#include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
-#include "support/battle_files.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "support/campaign_save.hpp"
+#include "support/quick_battle.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <new>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -20,109 +30,16 @@ namespace
 
 struct StagedSave : test_support::CampaignSave
 {
-    // A partial region with an enemy choice but no valid enemy regiment.
-    std::array<uint8_t, 96> prefix{};
-
+    // The only enemy regiment has no units, so the battle can't be restored.
     StagedSave()
     {
-        session.regions.front().prefix = {.p = prefix.data(), .left = prefix.size()};
-        session.regions.front().retained_count = 1;
+        session.armies.front().companies = 0;
+        session.regions.front().garrisonCount = 1;
+        session.regions.front().garrisonData = save_io::encode(save_io::SavedRegiment{});
     }
 };
 
-struct QuickBattle : test_support::BattleFiles
-{
-    // Version 1090: two human rosters with one company and one detachment each.
-    static constexpr size_t battleOffset = 10815;
-    static constexpr size_t zoomOffset = battleOffset + 40;
-
-    UnitType type{.key = 1, .price = 100, .flags = 0x20U, .speed = 10};
-    UnitType aircraft{.key = 2, .type = 2, .price = 100, .flags = unit_type_flag::aircraft | unit_type_flag::strikeCraft};
-    std::array<DetachmentCard, 2> cards{
-        DetachmentCard{.key = 123, .experience = 1, .price = 100, .count = 1, .unitTypes = {&type}},
-        DetachmentCard{.key = 124, .experience = 1, .price = 100, .count = 1, .unitTypes = {&aircraft}},
-    };
-    std::unique_ptr<Game> game{new (std::nothrow) Game{}};
-
-    QuickBattle()
-    {
-        REQUIRE(game);
-        game->root = root.c_str();
-        game->saves = root.c_str();
-        game->catalog.detachmentCards = cards.data();
-        game->catalog.detachmentCardCount = cards.size();
-        auto & session = game->session;
-        session.flags = match_flag::quickBattle;
-        session.hotseat = true;
-        session.scenario = 0x1100;
-        session.quick_map = {'P', 'L', 'A', 'I', 'N', '.', 'M', 'P', 'P'};
-        session.side = faction_id::imperial;
-        session.faction = {faction_id::ork, faction_id::imperial};
-        session.enemy_region = 1;
-        session.round = 1;
-        session.zoom = 8;
-        session.battle = std::make_unique<Battle>();
-        session.companies = {1, 1};
-        session.local.front() = &cards.front();
-        session.opponent.front() = &cards.front();
-        session.localDetachmentSlot.front() = 1;
-        session.enemyDetachmentSlot.front() = 1;
-        session.points = session.enemy_points = 100;
-        session.count = 2;
-
-        for (int side = 0; side < 2; side++)
-        {
-            session.roster.at(side).mask = 1;
-            session.roster.at(side).serial.front() = 1;
-            session.baseline.at(side).front() = 100;
-            auto & unit = session.units.at(side);
-            unit.unitType = &type;
-            unit.flags = 3; // Both players see both vehicles on the open map.
-            unit.side = side;
-            unit.id = UnitId{static_cast<uint32_t>(17 + side)};
-            unit.position = {.x = 35, .y = side == 0 ? 60 : 10, .facing = 16};
-            unit.route.goal = unit.position;
-            unit.movement = 10;
-        }
-    }
-
-    void addActiveStrike()
-    {
-        auto & session = game->session;
-        session.local.at(1) = &cards.back();
-        session.localDetachmentSlot.at(1) = 2;
-        session.roster.front().serial.at(1) = 2;
-        session.baseline.front().at(1) = 100;
-        session.detachmentFlags.front().at(1) = 0x200000U;
-        session.points = 200;
-        session.count = 3;
-        auto & flight = session.units.at(2);
-        flight.unitType = &aircraft;
-        flight.detachment = 1;
-        flight.flags = unit_flag::aircraft | 0x400000U;
-        flight.id = UnitId{23};
-        flight.position = {.x = 12, .y = 40, .facing = 18};
-        flight.route.goal = flight.position;
-        flight.altitude = 256;
-        session.selected = 2;
-        session.battle->priorSelection = 0;
-        session.battle->strikeUsed = true;
-        session.battle->sortie = &flight;
-    }
-
-    void saveAndExit() const
-    {
-        REQUIRE(saveSlot(game.get(), 2, "Battle"));
-        endTraining(game.get());
-        handleInput(game.get(), {.type = EventType::KeyboardFocus, .key = 1});
-    }
-
-    [[nodiscard]] std::string resave() const
-    {
-        REQUIRE(saveSlot(game.get(), 1, "Battle"));
-        return read("1.dat");
-    }
-};
+using test_support::QuickBattle;
 
 } // namespace
 
@@ -139,9 +56,129 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
     CHECK(std::ranges::equal(restored, original));
 }
 
-TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][aircraft]")
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_KeepSelection_If_NoBattleIsRunning", "[io][save][staging]")
 {
-    addActiveStrike();
+    game->session.units.front().movementPoints = 0;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK_FALSE(game->session.battle->noSelection);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ForgetSelection_If_BattleIsRunning", "[io][save][staging]")
+{
+    game->session.units.front().movementPoints = 0;
+    REQUIRE(saveSlot(game.get(), 2, "Battle"));
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.battle->noSelection);
+}
+
+namespace
+{
+
+struct SecondPlayer : QuickBattle
+{
+    static constexpr size_t firstRoster = 2331;
+
+    SecondPlayer()
+    {
+        auto & session = game->session;
+        setOnlyHuman(session, 1);
+        session.viewer = session.currentPlayer = 1;
+        session.selected = 1;
+        session.armies.front().resourcePoints = 1000;
+        session.armies.front().detachmentFlags.front() = 0x80U;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RetainSave_If_ComputerPlaysFirst", "[io][save][staging][roundtrip]")
+{
+    saveAndExit();
+    const auto original = read("2.dat");
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(std::ranges::equal(resave(), original));
+}
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_ReturnControlToSecondPlayer_If_ComputerPlaysFirst", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.viewer == 1);
+}
+
+TEST_CASE_METHOD(SecondPlayer, "LoadSlot_Should_RejectSave_If_NoHumanRosterExists", "[io][save][staging]")
+{
+    saveAndExit();
+    auto damaged = read("2.dat");
+    REQUIRE(damaged.at(firstRoster) == 0);
+    REQUIRE(damaged.at(firstRoster + 4) == 1);
+    damaged.at(firstRoster + 4) = 0;
+    write("2.dat", damaged);
+    CHECK_FALSE(loadSlot(game.get(), 2));
+}
+
+namespace
+{
+
+// Two humans on different sides, each with a computer ally.
+struct FourArmies : QuickBattle
+{
+    FourArmies()
+    {
+        auto & session = game->session;
+        session.armyCount = 4;
+
+        for (int armyIndex = 2; armyIndex < 4; armyIndex++)
+        {
+            auto & army = session.armies.at(armyIndex);
+            army = {
+                .moraleScore = 100,
+                .resourcePoints = 1000,
+                .armyType = session.armies.at(armyIndex - 2).armyType,
+                .companies = 1,
+            };
+            army.cards.front() = &cards.front();
+            army.detachmentSlots.front() = 1;
+            army.baseline.front() = 100;
+            army.detachmentFlags.front() = 0x80U;
+            auto & unit = session.units.at(armyIndex) = session.units.at(armyIndex - 2);
+            unit.armyIndex = armyIndex;
+            unit.id = UnitId{static_cast<uint32_t>(17 + armyIndex)};
+            unit.position.x = unit.route.goal.x = 50;
+            unit.movementPoints = 0;
+        }
+
+        for (Unit & unit : std::span{session.units}.first(4))
+        {
+            unit.flags = 0xf; // All four players see every vehicle.
+        }
+
+        session.count = 4;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FourArmies, "LoadSlot_Should_RetainSave_If_FourArmiesFight", "[io][save][staging][roundtrip]")
+{
+    saveAndExit();
+    const auto original = read("2.dat");
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.armyCount == 4);
+    CHECK(std::ranges::equal(resave(), original));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AcceptVehicle_If_ItsChargeFailed", "[io][save][staging]")
+{
+    game->session.units.front().position.facing = board::charging;
+    saveAndExit();
+    CHECK(loadSlot(game.get(), 2));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", "[io][save][staging][flyer]")
+{
+    addActiveAirStrike();
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     CHECK(saveSlot(game.get(), 1, "Flight"));
@@ -173,22 +210,22 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_PreserveActiveBattle_If_SpritePre
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
     handleInput(game.get(), {.type = EventType::Key, .key = 'x'});
-    // Autosave still works without the sprites needed for manual save preflight.
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
-    const auto before = read("0.dat");
+    const auto before = resave();
     REQUIRE(before.at(zoomOffset) == 4);
     REQUIRE(std::filesystem::remove(root / "set.muk"));
     REQUIRE_FALSE(loadSlot(game.get(), 2));
-    REQUIRE(saveSlot(game.get(), 0, "Battle"));
-    const auto after = read("0.dat");
-    CHECK(std::ranges::equal(after, before));
+    const auto after = captureSave(*game, 1, "Battle");
+    REQUIRE(after);
+    const auto bytes = save_io::encodeSave(*after);
+    CHECK(std::string{bytes.begin(), bytes.end()} == before);
 }
 
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_HandControlToSecondPlayerAfterTimedPrompt", "[io][save][staging]")
 {
     saveAndExit();
     REQUIRE(loadSlot(game.get(), 2));
-    endPlayerTurn(game.get());
+    battle_announcements::listen(*game);
+    endPlayerPhase(*game);
     REQUIRE(saveSlot(game.get(), 0, "Handover"));
     REQUIRE(loadSlot(game.get(), 0));
     pollGame(game.get(), 200);
@@ -208,7 +245,7 @@ TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_PreserveActiveBattleAfterFailedReg
     CHECK(autosave() == before);
 }
 
-TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_KeepMenuBudget_If_CompleteHeaderHasNoBody", "[io][save][staging]")
+TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_KeepMenuResourcePoints_If_CompleteHeaderHasNoBody", "[io][save][staging]")
 {
     auto truncated = autosave().substr(0, 2331);
     truncated.at(36) = 42;
@@ -236,7 +273,7 @@ TEST_CASE_METHOD(StagedSave, "SaveSlot_Should_HidePreflightDrawsFromObserver", "
 {
     static std::string events;
     events.clear();
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
     REQUIRE_FALSE(saveSlot(game.get(), 1, "Campaign"));
     CHECK(events == "temporary_save:1");
 }
@@ -246,7 +283,325 @@ TEST_CASE_METHOD(StagedSave, "LoadSlot_Should_ExposeEnemyDrawDuringActualLoad", 
     write("1.dat", autosave());
     static std::string events;
     events.clear();
-    game->rng.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
+    game->random.observe = [](const char * site, uint32_t, uint32_t, int) { events += site; };
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     CHECK(events == "load_region:1");
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreBattleType", "[io][save][staging][roundtrip]")
+{
+    const int scenario = GENERATE(0x2100, 0x3100, 0x4100);
+    game->session.scenario = scenario;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.scenario == scenario);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectUnknownBattleType", "[io][save][staging]")
+{
+    saveAndExit();
+    auto data = read("2.dat");
+    constexpr size_t battleType = 33;
+    data.at(battleType) = 0x51;
+    write("2.dat", data);
+    CHECK_FALSE(loadSlot(game.get(), 2));
+}
+
+namespace
+{
+
+// Saves the battle in the middle of something and loads it again.
+struct Interrupted : QuickBattle
+{
+    Unit & unit = game->session.units.front();
+
+    [[nodiscard]] const Unit & reload()
+    {
+        saveAndExit();
+        REQUIRE(loadSlot(game.get(), 2));
+        return game->session.units.front();
+    }
+
+    static void checkStanding(const Unit & unit)
+    {
+        CHECK_FALSE(unit.route.active);
+        CHECK(unit.route.count == 0);
+        CHECK(unit.position.facing == board::standing(3));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Interrupted,
+                 "LoadSlot_Should_LetVehicleStand_If_ItRanOutOfMovementWhileRotating",
+                 "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::withFacing(board::advancing, 3);
+    unit.movementPoints = 0;
+    checkStanding(reload());
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItWasRotating", "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::withFacing(board::advancing, 3);
+    unit.route.active = unit.route.rotating = true;
+    unit.route.facing = 1;
+    unit.route.count = 2;
+    checkStanding(reload());
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LetVehicleStand_If_ItsWalkWasInterrupted", "[io][save][staging][roundtrip]")
+{
+    unit.position.facing = board::standing(3);
+    unit.flags |= unit_flag::inTransit;
+    const Unit & restored = reload();
+    checkStanding(restored);
+    CHECK((restored.flags & unit_flag::inTransit) == 0U);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_FinishDetachment_If_ItWasLostInItsOwnPhase", "[io][save][staging][roundtrip]")
+{
+    auto & session = game->session;
+    auto & army = session.armies.front();
+    army.cards.at(1) = &cards.front();
+    army.detachmentSlots.at(1) = 2;
+    army.roster.serial.at(1) = 2;
+    army.baseline.at(1) = 100;
+    army.detachmentFlags.front() = detachment_flag::empty;
+    Unit & survivor = session.units.at(session.count++);
+    survivor = unit;
+    survivor.detachment = 1;
+    survivor.id = UnitId{23};
+    survivor.position.y = survivor.route.goal.y = 50;
+    unit.detached = true;
+    unit.flags |= unit_flag::destroyed;
+    session.selected = 2;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK((game->session.armies.front().detachmentFlags.front() & detachment_flag::done) != 0U);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_SelectOwnUnit_If_EnemyUnitWasSelected", "[io][save][staging][roundtrip]")
+{
+    game->session.selected = 1;
+    static_cast<void>(reload());
+    CHECK(game->session.units.at(game->session.selected).armyIndex == game->session.viewer);
+}
+
+TEST_CASE_METHOD(Interrupted, "LoadSlot_Should_LoadBattle_If_FirstArmyIsLost", "[io][save][staging][roundtrip]")
+{
+    auto & session = game->session;
+    unit.detached = true;
+    unit.flags |= unit_flag::destroyed;
+    session.armies.front().detachmentFlags.front() = detachment_flag::empty;
+    session.armies.front().moraleScore = 0;
+    session.selected = 1;
+    session.battle->noSelection = true;
+    saveAndExit();
+    CHECK(loadSlot(game.get(), 2));
+}
+
+namespace
+{
+
+struct BrokenSave : QuickBattle
+{
+    static constexpr size_t versionOffset = 24;
+
+    BrokenSave() { saveAndExit(); }
+
+    void overwrite(size_t offset, char value) const
+    {
+        auto data = read("2.dat");
+        data.at(offset) = value;
+        write("2.dat", data);
+    }
+
+    [[nodiscard]] LoadError failure(int saveSlotNumber = 2) const
+    {
+        const auto loaded = loadSlot(game.get(), saveSlotNumber);
+        REQUIRE_FALSE(loaded);
+        return loaded.error();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsMissing", "[io][save][staging]")
+{
+    CHECK(failure(3).kind == LoadFailure::Missing);
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsTooShort", "[io][save][staging]")
+{
+    write("2.dat", read("2.dat").substr(0, battleOffset + 60));
+    CHECK(failure().kind == LoadFailure::TooShort);
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameUnknownVersion", "[io][save][staging]")
+{
+    overwrite(versionOffset, 1);
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::UnknownVersion);
+    CHECK(error.detail.starts_with("version 1025 instead of 1090"));
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsDamaged", "[io][save][staging]")
+{
+    overwrite(zoomOffset, 77);
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::Damaged);
+    CHECK(error.detail == "zoom 77");
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NameBothValues_If_UnitCannotBeLoaded", "[io][save][staging]")
+{
+    game->session.units.front().movementPoints = 40;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().detail == "army 1, detachment 1, unit 1: movement points 40 instead of at most 20");
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingDetachment", "[io][save][staging]")
+{
+    cards.front().key = 999;
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::ContentMissing);
+    CHECK(error.detail.contains("123"));
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameMissingMap", "[io][save][staging]")
+{
+    std::filesystem::remove(root / "mpp/PLAIN.MPP");
+    const auto error = failure();
+    CHECK(error.kind == LoadFailure::ContentMissing);
+    CHECK(error.detail.contains("PLAIN.MPP"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_NamePlaceOfUnitThatCannotBeLoaded", "[io][save][staging]")
+{
+    game->session.units.at(1).id = game->session.units.front().id;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().detail.starts_with("army 2, detachment 1, unit 1: unit number 17 is used twice"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatBattleIsBusy_If_SquadIsEmbarking", "[io][save][staging]")
+{
+    game->session.units.front().transferAction = 1;
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::Busy);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_SayThatFolderIsNotWritable", "[io][save][staging]")
+{
+    const auto missing = (root / "missing").string();
+    game->saves = missing.c_str();
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::NotWritable);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_KeepOldSave_If_NewOneCannotBeLoaded", "[io][save][staging]")
+{
+    write("2.dat", "previous");
+    game->session.units.at(1).id = game->session.units.front().id;
+    CHECK(saveSlot(game.get(), 2, "Battle").error().kind == SaveFailure::NotLoadable);
+    CHECK(read("2.dat") == "previous");
+}
+
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SurviveDamagedBytes", "[io][save][staging]")
+{
+    const auto intact = read("2.dat");
+
+    // Prime steps reach every kind of field without trying all bytes.
+    for (size_t offset = 0; offset < intact.size(); offset += offset < battleOffset ? 211 : 3)
+    {
+        auto damaged = intact;
+        damaged.at(offset) = static_cast<char>(UINT8_MAX - static_cast<uint8_t>(damaged.at(offset)));
+        write("2.dat", damaged);
+        const auto loaded = loadSlot(game.get(), 2);
+        CHECK((loaded || !loaded.error().detail.empty()));
+        endSession(game.get());
+    }
+
+    write("2.dat", intact);
+    CHECK(loadSlot(game.get(), 2));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RestoreReviewedBattle", "[io][save][staging][roundtrip]")
+{
+    const int review = GENERATE(1, 2);
+    game->session.review = review;
+    game->session.turn = 2;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(game->session.review == review);
+}
+
+TEST_CASE_METHOD(QuickBattle, "SaveSlot_Should_RefuseBattleWithMissingCompany", "[io][save][staging]")
+{
+    game->session.armies.at(1).companies++;
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+    CHECK_FALSE(std::filesystem::exists(root / "2.dat"));
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_ChooseFirstCompany_If_CurrentOneDoesNotExist", "[io][save][staging][roundtrip]")
+{
+    game->session.armies.front().roster.currentCompany = GENERATE(uint8_t{2}, uint8_t{9});
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    const auto saved = captureSave(*game, 1, "Battle");
+    REQUIRE(saved);
+    CHECK(saved->players.front().transform([](const auto & player) { return player.regiment.currentCompany; }) == 0);
+}
+
+namespace
+{
+
+struct DueAutosave : QuickBattle
+{
+    Battle & battle = *game->session.battle;
+    const BattleView & view = *game->session.battleView;
+
+    DueAutosave()
+    {
+        battle_announcements::listen(*game);
+        game->options.autosave = 1;
+        battle.movingBarrageCount = 1;
+        battle.movingBarrages.front().stage = MovingBarrageStage::Expanding;
+        game->events(battle_event::AutosaveDue{});
+    }
+
+    [[nodiscard]] bool isWritten() const
+    {
+        battle_announcements::writeDueAutosave(*game);
+        return std::filesystem::exists(root / "0.dat");
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitUntilMovingBarrageHasSettled", "[io][save][staging][autosave]")
+{
+    CHECK_FALSE(isWritten());
+    battle.movingBarrageCount = 0;
+    CHECK(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+}
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_WaitForUnit_If_ItMovesWhenMovingBarrageSettles", "[io][save][staging][autosave]")
+{
+    battle.activity.move();
+    battle.movingBarrageCount = 0;
+    CHECK_FALSE(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+    battle.activity.rest();
+    CHECK(isWritten());
+    CHECK_FALSE(view.autosaveFailed);
+}
+
+TEST_CASE_METHOD(DueAutosave, "Autosave_Should_Fail_If_BattleIsStillBusyInNextPhase", "[io][save][staging][autosave]")
+{
+    game->events(battle_event::AutosaveDue{});
+    CHECK(view.autosaveFailed);
 }
