@@ -102,7 +102,7 @@ Split a large feature into sub-issues that can be finished one at a time.
    ```
 
    If a fixed bug is also in the Windows game, write `([#12](…), original)`.
-6. Open a pull request that covers one topic, and fill in the template. Choose the current release branch as its base, for example `release/v0.2.0`. GitHub suggests `main`, which only receives finished releases. Write `Fixes #12` in the commit message, not only in the pull request. GitHub closes the issue once that commit reaches `main`.
+6. Open a pull request that covers one topic, and fill in the template. Link each issue it resolves in the description. Choose the current release branch as its base, for example `release/v0.2.0`. GitHub suggests `main`, which only receives finished releases.
 
 A good pull request looks like this:
 

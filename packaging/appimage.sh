@@ -57,7 +57,8 @@ mkdir -p "$app/usr/lib" "$app/usr/share/doc/finally-liberated"
 cp -a "$deps"/lib/libSDL3.so.* "$work"/ffmpeg/usr/lib/libav*.so.* "$app/usr/lib/"
 cp LICENSE NOTICE "$work/SDL3-3.4.22/LICENSE.txt" "$work/ffmpeg-8.1.4/COPYING.LGPLv2.1" \
     "$work/ffmpeg-8.1.4.tar.xz" packaging/appimage.sh "$app/usr/share/doc/finally-liberated/"
-cp packaging/finally-liberated.{desktop,png} "$app/"
+cp "$app/usr/share/applications/finally-liberated.desktop" \
+    "$app/usr/share/icons/hicolor/1024x1024/apps/finally-liberated.png" "$app/"
 install -m755 packaging/AppRun "$app/AppRun"
 desktop-file-validate "$app/finally-liberated.desktop"
 

@@ -6,41 +6,64 @@ For rules and controls, see [Game modes](game-modes.md),
 
 ## Game data
 
-Point the game at your original installation. It must contain `BIN`, `BNK`,
+You need the original installation. It must contain `BIN`, `BNK`,
 `CEL`, `DAT`, `MPP`, `VIDEO` and the other original files. Upper and lower
 case don't matter. You don't need the CD, and `MUSIC` is optional.
 
-The game only reads this folder. You can keep it read-only.
+Choose **Finally Liberated** from the Games menu, run `finally-liberated`
+without arguments or open the AppImage. The game uses the first installation
+it recognises in this order:
+
+1. The current working directory, then the folder containing the executable or AppImage.
+2. The `data` folder in your Finally Liberated profile.
+3. `finally-liberated/data` in each directory in `XDG_DATA_DIRS`, normally `/usr/local/share` and `/usr/share`.
+4. `WH40K Final Liberation` in the GOG Games and GOG Galaxy folders under `WINEPREFIX`, then `~/.wine`.
+   Next it checks `~/GOG Games`, `~/Games/Heroic` and `~/Games` for the same folder.
+5. Steam's `Final Liberation Warhammer Epic 40,000` folder, including additional
+   libraries listed in `steamapps/libraryfolders.vdf`. The game checks `STEAMROOT`
+   and the usual locations for native, Flatpak and Snap installations.
+
+It reads the game files in place. Your profile is created under
+`$XDG_DATA_HOME/finally-liberated` (normally `~/.local/share/finally-liberated`).
+It contains `epic.ini` for options and `SAV` for saves. An existing profile is reused.
+
+To choose a particular installation and still use the default profile, set
+`FINALLY_LIBERATED_DATA`. This skips the search:
+
+```sh
+FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
+```
+
+For a permanent shortcut, you can instead link the installation to your profile:
+
+```sh
+profile="${XDG_DATA_HOME:-$HOME/.local/share}/finally-liberated"
+mkdir -p "$profile"
+ln -sT "/path/to/Final Liberation" "$profile/data"
+```
 
 ## Command line
 
 ```text
-finally-liberated DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]
+finally-liberated [DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]]
 ```
 
 | Argument | Purpose | If omitted |
 | --- | --- | --- |
-| `DATA_ROOT` | Original installation | Required |
-| `OPTIONS_INI` | Options file. It must already exist, but can be empty. | Default options, and changes are lost on exit |
-| `PRIVATE_SAVE_DIR` | Folder for saves. It must exist and can't be a symbolic link. | Saving and loading are unavailable |
+| `DATA_ROOT` | Original installation. Overrides `FINALLY_LIBERATED_DATA` and disables the automatic profile. | Automatic detection and default profile |
+| `OPTIONS_INI` | Options file. It must already exist, but can be empty. | With `DATA_ROOT` alone, changes are lost on exit |
+| `PRIVATE_SAVE_DIR` | Folder for saves. It must exist and can't be a symbolic link. | With explicit paths, saving and loading are unavailable |
 
 `finally-liberated --version` prints the version.
 
-### Launch script
-
-To avoid typing the paths each time, save this as `~/.local/bin/play-liberated`
-and set `game` to your installation:
+For a separate profile, supply all three paths:
 
 ```sh
-#!/bin/sh
-game="/path/to/Final Liberation"
-profile="${XDG_DATA_HOME:-$HOME/.local/share}/finally-liberated"
+profile="$HOME/Games/second-profile"
 mkdir -p "$profile/SAV"
 touch "$profile/epic.ini"
-exec finally-liberated "$game" "$profile/epic.ini" "$profile/SAV"
+finally-liberated "/path/to/Final Liberation" "$profile/epic.ini" "$profile/SAV"
 ```
-
-Make it executable with `chmod +x ~/.local/bin/play-liberated`.
 
 ## Saves
 
@@ -70,9 +93,12 @@ stored in the `[Options]` section of your options file:
 
 ## Troubleshooting
 
+If the game closes straight away, run it from a terminal to see the error.
+
 | Problem | Try this |
 | --- | --- |
-| The game prints `Usage:` and exits | Pass the path to the original installation. Put quotes around paths with spaces. |
+| `Cannot find the original` | Set `FINALLY_LIBERATED_DATA` to the original installation. Put quotes around paths with spaces. |
+| `Cannot prepare a separate folder` | Check that you can write to the profile and that the profile, `SAV` and `epic.ini` aren't symbolic links. |
 | `Cannot read asset` | Check that `DATA_ROOT` is the folder containing `BIN` and `DAT`, not one of its parents. |
 | The AppImage reports a FUSE error | Add `--appimage-extract-and-run` before the other arguments. |
 | The AppImage reports a missing `GLIBC` version | Your distribution is older than Ubuntu 26.04. [Build from source](building.md) instead. |

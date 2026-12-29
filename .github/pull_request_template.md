@@ -34,6 +34,6 @@ You don't need to list the automated tests: they run on every pull request.
 
 ## Checklist
 
-- [ ] The commit message contains `Fixes #12` for each issue this closes
+- [ ] The pull request description links each issue this resolves
 - [ ] Changes that players notice are in `CHANGELOG.md`
 - [ ] No files from the original game are included

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Finally Liberated finds the original game files automatically and keeps saves and options in a separate folder. ([#164](https://github.com/norad32/finally-liberated/issues/164))
+- The Arch and Ubuntu packages add Finally Liberated to the Games menu. The launcher, AppImage and game window share a new icon. ([#164](https://github.com/norad32/finally-liberated/issues/164))
 - Quick Battle: Flank Attack and Relief, with their extra deployment areas and resource point limits. ([#89](https://github.com/norad32/finally-liberated/issues/89))
 - Quick Battle: the computer can play in either player slot, so it can also attack and move first. ([#90](https://github.com/norad32/finally-liberated/issues/90))
 - Quick Battle: the computer can play with armies of more than 3,000 resource points. ([#91](https://github.com/norad32/finally-liberated/issues/91))
