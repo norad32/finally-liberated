@@ -1,5 +1,6 @@
 #include "fl/game.hpp"
 #include "fl/menu.hpp"
+#include "fl/platform/launch.hpp"
 #include "fl/surface.hpp"
 #include "fl/version.hpp"
 #include <SDL3/SDL_audio.h>
@@ -594,11 +595,38 @@ int main(int argc, char ** argv)
         return 0;
     }
 
-    if ((argc < 2) || (argc > 4))
+    if ((argc < 1) || (argc > 4))
     {
         const char * program = arguments.empty() ? "finally-liberated" : arguments.front();
-        std::cerr << "Usage: " << program << " DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]\n";
+        std::cerr << "Usage: " << program << " [DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]]\n";
         return startupOrDisplayFailure;
+    }
+
+    platform::GamePaths paths;
+    const char * dataRoot = nullptr;
+    const char * options = nullptr;
+    const char * saves = nullptr;
+
+    if (argc == 1)
+    {
+        auto detected = platform::findGameFiles(platform::launchEnvironment());
+
+        if (!detected)
+        {
+            std::cerr << detected.error() << '\n';
+            return startupOrDisplayFailure;
+        }
+
+        paths = std::move(*detected);
+        dataRoot = paths.data.c_str();
+        options = paths.options.c_str();
+        saves = paths.saves.c_str();
+    }
+    else
+    {
+        dataRoot = arguments.subspan(1).front();
+        options = (argc >= 3) ? arguments.subspan(2).front() : nullptr;
+        saves = (argc == 4) ? arguments.back() : nullptr;
     }
 
     const Application application{new (std::nothrow) Game{}};
@@ -608,10 +636,7 @@ int main(int argc, char ** argv)
         return startupOrDisplayFailure;
     }
 
-    const char * dataRoot = arguments.subspan(1).front();
-    const char * options = (argc >= 3) ? arguments.subspan(2).front() : nullptr;
-    application->saves = (argc == 4) ? arguments.back() : nullptr;
-
+    application->saves = saves;
     const SdlShutdown shutdown;
     const bool video = SDL_Init(SDL_INIT_VIDEO);
     const AudioStream audio = video ? openAudio() : AudioStream{nullptr, SDL_DestroyAudioStream};

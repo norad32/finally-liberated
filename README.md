@@ -40,22 +40,21 @@ at least as recent as Ubuntu 26.04.
 
 ## Play
 
-Set `game` to the original installation, the folder containing `BIN`, `DAT`
-and `VIDEO`. Then create a profile and start the game:
+Run `finally-liberated` or open the AppImage. The game looks for your original
+installation in common GOG, Wine and Steam locations. It creates a separate
+folder for saves and options, normally `~/.local/share/finally-liberated`.
+
+If the files are elsewhere, point the game at the folder containing `BIN`, `DAT`
+and `VIDEO`:
 
 ```sh
-game="/path/to/Final Liberation"
-profile="${XDG_DATA_HOME:-$HOME/.local/share}/finally-liberated"
-mkdir -p "$profile/SAV"
-touch "$profile/epic.ini"
-
-finally-liberated "$game" "$profile/epic.ini" "$profile/SAV"
+FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
 ```
 
 For the AppImage, replace `finally-liberated` with the path to the file.
 
-The [player guide](docs/playing.md) covers original saves, options,
-troubleshooting and known issues.
+The [player guide](docs/playing.md) covers the search order, custom paths,
+original saves, options and troubleshooting.
 
 ## Build from source
 
