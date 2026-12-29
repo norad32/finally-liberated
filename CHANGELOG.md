@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Quick Battle explains why an army of only offboard units or a Relief defender without enough smaller units cannot deploy, and keeps the army editor open. ([#41](https://github.com/norad32/finally-liberated/issues/41))
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

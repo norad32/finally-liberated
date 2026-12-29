@@ -2,10 +2,22 @@
 
 #include "fl/battle/region.hpp"
 #include "fl/runtime.hpp"
+#include <cstdint>
+#include <span>
 
 struct BattleGame;
 struct Battlefield;
 struct DetachmentCard;
+
+enum class ArmyComposition : uint8_t
+{
+    Ready,
+    OffboardOnly,
+    TooLargeForRelief,
+};
+
+[[nodiscard]] ArmyComposition
+checkArmy(const Battlefield & battlefield, int armyIndex, std::span<const DetachmentCard * const> cards);
 
 void addDetachment(BattleGame & game,
                    int armyIndex,
