@@ -1,6 +1,7 @@
 <!--
 Choose the current release branch as the base, for example release/v0.2.0, not main.
-Only a release goes to main, with its changelog as the description. See docs/releasing.md.
+For a release into main, leave the description blank. The release workflow adds the
+changelog automatically. Keep any issue links outside the release notes. See docs/releasing.md.
 Keep one topic per pull request. The title says what it does,
 for example "Stop Undo from stacking two units".
 Texts in these comments aren't shown, so you can leave them in.
