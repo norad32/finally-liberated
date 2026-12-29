@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Pressing `Esc` on the turn announcement starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
