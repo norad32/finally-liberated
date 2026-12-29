@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Long comments in `epic.ini` can no longer change options such as `UseGrid`. ([#96](https://github.com/norad32/finally-liberated/issues/96))
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
