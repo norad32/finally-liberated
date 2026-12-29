@@ -10,8 +10,9 @@ You need the original installation. It must contain `BIN`, `BNK`,
 `CEL`, `DAT`, `MPP`, `VIDEO` and the other original files. Upper and lower
 case don't matter. You don't need the CD, and `MUSIC` is optional.
 
-Start `finally-liberated` without arguments or open the AppImage. The game uses
-the first installation it recognises in this order:
+Choose **Finally Liberated** from the Games menu, run `finally-liberated`
+without arguments or open the AppImage. The game uses the first installation
+it recognises in this order:
 
 1. The current working directory, then the folder containing the executable or AppImage.
 2. The `data` folder in your Finally Liberated profile.
@@ -91,6 +92,8 @@ stored in the `[Options]` section of your options file:
 | `AutoSave` | 1 | Save automatically during battles, 0 or 1 |
 
 ## Troubleshooting
+
+If the game closes straight away, run it from a terminal to see the error.
 
 | Problem | Try this |
 | --- | --- |

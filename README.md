@@ -40,7 +40,8 @@ at least as recent as Ubuntu 26.04.
 
 ## Play
 
-Run `finally-liberated` or open the AppImage. The game looks for your original
+Choose **Finally Liberated** from the Games menu, run `finally-liberated`
+or open the AppImage. The game looks for your original
 installation in common GOG, Wine and Steam locations. It creates a separate
 folder for saves and options, normally `~/.local/share/finally-liberated`.
 

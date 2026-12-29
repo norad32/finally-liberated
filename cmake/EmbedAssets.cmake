@@ -1,10 +1,12 @@
 block()
     set(filter_file "${CMAKE_CURRENT_SOURCE_DIR}/assets/lowpass.f32le")
     set(menu_file "${CMAKE_CURRENT_SOURCE_DIR}/assets/menu.png")
+    set(icon_file "${CMAKE_CURRENT_SOURCE_DIR}/assets/hicolor/128x128/apps/finally-liberated.png")
 
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         "${filter_file}"
         "${menu_file}"
+        "${icon_file}"
     )
 
     file(SHA256 "${filter_file}" filter_hash)
@@ -19,9 +21,11 @@ block()
 
     configure_file(cmake/templates/music_filter.hpp.in generated/fl/music_filter.hpp @ONLY)
 
-    file(SIZE "${menu_file}" menu_size)
-    file(READ "${menu_file}" menu_hex HEX)
-    string(REGEX REPLACE "(..)" "0x\\1," menu_bytes "${menu_hex}")
+    foreach(image IN ITEMS menu icon)
+        file(SIZE "${${image}_file}" ${image}_size)
+        file(READ "${${image}_file}" image_hex HEX)
+        string(REGEX REPLACE "(..)" "0x\\1," ${image}_bytes "${image_hex}")
+    endforeach()
 
     configure_file(cmake/templates/menu.hpp.in generated/fl/menu.hpp @ONLY)
 endblock()

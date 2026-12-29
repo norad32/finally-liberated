@@ -45,9 +45,14 @@ using AudioStream = std::unique_ptr<SDL_AudioStream, decltype(&SDL_DestroyAudioS
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
 using Frame = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 
+[[nodiscard]] Frame loadPng(std::span<const uint8_t> bytes)
+{
+    return {SDL_LoadPNG_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true), SDL_DestroySurface};
+}
+
 [[nodiscard]] bool loadMenuBackground(Bitmap & background)
 {
-    const Frame image{SDL_LoadPNG_IO(SDL_IOFromConstMem(art::menuPng.data(), art::menuPng.size()), true), SDL_DestroySurface};
+    const auto image = loadPng(art::menuPng);
 
     if (!image || (image->w != canvas::width) || (image->h != canvas::height) ||
         !background.allocate(size_t{canvas::width} * canvas::height))
@@ -301,6 +306,11 @@ class Display
 public:
     Display(Game & game, SDL_AudioStream * audio) : game_(game), audio_(audio)
     {
+        if (const auto icon = loadPng(art::iconPng); window_ && icon)
+        {
+            SDL_SetWindowIcon(window_.get(), icon.get());
+        }
+
         game_.display = this;
         game_.cinematicFrame = cinematicFrame;
         game_.cinematicAudio = cinematicAudio;
@@ -638,6 +648,7 @@ int main(int argc, char ** argv)
 
     application->saves = saves;
     const SdlShutdown shutdown;
+    SDL_SetAppMetadata(app::title, app::version, "finally-liberated");
     const bool video = SDL_Init(SDL_INIT_VIDEO);
     const AudioStream audio = video ? openAudio() : AudioStream{nullptr, SDL_DestroyAudioStream};
     application->audio_unavailable = !audio;
