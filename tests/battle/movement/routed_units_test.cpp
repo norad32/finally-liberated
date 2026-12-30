@@ -229,7 +229,7 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_WaitForTheActiveRoutBeforeHandin
     CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
 }
 
-TEST_CASE_METHOD(Rout, "DispatchActivity_Should_KeepTurningTowardsTheExitBeforeStartingTheRout", "[battle][rout]")
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_KeepRotatingTowardsTheExitBeforeStartingTheRout", "[battle][rout]")
 {
     shooter->position.facing = board::standing(4);
     startMove();

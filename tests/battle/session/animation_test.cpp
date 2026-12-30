@@ -54,7 +54,7 @@ struct Deployment : test_support::TwoUnits
 
 } // namespace
 
-TEST_CASE_METHOD(Deployment, "PollGame_Should_AnimateOnlyTheViewersDeployedModels", "[battle][animation]")
+TEST_CASE_METHOD(Deployment, "PollGame_Should_AnimateOnlyTheViewersDeployedUnits", "[battle][animation]")
 {
     target->sheet = &sheet;
     const Unit & reserve = add(type, 0, {.x = 6, .y = 6});

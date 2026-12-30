@@ -221,7 +221,7 @@ TEST_CASE("PlayBack_Should_ReportTheFirstOrderAfterTheBattleHasEnded", "[battle]
     CHECK_FALSE(finished->session.moveInFormation);
 }
 
-TEST_CASE("PlayBack_Should_StopAdvancingTheClockWhenReviewEnds", "[battle][replay]")
+TEST_CASE("PlayBack_Should_StopAdvancingTheClock_If_ReviewEnds", "[battle][replay]")
 {
     OrderLog log;
     ReplayBattle original;

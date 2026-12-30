@@ -1792,7 +1792,7 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
             continue;
         }
 
-        // The leader can start the second half after the other members have already polled.
+        // The squad leader can start the second half after the other squad members have already polled.
         const auto & member = unit->squadMembers.at(k);
         if ((k != board::squadLeader) && unit->route.active && member.walking && (member.frame == 0))
         {

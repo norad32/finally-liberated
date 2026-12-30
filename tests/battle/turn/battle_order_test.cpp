@@ -119,19 +119,19 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectComputerOrdersForAnEnemyUnitEvenDu
     CHECK(hash() == before);
 }
 
-TEST_CASE_METHOD(Orders, "Submit_Should_RecordPlayerSettingsDuringTheComputerPhase", "[battle][order]")
+TEST_CASE_METHOD(Orders, "Submit_Should_RecordPlayerOptionsDuringTheComputerPhase", "[battle][order]")
 {
-    const BattleOrder setting = GENERATE(BattleOrder{battle_order::SetSpeed{.speed = 3}},
-                                         BattleOrder{battle_order::ShowRange{.mode = 1}},
-                                         BattleOrder{battle_order::SelectBank{.bank = 1}},
-                                         BattleOrder{battle_order::SetFormation{.together = true}});
-    CAPTURE(setting.index());
+    const BattleOrder option = GENERATE(BattleOrder{battle_order::SetSpeed{.speed = 3}},
+                                        BattleOrder{battle_order::ShowRange{.mode = 1}},
+                                        BattleOrder{battle_order::SelectBank{.bank = 1}},
+                                        BattleOrder{battle_order::SetFormation{.together = true}});
+    CAPTURE(option.index());
     session->armies.front().human = false;
     OrderLog log;
     game->orderLog = &log;
-    REQUIRE(order(setting));
+    REQUIRE(order(option));
     REQUIRE(log.size() == 1);
-    CHECK(log.front().order.index() == setting.index());
+    CHECK(log.front().order.index() == option.index());
     CHECK(log.front().hash == hash());
 }
 
@@ -582,7 +582,7 @@ TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RefuseAComputerOrderDuringMoveme
     CHECK(shooter->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(Orders, "FireAtLocation_Should_TurnTowardsTheChosenTileBeforeFiring", "[battle][order]")
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RotateTowardsTheChosenTileBeforeFiring", "[battle][order]")
 {
     gun.flags = weapon_flag::indirectClass;
     REQUIRE(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 15}}));
@@ -656,7 +656,7 @@ TEST_CASE_METHOD(Orders, "StartPhase_Should_LeaveNoSelectionWithoutAvailableUnit
     CHECK(battle->noSelection);
 }
 
-TEST_CASE_METHOD(Orders, "StartPhase_Should_ReleaseOnlyTheReservationOfAnInterruptedTurn", "[battle][order]")
+TEST_CASE_METHOD(Orders, "StartPhase_Should_ReleaseOnlyTheReservationOfAnInterruptedRotation", "[battle][order]")
 {
     const bool driving = GENERATE(false, true);
     const int runs = GENERATE(0, 1);

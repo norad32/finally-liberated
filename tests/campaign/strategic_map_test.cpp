@@ -185,7 +185,7 @@ TEST_CASE_METHOD(Conquest, "SettleRegion_Should_UnlockAwardedImperialCard", "[ca
     CHECK(autosave().at(unlocksOffset + 17) == 1);
 }
 
-TEST_CASE_METHOD(Conquest, "SettleRegion_Should_PreservePendingScenesWhenAddingConquestScene", "[campaign][conquest]")
+TEST_CASE_METHOD(Conquest, "SettleRegion_Should_PreservePendingScenes_If_AConquestSceneIsAdded", "[campaign][conquest]")
 {
     session.scenes_requested = 4;
     region.scenes = 16;

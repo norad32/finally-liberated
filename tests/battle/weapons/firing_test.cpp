@@ -516,7 +516,7 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_ChooseTheHigherWeaponBank_If_SnapFir
     CHECK(shooter->snapFireShots == 1);
 }
 
-TEST_CASE_METHOD(Firing, "StepBattle_Should_LeaveTheIntermediateFacingClearAfterTwoSnapFireTurns", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "StepBattle_Should_LeaveTheIntermediateFacingClearAfterTwoSnapFireRotations", "[battle][firing]")
 {
     session->zoom = 2;
     session->search.routeCosts.allocate(size_t{size} * size);

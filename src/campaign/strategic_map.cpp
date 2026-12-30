@@ -1137,7 +1137,7 @@ bool mobileOrders(Game * game)
 {
     Session & session = game->session;
     constexpr int attempts = 3;
-    for (int attempt = 0; (session.campaignTurn > strategic_map_rules::siegeTurn) && (attempt < attempts); ++attempt)
+    for (int attempt = 0; (session.campaignTurn > strategic_map_rules::siegeTurn) && (attempt < attempts); attempt++)
     {
         const int destination = advanceMobile(&session);
         if (destination < 0)

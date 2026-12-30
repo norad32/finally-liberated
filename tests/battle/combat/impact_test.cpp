@@ -49,7 +49,7 @@ TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_ReleaseADeflectedShotBey
     CHECK(battle->trailCount == 1);
 }
 
-TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_ScatterAnAreaShotAtItsRangeLimit", "[battle][impact]")
+TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_ScatterABarrageAtItsRangeLimit", "[battle][impact]")
 {
     gun.range = 4;
     game->random.counter = 8;
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_KeepScatteredShotsOnTheM
     CHECK(battle->shots.front().tile.x == 0);
 }
 
-TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_TestAnAreaShotAgainstTheNextDeflectorShield", "[battle][impact]")
+TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_TestABarrageAgainstTheNextDeflectorShield", "[battle][impact]")
 {
     struct Example
     {

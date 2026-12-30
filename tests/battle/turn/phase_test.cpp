@@ -435,7 +435,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReturnToTheDefeatedPlayerForRevi
     CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
-TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_StopWhenTheReviewClosesTheBattle", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_Stop_If_TheReviewClosesTheBattle", "[battle][phase]")
 {
     game->playMode = 1;
     session->review = 1;

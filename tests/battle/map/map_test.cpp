@@ -72,7 +72,7 @@ TEST_CASE_METHOD(Field, "CanEntrench_Should_AllowOpenGroundOutsideACity", "[batt
     CHECK(canEntrench(map, 2, 1));
 }
 
-TEST_CASE("ViewWidth_Should_AllowForTheSidePanel", "[battle][map]")
+TEST_CASE("ViewWidth_Should_AllowForTheInterfacePanel", "[battle][map]")
 {
     Map map{};
     CHECK(map.viewWidth() == 480);

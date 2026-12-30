@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Detachment mode, the last computer unit is no longer selected at Player Handover or in the autosave. ([#191](https://github.com/norad32/finally-liberated/issues/191))
 - Squad members fall before coming to rest when hit, including when entrenched. ([#170](https://github.com/norad32/finally-liberated/issues/170))
 - Space Marines moving in formation no longer briefly stand still between steps. ([#171](https://github.com/norad32/finally-liberated/issues/171))
-- Only the squad leader shows the leader symbol when soldiers pause between steps. ([#198](https://github.com/norad32/finally-liberated/issues/198))
+- Only the squad leader shows the skull symbol when squad members pause between steps. ([#198](https://github.com/norad32/finally-liberated/issues/198))
 - Bikes use their uphill and downhill animations. A squad that turns to fire can move to the next tile instead of spending movement points in place. ([#131](https://github.com/norad32/finally-liberated/issues/131))
 - Computer-controlled Land Speeders finish climbing over an obstacle before moving on, even when out of sight. ([#188](https://github.com/norad32/finally-liberated/issues/188))
 - Fading selection arrows no longer darken a squad at the edge of the Tactical Map. ([#145](https://github.com/norad32/finally-liberated/issues/145))

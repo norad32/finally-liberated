@@ -147,7 +147,7 @@ TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_WaitForTheFirstWalkingFrameBefo
     CHECK(draw() == 0x001f);
 }
 
-TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_ShowOnlyOneLeaderWhileSquadMembersWaitBetweenSteps", "[render][sprites]")
+TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_ShowOnlyOneSquadLeader_If_SquadMembersPauseBetweenSteps", "[render][sprites]")
 {
     const bool next = GENERATE(false, true);
     auto sheet = std::make_unique<DeploymentArt>();

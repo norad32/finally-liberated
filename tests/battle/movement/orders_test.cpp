@@ -98,7 +98,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_AnotherActionIsRunning", "[ba
     CHECK_FALSE(advance());
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_MovementIsSpent", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_NoMovementPointsRemain", "[battle][orders]")
 {
     shooter->movementPoints = 0;
     CHECK_FALSE(advance());
@@ -184,7 +184,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedUnitsBehindInFormation", "[b
     CHECK(sameTile(wreck.route.goal, wreck.position));
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingAfterAnInterruptedTurn", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingAfterAnInterruptedRotation", "[battle][orders]")
 {
     shooter->route.rotating = true;
     shooter->route.facing = 1;
@@ -395,7 +395,7 @@ TEST_CASE_METHOD(Queue, "Move_Should_LetRearUnitWait_If_DetachmentMovesInFormati
     CHECK(ahead->route.active);
 }
 
-TEST_CASE_METHOD(Queue, "StepBattle_Should_WaitAfterClosingTheGapToATurningVehicle", "[battle][orders]")
+TEST_CASE_METHOD(Queue, "StepBattle_Should_WaitAfterClosingTheGapToARotatingVehicle", "[battle][orders]")
 {
     session->moveInFormation = true;
     shooter->route = {};
@@ -1141,7 +1141,7 @@ TEST_CASE_METHOD(SquadMove, "Charge_Should_PayOncePerStep_If_SquadCharges", "[ba
     CHECK(shooter->position.y == 8);
 }
 
-TEST_CASE_METHOD(SquadMove, "Charge_Should_EndCharge_If_LastPointIsSpent", "[battle][orders]")
+TEST_CASE_METHOD(SquadMove, "Charge_Should_EndCharge_If_LastMovementPointIsSpent", "[battle][orders]")
 {
     charge();
     CHECK(finish());
@@ -1318,7 +1318,7 @@ TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepPlannedTile_If_AnotherUnitStan
     CHECK(sameTile(shooter->position, planned));
 }
 
-TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMap_If_TheSquadLeaderTurnsAcrossTheEdge", "[battle][orders]")
+TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMap_If_TheSquadLeaderRotatesAcrossTheEdge", "[battle][orders]")
 {
     session->zoom = 2;
     shooter->position.x = 23;

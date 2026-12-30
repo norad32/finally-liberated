@@ -353,7 +353,7 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 
     unit.movementPoints -= cost;
     unit.flags |= unit_flag::inTransit;
-    // A turn to fire can leave the squad set to rotate in place.
+    // After rotating to fire, a squad can still be set to rotate in place.
     route.inPlace = false;
     route.active = true;
     route.next = board::adjacent(position, d);

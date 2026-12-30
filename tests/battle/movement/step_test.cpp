@@ -181,7 +181,7 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_ClimbTheLipOnArrivalAtALevelSlope",
     CHECK(vehicle.endY == start - 40);
 }
 
-TEST_CASE_METHOD(Advance, "Move_Should_FinishTurningBeforeRefusingAnUnaffordableStep", "[battle][step]")
+TEST_CASE_METHOD(Advance, "Move_Should_FinishRotatingBeforeRefusingAnUnaffordableStep", "[battle][step]")
 {
     shooter->position.facing = board::standing(2);
     shooter->movementPoints = 1;
@@ -192,7 +192,7 @@ TEST_CASE_METHOD(Advance, "Move_Should_FinishTurningBeforeRefusingAnUnaffordable
     CHECK(shooter->movementPoints == 1);
 }
 
-TEST_CASE_METHOD(Advance, "DispatchActivity_Should_KeepTurningDuringRecoilAfterFiring", "[battle][step]")
+TEST_CASE_METHOD(Advance, "DispatchActivity_Should_KeepRotatingDuringRecoilAfterFiring", "[battle][step]")
 {
     session->zoom = 2;
     shooter->position.facing = board::standing(4);
@@ -212,7 +212,7 @@ TEST_CASE_METHOD(Advance, "DispatchActivity_Should_KeepTurningDuringRecoilAfterF
     CHECK(shooter->recoilTime > 0);
 }
 
-TEST_CASE_METHOD(Advance, "DispatchActivity_Should_StopTurning_If_TheVehicleLosesItsRemainingMovement", "[battle][step]")
+TEST_CASE_METHOD(Advance, "DispatchActivity_Should_StopRotating_If_TheVehicleLosesItsRemainingMovementPoints", "[battle][step]")
 {
     shooter->position.facing = board::standing(4);
     move();
@@ -235,7 +235,7 @@ TEST_CASE_METHOD(Advance, "Move_Should_CarryTheDragstersShieldToItsNewPosition",
     CHECK((tile(10, 7).feature & 8U) != 0U);
 }
 
-TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfATurningVehicle", "[battle][step]")
+TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfARotatingVehicle", "[battle][step]")
 {
     const int column = GENERATE(1, 2, 10, 22, 23);
     CAPTURE(column);
@@ -255,7 +255,7 @@ TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfATurningVehicle",
     CHECK_FALSE(withinMovement(*session, column, 10));
 }
 
-TEST_CASE_METHOD(Advance, "Move_Should_ClearTheOldFootprintAfterTurningForSnapFire", "[battle][step]")
+TEST_CASE_METHOD(Advance, "Move_Should_ClearTheOldFootprintAfterRotatingForSnapFire", "[battle][step]")
 {
     const bool formation = GENERATE(false, true);
     CAPTURE(formation);
@@ -323,7 +323,7 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishTheCurrentBearingAfterContact
     CHECK_FALSE(battle->finishingStep);
 }
 
-TEST_CASE_METHOD(Advance, "StepBattle_Should_LeaveTheCameraOnTheNewSelectionWhenThePreviousUnitArrives", "[battle][step]")
+TEST_CASE_METHOD(Advance, "StepBattle_Should_KeepTheCameraOnTheNewSelection_If_ThePreviousUnitArrives", "[battle][step]")
 {
     const int row = GENERATE(8, 9);
     const bool armed = GENERATE(false, true);
@@ -359,9 +359,9 @@ namespace
 
 struct Crossing : Advance
 {
-    UnitType carrier{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
+    UnitType transportType{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
     UnitType infantry{.flags = unit_type_flag::infantry};
-    Unit & transport = add(carrier, 0, {.x = 12, .y = 8, .facing = board::standing(2)});
+    Unit & transport = add(transportType, 0, {.x = 12, .y = 8, .facing = board::standing(2)});
     Unit & squad = add(infantry, 0, transport.position);
 
     Crossing()
@@ -388,7 +388,7 @@ struct Crossing : Advance
 
 } // namespace
 
-TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAChargeWhenPassengersBlockTheOnlyCrossing", "[battle][step]")
+TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopACharge_If_PassengersBlockTheOnlyCrossing", "[battle][step]")
 {
     battle->activity.wait(1);
     REQUIRE(submit(*game, battle_order::Charge{.target = 1}));
@@ -402,7 +402,7 @@ TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAChargeWhenPassengersBlockTheO
     CHECK(shooter->movementPoints == 6);
 }
 
-TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAnUnseenVehicleWhenPassengersBlockTheOnlyCrossing", "[battle][step]")
+TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAnUnseenVehicle_If_PassengersBlockTheOnlyCrossing", "[battle][step]")
 {
     interruptMove(7);
     disembark();
