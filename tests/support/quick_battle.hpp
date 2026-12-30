@@ -27,10 +27,12 @@ struct QuickBattle : test_support::BattleFiles
     static constexpr size_t zoomOffset = battleOffset + 40;
 
     UnitType type{.key = 1, .cost = 100, .flags = 0x20U, .halfMovementRate = 10};
-    UnitType flyer{.key = 2,
-                   .auxiliarySpriteKey = 2,
-                   .cost = 100,
-                   .flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
+    UnitType flyer{
+        .key = 2,
+        .auxiliarySpriteKey = 2,
+        .cost = 100,
+        .flags = unit_type_flag::flyer | unit_type_flag::strikeCraft,
+    };
     std::array<DetachmentCard, 2> cards{
         DetachmentCard{.key = 123, .experience = 1, .cost = 100, .count = 1, .unitTypes = {&type}},
         DetachmentCard{.key = 124, .experience = 1, .cost = 100, .count = 1, .unitTypes = {&flyer}},
