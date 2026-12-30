@@ -449,6 +449,19 @@ TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_FlyIntoRangeBeforeFiring", "[bat
     CHECK(battle->shotCount == 0);
 }
 
+TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_PreferCoverToTheFirstOpenFiringPosition", "[battle][ai]")
+{
+    const int column = GENERATE(9, 11);
+    CAPTURE(column);
+    gun.range = 2;
+    Tile * cover = mapTile(session->map, column, 10);
+    REQUIRE(cover);
+    cover->flags = 6;
+    decide();
+    REQUIRE(battle->airStrikeUnit == target);
+    CHECK(sameTile(target->route.goal, Position{column, 10}));
+}
+
 TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_RecallStrikeCraftWithNoApproach", "[battle][ai]")
 {
     gun.range = 2;

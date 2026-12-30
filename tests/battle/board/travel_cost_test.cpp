@@ -172,6 +172,23 @@ TEST_CASE_METHOD(Crossing, "WithinMovement_Should_IgnoreFullHeightMapEdgesBeside
     CHECK(reachable() == (height == 0xf0));
 }
 
+TEST_CASE_METHOD(Crossing, "WithinMovement_Should_LeaveTheFirstColumnFreeBesideAReservedTile", "[battle][travel_cost]")
+{
+    const int column = GENERATE(0, 1);
+    CAPTURE(column);
+    UnitType tank{.flags = unit_type_flag::vehicle | unit_type_flag::wide};
+    tank.footprintByFacing.fill(0x40);
+    tank.combinedFootprint = 0x40;
+    session->count = 2;
+    Unit & neighbour = session->units.at(1);
+    neighbour.unitType = &tank;
+    neighbour.position = {.x = column + 2, .y = 1};
+    neighbour.flags = unit_flag::inTransit;
+    neighbour.route.next = {.x = column + 2, .y = 0};
+    scout->position = {.x = column + 1, .y = 0};
+    CHECK(withinMovement(*session, column, 0) == (column == 0));
+}
+
 TEST_CASE_METHOD(Crossing, "WithinMovement_Should_CheckEveryFacingOfAWideUnitAgainstSealedTiles", "[battle][travel_cost]")
 {
     const int direction = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
