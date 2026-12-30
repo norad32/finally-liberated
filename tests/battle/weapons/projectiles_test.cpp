@@ -1,12 +1,21 @@
 #include "fl/audio/battle_sound.hpp"
+#include "fl/battle/battle_activity.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/projectiles.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle_view/effects.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <memory>
 #include <new>
 #include <string>
+#include <variant>
+#include <vector>
 
 namespace
 {
@@ -64,6 +73,173 @@ struct Volley
 };
 
 } // namespace
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_KeepSpecialShotsUntilTheirEffectsResolve", "[battle][projectiles]")
+{
+    const auto kind = GENERATE(0U, 1U, 2U, 3U, 4U);
+    CAPTURE(kind);
+    weapon.flags = weapon_flag::specialClass | kind;
+    launch(combat::ImpactResult::None, 10);
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    CHECK(battle.shotCount == 1);
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_KeepOnlyTheLastLiftaBeam", "[battle][projectiles]")
+{
+    weapon.flags = weapon_flag::effectClass | weapon_flag::liftaDroppa;
+    launch(combat::ImpactResult::None, 10).data = LiftBeam{.first = true};
+    launch(combat::ImpactResult::None, 20).data = LiftBeam{.last = true};
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    REQUIRE(battle.shotCount == 1);
+    CHECK(battle.shots.front().isLifting());
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_PreserveAnOverloadingTower", "[battle][projectiles]")
+{
+    weapon.flags = weapon_flag::effectClass | weapon_flag::weirdboyTower;
+    launch(combat::ImpactResult::None, 10).data = TowerOverload{};
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    CHECK(battle.shotCount == 1);
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_KeepABlastWithoutADirectHit", "[battle][projectiles]")
+{
+    weapon.flags = weapon_flag::indirectClass;
+    launch(combat::ImpactResult::None, 10).area = 1;
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    CHECK(battle.shotCount == 1);
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_LetHarmlessRoundsContinueAsTrails", "[battle][projectiles]")
+{
+    const auto flags = GENERATE(weapon_flag::indirectClass,
+                                weapon_flag::effectClass | weapon_flag::kustomKannon,
+                                weapon_flag::specialClass | 5U,
+                                weapon_flag::specialClass | 6U);
+    CAPTURE(flags);
+    weapon.flags = flags;
+    launch(combat::ImpactResult::None, 10);
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    REQUIRE(battle.shotCount == 0);
+    CHECK(battle.trailCount == 1);
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_ReleaseTheBubbleChukkaAfterItFires", "[battle][projectiles]")
+{
+    weapon.key = weapon_key::bubbleChukka;
+    launch(combat::ImpactResult::None, 10);
+    auto & battle = *game->session.battle;
+    releaseMisses(battle);
+    CHECK(battle.shotCount == 0);
+}
+
+TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_StopAddingTrailsAtCapacity", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    const int capacity = static_cast<int>(battle.trails.size());
+    battle.trailCount = capacity - 1;
+    launch(combat::ImpactResult::None, 10);
+    launch(combat::ImpactResult::None, 20);
+    releaseMisses(battle);
+    REQUIRE(battle.trailCount == capacity);
+    CHECK(battle.trails.back().flight.remaining == 10);
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_PreserveTheBoundaryBetweenOverlappingVolleys", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    launch(intercepted, 30);
+    launch(combat::ImpactResult::None, 10);
+    battle.volleyStart = 2;
+    launch(penetrated, 20);
+    advanceProjectiles(*game, 10);
+    REQUIRE(battle.shotCount == 2);
+    CHECK(battle.volleyStart == 1);
+    CHECK(battle.shots.at(battle.volleyStart).result == penetrated);
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ShowEachBlastFrameEvenWhenOneTickSpansSeveral", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    battle.timing.blast.ms.fill(10);
+    battle.blastCount = 1;
+    battle.blasts.front() = {.x = 35, .y = 48};
+    std::vector<int> frames;
+    game->events.add(
+        [&frames](const Event & event)
+        {
+            if (const auto * flash = std::get_if<battle_event::BlastSpread>(&event))
+            {
+                frames.push_back(flash->frame);
+            }
+        });
+    advanceProjectiles(*game, 10);
+    REQUIRE(frames == std::vector{0});
+    advanceProjectiles(*game, 49);
+    CHECK(frames == std::vector{0, 1, 2, 3, 4});
+    REQUIRE(battle.blastCount == 1);
+    advanceProjectiles(*game, 1);
+    CHECK(battle.blastCount == 0);
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_PauseForTwoHundredMillisecondsAfterABlast", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    battle.blastCount = 1;
+    battle.blasts.front() = {.frame = 4, .remaining = 1};
+    advanceProjectiles(*game, 1);
+    REQUIRE(battle.activity.is(BattleActivity::Pause));
+    CHECK(battle.activity.delay() == 200);
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_KeepTheUnitCompletionDelayAfterABlast", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    battle.activity.finishUnit(350);
+    battle.blastCount = 1;
+    battle.blasts.front() = {.frame = 4, .remaining = 1};
+    advanceProjectiles(*game, 1);
+    REQUIRE(battle.activity.is(BattleActivity::UnitDone));
+    CHECK(battle.activity.delay() == 350);
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_LeaveARepeatBarragePendingAfterABlast", "[battle][projectiles]")
+{
+    auto & battle = *game->session.battle;
+    battle.activity.repeatBarrage();
+    battle.blastCount = 1;
+    battle.blasts.front() = {.frame = 4, .remaining = 1};
+    advanceProjectiles(*game, 1);
+    CHECK(battle.activity.is(BattleActivity::Barrage));
+}
+
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_TrailSmokeBehindOrdinaryShotsOnly", "[battle][projectiles]")
+{
+    const auto flags = GENERATE(0U, weapon_flag::specialClass | 4U, weapon_flag::effectClass | weapon_flag::liftaDroppa);
+    CAPTURE(flags);
+    auto & battle = *game->session.battle;
+    weapon.flags = flags;
+    weapon.secondary = 7;
+    battle.timing.missiles.front().key = 7;
+    launchAnimated(1, 4);
+    battle.shots.front().flight.dx = 60;
+    std::vector<int> smoke;
+    game->events.add(
+        [&smoke](const Event & event)
+        {
+            if (const auto * trail = std::get_if<battle_event::SmokeTrailed>(&event))
+            {
+                smoke.push_back(trail->x);
+            }
+        });
+    advanceProjectiles(*game, 21);
+    CHECK(smoke == (flags == 0U ? std::vector{0, 20, 40} : std::vector<int>{}));
+}
 
 TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ResolveLastWeaponSlotFirst_If_HitsAreSimultaneous", "[battle][projectiles]")
 {
