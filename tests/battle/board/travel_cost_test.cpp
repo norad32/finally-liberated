@@ -119,6 +119,50 @@ TEST_CASE_METHOD(Crossing, "WithinMovement_Should_AllowOnlyTitansBesideABarrage"
     CHECK(reachable() == titan);
 }
 
+TEST_CASE_METHOD(Crossing, "WithinMovement_Should_BlockATitanBesideAnOrdinaryImpassableTile", "[battle][travel_cost]")
+{
+    infantry.flags = 0x70U;
+    tile(5, 0).terrain = board::impassableTerrain;
+    CHECK_FALSE(reachable());
+}
+
+TEST_CASE_METHOD(Crossing, "WithinMovement_Should_AllowOnlyNarrowVehiclesToSqueezePastInfantry", "[battle][travel_cost]")
+{
+    const bool wide = GENERATE(false, true);
+    CAPTURE(wide);
+    infantry.flags = unit_type_flag::vehicle;
+    if (wide)
+    {
+        infantry.flags |= unit_type_flag::wide;
+        infantry.footprintByFacing.fill(2);
+        infantry.combinedFootprint = 2;
+    }
+    const UnitType squad{.flags = unit_type_flag::infantry};
+    session->count = 2;
+    Unit & neighbour = session->units.at(1);
+    neighbour.unitType = &squad;
+    neighbour.position = {.x = 5, .y = 0};
+    CHECK(reachable() == !wide);
+}
+
+TEST_CASE_METHOD(Crossing, "WithinMovement_Should_ReserveAnEntireWideVehiclesNextStep", "[battle][travel_cost]")
+{
+    const bool inTransit = GENERATE(false, true);
+    const int column = GENERATE(4, 6);
+    CAPTURE(inTransit, column);
+    UnitType tank{.flags = unit_type_flag::vehicle | unit_type_flag::wide};
+    tank.footprintByFacing.fill(0x40);
+    tank.combinedFootprint = 0x40;
+    session->count = 2;
+    Unit & neighbour = session->units.at(1);
+    neighbour.unitType = &tank;
+    neighbour.position = {.x = 6, .y = 1};
+    neighbour.flags = inTransit ? unit_flag::inTransit : 0;
+    neighbour.route.next = {.x = 6, .y = 0};
+    scout->position = {.x = column, .y = -1};
+    CHECK(withinMovement(*session, column, 0) == !inTransit);
+}
+
 TEST_CASE_METHOD(Crossing, "WithinMovement_Should_IgnoreFullHeightMapEdgesBesideAVehicle", "[battle][travel_cost]")
 {
     const int height = GENERATE(0, 0xe0, 0xf0);

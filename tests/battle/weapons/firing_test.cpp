@@ -4,8 +4,10 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
+#include "fl/battle/range_overlay.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -17,6 +19,7 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -298,6 +301,30 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_ReactToEnemyThatActed", "[battle][fi
     shooter->snapFireShots = 1;
     offerSnapFire();
     CHECK(shooter->snapFireShots == 0);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepTheOldFootprintWhenAWideVehicleTurnsForSnapFire", "[battle][firing]")
+{
+    const int row = GENERATE(9, 11);
+    CAPTURE(row);
+    session->zoom = 2;
+    session->search.routeCosts.allocate(size_t{size} * size);
+    REQUIRE(session->search.routeCosts);
+    type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
+    type.footprintByFacing.front() = 1;
+    type.footprintByFacing.at(4) = 0x10;
+    type.combinedFootprint = 0x11;
+    shooter->position.facing = board::standing(0);
+    shooter->snapFireShots = 1;
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    REQUIRE(battle->shotCount == 1);
+    REQUIRE(board::facing(shooter->position.facing) == 4);
+    const UnitType squad{.flags = unit_type_flag::infantry};
+    Unit & scout = add(squad, 0, {.x = 8, .y = row});
+    scout.movementPoints = 2;
+    session->selected = session->unitIndex(scout);
+    CHECK(withinMovement(*session, 10, row) == (row == 11));
 }
 
 TEST_CASE_METHOD(Firing, "StepBattle_Should_ChooseTheHigherBankWhenSnapFireScoresTie", "[battle][firing]")

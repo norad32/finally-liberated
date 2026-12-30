@@ -79,6 +79,16 @@ TEST_CASE_METHOD(Neighbours, "InContact_Should_ReachTheNearSideOfALargeDefender"
     CHECK(inContact(attacker, defender));
 }
 
+TEST_CASE_METHOD(Neighbours, "InContact_Should_RequireTheOpposingArmyEvenWhenTheOrksAttack", "[battle][occupancy]")
+{
+    const int side = GENERATE(0, 1);
+    const int opponent = GENERATE(0, 1);
+    CAPTURE(side, opponent);
+    attacker.armyIndex = side;
+    defender.armyIndex = opponent;
+    CHECK(inContact(attacker, defender) == (side != opponent));
+}
+
 TEST_CASE_METHOD(Neighbours, "InContact_Should_RejectAttackersAlreadyFightingOrInactive", "[battle][occupancy]")
 {
     attacker.flags = GENERATE(unit_flag::destroyed, unit_flag::embarked, unit_flag::inCloseCombat);
