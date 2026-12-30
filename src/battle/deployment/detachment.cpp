@@ -61,18 +61,18 @@ ArmyComposition checkArmy(const Battlefield & battlefield, int armyIndex, std::s
         cards | std::views::transform(
                     [](const DetachmentCard * card)
                     { return card ? std::span{card->unitTypes}.first(card->count) : std::span<const UnitType * const>{}; });
-    int total = 0;
+    int totalCost = 0;
     bool canDeploy = false;
 
-    for (const UnitType * unit : detachments | std::views::join)
+    for (const UnitType * unitType : detachments | std::views::join)
     {
-        total += unit->cost;
-        canDeploy = canDeploy || ((unit->flags & unit_type_flag::strikeCraft) == 0U);
+        totalCost += unitType->cost;
+        canDeploy = canDeploy || ((unitType->flags & unit_type_flag::strikeCraft) == 0U);
     }
 
     if (!canDeploy)
     {
-        return ArmyComposition::OffboardOnly;
+        return ArmyComposition::StrikeCraftOnly;
     }
 
     if ((binary::masked(battlefield.scenario, relief) == 0) || !defends(battlefield, armyIndex))
@@ -80,16 +80,16 @@ ArmyComposition checkArmy(const Battlefield & battlefield, int armyIndex, std::s
         return ArmyComposition::Ready;
     }
 
-    // The centre must take at least 15% of the army, with a 25% limit per unit.
-    const int required = (total * 3) / 20;
-    int centre = 0;
+    // The centre must account for at least 15% of the army's cost, with a 25% limit per unit.
+    const int requiredCost = (totalCost * 3) / 20;
+    int centreCost = 0;
 
-    for (const UnitType * unit : detachments | std::views::join)
+    for (const UnitType * unitType : detachments | std::views::join)
     {
-        if (unit->cost <= total / 4)
+        if (unitType->cost <= totalCost / 4)
         {
-            centre += unit->cost;
-            if (centre >= required)
+            centreCost += unitType->cost;
+            if (centreCost >= requiredCost)
             {
                 return ArmyComposition::Ready;
             }

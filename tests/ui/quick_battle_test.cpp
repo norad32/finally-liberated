@@ -41,8 +41,8 @@ TEST_CASE("QuickBattleInput_Should_OfferCompanyCommanders_If_AddingACampaignComp
     REQUIRE(game->session.strategicMap);
     game->quickBattleSetup.reset(new (std::nothrow) QuickBattleSetup{});
     REQUIRE(game->quickBattleSetup);
-    const CompanyCommander commander{};
-    game->quickBattleSetup->companies.front().companyCommander = &commander;
+    const CompanyCommander companyCommander{};
+    game->quickBattleSetup->companies.front().companyCommander = &companyCommander;
     const int key = GENERATE('2', 'a');
     quickBattleInput(game.get(), {.type = EventType::Key, .key = key});
     CHECK(game->screen == Screen::CompanyCommander);

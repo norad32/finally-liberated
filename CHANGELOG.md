@@ -11,14 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - After losing the defence on campaign turn 9, a surviving regiment can attack first and the battle autosave works again. ([#31](https://github.com/norad32/finally-liberated/issues/31))
 - Mobile Ork regiments attack when they meet one of your regiments after campaign turn 9. ([#32](https://github.com/norad32/finally-liberated/issues/32))
-- After a successful defence, destroyed detachments free their slots and damaged detachments keep their surviving units. ([#33](https://github.com/norad32/finally-liberated/issues/33))
-- A new campaign starts on turn 0 even after loading a later campaign turn. ([#42](https://github.com/norad32/finally-liberated/issues/42))
-- In a campaign, you can hire a company commander from an empty slot or the add-company button on the Regiment Screen. ([#34](https://github.com/norad32/finally-liberated/issues/34))
+- After a successful defence, destroyed detachments leave free detachment slots and damaged detachments keep their surviving units. ([#33](https://github.com/norad32/finally-liberated/issues/33))
+- Starting a new campaign resets the campaign turn to 0, even after loading a save. ([#42](https://github.com/norad32/finally-liberated/issues/42))
+- On the Regiment Screen in a campaign, click an empty company slot or the add-company button to hire a company commander. ([#34](https://github.com/norad32/finally-liberated/issues/34))
 - The Company Screen shows the Land Raider Squadron preview, and all three Land Raiders can deploy. ([#167](https://github.com/norad32/finally-liberated/issues/167))
-- Pressing `Esc` on the turn announcement starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
+- Pressing `Esc` during Player Handover starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
 - Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
 - Long comments in `epic.ini` can no longer change options such as `UseGrid`. ([#96](https://github.com/norad32/finally-liberated/issues/96))
-- Quick Battle explains why an army of only offboard units or a Relief defender without enough smaller units cannot deploy, and keeps the army editor open. ([#41](https://github.com/norad32/finally-liberated/issues/41))
+- In Quick Battle, the Company Screen or Regiment Screen stays open and explains why an army cannot deploy if it has only strike craft or too few small units to defend in Relief. ([#41](https://github.com/norad32/finally-liberated/issues/41))
 
 ## [0.2.0] - 2026-12-29
 

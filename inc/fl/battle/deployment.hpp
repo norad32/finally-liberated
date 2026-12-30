@@ -12,7 +12,7 @@ struct DetachmentCard;
 enum class ArmyComposition : uint8_t
 {
     Ready,
-    OffboardOnly,
+    StrikeCraftOnly,
     TooLargeForRelief,
 };
 

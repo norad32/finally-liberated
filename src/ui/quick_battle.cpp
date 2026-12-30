@@ -108,8 +108,8 @@ constexpr int regimentMessage = 203;
 constexpr unsigned edited = 8U;
 constexpr int resourcePointsThreshold = 50;
 constexpr int emptyArmy = 131;
-constexpr int unspent = 910;
-constexpr int offboardOnly = 911;
+constexpr int unspentResourcePoints = 910;
+constexpr int strikeCraftOnly = 911;
 constexpr int emptyRegiment = 913;
 constexpr int tooLargeForRelief = 915;
 
@@ -1186,17 +1186,17 @@ int buyCard(Game * game, const DetachmentCard * card)
 namespace
 {
 
-void addCompany(Army & army, int slot, const CompanyCommander & commander)
+void addCompany(Army & army, int companySlot, const CompanyCommander & companyCommander)
 {
-    army.roster.mask |= binary::bit(slot);
+    army.roster.mask |= binary::bit(companySlot);
     army.companies++;
-    auto & data = army.roster.companyCommander.at(slot);
-    memcpy(data.data(), commander.name.data(), record_size::titleBytes);
-    data.at(record_size::titleBytes) = commander.rank;
+    auto & data = army.roster.companyCommander.at(companySlot);
+    memcpy(data.data(), companyCommander.name.data(), record_size::titleBytes);
+    data.at(record_size::titleBytes) = companyCommander.rank;
 
     for (int k = 0; k < quick_battle_layout::categoryCount; k++)
     {
-        const unsigned mask = k < 4 ? commander.nationality.at(k) : commander.category.at(k - 4);
+        const unsigned mask = k < 4 ? companyCommander.nationality.at(k) : companyCommander.category.at(k - 4);
 
         for (int n = 0; n < 4; n++)
         {
@@ -1217,15 +1217,15 @@ void purchase(Game * game, bool defaults)
     Session & session = game->session;
     if (session.strategicMap)
     {
-        const int slot = quickBattleSetup->companySlot;
+        const int companySlot = quickBattleSetup->companySlot;
         Army & army = session.armies.front();
-        addCompany(army, slot, *companyCommander);
-        army.roster.currentCompany = slot;
-        army.roster.nextSerial.at(slot) = 1;
-        auto & labels = session.view.casualtyScreen.labels.at(slot);
+        addCompany(army, companySlot, *companyCommander);
+        army.roster.currentCompany = companySlot;
+        army.roster.nextSerial.at(companySlot) = 1;
+        auto & labels = session.view.casualtyScreen.labels.at(companySlot);
         labels = {};
-        text::write(labels.front(), "%d", slot + 1);
-        session.campaignRegiments.at(session.campaignRegimentIndex).labels.at(slot) = labels;
+        text::write(labels.front(), "%d", companySlot + 1);
+        session.campaignRegiments.at(session.campaignRegimentIndex).labels.at(companySlot) = labels;
     }
 
     if (!defaults)
@@ -1503,13 +1503,13 @@ int armyWarning(const Game & game)
 {
     const auto & setup = *game.quickBattleSetup;
     const bool companyScreen = setup.companyScreen.active;
-    const int balance = companyScreen ? game.setup.resourcePoints.at(setup.player) : game.session.resourcePoints;
-    const bool ask = (game.screen != Screen::Unspent) && (balance > quick_battle_layout::resourcePointsThreshold);
+    const int resourcePoints = companyScreen ? game.setup.resourcePoints.at(setup.player) : game.session.resourcePoints;
+    const bool ask = (game.screen != Screen::Unspent) && (resourcePoints > quick_battle_layout::resourcePointsThreshold);
 
-    // The Company Screen asks about unspent points before checking the units.
+    // The Company Screen asks about unspent resource points before checking the units.
     if (companyScreen && ask && !game.session.strategicMap)
     {
-        return quick_battle_layout::unspent;
+        return quick_battle_layout::unspentResourcePoints;
     }
 
     std::array<const DetachmentCard *, board::detachmentSlots> cards{};
@@ -1535,8 +1535,8 @@ int armyWarning(const Game & game)
     {
         switch (checkArmy(game.session, setup.player, std::span{cards}.first(count)))
         {
-            case ArmyComposition::OffboardOnly:
-                return quick_battle_layout::offboardOnly;
+            case ArmyComposition::StrikeCraftOnly:
+                return quick_battle_layout::strikeCraftOnly;
 
             case ArmyComposition::TooLargeForRelief:
                 return quick_battle_layout::tooLargeForRelief;
@@ -1546,7 +1546,7 @@ int armyWarning(const Game & game)
         }
     }
 
-    return ask ? quick_battle_layout::unspent : 0;
+    return ask ? quick_battle_layout::unspentResourcePoints : 0;
 }
 
 } // namespace
@@ -1564,7 +1564,7 @@ void acceptArmy(Game * game)
 
     const Reader messages =
         resource(quickBattleSetup->resources.asFile(), key == quick_battle_layout::emptyArmy ? "RegStr" : "DetchStr");
-    const bool warning = key != quick_battle_layout::unspent;
+    const bool warning = key != quick_battle_layout::unspentResourcePoints;
 
     if (!message(messages, key, quickBattleSetup->prompt.data(), sizeof quickBattleSetup->prompt) ||
         !layoutPrompt(game, quickBattleSetup->prompt.data()))

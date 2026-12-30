@@ -123,22 +123,22 @@ void storeCampaignRegiment(Session * session, int actions)
     campaignRegiment->detachmentSlots = army.detachmentSlots;
 }
 
-void moveCard(Army & player, int destination, int source)
+void moveCard(Army & army, int destination, int source)
 {
-    RegimentRoster * army = &player.roster;
-    player.cards.at(destination) = player.cards.at(source);
-    player.company.at(destination) = player.company.at(source);
-    player.detachmentSlots.at(destination) = player.detachmentSlots.at(source);
-    army->status.at(destination) = army->status.at(source);
-    army->experience.at(destination) = army->experience.at(source);
-    army->serial.at(destination) = army->serial.at(source);
-    army->strength.at(destination) = army->strength.at(source);
-    army->hasMissingUnits.at(destination) = army->hasMissingUnits.at(source);
-    army->live.at(destination) = army->live.at(source);
-    army->tail.at(destination) = army->tail.at(source);
-    memcpy(army->detachmentCommanders.at(destination).data(),
-           army->detachmentCommanders.at(source).data(),
-           sizeof army->detachmentCommanders.at(destination));
+    RegimentRoster & roster = army.roster;
+    army.cards.at(destination) = army.cards.at(source);
+    army.company.at(destination) = army.company.at(source);
+    army.detachmentSlots.at(destination) = army.detachmentSlots.at(source);
+    roster.status.at(destination) = roster.status.at(source);
+    roster.experience.at(destination) = roster.experience.at(source);
+    roster.serial.at(destination) = roster.serial.at(source);
+    roster.strength.at(destination) = roster.strength.at(source);
+    roster.hasMissingUnits.at(destination) = roster.hasMissingUnits.at(source);
+    roster.live.at(destination) = roster.live.at(source);
+    roster.tail.at(destination) = roster.tail.at(source);
+    memcpy(roster.detachmentCommanders.at(destination).data(),
+           roster.detachmentCommanders.at(source).data(),
+           sizeof roster.detachmentCommanders.at(destination));
 }
 
 } // namespace
@@ -153,36 +153,36 @@ void moveCard(Session * session, int destination, int source)
 void finishCampaignRegiment(Session * session)
 {
     CampaignRegiment * campaignRegiment = &session->campaignRegiments.at(session->campaignRegimentIndex);
-    Army & player = session->armies.at(session->viewer);
-    RegimentRoster * army = &player.roster;
+    Army & army = session->armies.at(session->viewer);
+    RegimentRoster & roster = army.roster;
     int count = 0;
 
     for (int i = 0; (i < board::detachmentSlots) && (campaignRegiment->cards.at(i) != nullptr); i++)
     {
-        army->experience.at(i) = session->view.casualtyScreen.rank.at(i);
+        roster.experience.at(i) = session->view.casualtyScreen.rank.at(i);
 
-        if (army->strength.at(i) == 0U)
+        if (roster.strength.at(i) == 0U)
         {
-            army->currentDetachmentSlot.at(campaignRegiment->company.at(i)) = campaignRegiment->detachmentSlots.at(i) - 1;
+            roster.currentDetachmentSlot.at(campaignRegiment->company.at(i)) = campaignRegiment->detachmentSlots.at(i) - 1;
             continue;
         }
 
         if (i != count)
         {
-            moveCard(player, count, i);
+            moveCard(army, count, i);
         }
 
         count++;
     }
 
-    std::ranges::fill(std::span{player.cards}.subspan(count), nullptr);
+    std::ranges::fill(std::span{army.cards}.subspan(count), nullptr);
 
     if (session->viewer != 0)
     {
-        campaignRegiment->roster = *army;
-        campaignRegiment->cards = player.cards;
-        campaignRegiment->company = player.company;
-        campaignRegiment->detachmentSlots = player.detachmentSlots;
+        campaignRegiment->roster = roster;
+        campaignRegiment->cards = army.cards;
+        campaignRegiment->company = army.company;
+        campaignRegiment->detachmentSlots = army.detachmentSlots;
     }
     else
     {
@@ -392,19 +392,19 @@ void shade(Session * session)
     }
 }
 
-void clearCompanies(Regiment * army)
+void clearCompanies(Regiment * regiment)
 {
     Regiment empty = {};
-    memcpy(empty.strips.data(), army->strips.data(), sizeof empty.strips);
-    *army = empty;
+    memcpy(empty.strips.data(), regiment->strips.data(), sizeof empty.strips);
+    *regiment = empty;
 }
 
 bool restoreGarrison(Region & home, const Catalogue & catalogue)
 {
-    Reader garrison = readerOf(home.garrisonData);
-    Regiment army{};
+    Reader reader = readerOf(home.garrisonData);
+    Regiment garrison{};
 
-    if (!readRegiment(&garrison, &army, &catalogue) || (garrison.left != 0U))
+    if (!readRegiment(&reader, &garrison, &catalogue) || (reader.left != 0U))
     {
         return false;
     }
@@ -412,10 +412,10 @@ bool restoreGarrison(Region & home, const Catalogue & catalogue)
     /* The backing stream predates any conquest in this process. */
     if (home.garrisonDefeated)
     {
-        clearCompanies(&army);
+        clearCompanies(&garrison);
     }
 
-    home.enemy = army;
+    home.enemy = garrison;
     return true;
 }
 
@@ -515,15 +515,14 @@ bool assembleReinforcements(Game * game, Session * session)
 
     Reader companyCommanders = {.p = file.bytes, .left = file.size, .failed = false};
     unsigned count = dword(&companyCommanders);
-    RegimentRoster replacement = {.mask = 3, .currentCompany = 1};
-    RegimentRoster * army = &replacement;
+    RegimentRoster roster = {.mask = 3, .currentCompany = 1};
     bool ok =
         (count >= strategic_map_rules::minimumNames) && (count * record_size::companyCommanderBytes == companyCommanders.left);
 
     for (int i = 0; ok && (i < 2); i++)
     {
         memcpy(
-            army->companyCommander.at(i).data(),
+            roster.companyCommander.at(i).data(),
             std::span{companyCommanders.p, companyCommanders.left}.subspan(record_size::companyCommanderBytes * 4 * i).data(),
             map_limits::companyCommanderBytes);
         auto & label = session->view.casualtyScreen.labels.at(i);
@@ -584,19 +583,19 @@ bool assembleReinforcements(Game * game, Session * session)
         }
 
         session->armies.front().cards.at(i) = card;
-        army->experience.at(i) = card->experience;
-        army->strength.at(i) = card->count;
-        army->live.at(i) = regiment_record::liveUnits(card->count);
+        roster.experience.at(i) = card->experience;
+        roster.strength.at(i) = card->count;
+        roster.live.at(i) = regiment_record::liveUnits(card->count);
         session->armies.front().company.at(i) = i / 4;
-        army->currentDetachmentSlot.at(i / 4) = i % 4;
-        army->nextSerial.at(i / 4) = (i % 4) + 2;
-        session->armies.front().detachmentSlots.at(i) = army->serial.at(i) = (i % 4) + 1;
+        roster.currentDetachmentSlot.at(i / 4) = i % 4;
+        roster.nextSerial.at(i / 4) = (i % 4) + 2;
+        session->armies.front().detachmentSlots.at(i) = roster.serial.at(i) = (i % 4) + 1;
         const auto name = chooseName(&game->random, pool, used, card->nationality);
-        text::write(army->detachmentCommanders.at(i), "%s", name.data());
+        text::write(roster.detachmentCommanders.at(i), "%s", name.data());
     }
 
     file = {};
-    session->armies.front().roster = replacement;
+    session->armies.front().roster = roster;
     session->armies.front().companies = 2;
     session->flags = strategic_map_rules::reinforced;
     session->scenes_seen |= 1U;
