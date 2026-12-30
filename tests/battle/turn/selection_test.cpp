@@ -4,7 +4,9 @@
 #include "fl/battle/unit.hpp"
 #include "support/two_units.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 
 namespace
@@ -25,6 +27,71 @@ struct Selection : test_support::TwoUnits
 
 } // namespace
 
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_SelectAUnitWithOnlyMovementLeft", "[battle][selection]")
+{
+    second->movementPoints = 1;
+    second->shotsRemaining = 0;
+    CHECK(eligibleUnit(*session, 0, false) == 2);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_SkipUnitsThatCannotAct", "[battle][selection]")
+{
+    const auto status = GENERATE(unit_flag::embarked, unit_flag::destroyed, unit_flag::done);
+    CAPTURE(status);
+    second->flags |= status;
+    CHECK(eligibleUnit(*session, 0, false) == 0);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_RejectAnEnemyEvenWithShotsRemaining", "[battle][selection]")
+{
+    shooter->shotsRemaining = 0;
+    target->shotsRemaining = 1;
+    second->shotsRemaining = 0;
+    CHECK(eligibleUnit(*session, -1, false) == -1);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_SkipFinishedDetachmentsInDetachmentMode", "[battle][selection]")
+{
+    second->detachment = 1;
+    session->armies.front().detachmentFlags.at(1) = detachment_flag::done;
+    CHECK(eligibleUnit(*session, 0, true) == 0);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_StayWithTheActivatedDetachment", "[battle][selection]")
+{
+    second->detachment = 1;
+    session->detachmentActivated = 1;
+    CHECK(eligibleUnit(*session, 0, true) == 0);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_AllowAnotherDetachmentBeforeActivation", "[battle][selection]")
+{
+    second->detachment = 1;
+    CHECK(eligibleUnit(*session, 0, true) == 2);
+}
+
+TEST_CASE_METHOD(Selection, "EligibleUnit_Should_StartAtTheFirstAvailableDetachment_If_NoneWasSelected", "[battle][selection]")
+{
+    session->detachmentActivated = 1;
+    CHECK(eligibleUnit(*session, -1, true) == 0);
+}
+
+TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_PreferAnotherMemberOfTheSameDetachment", "[battle][selection]")
+{
+    shooter->flags |= unit_flag::destroyed;
+    replaceSelected(*game);
+    CHECK(session->selected == 2);
+}
+
+TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_KeepTheFirstMember_If_TheDetachmentIsSpent", "[battle][selection]")
+{
+    session->selected = 2;
+    shooter->shotsRemaining = 0;
+    second->flags |= unit_flag::destroyed;
+    replaceSelected(*game);
+    CHECK(session->selected == 0);
+}
+
 TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReportNextUnit", "[battle][selection]")
 {
     cycleUnit(*game, 0);
@@ -32,6 +99,34 @@ TEST_CASE_METHOD(Selection, "CycleUnit_Should_ReportNextUnit", "[battle][selecti
     CHECK(reported(battle_event::SelectionLeft{}));
     CHECK(reported(battle_event::UnitSelected{.unitIndex = 2}));
     CHECK(battle->markerTime == marker_state::markerDue);
+}
+
+TEST_CASE_METHOD(Selection, "CycleUnit_Should_SelectTheFirstAvailableUnitWithoutLeavingAnother", "[battle][selection]")
+{
+    shooter->shotsRemaining = 0;
+    cycleUnit(*game, -1);
+    REQUIRE(session->selected == 2);
+    CHECK_FALSE(reported(battle_event::SelectionLeft{}));
+}
+
+TEST_CASE_METHOD(Selection, "CycleUnit_Should_SkipThePreviousUnit_If_ItWasLostDuringAnAirStrike", "[battle][selection]")
+{
+    battle->airStrikeUnit = &add(type, 0, {.x = 2, .y = 2});
+    battle->priorSelection = 0;
+    session->selected = 3;
+    shooter->detached = true;
+    shooter->flags |= unit_flag::destroyed;
+    cycleUnit(*game, 3);
+    CHECK(session->selected == 2);
+}
+
+TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_EndTheAirStrikeBeforeChoosingAReplacement", "[battle][selection]")
+{
+    battle->airStrikeUnit = &add(type, 0, {.x = 2, .y = 2});
+    battle->priorSelection = 2;
+    session->selected = 3;
+    replaceSelected(*game);
+    CHECK(session->selected == 2);
 }
 
 TEST_CASE_METHOD(Selection, "CycleUnit_Should_KeepSelection_If_NoOtherUnitCanAct", "[battle][selection]")
