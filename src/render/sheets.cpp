@@ -211,7 +211,7 @@ bool driveActions(Game * game,
 
 bool loadUnitPages(int key, File set, UnitArt * art, Game * game, int armyIndex, const UnitType * unitType)
 {
-    if (!sprite_art::readLayers(set, key, art->layers))
+    if (!sprite_art::readLayers(*game, set, key, art->layers))
     {
         return false;
     }
