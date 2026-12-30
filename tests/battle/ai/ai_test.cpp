@@ -1,4 +1,5 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
@@ -8,6 +9,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/unit.hpp"
@@ -67,6 +69,15 @@ struct AiTurn : test_support::TwoUnits
 
     void decide() { REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop); }
 
+    void hitDuringSearch(int delay)
+    {
+        battle->shotCount = 1;
+        Projectile & shot = battle->shots.front();
+        shot = {.weapon = &gun, .target = 1, .tile = target->position, .flight = {.remaining = delay, .sheet = -1}};
+        shot.land(combat::ImpactResult::Penetrated);
+        game->searchStep = [](BattleGame & searching) { advanceProjectiles(searching, 1); };
+    }
+
     void commitDetachment()
     {
         game->playMode = 1;
@@ -116,6 +127,26 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireAtEnemyInRange", "[battle][ai]"
     CHECK(battle->shotCount == 1);
     CHECK(target->target == 0);
     CHECK(target->shotsRemaining == 0);
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_CancelTheAttack_If_TheUnitIsDestroyedWhileChoosingOrders", "[battle][ai]")
+{
+    const bool charge = GENERATE(false, true);
+    CAPTURE(charge);
+    add(foe, 1, {.x = 16, .y = 14});
+    if (charge)
+    {
+        timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+        foe.closeAssaultFactor = 10;
+        foe.baseHitChance.front() = 10;
+        target->movementPoints = 8;
+    }
+    hitDuringSearch(2);
+    decide();
+    REQUIRE(target->isDestroyed());
+    CHECK_FALSE(target->route.charging);
+    CHECK(battle->shotCount == 0);
+    CHECK(target->shotsRemaining == 1);
 }
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
@@ -343,8 +374,15 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferTheFirstWeaponBank_If_BothCan
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAnEnemyWithoutACloseCombatPose", "[battle][ai]")
 {
+    const bool loaded = GENERATE(false, true);
+    CAPTURE(loaded);
     timing->closeCombat.front().fill({.ms = {10}, .count = 1});
-    shooter->entrenched = true;
+    shooter->entrenched = loaded;
+    if (!loaded)
+    {
+        shooter->art = nullptr;
+        shooter->timing = nullptr;
+    }
     foe.closeAssaultFactor = 10;
     foe.baseHitChance.front() = 10;
     target->movementPoints = 8;
@@ -523,6 +561,17 @@ TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_RecallStrikeCraftWithNoApproach"
     decide();
     CHECK(battle->airStrikeUnit == nullptr);
     CHECK(target->position.y == -2);
+}
+
+TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_EndTheAirStrike_If_TheFlyerIsShotDownDuringTheSearch", "[battle][ai]")
+{
+    gun.range = 2;
+    std::ranges::for_each(timing->crash, [](auto & steps) { steps.fill({.ms = 10}); });
+    hitDuringSearch(1);
+    decide();
+    REQUIRE(target->isDestroyed());
+    CHECK(battle->airStrikeUnit == nullptr);
+    CHECK(battle->activity.is(BattleActivity::FlyerCrashing));
 }
 
 TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_UseTheActiveStrikeCraft_If_TheActiveDetachmentIsDone", "[battle][ai]")
