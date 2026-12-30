@@ -1240,6 +1240,16 @@ TEST_CASE_METHOD(LastStep, "StepBattle_Should_FollowSquadLeader_If_MoveHasEnded"
     CHECK(sameTile(shooter->position, turned));
 }
 
+TEST_CASE_METHOD(LastStep, "StepBattle_Should_ReleaseTheReservation_If_TheSquadLeaderStaysOnCourse", "[battle][orders]")
+{
+    shooter->squadMembers.at(board::squadLeader).action = board::advancing;
+    tick();
+    REQUIRE(sameTile(shooter->position, planned));
+    const Tile * destination = mapTile(session->map, planned.x, planned.y);
+    REQUIRE(destination);
+    CHECK_FALSE(destination->reserved);
+}
+
 TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepPlannedTile_If_AnotherUnitStandsInTheWay", "[battle][orders]")
 {
     add(type, 0, turned);

@@ -7,6 +7,7 @@
 #include "fl/battle/movement.hpp"
 #include "fl/battle/pose.hpp"
 #include "fl/battle/simulation.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
@@ -96,6 +97,16 @@ TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_TurnAVehicleOneO
     REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
     CHECK(battle->activity.idle());
     CHECK(sameTile(shooter->position, Position{10, 10}));
+}
+
+TEST_CASE_METHOD(Squad, "RotateSelected_Should_RestoreAnAbsentMarkerWithoutRestartingAVisibleOne", "[battle][motion]")
+{
+    const int time = GENERATE(marker_state::markerAbsent, marker_state::markerDue, 0, 100);
+    CAPTURE(time);
+    battle->markerTime = time;
+    rotateSelected(*session, 2);
+    finish();
+    CHECK(battle->markerTime == std::max(0, time));
 }
 
 TEST_CASE_METHOD(Squad, "RotateSelected_Should_WaitForTheLastWalkingSquadMember", "[battle][motion]")
@@ -252,6 +263,29 @@ TEST_CASE_METHOD(Squad, "Fire_Should_ReleaseTheSquadLeader_If_TheGunFacesItsTarg
     REQUIRE(battle->shotCount == 1);
     CHECK_FALSE(shooter->squadMembers.back().walking);
     CHECK(shooter->arrived);
+}
+
+TEST_CASE_METHOD(Squad, "Fire_Should_TurnFromTheLastDisplayedSquadPosition", "[battle][motion]")
+{
+    const bool walking = GENERATE(false, true);
+    CAPTURE(walking);
+    shooter->arrived = !walking;
+    shooter->squadMembers.back() = {.x = 303, .y = 337, .walking = walking};
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->activity.is(BattleActivity::RotatingToFire));
+    CHECK(shooter->squadMembers.back().x == 303);
+    CHECK(shooter->squadMembers.back().y == 337);
+}
+
+TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepTheShotInReserve_If_TheTargetIsLostDuringRotation", "[battle][motion]")
+{
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->activity.is(BattleActivity::RotatingToFire));
+    target->flags |= unit_flag::destroyed;
+    poll();
+    CHECK(battle->activity.idle());
+    CHECK(shooter->shotsRemaining == 1);
+    CHECK(battle->shotCount == 0);
 }
 
 TEST_CASE_METHOD(Squad, "Fire_Should_NotMoveEntrenchedSquadMembersToFaceTheTarget", "[battle][motion]")
