@@ -50,6 +50,7 @@ private:
         write("mpp/PLAIN.MPP", map);
     }
 
+public:
     static std::string resources(std::initializer_list<std::pair<std::string, std::string>> entries)
     {
         std::string directory = "(C) H.D.I. V1.0\x1a";
@@ -67,6 +68,7 @@ private:
         return directory + std::string(12, 0) + littleDword(static_cast<uint32_t>(start + data.size())) + data;
     }
 
+private:
     static std::string image(uint32_t width, uint32_t height, uint32_t frames)
     {
         const auto bytes = size_t{width} * height * frames * 2;

@@ -751,7 +751,13 @@ void handleCasualtyScreenCursor(Game * game, Input input, const Rect & rect, boo
 
 bool finishCasualtyScreen(Game * game, Input input, Session * session)
 {
-    if ((input.type != EventType::Quit) && (session->campaignRegimentCount != 0) && won(session))
+    if ((input.type == EventType::Quit) || (session->campaignRegimentCount == 0))
+    {
+        return false;
+    }
+
+    const bool victory = won(session);
+    if (victory)
     {
         finishCampaignRegiment(session);
         requestedScenes(game, true);
@@ -771,14 +777,10 @@ bool finishCasualtyScreen(Game * game, Input input, Session * session)
         if ((session->enemyRegion == board::fortress) && (session->regions.at(board::fortress).enemy.companies == 0U))
         {
             playCinematic(game, session->noCompanyCommander ? "video/Scene17.smk" : "video/Scene16.smk");
-        }
-        else if ((((session->flags & session_flag::defence) == 0) || resumeDefence(game)) && openStrategicMap(game, false))
-        {
-            return true;
+            return false;
         }
     }
-
-    if ((input.type != EventType::Quit) && (session->campaignRegimentCount != 0) && !won(session))
+    else
     {
         /* Reserve order and other units' actions survive the return to the map. */
         session->campaignRegimentCount--;
@@ -788,22 +790,28 @@ bool finishCasualtyScreen(Game * game, Input input, Session * session)
         std::ranges::move(remaining.subspan(1), remaining.begin());
         remaining.back() = {};
 
-        if (session->campaignRegimentCount != 0)
+        if (session->campaignRegimentCount == 0)
         {
-            selectCampaignRegiment(session, 0);
-
-            if (openStrategicMap(game, false))
+            if (session->campaignTurn < casualty_screen_layout::defenceTurn)
             {
-                return true;
+                playCinematic(game, "video/Scene18.smk");
             }
-        }
-        else if (session->campaignTurn < casualty_screen_layout::defenceTurn)
-        {
-            playCinematic(game, "video/Scene18.smk");
+
+            return false;
         }
     }
 
-    return false;
+    if ((session->flags & session_flag::defence) != 0)
+    {
+        return resumeDefence(game);
+    }
+
+    if (!victory)
+    {
+        selectCampaignRegiment(session, 0);
+    }
+
+    return openStrategicMap(game, false);
 }
 
 } // namespace
