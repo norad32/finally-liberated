@@ -1,6 +1,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/state.hpp"
+#include "fl/campaign/strategic_map.hpp"
 #include "fl/game.hpp"
 #include "fl/session.hpp"
 #include "fl/ui/battle_view.hpp"
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <new>
 #include <string_view>
 
 namespace
@@ -137,6 +139,16 @@ TEST_CASE_METHOD(Leaving, "EndSession_Should_ResetThePlayerAfterATutorial", "[ba
     game->session.flags = session_flag::tutorial;
     endSession(game.get());
     CHECK(game->session.viewer == 0);
+    CHECK(game->session.currentPlayer == 0);
+}
+
+TEST_CASE_METHOD(Leaving, "EndSession_Should_RememberTheViewerLeavingTheStrategicMap", "[battle][session]")
+{
+    game->session.flags = 0;
+    game->session.strategicMap.reset(new (std::nothrow) StrategicMap{});
+    REQUIRE(game->session.strategicMap);
+    endSession(game.get());
+    CHECK(game->session.viewer == 1);
     CHECK(game->session.currentPlayer == 0);
 }
 
