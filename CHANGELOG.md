@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After losing the defence on campaign turn 9, a surviving regiment can attack first and the battle autosave works again. ([#31](https://github.com/norad32/finally-liberated/issues/31))
 - Mobile Ork regiments attack when they meet one of your regiments after campaign turn 9. ([#32](https://github.com/norad32/finally-liberated/issues/32))
 - After a successful defence, destroyed detachments free their slots and damaged detachments keep their surviving units. ([#33](https://github.com/norad32/finally-liberated/issues/33))
+- A new campaign starts on turn 0 even after loading a later campaign turn. ([#42](https://github.com/norad32/finally-liberated/issues/42))
 - The Company Screen shows the Land Raider Squadron preview, and all three Land Raiders can deploy. ([#167](https://github.com/norad32/finally-liberated/issues/167))
 - Pressing `Esc` on the turn announcement starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
 - Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
