@@ -1,13 +1,189 @@
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 #include <memory>
+#include <variant>
+
+namespace
+{
+
+struct Lifta : test_support::Impact
+{
+    Lifta()
+    {
+        shooter->position.facing = board::standing(4);
+        gun.flags = lifta;
+        foe.flags = unit_type_flag::vehicle;
+    }
+
+    void fire(uint32_t counter)
+    {
+        game->random.counter = counter;
+        REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_SendOneBeamPastAMissedTarget", "[battle][lifta_droppa]")
+{
+    fire(3);
+    REQUIRE(battle->shotCount == 1);
+    REQUIRE(std::holds_alternative<LiftBeam>(battle->shots.front().data));
+    CHECK(std::get<LiftBeam>(battle->shots.front().data).missed);
+    CHECK(target->position.y == 14);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_NeverLiftATitan", "[battle][lifta_droppa]")
+{
+    makeTitan();
+    fire(0);
+    CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_RequireALowerRollToLiftAWalkerOrSuperHeavy", "[battle][lifta_droppa]")
+{
+    const auto unitClass = GENERATE(UnitClass::Walker, UnitClass::SuperHeavy);
+    const auto counter = GENERATE(5U, 1U);
+    CAPTURE(unitClass, counter);
+    foe.flags = static_cast<uint32_t>(unitClass) << 4U;
+    fire(counter);
+    CHECK(battle->shotCount == (counter == 5U ? 2 : 1));
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_LiftAVehicleOnTheThirdFaceOfTheDie", "[battle][lifta_droppa]")
+{
+    fire(1);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(battle->shots.at(1).isLifting());
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_SendTwoToTenBeamsAccordingToRange", "[battle][lifta_droppa]")
+{
+    struct Example
+    {
+        int distance;
+        int beams;
+    };
+    const auto example =
+        GENERATE(Example{2, 2}, Example{5, 2}, Example{6, 3}, Example{19, 9}, Example{20, 10}, Example{22, 10});
+    CAPTURE(example.distance);
+    shooter->position.y = -3;
+    target->position.y = -3 + example.distance;
+    gun.range = 24;
+    fire(0);
+    CHECK(battle->shotCount == example.beams);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_SpaceTheBeamsByThreeHundredAndTwentyMilliseconds", "[battle][lifta_droppa]")
+{
+    target->position.y = 16;
+    fire(0);
+    REQUIRE(battle->shotCount == 3);
+    CHECK(battle->shots.front().flight.delay == 100);
+    CHECK(battle->shots.at(1).flight.delay == 420);
+    CHECK(battle->shots.at(2).flight.delay == 740);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_KeepTheLandingInsideTheLastPlayableRow", "[battle][lifta_droppa]")
+{
+    fire(0);
+    CHECK(target->position.y == 15);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_ScatterTheLiftedVehicleTwoTilesEast", "[battle][lifta_droppa]")
+{
+    fire(6);
+    CHECK(target->position.x == 14);
+    CHECK(target->position.y == 14);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_DropTheVehicleWhereItStarted_If_TheLandingTileIsSealed", "[battle][lifta_droppa]")
+{
+    Tile * destination = mapTile(session->map, 14, 14);
+    REQUIRE(destination);
+    destination->sealed = true;
+    fire(6);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(target->position.x == 10);
+    CHECK(target->position.y == 14);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_DropTheVictimOntoANearbyEnemy", "[battle][lifta_droppa]")
+{
+    add(foe, 1, {.x = 12, .y = 14});
+    fire(10);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == 2);
+    CHECK(target->position.x == 12);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_IgnoreFriendlyUnitsWhenChoosingALandingVictim", "[battle][lifta_droppa]")
+{
+    add(type, 0, {.x = 12, .y = 14});
+    fire(10);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == -1);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_OnlyDropOntoEquallyOrMoreLightlyArmouredUnits", "[battle][lifta_droppa]")
+{
+    UnitType nearby = foe;
+    foe.armour.at(1).at(2) = 10;
+    const auto armour = GENERATE(as<uint8_t>{}, 9, 10, 11);
+    CAPTURE(armour);
+    nearby.armour.at(1).at(2) = armour;
+    add(nearby, 1, {.x = 12, .y = 14});
+    fire(10);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == (armour == 11 ? -1 : 2));
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_ChooseTheSecondLandingVictimOnAnOddRoll", "[battle][lifta_droppa]")
+{
+    add(foe, 1, {.x = 12, .y = 14});
+    add(foe, 1, {.x = 8, .y = 14});
+    fire(9);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == 3);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_IgnoreAnUnplacedUnitOnTheLandingTile", "[battle][lifta_droppa]")
+{
+    auto & other = add(foe, 1, {.x = 12, .y = 14});
+    other.unplaced = GENERATE(false, true);
+    CAPTURE(other.unplaced);
+    fire(10);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == (other.unplaced ? -1 : 2));
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_KeepTheLastFriendlyUnit_If_NoEnemyQualifiesForTheDrop", "[battle][lifta_droppa]")
+{
+    add(type, 0, {.x = 9, .y = 13});
+    fire(10);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == 2);
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_ReleaseABeamAfterItsVictimIsDestroyed", "[battle][weapons]")
+{
+    land(lifta).data = LiftBeam{.last = true};
+    target->flags |= unit_flag::destroyed;
+    resolve();
+    CHECK(battle->shotCount == 0);
+}
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillVictim_If_LiftedUnitFalls", "[battle][weapons]")
 {
