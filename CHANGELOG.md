@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Company Screen shows the Land Raider Squadron preview, and all three Land Raiders can deploy. ([#167](https://github.com/norad32/finally-liberated/issues/167))
 - Pressing `Esc` on the turn announcement starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
+- Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
 
 ## [0.2.0] - 2026-12-29
 
