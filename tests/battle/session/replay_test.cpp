@@ -3,6 +3,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/playback.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
@@ -194,6 +195,16 @@ TEST_CASE("PlayBack_Should_ReportFirstDifference_If_DiceDiffer", "[battle][repla
 
     ReplayBattle copy{8};
     CHECK(playBack(*copy.game, log) == 0);
+}
+
+TEST_CASE("PlayBack_Should_StopBeforeTheFirstOrderThatNeedsAPausedClock", "[battle][replay]")
+{
+    ReplayBattle replay;
+    replay.game->screen = Screen::EndPhase;
+    const OrderLog log{{.step = replay.battle->step + 1, .order = battle_order::SetFormation{.together = true}}};
+    REQUIRE_FALSE(replay.session->moveInFormation);
+    CHECK(playBack(*replay.game, log) == 0);
+    CHECK_FALSE(replay.session->moveInFormation);
 }
 
 TEST_CASE("OrderLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")
