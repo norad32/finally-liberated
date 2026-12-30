@@ -10,6 +10,8 @@ struct UnitView
     int displayedTime{};
     std::array<int, game_limits::squadMembers>
         lossIndices{}; /* one-based battle-list index for each reused squad member sprite */
+    std::array<uint32_t, game_limits::squadMembers> fallStart{};
+    std::array<uint8_t, game_limits::squadMembers> fallDelay{};
     std::array<bool, game_limits::squadMembers> nextPose{};
     std::array<std::array<int8_t, 2>, game_limits::squadMembers> displayedMemberOffsets{};
     bool posePending{};

@@ -435,19 +435,33 @@ bool positionInfantry(UnitArt * art, bool infantry)
     return true;
 }
 
-bool positionDriveSteps(UnitArt * art, int slope)
+bool positionDriveSteps(const UnitArt * art, int slope, bool bike)
 {
     for (int d = 0; d < board::directions; d++)
     {
         const auto & steps = art->drive.at(slope).at(d);
         constexpr std::array<int, board::directions> strideWidth{0, 2, 4, 2, 0, 2, 4, 2};
         const int dx = strideWidth.at(d);
-        const int dy = (d < 4 ? d - 2 : 6 - d) + (slope == 1 ? -1 : 1);
+        int dy = (d < 4 ? d - 2 : 6 - d) + (slope == 1 ? -1 : 1);
+        int frames = sprite_art::driveFrames;
+        if (bike)
+        {
+            // Only east and west alternate frames. Vertical runs move one pixel per frame.
+            frames = dx == 4 ? 2 : 1;
+            if (steps.at(frames).count != 0)
+            {
+                return false;
+            }
+            if (dx == 0)
+            {
+                dy = dy < 0 ? -2 : 2;
+            }
+        }
 
-        for (int j = 0; j < sprite_art::driveFrames; j++)
+        for (int j = 0; j < frames; j++)
         {
             const Pose * a0 = &steps.at(j);
-            const Pose * a1 = &steps.at(board::facing(j + 1));
+            const Pose * a1 = &steps.at((j + 1) % frames);
 
             if ((a0->count == 0) || (a0->duration <= 0) ||
                 (a0->layers.front().dx + a1->layers.front().dx != (d > 4 ? -dx : dx)) ||
@@ -485,6 +499,7 @@ bool loadSquadActions(int key, File set, UnitArt * art, Game * game)
     }
 
     if (!actions(game, set, key, board::entrenched, board::directions, art->entrenched) ||
+        !actions(game, set, key, board::entrenched | sprite_art::fallAction, board::directions, art->entrenchedFall) ||
         !actions(game, set, key, sprite_art::entrenchedLoss, board::directions, art->entrenchedLoss, 1))
     {
         return false;
@@ -555,31 +570,25 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
         return true;
     }
 
+    if (!actions(game, set, key, sprite_art::fallAction, board::directions, art->squadFall))
+    {
+        return false;
+    }
+
     /* The bike SETs use a single cardinal pose and two alternating
        diagonal poses. Each pair advances one complete approach vector. */
-    if (!infantry && (art->walk.front().at(1).count == 0))
-    {
-        return offsetSquadSteps(art);
-    }
-
-    if (!positionInfantry(art, infantry))
+    const bool bike = !infantry && (art->walk.front().at(1).count == 0);
+    if (bike ? !offsetSquadSteps(art) : !positionInfantry(art, infantry))
     {
         return false;
     }
 
-    if (used < art->start.at(sprite_art::lastFacing) + sprite_art::idleFrames)
+    if (!bike && (used < art->start.at(sprite_art::lastFacing) + sprite_art::idleFrames))
     {
         return false;
     }
 
-    if (!infantry)
-    {
-        return true;
-    }
-
-    /* A pair of slope frames must advance exactly one approach vector,
-       including the extra vertical pixel. Otherwise a run could never
-       arrive at its callback endpoint. */
+    // Validate the slope cycles too: a run must hit its exact pixel target.
     for (int slope = 1; slope <= 2; slope++)
     {
         if (!actions(game,
@@ -597,13 +606,13 @@ bool loadUnitArt(Game * game, File set, UnitArt * art, const UnitType * unitType
             continue;
         }
 
-        if (!positionDriveSteps(art, slope))
+        if (!positionDriveSteps(art, slope, bike))
         {
             return false;
         }
     }
 
-    return loadSquadActions(key, set, art, game);
+    return !infantry || loadSquadActions(key, set, art, game);
 }
 
 bool loadAreas(Game * game, File set)

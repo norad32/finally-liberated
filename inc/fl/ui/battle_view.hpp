@@ -37,6 +37,7 @@ inline constexpr size_t fieldHeight = viewport::height;
 
 struct BattleView
 {
+    uint32_t animationTime{};
     Bitmap background;
     Bitmap ork_background;
     Bitmap badges;
