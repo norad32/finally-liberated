@@ -2,6 +2,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deflector_shield.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/range_overlay.hpp"
@@ -10,6 +11,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
+#include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -43,6 +45,36 @@ struct Advance : test_support::TwoUnits
     void move(int row = 9) { REQUIRE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = row}})); }
     void poll() { REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue); }
     void tick() { REQUIRE(stepBattle(*game, 10, view)); }
+
+    void interruptMove(int row)
+    {
+        battle->activity.wait(1);
+        move(row);
+        tick();
+        REQUIRE(battle->activity.idle());
+    }
+
+    void finishStep()
+    {
+        for (int i = 0; (i < 40) && shooter->route.active; i++)
+        {
+            tick();
+        }
+        REQUIRE_FALSE(shooter->route.active);
+    }
+
+    void handOverDuringMove(int row)
+    {
+        session->zoom = 2;
+        session->turn = 1;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
+        game->options.watch_ai = 0;
+        const Unit & mate = add(type, 0, {.x = 16, .y = 10});
+        interruptMove(row);
+        REQUIRE(submit(*game, battle_order::Select{.unitIndex = session->unitIndex(mate)}));
+        REQUIRE(submit(*game, battle_order::EndPhase{}));
+        REQUIRE(session->currentPlayer == 1);
+    }
 
     void finish()
     {
@@ -160,6 +192,26 @@ TEST_CASE_METHOD(Advance, "Move_Should_FinishTurningBeforeRefusingAnUnaffordable
     CHECK(shooter->movementPoints == 1);
 }
 
+TEST_CASE_METHOD(Advance, "DispatchActivity_Should_KeepTurningDuringRecoilAfterFiring", "[battle][step]")
+{
+    session->zoom = 2;
+    shooter->position.facing = board::standing(4);
+    timing->recoil.front().fill({.ms = {3000}, .count = 1});
+    foe.armour.front().fill(100);
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    finishVolley();
+    finish();
+    REQUIRE(shooter->recoilTime > 0);
+    move();
+    for (int i = 0; i < 4; i++)
+    {
+        REQUIRE(stepBattle(*game, 200, view));
+        poll();
+    }
+    CHECK(shooter->movementPoints == 6);
+    CHECK(shooter->recoilTime > 0);
+}
+
 TEST_CASE_METHOD(Advance, "DispatchActivity_Should_StopTurning_If_TheVehicleLosesItsRemainingMovement", "[battle][step]")
 {
     shooter->position.facing = board::standing(4);
@@ -205,13 +257,18 @@ TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfATurningVehicle",
 
 TEST_CASE_METHOD(Advance, "Move_Should_ClearTheOldFootprintAfterTurningForSnapFire", "[battle][step]")
 {
+    const bool formation = GENERATE(false, true);
+    CAPTURE(formation);
     session->zoom = 2;
     type.flags |= unit_type_flag::wide;
     type.footprintByFacing.front() = 1;
     type.footprintByFacing.at(4) = 0x10;
     type.combinedFootprint = 0x11;
     timing->drive.front().at(4) = {.steps = {{{.ms = 10, .dy = 2}}}, .count = 1};
-    shooter->flags |= unit_flag::footprintPending;
+    shooter->position.y = 11;
+    move(10);
+    finish();
+    REQUIRE(shooter->position.y == 10);
     shooter->snapFireShots = 1;
     target->flags |= unit_flag::acted;
     foe.armour.front().fill(10);
@@ -225,9 +282,12 @@ TEST_CASE_METHOD(Advance, "Move_Should_ClearTheOldFootprintAfterTurningForSnapFi
     tick();
     REQUIRE(battle->activity.idle());
     session->selected = 0;
-    move(11);
+    Unit & mate = add(type, 0, {.x = 16, .y = 10, .facing = board::standing(4)});
+    mate.movementPoints = 8;
+    REQUIRE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = 11}, .inFormation = formation}));
     finish();
     REQUIRE(shooter->position.y == 11);
+    REQUIRE(mate.position.y == (formation ? 11 : 10));
     const UnitType infantry{.flags = unit_type_flag::infantry};
     Unit & scout = add(infantry, 0, {.x = 8, .y = 9});
     scout.movementPoints = 2;
@@ -261,6 +321,98 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishTheCurrentBearingAfterContact
     CHECK(sameTile(shooter->position, Position{10, 9}));
     CHECK(shooter->movementPoints == 6);
     CHECK_FALSE(battle->finishingStep);
+}
+
+TEST_CASE_METHOD(Advance, "StepBattle_Should_LeaveTheCameraOnTheNewSelectionWhenThePreviousUnitArrives", "[battle][step]")
+{
+    const int row = GENERATE(8, 9);
+    const bool armed = GENERATE(false, true);
+    CAPTURE(row, armed);
+    if (armed)
+    {
+        foe = type;
+    }
+    handOverDuringMove(row);
+    recordEvents();
+    finishStep();
+    REQUIRE(shooter->position.y == (armed ? 9 : row));
+    REQUIRE(battle->shotCount == static_cast<int>(armed));
+    CHECK_FALSE(std::ranges::contains(events, Event{battle_event::UnitActed{.unitIndex = 0}}));
+}
+
+TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishAnInterruptedStepDuringAnotherUnitsCloseCombat", "[battle][step]")
+{
+    session->zoom = 2;
+    Unit & mate = add(type, 0, {.x = 10, .y = 13, .facing = board::standing(4)});
+    mate.movementPoints = 8;
+    timing->closeCombat.front().fill({.ms = {500}, .count = 1});
+    interruptMove(9);
+    REQUIRE(submit(*game, battle_order::Charge{.unitIndex = session->unitIndex(mate), .target = 1}));
+    REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+    finishStep();
+    CHECK(shooter->position.y == 9);
+    CHECK(battle->activity.is(BattleActivity::CloseCombat));
+}
+
+namespace
+{
+
+struct Crossing : Advance
+{
+    UnitType carrier{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
+    UnitType infantry{.flags = unit_type_flag::infantry};
+    Unit & transport = add(carrier, 0, {.x = 12, .y = 8, .facing = board::standing(2)});
+    Unit & squad = add(infantry, 0, transport.position);
+
+    Crossing()
+    {
+        session->zoom = 2;
+        target->position.y = 6;
+        squad.flags = unit_flag::squad | unit_flag::embarked;
+        squad.squadMemberDelays.fill(1);
+        squad.transportId = transport.id;
+        squad.passengerOrder = 1;
+        timing->walk.at(board::west) = {.steps = {{{.ms = 10, .dx = -4}}}, .count = 1};
+        for (int x = 0; x < size; x++)
+        {
+            tile(x, 8).sealed = (x != 10) && (x != 12);
+        }
+    }
+
+    void disembark()
+    {
+        REQUIRE(submit(*game, battle_order::Disembark{.unitIndex = session->unitIndex(transport)}));
+        REQUIRE(sameTile(squad.position, Position{10, 8}));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAChargeWhenPassengersBlockTheOnlyCrossing", "[battle][step]")
+{
+    battle->activity.wait(1);
+    REQUIRE(submit(*game, battle_order::Charge{.target = 1}));
+    poll();
+    tick();
+    REQUIRE(battle->activity.idle());
+    REQUIRE(shooter->route.charging);
+    disembark();
+    finishStep();
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 6);
+}
+
+TEST_CASE_METHOD(Crossing, "StepBattle_Should_StopAnUnseenVehicleWhenPassengersBlockTheOnlyCrossing", "[battle][step]")
+{
+    interruptMove(7);
+    disembark();
+    session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
+    game->options.watch_ai = 0;
+    REQUIRE(submit(*game, battle_order::EndPhase{}));
+    REQUIRE(session->currentPlayer == 1);
+    finishStep();
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 6);
 }
 
 TEST_CASE_METHOD(Flight, "Move_Should_ClimbTwoLevelsAboveAnObstacleOnly_If_ItIsHigher", "[battle][step]")
