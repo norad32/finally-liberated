@@ -1,14 +1,16 @@
-#include "battle/combat/close_combat.hpp"
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
-#include "fl/battle/grid.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <variant>
 
 namespace
@@ -23,18 +25,25 @@ struct CloseCombat : test_support::TwoUnits
         target->position.facing = board::standing(0);
         shooter->flags |= 1U;
         target->flags |= 1U;
-        shooter->target = 1;
         shooter->movementPoints = 4;
-        battle->noSelection = true;
 
         timing->closeCombat.front().fill({.ms = {10}, .count = 1});
     }
 
+    void charge() { REQUIRE(submit(*game, battle_order::Charge{.target = 1})); }
+
+    void tick(int elapsed)
+    {
+        StepView view;
+        REQUIRE(stepBattle(*game, elapsed, view));
+    }
+
     void fight()
     {
-        startCloseCombat(*game, *shooter);
-        shooter->recoilPending = target->recoilPending = false;
-        advanceCloseCombat(*game, 1000);
+        charge();
+        REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+        tick(10);
+        tick(1000);
     }
 };
 
@@ -45,41 +54,87 @@ bool lost(const Unit & unit)
 
 } // namespace
 
-TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_RotateFirst_If_DefenderFacesAway", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_RotateFirst_If_DefenderFacesAway", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
-    startCloseCombat(*game, *shooter);
+    charge();
     CHECK(battle->activity.is(BattleActivity::FacingEnemy));
 }
 
-TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_GiveUp_If_TargetIsGone", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "DispatchActivity_Should_GiveUp_If_TargetIsGone", "[battle][close-combat]")
 {
+    target->position.facing = board::standing(4);
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::FacingEnemy));
     target->flags |= unit_flag::destroyed;
-    startCloseCombat(*game, *shooter);
+    dispatchActivity(*game);
     CHECK(battle->activity.idle());
 }
 
-TEST_CASE_METHOD(CloseCombat, "StartCloseCombat_Should_SpendMovement", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_SpendMovement", "[battle][close-combat]")
 {
-    startCloseCombat(*game, *shooter);
+    charge();
     CHECK(shooter->movementPoints == 0);
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_DestroyDefender_If_AttackerIsFarStronger", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForBothCombatantsToTurn", "[battle][close-combat]")
+{
+    shooter->position.facing = board::standing(0);
+    target->position.facing = board::standing(4);
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::FacingEnemy));
+    CHECK(board::facing(shooter->position.facing) != 0);
+    CHECK(board::facing(target->position.facing) != 4);
+}
+
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_LetAnImmobilisedDefenderFightWithoutTurning", "[battle][close-combat]")
+{
+    target->position.facing = board::standing(4);
+    target->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+    CHECK(board::facing(target->position.facing) == 4);
+}
+
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipTheTurnForAHiddenDefender", "[battle][close-combat]")
+{
+    target->position.facing = board::standing(4);
+    target->flags = 0;
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+    CHECK(board::facing(target->position.facing) == 0);
+}
+
+TEST_CASE_METHOD(CloseCombat,
+                 "Charge_Should_KeepMovementOnlyAfterASuccessfulSpecialAssaultOnInfantry",
+                 "[battle][close-combat]")
+{
+    const bool infantry = GENERATE(false, true);
+    const auto counter = GENERATE(0U, 1U);
+    CAPTURE(infantry, counter);
+    type.flags |= unit_type_flag::closeCombatTrait;
+    foe.flags = infantry ? unit_type_flag::infantry : unit_type_flag::vehicle;
+    game->random.counter = counter;
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+    CHECK(shooter->movementPoints == (infantry && (counter == 1U) ? 4 : 0));
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_DestroyDefender_If_AttackerIsFarStronger", "[battle][close-combat]")
 {
     type.closeAssaultFactor = 20;
     fight();
     CHECK((lost(*target) && !lost(*shooter)));
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_DestroyAttacker_If_DefenderIsFarStronger", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_DestroyAttacker_If_DefenderIsFarStronger", "[battle][close-combat]")
 {
     foe.closeAssaultFactor = 20;
     fight();
     CHECK((lost(*shooter) && !lost(*target)));
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_HitTwice_If_AnimationHasMark", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_HitTwice_If_AnimationHasMark", "[battle][close-combat]")
 {
     auto & times = timing->closeCombat.front();
     times.fill({.ms = {10, 10}, .count = 2, .marks = 2U});
@@ -88,24 +143,24 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_HitTwice_If_AnimationHa
     const Weapon blade{};
     type.weapon.at(1) = &blade;
     recordEvents();
-    startCloseCombat(*game, *shooter);
-    shooter->recoilPending = target->recoilPending = false;
+    charge();
+    tick(5);
     const battle_event::CloseCombatHit hit{.unitIndex = 0, .weapon = &blade};
 
-    advanceCloseCombat(*game, 5);
+    tick(5);
     CHECK(std::ranges::count(events, Event{hit}) == 0);
-    advanceCloseCombat(*game, 5);
+    tick(5);
     CHECK(std::ranges::count(events, Event{hit}) == 1);
 
     for (int step = 0; step < 6; step++)
     {
-        advanceCloseCombat(*game, 5);
+        tick(5);
     }
 
     CHECK(std::ranges::count(events, Event{hit}) == 2);
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StayQuiet_If_AnimationHasNoMark", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_StayQuiet_If_AnimationHasNoMark", "[battle][close-combat]")
 {
     recordEvents();
     fight();
@@ -113,17 +168,37 @@ TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_StayQuiet_If_AnimationH
         events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatHit>(event); }));
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_CountEngagements", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_CountEngagements", "[battle][close-combat]")
 {
     type.closeAssaultFactor = 20;
     fight();
     CHECK(shooter->engagements == 1);
 }
 
-TEST_CASE_METHOD(CloseCombat, "AdvanceCloseCombat_Should_WaitForAttack", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_WaitForAttack", "[battle][close-combat]")
 {
     type.closeAssaultFactor = 20;
-    startCloseCombat(*game, *shooter);
-    advanceCloseCombat(*game, 1000);
+    charge();
+    tick(1000);
     CHECK_FALSE(lost(*target));
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_LeaveBothCombatantsStandingOnATie", "[battle][close-combat]")
+{
+    type.closeAssaultFactor = 2;
+    fight();
+    CHECK_FALSE(lost(*shooter));
+    CHECK_FALSE(lost(*target));
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_ApplyTheExtraDamageDieToTheWinningMargin", "[battle][close-combat]")
+{
+    const bool extra = GENERATE(false, true);
+    CAPTURE(extra);
+    type.closeAssaultFactor = 5;
+    gun.flags = extra ? 0x400U : 0U;
+    foe.hits = 10;
+    target->flags |= unit_flag::multipleHits;
+    fight();
+    CHECK(target->hitsTaken == (extra ? 6 : 3));
 }
