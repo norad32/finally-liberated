@@ -467,6 +467,15 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_EndThePhase_If_NoGroundUnitOrStrike
     CHECK(session->currentPlayer == 0);
 }
 
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ClearTheSelectionAtHandover_If_TheDetachmentIsSpent", "[battle][ai]")
+{
+    commitDetachment();
+    target->shotsRemaining = 0;
+    decide();
+    REQUIRE(battle->activity.is(BattleActivity::Handover));
+    CHECK(battle->noSelection);
+}
+
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_RecallASpentFlyerBeforeFiringOnTheGround", "[battle][ai]")
 {
     const UnitType strikeCraftType{.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
