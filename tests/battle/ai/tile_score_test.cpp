@@ -126,6 +126,46 @@ TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_IgnoreHiddenEnemies", "[ba
     CHECK(chosenRow() == (visible ? 48 : 12));
 }
 
+TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_CountEveryVisibleTileOfALargeEnemy", "[battle][ai]")
+{
+    const bool wide = GENERATE(false, true);
+    CAPTURE(wide);
+    arm();
+    vehicle.flags |= unit_type_flag::wide;
+    vehicle.footprintByFacing.front() = 1;
+    enemy(10, 14).position.facing = 4;
+    enemy(10, 51).position.facing = wide ? 0 : 4;
+    CHECK(chosenRow() == (wide ? 48 : 12));
+}
+
+TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_CountOnlyTheOnMapPartOfAFlankingVehicle", "[battle][ai]")
+{
+    arm();
+    vehicle.flags |= unit_type_flag::wide;
+    vehicle.footprintByFacing.front() = 0x40;
+    enemy(10, 14).position.facing = 4;
+    enemy(0, 48);
+    CHECK(chosenRow() == 12);
+}
+
+TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_IgnoreAParkedOrDestroyedEnemy", "[battle][ai]")
+{
+    const bool parked = GENERATE(false, true);
+    CAPTURE(parked);
+    arm();
+    if (parked)
+    {
+        weapon.range = 16;
+        enemy(10, 51);
+        enemy(10, -2);
+    }
+    else
+    {
+        enemy(10, 51).flags |= unit_flag::destroyed;
+    }
+    CHECK(chosenRow() == (parked ? 48 : 12));
+}
+
 TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_StopRewardingSightAfterTheSecondEnemy", "[battle][ai]")
 {
     const int count = GENERATE(0, 1, 2);

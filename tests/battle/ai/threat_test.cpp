@@ -15,6 +15,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace
 {
@@ -69,6 +70,27 @@ struct Threat : test_support::TwoUnits
         session->quickBattleRegion.objectiveCount = 1;
         session->quickBattleRegion.objectives.front() = {22, 14};
         session->objectiveOwner.front() = owner;
+    }
+
+    void crossroads() const
+    {
+        shooter->flags |= unit_flag::destroyed;
+        target->movementPoints = 2;
+        for (int row = 10; row <= 18; row++)
+        {
+            tile(row) = {};
+        }
+        session->quickBattleRegion.objectiveCount = 2;
+        session->quickBattleRegion.objectives.front() = {10, 11};
+        session->quickBattleRegion.objectives.at(1) = {10, 17};
+        session->objectiveOwner.fill(-1);
+    }
+
+    void expectAdvance(int row)
+    {
+        REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop);
+        CHECK(std::ranges::contains(
+            events, Event{battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = 1, .x = 10, .y = row}}));
     }
 };
 
@@ -185,4 +207,72 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhe
     ally.detachment = 1;
     ally.flags |= unit_flag::done;
     CHECK(takesCover() == (company == 0));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_UseTheLastObjectiveWhenTwoRoutesCostTheSame", "[battle][ai]")
+{
+    const bool reverse = GENERATE(false, true);
+    CAPTURE(reverse);
+    crossroads();
+    auto & objectives = session->quickBattleRegion.objectives;
+    if (reverse)
+    {
+        std::swap(objectives.front(), objectives.at(1));
+    }
+    expectAdvance(reverse ? 13 : 15);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_PreferTheCheaperRouteBetweenNeutralObjectives", "[battle][ai]")
+{
+    const int row = GENERATE(11, 17);
+    CAPTURE(row);
+    crossroads();
+    tile(row).terrain = board::roadTerrain;
+    expectAdvance(row == 11 ? 13 : 15);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_BypassAnUnreachableObjective", "[battle][ai]")
+{
+    crossroads();
+    tile(16).sealed = true;
+    expectAdvance(13);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_LeaveANearbyFriendlyObjectiveForAnUnclaimedOne", "[battle][ai]")
+{
+    crossroads();
+    session->objectiveOwner.at(1) = 1;
+    session->quickBattleRegion.objectives.at(1) = {10, 16};
+    expectAdvance(13);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayOnTheShortRouteWhenTheOtherObjectiveIsTwiceAsFar", "[battle][ai]")
+{
+    crossroads();
+    session->quickBattleRegion.objectives.front() = {10, 10};
+    session->quickBattleRegion.objectives.at(1) = {10, 16};
+    expectAdvance(15);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_ReconsiderOpenGroundWhenTwoDistantObjectivesAreHeld", "[battle][ai]")
+{
+    const int count = GENERATE(1, 2);
+    CAPTURE(count);
+    shooter->flags |= unit_flag::destroyed;
+    tile(13) = {};
+    hold(1);
+    session->quickBattleRegion.objectiveCount = static_cast<uint32_t>(count);
+    session->quickBattleRegion.objectives.at(1) = {0, 0};
+    session->objectiveOwner.at(1) = 1;
+    CHECK(takesCover() == (count == 2));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreRoutedNeighboursWhenSpacingAFormation", "[battle][ai]")
+{
+    shooter->flags |= unit_flag::destroyed;
+    const bool routed = GENERATE(false, true);
+    CAPTURE(routed);
+    Unit & neighbour = add(foe, 1, {.x = 10, .y = 12});
+    neighbour.flags = unit_flag::done | (routed ? unit_flag::routed : 0U);
+    CHECK(takesCover() == routed);
 }
