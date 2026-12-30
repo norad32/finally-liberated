@@ -27,3 +27,15 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_IgnoreWreck_If
     resolve();
     CHECK(battle->lossCount == 0);
 }
+
+TEST_CASE_METHOD(test_support::Impact,
+                 "AdvanceProjectiles_Should_SpareTheOccupantOfAnUntargetedWarpMissileTile",
+                 "[battle][weapons]")
+{
+    Projectile & shot = land(warp);
+    shot.target = -1;
+    shot.data = WarpShot{.damage = 4};
+    resolve();
+    CHECK_FALSE(destroyed());
+    CHECK(battle->shotCount == 0);
+}

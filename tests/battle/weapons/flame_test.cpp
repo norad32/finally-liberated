@@ -29,12 +29,7 @@ struct Flame : test_support::Impact
         REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
         REQUIRE(battle->shotCount == 1);
 
-        for (int i = 0; (i < 1000) && (battle->shotCount != 0); i++)
-        {
-            advanceProjectiles(*game, 10);
-        }
-
-        REQUIRE(battle->shotCount == 0);
+        finishVolley();
     }
 
     Unit & addFoe(Position position) { return add(foe, 1, position); }
@@ -95,6 +90,33 @@ TEST_CASE_METHOD(Flame, "Flame_Should_StrikeEachInfantrySquadMember", "[battle][
     makeSquad();
     fire();
     CHECK(squadMembers() == 0);
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_StrikeACavalrySquadOnlyOnce", "[battle][weapons]")
+{
+    makeSquad();
+    foe.flags = unit_type_flag::cavalry;
+    fire();
+    CHECK(squadMembers() == 4);
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_SpareTheShootersOwnExtendedFootprint", "[battle][weapons]")
+{
+    type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
+    type.footprintByFacing.at(4) = 0x10;
+    type.combinedFootprint = 0x10;
+    fire();
+    REQUIRE(target->isDestroyed());
+    CHECK_FALSE(shooter->isDestroyed());
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_BurnTheInwardFlankAlongTheWesternEdge", "[battle][weapons]")
+{
+    shooter->position.x = 0;
+    target->position.x = 0;
+    const Unit & beside = addFoe({.x = 1, .y = 14});
+    fire();
+    CHECK(beside.isDestroyed());
 }
 
 TEST_CASE_METHOD(Flame, "Flame_Should_SpendAVoidShieldBeforeDamagingTheHull", "[battle][weapons]")

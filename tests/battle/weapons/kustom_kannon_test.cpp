@@ -115,6 +115,21 @@ TEST_CASE_METHOD(Kannon, "Fire_Should_SpaceKustomKannonHitsByTwoHundredMilliseco
     CHECK(battle->shots.at(1).flight.delay - battle->shots.front().flight.delay == 200);
 }
 
+TEST_CASE_METHOD(Kannon, "Fire_Should_SendMissedKustomKannonRoundsTogetherPastTheTarget", "[battle][kustom_kannon]")
+{
+    type.baseHitChance.front() = 0;
+    fire(11);
+    REQUIRE(battle->shotCount == 2);
+    for (int i = 0; i < battle->shotCount; i++)
+    {
+        const auto & round = battle->shots.at(i);
+        REQUIRE(round.result == combat::ImpactResult::None);
+        CHECK(round.flight.delay == 1);
+    }
+    finishVolley();
+    CHECK_FALSE(target->isDestroyed());
+}
+
 TEST_CASE_METHOD(Kannon, "Fire_Should_RepeatTheLastPenetrationWhenTheNextKustomKannonRoundMisses", "[battle][kustom_kannon]")
 {
     type.baseHitChance.front() = 40;

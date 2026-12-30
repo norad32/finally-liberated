@@ -56,6 +56,18 @@ TEST_CASE_METHOD(ForceBubble, "Fire_Should_FireNothing_If_ChukkaTargetsInfantry"
     CHECK(shooter->shotsRemaining == 0);
 }
 
+TEST_CASE_METHOD(ForceBubble, "AdvanceProjectiles_Should_LeaveTheForceBubbleInPlaceWhenTheBeamEnds", "[battle][weapons]")
+{
+    type.weapon.front() = &chukka;
+    game->random.counter = 0;
+    REQUIRE(fire());
+    REQUIRE(isInForceBubble(*target));
+    REQUIRE(battle->shotCount > 0);
+    finishVolley();
+    CHECK(isInForceBubble(*target));
+    CHECK_FALSE(target->isDestroyed());
+}
+
 TEST_CASE_METHOD(ForceBubble, "Fire_Should_HitShooter_If_ItIsInForceBubble", "[battle][weapons]")
 {
     type.baseHitChance.front() = 0;

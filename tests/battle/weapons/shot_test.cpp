@@ -3,6 +3,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -11,6 +12,13 @@
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyVehicle_If_ShotPenetrates", "[battle][weapons]")
 {
     hit();
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyAVehicleOnAPenetratingSnapperHit", "[battle][weapons]")
+{
+    land(weapon_flag::specialClass | 5U).land(combat::ImpactResult::Penetrated);
+    resolve();
     CHECK(destroyed());
 }
 
