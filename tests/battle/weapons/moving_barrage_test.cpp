@@ -195,6 +195,23 @@ TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerThePulsaRokkitEastO
     CHECK(sameTile(battle->shots.front().tile, {.x = 4, .y = 12}));
 }
 
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_KeepTheRokkitOnTheMap_If_VorticesCoverTheWholeRow", "[battle][weapons]")
+{
+    session->map.width = 72;
+    session->map.tiles.allocate(size_t{72} * size);
+    REQUIRE(session->map.tiles);
+    for (int column = 2; column < session->map.width; column += 4)
+    {
+        weapon::markVortex(session->map, {.x = column, .y = 12});
+    }
+    game->random.counter = 0;
+    fireIntoField(12, 0, 0);
+    const Projectile & shot = battle->shots.front();
+    REQUIRE(mapTile(session->map, shot.tile.x, shot.tile.y));
+    CHECK(shot.tile.y == 12);
+    CHECK_FALSE(std::get<PulsaShot>(shot.data).offMap);
+}
+
 TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_LoseAPulsaRokkitScatteredPastTheEasternEdge", "[battle][weapons]")
 {
     game->random.counter = 5;
