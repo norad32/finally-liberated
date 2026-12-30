@@ -250,6 +250,14 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhi
     CHECK(takesCover() == (company == 0));
 }
 
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreInactiveOrRoutedAlliesWhileComparingExposure", "[battle][ai]")
+{
+    const auto flags = GENERATE(unit_flag::routed, unit_flag::embarked, unit_flag::destroyed);
+    CAPTURE(flags);
+    add(foe, 1, {.x = 10, .y = 7}).flags = unit_flag::done | flags;
+    CHECK_FALSE(takesCover());
+}
+
 TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_UseTheLastObjective_If_TwoRoutesCostTheSame", "[battle][ai]")
 {
     const bool reverse = GENERATE(false, true);

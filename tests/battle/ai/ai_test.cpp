@@ -373,6 +373,9 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_NotChooseADisabledOrMissingGun", "[
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferAWinningChargeToAnUnlikelyShot", "[battle][ai]")
 {
+    const auto passenger = GENERATE(unit_flag::embarked, unit_flag::destroyed);
+    CAPTURE(passenger);
+    add(type, 0, shooter->position).flags = passenger;
     timing->closeCombat.front().fill({.ms = {10}, .count = 1});
     foe.closeAssaultFactor = 10;
     foe.baseHitChance.front() = 10;
@@ -470,6 +473,16 @@ TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_RecallStrikeCraftWithoutAPenetra
     CHECK(battle->shotCount == 0);
 }
 
+TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_FinishAnImmobileStrikeCraftWithoutAPenetrableTarget", "[battle][ai]")
+{
+    commitDetachment();
+    target->movementPoints = 0;
+    type.armour.front().fill(100);
+    decide();
+    CHECK((target->flags & unit_flag::done) != 0U);
+    CHECK(battle->shotCount == 0);
+}
+
 TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_FlyIntoRangeBeforeFiring", "[battle][ai]")
 {
     gun.range = 2;
@@ -482,7 +495,12 @@ TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_FlyIntoRangeBeforeFiring", "[bat
 TEST_CASE_METHOD(AirStrike, "GiveAiOrder_Should_PreferCoverToTheFirstOpenFiringPosition", "[battle][ai]")
 {
     const int column = GENERATE(9, 11);
-    CAPTURE(column);
+    const bool defended = GENERATE(false, true);
+    CAPTURE(column, defended);
+    session->armies.front().companies = 1;
+    const Weapon defence{.range = 10, .rateOfFire = 1};
+    type.weapon.front() = defended ? &defence : nullptr;
+    type.cost = 10;
     gun.range = 2;
     Tile * cover = mapTile(session->map, column, 10);
     REQUIRE(cover);
