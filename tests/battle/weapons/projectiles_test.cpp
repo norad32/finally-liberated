@@ -105,6 +105,16 @@ TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_PreserveAnOverloadingTower", "[ba
     CHECK(battle.shotCount == 1);
 }
 
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_WaitForTheShotToReachTheDeflector", "[battle][projectiles]")
+{
+    auto & shot = launch(combat::ImpactResult::Deflected, 10);
+    shot.redirected = true;
+    advanceProjectiles(*game, 9);
+    REQUIRE(game->session.battle->shotCount == 1);
+    CHECK(shot.redirected);
+    CHECK(shot.flight.remaining == 1);
+}
+
 TEST_CASE_METHOD(Volley, "ReleaseMisses_Should_KeepABlastWithoutADirectHit", "[battle][projectiles]")
 {
     weapon.flags = weapon_flag::indirectClass;
