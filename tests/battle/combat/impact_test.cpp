@@ -1,8 +1,10 @@
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -90,6 +92,31 @@ TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_TestAnAreaShotAgainstThe
     deflect(1);
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->shots.front().redirected == example.redirected);
+}
+
+TEST_CASE_METHOD(Deflection,
+                 "AdvanceProjectiles_Should_FollowTheDragsterOnlyWhenTheSecondShieldSourceIsFound",
+                 "[battle][impact]")
+{
+    const int column = GENERATE(12, 14);
+    CAPTURE(column);
+    const UnitType dragster{.key = unit_key::dragster, .flags = unit_type_flag::vehicle};
+    add(dragster, 1, {.x = column, .y = 12});
+    rebuildDeflectorShields(*session);
+    game->random.counter = 19;
+    deflect(1);
+    REQUIRE(battle->shotCount == 1);
+    REQUIRE(battle->shots.front().redirected);
+    CHECK(battle->shots.front().target == (column == 12 ? 1 : 2));
+}
+
+TEST_CASE_METHOD(Deflection, "RebuildDeflectorShields_Should_ClipTheFieldAtTheWesternEdge", "[battle][impact]")
+{
+    const UnitType dragster{.key = unit_key::dragster, .flags = unit_type_flag::vehicle};
+    add(dragster, 1, {.x = 0, .y = 10});
+    rebuildDeflectorShields(*session);
+    CHECK((tile(4, 10).feature & 8U) != 0U);
+    CHECK((tile(6, 10).feature & 8U) == 0U);
 }
 
 TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_EndTheReaction_If_ADeflectedShotHitsNothing", "[battle][impact]")

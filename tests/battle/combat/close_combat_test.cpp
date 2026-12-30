@@ -71,6 +71,19 @@ TEST_CASE_METHOD(CloseCombat, "DispatchActivity_Should_GiveUp_If_TargetIsGone", 
     CHECK(battle->activity.idle());
 }
 
+TEST_CASE_METHOD(CloseCombat,
+                 "DispatchActivity_Should_CancelTheAttackIfTheTargetIsClearedDuringTheTurn",
+                 "[battle][close-combat]")
+{
+    target->position.facing = board::standing(4);
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::FacingEnemy));
+    shooter->target = -1;
+    dispatchActivity(*game);
+    CHECK(battle->activity.idle());
+    CHECK(target->engagements == 0);
+}
+
 TEST_CASE_METHOD(CloseCombat, "Charge_Should_SpendMovement", "[battle][close-combat]")
 {
     charge();
@@ -166,6 +179,52 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_StayQuiet_If_AnimationHasNoMark
     fight();
     CHECK(std::ranges::none_of(
         events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatHit>(event); }));
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_UseTheLastBankUnlessTheSecondWeaponIsRequired", "[battle][close-combat]")
+{
+    const bool second = GENERATE(false, true);
+    CAPTURE(second);
+    const Weapon blade{};
+    const Weapon claw{};
+    type.count = 3;
+    type.split = 1;
+    type.lastBankStarts.at(1) = 2;
+    type.weapon.at(1) = &blade;
+    type.weapon.at(2) = &claw;
+    if (second)
+    {
+        type.flags |= unit_type_flag::hitsWithSecondWeapon;
+    }
+    timing->closeCombat.front().fill({.ms = {10, 10}, .count = 2, .marks = 2U});
+    recordEvents();
+    fight();
+    const battle_event::CloseCombatHit hit{.unitIndex = 0, .weapon = second ? &blade : &claw};
+    CHECK(std::ranges::count(events, Event{hit}) == 2);
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_PlayTheEntrenchedDefendersOwnAttackMarks", "[battle][close-combat]")
+{
+    target->entrenched = true;
+    foe.count = 1;
+    foe.weapon.front() = &gun;
+    timing->closeCombat.back().fill({.ms = {10, 10}, .count = 2, .marks = 2U});
+    recordEvents();
+    charge();
+    tick(5);
+    tick(10);
+    CHECK(std::ranges::count(events, Event{battle_event::CloseCombatHit{.unitIndex = 1, .weapon = &gun}}) == 1);
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_CountOnlyTheDefenderAfterASuccessfulSpecialAssault", "[battle][close-combat]")
+{
+    type.flags |= unit_type_flag::closeCombatTrait;
+    foe.flags = unit_type_flag::infantry;
+    game->random.counter = 1;
+    fight();
+    REQUIRE(lost(*target));
+    CHECK(shooter->engagements == 0);
+    CHECK(target->engagements == 1);
 }
 
 TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_CountEngagements", "[battle][close-combat]")
