@@ -170,6 +170,19 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_LeaveTheGroundIntactWit
     CHECK(field->map.buildings == 0);
 }
 
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_StopAddingCratersAtTheSavedBuildingLimit", "[battle][map]")
+{
+    const int count = GENERATE(65534, 65535);
+    CAPTURE(count);
+    Map & map = field->map;
+    map.objects.allocate(count);
+    REQUIRE(map.objects);
+    map.buildings = count;
+    blast();
+    REQUIRE(map.buildings == 65535);
+    CHECK(std::string_view{map.objects.at(65534).name.data()} == (count == 65534 ? "A_HOLE1" : ""));
+}
+
 TEST_CASE_METHOD(Bombardment,
                  "AdvanceProjectiles_Should_LeaveExistingBuildingsIntact_If_ACraterCannotBeAllocated",
                  "[battle][map]")
@@ -299,6 +312,19 @@ TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_ReportInsufficientMemory"
     const bool restored = restoreBuildings(std::array{tower}, field->map);
     REQUIRE(failure.triggered());
     CHECK_FALSE(restored);
+}
+
+TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_AllowAnotherAttemptAfterAnAllocationFailure", "[battle][map]")
+{
+    const std::array records{tower};
+    {
+        const test_support::AllocationFailure failure;
+        const bool restored = restoreBuildings(records, field->map);
+        REQUIRE(failure.triggered());
+        REQUIRE_FALSE(restored);
+    }
+    REQUIRE(restoreBuildings(records, field->map));
+    CHECK(findDamageable(field->map, 4, 2) != nullptr);
 }
 
 TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_RejectATruncatedRecord", "[battle][map]")
