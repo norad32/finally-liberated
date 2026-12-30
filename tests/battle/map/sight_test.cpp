@@ -1,10 +1,16 @@
-#include "battle/map/sight.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/state.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/catalogue.hpp"
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -54,20 +60,6 @@ TEST_CASE_METHOD(Ridge, "LineOfSight_Should_IgnoreFeatureOnTargetTile", "[battle
 {
     obstacle().feature = 0xf0;
     CHECK(hasLineOfSight(map, 2, 0, 1, 4, 0, 1));
-}
-
-TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_StopAtFirstDeflectorShieldAlongRay", "[battle][sight]")
-{
-    obstacle() = Tile{.feature = 8};
-    map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    const auto shieldTile = traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true);
-    CHECK((shieldTile && (shieldTile->column == 4)));
-}
-
-TEST_CASE_METHOD(Ridge, "TraceShotObstruction_Should_IgnoreDeflectorShieldBehindRidge", "[battle][sight]")
-{
-    map.tiles.at((6 * map.height) + map_limits::rowBias).feature = 8;
-    CHECK_FALSE(traceShotObstruction(map, {.x = 2, .y = 0}, {.x = 8, .y = 0}, true));
 }
 
 TEST_CASE("SightHeight_Should_FollowAltitude", "[battle][sight]")
@@ -132,7 +124,73 @@ struct Scouts
     }
 };
 
+struct ShieldedRay : Scouts
+{
+    BattleGame game{.battlefield = *battlefield};
+    Weapon gun{.range = 10, .penetration = 50, .rateOfFire = 1};
+    UnitType tank{.flags = unit_type_flag::vehicle, .count = 1};
+    UnitTiming timing{};
+
+    ShieldedRay()
+    {
+        battlefield->battle = std::make_unique<Battle>();
+        battlefield->battle->deflectorShields = true;
+        tank.weapon.front() = &gun;
+        tank.weaponsInSlot.front() = 1;
+        tank.baseHitChance.front() = 100;
+        scout->unitType = enemy->unitType = &tank;
+        scout->timing = enemy->timing = &timing;
+        scout->shotsRemaining = 1;
+        scout->position.facing = board::standing(2);
+        enemy->position.x = 8;
+        game.random.counter = 0;
+    }
+
+    Tile & at(int column)
+    {
+        Tile * tile = mapTile(battlefield->map, column, 1);
+        REQUIRE(tile);
+        return *tile;
+    }
+
+    const Projectile & fire()
+    {
+        REQUIRE(submit(game, battle_order::Fire{.target = 1}));
+        REQUIRE(battlefield->battle->shotCount == 1);
+        return battlefield->battle->shots.front();
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(ShieldedRay, "Fire_Should_StopAtFirstDeflectorShieldAlongRay", "[battle][sight]")
+{
+    at(4).feature = 8;
+    at(6).feature = 8;
+    const auto & shot = fire();
+    REQUIRE(shot.redirected);
+    CHECK(sameTile(shot.tile, {.x = 4, .y = 1}));
+}
+
+TEST_CASE_METHOD(ShieldedRay, "Fire_Should_IgnoreDeflectorShieldBehindRidge", "[battle][sight]")
+{
+    scout->altitude = enemy->altitude = board::elevationStep;
+    at(4).flags = 0x10;
+    at(6).feature = 8;
+    CHECK(fire().result == combat::ImpactResult::Penetrated);
+}
+
+TEST_CASE_METHOD(ShieldedRay, "Fire_Should_SkipShieldCoverageStartingAtTheMuzzle", "[battle][sight]")
+{
+    at(2).feature = at(4).feature = at(6).feature = 8;
+    CHECK(fire().result == combat::ImpactResult::Penetrated);
+}
+
+TEST_CASE_METHOD(ShieldedRay, "Fire_Should_BypassAContinuousShieldReachingTheMapEdge", "[battle][sight]")
+{
+    at(2).feature = at(4).feature = at(6).feature = at(8).feature = 8;
+    CHECK(fire().result == combat::ImpactResult::Penetrated);
+}
 
 TEST_CASE_METHOD(Scouts, "UpdateLinesOfSight_Should_RevealBothUnitsOnOpenGround", "[battle][sight]")
 {
