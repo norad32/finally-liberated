@@ -2,6 +2,8 @@
 #include "support/sprite_files.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <filesystem>
+#include <string>
 #include <vector>
 
 namespace
@@ -15,7 +17,7 @@ struct Deployment : test_support::SpriteFiles
         game->session.units.front().unitType = &type;
     }
 
-    void directions(uint32_t count, int16_t duration = 10) const
+    static std::string idleSet(uint32_t count, int16_t duration = 10)
     {
         std::vector<test_support::Action> idle;
         idle.reserve(count);
@@ -25,9 +27,14 @@ struct Deployment : test_support::SpriteFiles
             idle.push_back({.key = i, .steps = {{.duration = duration}}});
         }
 
+        return test_support::actionSet(idle);
+    }
+
+    void directions(uint32_t count, int16_t duration = 10) const
+    {
         write("set.muk",
               test_support::archive({
-                  {"set0001.bin", test_support::actionSet(idle)},
+                  {"set0001.bin", idleSet(count, duration)},
                   {"set0893.bin", test_support::actionSet({{.key = 0, .steps = {{}}}})},
               }));
     }
@@ -38,6 +45,14 @@ struct Deployment : test_support::SpriteFiles
 TEST_CASE_METHOD(Deployment, "LoadSprites_Should_LoadAllFacingsFromOneSheet", "[render][sheets]")
 {
     directions(8);
+    CHECK(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(Deployment, "LoadSprites_Should_DeployUnit_If_OnlyItsMarkerIsArchived", "[render][sheets]")
+{
+    REQUIRE(std::filesystem::create_directory(root / "set"));
+    write("set/set0001.bin", idleSet(8));
+    write("set.muk", test_support::archive({{"set0893.bin", test_support::actionSet({{.key = 0, .steps = {{}}}})}}));
     CHECK(loadSprites(game.get()));
 }
 
