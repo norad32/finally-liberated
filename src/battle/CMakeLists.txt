@@ -1,8 +1,8 @@
 add_fl_library(fl_battle)
-target_link_libraries(fl_battle
+target_link_libraries(
+    fl_battle
     PUBLIC fl_io
-    PRIVATE fl_platform
-)
+    PRIVATE fl_platform)
 
 add_subdirectory(ai)
 add_subdirectory(board)
