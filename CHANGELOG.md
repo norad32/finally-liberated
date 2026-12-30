@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When a unit cannot fit into its new formation or use a tile vacated by its detachment, it takes the first free tile it can use in a deployment area.
 - After losing the defence on campaign turn 9, a surviving regiment can attack first and the battle autosave works again. ([#31](https://github.com/norad32/finally-liberated/issues/31))
 - Mobile Ork regiments attack when they meet one of your regiments after campaign turn 9. ([#32](https://github.com/norad32/finally-liberated/issues/32))
 - After a successful defence, destroyed detachments leave free detachment slots and damaged detachments keep their surviving units. ([#33](https://github.com/norad32/finally-liberated/issues/33))

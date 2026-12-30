@@ -6,6 +6,7 @@
 #include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
@@ -126,6 +127,33 @@ void arrangeFormation(std::span<Unit> units, int facing, int width)
     }
 }
 
+bool findVacancy(const Battlefield & battlefield, Unit & unit, int facing, std::span<const Position> saved)
+{
+    for (const Position position : saved)
+    {
+        if (canDeployAt(battlefield, unit, position.x, position.y))
+        {
+            unit.position = {.x = position.x, .y = position.y, .facing = board::standing(facing)};
+            return true;
+        }
+    }
+
+    const Map & map = battlefield.map;
+    for (int x = 0; x < map.width; x++)
+    {
+        for (int y = -map_limits::rowBias; y < map.height - map_limits::rowBias; y++)
+        {
+            if (canDeployAt(battlefield, unit, x, y))
+            {
+                unit.position = {.x = x, .y = y, .facing = board::standing(facing)};
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const Unit & first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
@@ -161,24 +189,20 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const U
 
     for (int i = 0; i < n; i++)
     {
-        if (battlefield.units.at(battlefield.selected + i).position.y >= 0)
+        Unit & unit = battlefield.units.at(battlefield.selected + i);
+        if (unit.position.y >= 0)
         {
             continue;
         }
 
-        for (int j = -1; j < n; j++)
+        const Position previous = saved.at(i);
+        if (canDeployAt(battlefield, unit, previous.x, previous.y))
         {
-            const Position position = saved.at(j < 0 ? i : j);
-
-            if (canDeployAt(battlefield, battlefield.units.at(battlefield.selected + i), position.x, position.y))
-            {
-                battlefield.units.at(battlefield.selected + i).position =
-                    Position{.x = position.x, .y = position.y, .facing = board::standing(facing)};
-                break;
-            }
+            unit.position = {.x = previous.x, .y = previous.y, .facing = board::standing(facing)};
+            continue;
         }
 
-        if (battlefield.units.at(battlefield.selected + i).position.y < 0)
+        if (!findVacancy(battlefield, unit, facing, std::span{saved}.first(n)))
         {
             for (int j = 0; j < n; j++)
             {
@@ -200,7 +224,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const U
 } // namespace
 
 /* Vacate the entire detachment before testing offsets. An unavailable tile falls back to
-   the unit's old position, then the others' positions. */
+   the unit's old position, then the others' positions, then the first vacancy by column. */
 bool placeSelected(Battlefield & battlefield, int x, int y, int facing)
 {
     Unit & first = battlefield.units.at(battlefield.selected);
