@@ -48,9 +48,9 @@ struct Firing : test_support::TwoUnits
         type.weapon.at(1) = &weapon;
     }
 
-    void offerSnapFire()
+    void offerSnapFire(int unitIndex = 1)
     {
-        session->selected = 1;
+        session->selected = unitIndex;
         battle->activity.pause(1);
         StepView view;
         REQUIRE(stepBattle(*game, 1, view));
@@ -164,6 +164,14 @@ TEST_CASE_METHOD(Firing, "Fire_Should_ClearADestroyedTargetEvenWithoutShotsRemai
     target->flags |= unit_flag::destroyed;
     CHECK_FALSE(submit(*game, battle_order::Fire{.target = 1}));
     CHECK(shooter->target == -1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_RefuseAnEmptyWeaponBankWithoutATarget", "[battle][firing]")
+{
+    shooter->shotsRemaining = 0;
+    shooter->target = -1;
+    CHECK_FALSE(submit(*game, battle_order::Fire{}));
+    CHECK(battle->shotCount == 0);
 }
 
 TEST_CASE_METHOD(Firing, "Fire_Should_KeepAMissedShotInFlightDuringAComputerVolley", "[battle][firing]")
@@ -360,6 +368,35 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_ChooseTheHigherWeaponBank_If_SnapFir
     offerSnapFire();
     REQUIRE(battle->shotCount == 1);
     CHECK(shooter->snapFireShots == 1);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_LeaveTheIntermediateFacingClearAfterTwoSnapFireTurns", "[battle][firing]")
+{
+    session->zoom = 2;
+    session->search.routeCosts.allocate(size_t{size} * size);
+    REQUIRE(session->search.routeCosts);
+    type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
+    type.footprintByFacing.front() = 1;
+    type.footprintByFacing.at(4) = 0x10;
+    type.footprintByFacing.at(2) = 4;
+    type.combinedFootprint = 0x15;
+    secondGun(gun);
+    type.split = 1;
+    shooter->shotsRemaining = shooter->snapFireShots = 0x11;
+    shooter->position.facing = board::standing(0);
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    REQUIRE(board::facing(shooter->position.facing) == 4);
+    offerSnapFire();
+    Unit & second = add(foe, 1, {.x = 16, .y = 10});
+    second.flags |= unit_flag::acted;
+    offerSnapFire(session->unitIndex(second));
+    REQUIRE(board::facing(shooter->position.facing) == 2);
+    const UnitType squad{.flags = unit_type_flag::infantry};
+    Unit & scout = add(squad, 0, {.x = 8, .y = 11});
+    scout.movementPoints = 2;
+    session->selected = session->unitIndex(scout);
+    CHECK(withinMovement(*session, 10, 11));
 }
 
 TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepSnapFireInReserveBehindARidge", "[battle][firing]")

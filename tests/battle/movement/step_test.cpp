@@ -203,6 +203,38 @@ TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfATurningVehicle",
     CHECK_FALSE(withinMovement(*session, column, 10));
 }
 
+TEST_CASE_METHOD(Advance, "Move_Should_ClearTheOldFootprintAfterTurningForSnapFire", "[battle][step]")
+{
+    session->zoom = 2;
+    type.flags |= unit_type_flag::wide;
+    type.footprintByFacing.front() = 1;
+    type.footprintByFacing.at(4) = 0x10;
+    type.combinedFootprint = 0x11;
+    timing->drive.front().at(4) = {.steps = {{{.ms = 10, .dy = 2}}}, .count = 1};
+    shooter->flags |= unit_flag::footprintPending;
+    shooter->snapFireShots = 1;
+    target->flags |= unit_flag::acted;
+    foe.armour.front().fill(10);
+    session->selected = 1;
+    battle->activity.pause(1);
+    tick();
+    REQUIRE(shooter->snapFireShots == 0);
+    REQUIRE(board::facing(shooter->position.facing) == 4);
+    finishVolley();
+    battle->activity.pause(1);
+    tick();
+    REQUIRE(battle->activity.idle());
+    session->selected = 0;
+    move(11);
+    finish();
+    REQUIRE(shooter->position.y == 11);
+    const UnitType infantry{.flags = unit_type_flag::infantry};
+    Unit & scout = add(infantry, 0, {.x = 8, .y = 9});
+    scout.movementPoints = 2;
+    session->selected = session->unitIndex(scout);
+    CHECK(withinMovement(*session, 10, 9));
+}
+
 TEST_CASE_METHOD(Advance, "WithinMovement_Should_KeepTheClickedTileInRange_If_ContactEndsBeforeTheRoutePoll", "[battle][step]")
 {
     battle->activity.wait(1);
