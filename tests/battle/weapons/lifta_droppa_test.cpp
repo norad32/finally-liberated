@@ -1,6 +1,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
@@ -8,6 +9,8 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
+#include <algorithm>
+#include <array>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -183,6 +186,96 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_ReleaseABeamAf
     target->flags |= unit_flag::destroyed;
     resolve();
     CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_ReleaseTheFirstBeamAfterOneHundredMilliseconds", "[battle][lifta_droppa]")
+{
+    fire(0);
+    REQUIRE(battle->shotCount == 2);
+    advanceProjectiles(*game, 99);
+    REQUIRE(battle->shotCount == 2);
+    advanceProjectiles(*game, 1);
+    CHECK(battle->shotCount == 1);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_StartTheGlowWhenTheFirstBeamArrives", "[battle][lifta_droppa]")
+{
+    const bool wide = GENERATE(false, true);
+    CAPTURE(wide);
+    if (wide)
+    {
+        foe.flags |= unit_type_flag::wide;
+    }
+    battle->timing.liftBeam.front() = {.ms = {10, 20}, .count = 2};
+    battle->timing.liftBeam.back() = {.ms = {20, 10}, .count = 2};
+    fire(0);
+    advanceProjectiles(*game, 100);
+    REQUIRE(battle->shotCount == 1);
+    resolve();
+    advanceProjectiles(*game, 10);
+    CHECK(std::get<LiftBeam>(battle->shots.front().data).glowFrame == (wide ? 0 : 1));
+    advanceProjectiles(*game, 20);
+    CHECK(std::get<LiftBeam>(battle->shots.front().data).glowFrame == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_KeepTheGlowOnTheLiftedUnit", "[battle][lifta_droppa]")
+{
+    land(lifta).data = LiftBeam{.first = true};
+    auto & other = land(lifta);
+    other.target = 0;
+    other.flight.remaining = 100;
+    other.data = LiftBeam{.last = true};
+    auto & middle = land(lifta);
+    middle.flight.remaining = 100;
+    middle.data = LiftBeam{};
+    resolve();
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.front().data).glowDelay == 0);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).glowDelay == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_KeepTheVehicleAliveUntilItsDropEnds", "[battle][lifta_droppa]")
+{
+    timing->drive.front().front() = {.steps = {{{.ms = 10}}}, .count = 1};
+    auto & beam = land(lifta);
+    beam.data = LiftBeam{.last = true};
+    beam.tile.x = 9;
+    advanceProjectiles(*game, 20);
+    REQUIRE_FALSE(destroyed());
+    REQUIRE(battle->shotCount == 1);
+    resolve();
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_DestroyEveryMemberOfALiftedSquad", "[battle][lifta_droppa]")
+{
+    makeSquad();
+    land(lifta).data = LiftBeam{.last = true};
+    advanceProjectiles(*game, 100);
+    CHECK(squadMembers() == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_CheckForBuildingsAtTheSquadsLandingPixel", "[battle][lifta_droppa]")
+{
+    makeSquad();
+    target->position = {.x = 0, .y = 0};
+    const int row = GENERATE(0, 16);
+    CAPTURE(row);
+    constexpr std::array<uint8_t, 8> anchor{};
+    auto & map = session->map;
+    map.objects.allocate(1);
+    REQUIRE(map.objects);
+    map.buildings = 1;
+    auto & building = map.objects.at(0);
+    building.y = static_cast<int16_t>(row);
+    building.damage = 1;
+    building.footprint = {.p = anchor.data(), .left = anchor.size()};
+    recordEvents();
+    land(lifta).data = LiftBeam{.last = true};
+    advanceProjectiles(*game, 100);
+    const auto collapsed = std::ranges::any_of(
+        events, [](const Event & event) { return std::holds_alternative<battle_event::BuildingCollapsed>(event); });
+    CHECK(collapsed == (row == 16));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_KillVictim_If_LiftedUnitFalls", "[battle][weapons]")
