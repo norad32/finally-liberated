@@ -60,11 +60,24 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_AnotherOrderIsUnderWay"
 {
     const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {.x = 10, .y = 8}}},
                                              BattleOrder{Fire{.target = 1}},
+                                             BattleOrder{battle_order::FireAtLocation{.tile = {10, 14}}},
                                              BattleOrder{Charge{.target = 1}},
+                                             BattleOrder{ChangeAltitude{.change = 16}},
                                              BattleOrder{Face{.facing = 3}},
+                                             BattleOrder{Entrench{}},
+                                             BattleOrder{battle_order::Unentrench{}},
                                              BattleOrder{MarkUnitDone{}},
+                                             BattleOrder{Embark{.transport = 1}},
+                                             BattleOrder{Disembark{}},
+                                             BattleOrder{battle_order::Undo{}},
+                                             BattleOrder{Select{}},
                                              BattleOrder{CycleUnit{}},
+                                             BattleOrder{battle_order::CycleTarget{}},
+                                             BattleOrder{battle_order::SwitchWeaponSlot{}},
+                                             BattleOrder{CallAirStrike{}},
+                                             BattleOrder{FinishDetachment{}},
                                              BattleOrder{EndPhase{}});
+    CAPTURE(issuedOrder.index());
     shooter->undo.valid = true;
     battle->activity.move();
     const uint64_t before = hash();
@@ -88,8 +101,30 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_UnitIsLost", "[battle][or
 
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "[battle][order]")
 {
+    const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {10, 8}}},
+                                             BattleOrder{Fire{.target = 1}},
+                                             BattleOrder{battle_order::FireAtLocation{.tile = {10, 14}}},
+                                             BattleOrder{Charge{.target = 1}},
+                                             BattleOrder{ChangeAltitude{.change = 16}},
+                                             BattleOrder{Face{.facing = 3}},
+                                             BattleOrder{Entrench{}},
+                                             BattleOrder{battle_order::Unentrench{}},
+                                             BattleOrder{MarkUnitDone{}},
+                                             BattleOrder{Embark{.transport = 1}},
+                                             BattleOrder{Disembark{}},
+                                             BattleOrder{battle_order::Undo{}},
+                                             BattleOrder{CallAirStrike{}},
+                                             BattleOrder{FinishDetachment{}});
+    CAPTURE(issuedOrder.index());
     session->review = 1;
-    CHECK(order(MarkUnitDone{}) == rejected(Rejection::BattleOver));
+    const auto before = hash();
+    CHECK(order(issuedOrder) == rejected(Rejection::BattleOver));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_AllowCyclingUnitsDuringReview", "[battle][order]")
+{
+    session->review = 1;
     CHECK(order(CycleUnit{}));
 }
 
@@ -282,12 +317,45 @@ TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][order]")
     CHECK(shooter->transportId);
 }
 
+TEST_CASE_METHOD(Orders, "Embark_Should_PreserveUndoIfTheTransportIsTooFarAway", "[battle][order]")
+{
+    const UnitType vehicle{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
+    add(vehicle, 0, {.x = 10, .y = 12});
+    shooter->flags |= unit_flag::squad;
+    shooter->undo = shooter->undoPoint();
+    shooter->undo.position.y = 9;
+    REQUIRE(order(Embark{.transport = 2}) == rejected(Rejection::TooFar));
+    REQUIRE(order(battle_order::Undo{}));
+    CHECK(shooter->position.y == 9);
+}
+
 TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[battle][order]")
 {
     shooter->route.active = true;
     const uint64_t before = hash();
     CHECK(order(Face{.facing = 3}) == rejected(Rejection::Busy));
     CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Face_Should_AllowAWalkingSquadToChangeFacingAfterAnInterruption", "[battle][order]")
+{
+    type.flags = unit_type_flag::infantry;
+    shooter->flags |= unit_flag::squad;
+    shooter->route.active = true;
+    REQUIRE(order(Face{.facing = 7}));
+    CHECK(board::facing(shooter->position.facing) == 7);
+}
+
+TEST_CASE_METHOD(Orders, "OrderLog_Should_IncludeARefusedShotThatChangesTarget", "[battle][order]")
+{
+    OrderLog log;
+    game->orderLog = &log;
+    shooter->shotsRemaining = 0;
+    REQUIRE(shooter->target == -1);
+    REQUIRE(order(Fire{.target = 1}) == rejected(Rejection::Refused));
+    REQUIRE(shooter->target == 1);
+    REQUIRE(log.size() == 1);
+    CHECK(log.front().hash == hash());
 }
 
 TEST_CASE_METHOD(Orders, "SelectBank_Should_BeRefused_If_BankDoesNotExist", "[battle][order]")
@@ -521,6 +589,20 @@ TEST_CASE_METHOD(Orders, "StartPhase_Should_LeaveNoSelectionWithoutAvailableUnit
     shooter->flags |= unit_flag::done;
     REQUIRE(order(battle_order::StartPhase{}));
     CHECK(battle->noSelection);
+}
+
+TEST_CASE_METHOD(Orders, "StartPhase_Should_ReleaseOnlyTheReservationOfAnInterruptedTurn", "[battle][order]")
+{
+    const bool driving = GENERATE(false, true);
+    const int runs = GENERATE(0, 1);
+    CAPTURE(driving, runs);
+    battle->awaitingStart = true;
+    target->reserved = true;
+    target->route.rotating = true;
+    target->route.count = runs;
+    target->route.active = driving;
+    REQUIRE(order(battle_order::StartPhase{}));
+    CHECK(target->reserved == (driving || runs == 0));
 }
 
 TEST_CASE_METHOD(Orders, "Entrench_Should_RejectVehicles", "[battle][order]")
