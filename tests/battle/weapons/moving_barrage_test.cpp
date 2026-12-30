@@ -2,6 +2,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
@@ -13,9 +14,12 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
+#include <algorithm>
+#include <array>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
 
 namespace
 {
@@ -41,20 +45,31 @@ struct MovingBarrages : test_support::TwoUnits
         }
     }
 
-    void fire(int range)
+    void fire(int range, int row = 0)
     {
         battle->timing.missiles.front().key = gun.primary = 1;
-        shooter->position = {.x = 10, .y = 0, .facing = board::standing(4)};
-        target->position = {.x = 10, .y = range};
+        shooter->position = {.x = 10, .y = row, .facing = board::standing(range < 0 ? 0 : 4)};
+        target->position = {.x = 10, .y = row + range};
         REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
     }
 
-    void land(bool offMap)
+    void fireIntoField(int range, int column, int row)
+    {
+        gun.flags |= weapon_flag::indirect;
+        battle->timing.missiles.front().key = gun.primary = 1;
+        shooter->position = {.x = column, .y = row, .facing = board::standing(range < 0 ? 0 : 4)};
+        const Position point{.x = column, .y = row + range};
+        weapon::markVortex(session->map, point);
+        REQUIRE(submit(*game, battle_order::FireAtLocation{.tile = point}));
+        REQUIRE(battle->shotCount == 1);
+    }
+
+    void land(bool offMap, int direction = 0)
     {
         battle->shots.front() = {
             .weapon = &gun,
             .tile = centre,
-            .flight = {.remaining = 1, .sheet = -1},
+            .flight = {.remaining = 1, .sheet = -1, .angle = direction},
             .data = PulsaShot{.offMap = offMap},
         };
         battle->shotCount = 1;
@@ -131,6 +146,76 @@ TEST_CASE_METHOD(MovingBarrages, "Fire_Should_MoveThePulsaRokkitBeyondAnExisting
     CHECK(battle->shots.front().tile.x == 16);
 }
 
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_StopANorthboundOvershootAtTheFirstRowBeyondTheMap", "[battle][weapons]")
+{
+    game->random.counter = 3;
+    fire(-16, 16);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.y == -1);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerThePulsaRokkitSouthOutOfANorthernField", "[battle][weapons]")
+{
+    game->random.counter = 0;
+    fireIntoField(-12, 10, 12);
+    CHECK(sameTile(battle->shots.front().tile, {.x = 10, .y = 2}));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerThePulsaRokkitEastOutOfAWesternField", "[battle][weapons]")
+{
+    game->random.counter = 0;
+    fireIntoField(12, 0, 0);
+    CHECK(sameTile(battle->shots.front().tile, {.x = 4, .y = 12}));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_LoseAPulsaRokkitScatteredPastTheEasternEdge", "[battle][weapons]")
+{
+    game->random.counter = 5;
+    fireIntoField(12, 22, 0);
+    CHECK(battle->shots.front().tile.x == 23);
+    CHECK(std::get<PulsaShot>(battle->shots.front().data).offMap);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_LoseAPulsaRokkitScatteredPastTheSouthernMargin", "[battle][weapons]")
+{
+    game->random.counter = 4;
+    fireIntoField(12, 10, 4);
+    CHECK(battle->shots.front().tile.y == 16);
+    CHECK(std::get<PulsaShot>(battle->shots.front().data).offMap);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerInwardsBeyondRowOrColumnSixtySeven", "[battle][weapons]")
+{
+    const bool east = GENERATE(false, true);
+    CAPTURE(east);
+    session->map.width = session->map.height = 80;
+    session->map.tiles.allocate(size_t{80} * 80);
+    REQUIRE(session->map.tiles);
+    game->random.counter = 0;
+    fireIntoField(12, east ? 68 : 10, east ? 0 : 56);
+    const Position expected = east ? Position{.x = 64, .y = 12} : Position{.x = 10, .y = 66};
+    CHECK(sameTile(battle->shots.front().tile, expected));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_ChooseTheLandingPoseFromTheRokkitsHeading", "[battle][weapons]")
+{
+    constexpr std::array<int, 8> poses{3, 1, 1, 1, 3, 2, 2, 2};
+    const int direction = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
+    CAPTURE(direction);
+    land(false, direction);
+    REQUIRE(battle->movingBarrageCount == 1);
+    CHECK(battle->movingBarrages.front().action == poses.at(direction));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_StopAddingMovingBarragesAtCapacity", "[battle][weapons]")
+{
+    const int count = GENERATE(511, 512);
+    CAPTURE(count);
+    battle->movingBarrageCount = count;
+    land(false);
+    CHECK(battle->movingBarrageCount == 512);
+}
+
 TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_PlaceMovingBarrageWhereShotLands", "[battle][weapons]")
 {
     land(false);
@@ -168,6 +253,134 @@ TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreGround_If_
     advanceMovingBarrages(*game, frameMs);
     CHECK(battle->movingBarrageCount == 0);
     CHECK(terrain(centre) == road);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_LeaveAnOverlappingFieldWhenAPulseCollapses", "[battle][weapons]")
+{
+    constexpr Position neighbour{.x = 18, .y = 17};
+    weapon::markVortex(session->map, {.x = 18, .y = 16});
+    REQUIRE(terrain(neighbour) == board::barrageTerrain);
+    REQUIRE(terrain(centre) == road);
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    advanceMovingBarrages(*game, frameMs);
+    CHECK(terrain(neighbour) == board::barrageTerrain);
+    CHECK(terrain(centre) == road);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreAnEdgeTileWhenThePulseEnds", "[battle][weapons]")
+{
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.centre = {.x = 0, .y = 0};
+    detonate(barrage);
+    REQUIRE(terrain({.x = 0, .y = 0}) == board::barrageTerrain);
+    advanceMovingBarrages(*game, frameMs);
+    CHECK(terrain({.x = 0, .y = 0}) == road);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_DetonateOnTheTickAfterTouchdown", "[battle][weapons]")
+{
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.state = 0;
+    advanceMovingBarrages(*game, frameMs);
+    advanceMovingBarrages(*game, frameMs);
+    REQUIRE(terrain(centre) == road);
+    advanceMovingBarrages(*game, 1);
+    CHECK(terrain(centre) == board::barrageTerrain);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_KeepOnlyContinuingPulsesForTheNextTurn", "[battle][weapons]")
+{
+    const int state = GENERATE(0, 1, 2, 3, 4, 5);
+    CAPTURE(state);
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.state = state;
+    detonate(barrage);
+    advanceMovingBarrages(*game, frameMs);
+    if ((state == 0) || (state == 5))
+    {
+        CHECK(battle->movingBarrageCount == 0);
+        return;
+    }
+
+    REQUIRE(battle->movingBarrageCount == 1);
+    advanceMovingBarrages(*game, frameMs);
+    advanceMovingBarrages(*game, frameMs);
+    CHECK(barrage.stage == MovingBarrageStage::Dormant);
+    CHECK(barrage.radius == 2);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_PushTheSecondRingOnTheNextPulse", "[battle][weapons]")
+{
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.state = 1;
+    target->position = {.x = 18, .y = 16};
+    detonate(barrage);
+    REQUIRE(battle->pushCount == 0);
+    advanceMovingBarrages(*game, frameMs);
+    REQUIRE(battle->movingBarrageCount == 1);
+    detonate(barrage);
+    CHECK(battle->pushCount == 1);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_KeepLoopingBetweenPulses", "[battle][weapons]")
+{
+    const auto stage = GENERATE(MovingBarrageStage::Dormant, MovingBarrageStage::Armed);
+    const int elapsed = GENERATE(29, 30, 31);
+    CAPTURE(stage, elapsed);
+    battle->timing.movingBarrage.front() = {.ms = {10, 20}, .count = 2};
+    MovingBarrage & barrage = addMovingBarrage(stage);
+    advanceMovingBarrages(*game, 1);
+    advanceMovingBarrages(*game, elapsed);
+    CHECK(barrage.frame == (elapsed < 30 ? 1 : 0));
+    CHECK(barrage.stage == stage);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_SpareAnEmbarkedUnitInsideTheField", "[battle][weapons]")
+{
+    target->flags |= unit_flag::embarked;
+    target->position = centre;
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    CHECK(battle->pushCount == 0);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_StopThePushAtImpassableGround", "[battle][weapons]")
+{
+    target->position = centre;
+    for (Tile & tile : session->map.tiles.view())
+    {
+        tile.terrain = board::impassableTerrain;
+    }
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    REQUIRE(battle->pushCount == 1);
+    CHECK(sameTile(target->position, centre));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_ThrowASquadFromGroundLevel", "[battle][weapons]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    target->position = centre;
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    REQUIRE(battle->pushCount == 1);
+    CHECK(battle->pushes.at(1).flight.height == 0);
+}
+
+TEST_CASE_METHOD(MovingBarrages,
+                 "AdvanceMovingBarrages_Should_WaitForTheLastPushedUnitBeforeStartingTheInterval",
+                 "[battle][weapons]")
+{
+    target->position = centre;
+    battle->effectBusy = true;
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    advanceMovingBarrages(*game, frameMs);
+    REQUIRE(battle->movingBarrageCount == 0);
+    REQUIRE(battle->effectBusy);
+    target->detached = true;
+    game->now = 1200;
+    advanceMovingBarrages(*game, frameMs);
+    CHECK_FALSE(battle->effectBusy);
+    CHECK(battle->lastEffect == 1200);
 }
 
 TEST_CASE_METHOD(MovingBarrages,
@@ -219,6 +432,34 @@ TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_StartOneMovingBarrageA
     poll();
     CHECK(first.stage == MovingBarrageStage::Touchdown);
     CHECK(second.stage == MovingBarrageStage::Armed);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_ResumeAnArmedPulseAtTheNextAvailableFrame", "[battle][weapons]")
+{
+    const int frame = GENERATE(0, 1, 2);
+    CAPTURE(frame);
+    battle->timing.movingBarrage.front() = {.ms = {10, 20, 30}, .count = 3};
+    addMovingBarrage(MovingBarrageStage::Dormant);
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Armed);
+    barrage.frame = frame;
+    barrage.delay = 5;
+    game->now = 1000;
+    battle->activity.activateMovingBarrages(false);
+    poll();
+    REQUIRE(barrage.stage == MovingBarrageStage::Touchdown);
+    CHECK(barrage.frame == (frame == 2 ? 0 : frame + 1));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_ReturnToTheSelectedUnitAfterTheLastField", "[battle][weapons]")
+{
+    const bool selected = GENERATE(false, true);
+    CAPTURE(selected);
+    recordEvents();
+    battle->noSelection = !selected;
+    game->now = 1000;
+    battle->activity.activateMovingBarrages(false);
+    poll();
+    CHECK(std::ranges::contains(events, Event{battle_event::LocationActed{.location = shooter->position}}) == selected);
 }
 
 TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_PauseBetweenMovingBarrages", "[battle][weapons]")

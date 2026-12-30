@@ -77,6 +77,24 @@ TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareSquad_If_ItKeeps
     CHECK_FALSE(destroyed());
 }
 
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveTheWholeSquadWhenItFalls", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = 1, .impactRoll = 1});
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareInfantryMissedAtTheOuterEdge", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = finalPulse, .distance = 3, .hit = 1});
+    CHECK(target->squadMemberDelays == std::array<uint8_t, 5>{1, 1, 1, 1, 1});
+}
+
 TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareVehicle_If_ArmourHolds", "[battle][area-damage]")
 {
     std::ranges::for_each(foe.armour, [](auto & row) { row.fill(120); });
