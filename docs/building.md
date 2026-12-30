@@ -23,8 +23,7 @@ sudo apt install g++ ninja-build pkg-config \
 
 ### CMake
 
-Your distribution's CMake may be too old. If `cmake --version` reports less
-than 4.5.2, or CMake isn't installed, use an official build:
+If `cmake --version` fails or reports less than 4.5.2, use Kitware's build:
 
 ```sh
 curl -LO https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz
@@ -32,7 +31,7 @@ tar -xzf cmake-4.5.2-linux-x86_64.tar.gz
 export PATH="$PWD/cmake-4.5.2-linux-x86_64/bin:$PATH"
 ```
 
-The last line applies to the current terminal only. See
+`export` changes `PATH` for this terminal only. See
 [cmake.org](https://cmake.org/download/) for newer versions.
 
 ## Build
@@ -43,8 +42,7 @@ cmake --build --preset release
 ./build/release/finally-liberated --version
 ```
 
-Use the same preset name in both commands. Each preset builds into
-`build/<preset>/`.
+Use the same preset in both commands. Builds go in `build/<preset>/`.
 
 | Preset | Builds |
 | --- | --- |
@@ -52,8 +50,7 @@ Use the same preset name in both commands. Each preset builds into
 | `debug` | Game and tests with debug symbols |
 | `sanitized` | Game and tests with AddressSanitizer and UndefinedBehaviorSanitizer |
 
-To build only the game, without the tests, add `--target finally-liberated`
-to the build command.
+Add `--target finally-liberated` to the build command to skip tests.
 
 ### Options
 
@@ -65,7 +62,7 @@ to the build command.
 
 ## Packages
 
-Each script builds a package in `build/dist/` and checks its version:
+Each script builds into `build/dist/` and checks the package version.
 
 | Package | Command | Needs |
 | --- | --- | --- |
@@ -73,14 +70,9 @@ Each script builds a package in `build/dist/` and checks its version:
 | Arch Linux | `bash packaging/arch.sh` | `makepkg` |
 | Ubuntu | `bash packaging/deb.sh` | `dpkg-dev` |
 
-The AppImage script downloads pinned SDL and FFmpeg sources and verifies
-their checksums. The [release workflow](../.github/workflows/release.yml)
-lists the packages to install for each script.
+The AppImage script verifies checksums for its pinned SDL and FFmpeg downloads. See the [release workflow](../.github/workflows/release.yml) for build dependencies.
 
 ## VS Code
-
-Open the repository root, install the recommended extensions and choose
-**Tasks: Run Task**:
 
 | Task | Variants |
 | --- | --- |
@@ -89,10 +81,3 @@ Open the repository root, install the recommended extensions and choose
 | `Build package` | `AppImage`, `pacman`, `deb` |
 | `Run tests` | `debug`, `sanitized`, `release`, `components`, `all` |
 | `clang-tidy`, `clang-format`, `cmake-format` | `all files` |
-
-**Ctrl+Shift+B** builds `debug`. Test tasks build first. Release tests use
-`build/release-tests`, leaving the normal release build without tests.
-
-The formatting tasks edit tracked and new files in place. Tasks look for
-tools in `.tools/bin`, then on your `PATH`. `cmake-format` comes from the
-Python package `cmakelang` and also needs `PyYAML`.
