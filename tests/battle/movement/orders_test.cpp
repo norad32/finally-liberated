@@ -752,11 +752,14 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_AllowSnapFireBetweenSteps_If_Watching
 
 TEST_CASE_METHOD(WatchedMove, "DispatchActivity_Should_WaitForRecoilBeforeStartingTheComputerRoute", "[battle][orders]")
 {
+    const int points = GENERATE(1, 2, 8);
+    CAPTURE(points);
+    shooter->movementPoints = points;
     shooter->recoil = 1;
     REQUIRE(advance());
     poll();
     CHECK(shooter->position.y == 10);
-    CHECK(shooter->movementPoints == 8);
+    CHECK(shooter->movementPoints == points);
     CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
@@ -945,6 +948,22 @@ TEST_CASE_METHOD(Charge, "Charge_Should_KeepTheFlyerBesideTheSquad_If_AnObstacle
     ground->feature = 2 * board::elevationStep;
     run();
     REQUIRE(isLost());
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Charge, "Charge_Should_KeepTheFlyerBesideTheSquad_If_CloseCombatIsTied", "[battle][orders]")
+{
+    fly(1);
+    game->random.counter = 0;
+    type.closeAssaultFactor = 2;
+    foe.flags = unit_type_flag::infantry;
+    target->position.y = 11;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays = {1, 1, 1, 0, 1};
+    run();
+    REQUIRE(shooter->engagements == 1);
+    CHECK_FALSE(shooter->isDestroyed());
+    CHECK_FALSE(isLost());
     CHECK(shooter->position.y == 10);
 }
 

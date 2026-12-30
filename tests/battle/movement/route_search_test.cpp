@@ -12,6 +12,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
+#include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -168,6 +169,31 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_LeaveNoUndoForASealedDestination", "[bat
     finish();
     CHECK_FALSE(submit(*game, battle_order::Undo{}));
     CHECK(shooter->movementPoints == 24);
+}
+
+TEST_CASE_METHOD(RouteMap, "Move_Should_StartOnlyRoutesWithinTheMovementCostLimit", "[battle][route_search]")
+{
+    const int distance = GENERATE(63, 72);
+    const bool road = GENERATE(false, true);
+    CAPTURE(distance, road);
+    constexpr size_t tiles = size_t{size} * 88;
+    session->map.height = 88;
+    session->map.tiles.allocate(tiles);
+    session->search.routeCosts.allocate(tiles);
+    REQUIRE(session->map.tiles);
+    REQUIRE(session->search.routeCosts);
+    std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
+    for (int row = 0; row <= distance; row++)
+    {
+        tile(10, row) = {.terrain = board::difficultTerrain};
+    }
+    tile(10, 0).terrain = road ? board::roadTerrain : board::openTerrain;
+    tile(10, 1).terrain = board::openTerrain;
+    target->position.x = 18;
+    shooter->position.y = distance;
+    session->zoom = 2;
+    move(10, 0);
+    CHECK(shooter->movementPoints == ((distance == 63 && road) ? 20 : 24));
 }
 
 TEST_CASE_METHOD(RouteMap, "Charge_Should_EndWithoutMoving_If_NoApproachIsOpen", "[battle][route_search]")
