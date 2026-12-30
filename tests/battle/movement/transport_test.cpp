@@ -2,6 +2,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/transport.hpp"
@@ -203,6 +204,20 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_KeepPassengersAboardAtTheFirstColu
                                : Position{.x = 6, .y = edge + 1, .facing = board::standing(4)};
     REQUIRE(disembark(*session, *transport));
     CHECK(squad->transportId.has_value() == (edge == 0));
+}
+
+TEST_CASE_METHOD(Embarking, "Disembark_Should_AllowTheLastTileButNotAnExitBeyondTheMap", "[battle][transport]")
+{
+    const bool east = GENERATE(false, true);
+    const int beyond = GENERATE(0, 1);
+    CAPTURE(east, beyond);
+    REQUIRE(embarkSquad(*squad));
+    const int column = session->map.width - 1 + beyond;
+    const int row = session->map.height - map_limits::rowBias - 1 + beyond;
+    transport->position = east ? Position{.x = column - 2, .y = 10, .facing = board::standing(board::west)}
+                               : Position{.x = 6, .y = row - 1, .facing = board::standing(0)};
+    REQUIRE(disembark(*session, *transport));
+    CHECK(squad->transportId.has_value() == (beyond != 0));
 }
 
 TEST_CASE_METHOD(Embarking, "Disembark_Should_RoundTheTransportPercentageBeforeScalingMovement", "[battle][transport]")

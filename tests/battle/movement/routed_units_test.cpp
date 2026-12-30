@@ -5,6 +5,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/simulation.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
@@ -81,6 +82,16 @@ struct Rout : test_support::TwoUnits
         battle->noSelection = true;
         shooter->flags |= unit_flag::routMovePending;
         REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    }
+
+    void finishStep()
+    {
+        StepView view;
+        for (int i = 0; (i < 40) && shooter->route.active; i++)
+        {
+            REQUIRE(stepBattle(*game, 10, view));
+        }
+        REQUIRE_FALSE(shooter->route.active);
     }
 
     [[nodiscard]] bool hasRouteTo(int x, int y) const
@@ -238,6 +249,26 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_CompleteTheFirstHalfOfARoutAfter
     dispatchActivity(*game);
     REQUIRE(battle->activity.is(BattleActivity::Handover));
     CHECK(shooter->route.finishing);
+}
+
+TEST_CASE_METHOD(Rout, "StepBattle_Should_FinishTheRoutedSquadsLastStepAfterHandover", "[battle][rout]")
+{
+    session->zoom = 2;
+    type.flags = unit_type_flag::infantry;
+    shooter->flags |= unit_flag::inTransit | unit_flag::squad;
+    shooter->position.facing = board::advancing;
+    shooter->route.next = {.x = 30, .y = 29, .facing = board::advancing};
+    shooter->route.active = true;
+    shooter->squadMemberDelays.back() = 1;
+    shooter->squadMembers.back() = {.x = 944, .y = 960, .action = board::advancing, .wait = 1};
+    timing->idleCount.fill(1);
+    timing->idle.fill({.ms = 100});
+    timing->walk.front() = {.steps = {{{.ms = 10, .dy = -2}}}, .count = 1};
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    REQUIRE(battle->activity.is(BattleActivity::Handover));
+    finishStep();
+    CHECK(sameTile(shooter->position, Position{30, 29}));
+    CHECK((shooter->flags & unit_flag::routed) != 0U);
 }
 
 TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StopTheRoutedUnitAfterTheMidpoint", "[battle][rout]")

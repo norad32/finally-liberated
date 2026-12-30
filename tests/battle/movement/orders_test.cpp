@@ -395,6 +395,23 @@ TEST_CASE_METHOD(Queue, "Move_Should_LetRearUnitWait_If_DetachmentMovesInFormati
     CHECK(ahead->route.active);
 }
 
+TEST_CASE_METHOD(Queue, "StepBattle_Should_WaitAfterClosingTheGapToATurningVehicle", "[battle][orders]")
+{
+    session->moveInFormation = true;
+    shooter->route = {};
+    ahead->position = {.x = 10, .y = 8, .facing = board::standing(4)};
+    REQUIRE(advance());
+    REQUIRE(ahead->route.rotating);
+    driveTo(9);
+    for (int i = 0; (i < 20) && !isWaiting(*shooter); i++)
+    {
+        tick();
+    }
+    REQUIRE(isWaiting(*shooter));
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 6);
+}
+
 TEST_CASE_METHOD(Orders, "Undo_Should_RestorePositionAndMovement", "[battle][orders]")
 {
     updateLinesOfSight(*session, *shooter);
