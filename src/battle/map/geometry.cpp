@@ -97,7 +97,8 @@ Pixel combat::extendRay(const Map & map, Pixel from, Pixel to)
 {
     const int dx = to.x - from.x;
     const int dy = to.y - from.y;
-    const int right = (map.width * board::tilePixels) - 1;
+    // The last column holds the boundary, not another tile of visible ground.
+    const int right = ((map.width - 1) * board::tilePixels) - 1;
     const int bottom = ((map.height - (2 * map_limits::rowBias)) * board::tilePixels) - 1;
 
     if (dx == 0)

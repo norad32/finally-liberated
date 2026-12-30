@@ -168,7 +168,7 @@ WeaponBank weaponBank(const Unit & unit, int bank)
 
         if ((weapon->flags & weapon_flag::minimumRange) != 0U)
         {
-            profile.minimum = weapon->effect() == WeaponEffect::PulsaRokkit ? pulsaMinimum : weapon->range / 4;
+            profile.minimum = weapon->minimumRange();
         }
     }
 

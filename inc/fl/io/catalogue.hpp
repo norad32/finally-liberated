@@ -91,6 +91,7 @@ namespace weapon_key
 
 inline constexpr int bubbleChukka = 1011;
 inline constexpr int gutbusterExplosion = 1028;
+inline constexpr int pulsaRokkit = 1052;
 
 } // namespace weapon_key
 
@@ -209,6 +210,16 @@ struct Weapon
         return isIndirect() ? WeaponEffect::Barrage : WeaponEffect::Shot;
     }
 
+    [[nodiscard]] constexpr int minimumRange() const noexcept
+    {
+        if ((flags & weapon_flag::minimumRange) == 0U)
+        {
+            return 0;
+        }
+
+        return key == weapon_key::pulsaRokkit ? 12 : range / 4;
+    }
+
     [[nodiscard]] constexpr bool isSpecial() const noexcept { return (flags & weapon_flag::specialClass) != 0U; }
 
     // Also true for Barrage Missiles and Destruktor Rokkits.
@@ -273,6 +284,13 @@ struct UnitType
     {
         const std::array<int, 4> weaponSlotIndices{0, split, lastBankStarts.front(), lastBankStarts.at(1)};
         return weaponSlotIndices.at(bank);
+    }
+
+    [[nodiscard]] constexpr bool hasAlternateWeaponSlot() const
+    {
+        const int first = lastBankStarts.front();
+        const int end = lastBankStarts.back() != 0 ? lastBankStarts.back() : count;
+        return (first > 0) && (first + 1 < end) && (first + 1 < count);
     }
 
     [[nodiscard]] constexpr bool isInfantry() const { return unitClass() == UnitClass::Infantry; }

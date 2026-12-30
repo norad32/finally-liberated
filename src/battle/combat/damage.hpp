@@ -15,6 +15,7 @@ struct Impact
 {
     ImpactResult result{};
     Pixel point;
+    int heightOffset{};
     std::optional<TilePosition> deflection;
 
     // The original stores the deflecting tile over the aim, and later reads its column and row as pixels.

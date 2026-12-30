@@ -470,6 +470,12 @@ bool battleTile(const Session * session, int x, int y, int * column, int * row)
     return true;
 }
 
+bool selectedRound(const Unit & unit, int row)
+{
+    const bool alternate = (unit.flags & unit_flag::alternateWeaponSlot) != 0U;
+    return alternate == (row != unit.unitType->lastBankStarts.front());
+}
+
 int panelWeaponRow(Game & game, int y, bool click)
 {
     const Session * session = &game.session;
@@ -513,17 +519,13 @@ int panelWeaponRow(Game & game, int y, bool click)
 
     if (click && ((bank == weapon_bank::oneShot) || (bank != session->battle->bank)))
     {
-        if (bank == weapon_bank::oneShot)
+        if ((bank == weapon_bank::oneShot) && !selectedRound(*unit, row))
         {
-            const bool alternate = (unit->flags & unit_flag::alternateWeaponSlot) != 0U;
-
-            if (alternate == (row == unitType->lastBankStarts.front()))
-            {
-                std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
-            }
+            std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
         }
 
         std::ignore = submit(game, battle_order::SelectBank{.bank = bank});
+        previewWeaponBank(&game, unit);
 
         if (session->battle->rangeOverlay == range_overlay::fieldOfFire)
         {
@@ -1502,7 +1504,8 @@ void drawMovementStatus(Session * session,
             continue;
         }
 
-        int ink = bank == session->battle->bank ? palette::light : palette::white;
+        const bool selected = (bank == session->battle->bank) && ((bank != weapon_bank::oneShot) || selectedRound(*unit, i));
+        int ink = selected ? palette::light : palette::white;
 
         if (weapon_bank::value(shotsRemaining, bank) == 0)
         {
@@ -2567,8 +2570,7 @@ void selectWeaponBank(Game & game, Input input)
         return;
     }
 
-    if ((bank == weapon_bank::oneShot) && (battle->bank == bank) &&
-        (unitType->lastBankStarts.at(1) > unitType->lastBankStarts.front() + 1))
+    if ((bank == weapon_bank::oneShot) && (battle->bank == bank) && unitType->hasAlternateWeaponSlot())
     {
         std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
     }

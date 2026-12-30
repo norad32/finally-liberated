@@ -228,12 +228,15 @@ TEST_CASE("LossPercent_Should_ReturnZeroWithoutABaseline", "[battle][combat]")
 
 TEST_CASE("WeaponReaches_Should_RejectPulsaShotInsideMinimumRange", "[battle][combat]")
 {
-    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
+    const auto pulsa = GENERATE(Weapon{.key = weapon_key::pulsaRokkit, .flags = 0xa0U, .range = 23},
+                                Weapon{.key = weapon_key::pulsaRokkit, .flags = 0x800400e0U, .range = 120});
+    CHECK_FALSE(weaponReaches(pulsa, 5));
     CHECK_FALSE(weaponReaches(pulsa, 11));
 }
 
 TEST_CASE("WeaponReaches_Should_AllowPulsaShotAtMinimumRange", "[battle][combat]")
 {
-    const Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 32};
+    const auto pulsa = GENERATE(Weapon{.key = weapon_key::pulsaRokkit, .flags = 0xa0U, .range = 23},
+                                Weapon{.key = weapon_key::pulsaRokkit, .flags = 0x800400e0U, .range = 120});
     CHECK(weaponReaches(pulsa, 12));
 }

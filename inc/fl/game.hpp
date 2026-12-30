@@ -296,6 +296,7 @@ void mixMusic(Game * game, float * stereo, size_t frames);
 void mixSamples(Game * game, float * stereo, size_t frames);
 void clickSound(Game * game);
 void selectionSound(Game * game, const Unit * unit, bool audition);
+void previewWeaponBank(Game * game, const Unit * unit);
 void weaponSound(Game * game, const Weapon * weapon, bool preview);
 void closeCombatSound(Game * game, const Weapon * weapon);
 void towerSound(Game & game);
