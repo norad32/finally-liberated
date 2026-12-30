@@ -1,11 +1,14 @@
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
+#include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -99,6 +102,35 @@ TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_LetAVoidShieldAbsorbTheFi
     touchDown();
     REQUIRE(target->shieldsDown == 1);
     CHECK(target->hitsTaken == 0);
+}
+
+TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_LetHeavyArmourStopAVortexHit", "[battle][weapons]")
+{
+    makeTitan();
+    for (auto & row : titan.armour)
+    {
+        row.fill(120);
+    }
+    touchDown();
+    CHECK(target->hitsTaken == 0);
+}
+
+TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_SwallowATitanOnlyOnceDuringRepeatedHits", "[battle][weapons]")
+{
+    makeTitan();
+    target->hitsTaken = 9;
+    game->random.counter = 7;
+    recordEvents();
+    touchDown();
+    REQUIRE(destroyed());
+    CHECK(std::ranges::count(events, Event{battle_event::SquadMemberLost{.unitIndex = 1}}) == 1);
+}
+
+TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_ContinueTheBarragePhaseAfterAVortexLands", "[battle][weapons]")
+{
+    battle->activity.activateMovingBarrages(false);
+    touchDown();
+    CHECK(battle->activity.is(BattleActivity::MovingBarrages));
 }
 
 TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_CountFlightAltitudeTowardsVortexRange", "[battle][weapons]")
@@ -204,6 +236,13 @@ TEST_CASE_METHOD(Vortex, "Fire_Should_MoveAVortexMissileOffAnOccupiedFieldEvenOn
     const auto & shot = fire(62);
     CHECK(shot.tile.x == 16);
     CHECK(shot.tile.y == 14);
+}
+
+TEST_CASE_METHOD(Vortex, "Fire_Should_CountBothScatterStepsAfterLeavingAnOccupiedField", "[battle][weapons]")
+{
+    weapon::markVortex(session->map, {.x = 12, .y = 14});
+    const auto & shot = fire(5);
+    CHECK(shot.tile.x == 18);
 }
 
 TEST_CASE_METHOD(Vortex, "Fire_Should_ClipVortexMissilesBeyondThePlayableRows", "[battle][weapons]")
