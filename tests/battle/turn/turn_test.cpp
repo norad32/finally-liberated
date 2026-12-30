@@ -37,7 +37,67 @@ struct Turn
     }
 };
 
+struct Depleted : Turn
+{
+    Weapon gun{};
+    DetachmentCard card{.cost = 200, .count = 1, .unitTypes = {&type}};
+    Army * army = &field->armies.front();
+
+    Depleted()
+    {
+        field->armyCount = 1;
+        army->cards.front() = &card;
+        army->baseline.front() = 200;
+        type.halfMovementRate = 50;
+        type.count = 4;
+        type.split = 1;
+        type.lastBankStarts = {2, 3};
+        type.weapon.fill(&gun);
+        unit->weaponSlots.fill(&gun);
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(Depleted, "FinishTurn_Should_ApplyTheMovementPenaltyAfterRecovery", "[battle][turn]")
+{
+    struct Example
+    {
+        int16_t beforeRecovery;
+        int movement;
+    };
+    // A regular detachment recovers 40. At 26% the penalty still rounds down to zero.
+    const auto example = GENERATE(Example{88, 100},
+                                  Example{90, 100},
+                                  Example{92, 100},
+                                  Example{94, 99},
+                                  Example{96, 98},
+                                  Example{238, 51},
+                                  Example{240, 50},
+                                  Example{242, 50},
+                                  Example{260, 50});
+    CAPTURE(example.beforeRecovery);
+    army->losses.front() = example.beforeRecovery;
+    finishTurn(game);
+    CHECK(unit->movementPoints == example.movement);
+}
+
+TEST_CASE_METHOD(Depleted, "FinishTurn_Should_RemoveOnlyTheSecondShotFromEachBankAfterHeavyLosses", "[battle][turn]")
+{
+    const auto losses = GENERATE(int16_t{92}, int16_t{94});
+    CAPTURE(losses);
+    army->losses.front() = losses;
+    finishTurn(game);
+    CHECK(unit->shotsRemaining == (losses == 92 ? 0x2122 : 0x1111));
+}
+
+TEST_CASE_METHOD(Depleted, "FinishTurn_Should_NotReduceAnAlreadySingleShotBarrage", "[battle][turn]")
+{
+    gun.flags = weapon_flag::indirectClass;
+    army->losses.front() = 100;
+    finishTurn(game);
+    CHECK(unit->shotsRemaining == 0x1111);
+}
 
 TEST_CASE_METHOD(Turn, "FinishTurn_Should_TestTheKustomForceFieldBeforeIncrementingTheTurn", "[battle][turn]")
 {
