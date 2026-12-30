@@ -434,18 +434,19 @@ TEST_CASE_METHOD(Flight, "Move_Should_Stop_If_ClearingAnObstacleWouldReachTheCei
 
 TEST_CASE_METHOD(Flight, "DispatchActivity_Should_WaitForTheClimbBeforeSpendingMovement", "[battle][step]")
 {
+    const int elapsed = GENERATE(479, 480, 481);
+    CAPTURE(elapsed);
     tile(10, 9).feature = 48;
     move();
     poll();
     REQUIRE(shooter->movementPoints == 8);
-    for (int i = 0; i < 48; i++)
-    {
-        tick();
-    }
+    tick();
+    REQUIRE(stepBattle(*game, elapsed, view));
     poll();
-    CHECK(shooter->movementPoints == 7);
+    CHECK(shooter->movementPoints == (elapsed < 480 ? 8 : 7));
     finish();
     CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 7);
 }
 
 TEST_CASE_METHOD(Flight, "ChangeAltitude_Should_FinishTheClimbWithoutStartingAHorizontalStep", "[battle][step]")
@@ -482,10 +483,8 @@ TEST_CASE_METHOD(Flight, "DispatchActivity_Should_AbandonTheStep_If_TheDriveIsLo
     tile(10, 9).feature = 48;
     move();
     shooter->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
-    for (int i = 0; i < 48; i++)
-    {
-        tick();
-    }
+    tick();
+    REQUIRE(stepBattle(*game, 480, view));
     poll();
     CHECK(battle->activity.idle());
     CHECK(shooter->position.y == 10);
