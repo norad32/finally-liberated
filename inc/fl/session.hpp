@@ -9,8 +9,6 @@
 #include "fl/buffer.hpp"
 #include "fl/campaign/regiments.hpp" // IWYU pragma: export
 #include "fl/campaign/strategic_map.hpp"
-#include "fl/io/asset.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/runtime.hpp"

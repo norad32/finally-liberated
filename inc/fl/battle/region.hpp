@@ -2,11 +2,11 @@
 
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 struct Regiment
 {

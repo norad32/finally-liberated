@@ -1,7 +1,7 @@
 #pragma once
 
 #include "fl/battle/battle_activity.hpp"
-#include "fl/io/save/save_game.hpp"
+#include "fl/io/save/battle_file.hpp"
 #include <optional>
 
 struct Session;

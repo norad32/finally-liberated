@@ -8,7 +8,6 @@
 #include "fl/battle/search.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/io/asset.hpp"
 #include "fl/io/record_size.hpp"
 #include <array>
 #include <cstddef>

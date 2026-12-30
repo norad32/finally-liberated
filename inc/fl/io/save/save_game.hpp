@@ -1,7 +1,6 @@
 #pragma once
 
 #include "fl/battle/limits.hpp"
-#include "fl/io/reader.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/battle_file.hpp"

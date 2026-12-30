@@ -1,11 +1,10 @@
 #pragma once
 
+#include "fl/battle/army.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/limits.hpp"
-#include "fl/battle/squad_layout.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/record_size.hpp"
-#include "fl/session.hpp"
 #include <array>
 #include <cstdint>
 

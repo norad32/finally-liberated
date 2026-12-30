@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fl/io/save/save_game.hpp"
+#include "fl/io/save/roster_file.hpp"
 #include <cstdint>
 
 struct Catalogue;
