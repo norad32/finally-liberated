@@ -66,9 +66,8 @@ cmake --build --preset release
 | [Player guide](docs/playing.md) | [Building](docs/building.md) |
 | [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Testing](docs/testing.md) |
 | [Unit stats](docs/unit-stats.md) | [Architecture](docs/architecture.md) |
-|  | [Releasing](docs/releasing.md) |
+| [Changelog](CHANGELOG.md) | [Releasing](docs/releasing.md) |
 
-[Changelog](CHANGELOG.md)
 
 ## Contributing
 
