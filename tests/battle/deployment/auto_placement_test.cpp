@@ -1,16 +1,24 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/region.hpp"
+#include "fl/battle/unit.hpp"
+#include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/runtime.hpp"
 #include "support/deployment.hpp"
+#include <algorithm>
 #include <array>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 using test_support::Deployment;
 using test_support::Muster;
@@ -111,4 +119,138 @@ TEST_CASE_METHOD(Muster, "DeployArmy_Should_UseHomeEdge_If_UnitExceedsEveryLimit
     session->armies.at(1).cards.front() = &card;
     REQUIRE(deployArmy(*session, 1));
     CHECK(session->units.front().position.x >= 55);
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepAlliesOnTheNorthernEdgeInSeparateColumns", "[battle][deployment]")
+{
+    const int player = GENERATE(0, 2);
+    CAPTURE(player);
+    session->scenario = 0x1300;
+    session->armyCount = 3;
+    session->armies.at(2).armyType = army_type::imperial;
+    session->armies.at(player).cards.front() = &card;
+    session->units.front().armyIndex = player;
+    std::ranges::fill(session->map.tiles.view(), Tile{.terrain = board::difficultTerrain});
+    REQUIRE(deployArmy(*session, player));
+    const Position placed = session->units.front().position;
+    CHECK(placed.y < 15);
+    CHECK(placed.x >= (player == 0 ? 0 : 35));
+    CHECK(placed.x <= (player == 0 ? 33 : 68));
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_RaiseFlyersOnlyAboveObstaclesHigherThanCruiseAltitude", "[battle][deployment]")
+{
+    const auto height = GENERATE(as<uint8_t>{}, 32, 48, 64);
+    CAPTURE(height);
+    session->scenario = 0x1200;
+    infantry.flags = unit_type_flag::flyer;
+    Unit & flyer = session->units.front();
+    flyer.flags = unit_flag::flyer;
+    std::ranges::fill(session->map.tiles.view(), Tile{.feature = 0xf0});
+    tile(0, 0).feature = 16;
+    tile(14, 35) = {.terrain = board::difficultTerrain, .feature = height};
+    REQUIRE(deployArmy(*session, 0));
+    REQUIRE(sameTile(flyer.position, Position{14, 35}));
+    CHECK(flyer.altitude == (height > 48 ? 96 : 48));
+    CHECK(flyer.flightFloor == (height > 48 ? 64 : 16));
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_DigInComputerInfantryOnlyOnSuitableGround", "[battle][deployment]")
+{
+    const auto terrain = GENERATE(board::openTerrain, board::roadTerrain, board::buildingTerrain, board::difficultTerrain);
+    const bool city = GENERATE(false, true);
+    CAPTURE(terrain, city);
+    session->map.city = city;
+    session->armies.front().human = false;
+    session->units.front().flags = unit_flag::squad;
+    std::ranges::fill(session->map.tiles.view(), Tile{.terrain = static_cast<uint8_t>(terrain)});
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(session->units.front().entrenched == (!city && terrain != board::roadTerrain && terrain != board::buildingTerrain));
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_RollVariableMovementOnlyForAReadyDefender", "[battle][deployment]")
+{
+    const bool playByDetachment = GENERATE(false, true);
+    CAPTURE(playByDetachment);
+    Random random{};
+    infantry.flags = unit_type_flag::vehicle | unit_type_flag::variableMovementRate;
+    infantry.halfMovementRate = 5;
+    session->armies.at(1).cards.front() = &card;
+    session->units.front().armyIndex = 1;
+    REQUIRE(deployArmy(*session, 1, &random, playByDetachment));
+    CHECK(session->units.front().movementPoints == (playByDetachment ? 11 : 10));
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_LeaveParkedStrikeCraftInReserve", "[battle][deployment]")
+{
+    infantry.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
+    session->units.front().flags = unit_flag::flyer | unit_flag::strikeCraft | unit_flag::destroyed;
+    session->armies.front().detachmentFlags.front() = detachment_flag::parked;
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(session->units.front().position.y == -2);
+    CHECK(session->placementProgress == 0);
+}
+
+TEST_CASE_METHOD(Muster, "DeployArmy_Should_GiveTheFirstObjectiveToTheCheapestDetachment", "[battle][deployment]")
+{
+    const auto cost = GENERATE(as<int16_t>{}, 99, 100, 101);
+    CAPTURE(cost);
+    session->flags = session_flag::quickBattle;
+    enlist(2, 50);
+    const DetachmentCard other{.cost = cost, .count = 1, .unitTypes = {&heavy}};
+    session->armies.front().cards.at(1) = &other;
+    session->units.at(1).detachment = 1;
+    session->units.at(1).unitType = &heavy;
+    REQUIRE(deployArmy(*session, 0));
+    REQUIRE(session->quickBattleRegion.objectiveCount == 1);
+    const Position first = session->units.at(cost < 100 ? 1 : 0).position;
+    const auto & marker = session->quickBattleRegion.objectives.front();
+    CHECK(std::cmp_equal(marker.front(), first.x));
+    CHECK(std::cmp_equal(marker.back(), first.y));
+}
+
+TEST_CASE_METHOD(Muster, "DeployArmy_Should_AddASecondObjectiveAtThreeThousandPoints", "[battle][deployment]")
+{
+    const int morale = GENERATE(999, 1000, 1001, 2999, 3000, 3001);
+    CAPTURE(morale);
+    session->flags = session_flag::quickBattle;
+    enlist(3, 10);
+    Army & army = session->armies.front();
+    army.moraleScore = morale;
+    army.cards.at(1) = &card;
+    session->units.at(2).detachment = 1;
+    REQUIRE(deployArmy(*session, 0));
+    const Region & region = session->quickBattleRegion;
+    REQUIRE(region.objectiveCount == (morale < 3000 ? 1U : 2U));
+    if (morale >= 3000)
+    {
+        const Position other = session->units.at(2).position;
+        CHECK(std::cmp_equal(region.objectives.at(1).front(), other.x));
+        CHECK(std::cmp_equal(region.objectives.at(1).back(), other.y));
+    }
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepExistingObjectivesWhenAllSlotsAreFull", "[battle][deployment]")
+{
+    session->flags = session_flag::quickBattle;
+    Region & region = session->quickBattleRegion;
+    region.objectiveCount = map_limits::objectiveSlots;
+    region.objectives.fill({35, 35});
+    const auto before = region.objectives;
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(region.objectiveCount == map_limits::objectiveSlots);
+    CHECK(region.objectives == before);
+}
+
+TEST_CASE_METHOD(Muster, "DeployArmy_Should_FindDifferentGroundForEachTypeOnAMixedCard", "[battle][deployment]")
+{
+    enlist(2, 10);
+    heavy.flags = unit_type_flag::vehicle;
+    session->units.at(1).unitType = &heavy;
+    std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
+    tile(0, 10) = {.terrain = board::impassableToVehicles};
+    tile(0, 20) = {.terrain = board::impassableToFoot};
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(sameTile(session->units.front().position, Position{0, 10}));
+    CHECK(sameTile(session->units.at(1).position, Position{0, 20}));
 }
