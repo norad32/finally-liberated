@@ -1,19 +1,21 @@
-#include "battle/turn/turn.hpp"
-#include "battle/weapons/moving_barrage.hpp"
-#include "battle/weapons/weapon_effects.hpp"
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/moving_barrages.hpp"
+#include "fl/battle/phase.hpp"
 #include "fl/battle/projectiles.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 namespace
 {
@@ -29,6 +31,7 @@ struct MovingBarrages : test_support::TwoUnits
     MovingBarrages()
     {
         foe.flags = unit_type_flag::vehicle;
+        gun.flags = weapon_flag::specialClass;
 
         battle->timing.movingBarrage.fill({.ms = {frameMs}, .count = 1});
 
@@ -37,6 +40,29 @@ struct MovingBarrages : test_support::TwoUnits
             tile.terrain = road;
         }
     }
+
+    void fire(int range)
+    {
+        battle->timing.missiles.front().key = gun.primary = 1;
+        shooter->position = {.x = 10, .y = 0, .facing = board::standing(4)};
+        target->position = {.x = 10, .y = range};
+        REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    }
+
+    void land(bool offMap)
+    {
+        battle->shots.front() = {
+            .weapon = &gun,
+            .tile = centre,
+            .flight = {.remaining = 1, .sheet = -1},
+            .data = PulsaShot{.offMap = offMap},
+        };
+        battle->shotCount = 1;
+        advanceProjectiles(*game, 1);
+        REQUIRE(battle->shotCount == 0);
+    }
+
+    void poll() { REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue); }
 
     MovingBarrage & addMovingBarrage(MovingBarrageStage stage, int owner = 0)
     {
@@ -63,36 +89,59 @@ struct MovingBarrages : test_support::TwoUnits
 
 } // namespace
 
-TEST_CASE_METHOD(MovingBarrages, "LaunchPulsaRokkit_Should_ReturnShot_If_TargetIsTooClose", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_ReturnThePulsaRokkitShot_If_TargetIsTooClose", "[battle][weapons]")
 {
-    shooter->shotsRemaining = 0;
-    Projectile shot{.weapon = &gun, .tile = target->position};
-    CHECK_FALSE(weapon::launchPulsaRokkit(*game, *shooter, shot));
+    fire(11);
+    REQUIRE(battle->shotCount == 0);
     CHECK(shooter->shotsRemaining == weapon_bank::cost(weapon_bank::oneShot));
 }
 
-TEST_CASE_METHOD(MovingBarrages, "LaunchPulsaRokkit_Should_LandInsideMap", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_LandThePulsaRokkitAtMinimumRangeBeforeTheFirstExtraDie", "[battle][weapons]")
 {
-    shooter->position = {.x = 1, .y = 1};
-    Projectile shot{.weapon = &gun, .tile = {.x = 22, .y = 14}};
-    battle->timing.missiles.front().key = gun.primary = 1;
-    REQUIRE(weapon::launchPulsaRokkit(*game, *shooter, shot));
-    CHECK(mapTile(session->map, shot.tile.x, shot.tile.y) != nullptr);
+    const int range = GENERATE(12, 13, 15);
+    CAPTURE(range);
+    fire(range);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.y == 12);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceMovingBarrageWhereShotLands", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_StopThePulsaRokkitInsideTheMapOnAnOvershoot", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .tile = centre, .data = PulsaShot{}};
-    weapon::landPulsaRokkit(*game, shot);
+    game->random.counter = 3;
+    fire(16);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.y == 16);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_NotScatterAPulsaRokkitOnOpenGround", "[battle][weapons]")
+{
+    game->random.counter = 5;
+    fire(12);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.x == 10);
+    CHECK(battle->shots.front().tile.y == 12);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_MoveThePulsaRokkitBeyondAnExistingField", "[battle][weapons]")
+{
+    weapon::markVortex(session->map, {.x = 12, .y = 12});
+    game->random.counter = 5;
+    fire(12);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.x == 16);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_PlaceMovingBarrageWhereShotLands", "[battle][weapons]")
+{
+    land(false);
     REQUIRE(battle->movingBarrageCount == 1);
     CHECK(battle->movingBarrages.front().centre.x == centre.x);
     CHECK(battle->movingBarrages.front().centre.y == centre.y);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "LandPulsaRokkit_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_PlaceNothing_If_ShotLeavesMap", "[battle][weapons]")
 {
-    const Projectile shot{.weapon = &gun, .tile = centre, .data = PulsaShot{.offMap = true}};
-    weapon::landPulsaRokkit(*game, shot);
+    land(true);
     CHECK(battle->movingBarrageCount == 0);
 }
 
@@ -141,63 +190,67 @@ TEST_CASE_METHOD(MovingBarrages,
     CHECK(staggeredDistance(centre.x, centre.y, target->position.x, target->position.y) == 0);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "ArmMovingBarrages_Should_WaitForOwner", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "FinishTurn_Should_WaitForTheMovingBarrageOwner", "[battle][weapons]")
 {
     const MovingBarrage & own = addMovingBarrage(MovingBarrageStage::Dormant, 0);
     const MovingBarrage & other = addMovingBarrage(MovingBarrageStage::Dormant, 1);
-    CHECK(armMovingBarrages(*battle, 0, false) == 1);
+    finishTurn(*game);
     CHECK(own.stage == MovingBarrageStage::Armed);
     CHECK(other.stage == MovingBarrageStage::Dormant);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "ArmMovingBarrages_Should_ArmEveryMovingBarrage_If_InDetachmentMode", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "FinishTurn_Should_ArmEveryMovingBarrage_If_InDetachmentMode", "[battle][weapons]")
 {
-    addMovingBarrage(MovingBarrageStage::Dormant, 0);
-    addMovingBarrage(MovingBarrageStage::Dormant, 1);
-    CHECK(armMovingBarrages(*battle, 0, true) == 2);
+    game->playMode = 1;
+    const auto & own = addMovingBarrage(MovingBarrageStage::Dormant, 0);
+    const auto & other = addMovingBarrage(MovingBarrageStage::Dormant, 1);
+    finishTurn(*game);
+    CHECK(own.stage == MovingBarrageStage::Armed);
+    CHECK(other.stage == MovingBarrageStage::Armed);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "PollMovingBarrages_Should_StartOneMovingBarrageAtATime", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_StartOneMovingBarrageAtATime", "[battle][weapons]")
 {
     const MovingBarrage & first = addMovingBarrage(MovingBarrageStage::Armed);
     const MovingBarrage & second = addMovingBarrage(MovingBarrageStage::Armed);
     game->now = 1000;
-    pollMovingBarrages(*game);
-    pollMovingBarrages(*game);
+    battle->activity.activateMovingBarrages(false);
+    poll();
+    poll();
     CHECK(first.stage == MovingBarrageStage::Touchdown);
     CHECK(second.stage == MovingBarrageStage::Armed);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "PollMovingBarrages_Should_PauseBetweenMovingBarrages", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_PauseBetweenMovingBarrages", "[battle][weapons]")
 {
     const MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Armed);
-    game->now = 1000;
+    const auto elapsed = GENERATE(749U, 750U, 751U);
+    CAPTURE(elapsed);
     battle->lastEffect = 500;
-    pollMovingBarrages(*game);
-    CHECK(barrage.stage == MovingBarrageStage::Armed);
+    game->now = 500 + elapsed;
+    battle->activity.activateMovingBarrages(false);
+    poll();
+    CHECK(barrage.stage == (elapsed < 750 ? MovingBarrageStage::Armed : MovingBarrageStage::Touchdown));
 }
 
-TEST_CASE_METHOD(MovingBarrages, "PollMovingBarrages_Should_HandOverPhase_If_NoMovingBarrageIsLeft", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_HandOverPhase_If_NoMovingBarrageIsLeft", "[battle][weapons]")
 {
     game->now = 1000;
-    pollMovingBarrages(*game);
+    battle->activity.activateMovingBarrages(false);
+    poll();
     CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
-TEST_CASE_METHOD(MovingBarrages, "PollMovingBarrages_Should_MoveRoutedUnits_If_AnyAreWaiting", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_MoveRoutedUnits_If_AnyAreWaiting", "[battle][weapons]")
 {
     game->now = 1000;
     battle->activity.activateMovingBarrages(true);
-    pollMovingBarrages(*game);
+    poll();
     CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
 }
 
 TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_PlaceMovingBarrage_If_PulsaRokkitLands", "[battle][weapons]")
 {
-    gun.flags = weapon_flag::specialClass;
-    battle->shots.front() = {.weapon = &gun, .tile = centre, .flight = {.remaining = 1, .sheet = -1}, .data = PulsaShot{}};
-    battle->shotCount = 1;
-    advanceProjectiles(*game, 1);
-    CHECK(battle->shotCount == 0);
+    land(false);
     CHECK(battle->movingBarrageCount == 1);
 }

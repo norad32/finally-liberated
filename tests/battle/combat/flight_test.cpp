@@ -1,10 +1,15 @@
-#include "battle/combat/flight.hpp"
+#include "fl/battle/battle_game.hpp"
+#include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/projectiles.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/io/catalogue.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 
 namespace
 {
@@ -14,6 +19,31 @@ std::array<int, 3> position(const Flight & shot, int frame)
     const FlightPoint at = projectilePosition(shot, frame);
     return {at.point.x, at.point.y, at.height};
 }
+
+struct FallingUnit
+{
+    std::unique_ptr<Battlefield> field = std::make_unique<Battlefield>();
+    BattleGame game{.battlefield = *field};
+    UnitTiming timing;
+    UnitType type{.flags = unit_type_flag::vehicle};
+    Weapon pulse{};
+
+    FallingUnit()
+    {
+        field->battle = std::make_unique<Battle>();
+        field->count = 1;
+        field->units.front().unitType = &type;
+        field->units.front().timing = &timing;
+        field->battle->pushCount = 1;
+        field->battle->pushes.front() = {
+            .weapon = &pulse,
+            .state = 5,
+            .distance = 3,
+            .flight = {.steps = 2},
+            .drop = Drop{.delay = {}},
+        };
+    }
+};
 
 } // namespace
 
@@ -61,24 +91,26 @@ TEST_CASE("ProjectilePosition_Should_UseExplicitStrideAndEndHeight_If_MissileIsL
     CHECK(position(shot, 1) == std::array{12, -3, 30});
 }
 
-TEST_CASE("AdvanceDrop_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
+TEST_CASE_METHOD(FallingUnit, "AdvanceMovingBarrages_Should_LandOnLastDriveFrameBoundary", "[battle][flight]")
 {
-    UnitTiming timing;
     timing.drive.front().front() = {.steps = {{{.ms = 8}, {.ms = 12}}}, .count = 2};
-    const Unit unit{.timing = &timing};
-    Flight flight{.steps = 2};
-    Drop drop{.delay = {}};
-    REQUIRE(advanceDrop(unit, flight, drop, 19));
-    CHECK_FALSE(advanceDrop(unit, flight, drop, 1));
+    advanceMovingBarrages(game, 19);
+    REQUIRE(field->battle->pushCount == 1);
+    advanceMovingBarrages(game, 1);
+    CHECK(field->battle->pushCount == 0);
 }
 
-TEST_CASE("AdvanceDrop_Should_LandWithSquadLeader_If_SquadMemberIsStillFalling", "[battle][flight]")
+TEST_CASE_METHOD(FallingUnit,
+                 "AdvanceMovingBarrages_Should_LandWithSquadLeader_If_SquadMemberIsStillFalling",
+                 "[battle][flight]")
 {
-    UnitTiming timing;
     timing.walk.front() = {.steps = {{{.ms = 10}}}, .count = 1};
-    const Unit unit{.timing = &timing, .flags = unit_flag::squad, .squadMemberDelays = {8, 0, 0, 0, 1}};
-    Flight flight{.steps = 2};
-    Drop drop{.delay = {}};
-    REQUIRE(advanceDrop(unit, flight, drop, 21));
-    CHECK_FALSE(advanceDrop(unit, flight, drop, 1));
+    type.flags = unit_type_flag::infantry;
+    auto & squad = field->units.front();
+    squad.flags = unit_flag::squad;
+    squad.squadMemberDelays = {8, 0, 0, 0, 1};
+    advanceMovingBarrages(game, 21);
+    REQUIRE(field->battle->pushCount == 1);
+    advanceMovingBarrages(game, 1);
+    CHECK(field->battle->pushCount == 0);
 }
