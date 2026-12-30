@@ -44,4 +44,5 @@ struct Input
     int key;
     int x;
     int y;
+    bool controlHeld{};
 };

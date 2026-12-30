@@ -586,7 +586,15 @@ void selectionSound(Game * game, const Unit * unit, bool audition)
         requestSample(*game, "selection_voice:1", key, game->options.voices);
     }
 
-    if (!audition || (game->options.effects == 0))
+    if (audition)
+    {
+        previewWeaponBank(game, unit);
+    }
+}
+
+void previewWeaponBank(Game * game, const Unit * unit)
+{
+    if (game->options.effects == 0)
     {
         return;
     }

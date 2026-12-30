@@ -180,8 +180,5 @@ int coverValue(const Tile & tile)
 
 bool weaponReaches(const Weapon & weapon, int distance)
 {
-    constexpr int fixedMinimum = 12;
-    const int nearLimit = weapon.effect() == WeaponEffect::PulsaRokkit ? fixedMinimum : weapon.range / 4;
-    const int minimum = (weapon.flags & weapon_flag::minimumRange) == 0U ? 0 : nearLimit;
-    return (distance >= minimum) && std::cmp_less_equal(distance, weapon.range);
+    return (distance >= weapon.minimumRange()) && std::cmp_less_equal(distance, weapon.range);
 }

@@ -47,6 +47,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
     /* The initial aim follows the squad leader sprite. Only a penetrating
        hit replaces that point with the centre of the target tile. */
     Pixel aim = weapon::aimAtUnit(battlefield, target, shot.tile);
+    shot.flight.endHeight += target.altitude;
 
     const bool inForceBubble = (attacker.flags & unit_flag::inForceBubble) != 0U;
     // The intended target determines how many shots a unit in a Force Bubble fires at itself.
@@ -75,6 +76,7 @@ Pixel resolveDirectShots(BattleGame & game, const Unit & attacker, Unit & target
         {
             const combat::Impact impact = combat::impact(game, &attacker, target, *weapon, aim);
             accumulateHits(shot, impact.result);
+            shot.flight.endHeight += impact.heightOffset;
             aim = impact.nextAim();
             deflection = impact.deflection;
         }

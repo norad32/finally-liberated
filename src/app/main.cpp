@@ -243,7 +243,10 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
         case SDL_EVENT_KEY_DOWN:
             if (!event.key.repeat && !handleDisplayKey(window, event.key))
             {
-                handleInput(&game, Input{.type = EventType::Key, .key = gameKey(event.key.key)});
+                handleInput(&game,
+                            Input{.type = EventType::Key,
+                                  .key = gameKey(event.key.key),
+                                  .controlHeld = (event.key.mod & SDL_KMOD_CTRL) != 0U});
             }
 
             break;

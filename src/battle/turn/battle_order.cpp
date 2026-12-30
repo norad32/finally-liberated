@@ -262,9 +262,8 @@ Result carryOut(BattleGame & game, const battle_order::CycleTarget & order)
 Result carryOut(BattleGame & game, const battle_order::SwitchWeaponSlot & order)
 {
     Unit & unit = select(game.battlefield, order.unitIndex);
-    const auto & lastBankStarts = unit.unitType->lastBankStarts;
 
-    if (lastBankStarts.at(1) <= lastBankStarts.front() + 1)
+    if (!unit.unitType->hasAlternateWeaponSlot())
     {
         return std::unexpected{Rejection::Refused};
     }

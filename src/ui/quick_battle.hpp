@@ -73,6 +73,7 @@ struct TransferScreen
 
 struct CompanyScreen
 {
+    unsigned paladinLetters{};
     std::array<OptionControl, quick_battle_ui::companyScreenControls> controls;
     int controls_count;
     int count;

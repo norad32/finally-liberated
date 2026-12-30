@@ -30,7 +30,6 @@ constexpr int walker = 0x40;
 constexpr int titan = 0x70;
 constexpr int flyer = 0x90;
 constexpr int imperialException = 1206;
-constexpr int orkException = 3224;
 constexpr int armyTypeStride = 1000;
 constexpr int keyModulus = 10000;
 constexpr int fieldBytes = 32;
@@ -131,7 +130,8 @@ void directory(Game * game)
     {
         const UnitType * unitType = &storage::at(std::span{game->catalogue.unitTypes, game->catalogue.unitTypeCount}, i);
 
-        if ((unitType->key == codex_layout::imperialException) || (unitType->key == codex_layout::orkException))
+        if (!game->specialUnits &&
+            ((unitType->key == codex_layout::imperialException) || (unitType->key == unit_key::wildboyz)))
         {
             continue;
         }

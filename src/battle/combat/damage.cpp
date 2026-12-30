@@ -101,7 +101,7 @@ void varyOffset(Dice dice, int facing, int & x, int & y)
     }
 }
 
-int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & point)
+int rollArmour(Dice dice, const Unit * attacker, const Unit & target, combat::Impact & impact)
 {
     const int facing = combat::relativeFacing(attacker, target);
     const int hit = 1 + (dice.roll("roll_armor:1") % 5);
@@ -130,8 +130,9 @@ int rollArmour(Dice dice, const Unit * attacker, const Unit & target, Pixel & po
         varyOffset(dice, facing, offset.x, offset.y);
     }
 
-    point.x += offset.x;
-    point.y += offset.y - z;
+    impact.point.x += offset.x;
+    impact.point.y += offset.y - z;
+    impact.heightOffset = z;
     return (armourBase + (dice.roll("roll_armor:2") % armourSpread)) * combat::protection(*target.unitType, row, facing) /
            board::percent;
 }
@@ -209,14 +210,19 @@ combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & t
         }
     }
 
-    const int armour = rollArmour(Dice{game.random}, attacker, target, aim);
+    Impact hit{.point = aim};
+    const int armour = rollArmour(Dice{game.random}, attacker, target, hit);
 
     if (((target.flags & shieldMask) == unit_flag::multipleHits) && combat::shieldHit(game, target, weapon, false))
     {
-        return {.result = ImpactResult::Intercepted, .point = aim};
+        hit.result = ImpactResult::Intercepted;
+    }
+    else
+    {
+        hit.result = armour > weapon.penetration ? ImpactResult::Stopped : ImpactResult::Penetrated;
     }
 
-    return {.result = armour > weapon.penetration ? ImpactResult::Stopped : ImpactResult::Penetrated, .point = aim};
+    return hit;
 }
 
 namespace

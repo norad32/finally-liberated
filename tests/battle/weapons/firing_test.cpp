@@ -65,6 +65,63 @@ TEST_CASE_METHOD(Firing, "Fire_Should_LaunchOneShotPerWeapon", "[battle][firing]
     CHECK(battle->shotCount == 1);
 }
 
+TEST_CASE_METHOD(Firing, "Fire_Should_AimAtTheHeightOfTheArmourHit", "[battle][firing]")
+{
+    const int altitude = GENERATE(0, 16);
+    target->altitude = altitude;
+    type.baseHitChance.front() = 100;
+    foe.armour.front().at(9) = 4;
+    fire();
+    REQUIRE(battle->shotCount == 1);
+    REQUIRE(battle->shots.front().hits == 1);
+    CHECK(battle->shots.front().flight.endHeight == 12 + altitude);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_SpendOneShotOnTheChosenGutbusterRound_If_ThereIsNoTertiaryBank", "[battle][firing]")
+{
+    Weapon explosion = gun;
+    explosion.key = weapon_key::gutbusterExplosion;
+    secondGun(gun);
+    type.count = 3;
+    type.lastBankStarts = {1, 0};
+    type.weapon.at(2) = &explosion;
+    type.weaponsInSlot.at(2) = 1;
+    type.baseHitChance.at(2) = 100;
+    shooter->shotsRemaining = 0x102;
+    game->screen = Screen::Battle;
+    recordEvents();
+    const bool keyboard = GENERATE(false, true);
+    if (keyboard)
+    {
+        battleInput(game.get(), {.type = EventType::Key, .key = '3'});
+        battleInput(game.get(), {.type = EventType::Key, .key = '3'});
+    }
+    else
+    {
+        battleInput(game.get(), {.type = EventType::Down, .x = 528, .y = 222});
+        battleInput(game.get(), {.type = EventType::Down, .x = 528, .y = 230});
+    }
+
+    fire();
+    CHECK(std::ranges::count(events, Event{battle_event::ShotFired{.unitIndex = 0, .weapon = &explosion}}) == 1);
+    CHECK(shooter->shotsRemaining == 2);
+}
+
+TEST_CASE_METHOD(Firing, "BattleInput_Should_PreviewTheSecondaryWeaponSilently_If_TheBankChanges", "[battle][feedback]")
+{
+    Weapon secondary = gun;
+    secondary.sound = 2010;
+    secondGun(secondary);
+    type.split = 1;
+    shooter->shotsRemaining = 0x11;
+    game->screen = Screen::Battle;
+    battleInput(game.get(), {.type = EventType::Down, .x = 528, .y = 222});
+    REQUIRE(samples.size() == 1);
+    CHECK(samples.front().key == 2010);
+    CHECK(samples.front().volume == 0);
+    CHECK(shooter->shotsRemaining == 0x11);
+}
+
 TEST_CASE_METHOD(Firing, "Fire_Should_ReportOneShot_If_UnitFiresTwoWeapons", "[battle][firing]")
 {
     secondGun(gun);
@@ -549,6 +606,13 @@ struct SquadFire : Firing
 TEST_CASE_METHOD(SquadFire, "Fire_Should_FireOneShotPerSquadMember_If_SquadIsInfantry", "[battle][firing]")
 {
     CHECK(hitsBy(unit_type_flag::infantry) == 2);
+}
+
+TEST_CASE_METHOD(SquadFire, "Fire_Should_AddTheHeightOfEachHit_If_TwoShotsPenetrate", "[battle][firing]")
+{
+    foe.armour.front().at(9) = 6;
+    REQUIRE(hitsBy(unit_type_flag::infantry) == 2);
+    CHECK(battle->shots.front().flight.endHeight == 20);
 }
 
 TEST_CASE_METHOD(SquadFire, "Fire_Should_FireEveryShot_If_SquadRidesBikes", "[battle][firing]")

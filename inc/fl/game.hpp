@@ -262,6 +262,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     bool cursor_moved{};
     bool strategicMapTitleFocus{};
     bool keyboard_focus{};
+    bool specialUnits{};
     bool audio_unavailable{};
     Asset font;
     Bitmap background;
@@ -296,6 +297,7 @@ void mixMusic(Game * game, float * stereo, size_t frames);
 void mixSamples(Game * game, float * stereo, size_t frames);
 void clickSound(Game * game);
 void selectionSound(Game * game, const Unit * unit, bool audition);
+void previewWeaponBank(Game * game, const Unit * unit);
 void weaponSound(Game * game, const Weapon * weapon, bool preview);
 void closeCombatSound(Game * game, const Weapon * weapon);
 void towerSound(Game & game);

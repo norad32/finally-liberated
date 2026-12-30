@@ -102,7 +102,23 @@ TEST_CASE_METHOD(Hillside, "ClampToMap_Should_StopAtTheOuterColumns", "[battle][
     CHECK(combat::clampToMap(map, {.x = example.column, .y = 2}).x == example.expected);
 }
 
-TEST_CASE_METHOD(Hillside, "ExtendRay_Should_ReachTheVisibleMapEdge", "[battle][geometry]")
+namespace
+{
+
+struct RayMap
+{
+    Map map{};
+
+    RayMap()
+    {
+        map.width = 4;
+        map.height = 12;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RayMap, "ExtendRay_Should_ReachTheVisibleMapEdge", "[battle][geometry]")
 {
     struct Ray
     {
@@ -127,7 +143,7 @@ TEST_CASE_METHOD(Hillside, "ExtendRay_Should_ReachTheVisibleMapEdge", "[battle][
     CHECK(edge.y == ray.edge.y);
 }
 
-TEST_CASE_METHOD(Hillside, "ExtendRay_Should_ReachTheTopEdge_If_TheEndpointsCoincide", "[battle][geometry]")
+TEST_CASE_METHOD(RayMap, "ExtendRay_Should_ReachTheTopEdge_If_TheEndpointsCoincide", "[battle][geometry]")
 {
     const Pixel point{.x = 48, .y = 64};
     const Pixel edge = combat::extendRay(map, point, point);
@@ -135,7 +151,17 @@ TEST_CASE_METHOD(Hillside, "ExtendRay_Should_ReachTheTopEdge_If_TheEndpointsCoin
     CHECK(edge.y == 0);
 }
 
-TEST_CASE_METHOD(Hillside, "ExtendRay_Should_KeepTheDestination_If_TheShotMissesTheMap", "[battle][geometry]")
+TEST_CASE("ExtendRay_Should_EndAtTheLastVisiblePixel_If_AProjectileMissesToTheEast", "[battle][geometry]")
+{
+    Map map{};
+    map.width = 71;
+    map.height = 78;
+    const Pixel end = combat::extendRay(map, {.x = 558, .y = 872}, {.x = 1920, .y = 632});
+    CHECK(end.x == 2239);
+    CHECK(end.y == 576);
+}
+
+TEST_CASE_METHOD(RayMap, "ExtendRay_Should_KeepTheDestination_If_TheShotMissesTheMap", "[battle][geometry]")
 {
     struct Ray
     {
@@ -150,7 +176,7 @@ TEST_CASE_METHOD(Hillside, "ExtendRay_Should_KeepTheDestination_If_TheShotMisses
     CHECK(end.y == ray.to.y);
 }
 
-TEST_CASE_METHOD(Hillside, "ExtendRay_Should_UseTheTopInterceptEvenBehindTheShooter", "[battle][geometry]")
+TEST_CASE_METHOD(RayMap, "ExtendRay_Should_UseTheTopInterceptEvenBehindTheShooter", "[battle][geometry]")
 {
     const Pixel edge = combat::extendRay(map, {.x = 48, .y = -16}, {.x = 47, .y = -17});
     CHECK(edge.x == 64);
