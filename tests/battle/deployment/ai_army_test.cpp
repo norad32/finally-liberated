@@ -2,10 +2,12 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
+#include "fl/battle/weapons.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include <algorithm>
 #include <array>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -114,6 +116,41 @@ TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepStandardWeapons_If_NotConfigura
     type.flags = 0;
     arm(1502, 3);
     CHECK(unit.weaponSlots.front() == nullptr);
+}
+
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_LeaveTheWarhoundUnarmedWithoutACompatiblePair", "[battle][ai]")
+{
+    const bool listed = GENERATE(false, true);
+    CAPTURE(listed);
+    catalogue.weapon_count = listed ? 2 : 1;
+    weapons.at(1).flags = 0x80000U;
+    arm(unit_key::warhound, 2);
+    CHECK(unit.weaponSlots.front() == nullptr);
+    CHECK(unit.weaponSlots.at(1) == nullptr);
+}
+
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_PutTheDeathstrikeMissileInTheSecondSlot", "[battle][ai]")
+{
+    weapons.front() = {.key = 1003, .flags = 0x80000U};
+    type.key = unit_key::deathstrike;
+    type.count = 2;
+    type.weapons = {-2, -1};
+    armAiUnit(catalogue, unit, random);
+    CHECK(unitWeapon(unit, 0) == nullptr);
+    CHECK(unitWeapon(unit, 1) == &weapons.front());
+}
+
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepTheFixedGunAfterFourWarlordMounts", "[battle][ai]")
+{
+    weapons.back() = {.key = 1069, .flags = 0x80000U};
+    unit.flags = unit_flag::titan;
+    type.key = unit_key::warlord;
+    type.count = 5;
+    type.weapons = {-1, -1, -1, -1, 1067};
+    unit.weaponSlots.at(4) = &weapons.at(2);
+    armAiUnit(catalogue, unit, random);
+    REQUIRE(unitWeapon(unit, 3) == &weapons.back());
+    CHECK(unitWeapon(unit, 4) == &weapons.at(2));
 }
 
 TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000ResourcePointsOrFewer", "[battle][ai]")

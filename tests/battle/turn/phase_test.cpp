@@ -1,5 +1,6 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
@@ -329,6 +330,38 @@ TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_HandOverToTheNextDetachment
     CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_CloseReviewBeforeOfferingAnotherActivation", "[battle][phase]")
+{
+    BattleGame review{.battlefield = *session, .playMode = 1};
+    session->review = 1;
+    review.events.add([this](const Event & event) { events.push_back(event); });
+    endPlayerPhase(review);
+    CHECK(session->review == 2);
+    CHECK(std::ranges::count(events, Event{battle_event::ReviewEnded{}}) == 1);
+    CHECK(session->turn == 1);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipAnArmyWithOnlyDetachedUnits", "[battle][phase]")
+{
+    game->playMode = 1;
+    target->detached = true;
+    passPhase(*game);
+    CHECK(session->currentPlayer == 2);
+    CHECK(session->turn == 1);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForRoutedUnitsBeforeChangingSelection", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = done;
+    session->armies.at(1).cards.front() = nullptr;
+    target->flags |= unit_flag::routed;
+    endPlayerPhase(*game);
+    REQUIRE(session->currentPlayer == 0);
+    CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
+    CHECK(battle->noSelection);
+}
+
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RestartSelectionAfterSkippingEveryOpponent", "[battle][phase]")
 {
     target->flags |= unit_flag::destroyed;
@@ -357,6 +390,16 @@ TEST_CASE_METHOD(ThreeArmies, "AnnouncePhase_Should_SkipTheComputersHandoverDuri
     announcePhase(*game);
     CHECK(battle->activity.idle());
     CHECK_FALSE(battle->awaitingStart);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "AnnouncePhase_Should_WaitForThePlayerDuringReview", "[battle][phase]")
+{
+    session->review = 1;
+    battle->activity.handOver();
+    recordEvents();
+    announcePhase(*game);
+    CHECK(battle->awaitingStart);
+    CHECK(std::ranges::count(events, Event{battle_event::PhaseAnnounced{}}) == 1);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForTheVerdictBeforeStartingANewTurn", "[battle][phase]")

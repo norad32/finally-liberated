@@ -2,6 +2,7 @@
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
@@ -35,6 +36,23 @@ struct Turn
         unit->shields = 4;
         unit->id = UnitId{1};
     }
+
+    std::optional<bool> reviewCursor()
+    {
+        field->review = 1;
+        game.events.add(
+            [this](const Event & event)
+            {
+                if (const auto * request = std::get_if<battle_event::ReviewCursorRequested>(&event))
+                {
+                    cursor = request->blocked;
+                }
+            });
+        finishTurn(game);
+        return cursor;
+    }
+
+    std::optional<bool> cursor;
 };
 
 struct Depleted : Turn
@@ -256,19 +274,54 @@ TEST_CASE_METHOD(Turn, "FinishTurn_Should_PreserveTheSelectedUnitsRemainingOrder
 
 TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursorOverThePlayersUnit", "[battle][turn]")
 {
-    field->review = 1;
     const int army = GENERATE(0, 1);
     CAPTURE(army);
     unit->armyIndex = army;
-    std::optional<bool> blocked;
-    game.events.add(
-        [&blocked](const Event & event)
-        {
-            if (const auto * request = std::get_if<battle_event::ReviewCursorRequested>(&event))
-            {
-                blocked = request->blocked;
-            }
-        });
+    CHECK(reviewCursor() == std::optional{army == 0});
+}
+
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursorIfTheRestoredOpponentHasNoMorale", "[battle][turn]")
+{
+    const int morale = GENERATE(0, 1);
+    CAPTURE(morale);
+    field->restored = true;
+    field->armies.at(1).moraleScore = morale;
+    unit->armyIndex = 1;
+    CHECK(reviewCursor() == std::optional{morale == 0});
+}
+
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursorWithoutASelection", "[battle][turn]")
+{
+    field->battle->noSelection = true;
+    field->selected = -1;
+    CHECK(reviewCursor() == std::optional{true});
+}
+
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_OmitTheReviewCursorInHotseat", "[battle][turn]")
+{
+    field->armies.front().human = field->armies.at(1).human = true;
+    CHECK_FALSE(reviewCursor().has_value());
+}
+
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_ChooseTheFirstArmyWithOrdersInDetachmentMode", "[battle][turn]")
+{
+    const bool detached = GENERATE(false, true);
+    CAPTURE(detached);
+    game.playMode = 1;
+    field->armyCount = 2;
+    unit->armyIndex = 1;
+    unit->detached = detached;
     finishTurn(game);
-    CHECK(blocked == std::optional{army == 0});
+    CHECK(field->currentPlayer == (detached ? 0 : 1));
+}
+
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_ArmAMovingBarrageOnlyOnceItStartsSettling", "[battle][turn]")
+{
+    const auto stage = GENERATE(MovingBarrageStage::Expiring, MovingBarrageStage::Settling, MovingBarrageStage::Dormant);
+    CAPTURE(stage);
+    field->battle->movingBarrageCount = 1;
+    auto & barrage = field->battle->movingBarrages.front();
+    barrage.stage = stage;
+    finishTurn(game);
+    CHECK(barrage.stage == (stage == MovingBarrageStage::Expiring ? stage : MovingBarrageStage::Armed));
 }
