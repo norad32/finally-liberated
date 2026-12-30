@@ -191,6 +191,28 @@ TEST_CASE_METHOD(Deployment, "DeployArmy_Should_LeaveParkedStrikeCraftInReserve"
     CHECK(session->placementProgress == 0);
 }
 
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepThePositionOfAnAlreadyDeployedUnit", "[battle][deployment]")
+{
+    session->scenario = 0x1200;
+    Unit & unit = session->units.front();
+    unit.position = {.x = 6, .y = 15};
+    unit.flags |= unit_flag::done;
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(sameTile(unit.position, Position{6, 15}));
+    CHECK(session->placementProgress == 0);
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_UseTheLastColumn_If_ItIsTheOnlyFreeTile", "[battle][deployment]")
+{
+    session->scenario = 0x1200;
+    session->units.front().armyIndex = 1;
+    session->armies.at(1).cards.front() = &card;
+    std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
+    tile(69, 35).sealed = false;
+    REQUIRE(deployArmy(*session, 1));
+    CHECK(sameTile(session->units.front().position, Position{69, 35}));
+}
+
 TEST_CASE_METHOD(Muster, "DeployArmy_Should_GiveTheFirstObjectiveToTheCheapestDetachment", "[battle][deployment]")
 {
     const auto cost = GENERATE(as<int16_t>{}, 99, 100, 101);

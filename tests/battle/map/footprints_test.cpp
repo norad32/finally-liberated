@@ -64,6 +64,10 @@ struct Bombardment
         map.tiles.allocate(140);
         REQUIRE(map.tiles);
         const std::string footprint{test_support::buildingArchive.substr(77)};
+        std::string block = footprint;
+        block.at(46) = 3;
+        block.append("\x06\0\0\0\x02\0\x01\0", 8);
+        block.append("\0\0\x08\0\x02\0\x01\0", 8);
         const auto archive = test_support::archive({
             {"A_HOLE1.bdg", footprint},
             {"A_HOLE2.bdg", footprint},
@@ -75,6 +79,8 @@ struct Bombardment
             {"C_HOLE1.bdg", footprint},
             {"TOWER0.bdg", footprint},
             {"TOWER1.bdg", footprint},
+            {"BLOCK0.bdg", block},
+            {"BLOCK1.bdg", footprint},
             {"HOUSE1.bdg", footprint},
             {"SHED0.bdg", footprint},
         });
@@ -264,6 +270,18 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_ReplaceTheCollapsedTowe
     blast();
     CHECK(std::string_view{object().name.data()} == "TOWER1");
     CHECK(findDamageable(field->map, 4, 2) == nullptr);
+}
+
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_ClipACollapsingBuildingAtTheMapEdges", "[battle][map]")
+{
+    tower.name = {"BLOCK0"};
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    const Tile * anchor = mapTile(field->map, 4, 2);
+    REQUIRE(anchor);
+    REQUIRE(board::terrainKind(anchor->terrain) == board::buildingTerrain);
+    blast();
+    CHECK(std::string_view{object().name.data()} == "BLOCK1");
+    CHECK(board::terrainKind(anchor->terrain) == 1);
 }
 
 TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_KeepTheBuildingWithoutAReplacementFootprint", "[battle][map]")
