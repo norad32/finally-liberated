@@ -1,3 +1,5 @@
+target_sources(battle_tests PRIVATE recoil_test.cpp)
+
 if(FL_BUILD_GAME)
     target_sources(
         battle_session_tests
@@ -7,6 +9,7 @@ if(FL_BUILD_GAME)
                 destruktor_rokkits_test.cpp
                 firing_test.cpp
                 flame_test.cpp
+                kustom_kannon_test.cpp
                 launch_test.cpp
                 lifta_droppa_test.cpp
                 projectiles_test.cpp
