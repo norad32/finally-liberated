@@ -40,7 +40,7 @@ When naming an army leader, type the name and use `Backspace` to erase.
 | Key | Action |
 | --- | --- |
 | `1` to `4` | Open company slot 1 to 4 |
-| `A` | Add a company in Quick Battle |
+| `A` | Add a company in the first empty slot |
 | `B` / `N` | Previous / next campaign regiment |
 | `Enter` | Activate highlighted control |
 | `D` | Finish army |

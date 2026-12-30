@@ -1186,6 +1186,25 @@ int buyCard(Game * game, const DetachmentCard * card)
 namespace
 {
 
+void addCompany(Army & army, int slot, const CompanyCommander & commander)
+{
+    army.roster.mask |= binary::bit(slot);
+    army.companies++;
+    auto & data = army.roster.companyCommander.at(slot);
+    memcpy(data.data(), commander.name.data(), record_size::titleBytes);
+    data.at(record_size::titleBytes) = commander.rank;
+
+    for (int k = 0; k < quick_battle_layout::categoryCount; k++)
+    {
+        const unsigned mask = k < 4 ? commander.nationality.at(k) : commander.category.at(k - 4);
+
+        for (int n = 0; n < 4; n++)
+        {
+            data.at(regiment_record::cursor + (sizeof(mask) * k) + n) = mask >> (binary::byteBits * static_cast<unsigned>(n));
+        }
+    }
+}
+
 void purchase(Game * game, bool defaults)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
@@ -1194,6 +1213,20 @@ void purchase(Game * game, bool defaults)
     company->companyCommander = companyCommander;
     game->session.resourcePoints -= companyCommander->rank * quick_battle_layout::rankCost;
     game->setup.resourcePoints.at(quickBattleSetup->player) = game->session.resourcePoints;
+
+    Session & session = game->session;
+    if (session.strategicMap)
+    {
+        const int slot = quickBattleSetup->companySlot;
+        Army & army = session.armies.front();
+        addCompany(army, slot, *companyCommander);
+        army.roster.currentCompany = slot;
+        army.roster.nextSerial.at(slot) = 1;
+        auto & labels = session.view.casualtyScreen.labels.at(slot);
+        labels = {};
+        text::write(labels.front(), "%d", slot + 1);
+        session.campaignRegiments.at(session.campaignRegimentIndex).labels.at(slot) = labels;
+    }
 
     if (!defaults)
     {
@@ -1236,24 +1269,7 @@ void assembleCompanies(Game * game,
             continue;
         }
 
-        army->mask |= binary::bit(i);
-        session->armies.at(armyIndex).companies++;
-        const CompanyCommander * companyCommander = company->companyCommander;
-        auto & data = army->companyCommander.at(i);
-        memcpy(data.data(), companyCommander->name.data(), record_size::titleBytes);
-        data.at(record_size::titleBytes) = companyCommander->rank;
-
-        for (int k = 0; k < quick_battle_layout::categoryCount; k++)
-        {
-            const unsigned mask = k < 4 ? companyCommander->nationality.at(k) : companyCommander->category.at(k - 4);
-
-            for (int n = 0; n < 4; n++)
-            {
-                data.at(regiment_record::cursor + (sizeof(mask) * k) + n) =
-                    mask >> (binary::byteBits * static_cast<unsigned>(n));
-            }
-        }
-
+        addCompany(session->armies.at(armyIndex), i, *company->companyCommander);
         army->currentDetachmentSlot.at(i) = company->current;
 
         for (int j = 0; j < 4; j++)
@@ -1626,11 +1642,6 @@ bool handleCompanyCommand(int id, Game * game, QuickBattleSetup * quickBattleSet
             id == quick_battle_ui::add ? firstVacancy(*quickBattleSetup) : id - quick_battle_ui::companySlot;
 
         if (companySlot == 4)
-        {
-            return true;
-        }
-
-        if (game->session.strategicMap && (quickBattleSetup->companies.at(companySlot).companyCommander == nullptr))
         {
             return true;
         }
