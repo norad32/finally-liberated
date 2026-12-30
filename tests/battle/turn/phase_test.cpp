@@ -330,6 +330,18 @@ TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_HandOverToTheNextDetachment
     CHECK(battle->activity.is(BattleActivity::Handover));
 }
 
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_SelectTheViewersUnitAfterTheComputerHandsOver", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->currentPlayer = 2;
+    session->selected = 2;
+    session->detachmentActivated = 1;
+    endPlayerPhase(*game);
+    REQUIRE(session->currentPlayer == 0);
+    REQUIRE(battle->activity.is(BattleActivity::Handover));
+    CHECK(session->selected == 0);
+}
+
 TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_CloseReviewBeforeOfferingAnotherActivation", "[battle][phase]")
 {
     BattleGame review{.battlefield = *session, .playMode = 1};

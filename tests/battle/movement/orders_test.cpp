@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <variant>
 
 namespace
 {
@@ -244,10 +245,12 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_Wait_If_UnitAheadIsUnderWay", "
 
 TEST_CASE_METHOD(Queue, "DispatchActivity_Should_WaitForAnIndependentMoveOnlyUntilItReachesItsGoal", "[battle][orders]")
 {
+    const bool finishing = GENERATE(false, true);
     const bool arrived = GENERATE(false, true);
-    CAPTURE(arrived);
+    CAPTURE(finishing, arrived);
     ahead->route.goal.y = arrived ? 9 : 8;
-    ahead->route.independent = true;
+    ahead->route.independent = !finishing;
+    ahead->route.finishing = finishing;
     ahead->route.active = true;
     resume();
     CHECK(isWaiting(*shooter) == !arrived);
@@ -675,6 +678,18 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_MoveStepByStep_If_PlayerSeesTheUnit",
     CHECK(shooter->position.y > 7);
 }
 
+TEST_CASE_METHOD(WatchedMove, "DispatchActivity_Should_KeepTheLastVisiblePositionOnArrival", "[battle][orders]")
+{
+    shooter->flags |= 2U;
+    target->flags = 2U;
+    REQUIRE(move(10, 9));
+    driveTo(9);
+    recordEvents();
+    stop();
+    CHECK(std::ranges::none_of(events,
+                               [](const Event & event) { return std::holds_alternative<battle_event::SquadSnapped>(event); }));
+}
+
 TEST_CASE_METHOD(WatchedMove, "Move_Should_RefuseAnUnreachableComputerDestination", "[battle][orders]")
 {
     const int column = GENERATE(-1, 10, 24);
@@ -878,6 +893,9 @@ TEST_CASE_METHOD(Charge, "Charge_Should_FlyOntoTile_If_FlyingUnitBeatsSquad", "[
 
 TEST_CASE_METHOD(Charge, "Charge_Should_LoseFlyingUnit_If_SquadIsStronger", "[battle][orders]")
 {
+    const int duration = GENERATE(10, 500);
+    CAPTURE(duration);
+    timing->closeCombat.front().front() = {.ms = {duration}, .count = 1};
     fly(1);
     target->flags |= unit_flag::squad;
     type.closeAssaultFactor = 0;
