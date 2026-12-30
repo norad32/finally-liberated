@@ -125,7 +125,7 @@ TEST_CASE_METHOD(Morale, "FinishTurn_Should_TakeTheBetterMoraleRollAndAllowATie"
     CHECK(isRouted() == (loss > 63));
 }
 
-TEST_CASE_METHOD(Morale, "FinishTurn_Should_ClearLossesWhenTheLastMemberHasDetached", "[battle][morale]")
+TEST_CASE_METHOD(Morale, "FinishTurn_Should_ClearLosses_If_TheLastUnitHasDetached", "[battle][morale]")
 {
     target->detached = true;
     *losses = 75;

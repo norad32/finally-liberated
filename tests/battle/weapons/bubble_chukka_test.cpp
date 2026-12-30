@@ -56,7 +56,7 @@ TEST_CASE_METHOD(ForceBubble, "Fire_Should_FireNothing_If_ChukkaTargetsInfantry"
     CHECK(shooter->shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(ForceBubble, "AdvanceProjectiles_Should_LeaveTheForceBubbleInPlaceWhenTheBeamEnds", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "AdvanceProjectiles_Should_LeaveTheForceBubbleInPlace_If_TheBeamEnds", "[battle][weapons]")
 {
     type.weapon.front() = &chukka;
     game->random.counter = 0;

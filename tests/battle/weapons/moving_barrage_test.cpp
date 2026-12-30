@@ -224,7 +224,7 @@ TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerInwardsBeyondRowOrC
     CHECK(sameTile(battle->shots.front().tile, expected));
 }
 
-TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_ChooseTheLandingPoseFromTheRokkitsHeading", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "AdvanceProjectiles_Should_ChooseTheLandingPoseFromTheRokkitsDirection", "[battle][weapons]")
 {
     constexpr std::array<int, 8> poses{3, 1, 1, 1, 3, 2, 2, 2};
     const int direction = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
@@ -282,7 +282,7 @@ TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreGround_If_
     CHECK(terrain(centre) == road);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_LeaveAnOverlappingFieldWhenAPulseCollapses", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_LeaveAnOverlappingField_If_APulseCollapses", "[battle][weapons]")
 {
     constexpr Position neighbour{.x = 18, .y = 17};
     weapon::markVortex(session->map, {.x = 18, .y = 16});
@@ -294,7 +294,7 @@ TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_LeaveAnOverlappin
     CHECK(terrain(centre) == road);
 }
 
-TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreAnEdgeTileWhenThePulseEnds", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RestoreAnEdgeTile_If_ThePulseEnds", "[battle][weapons]")
 {
     MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
     barrage.centre = {.x = 0, .y = 0};

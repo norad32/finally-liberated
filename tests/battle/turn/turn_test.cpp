@@ -100,7 +100,7 @@ TEST_CASE_METHOD(Depleted, "FinishTurn_Should_ApplyTheMovementPenaltyAfterRecove
     CHECK(unit->movementPoints == example.movement);
 }
 
-TEST_CASE_METHOD(Depleted, "FinishTurn_Should_RemoveOnlyTheSecondShotFromEachBankAfterHeavyLosses", "[battle][turn]")
+TEST_CASE_METHOD(Depleted, "FinishTurn_Should_RemoveOnlyTheSecondShotFromEachWeaponBankAfterHeavyLosses", "[battle][turn]")
 {
     const auto losses = GENERATE(int16_t{92}, int16_t{94});
     CAPTURE(losses);
@@ -142,7 +142,7 @@ TEST_CASE_METHOD(Turn, "FinishTurn_Should_KeepTheKustomForceFieldOnASuccessfulCh
     CHECK(unit->shieldsDown == 1);
 }
 
-TEST_CASE_METHOD(Turn, "FinishTurn_Should_ReplaceEarlierDamageWhenTheKustomForceFieldOverheats", "[battle][turn]")
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_ReplaceEarlierDamage_If_TheKustomForceFieldOverheats", "[battle][turn]")
 {
     type.shieldType = shield_type::kustomForceField;
     unit->hitsTaken = 5;
@@ -206,7 +206,7 @@ TEST_CASE_METHOD(Turn, "FinishTurn_Should_NotRepairPermanentDriveDamage", "[batt
     CHECK(unit->movementPoints == 0);
 }
 
-TEST_CASE_METHOD(Turn, "FinishTurn_Should_LeaveDisabledWeaponsAloneWhenRepairingTheDrive", "[battle][turn]")
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_LeaveDisabledWeaponsAloneWhileRepairingTheDrive", "[battle][turn]")
 {
     unit->disabledWeaponSlotsAndDrive = drive_flag::damaged | 1U;
     finishTurn(game);
@@ -280,7 +280,7 @@ TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursorOverThePlayersUnit
     CHECK(reviewCursor() == std::optional{army == 0});
 }
 
-TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursorIfTheRestoredOpponentHasNoMorale", "[battle][turn]")
+TEST_CASE_METHOD(Turn, "FinishTurn_Should_BlockTheReviewCursor_If_TheRestoredOpponentHasNoMorale", "[battle][turn]")
 {
     const int morale = GENERATE(0, 1);
     CAPTURE(morale);

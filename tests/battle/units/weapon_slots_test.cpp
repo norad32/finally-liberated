@@ -62,16 +62,16 @@ TEST_CASE_METHOD(OptionalWeapons,
 
 TEST_CASE("WeaponSlotOptions_Should_OfferTheLastWarlordMissileSlot", "[battle][weapons]")
 {
-    const auto * slot = weaponSlotOptions(unit_key::warlord, 3);
-    REQUIRE(slot);
-    CHECK(slot->initial == 1069);
+    const auto * weaponSlot = weaponSlotOptions(unit_key::warlord, 3);
+    REQUIRE(weaponSlot);
+    CHECK(weaponSlot->initial == 1069);
 }
 
 TEST_CASE("WeaponSlotOptions_Should_RejectSlotsOutsideTheChassis", "[battle][weapons]")
 {
-    const int slot = GENERATE(-1, 2, 3, 4);
-    CAPTURE(slot);
-    CHECK(weaponSlotOptions(unit_key::warhound, slot) == nullptr);
+    const int weaponSlot = GENERATE(-1, 2, 3, 4);
+    CAPTURE(weaponSlot);
+    CHECK(weaponSlotOptions(unit_key::warhound, weaponSlot) == nullptr);
 }
 
 TEST_CASE("WeaponSlotOptions_Should_RejectUnknownChassis", "[battle][weapons]")
@@ -86,10 +86,10 @@ TEST_CASE_METHOD(OptionalWeapons, "SetSlotWeapon_Should_RejectAnUnknownWeapon", 
 
 TEST_CASE_METHOD(OptionalWeapons, "SetSlotWeapon_Should_KeepTheChosenWeapon_If_TheNewSlotIsOutOfBounds", "[battle][weapons]")
 {
-    const int slot = GENERATE(-1, 1);
-    CAPTURE(slot);
+    const int weaponSlot = GENERATE(-1, 1);
+    CAPTURE(weaponSlot);
     REQUIRE(setSlotWeapon(&catalogue, titan, 0, 1045));
-    REQUIRE_FALSE(setSlotWeapon(&catalogue, titan, slot, 1067));
+    REQUIRE_FALSE(setSlotWeapon(&catalogue, titan, weaponSlot, 1067));
     CHECK(unitWeapon(titan, 0) == &weapons.at(1));
 }
 

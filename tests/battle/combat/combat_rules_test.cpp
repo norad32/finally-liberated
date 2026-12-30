@@ -77,11 +77,11 @@ struct CloseCombat
     }
 };
 
-struct AssaultChoice : CloseCombat
+struct ChargeChoice : CloseCombat
 {
     DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&left}};
 
-    AssaultChoice()
+    ChargeChoice()
     {
         field->flags = session_flag::quickBattle;
         field->map.width = field->map.height = 24;
@@ -137,7 +137,7 @@ TEST_CASE("CloseCombatRating_Should_CombineWeaponAndUnitTraits", "[battle][comba
     CHECK(closeCombatRating(Unit{.unitType = &type}).traits == 15U);
 }
 
-TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_FavourAttacker_If_DefenderAlreadyFought", "[battle][combat]")
+TEST_CASE_METHOD(ChargeChoice, "GiveAiOrder_Should_FavourAttacker_If_DefenderAlreadyFought", "[battle][combat]")
 {
     const int advantage = GENERATE(0, 3, 4, 5);
     CAPTURE(advantage);
@@ -146,7 +146,7 @@ TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_FavourAttacker_If_DefenderAl
     CHECK(charges() == (advantage < 4));
 }
 
-TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_ChargeOnlyWithAnAdvantageAtEqualCost", "[battle][combat]")
+TEST_CASE_METHOD(ChargeChoice, "GiveAiOrder_Should_ChargeOnlyWithAnAdvantageAtEqualCost", "[battle][combat]")
 {
     const int strength = GENERATE(1, 2, 6, 7, 8, 12, 13);
     CAPTURE(strength);
@@ -154,7 +154,7 @@ TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_ChargeOnlyWithAnAdvantageAtE
     CHECK(charges() == (strength < 7));
 }
 
-TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_LimitChargesAgainstFlyersToOneElevationStep", "[battle][combat]")
+TEST_CASE_METHOD(ChargeChoice, "GiveAiOrder_Should_LimitChargesAgainstFlyersToOneElevationStep", "[battle][combat]")
 {
     const int altitude = GENERATE(15, 16, 17);
     CAPTURE(altitude);
@@ -163,7 +163,7 @@ TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_LimitChargesAgainstFlyersToO
     CHECK(charges() == (altitude <= 16));
 }
 
-TEST_CASE_METHOD(AssaultChoice, "GiveAiOrder_Should_ChargeOnlyWithinTheMovementAllowance", "[battle][combat]")
+TEST_CASE_METHOD(ChargeChoice, "GiveAiOrder_Should_ChargeOnlyWithinTheMovementAllowance", "[battle][combat]")
 {
     const int points = GENERATE(3, 4, 5);
     CAPTURE(points);

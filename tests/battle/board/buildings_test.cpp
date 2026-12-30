@@ -83,7 +83,7 @@ TEST_CASE_METHOD(BuildingFixture, "CheckBuildings_Should_StopAtTheTopOfTheMap", 
     CHECK_FALSE(occupied());
 }
 
-TEST_CASE_METHOD(BuildingFixture, "RefreshBuildings_Should_RedrawOnlyWhenTheBuildingObscuresTheUnit", "[battle][buildings]")
+TEST_CASE_METHOD(BuildingFixture, "RefreshBuildings_Should_RedrawOnly_If_TheBuildingObscuresTheUnit", "[battle][buildings]")
 {
     const auto height = GENERATE(2U, 3U, 4U);
     CAPTURE(height);
@@ -101,7 +101,7 @@ TEST_CASE_METHOD(BuildingFixture, "RefreshBuildings_Should_IgnoreARaisedRoad", "
     CHECK_FALSE(session->map.stale);
 }
 
-TEST_CASE_METHOD(BuildingFixture, "RefreshBuildings_Should_RestoreAnOpaqueBuildingWhenTheUnitLeaves", "[battle][buildings]")
+TEST_CASE_METHOD(BuildingFixture, "RefreshBuildings_Should_RestoreAnOpaqueBuilding_If_TheUnitLeaves", "[battle][buildings]")
 {
     REQUIRE(occupied());
     const Position from = shooter->position;

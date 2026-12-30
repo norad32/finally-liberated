@@ -87,7 +87,7 @@ TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveOneRiderInTheFi
     CHECK(std::ranges::count(target->squadMemberDelays, 0) == 1);
 }
 
-TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveTheWholeSquadWhenItFalls", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveTheWholeSquad_If_ItFalls", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
@@ -254,7 +254,7 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_OmitFlashesBeyondTheWeste
     CHECK(battle->blastCount == 3);
 }
 
-TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_KeepResolvingHitsWhenTheLastFlashSlotFills", "[battle][area-damage]")
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_KeepResolvingHits_If_TheLastFlashSlotFills", "[battle][area-damage]")
 {
     battle->blastCount = static_cast<int>(battle->blasts.size()) - 1;
     for (Blast & blast : battle->blasts)

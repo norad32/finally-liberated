@@ -115,7 +115,7 @@ TEST_CASE_METHOD(Tower, "Fire_Should_PenetrateArmourUpToTheTowersStrength", "[ba
     CHECK(fire(hit.counter).result == (extra == 0 ? combat::ImpactResult::Penetrated : combat::ImpactResult::Stopped));
 }
 
-TEST_CASE_METHOD(Tower, "Fire_Should_IgnoreDistantAndHostileSquadsWhenChargingTheTower", "[battle][combat]")
+TEST_CASE_METHOD(Tower, "Fire_Should_IgnoreDistantAndHostileSquadsWhileChargingTheTower", "[battle][combat]")
 {
     addSquads(6, 0, 7);
     addSquads(6, 1);
@@ -134,7 +134,7 @@ TEST_CASE_METHOD(Tower, "Fire_Should_OverloadOnlyOnAFailedRollAtFortyPowerOrMore
     CHECK(std::holds_alternative<TowerOverload>(fire(counter).data) == (failed && (squads >= 20)));
 }
 
-TEST_CASE_METHOD(Tower, "Fire_Should_UseOnePointFromAMultiHitAllyEvenIfItIsATitan", "[battle][combat]")
+TEST_CASE_METHOD(Tower, "Fire_Should_DrawOnePowerFromATitanWithMultipleHits", "[battle][combat]")
 {
     const int squads = GENERATE(4, 5);
     CAPTURE(squads);

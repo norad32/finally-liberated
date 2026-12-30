@@ -98,7 +98,7 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_FaceTheTwoArmiesInOppositeDir
 
 TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheNorthernApproachIsBlocked", "[battle][air_support]")
 {
-    for (int x = 10; x < 60; ++x)
+    for (int x = 10; x < 60; x++)
     {
         block(x, 1);
     }
@@ -110,7 +110,7 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheNorthernApp
 TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheEasternApproachIsBlocked", "[battle][air_support]")
 {
     field->scenario = 0x1100;
-    for (int y = 10; y < 60; ++y)
+    for (int y = 10; y < 60; y++)
     {
         block(68, y);
     }
@@ -121,7 +121,7 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheEasternAppr
 TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheWesternApproachIsBlocked", "[battle][air_support]")
 {
     field->scenario = 0x1200;
-    for (int y = 10; y < 60; ++y)
+    for (int y = 10; y < 60; y++)
     {
         block(1, y);
     }
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_IgnoreFinishedDetachments", "
     CHECK(submit(game, CallAirStrike{}) == std::unexpected{Rejection::NoFlyer});
 }
 
-TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_PreventAnotherSortieByTheSameCraft", "[battle][air_support]")
+TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_PreventAnotherAirStrikeByTheSameStrikeCraft", "[battle][air_support]")
 {
     REQUIRE(submit(game, CallAirStrike{}));
     REQUIRE(submit(game, RecallAirStrike{}));
@@ -204,7 +204,7 @@ TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_RefuseTheComputerWithoutAnA
     CHECK(submit(game, RecallAirStrike{}) == std::unexpected{Rejection::NoFlyer});
 }
 
-TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_LeaveADetachedAircraftAtItsLastPosition", "[battle][air_support]")
+TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_LeaveADetachedFlyerAtItsLastPosition", "[battle][air_support]")
 {
     field->armies.front().human = false;
     REQUIRE(submit(game, CallAirStrike{}));

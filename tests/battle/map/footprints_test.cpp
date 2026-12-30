@@ -171,7 +171,7 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_LeaveTheGroundIntactWit
 }
 
 TEST_CASE_METHOD(Bombardment,
-                 "AdvanceProjectiles_Should_LeaveExistingBuildingsIntactIfACraterCannotBeAllocated",
+                 "AdvanceProjectiles_Should_LeaveExistingBuildingsIntact_If_ACraterCannotBeAllocated",
                  "[battle][map]")
 {
     tower.x = 8;
@@ -183,7 +183,7 @@ TEST_CASE_METHOD(Bombardment,
     CHECK(field->map.buildings == 1);
 }
 
-TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_KeepTheCraterWhenItsNextStageIsMissing", "[battle][map]")
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_KeepTheCrater_If_ItsNextStageIsMissing", "[battle][map]")
 {
     tower.name = {"C_HOLE1"};
     REQUIRE(restoreBuildings(std::array{tower}, field->map));

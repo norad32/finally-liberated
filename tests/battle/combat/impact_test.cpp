@@ -95,7 +95,7 @@ TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_TestAnAreaShotAgainstThe
 }
 
 TEST_CASE_METHOD(Deflection,
-                 "AdvanceProjectiles_Should_FollowTheDragsterOnlyWhenTheSecondShieldSourceIsFound",
+                 "AdvanceProjectiles_Should_FollowTheDragsterOnly_If_TheSecondShieldSourceIsFound",
                  "[battle][impact]")
 {
     const int column = GENERATE(12, 14);
@@ -180,7 +180,7 @@ TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_ResumeThePreviousActivit
 TEST_CASE_METHOD(Deflection, "AdvanceProjectiles_Should_LeaveTheShieldAfterSevenCoveredTiles", "[battle][impact]")
 {
     game->random.counter = 0;
-    for (int row = 7; row <= 13; ++row)
+    for (int row = 7; row <= 13; row++)
     {
         tile(10, row).feature = 8;
     }

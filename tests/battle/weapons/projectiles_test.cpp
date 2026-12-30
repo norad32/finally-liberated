@@ -173,7 +173,7 @@ TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_PreserveTheBoundaryBetweenOv
     CHECK(battle.shots.at(battle.volleyStart).result == penetrated);
 }
 
-TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ShowEachBlastFrameEvenWhenOneTickSpansSeveral", "[battle][projectiles]")
+TEST_CASE_METHOD(Volley, "AdvanceProjectiles_Should_ShowEachBlastFrame_If_OneTickSpansSeveral", "[battle][projectiles]")
 {
     auto & battle = *game->session.battle;
     battle.timing.blast.ms.fill(10);

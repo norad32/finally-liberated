@@ -155,7 +155,7 @@ TEST_CASE_METHOD(Deployment, "DeployArmy_Should_RaiseFlyersOnlyAboveObstaclesHig
     CHECK(flyer.flightFloor == (height > 48 ? 64 : 16));
 }
 
-TEST_CASE_METHOD(Deployment, "DeployArmy_Should_DigInComputerInfantryOnlyOnSuitableGround", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_EntrenchComputerInfantryOnlyOnSuitableGround", "[battle][deployment]")
 {
     const auto terrain = GENERATE(board::openTerrain, board::roadTerrain, board::buildingTerrain, board::difficultTerrain);
     const bool city = GENERATE(false, true);
@@ -230,7 +230,7 @@ TEST_CASE_METHOD(Muster, "DeployArmy_Should_AddASecondObjectiveAtThreeThousandPo
     }
 }
 
-TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepExistingObjectivesWhenAllSlotsAreFull", "[battle][deployment]")
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_KeepExistingObjectives_If_AllSlotsAreFull", "[battle][deployment]")
 {
     session->flags = session_flag::quickBattle;
     Region & region = session->quickBattleRegion;

@@ -92,9 +92,9 @@ TEST_CASE_METHOD(Losses, "DispatchActivity_Should_SubtractCostOfTransportAndPass
 
 TEST_CASE_METHOD(Losses, "DispatchActivity_Should_KeepEnemyPassengersAlive", "[battle][losses]")
 {
-    const Unit & carrier = add(transportType, 1, target->position);
+    const Unit & transport = add(transportType, 1, target->position);
     target->flags |= unit_flag::embarked;
-    target->transportId = carrier.id;
+    target->transportId = transport.id;
     target->passengerOrder = 1;
     board(2);
     leave();
@@ -221,7 +221,7 @@ TEST_CASE_METHOD(Crash, "AdvanceProjectiles_Should_StaySilentBeforeTouchdown", "
     CHECK(samples.empty());
 }
 
-TEST_CASE_METHOD(Crash, "AdvanceProjectiles_Should_EndTheUnitOnlyWhenTheSelectedFlyerCrashes", "[battle][losses]")
+TEST_CASE_METHOD(Crash, "AdvanceProjectiles_Should_EndTheUnitOnly_If_TheSelectedFlyerCrashes", "[battle][losses]")
 {
     const int selection = GENERATE(-1, 0, 1);
     CAPTURE(selection);

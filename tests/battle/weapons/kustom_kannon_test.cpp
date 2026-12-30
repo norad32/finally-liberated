@@ -130,7 +130,7 @@ TEST_CASE_METHOD(Kannon, "Fire_Should_SendMissedKustomKannonRoundsTogetherPastTh
     CHECK_FALSE(target->isDestroyed());
 }
 
-TEST_CASE_METHOD(Kannon, "Fire_Should_RepeatTheLastPenetrationWhenTheNextKustomKannonRoundMisses", "[battle][kustom_kannon]")
+TEST_CASE_METHOD(Kannon, "Fire_Should_RepeatTheLastPenetration_If_TheNextKustomKannonRoundMisses", "[battle][kustom_kannon]")
 {
     type.baseHitChance.front() = 40;
     const int chance = hitChance(*session, *shooter, *target, 0);

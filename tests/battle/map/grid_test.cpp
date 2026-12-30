@@ -94,7 +94,7 @@ TEST_CASE("SameTile_Should_IgnoreFacing", "[battle][grid]")
 TEST_CASE("PushRoute_Should_RejectTheFirstRouteBeyondCapacity", "[battle][grid]")
 {
     RouteHeap routes{};
-    for (int i = 0; i < map_limits::routeCapacity; ++i)
+    for (int i = 0; i < map_limits::routeCapacity; i++)
     {
         REQUIRE(pushRoute(&routes, {.priority = 1}));
     }

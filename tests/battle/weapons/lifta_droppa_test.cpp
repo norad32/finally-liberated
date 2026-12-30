@@ -132,7 +132,7 @@ TEST_CASE_METHOD(Lifta, "Fire_Should_DropTheVictimOntoANearbyEnemy", "[battle][l
     CHECK(target->position.x == 12);
 }
 
-TEST_CASE_METHOD(Lifta, "Fire_Should_IgnoreFriendlyUnitsWhenChoosingALandingVictim", "[battle][lifta_droppa]")
+TEST_CASE_METHOD(Lifta, "Fire_Should_IgnoreFriendlyUnitsWhileChoosingALandingVictim", "[battle][lifta_droppa]")
 {
     add(type, 0, {.x = 12, .y = 14});
     fire(10);
@@ -198,7 +198,7 @@ TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_ReleaseTheFirstBeamAfterOneHu
     CHECK(battle->shotCount == 1);
 }
 
-TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_StartTheGlowWhenTheFirstBeamArrives", "[battle][lifta_droppa]")
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_StartTheGlow_If_TheFirstBeamArrives", "[battle][lifta_droppa]")
 {
     const bool wide = GENERATE(false, true);
     CAPTURE(wide);
@@ -247,7 +247,7 @@ TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_KeepTheVehicleAliveUntilItsDr
     CHECK(destroyed());
 }
 
-TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_DestroyEveryMemberOfALiftedSquad", "[battle][lifta_droppa]")
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_DestroyTheWholeLiftedSquad", "[battle][lifta_droppa]")
 {
     makeSquad();
     land(lifta).data = LiftBeam{.last = true};

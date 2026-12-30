@@ -215,7 +215,7 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_RoundTheTransportPercentageBeforeS
     CHECK(squad->movementPoints == 1);
 }
 
-TEST_CASE_METHOD(Embarking, "Disembark_Should_LeaveNoMovementIfTheTransportWasSpentAtBoarding", "[battle][transport]")
+TEST_CASE_METHOD(Embarking, "Disembark_Should_LeaveNoMovementPoints_If_TheTransportHadNoneOnEmbarkation", "[battle][transport]")
 {
     transport->movementPoints = 0;
     REQUIRE(embarkSquad(*squad));
@@ -224,7 +224,7 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_LeaveNoMovementIfTheTransportWasSp
     CHECK(squad->movementPoints == 0);
 }
 
-TEST_CASE_METHOD(Embarking, "Disembark_Should_DropOtherBanksOnlyWhenPrimaryShotsExceedOne", "[battle][transport]")
+TEST_CASE_METHOD(Embarking, "Disembark_Should_DropOtherWeaponBanksOnly_If_PrimaryShotsExceedOne", "[battle][transport]")
 {
     const int shots = GENERATE(0x10, 0x11, 0x12, 0x1f);
     CAPTURE(shots);
@@ -236,7 +236,7 @@ TEST_CASE_METHOD(Embarking, "Disembark_Should_DropOtherBanksOnlyWhenPrimaryShots
 }
 
 TEST_CASE_METHOD(Embarking,
-                 "StepBattle_Should_MoveBoardingTroopsFivePixelsFromTheirLastDisplayedPosition",
+                 "StepBattle_Should_MoveEmbarkingSquadMembersFivePixelsFromTheirLastDisplayedPosition",
                  "[battle][transport]")
 {
     const int from = GENERATE(162, 222);
@@ -263,7 +263,7 @@ TEST_CASE_METHOD(Embarking, "TransferTick_Should_FinishEmbarking", "[battle][tra
     CHECK(squad->embarkedPose);
 }
 
-TEST_CASE_METHOD(Embarking, "TransferTick_Should_KeepAnEarlyArrivalStillUntilTheLeaderBoards", "[battle][transport]")
+TEST_CASE_METHOD(Embarking, "TransferTick_Should_KeepAnEarlyArrivalStillUntilTheSquadLeaderEmbarks", "[battle][transport]")
 {
     squad->squadMemberDelays.front() = 1;
     squad->squadMemberDelays.back() = 100;

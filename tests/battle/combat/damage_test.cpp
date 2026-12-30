@@ -134,7 +134,7 @@ TEST_CASE_METHOD(Gunnery, "Fire_Should_SkipAtMostSixShieldedTilesFromTheMuzzle",
     const int covered = GENERATE(5, 6, 7);
     CAPTURE(covered);
     target->position.y = 16;
-    for (int row = 10; row < 10 + covered; ++row)
+    for (int row = 10; row < 10 + covered; row++)
     {
         protect(row);
     }
@@ -212,15 +212,15 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DisableListedWeapon", "[battle][d
     CHECK(target->disabledWeaponSlotsAndDrive == (1U << 3U));
 }
 
-TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_IgnoreWeaponSlotsOutsideTheTitanLoadout", "[battle][damage]")
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_IgnoreInvalidTitanWeaponSlots", "[battle][damage]")
 {
-    const auto slot = GENERATE(255U, 0U, 5U, 6U);
-    CAPTURE(slot);
-    roll(2U | (slot << 16U));
-    CHECK(target->disabledWeaponSlotsAndDrive == (slot < 6 ? 1U << slot : 0U));
+    const auto weaponSlotIndex = GENERATE(255U, 0U, 5U, 6U);
+    CAPTURE(weaponSlotIndex);
+    roll(2U | (weaponSlotIndex << 16U));
+    CHECK(target->disabledWeaponSlotsAndDrive == (weaponSlotIndex < 6 ? 1U << weaponSlotIndex : 0U));
 }
 
-TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableBothMountsOfTheGutbuster", "[battle][damage]")
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableBothWeaponSlotsOfTheGutbuster", "[battle][damage]")
 {
     gun.key = 1026;
     target->weaponSlots.at(2) = &gun;
@@ -229,7 +229,7 @@ TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableBothMountsOfTheGutb
     CHECK(target->markedWeaponSlotsAndDrive == 0xcU);
 }
 
-TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_SpareTheNeighbourOfAnOrdinaryDamagedMount", "[battle][damage]")
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableOnlyTheDamagedWeaponSlotOnAnOrdinaryWeapon", "[battle][damage]")
 {
     gun.key = 1025;
     target->weaponSlots.at(2) = &gun;
@@ -253,7 +253,7 @@ TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_SlowTheDriveAfterARepairab
     CHECK(target->disabledWeaponSlotsAndDrive == drive_flag::damaged);
 }
 
-TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DestroyATitanWhenExtraDamageUsesItsLastHit", "[battle][damage]")
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DestroyATitan_If_ExtraDamageUsesItsLastHit", "[battle][damage]")
 {
     target->hitsTaken = 9;
     roll(0U);

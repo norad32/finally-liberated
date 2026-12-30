@@ -95,7 +95,7 @@ TEST_CASE_METHOD(Briefing, "LoadSessionResources_Should_RejectAMissingName", "[b
     CHECK_FALSE(loadSessionResources(game.get()));
 }
 
-TEST_CASE_METHOD(Briefing, "LoadSessionResources_Should_RequireTheLeaderAtTheStartOfTheCaption", "[battle][session]")
+TEST_CASE_METHOD(Briefing, "LoadSessionResources_Should_RequireTheArmyLeaderAtTheStartOfTheCaption", "[battle][session]")
 {
     writeBriefing("Report from %s");
     CHECK_FALSE(loadSessionResources(game.get()));

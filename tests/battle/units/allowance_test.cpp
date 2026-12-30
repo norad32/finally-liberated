@@ -116,7 +116,7 @@ TEST_CASE_METHOD(ArmedVehicle, "RefreshAllowance_Should_KeepBothShotsForSpecialI
     CHECK(weapon_bank::value(unit.shotsRemaining, weapon_bank::primary) == 2);
 }
 
-TEST_CASE_METHOD(ArmedVehicle, "RefreshAllowance_Should_KeepTheOneShotBankSeparate", "[battle][unit]")
+TEST_CASE_METHOD(ArmedVehicle, "RefreshAllowance_Should_KeepTheOneShotWeaponBankSeparate", "[battle][unit]")
 {
     vehicle.count = 2;
     vehicle.lastBankStarts.front() = 1;

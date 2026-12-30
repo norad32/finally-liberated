@@ -125,7 +125,7 @@ TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_OnlyUseTheBubbleChukkaAgainstNonInf
     CHECK(shooter->shotsRemaining == (kind == unit_type_flag::infantry ? 1 : 0));
 }
 
-TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CapAccuracyAtOneHundredWhenChoosingBetweenTargets", "[battle][targeting]")
+TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CapAccuracyAtOneHundredWhileChoosingBetweenTargets", "[battle][targeting]")
 {
     type.baseHitChance.front() = 100;
     compare(10001, 100);
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_DiscountWalkersAndSuperHeaviesForAL
     CHECK(shooter->target == (price > 66 ? 2 : 1));
 }
 
-TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_ChooseTheCloserEnemyWhenItsRatingTiesALaterScan", "[battle][targeting]")
+TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_ChooseTheCloserEnemy_If_ItsRatingTiesALaterScan", "[battle][targeting]")
 {
     gun.flags = weapon_flag::effectClass | weapon_flag::liftaDroppa;
     add(foe, 0, {.x = 10, .y = 7});
@@ -274,7 +274,7 @@ TEST_CASE_METHOD(Tower, "GiveAiOrder_Should_HoldFire_If_TowerHasTooLittlePower",
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(Tower, "GiveAiOrder_Should_DeclineAShotWhenTheTowerPreviewOverloads", "[battle][targeting]")
+TEST_CASE_METHOD(Tower, "GiveAiOrder_Should_DeclineAShot_If_TheTowerPreviewOverloads", "[battle][targeting]")
 {
     support(20);
     game->random.counter = 0;

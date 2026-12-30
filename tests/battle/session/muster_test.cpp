@@ -238,7 +238,7 @@ TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_IncludeTheLastDetachmentOfAF
     CHECK(last.armyIndex == (defence ? 1 : 0));
 }
 
-TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectACounterattackWithNoAttackingForce", "[battle][session]")
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectACounterattackWithNoAttackingArmy", "[battle][session]")
 {
     prepareMap();
     game->session.flags = session_flag::defence;
@@ -313,7 +313,7 @@ TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_AllocateConsecutiveIdsOnlyToNewU
     CHECK(game->nextUnitId == 33);
 }
 
-TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_LeaveIdsUnspentWhenDeploymentFails", "[battle][session]")
+TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_LeaveIdsUnspent_If_DeploymentFails", "[battle][session]")
 {
     quickBattle();
     blockEdge(55);

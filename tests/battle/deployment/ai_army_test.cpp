@@ -140,7 +140,7 @@ TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_PutTheDeathstrikeMissileInTheSecond
     CHECK(unitWeapon(unit, 1) == &weapons.front());
 }
 
-TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepTheFixedGunAfterFourWarlordMounts", "[battle][ai]")
+TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepTheFixedGunAfterFourWarlordWeaponSlots", "[battle][ai]")
 {
     weapons.back() = {.key = 1069, .flags = 0x80000U};
     unit.flags = unit_flag::titan;

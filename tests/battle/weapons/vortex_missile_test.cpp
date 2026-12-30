@@ -205,7 +205,7 @@ TEST_CASE_METHOD(Vortex, "AdvanceProjectiles_Should_DiscardAVortexMissileThatLef
     CHECK(battle->movingBarrageCount == 0);
 }
 
-TEST_CASE_METHOD(Vortex, "AdvanceProjectiles_Should_KeepExistingBarragesWhenTheLastSlotIsTaken", "[battle][weapons]")
+TEST_CASE_METHOD(Vortex, "AdvanceProjectiles_Should_KeepExistingBarrages_If_TheLastSlotIsTaken", "[battle][weapons]")
 {
     const int capacity = static_cast<int>(battle->movingBarrages.size());
     battle->movingBarrageCount = capacity;
@@ -223,7 +223,7 @@ TEST_CASE_METHOD(Vortex, "Fire_Should_ScatterAVortexMissileTwoTilesEast", "[batt
     CHECK(shot.tile.y == 14);
 }
 
-TEST_CASE_METHOD(Vortex, "Fire_Should_SkipTilesInsideAnExistingVortexWhenScattering", "[battle][weapons]")
+TEST_CASE_METHOD(Vortex, "Fire_Should_SkipTilesInsideAnExistingVortexWhileScattering", "[battle][weapons]")
 {
     weapon::markVortex(session->map, {.x = 14, .y = 14});
     const auto & shot = fire(5);

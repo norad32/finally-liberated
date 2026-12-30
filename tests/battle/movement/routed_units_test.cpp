@@ -83,7 +83,7 @@ struct Rout : test_support::TwoUnits
         REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
     }
 
-    [[nodiscard]] bool headingFor(int x, int y) const
+    [[nodiscard]] bool hasRouteTo(int x, int y) const
     {
         return std::ranges::contains(
             events, Event{battle_event::RouteTraced{.site = "withdraw_actors:1", .unitIndex = 0, .x = x, .y = y}});
@@ -122,7 +122,7 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_KeepARoutedUnitAtTheEdgeWithoutA
     CHECK(shooter->isActive());
 }
 
-TEST_CASE_METHOD(Rout, "DispatchActivity_Should_LeaveNoWreckWhenARoutedVehicleLeaves", "[battle][rout]")
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_LeaveNoWreck_If_ARoutedVehicleLeaves", "[battle][rout]")
 {
     shooter->position = {.x = 30, .y = 1};
     markExit(30, 0);
@@ -145,16 +145,16 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_SendRoutedUnitsTowardsTheirOwnDe
     session->scenario = edge.scenario;
     markExit(30, 69);
     startMove();
-    CHECK(headingFor(edge.x, edge.y));
+    CHECK(hasRouteTo(edge.x, edge.y));
 }
 
-TEST_CASE_METHOD(Rout, "DispatchActivity_Should_TryAnotherRowWhenTheEasternEdgeIsBlocked", "[battle][rout]")
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_TryAnotherRow_If_TheEasternEdgeIsBlocked", "[battle][rout]")
 {
     session->scenario = 0x1100;
     markExit(68, 30);
     game->random.counter = 0;
     startMove();
-    CHECK(headingFor(68, 27));
+    CHECK(hasRouteTo(68, 27));
 }
 
 TEST_CASE_METHOD(Rout, "DispatchActivity_Should_ShiftTheDestinationAfterSixBlockedRoutes", "[battle][rout]")
@@ -167,10 +167,10 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_ShiftTheDestinationAfterSixBlock
     }
     game->random.counter = 3;
     startMove();
-    CHECK(headingFor(48, 1));
+    CHECK(hasRouteTo(48, 1));
 }
 
-TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StopTheRetreatIfEveryExitRouteIsCutOff", "[battle][rout]")
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StopTheRoutedUnit_If_EveryExitRouteIsCutOff", "[battle][rout]")
 {
     std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
     Tile * start = mapTile(session->map, 30, 30);
@@ -184,7 +184,7 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StopTheRetreatIfEveryExitRouteIs
     CHECK(shooter->movementPoints == 0);
 }
 
-TEST_CASE_METHOD(Rout, "DispatchActivity_Should_AnimateTheRetreatEvenWhenComputerMovesAreHidden", "[battle][rout]")
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_AnimateTheRoutedUnit_If_ComputerMovesAreHidden", "[battle][rout]")
 {
     session->viewer = 1;
     game->options.watch_ai = 0;

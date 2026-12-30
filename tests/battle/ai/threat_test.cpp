@@ -110,22 +110,22 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreDestroyedEnemies", "[battle][
     CHECK(takesCover());
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreDisabledEmptyAndBarrageMountsWhenSeekingCover", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreDisabledEmptyAndBarrageWeaponSlotsWhileSeekingCover", "[battle][ai]")
 {
-    enum class Mount : uint8_t
+    enum class WeaponSlotState : uint8_t
     {
         Disabled,
         Empty,
         Barrage,
     };
-    const auto mount = GENERATE(Mount::Disabled, Mount::Empty, Mount::Barrage);
-    CAPTURE(mount);
-    if (mount == Mount::Disabled)
+    const auto state = GENERATE(WeaponSlotState::Disabled, WeaponSlotState::Empty, WeaponSlotState::Barrage);
+    CAPTURE(state);
+    if (state == WeaponSlotState::Disabled)
     {
         shooter->flags |= unit_flag::multipleHits;
         shooter->disabledWeaponSlotsAndDrive = 1;
     }
-    else if (mount == Mount::Empty)
+    else if (state == WeaponSlotState::Empty)
     {
         type.weapons.front() = -2;
     }
@@ -144,7 +144,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayInsideTheEnemyGunsMinimumRange"
     CHECK_FALSE(takesCover());
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_OnlyRiskTheBuildingIfItsCoverOffsetsExposure", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_OnlyRiskTheBuilding_If_ItsCoverOffsetsExposure", "[battle][ai]")
 {
     const auto cost = GENERATE(as<int16_t>{}, 1, 2, 3);
     CAPTURE(cost);
@@ -160,7 +160,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_WrapTheEnemyWeightAfterTheVisitedBi
     CHECK(takesCover() == ((cost >= 256) && (cost <= 258)));
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_SeePastTheRidgeOnlyWhenItsShadowReachesGroundLevel", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_SeePastTheRidgeOnly_If_ItsShadowReachesGroundLevel", "[battle][ai]")
 {
     const auto elevation = GENERATE(as<uint16_t>{}, 0, 16, 32, 48);
     CAPTURE(elevation);
@@ -211,7 +211,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceUnderFireToRecoverAnEnemyObj
     CHECK(takesCover() == (owner == 0));
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_LeaveExposedGroundWhenHoldingAnObjective", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_LeaveExposedGroundWhileHoldingAnObjective", "[battle][ai]")
 {
     const int owner = GENERATE(-1, 0, 1);
     CAPTURE(owner);
@@ -230,7 +230,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountTheFirstOccupiedCompanyInASpar
     CHECK(takesCover() == restored);
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhenComparingExposure", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhileComparingExposure", "[battle][ai]")
 {
     const int company = GENERATE(0, 1);
     CAPTURE(company);
@@ -242,7 +242,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhe
     CHECK(takesCover() == (company == 0));
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_UseTheLastObjectiveWhenTwoRoutesCostTheSame", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_UseTheLastObjective_If_TwoRoutesCostTheSame", "[battle][ai]")
 {
     const bool reverse = GENERATE(false, true);
     CAPTURE(reverse);
@@ -279,7 +279,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_LeaveANearbyFriendlyObjectiveForAnU
     expectAdvance(13);
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayOnTheShortRouteWhenTheOtherObjectiveIsTwiceAsFar", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayOnTheShortRoute_If_TheOtherObjectiveIsTwiceAsFar", "[battle][ai]")
 {
     crossroads();
     session->quickBattleRegion.objectives.front() = {10, 10};
@@ -287,7 +287,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayOnTheShortRouteWhenTheOtherObje
     expectAdvance(15);
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_ReconsiderOpenGroundWhenTwoDistantObjectivesAreHeld", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_ReconsiderOpenGround_If_TwoDistantObjectivesAreHeld", "[battle][ai]")
 {
     const int count = GENERATE(1, 2);
     CAPTURE(count);
@@ -300,7 +300,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_ReconsiderOpenGroundWhenTwoDistantO
     CHECK(takesCover() == (count == 2));
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceInlandFromTheNorthernStripWhenHoldingBothObjectives", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceInlandFromTheNorthernStripWhileHoldingBothObjectives", "[battle][ai]")
 {
     session->scenario = 0x1400;
     shooter->flags |= unit_flag::destroyed;
@@ -316,7 +316,7 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceInlandFromTheNorthernStripWh
     expectAdvance(16);
 }
 
-TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreRoutedNeighboursWhenSpacingAFormation", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreRoutedNeighboursWhileSpacingAFormation", "[battle][ai]")
 {
     shooter->flags |= unit_flag::destroyed;
     const bool routed = GENERATE(false, true);

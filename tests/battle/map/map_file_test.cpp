@@ -135,7 +135,7 @@ TEST_CASE_METHOD(MapFile, "LoadMap_Should_KeepTheCurrentMap_If_AnotherMapCannotL
     CHECK(map.height == 12);
 }
 
-TEST_CASE_METHOD(MapFile, "LoadMap_Should_KeepTheCurrentMapIfTheNewMapRunsOutOfMemory", "[battle][map]")
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_KeepTheCurrentMap_If_TheNewMapRunsOutOfMemory", "[battle][map]")
 {
     constexpr size_t count = 13;
     const size_t allocation = GENERATE(count * board::tileArea * sizeof(uint16_t),

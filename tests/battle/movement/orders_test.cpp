@@ -61,7 +61,7 @@ struct Orders : test_support::TwoUnits
 
     void driveTo(int row)
     {
-        for (int i = 0; (i < 100) && (shooter->position.y != row); ++i)
+        for (int i = 0; (i < 100) && (shooter->position.y != row); i++)
         {
             tick();
         }
@@ -70,7 +70,7 @@ struct Orders : test_support::TwoUnits
 
     void stop()
     {
-        for (int i = 0; (i < 100) && shooter->route.active; ++i)
+        for (int i = 0; (i < 100) && shooter->route.active; i++)
         {
             tick();
         }
@@ -170,7 +170,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_MoveWholeDetachment_If_MovingInFormation",
     CHECK_FALSE(stranger.route.active);
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedMembersBehindWhenMovingInFormation", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedUnitsBehindInFormation", "[battle][orders]")
 {
     Unit & wreck = add(type, 0, {.x = 12, .y = 10});
     wreck.flags |= unit_flag::destroyed;
@@ -183,7 +183,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedMembersBehindWhenMovingInFor
     CHECK(sameTile(wreck.route.goal, wreck.position));
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingWhenReplacingAnInterruptedTurn", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingAfterAnInterruptedTurn", "[battle][orders]")
 {
     shooter->route.rotating = true;
     shooter->route.facing = 1;
@@ -262,12 +262,12 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_AbandonAResumedRouteWithoutMove
     CHECK(sameTile(shooter->route.goal, shooter->position));
 }
 
-TEST_CASE_METHOD(Queue, "DispatchActivity_Should_StopIfTheBlockedRouteHasNoDetour", "[battle][orders]")
+TEST_CASE_METHOD(Queue, "DispatchActivity_Should_Stop_If_TheBlockedRouteHasNoDetour", "[battle][orders]")
 {
-    for (int d = 1; d < board::directions; ++d)
+    for (int direction = 1; direction < board::directions; direction++)
     {
-        const Position q = board::adjacent(shooter->position, d);
-        Tile * tile = mapTile(session->map, q.x, q.y);
+        const Position neighbour = board::adjacent(shooter->position, direction);
+        Tile * tile = mapTile(session->map, neighbour.x, neighbour.y);
         REQUIRE(tile);
         tile->sealed = true;
     }
@@ -300,7 +300,7 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_MoveOn_If_WayIsClearAgain", "[b
     drive(6);
     resume();
     REQUIRE(isWaiting(*shooter));
-    for (int i = 0; (i < 30) && (ahead->position.y == 9); ++i)
+    for (int i = 0; (i < 30) && (ahead->position.y == 9); i++)
     {
         tick();
     }
@@ -356,7 +356,7 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_LetUnitAheadFinishRotating_If_A
     resume();
     REQUIRE(isWaiting(*shooter));
 
-    for (int i = 0; (i < 10) && !ahead->route.active; ++i)
+    for (int i = 0; (i < 10) && !ahead->route.active; i++)
     {
         poll();
     }
@@ -373,7 +373,7 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_LetEveryUnitRotate_If_Detachmen
     REQUIRE(shooter->route.rotating);
     REQUIRE(ahead->route.rotating);
 
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 10; i++)
     {
         poll();
     }
@@ -565,7 +565,7 @@ TEST_CASE_METHOD(Orders, "Undo_Should_LeaveOtherDetachmentsInPlace", "[battle][o
     CHECK(other.position.y == 8);
 }
 
-TEST_CASE_METHOD(Orders, "Undo_Should_ReturnOnlyOneFollowerToASharedDiscoveryTile", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Undo_Should_ReturnOnlyOneUnitToASharedDiscoveryTile", "[battle][orders]")
 {
     Unit & first = add(type, 0, {.x = 14, .y = 10});
     Unit & second = add(type, 0, {.x = 14, .y = 10});
@@ -738,7 +738,7 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_AnimateTheArrivalHalfOfTheFirstStepSe
     CHECK_FALSE(std::ranges::contains(events, Event{battle_event::ArrivedUnseen{.unitIndex = 0}}));
 }
 
-TEST_CASE_METHOD(WatchedMove, "Move_Should_AllowSnapFireBetweenStepsWhenWatchingIsOff", "[battle][orders]")
+TEST_CASE_METHOD(WatchedMove, "Move_Should_AllowSnapFireBetweenSteps_If_WatchingIsOff", "[battle][orders]")
 {
     game->options.watch_ai = 0;
     ambush();
@@ -783,7 +783,7 @@ TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_FinishTheRouteAtOnceAfterLosing
     shooter->flags |= 2U;
     REQUIRE(advance());
     REQUIRE(shooter->route.active);
-    for (int i = 0; (i < 100) && (shooter->position.y == 10); ++i)
+    for (int i = 0; (i < 100) && (shooter->position.y == 10); i++)
     {
         tick();
     }
@@ -935,7 +935,7 @@ TEST_CASE_METHOD(Charge, "Charge_Should_FightAboveAnObstacleAtExactlyTheLandingH
     CHECK(isLost());
 }
 
-TEST_CASE_METHOD(Charge, "Charge_Should_KeepTheFlyerBesideTheSquadIfAnObstacleBlocksTheOverrun", "[battle][orders]")
+TEST_CASE_METHOD(Charge, "Charge_Should_KeepTheFlyerBesideTheSquad_If_AnObstacleBlocksTheOverrun", "[battle][orders]")
 {
     fly(1);
     target->position.y = 11;
@@ -1004,9 +1004,9 @@ struct SquadMove : Orders
         constexpr std::array<int, board::directions> dx = {0, 2, 4, 2, 0, -2, -4, -2};
         constexpr std::array<int, board::directions> dy = {-2, -1, 0, 1, 2, 1, 0, -1};
 
-        for (size_t d = 0; d < dx.size(); d++)
+        for (size_t direction = 0; direction < dx.size(); direction++)
         {
-            timing->walk.at(d) = {.steps = {{{.ms = 40, .dx = dx.at(d), .dy = dy.at(d)}}}, .count = 1};
+            timing->walk.at(direction) = {.steps = {{{.ms = 40, .dx = dx.at(direction), .dy = dy.at(direction)}}}, .count = 1};
         }
 
         shooter->squadMemberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
@@ -1228,7 +1228,7 @@ TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepPlannedTile_If_AnotherUnitStan
     CHECK(sameTile(shooter->position, planned));
 }
 
-TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMapIfTheLeaderTurnsAcrossTheEdge", "[battle][orders]")
+TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMap_If_TheSquadLeaderTurnsAcrossTheEdge", "[battle][orders]")
 {
     session->zoom = 2;
     shooter->position.x = 23;

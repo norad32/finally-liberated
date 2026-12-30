@@ -28,10 +28,10 @@ TEST_CASE("MakeSquad_Should_FillEveryInfantryPosition", "[battle][formation]")
     CAPTURE(seed);
     Random random{.state = seed};
     makeSquad(unit, CosmeticRandom{random});
-    for (int member = 0; member < board::squadMembers; ++member)
+    for (int squadMember = 0; squadMember < board::squadMembers; squadMember++)
     {
-        CAPTURE(member);
-        CHECK(unit.isAlive(member));
+        CAPTURE(squadMember);
+        CHECK(unit.isAlive(squadMember));
     }
 }
 

@@ -71,7 +71,7 @@ TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_RequireTwelveTilesForAPulsaRo
     }
 }
 
-TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_SkipDisabledMountsBeforeTheFirstUsableGun", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_SkipDisabledWeaponSlotsBeforeTheFirstUsableGun", "[battle][weapons]")
 {
     pair();
     shooter->flags |= unit_flag::multipleHits;
@@ -81,7 +81,7 @@ TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_SkipDisabledMountsBeforeTheFi
     CHECK(battle->shots.front().weapon == &second);
 }
 
-TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_EndTheVolleyAtTheFirstEmptyMount", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_EndTheVolleyAtTheFirstEmptyWeaponSlot", "[battle][weapons]")
 {
     pair();
     type.count = 3;
@@ -93,7 +93,7 @@ TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_EndTheVolleyAtTheFirstEmptyMo
     CHECK(battle->shots.front().weapon == &gun);
 }
 
-TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_RefuseAMixedBankOnlyIfTheDirectGunCanReach", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_RefuseAMixedWeaponBankOnly_If_TheDirectGunCanReach", "[battle][weapons]")
 {
     const int range = GENERATE(7, 8, 9);
     CAPTURE(range);
@@ -130,7 +130,7 @@ TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_RequireRoomForTheWholeVolley"
 }
 
 TEST_CASE_METHOD(Artillery,
-                 "FireAtLocation_Should_BreakTheForceBubbleEvenWhenTheGunCannotFireAtPointBlankRange",
+                 "FireAtLocation_Should_BreakTheForceBubble_If_TheGunCannotFireAtPointBlankRange",
                  "[battle][weapons]")
 {
     shooter->flags |= unit_flag::inForceBubble;
@@ -140,7 +140,9 @@ TEST_CASE_METHOD(Artillery,
     CHECK(shooter->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_NotSpendAnotherBankWhenTheRequestedBankIsEmpty", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery,
+                 "FireAtLocation_Should_NotSpendAnotherWeaponBank_If_TheSelectedWeaponBankIsEmpty",
+                 "[battle][weapons]")
 {
     pair();
     type.split = 1;
@@ -149,14 +151,14 @@ TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_NotSpendAnotherBankWhenTheReq
     CHECK(shooter->shotsRemaining == 0x10);
 }
 
-TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_NotShootWithoutASelection", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery, "FireAtLocation_Should_NotFireWithoutASelection", "[battle][weapons]")
 {
     battle->noSelection = true;
     CHECK_FALSE(fire());
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(Artillery, "DispatchActivity_Should_AbandonPendingTileFireWhenReviewStarts", "[battle][weapons]")
+TEST_CASE_METHOD(Artillery, "DispatchActivity_Should_AbandonPendingTileFire_If_ReviewStarts", "[battle][weapons]")
 {
     shooter->position.facing = board::standing(3);
     REQUIRE(fire());

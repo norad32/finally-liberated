@@ -35,26 +35,26 @@ TEST_CASE_METHOD(Crossing,
                  "WithinMovement_Should_RejectCrossing_If_DestinationDoesNotAllowEntryFromWest",
                  "[battle][travel_cost]")
 {
-    const unsigned heading = GENERATE(2U, 6U);
-    CAPTURE(heading);
-    crossing().crossings = static_cast<uint16_t>(1U << heading);
-    CHECK(reachable() == (heading == 6));
+    const unsigned direction = GENERATE(2U, 6U);
+    CAPTURE(direction);
+    crossing().crossings = static_cast<uint16_t>(1U << direction);
+    CHECK(reachable() == (direction == 6));
 }
 
 TEST_CASE_METHOD(Crossing, "WithinMovement_Should_RequireTheDepartureEdgeToOpenTowardsTheDestination", "[battle][travel_cost]")
 {
-    const unsigned heading = GENERATE(2U, 6U);
-    CAPTURE(heading);
-    tile(2, 0).crossings = static_cast<uint16_t>(1U << heading);
-    CHECK(reachable() == (heading == 2));
+    const unsigned direction = GENERATE(2U, 6U);
+    CAPTURE(direction);
+    tile(2, 0).crossings = static_cast<uint16_t>(1U << direction);
+    CHECK(reachable() == (direction == 2));
 }
 
 TEST_CASE_METHOD(Crossing, "WithinMovement_Should_AcceptEitherDiagonalCrossingBit", "[battle][travel_cost]")
 {
-    const unsigned heading = GENERATE(0U, 1U, 2U, 7U, 8U, 9U);
-    CAPTURE(heading);
-    tile(2, 0).crossings = static_cast<uint16_t>(1U << heading);
-    CHECK(withinMovement(*session, 3, 0) == ((heading == 1) || (heading == 8)));
+    const unsigned direction = GENERATE(0U, 1U, 2U, 7U, 8U, 9U);
+    CAPTURE(direction);
+    tile(2, 0).crossings = static_cast<uint16_t>(1U << direction);
+    CHECK(withinMovement(*session, 3, 0) == ((direction == 1) || (direction == 8)));
 }
 
 TEST_CASE_METHOD(Crossing, "WithinMovement_Should_RequireBothConnectingEdgesOnEachFlank", "[battle][travel_cost]")

@@ -118,7 +118,7 @@ TEST_CASE_METHOD(MapEdges, "BoundaryTile_Should_StopAtTheFirstNonExitFromTheNort
 
 TEST_CASE_METHOD(MapEdges, "BoundaryTile_Should_StopAtRowFive_If_TheNorthernExitsContinue", "[battle][deployment]")
 {
-    for (int row = 1; row <= 5; ++row)
+    for (int row = 1; row <= 5; row++)
     {
         setTile(row, exitTile);
     }

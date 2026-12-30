@@ -101,7 +101,7 @@ TEST_CASE_METHOD(TowerShot, "Fire_Should_LetAnIntactShieldInterceptTheTowerVolle
     CHECK(target->shieldsDown == 0);
 }
 
-TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_DropOneShieldWhenTheTowerShotLands", "[battle][weapons]")
+TEST_CASE_METHOD(TowerShot, "AdvanceProjectiles_Should_DropOneShield_If_TheTowerShotLands", "[battle][weapons]")
 {
     makeTitan();
     target->shields = 2;

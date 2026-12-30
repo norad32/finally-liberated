@@ -95,7 +95,7 @@ TEST_CASE_METHOD(Deployment, "PollGame_Should_LimitDeploymentCatchUpToOneSecond"
     CHECK(pose->poseDelay.back() == (elapsed == 999 ? 11 : 10));
 }
 
-TEST_CASE_METHOD(Deployment, "PollGame_Should_FreezeDeploymentPosesWhenTheClockMovesBackwards", "[battle][animation]")
+TEST_CASE_METHOD(Deployment, "PollGame_Should_FreezeDeploymentPoses_If_TheClockMovesBackwards", "[battle][animation]")
 {
     pollGame(game.get(), 50);
     REQUIRE(pose->poseDelay.back() == 10);
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(Deployment, "PollGame_Should_UseSeparateEntrenchedPosesForDeplo
     CHECK(pose->poseDelay == std::array{31, 32, 33, 34, 20});
 }
 
-TEST_CASE_METHOD(Animation, "PollGame_Should_RestartAnOutOfRangePoseWhenDiggingIn", "[battle][animation]")
+TEST_CASE_METHOD(Animation, "PollGame_Should_RestartAnOutOfRangePoseOnEntrenching", "[battle][animation]")
 {
     shooter->flags = unit_flag::squad;
     shooter->entrenching = true;
@@ -132,13 +132,15 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_RestartAnOutOfRangePoseWhenDiggingI
     CHECK(pose.poseDelay.back() == 20);
 }
 
-TEST_CASE_METHOD(Animation, "PollGame_Should_SwitchTheLeaderAndSquadToEntrenchedPosesIndependently", "[battle][animation]")
+TEST_CASE_METHOD(Animation,
+                 "PollGame_Should_SwitchTheSquadLeaderAndOtherSquadMembersToEntrenchedPosesIndependently",
+                 "[battle][animation]")
 {
-    const bool leader = GENERATE(false, true);
-    CAPTURE(leader);
+    const bool squadLeaderEntrenched = GENERATE(false, true);
+    CAPTURE(squadLeaderEntrenched);
     shooter->flags = unit_flag::squad;
-    shooter->entrenched = leader;
-    shooter->squadMembersEntrenched = !leader;
+    shooter->entrenched = squadLeaderEntrenched;
+    shooter->squadMembersEntrenched = !squadLeaderEntrenched;
     shooter->squadMemberDelays.fill(1);
     timing->idleCount.front() = 1;
     timing->idle.front().ms = 29;
@@ -146,11 +148,11 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_SwitchTheLeaderAndSquadToEntrenched
     tick();
     tick();
     const auto & frames = session->viewOf(*shooter).poseFrame;
-    CHECK(frames.front() == (leader ? 0 : 1));
-    CHECK(frames.back() == (leader ? 1 : 0));
+    CHECK(frames.front() == (squadLeaderEntrenched ? 0 : 1));
+    CHECK(frames.back() == (squadLeaderEntrenched ? 1 : 0));
 }
 
-TEST_CASE_METHOD(Animation, "PollGame_Should_SkipTheFirstIdleFrameWhenTheNextPoseIsDue", "[battle][animation]")
+TEST_CASE_METHOD(Animation, "PollGame_Should_SkipTheFirstIdleFrame_If_TheNextPoseIsDue", "[battle][animation]")
 {
     const int frames = GENERATE(1, 2);
     CAPTURE(frames);
@@ -232,7 +234,7 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_StopTheMarkerAtTheEndOfItsEntry", "
     CHECK(battle->markerTime == 450);
 }
 
-TEST_CASE_METHOD(Animation, "PollGame_Should_LeaveTheMarkerInPlaceWhenHalfSpeedRoundsTheTickToZero", "[battle][animation]")
+TEST_CASE_METHOD(Animation, "PollGame_Should_LeaveTheMarkerInPlace_If_HalfSpeedRoundsTheTickToZero", "[battle][animation]")
 {
     battle->speed = 0;
     session->painted = true;
@@ -274,7 +276,7 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_EndTargetHighlightAfterTheLastFrame
     view->target_marker.fill({.duration = 10});
     tick();
     REQUIRE(view->target_frame == 0);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; i++)
     {
         tick();
     }
@@ -329,7 +331,7 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_UseHalfAsManyFramesForAnOwnedObject
     session->objectiveOwner.front() = owner;
     view->objective.at(owner + 1).fill({.duration = 10});
     tick();
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 10; i++)
     {
         tick();
     }
@@ -379,7 +381,7 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_AdvanceIdleSquadMembersAtDifferentT
     CHECK(frames.at(1) == 0);
 }
 
-TEST_CASE_METHOD(Animation, "PollGame_Should_RestartTheIdlePoseWhenSquadRecoilExpires", "[battle][animation]")
+TEST_CASE_METHOD(Animation, "PollGame_Should_RestartTheIdlePose_If_SquadRecoilExpires", "[battle][animation]")
 {
     shooter->flags = unit_flag::squad;
     shooter->squadMemberDelays.back() = 1;

@@ -76,14 +76,14 @@ TEST_CASE_METHOD(Selection, "EligibleUnit_Should_StartAtTheFirstAvailableDetachm
     CHECK(eligibleUnit(*session, -1, true) == 0);
 }
 
-TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_PreferAnotherMemberOfTheSameDetachment", "[battle][selection]")
+TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_PreferAnotherUnitInTheSameDetachment", "[battle][selection]")
 {
     shooter->flags |= unit_flag::destroyed;
     replaceSelected(*game);
     CHECK(session->selected == 2);
 }
 
-TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_KeepTheFirstMember_If_TheDetachmentIsSpent", "[battle][selection]")
+TEST_CASE_METHOD(Selection, "ReplaceSelected_Should_KeepTheFirstUnit_If_TheDetachmentIsDone", "[battle][selection]")
 {
     session->selected = 2;
     shooter->shotsRemaining = 0;

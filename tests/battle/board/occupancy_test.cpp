@@ -79,7 +79,7 @@ TEST_CASE_METHOD(Neighbours, "InContact_Should_ReachTheNearSideOfALargeDefender"
     CHECK(inContact(attacker, defender));
 }
 
-TEST_CASE_METHOD(Neighbours, "InContact_Should_RequireTheOpposingArmyEvenWhenTheOrksAttack", "[battle][occupancy]")
+TEST_CASE_METHOD(Neighbours, "InContact_Should_RequireTheOpposingArmy_If_TheOrksAttack", "[battle][occupancy]")
 {
     const int side = GENERATE(0, 1);
     const int opponent = GENERATE(0, 1);

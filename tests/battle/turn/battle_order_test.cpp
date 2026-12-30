@@ -317,7 +317,7 @@ TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][order]")
     CHECK(shooter->transportId);
 }
 
-TEST_CASE_METHOD(Orders, "Embark_Should_PreserveUndoIfTheTransportIsTooFarAway", "[battle][order]")
+TEST_CASE_METHOD(Orders, "Embark_Should_PreserveUndo_If_TheTransportIsTooFarAway", "[battle][order]")
 {
     const UnitType vehicle{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
     add(vehicle, 0, {.x = 10, .y = 12});

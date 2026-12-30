@@ -39,7 +39,7 @@ struct Squad : test_support::TwoUnits
         timing->idle.fill({.ms = 100});
         constexpr std::array<int, 8> dx{0, 2, 4, 2, 0, -2, -4, -2};
         constexpr std::array<int, 8> dy{-2, -1, 0, 1, 2, 1, 0, -1};
-        for (size_t i = 0; i < dx.size(); ++i)
+        for (size_t i = 0; i < dx.size(); i++)
         {
             const MotionStep step{.ms = 9, .dx = dx.at(i), .dy = dy.at(i)};
             timing->walk.at(i) = {.steps = {step, step}, .count = 2};
@@ -53,7 +53,7 @@ struct Squad : test_support::TwoUnits
 
     void finish()
     {
-        for (int i = 0; (i < 400) && !battle->activity.idle(); ++i)
+        for (int i = 0; (i < 400) && !battle->activity.idle(); i++)
         {
             REQUIRE(stepBattle(*game, 10, view));
             if (i % 20 == 19)
@@ -87,7 +87,7 @@ TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_TurnAVehicleOneO
 {
     shooter->position.facing = board::standing(0);
     rotateSelected(*session, 3);
-    for (int facing = 1; facing <= 3; ++facing)
+    for (int facing = 1; facing <= 3; facing++)
     {
         CAPTURE(facing);
         REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
@@ -101,13 +101,13 @@ TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_TurnAVehicleOneO
 TEST_CASE_METHOD(Squad, "RotateSelected_Should_WaitForTheLastWalkingSquadMember", "[battle][motion]")
 {
     rotateSelected(*session, 2);
-    auto & member = shooter->squadMembers.front();
-    member.walking = true;
-    member.goalX = member.x + 4;
+    auto & squadMember = shooter->squadMembers.front();
+    squadMember.walking = true;
+    squadMember.goalX = squadMember.x + 4;
     poll();
-    CHECK(member.goalX == member.x + 4);
+    CHECK(squadMember.goalX == squadMember.x + 4);
     CHECK(battle->activity.is(BattleActivity::Moving));
-    member.walking = false;
+    squadMember.walking = false;
     finish();
     CHECK(std::ranges::count(events, Event{battle_event::RotatedInPlace{}}) == 1);
 }
@@ -177,13 +177,13 @@ TEST_CASE_METHOD(Squad, "Move_Should_CentreTheSquadAtADiagonalCrossingOnEitherTi
         tile(11, 10).crossings = 0x400;
     }
     move(11, 10);
-    const auto & leader = shooter->squadMembers.back();
-    REQUIRE(leader.walking);
-    const bool centred = (leader.goalX == 336) && (leader.goalY == 328);
+    const auto & squadLeader = shooter->squadMembers.back();
+    REQUIRE(squadLeader.walking);
+    const bool centred = (squadLeader.goalX == 336) && (squadLeader.goalY == 328);
     CHECK(centred == (end != 0));
 }
 
-TEST_CASE_METHOD(Squad, "Move_Should_UseTheSlopePoseOnlyIfAllSquadMembersCanWalkIt", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "Move_Should_UseTheSlopePoseOnly_If_AllSquadMembersCanWalkIt", "[battle][motion]")
 {
     const bool uphill = GENERATE(false, true);
     const int available = GENERATE(0, 1, 2);
@@ -217,11 +217,11 @@ TEST_CASE_METHOD(Squad, "StepBattle_Should_WalkAtTheSpeedOfTheUphillOrDownhillPo
     timing->drive.at(1).fill({.steps = {{{.ms = 9, .dy = -3}}}, .count = 1});
     timing->drive.at(2).fill({.steps = {{{.ms = 9, .dy = -1}}}, .count = 1});
     move(10, 9);
-    const auto & leader = shooter->squadMembers.back();
-    REQUIRE(leader.walking);
-    const int start = leader.y;
+    const auto & squadLeader = shooter->squadMembers.back();
+    REQUIRE(squadLeader.walking);
+    const int start = squadLeader.y;
     REQUIRE(stepBattle(*game, 1, view));
-    CHECK(leader.y == start - (uphill ? 3 : 1));
+    CHECK(squadLeader.y == start - (uphill ? 3 : 1));
 }
 
 TEST_CASE_METHOD(Squad, "Move_Should_EnterEachTileOnceWhileChainingSteps", "[battle][motion]")
@@ -243,7 +243,7 @@ TEST_CASE_METHOD(Squad, "StepBattle_Should_WaitForSlowerSquadMembersAtTheMidpoin
     CHECK(shooter->position.y == 8);
 }
 
-TEST_CASE_METHOD(Squad, "Fire_Should_ReleaseTheSquadLeaderWhenTheGunFacesItsTarget", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "Fire_Should_ReleaseTheSquadLeader_If_TheGunFacesItsTarget", "[battle][motion]")
 {
     shooter->position.facing = board::standing(3);
     REQUIRE(submit(*game, battle_order::Fire{.target = 1}));

@@ -112,7 +112,7 @@ struct Column : Deployment
 
 struct Formation : Muster
 {
-    Unit * leader = &session->units.front();
+    Unit * leadUnit = &session->units.front();
     Unit * second = &session->units.at(1);
 
     Formation()
@@ -121,7 +121,7 @@ struct Formation : Muster
         session->moveInFormation = true;
         session->lineFormation = 2;
         enlist(2, 10);
-        leader->position = {.x = 5, .y = 8};
+        leadUnit->position = {.x = 5, .y = 8};
         second->position = {.x = 5, .y = 9};
     }
 };
@@ -150,20 +150,20 @@ TEST_CASE_METHOD(Formation, "CanPlace_Should_AllowOverlapOnlyWithAMovingDetachme
     CHECK(canPlace(*session, 5, 9) == (together && (detachment == 0)));
 }
 
-TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheLeaderInPlaceOutsideTheDeploymentArea", "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheLeadUnitInPlaceOutsideTheDeploymentArea", "[battle][deployment]")
 {
     const bool together = GENERATE(false, true);
     CAPTURE(together);
     session->moveInFormation = together;
     CHECK_FALSE(placeSelected(*session, 15, 8, 2));
-    CHECK(sameTile(leader->position, Position{5, 8}));
+    CHECK(sameTile(leadUnit->position, Position{5, 8}));
 }
 
 TEST_CASE_METHOD(Formation, "PlaceSelected_Should_RejectAnOccupiedTileForASingleUnit", "[battle][deployment]")
 {
     session->moveInFormation = false;
     CHECK_FALSE(placeSelected(*session, 5, 9, 2));
-    CHECK(sameTile(leader->position, Position{5, 8}));
+    CHECK(sameTile(leadUnit->position, Position{5, 8}));
 }
 
 TEST_CASE_METHOD(Formation, "PlaceSelected_Should_StopAtTheNextArmyOrDetachment", "[battle][deployment]")
@@ -205,25 +205,23 @@ TEST_CASE_METHOD(Formation, "PlaceSelected_Should_PlaceTheLastUnitOfAFullCard", 
     CHECK(sameTile(session->units.at(15).position, Position{8, 23}));
 }
 
-TEST_CASE_METHOD(Formation, "PlaceSelected_Should_PreferTheBlockedMembersOwnTileToAnEarlierVacancy", "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_PreferTheBlockedUnitsOwnTileToAnEarlierVacancy", "[battle][deployment]")
 {
     tile(10, 11).sealed = true;
     REQUIRE(placeSelected(*session, 10, 10, 0));
-    CHECK(sameTile(leader->position, Position{10, 10}));
+    CHECK(sameTile(leadUnit->position, Position{10, 10}));
     CHECK(sameTile(second->position, Position{5, 9}));
 }
 
-TEST_CASE_METHOD(Formation,
-                 "PlaceSelected_Should_UseTheLeadersVacatedTileWhenTheLeaderTakesTheOnlyOtherOne",
-                 "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_UseTheVacatedTile_If_TheLeadUnitTakesTheOnlyOtherOne", "[battle][deployment]")
 {
     tile(5, 10).sealed = true;
     REQUIRE(placeSelected(*session, 5, 9, 0));
-    CHECK(sameTile(leader->position, Position{5, 9}));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
     CHECK(sameTile(second->position, Position{5, 8}));
 }
 
-TEST_CASE_METHOD(Formation, "PlaceSelected_Should_FindTheFirstOpenTileWhenNoSavedTileFitsTheVehicle", "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_FindTheFirstOpenTile_If_NoSavedTileFitsTheVehicle", "[battle][deployment]")
 {
     heavy.flags = unit_type_flag::vehicle;
     second->unitType = &heavy;
@@ -232,11 +230,11 @@ TEST_CASE_METHOD(Formation, "PlaceSelected_Should_FindTheFirstOpenTileWhenNoSave
     tile(0, 0).sealed = true;
     REQUIRE(canPlace(*session, 5, 9));
     REQUIRE(placeSelected(*session, 5, 9, 0));
-    CHECK(sameTile(leader->position, Position{5, 9}));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
     CHECK(sameTile(second->position, Position{0, 1}));
 }
 
-TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheDetachmentInItsAreaWhenThereIsNoRoomToReform", "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheDetachmentInItsArea_If_ThereIsNoRoomToReform", "[battle][deployment]")
 {
     heavy.flags = unit_type_flag::vehicle;
     second->unitType = &heavy;
@@ -248,6 +246,6 @@ TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheDetachmentInItsAreaWhen
     tile(15, 9).terrain = board::openTerrain;
     REQUIRE(canPlace(*session, 5, 9));
     CHECK_FALSE(placeSelected(*session, 5, 9, 0));
-    CHECK(sameTile(leader->position, Position{5, 8}));
+    CHECK(sameTile(leadUnit->position, Position{5, 8}));
     CHECK(sameTile(second->position, Position{5, 9}));
 }

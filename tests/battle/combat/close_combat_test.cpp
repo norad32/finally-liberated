@@ -72,7 +72,7 @@ TEST_CASE_METHOD(CloseCombat, "DispatchActivity_Should_GiveUp_If_TargetIsGone", 
 }
 
 TEST_CASE_METHOD(CloseCombat,
-                 "DispatchActivity_Should_CancelTheAttackIfTheTargetIsClearedDuringTheTurn",
+                 "DispatchActivity_Should_CancelTheAttack_If_TheTargetIsClearedDuringTheTurn",
                  "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipTheTurnForAHiddenDefender", "[b
 }
 
 TEST_CASE_METHOD(CloseCombat,
-                 "Charge_Should_KeepMovementOnlyAfterASuccessfulSpecialAssaultOnInfantry",
+                 "Charge_Should_KeepMovementPointsAfterWinningSpecialCloseCombatAgainstInfantry",
                  "[battle][close-combat]")
 {
     const bool infantry = GENERATE(false, true);
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_StayQuiet_If_AnimationHasNoMark
         events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatHit>(event); }));
 }
 
-TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_UseTheLastBankUnlessTheSecondWeaponIsRequired", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_UseTheLastWeaponBankUnlessTheSecondWeaponIsRequired", "[battle][close-combat]")
 {
     const bool second = GENERATE(false, true);
     CAPTURE(second);
@@ -216,7 +216,7 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_PlayTheEntrenchedDefendersOwnAt
     CHECK(std::ranges::count(events, Event{battle_event::CloseCombatHit{.unitIndex = 1, .weapon = &gun}}) == 1);
 }
 
-TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_CountOnlyTheDefenderAfterASuccessfulSpecialAssault", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_CountOnlyTheDefenderAfterWinningSpecialCloseCombat", "[battle][close-combat]")
 {
     type.flags |= unit_type_flag::closeCombatTrait;
     foe.flags = unit_type_flag::infantry;

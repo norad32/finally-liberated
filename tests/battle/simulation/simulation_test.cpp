@@ -50,7 +50,7 @@ struct Simulation
         REQUIRE(field->map.tiles);
         REQUIRE(field->search.routeCosts);
         field->count = 2;
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 2; i++)
         {
             Unit & unit = field->units.at(i);
             unit.position = {.x = 10, .y = 10 + (4 * i), .facing = board::standing(4)};
@@ -69,7 +69,7 @@ struct Simulation
 
     void advance(int ticks)
     {
-        for (int i = 0; i < ticks; ++i)
+        for (int i = 0; i < ticks; i++)
         {
             REQUIRE(advanceBattle(game));
         }
@@ -131,7 +131,7 @@ TEST_CASE_METHOD(Simulation, "AdvanceBattle_Should_HandOverOnTheTwentiethTick", 
     CHECK(field->battle->activity.idle());
 }
 
-TEST_CASE_METHOD(Simulation, "AdvanceBattle_Should_StopWhenTheComputerClosesTheReview", "[battle][simulation]")
+TEST_CASE_METHOD(Simulation, "AdvanceBattle_Should_Stop_If_TheComputerClosesTheReview", "[battle][simulation]")
 {
     review();
     field->battle->step = 19;
@@ -139,7 +139,7 @@ TEST_CASE_METHOD(Simulation, "AdvanceBattle_Should_StopWhenTheComputerClosesTheR
     CHECK_FALSE(field->battle);
 }
 
-TEST_CASE_METHOD(Simulation, "StepBattle_Should_StopWhenTheLastReviewingUnitIsLost", "[battle][simulation]")
+TEST_CASE_METHOD(Simulation, "StepBattle_Should_Stop_If_TheLastReviewingUnitIsLost", "[battle][simulation]")
 {
     review();
     field->viewer = 1;
@@ -256,7 +256,7 @@ TEST_CASE_METHOD(Simulation, "StepBattle_Should_WaitForTheLastLiftaDroppaBeam", 
     CHECK(field->battle->activity.is(BattleActivity::AwaitingImpact) == last);
 }
 
-TEST_CASE_METHOD(Simulation, "StepBattle_Should_ReleaseTheCameraWhenTheVolleyHasAlreadyLanded", "[battle][simulation]")
+TEST_CASE_METHOD(Simulation, "StepBattle_Should_ReleaseTheCamera_If_TheVolleyHasAlreadyLanded", "[battle][simulation]")
 {
     field->battle->activity.followShot(10);
     tick(10);
@@ -291,7 +291,7 @@ TEST_CASE_METHOD(Simulation, "StepBattle_Should_ReleaseForgottenShotsWithoutWait
     CHECK(field->battle->activity.is(following ? BattleActivity::Idle : BattleActivity::Pause));
 }
 
-TEST_CASE_METHOD(Simulation, "StepBattle_Should_KeepOnlyWalkingUnitsMovingWhenContactEnds", "[battle][simulation]")
+TEST_CASE_METHOD(Simulation, "StepBattle_Should_KeepOnlyWalkingUnitsMoving_If_ContactEnds", "[battle][simulation]")
 {
     const bool turning = GENERATE(false, true);
     CAPTURE(turning);

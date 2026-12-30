@@ -74,7 +74,7 @@ struct TwoUnits : BattleFeedback
 
     void finishVolley()
     {
-        for (int i = 0; (i < 1000) && (battle->shotCount > 0); ++i)
+        for (int i = 0; (i < 1000) && (battle->shotCount > 0); i++)
         {
             advanceProjectiles(*game, 10);
         }
@@ -96,7 +96,8 @@ struct TwoUnits : BattleFeedback
         unit.armyIndex = armyIndex;
         unit.position = position;
         unit.target = -1;
-        unit.id = UnitId{++nextId};
+        nextId++;
+        unit.id = UnitId{nextId};
         return unit;
     }
 };

@@ -118,7 +118,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_KeepObjective_If_TwoAlliesAreEqu
     CHECK(moraleScore(0) == 75);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NeutraliseAnObjectiveWhenOpponentsTie", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NeutraliseAnObjective_If_OpponentsTie", "[battle][phase]")
 {
     contest(*shooter);
     session->objectiveOwner.front() = 0;
@@ -153,7 +153,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_KeepScoringAnAbandonedObjective"
     CHECK(std::ranges::count(events, Event{battle_event::ObjectiveTaken{.objective = 0}}) == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipEmbarkedOrDestroyedUnitsWhenTakingObjectives", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipEmbarkedOrDestroyedUnitsWhileTakingObjectives", "[battle][phase]")
 {
     const auto flag = GENERATE(unit_flag::destroyed, unit_flag::embarked);
     CAPTURE(flag);
@@ -174,7 +174,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NeverChargeMoreThanTheRemainingM
     CHECK(moraleScore(1) == (morale == 26 ? 1 : 0));
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReserveAtMostOneShotPerReusableBankForSnapFire", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReserveAtMostOneShotPerReusableWeaponBankForSnapFire", "[battle][phase]")
 {
     struct Allowance
     {
@@ -270,7 +270,7 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueBattle_If_TwoSidesAreLef
     CHECK(session->review == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueWithTheSameArmyWhenOpponentsRunOutOfOrders", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueWithTheSameArmy_If_OpponentsRunOutOfOrders", "[battle][phase]")
 {
     const int player = GENERATE(0, 1);
     CAPTURE(player);
@@ -422,7 +422,7 @@ TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForTheVerdictBeforeStar
     CHECK(std::ranges::count(events, Event{battle_event::AutosaveDue{}}) == 0);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_DeclareADrawWhenBothSidesAreEliminated", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_DeclareADraw_If_BothSidesAreEliminated", "[battle][phase]")
 {
     game->playMode = 1;
     shooter->flags |= unit_flag::destroyed;

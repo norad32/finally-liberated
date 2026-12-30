@@ -47,7 +47,7 @@ struct RouteMap : test_support::TwoUnits
     void finish()
     {
         StepView view;
-        for (int i = 1; (i <= 1200) && !battle->activity.idle(); ++i)
+        for (int i = 1; (i <= 1200) && !battle->activity.idle(); i++)
         {
             REQUIRE(stepBattle(*game, 10, view));
             if (i % 20 == 0)
@@ -113,7 +113,7 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_StopShortOfASealedFormationDestination",
     CAPTURE(blocked);
     Unit & mate = add(type, 0, {.x = 16, .y = 10});
     mate.movementPoints = 8;
-    for (int i = 0; i < blocked; ++i)
+    for (int i = 0; i < blocked; i++)
     {
         tile(16, 6 + i).sealed = true;
     }
@@ -134,7 +134,7 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_KeepFormationUpToTheNorthernEdge", "[bat
     CHECK(mate.position.y == -4);
 }
 
-TEST_CASE_METHOD(RouteMap, "Move_Should_TryTheLeadersDestination_If_TheFormationCannotAdvance", "[battle][route_search]")
+TEST_CASE_METHOD(RouteMap, "Move_Should_TryTheLeadUnitsDestination_If_TheFormationCannotAdvance", "[battle][route_search]")
 {
     Unit & mate = add(type, 0, {.x = 16, .y = 10});
     mate.movementPoints = 8;
@@ -149,7 +149,7 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_LeaveASurroundedMateBehind", "[battle][r
     Unit & mate = add(type, 0, {.x = 16, .y = 10});
     mate.movementPoints = 8;
     mate.route.goal = mate.position;
-    for (int direction = 0; direction < board::directions; ++direction)
+    for (int direction = 0; direction < board::directions; direction++)
     {
         const Position neighbour = board::adjacent(mate.position, direction);
         tile(neighbour.x, neighbour.y).sealed = true;
@@ -172,7 +172,7 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_LeaveNoUndoForASealedDestination", "[bat
 
 TEST_CASE_METHOD(RouteMap, "Charge_Should_EndWithoutMoving_If_NoApproachIsOpen", "[battle][route_search]")
 {
-    for (int direction = 0; direction < board::directions; ++direction)
+    for (int direction = 0; direction < board::directions; direction++)
     {
         const Position neighbour = board::adjacent(shooter->position, direction);
         tile(neighbour.x, neighbour.y).sealed = true;
@@ -190,7 +190,7 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_FinishAZigzagBeyondEightChangesOfDirecti
     shooter->position = {.x = 0, .y = 10, .facing = board::standing(1)};
     timing->drive.front().at(1) = {.steps = {{{.ms = 10, .dx = 2, .dy = -1}}}, .count = 1};
     timing->drive.front().at(3) = {.steps = {{{.ms = 10, .dx = 2, .dy = 1}}}, .count = 1};
-    for (int x = 0; x <= length; ++x)
+    for (int x = 0; x <= length; x++)
     {
         tile(x, 10).crossings = x % 2 == 0 ? 0x82 : 0x28;
     }

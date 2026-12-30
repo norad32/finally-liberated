@@ -46,7 +46,7 @@ struct Advance : test_support::TwoUnits
 
     void finish()
     {
-        for (int i = 1; (i <= 200) && !battle->activity.idle(); ++i)
+        for (int i = 1; (i <= 200) && !battle->activity.idle(); i++)
         {
             tick();
             if (i % 20 == 0)
@@ -71,7 +71,7 @@ struct Flight : Advance
 
 } // namespace
 
-TEST_CASE_METHOD(Advance, "Move_Should_SpendOneShotPerLoadedBankWhenCrossingHalfMovement", "[battle][step]")
+TEST_CASE_METHOD(Advance, "Move_Should_SpendOneShotPerLoadedWeaponBankAtHalfMovement", "[battle][step]")
 {
     const int points = GENERATE(3, 4, 5, 6);
     CAPTURE(points);
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_ClimbTheLipOnArrivalAtALevelSlope",
     move();
     const auto & vehicle = shooter->squadMembers.back();
     const int start = vehicle.y;
-    for (int i = 0; (i < 20) && shooter->position.y == 10; ++i)
+    for (int i = 0; (i < 20) && shooter->position.y == 10; i++)
     {
         tick();
     }
@@ -188,7 +188,7 @@ TEST_CASE_METHOD(Advance, "Move_Should_ReleaseTheOldFootprintOfATurningVehicle",
     CHECK_FALSE(withinMovement(*session, column, 10));
 }
 
-TEST_CASE_METHOD(Advance, "WithinMovement_Should_KeepTheClickedTileInRangeWhenContactEndsBeforeTheRoutePoll", "[battle][step]")
+TEST_CASE_METHOD(Advance, "WithinMovement_Should_KeepTheClickedTileInRange_If_ContactEndsBeforeTheRoutePoll", "[battle][step]")
 {
     battle->activity.wait(1);
     move(5);
@@ -207,7 +207,7 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishTheCurrentBearingAfterContact
     REQUIRE(submit(*game, battle_order::Move{.goal = {.x = column, .y = 9}}));
     REQUIRE(stepBattle(*game, 1, view));
     REQUIRE(battle->activity.idle());
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40; i++)
     {
         tick();
     }
@@ -216,7 +216,7 @@ TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishTheCurrentBearingAfterContact
     CHECK_FALSE(battle->finishingStep);
 }
 
-TEST_CASE_METHOD(Flight, "Move_Should_ClimbTwoLevelsAboveAnObstacleOnlyIfItIsHigher", "[battle][step]")
+TEST_CASE_METHOD(Flight, "Move_Should_ClimbTwoLevelsAboveAnObstacleOnly_If_ItIsHigher", "[battle][step]")
 {
     const int height = GENERATE(16, 32, 48, 208);
     CAPTURE(height);
@@ -225,7 +225,7 @@ TEST_CASE_METHOD(Flight, "Move_Should_ClimbTwoLevelsAboveAnObstacleOnlyIfItIsHig
     CHECK(shooter->altitude == (height > 32 ? height + 32 : 32));
 }
 
-TEST_CASE_METHOD(Flight, "Move_Should_StopIfClearingAnObstacleWouldReachTheCeiling", "[battle][step]")
+TEST_CASE_METHOD(Flight, "Move_Should_Stop_If_ClearingAnObstacleWouldReachTheCeiling", "[battle][step]")
 {
     tile(10, 9).feature = 224;
     CHECK_FALSE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = 9}}));
@@ -239,7 +239,7 @@ TEST_CASE_METHOD(Flight, "DispatchActivity_Should_WaitForTheClimbBeforeSpendingM
     move();
     poll();
     REQUIRE(shooter->movementPoints == 8);
-    for (int i = 0; i < 48; ++i)
+    for (int i = 0; i < 48; i++)
     {
         tick();
     }
@@ -249,12 +249,12 @@ TEST_CASE_METHOD(Flight, "DispatchActivity_Should_WaitForTheClimbBeforeSpendingM
     CHECK(shooter->position.y == 9);
 }
 
-TEST_CASE_METHOD(Flight, "DispatchActivity_Should_AbandonTheStepIfTheDriveIsLostWhileClimbing", "[battle][step]")
+TEST_CASE_METHOD(Flight, "DispatchActivity_Should_AbandonTheStep_If_TheDriveIsLostWhileClimbing", "[battle][step]")
 {
     tile(10, 9).feature = 48;
     move();
     shooter->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
-    for (int i = 0; i < 48; ++i)
+    for (int i = 0; i < 48; i++)
     {
         tick();
     }
