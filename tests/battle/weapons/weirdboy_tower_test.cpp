@@ -1,4 +1,5 @@
-#include "battle/weapons/launch.hpp"
+#include "fl/battle/battle_order.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
@@ -36,13 +37,14 @@ struct TowerShot : test_support::Impact
 
 } // namespace
 
-TEST_CASE_METHOD(TowerShot, "Launch_Should_SendSparkFromEachUnitNearby_If_TowerFires", "[battle][weapons]")
+TEST_CASE_METHOD(TowerShot, "Fire_Should_SendSparkFromEachUnitNearby_If_TowerFires", "[battle][weapons]")
 {
     gun.flags = tower;
     addSquad(0, 2);
     addSquad(0, 3);
     addSquad(1, 2);
-    weapon::launch(*game, *shooter, target, 0, -1, nullptr);
+    shooter->position.facing = board::standing(4);
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
     CHECK(battle->sparks.size() == 2);
 
     for (int i = 0; (i < 1000) && !battle->sparks.empty(); i++)

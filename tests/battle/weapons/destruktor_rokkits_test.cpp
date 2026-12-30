@@ -1,28 +1,53 @@
-#include "battle/weapons/launch.hpp"
+#include "fl/battle/battle_order.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "support/impact.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
-#include <set>
 
 using test_support::Impact;
 
-TEST_CASE_METHOD(Impact, "Launch_Should_GiveDestruktorRokkitsRandomBlast", "[battle][weapons]")
+TEST_CASE_METHOD(Impact, "Fire_Should_GiveDestruktorRokkitsRandomBlast", "[battle][weapons]")
 {
-    gun.flags = destruktorRokkits;
-    std::set<int> blasts;
-
-    for (uint32_t i = 0; i < 100; i++)
+    struct BlastRoll
     {
-        battle->shotCount = 0;
-        weapon::launch(*game, *shooter, target, 0, -1, nullptr);
-        blasts.insert(battle->shotCount == 0 ? 0 : battle->shots.front().area);
+        uint32_t counter;
+        int area;
+    };
+    const auto roll = GENERATE(BlastRoll{0, 0}, BlastRoll{6, 2}, BlastRoll{3, 4}, BlastRoll{1, 6}, BlastRoll{7, 8});
+    CAPTURE(roll.counter);
+    gun.flags = destruktorRokkits;
+    shooter->position.facing = board::standing(4);
+    game->random.counter = roll.counter;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->shotCount == (roll.area == 0 ? 0 : 1));
+    if (roll.area != 0)
+    {
+        CHECK(battle->shots.front().area == roll.area);
     }
+}
 
-    // Zero is a dud.
-    CHECK(blasts == std::set{0, 2, 4, 6, 8});
+TEST_CASE_METHOD(Impact, "Fire_Should_CancelTheDestruktorBlastOnlyOnDeflection", "[battle][weapons]")
+{
+    const bool protectedTile = GENERATE(false, true);
+    const auto counter = GENERATE(7U, 8U);
+    CAPTURE(protectedTile, counter);
+    gun.flags = destruktorRokkits;
+    shooter->position.facing = board::standing(4);
+    target->position.y = 11;
+    battle->deflectorShields = true;
+    Tile * tile = mapTile(session->map, 10, 11);
+    REQUIRE(tile);
+    tile->feature = protectedTile ? 8 : 0;
+    game->random.counter = counter;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().area == (protectedTile && (counter == 7U) ? 0 : 8));
 }
 
 TEST_CASE_METHOD(Impact, "AdvanceProjectiles_Should_HitUnitsNearby_If_DestruktorRokkitLands", "[battle][weapons]")
