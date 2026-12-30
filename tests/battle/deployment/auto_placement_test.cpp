@@ -3,12 +3,54 @@
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/io/reader.hpp"
 #include "support/deployment.hpp"
+#include <array>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 #include <memory>
 
 using test_support::Deployment;
 using test_support::Muster;
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_MarkOnlyBuildingsInTheDeploymentArea", "[battle][deployment]")
+{
+    const int row = GENERATE(5, 35);
+    CAPTURE(row);
+    session->scenario = flankAttack;
+    constexpr std::array<uint8_t, 8> footprint{0, 0, 0, 0, 2, 0, 0, 0};
+    auto & map = session->map;
+    map.objects.allocate(1);
+    REQUIRE(map.objects);
+    map.buildings = 1;
+    Building & tower = map.objects.at(0);
+    tower.x = 60;
+    tower.y = static_cast<int16_t>(row);
+    tower.flags = 12;
+    tower.footprint = {.p = footprint.data(), .left = footprint.size()};
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(tower.flags == (row == 5 ? 8 : 4));
+}
+
+TEST_CASE_METHOD(Deployment, "DeployArmy_Should_StopReadingTheFootprintAtTheFirstLowPart", "[battle][deployment]")
+{
+    const auto height = GENERATE(as<uint8_t>{}, 0, 1, 2, 3);
+    CAPTURE(height);
+    session->scenario = flankAttack;
+    const std::array<uint8_t, 16> footprint{2, 0, 0, 0, height, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0};
+    auto & map = session->map;
+    map.objects.allocate(1);
+    REQUIRE(map.objects);
+    map.buildings = 1;
+    Building & tower = map.objects.at(0);
+    tower.x = 68;
+    tower.y = 5;
+    tower.footprint = {.p = footprint.data(), .left = footprint.size()};
+    REQUIRE(deployArmy(*session, 0));
+    CHECK(tower.flags == (height < 2 ? 0 : 8));
+}
 
 TEST_CASE_METHOD(Deployment, "DeployArmy_Should_FaceUnitAlongItsDeploymentArea_If_HomeEdgeIsBlocked", "[battle][deployment]")
 {

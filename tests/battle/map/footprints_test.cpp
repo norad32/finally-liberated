@@ -5,6 +5,8 @@
 #include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/state.hpp"
+#include "fl/battle/timing.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
@@ -68,6 +70,8 @@ struct Bombardment
             {"B_HOLE1.bdg", footprint},
             {"B_HOLE2.bdg", footprint},
             {"B_HOLE3.bdg", footprint},
+            {"C_HOLE0.bdg", footprint},
+            {"C_HOLE1.bdg", footprint},
             {"TOWER0.bdg", footprint},
             {"TOWER1.bdg", footprint},
             {"HOUSE1.bdg", footprint},
@@ -163,6 +167,68 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_LeaveTheGroundIntactWit
     field->map.buildingArchive = {};
     blast();
     CHECK(field->map.buildings == 0);
+}
+
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_KeepTheCraterWhenItsNextStageIsMissing", "[battle][map]")
+{
+    tower.name = {"C_HOLE1"};
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    blast();
+    CHECK(std::string_view{object().name.data()} == "C_HOLE1");
+    CHECK(object().resistance == 4);
+}
+
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_NotDeepenAStageZeroCrater", "[battle][map]")
+{
+    tower.name = {"C_HOLE0"};
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    blast();
+    CHECK(std::string_view{object().name.data()} == "C_HOLE0");
+}
+
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_CrushOccupantsOnlyInBuildingsOrImpassableStructures", "[battle][map]")
+{
+    const auto cost = GENERATE(board::buildingTerrain, board::impassableTerrain, board::roadTerrain);
+    CAPTURE(cost);
+    tower.cost = static_cast<uint32_t>(cost);
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    const UnitType tank{.flags = unit_type_flag::vehicle};
+    const UnitTiming timing{};
+    field->count = 2;
+    Unit & bystander = field->units.front();
+    bystander.unitType = &tank;
+    bystander.timing = &timing;
+    bystander.position = {.x = 8, .y = 5};
+    Unit & occupant = field->units.at(1);
+    occupant.unitType = &tank;
+    occupant.timing = &timing;
+    occupant.position = {.x = 4, .y = 2};
+    game.random.counter = 8;
+    blast();
+    REQUIRE(std::string_view{object().name.data()} == "TOWER1");
+    CHECK(occupant.isDestroyed() == (cost != board::roadTerrain));
+    CHECK_FALSE(bystander.isDestroyed());
+}
+
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_NotWrapZeroBuildingResistance", "[battle][map]")
+{
+    shell.penetration = 0;
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    blast();
+    CHECK(object().resistance == 0);
+    CHECK(std::string_view{object().name.data()} == "TOWER0");
+}
+
+TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_PreserveTheSentinelHeightButApplyItsCrossings", "[battle][map]")
+{
+    Tile * tile = mapTile(field->map, 4, 2);
+    REQUIRE(tile);
+    tile->flags = board::firstFlatTile;
+    tile->feature = 0x50;
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    CHECK(tile->feature == 0x50);
+    CHECK(tile->crossings == 0x8001);
+    CHECK(board::terrainKind(tile->terrain) == board::buildingTerrain);
 }
 
 TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_ReplaceTheCollapsedTowerWithItsRuin", "[battle][map]")

@@ -4,6 +4,7 @@
 #include "support/building_archive.hpp"
 #include "support/private_directory.hpp"
 #include "support/sprite_files.hpp"
+#include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -303,6 +304,53 @@ TEST_CASE_METHOD(MapFile, "LoadMap_Should_MakeABuildingImpassable_If_ItHasNoCros
     const Tile * tile = mapTile(map, 2, 2);
     REQUIRE(tile);
     CHECK(board::terrainKind(tile->terrain) == board::impassableTerrain);
+}
+
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_RejectAnIncompleteBuildingHeader", "[battle][map]")
+{
+    placeTower();
+    std::string archive{test_support::buildingArchive};
+    archive.replace(121, 2, littleWord(1));
+    write("bdg.muk", archive);
+    CHECK_FALSE(load());
+}
+
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_RequireTheExactNumberOfFootprintTiles", "[battle][map]")
+{
+    const auto count = GENERATE(as<uint16_t>{}, 0, 1, 2);
+    CAPTURE(count);
+    placeTower();
+    std::string archive{test_support::buildingArchive};
+    archive.replace(123, 2, littleWord(count));
+    write("bdg.muk", archive);
+    CHECK(load() == (count == 1));
+}
+
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_ShareTheEdgeColumnForTwoTilesOnEitherSide", "[battle][map]")
+{
+    const int column = GENERATE(-3, -2, -1, 0, 5, 6, 7, 8);
+    CAPTURE(column);
+    placeTower();
+    std::string archive{test_support::buildingArchive};
+    archive.replace(129, 2, littleWord(static_cast<uint16_t>(column - 2)));
+    write("bdg.muk", archive);
+    REQUIRE(load());
+    const int row = (column % 2 == 0) ? 2 : 3;
+    const bool edge = (column == -2) || (column == -1) || (column == 6) || (column == 7);
+    CHECK(map.edge.at(row).crossings == (edge ? 0x8001 : 0));
+}
+
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_ClipTheSharedEdgeColumnAtItsRowLimits", "[battle][map]")
+{
+    const int row = GENERATE(-1, 0, 1, 12, 13, 14);
+    CAPTURE(row);
+    placeTower();
+    std::string archive{test_support::buildingArchive};
+    archive.replace(129, 4, littleWord(4) + littleWord(static_cast<uint16_t>(row - 2)));
+    write("bdg.muk", archive);
+    REQUIRE(load());
+    const bool clipped = (row == -1) || (row == 14);
+    CHECK(std::ranges::count(map.edge, 0x8001, &Tile::crossings) == (clipped ? 0 : 1));
 }
 
 TEST_CASE_METHOD(MapFile, "LoadMap_Should_ApplyDecorationsAfterBuildings", "[battle][map]")
