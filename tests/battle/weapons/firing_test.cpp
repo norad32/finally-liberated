@@ -323,28 +323,32 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_ReactToEnemyThatActed", "[battle][fi
     CHECK(shooter->snapFireShots == 0);
 }
 
-TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepTheOldFootprint_If_AWideVehicleTurnsForSnapFire", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepAWideVehiclesOriginalFootprintDuringSnapFire", "[battle][firing]")
 {
     const int row = GENERATE(9, 11);
-    CAPTURE(row);
+    const int facing = GENERATE(0, 4);
+    const int column = GENERATE(0, 10);
+    CAPTURE(row, facing, column);
     session->zoom = 2;
     session->search.routeCosts.allocate(size_t{size} * size);
     REQUIRE(session->search.routeCosts);
     type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
-    type.footprintByFacing.front() = 1;
+    type.footprintByFacing.front() = 0x41;
     type.footprintByFacing.at(4) = 0x10;
-    type.combinedFootprint = 0x11;
-    shooter->position.facing = board::standing(0);
+    type.combinedFootprint = 0x51;
+    shooter->position.x = target->position.x = column;
+    shooter->position.facing = board::standing(facing);
     shooter->snapFireShots = 1;
     target->flags |= unit_flag::acted;
     offerSnapFire();
     REQUIRE(battle->shotCount == 1);
     REQUIRE(board::facing(shooter->position.facing) == 4);
     const UnitType squad{.flags = unit_type_flag::infantry};
-    Unit & scout = add(squad, 0, {.x = 8, .y = row});
+    Unit & scout = add(squad, 0, {.x = column + 2, .y = row});
     scout.movementPoints = 2;
     session->selected = session->unitIndex(scout);
-    CHECK(withinMovement(*session, 10, row) == (row == 11));
+    const int occupiedRow = facing == 0 ? 9 : 11;
+    CHECK(withinMovement(*session, column, row) == (row != occupiedRow));
 }
 
 TEST_CASE_METHOD(Firing, "StepBattle_Should_ChooseTheHigherWeaponBank_If_SnapFireScoresTie", "[battle][firing]")

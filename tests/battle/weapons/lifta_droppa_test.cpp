@@ -1,3 +1,5 @@
+#include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
@@ -50,6 +52,12 @@ TEST_CASE_METHOD(Lifta, "Fire_Should_SendOneBeamPastAMissedTarget", "[battle][li
 
 TEST_CASE_METHOD(Lifta, "Fire_Should_NeverLiftATitan", "[battle][lifta_droppa]")
 {
+    const bool computer = GENERATE(false, true);
+    CAPTURE(computer);
+    if (computer)
+    {
+        setOnlyHuman(*session, 1);
+    }
     makeTitan();
     fire(0);
     CHECK(battle->shotCount == 0);
@@ -101,7 +109,11 @@ TEST_CASE_METHOD(Lifta, "Fire_Should_SpaceTheBeamsByThreeHundredAndTwentyMillise
 
 TEST_CASE_METHOD(Lifta, "Fire_Should_KeepTheLandingInsideTheLastPlayableRow", "[battle][lifta_droppa]")
 {
+    const int row = GENERATE(14, 15);
+    CAPTURE(row);
+    target->position.y = row;
     fire(0);
+    REQUIRE(battle->shotCount == 2);
     CHECK(target->position.y == 15);
 }
 
@@ -130,6 +142,17 @@ TEST_CASE_METHOD(Lifta, "Fire_Should_DropTheVictimOntoANearbyEnemy", "[battle][l
     REQUIRE(battle->shotCount == 2);
     CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == 2);
     CHECK(target->position.x == 12);
+}
+
+TEST_CASE_METHOD(Lifta, "Fire_Should_ScatterOnlyToAClearLanding_If_TheCollisionRollFails", "[battle][lifta_droppa]")
+{
+    const int column = GENERATE(8, 12);
+    CAPTURE(column);
+    add(foe, 1, {.x = column, .y = 14});
+    fire(0);
+    REQUIRE(battle->shotCount == 2);
+    CHECK(std::get<LiftBeam>(battle->shots.at(1).data).collision == -1);
+    CHECK(sameTile(target->position, column == 8 ? Position{13, 15} : Position{10, 14}));
 }
 
 TEST_CASE_METHOD(Lifta, "Fire_Should_IgnoreFriendlyUnitsWhileChoosingALandingVictim", "[battle][lifta_droppa]")
@@ -236,10 +259,12 @@ TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_KeepTheGlowOnTheLiftedUnit", 
 
 TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_KeepTheVehicleAliveUntilItsDropEnds", "[battle][lifta_droppa]")
 {
+    const bool vertical = GENERATE(false, true);
+    CAPTURE(vertical);
     timing->drive.front().front() = {.steps = {{{.ms = 10}}}, .count = 1};
     auto & beam = land(lifta);
     beam.data = LiftBeam{.last = true};
-    beam.tile.x = 9;
+    beam.tile = vertical ? Position{.x = 10, .y = 13} : Position{.x = 9, .y = 14};
     advanceProjectiles(*game, 20);
     REQUIRE_FALSE(destroyed());
     REQUIRE(battle->shotCount == 1);
@@ -253,6 +278,18 @@ TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_DestroyTheWholeLiftedSquad", 
     land(lifta).data = LiftBeam{.last = true};
     advanceProjectiles(*game, 100);
     CHECK(squadMembers() == 0);
+}
+
+TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_StartACrashForADroppedFlyer", "[battle][lifta_droppa]")
+{
+    std::ranges::for_each(timing->crash, [](auto & steps) { steps.fill({.ms = 10}); });
+    foe.flags = unit_type_flag::flyer;
+    target->flags |= unit_flag::flyer;
+    target->altitude = board::elevationStep;
+    land(lifta).data = LiftBeam{.last = true};
+    resolve();
+    resolve();
+    CHECK(battle->activity.is(BattleActivity::FlyerCrashing));
 }
 
 TEST_CASE_METHOD(Lifta, "AdvanceProjectiles_Should_CheckForBuildingsAtTheSquadsLandingPixel", "[battle][lifta_droppa]")
