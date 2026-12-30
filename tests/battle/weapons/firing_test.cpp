@@ -1,10 +1,13 @@
+#include "fl/battle/army.hpp"
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/deflector_shield.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/simulation.hpp"
+#include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
@@ -34,6 +37,14 @@ struct Firing : test_support::TwoUnits
 
     void fire() { REQUIRE(submit(*game, battle_order::Fire{.bank = battle->bank})); }
 
+    void secondGun(const Weapon & weapon)
+    {
+        type.count = 2;
+        type.weaponsInSlot.at(1) = 1;
+        type.baseHitChance.at(1) = 80;
+        type.weapon.at(1) = &weapon;
+    }
+
     void offerSnapFire()
     {
         session->selected = 1;
@@ -53,14 +64,153 @@ TEST_CASE_METHOD(Firing, "Fire_Should_LaunchOneShotPerWeapon", "[battle][firing]
 
 TEST_CASE_METHOD(Firing, "Fire_Should_ReportOneShot_If_UnitFiresTwoWeapons", "[battle][firing]")
 {
-    type.count = 2;
-    type.weaponsInSlot.at(1) = 1;
-    type.baseHitChance.at(1) = 80;
-    type.weapon.at(1) = &gun;
+    secondGun(gun);
     recordEvents();
     fire();
     REQUIRE(battle->shotCount == 2);
     CHECK(std::ranges::count(events, Event{battle_event::ShotFired{.unitIndex = 0, .weapon = &gun}}) == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_LimitOrdinaryGunsToFiveTilesAgainstStrikeCraft", "[battle][firing]")
+{
+    const int distance = GENERATE(4, 5, 6);
+    CAPTURE(distance);
+    foe.flags = unit_type_flag::strikeCraft;
+    target->position.y = 10 + distance;
+    CHECK(submit(*game, battle_order::Fire{}).has_value() == (distance <= 5));
+    CHECK(battle->shotCount == (distance <= 5 ? 1 : 0));
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_HalveTheAircraftRangeAgainForEachAntiAirWeapon", "[battle][firing]")
+{
+    foe.flags = unit_type_flag::strikeCraft;
+    target->position.y = 18;
+    gun.flags = weapon_flag::antiAir;
+    gun.range = 4;
+    const Weapon second{.flags = weapon_flag::antiAir, .range = 2, .penetration = 50, .rateOfFire = 1};
+    secondGun(second);
+    fire();
+    CHECK(battle->shotCount == 2);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_ApplyTheShorterAircraftRangeOnlyToFollowingMounts", "[battle][firing]")
+{
+    const bool antiAirFirst = GENERATE(false, true);
+    CAPTURE(antiAirFirst);
+    foe.flags = unit_type_flag::strikeCraft;
+    target->position.y = 18;
+    Weapon second = gun;
+    (antiAirFirst ? gun : second).flags = weapon_flag::antiAir;
+    secondGun(second);
+    fire();
+    CHECK(battle->shotCount == (antiAirFirst ? 2 : 1));
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_KeepFlyerMovementEvenWithAMoveOrFireWeapon", "[battle][firing]")
+{
+    shooter->flags |= unit_flag::flyer | unit_flag::moveOrFire;
+    shooter->altitude = 32;
+    fire();
+    CHECK(shooter->movementPoints == 6);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_LeaveDetachedUnitsOutOfGroupFire", "[battle][firing]")
+{
+    gun.flags = weapon_flag::groupFire;
+    Unit & mate = add(type, 0, {.x = 6, .y = 10});
+    mate.shotsRemaining = 1;
+    mate.detached = true;
+    fire();
+    CHECK(mate.shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_SkipAnEmptyMountAfterALoadedGun", "[battle][firing]")
+{
+    type.count = 2;
+    type.weapons.at(1) = -2;
+    fire();
+    CHECK(battle->shotCount == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_RefuseAnInactiveTargetForAComputerGunner", "[battle][firing]")
+{
+    setOnlyHuman(*session, 1);
+    target->flags |= unit_flag::embarked;
+    CHECK_FALSE(submit(*game, battle_order::Fire{.target = 1}));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_KeepTheBankLoadedWhenNoComputerMountCanReach", "[battle][firing]")
+{
+    setOnlyHuman(*session, 1);
+    gun.range = 3;
+    CHECK_FALSE(submit(*game, battle_order::Fire{.target = 1}));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_NotSpendAWeaponWhenTheHumanIsNotTheViewer", "[battle][firing]")
+{
+    session->viewer = 1;
+    CHECK_FALSE(submit(*game, battle_order::Fire{.target = 1}));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_KeepAWideVehicleFacingItsVictim", "[battle][firing]")
+{
+    const bool computer = GENERATE(false, true);
+    CAPTURE(computer);
+    type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
+    if (computer)
+    {
+        session->viewer = 1;
+        setOnlyHuman(*session, 1);
+        shooter->position.facing = board::standing(2);
+    }
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    CHECK(board::facing(shooter->position.facing) == 4);
+    CHECK(battle->shotCount == 1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_PreferTheEntrenchedRecoilWhenAvailable", "[battle][firing]")
+{
+    const bool available = GENERATE(false, true);
+    CAPTURE(available);
+    shooter->entrenched = true;
+    timing->recoil.front().fill({.ms = {60}, .count = 1});
+    if (available)
+    {
+        timing->entrenchedRecoil.front().fill({.ms = {20, 30}, .count = 2});
+    }
+    fire();
+    CHECK(shooter->recoilTime == (available ? 50 : 60));
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_AddTheLeaderDelayToEverySquadRecoilFrame", "[battle][firing]")
+{
+    type.flags = unit_type_flag::infantry;
+    shooter->flags |= unit_flag::squad;
+    shooter->squadMemberDelays = {1, 1, 1, 1, 7};
+    timing->recoil.front().fill({.ms = {20, 30}, .count = 2});
+    fire();
+    CHECK(shooter->recoilTime == 64);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_SkipZeroDurationRecoil", "[battle][firing]")
+{
+    timing->recoil.front().fill({.ms = {0}, .count = 1});
+    fire();
+    CHECK(shooter->recoil == 0);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_SkipRecoilForTheTertiaryBank", "[battle][firing]")
+{
+    secondGun(gun);
+    type.lastBankStarts.at(1) = 1;
+    shooter->shotsRemaining = weapon_bank::cost(weapon_bank::tertiary);
+    battle->bank = weapon_bank::tertiary;
+    fire();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(shooter->recoil == 0);
 }
 
 TEST_CASE_METHOD(Firing, "Fire_Should_ReportMissingTarget_If_NoEnemyIsInRange", "[battle][firing]")
@@ -150,6 +300,67 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_ReactToEnemyThatActed", "[battle][fi
     CHECK(shooter->snapFireShots == 0);
 }
 
+TEST_CASE_METHOD(Firing, "StepBattle_Should_ChooseTheHigherBankWhenSnapFireScoresTie", "[battle][firing]")
+{
+    secondGun(gun);
+    type.split = 1;
+    shooter->shotsRemaining = shooter->snapFireShots = 0x11;
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(shooter->snapFireShots == 1);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepSnapFireInReserveBehindARidge", "[battle][firing]")
+{
+    Tile * ridge = mapTile(session->map, 10, 12);
+    REQUIRE(ridge);
+    ridge->feature = 0x40;
+    target->flags |= unit_flag::acted;
+    shooter->snapFireShots = 1;
+    offerSnapFire();
+    CHECK(shooter->snapFireShots == 1);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_IgnoreInactiveSnapFireGunners", "[battle][firing]")
+{
+    shooter->flags |= unit_flag::embarked;
+    shooter->snapFireShots = 1;
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_SkipAnEmptySnapFireMount", "[battle][firing]")
+{
+    shooter->snapFireShots = 1;
+    type.weapons.front() = -2;
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    CHECK(shooter->snapFireShots == 1);
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepSnapFireForATargetWithinRange", "[battle][firing]")
+{
+    const int range = GENERATE(3, 4, 5);
+    CAPTURE(range);
+    gun.range = static_cast<uint8_t>(range);
+    target->flags |= unit_flag::acted;
+    shooter->snapFireShots = 1;
+    offerSnapFire();
+    CHECK(shooter->snapFireShots == (range < 4 ? 1 : 0));
+}
+
+TEST_CASE_METHOD(Firing, "StepBattle_Should_KeepSnapFireWhenTheWinningMountIsDisabled", "[battle][firing]")
+{
+    shooter->flags |= unit_flag::multipleHits;
+    shooter->disabledWeaponSlotsAndDrive = 1;
+    shooter->snapFireShots = 1;
+    target->flags |= unit_flag::acted;
+    offerSnapFire();
+    CHECK(shooter->snapFireShots == 1);
+    CHECK(battle->shotCount == 0);
+}
 TEST_CASE_METHOD(Firing, "StepBattle_Should_StaySilent_If_EnemyDidNothing", "[battle][firing]")
 {
     shooter->snapFireShots = 1;
