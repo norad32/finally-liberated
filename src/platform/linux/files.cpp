@@ -15,6 +15,7 @@
 #include <dirent.h>
 #include <expected>
 #include <fcntl.h>
+#include <fstream>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -847,35 +848,34 @@ bool readOptions(const char * path, Options * options)
         return true;
     }
 
-    const Stream file{fopen(path, "r")};
+    std::ifstream file{path};
 
     if (!file)
     {
         return false;
     }
 
-    constexpr int lineCapacity = 256;
-    std::array<char, lineCapacity> buffer{};
+    std::string line;
     bool inOptions = false;
 
-    while (char * line = fgets(buffer.data(), lineCapacity, file.get()))
+    while (std::getline(file, line))
     {
-        buffer.at(strcspn(line, "\r\n")) = '\0';
+        line.resize(strcspn(line.c_str(), "\r"));
 
-        if (*line == '[')
+        if (line.starts_with('['))
         {
-            inOptions = strcasecmp(line, "[Options]") == 0;
+            inOptions = strcasecmp(line.c_str(), "[Options]") == 0;
         }
 
-        char * equals = strchr(line, '=');
+        const auto equals = line.find('=');
 
-        if (!inOptions || (equals == nullptr))
+        if (!inOptions || (equals == std::string::npos))
         {
             continue;
         }
 
-        *equals = '\0';
-        const char * text = &buffer.at(static_cast<size_t>(equals - line) + 1);
+        line.at(equals) = '\0';
+        const char * text = std::string_view{line}.substr(equals + 1).data();
         char * end{};
         constexpr int decimal = 10;
         const long value = strtol(text, &end, decimal);
@@ -887,7 +887,7 @@ bool readOptions(const char * path, Options * options)
 
         for (const ProfileKey & key : profileKeys)
         {
-            if (strcasecmp(line, key.name) == 0)
+            if (strcasecmp(line.c_str(), key.name) == 0)
             {
                 options->*key.field = static_cast<int>(value);
                 break;
@@ -895,7 +895,7 @@ bool readOptions(const char * path, Options * options)
         }
     }
 
-    return ferror(file.get()) == 0;
+    return file.eof() && !file.bad();
 }
 
 /* Only the explicitly supplied private profile is writable. Preserve
