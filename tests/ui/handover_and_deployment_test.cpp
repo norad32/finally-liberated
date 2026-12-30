@@ -27,6 +27,29 @@ struct PlayerHandover : test_support::BattleFeedback
 
 } // namespace
 
+TEST_CASE_METHOD(PlayerHandover,
+                 "HandoverAndDeploymentInput_Should_StartSecondPlayersPhase_If_EscapeIsPressed",
+                 "[battle][handover]")
+{
+    battle_announcements::listen(*game);
+    game->screen = Screen::AlternatePlayerHandover;
+    game->session.currentPlayer = 1;
+    game->session.armies.at(1).human = true;
+    game->session.units.front().armyIndex = 1;
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Key, .key = key_code::escape});
+    REQUIRE(game->screen == Screen::Battle);
+    CHECK(game->session.viewer == 1);
+}
+
+TEST_CASE_METHOD(PlayerHandover,
+                 "HandoverAndDeploymentInput_Should_ResumeFirstPlayersPhase_If_EscapeIsPressed",
+                 "[battle][handover]")
+{
+    battle_announcements::listen(*game);
+    handoverAndDeploymentInput(game.get(), {.type = EventType::Key, .key = key_code::escape});
+    CHECK(game->screen == Screen::Battle);
+}
+
 TEST_CASE_METHOD(PlayerHandover, "HandoverAndDeploymentInput_Should_PlayConfirmationBeforeSelectedVoice", "[battle][feedback]")
 {
     handoverAndDeploymentInput(game.get(), {.type = EventType::Key, .key = key_code::enter});

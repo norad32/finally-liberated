@@ -101,6 +101,8 @@ When naming an army leader, type the name and use `Backspace` to erase.
 
 ## Tactical map
 
+Press `Enter` or `Esc` on the turn announcement to start the next player's phase.
+
 ### Units
 
 | Key | Action |

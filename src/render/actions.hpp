@@ -12,7 +12,7 @@ namespace sprite_art
 
 inline constexpr int keyModulus = 10000;
 
-bool readLayers(File set, int key, int & layers);
+bool readLayers(const Game & game, File set, int key, int & layers);
 bool defaultPages(Game * game, File archive, Unit * unit, bool restored);
 bool unitLayer(Game * game, const Unit * unit, Sprite * layer);
 

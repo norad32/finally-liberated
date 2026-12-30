@@ -1,4 +1,5 @@
 #include "fl/core/options.hpp"
+#include "battle_view/view.hpp"
 #include "fl/buffer.hpp"
 #include "fl/game.hpp"
 #include "fl/io/asset.hpp"
@@ -13,7 +14,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <print>
 #include <span>
 
 namespace option_kind
@@ -354,17 +354,22 @@ void activate(Game * game, int id)
 
     if ((id == options_id::back) || (id == options_id::exit))
     {
-        if (!writeOptions(game->ini, &game->options))
-        {
-            std::println(stderr, "Could not write the options profile");
-            return;
-        }
-
+        const bool saved = writeOptions(game->ini, &game->options);
         freeOptions(&game->session.battleView->optionsScreen);
         game->screen = Screen::Battle;
         /* Let the normal map hover timer refresh the cursor and hint.
            Closing a modal dialog is not an immediate tile inspection. */
         handleInput(game, Input{.type = EventType::Move, .key = 0, .x = game->x, .y = game->y});
+
+        if (!saved)
+        {
+            battle_view::showError(game, "Could not save the options.");
+            if (game->screen == Screen::Disabled)
+            {
+                game->session.battleView->leaveAfterError = id == options_id::exit;
+                return;
+            }
+        }
 
         if (id == options_id::exit)
         {
