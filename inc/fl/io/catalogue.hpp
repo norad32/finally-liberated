@@ -82,6 +82,7 @@ inline constexpr int deathstrike = 1106;
 inline constexpr int warhound = 1500;
 inline constexpr int warlord = 1504;
 inline constexpr int dragster = 3120;
+inline constexpr int wildboyz = 3224;
 inline constexpr int weirdboyTower = 3128;
 
 } // namespace unit_key

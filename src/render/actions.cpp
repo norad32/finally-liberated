@@ -407,10 +407,11 @@ bool readActions(Game * game, File archive, int key, unsigned base, unsigned len
         found |= binary::bit(action);
     }
 
-    /* A Dragster has weapon slots but no recoil poses. Like the
-       optional Close Combat banks, an incomplete directional set is invalid. */
-    const bool absent = (found == 0U) && ((base == 0x100) || (base == 0x1100) || (base == 0x2008) || (base == 0x4008) ||
-                                          ((key == unit_key::dragster) && ((base == 0x20) || (base == 0x40))));
+    // Optional poses may be absent, but a partial set of directions is invalid.
+    const bool optionalRecoil = ((key == unit_key::dragster) && ((base == 0x20) || (base == 0x40))) ||
+                                ((key == unit_key::wildboyz) && ((base == 0x20) || (base == 0x1020)));
+    const bool absent =
+        (found == 0U) && ((base == 0x100) || (base == 0x1100) || (base == 0x2008) || (base == 0x4008) || optionalRecoil);
     return (absent || (found == binary::bit(length) - 1)) && (total == 0) && (reader.left == 0U);
 }
 

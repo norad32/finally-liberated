@@ -262,6 +262,7 @@ struct Game : SessionOwner, BattleGame // NOLINT(misc-multiple-inheritance) cons
     bool cursor_moved{};
     bool strategicMapTitleFocus{};
     bool keyboard_focus{};
+    bool specialUnits{};
     bool audio_unavailable{};
     Asset font;
     Bitmap background;

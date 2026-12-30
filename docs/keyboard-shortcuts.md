@@ -44,6 +44,7 @@ Use `Backspace` to correct an army leader's name.
 | `B` / `N` | Previous / next campaign regiment |
 | `Enter` | Activate the highlighted control |
 | `D` | Finish choosing your army |
+| Hold `Ctrl` and type `PALADIN` | Show or hide the Knight Paladin and Wildboyz Mob in the purchase list and Codex |
 | `Esc` | Leave Quick Battle setup, or accept the army in a campaign |
 
 ## Company Screen
