@@ -219,6 +219,48 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_Wait_If_UnitAheadIsUnderWay", "
     CHECK(shooter->movementPoints == 8);
 }
 
+TEST_CASE_METHOD(Queue, "DispatchActivity_Should_AbandonAResumedRouteWithoutMovement", "[battle][orders]")
+{
+    shooter->movementPoints = 0;
+    resume();
+    CHECK(battle->activity.idle());
+    CHECK(sameTile(shooter->position, Position{10, 10}));
+    CHECK(sameTile(shooter->route.goal, shooter->position));
+}
+
+TEST_CASE_METHOD(Queue, "DispatchActivity_Should_StopIfTheBlockedRouteHasNoDetour", "[battle][orders]")
+{
+    for (int d = 1; d < board::directions; ++d)
+    {
+        const Position q = board::adjacent(shooter->position, d);
+        Tile * tile = mapTile(session->map, q.x, q.y);
+        REQUIRE(tile);
+        tile->sealed = true;
+    }
+    resume();
+    CHECK(battle->activity.idle());
+    CHECK(shooter->movementPoints == 8);
+    CHECK(sameTile(shooter->route.goal, shooter->position));
+}
+
+TEST_CASE_METHOD(Queue, "DispatchActivity_Should_StopTheMovingUnitWhileItWaitsForItsNeighbour", "[battle][orders]")
+{
+    const bool squad = GENERATE(false, true);
+    CAPTURE(squad);
+    if (squad)
+    {
+        shooter->flags |= unit_flag::squad;
+        type.flags = unit_type_flag::infantry;
+    }
+    drive(6);
+    shooter->route.active = true;
+    recordEvents();
+    resume();
+    REQUIRE(isWaiting(*shooter));
+    CHECK(std::ranges::count(events, Event{battle_event::MotionStopped{.unitIndex = 0}}) == 1);
+    CHECK(shooter->movementPoints == 8);
+}
+
 TEST_CASE_METHOD(Queue, "DispatchActivity_Should_MoveOn_If_WayIsClearAgain", "[battle][orders]")
 {
     drive(6);
@@ -808,6 +850,66 @@ TEST_CASE_METHOD(Charge, "Charge_Should_EndCharge_If_GroundIsTooHighToLand", "[b
     CHECK_FALSE(isLost());
 }
 
+TEST_CASE_METHOD(Charge, "Charge_Should_FightAboveAnObstacleAtExactlyTheLandingHeight", "[battle][orders]")
+{
+    fly(3);
+    target->position.y = 11;
+    Tile * ground = mapTile(session->map, 10, 10);
+    REQUIRE(ground);
+    ground->feature = board::elevationStep;
+    run();
+    CHECK(shooter->altitude == 3 * board::elevationStep);
+    CHECK(isLost());
+}
+
+TEST_CASE_METHOD(Charge, "Charge_Should_KeepTheFlyerBesideTheSquadIfAnObstacleBlocksTheOverrun", "[battle][orders]")
+{
+    fly(1);
+    target->position.y = 11;
+    target->flags |= unit_flag::squad;
+    Tile * ground = mapTile(session->map, 10, 11);
+    REQUIRE(ground);
+    ground->feature = 2 * board::elevationStep;
+    run();
+    REQUIRE(isLost());
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Charge, "Charge_Should_StopAfterSpendingTheLastPointReachingTheSquad", "[battle][orders]")
+{
+    fly(1);
+    type.flags = unit_type_flag::flyer;
+    target->flags |= unit_flag::squad;
+    shooter->movementPoints = 3;
+    run();
+    REQUIRE(isLost());
+    CHECK(shooter->position.y == 13);
+}
+
+TEST_CASE_METHOD(Charge, "Charge_Should_ResolveUnwatchedSquadContactWithoutWaitingForAnotherOrder", "[battle][orders]")
+{
+    type.flags = unit_type_flag::infantry;
+    shooter->flags |= unit_flag::squad;
+    shooter->squadMemberDelays.fill(1);
+    session->viewer = 1;
+    game->options.watch_ai = 0;
+    charge();
+    poll();
+    CHECK(shooter->position.y == 13);
+    CHECK(battle->activity.is(BattleActivity::CloseCombat));
+}
+
+TEST_CASE_METHOD(Charge, "Charge_Should_StopAnUnwatchedVehicleNextToTheEnemyAfterSnappingItsFacing", "[battle][orders]")
+{
+    session->viewer = 1;
+    game->options.watch_ai = 0;
+    charge();
+    poll();
+    REQUIRE(shooter->position.y == 13);
+    CHECK_FALSE(shooter->route.charging);
+    CHECK_FALSE(isLost());
+}
+
 namespace
 {
 
@@ -1051,4 +1153,14 @@ TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepPlannedTile_If_AnotherUnitStan
     add(type, 0, turned);
     tick();
     CHECK(sameTile(shooter->position, planned));
+}
+
+TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMapIfTheLeaderTurnsAcrossTheEdge", "[battle][orders]")
+{
+    session->zoom = 2;
+    shooter->position.x = 23;
+    shooter->route.next.x = 23;
+    shooter->route.goal = shooter->position;
+    tick();
+    CHECK(sameTile(shooter->position, Position{23, 10}));
 }

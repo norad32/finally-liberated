@@ -198,6 +198,24 @@ TEST_CASE_METHOD(Advance, "WithinMovement_Should_KeepTheClickedTileInRangeWhenCo
     CHECK(withinMovement(*session, 10, 5));
 }
 
+TEST_CASE_METHOD(Advance, "StepBattle_Should_FinishTheCurrentBearingAfterContactEnds", "[battle][step]")
+{
+    const int column = GENERATE(10, 11);
+    CAPTURE(column);
+    battle->activity.wait(1);
+    tile(11, 10).sealed = true;
+    REQUIRE(submit(*game, battle_order::Move{.goal = {.x = column, .y = 9}}));
+    REQUIRE(stepBattle(*game, 1, view));
+    REQUIRE(battle->activity.idle());
+    for (int i = 0; i < 40; ++i)
+    {
+        tick();
+    }
+    CHECK(sameTile(shooter->position, Position{10, 9}));
+    CHECK(shooter->movementPoints == 6);
+    CHECK_FALSE(battle->finishingStep);
+}
+
 TEST_CASE_METHOD(Flight, "Move_Should_ClimbTwoLevelsAboveAnObstacleOnlyIfItIsHigher", "[battle][step]")
 {
     const int height = GENERATE(16, 32, 48, 208);
