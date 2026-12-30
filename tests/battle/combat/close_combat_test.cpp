@@ -11,6 +11,7 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 #include <variant>
 
 namespace
@@ -116,6 +117,14 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipTheTurnForAHiddenDefender", "[b
     charge();
     REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
     CHECK(board::facing(target->position.facing) == 0);
+}
+
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForAHiddenRoutedDefenderToTurn", "[battle][close-combat]")
+{
+    target->position.facing = board::standing(4);
+    target->flags = unit_flag::routed;
+    charge();
+    CHECK(battle->activity.is(BattleActivity::FacingEnemy));
 }
 
 TEST_CASE_METHOD(CloseCombat,
@@ -260,4 +269,20 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_ApplyTheExtraDamageDieToTheWinn
     target->flags |= unit_flag::multipleHits;
     fight();
     CHECK(target->hitsTaken == (extra ? 6 : 3));
+}
+
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_ResolveASecondCriticalHitAfterTheWinningMargin", "[battle][close-combat]")
+{
+    const int hull = GENERATE(4, 5);
+    CAPTURE(hull);
+    game->random.counter = 0;
+    type.closeAssaultFactor = 5;
+    gun.flags = 0x800U;
+    foe.flags |= unit_type_flag::criticalTable;
+    foe.hits = static_cast<uint8_t>(hull);
+    foe.damage.fill(0);
+    target->flags |= unit_flag::multipleHits;
+    fight();
+    CHECK(target->hitsTaken == 4);
+    CHECK(lost(*target) == (hull == 4));
 }

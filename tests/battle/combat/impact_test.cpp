@@ -99,15 +99,20 @@ TEST_CASE_METHOD(Deflection,
                  "[battle][impact]")
 {
     const int column = GENERATE(12, 14);
-    CAPTURE(column);
+    const bool wreck = GENERATE(false, true);
+    CAPTURE(column, wreck);
     const UnitType dragster{.key = unit_key::dragster, .flags = unit_type_flag::vehicle};
-    add(dragster, 1, {.x = column, .y = 12});
+    Unit & source = add(dragster, 1, {.x = column, .y = 12});
     rebuildDeflectorShields(*session);
+    if (wreck)
+    {
+        source.flags |= unit_flag::destroyed;
+    }
     game->random.counter = 19;
     deflect(1);
     REQUIRE(battle->shotCount == 1);
     REQUIRE(battle->shots.front().redirected);
-    CHECK(battle->shots.front().target == (column == 12 ? 1 : 2));
+    CHECK(battle->shots.front().target == ((column == 12 || wreck) ? 1 : 2));
 }
 
 TEST_CASE_METHOD(Deflection, "RebuildDeflectorShields_Should_ClipTheFieldAtTheWesternEdge", "[battle][impact]")
