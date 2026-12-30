@@ -118,6 +118,17 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheEasternAppr
     CHECK(craft->position.x == 67);
 }
 
+TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_MoveInlandAfterTheWesternApproachIsBlocked", "[battle][air_support]")
+{
+    field->scenario = 0x1200;
+    for (int y = 10; y < 60; ++y)
+    {
+        block(1, y);
+    }
+    REQUIRE(submit(game, CallAirStrike{}));
+    CHECK(craft->position.x == 2);
+}
+
 TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_FailWithoutAnOpenApproach", "[battle][air_support]")
 {
     for (auto & tile : field->map.tiles.view())
@@ -191,4 +202,14 @@ TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_RefuseTheComputerWithoutAnA
 {
     field->armies.front().human = false;
     CHECK(submit(game, RecallAirStrike{}) == std::unexpected{Rejection::NoFlyer});
+}
+
+TEST_CASE_METHOD(AirSupport, "RecallAirStrike_Should_LeaveADetachedAircraftAtItsLastPosition", "[battle][air_support]")
+{
+    field->armies.front().human = false;
+    REQUIRE(submit(game, CallAirStrike{}));
+    craft->detached = true;
+    REQUIRE(submit(game, RecallAirStrike{}));
+    CHECK(field->battle->airStrikeUnit == nullptr);
+    CHECK(craft->position.y == 1);
 }
