@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
 ### Fixed
 
 - During deployment, a unit that cannot fit into its new formation or use a tile vacated by its detachment takes the first free tile it can use in a deployment area. ([#184](https://github.com/norad32/finally-liberated/issues/184))
@@ -125,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loading and saving original save games.
 - Packages for Arch Linux and Ubuntu 26.04, and an AppImage.
 
-[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/norad32/finally-liberated/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/norad32/finally-liberated/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/norad32/finally-liberated/releases/tag/v0.1.0
