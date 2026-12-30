@@ -1,4 +1,5 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/effects.hpp"
@@ -147,6 +148,21 @@ TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_LeaveTheBattleUnchangedUntilTh
     CHECK(target->target == -1);
     CHECK(battle->bank == weapon_bank::oneShot);
     CHECK(stateHash(*session, game->random) == before);
+}
+
+TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_NotStartAnotherOrderDuringTheSearch", "[battle][ai]")
+{
+    static int visits{};
+    visits = 0;
+    game->searchStep = [](BattleGame & searching)
+    {
+        ++visits;
+        REQUIRE(visits == 1);
+        CHECK(dispatchActivity(searching) == BattleActivityResult::Continue);
+    };
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Stop);
+    CHECK(visits == 1);
+    CHECK(battle->shotCount == 1);
 }
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_MarkUnitDone_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")

@@ -194,6 +194,19 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_WaitForTheActiveRoutBeforeHandin
     CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
 }
 
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_KeepTurningTowardsTheExitBeforeStartingTheRout", "[battle][rout]")
+{
+    shooter->position.facing = board::standing(4);
+    startMove();
+    REQUIRE(shooter->route.rotating);
+    StepView view;
+    REQUIRE(stepBattle(*game, 10, view));
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    CHECK(battle->activity.is(BattleActivity::MovingRoutedUnits));
+    CHECK(shooter->position.y == 30);
+    CHECK(shooter->movementPoints == 8);
+}
+
 TEST_CASE_METHOD(Rout, "DispatchActivity_Should_CompleteTheFirstHalfOfARoutAfterMovementPointsRunOut", "[battle][rout]")
 {
     shooter->route.active = true;
