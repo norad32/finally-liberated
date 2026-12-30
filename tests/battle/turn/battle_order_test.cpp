@@ -166,8 +166,14 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "
 
 TEST_CASE_METHOD(Orders, "Submit_Should_AllowCyclingUnitsDuringReview", "[battle][order]")
 {
+    const int player = GENERATE(0, 1);
+    CAPTURE(player);
+    session->currentPlayer = player;
     session->review = 1;
-    CHECK(order(CycleUnit{}));
+    Unit & next = add(type, 0, {.x = 12, .y = 10});
+    next.movementPoints = target->movementPoints = 4;
+    REQUIRE(order(CycleUnit{}));
+    CHECK(session->selected == session->unitIndex(next));
 }
 
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_ThereIsNoBattle", "[battle][order]")

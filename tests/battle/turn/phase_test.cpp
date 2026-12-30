@@ -1,6 +1,7 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_game.hpp"
+#include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
@@ -374,6 +375,30 @@ TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForRoutedUnitsBeforeCha
     CHECK(battle->noSelection);
 }
 
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForMovingBarragesBeforeChangingSelection", "[battle][phase]")
+{
+    const bool barrage = GENERATE(false, true);
+    CAPTURE(barrage);
+    game->playMode = 1;
+    session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = done;
+    type.halfMovementRate = 4;
+    const Unit & next = add(type, 0, {.x = 8, .y = 10});
+    if (barrage)
+    {
+        battle->movingBarrageCount = 1;
+        battle->movingBarrages.front() = {
+            .weapon = &gun,
+            .centre = {.x = 6, .y = 6},
+            .owner = 1,
+            .stage = MovingBarrageStage::Dormant,
+        };
+    }
+    endPlayerPhase(*game);
+    REQUIRE(session->turn == 2);
+    REQUIRE(battle->activity.is(BattleActivity::MovingBarrages) == barrage);
+    CHECK(session->selected == (barrage ? 0 : session->unitIndex(next)));
+}
+
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RestartSelectionAfterSkippingEveryOpponent", "[battle][phase]")
 {
     target->flags |= unit_flag::destroyed;
@@ -383,6 +408,19 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RestartSelectionAfterSkippingEve
     REQUIRE(session->currentPlayer == 0);
     CHECK(session->selected == session->unitIndex(second));
     CHECK(battle->activity.idle());
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_EndTheBattle_If_OnlyParkedStrikeCraftRemainOnOneSide", "[battle][phase]")
+{
+    session->currentPlayer = session->selected = 1;
+    type.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
+    shooter->flags = unit_flag::flyer | unit_flag::strikeCraft | unit_flag::destroyed;
+    shooter->position = {.x = 0, .y = -2};
+    third->flags |= unit_flag::destroyed;
+    passPhase(*game);
+    REQUIRE(session->currentPlayer == 0);
+    CHECK(session->review == 1);
+    CHECK(moraleScore(0) == 0);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReturnToTheDefeatedPlayerForReview", "[battle][phase]")
