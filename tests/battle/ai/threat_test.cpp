@@ -20,7 +20,6 @@
 namespace
 {
 
-// The Orks can stay in the open or move one tile north into a building.
 struct Threat : test_support::TwoUnits
 {
     DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&foe}};
@@ -187,7 +186,6 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_SkipEntrenchingAtTheFailedPositionS
 
 TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AverageOwnTiles", "[battle][ai]")
 {
-    // The two friendly positions face 30 and 10 points of enemy fire respectively.
     const auto cost = GENERATE(as<int16_t>{}, 31, 32, 33);
     CAPTURE(cost);
     type.cost = cost;

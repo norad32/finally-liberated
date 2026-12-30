@@ -19,7 +19,6 @@
 namespace
 {
 
-// Two positions at the same depth. Ties go to the northern one.
 struct DeploymentChoice
 {
     std::unique_ptr<Battlefield> battlefield = std::make_unique<Battlefield>();

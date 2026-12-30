@@ -8,7 +8,6 @@
 namespace test_support
 {
 
-// A regiment with one company and one detachment, or an empty one.
 inline std::vector<uint8_t> regiment(int region, bool manned, int actions)
 {
     namespace roster_file = save_io::roster_file;

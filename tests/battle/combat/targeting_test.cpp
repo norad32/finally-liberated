@@ -95,7 +95,6 @@ struct Gunner : TwoUnits
 
     void decide() { REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop); }
 
-    // The farther target has one hit point per percentage point of accuracy, so its price breaks the tie.
     void compare(int price, int hits = 90)
     {
         alternative.cost = static_cast<int16_t>(price);

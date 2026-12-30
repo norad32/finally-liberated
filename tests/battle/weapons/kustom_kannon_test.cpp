@@ -136,7 +136,7 @@ TEST_CASE_METHOD(Kannon, "Fire_Should_RepeatTheLastPenetration_If_TheNextKustomK
     const int chance = hitChance(*session, *shooter, *target, 0);
     REQUIRE(chance >= 12);
     REQUIRE(chance < 67);
-    // The accuracy rolls are 12 and 67. The second round keeps the first round's result.
+    // The second round misses on 67 but keeps the first penetration.
     fire(25);
     REQUIRE(battle->shotCount == 2);
     REQUIRE(battle->shots.front().result == combat::ImpactResult::Penetrated);
