@@ -163,7 +163,8 @@ TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectInvalidCampaignPositio
     prepareMap();
     game->session.campaignRegimentCount = 1;
     game->session.armies.front().roster.live.front() = regiment_record::unitBit(0);
-    const auto position = GENERATE(Position{70, 32, 6}, Position{64, 78, 6}, Position{64, 32, 8}, Position{64, 74, 6});
+    const auto position =
+        GENERATE(Position{70, 32, 6}, Position{64, 78, 6}, Position{64, 32, 8}, Position{64, 74, 6}, Position{0, 32, 8});
     CAPTURE(position.x, position.y, position.facing);
     enemy.strips.front().front() = position;
     CHECK_FALSE(deployArmies(game.get(), &enemy));
@@ -206,9 +207,35 @@ TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_AllowAParkedSecondUnitInACam
     card.count = 2;
     card.unitTypes.at(1) = &tank;
     enemy.strength.front() = 2;
-    enemy.strips.front().at(1) = {.x = 0, .y = -2, .facing = 0};
+    const int facing = GENERATE(0, 1);
+    CAPTURE(facing);
+    enemy.strips.front().at(1) = {.x = 0, .y = -2, .facing = facing};
+    if (facing != 0)
+    {
+        CHECK_FALSE(deployArmies(game.get(), &enemy));
+        return;
+    }
     REQUIRE(deployArmies(game.get(), &enemy));
     CHECK(session.units.at(session.count - 1).position.y == -2);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_IncludeTheLastDetachmentOfAFullRegiment", "[battle][session]")
+{
+    const bool defence = GENERATE(false, true);
+    CAPTURE(defence);
+    prepareMap();
+    auto & session = game->session;
+    session.campaignRegimentCount = 1;
+    session.flags = defence ? session_flag::defence : 0;
+    session.campaignRegiments.front().cards.fill(&card);
+    session.campaignRegiments.front().roster.live.fill(regiment_record::unitBit(0));
+    session.armies.front().cards.fill(&card);
+    session.armies.front().roster.live.fill(regiment_record::unitBit(0));
+    REQUIRE(deployArmies(game.get(), &enemy));
+    REQUIRE(session.count == 17);
+    const Unit & last = session.units.at(defence ? 16 : 15);
+    CHECK(last.detachment == 15);
+    CHECK(last.armyIndex == (defence ? 1 : 0));
 }
 
 TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectACounterattackWithNoAttackingForce", "[battle][session]")
@@ -292,6 +319,22 @@ TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_LeaveIdsUnspentWhenDeploymentFai
     blockEdge(55);
     CHECK_FALSE(musterAi(game.get(), 1));
     CHECK(game->nextUnitId == 31);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_RequireAnImperialEquivalentForTheOnlyRegionalCard", "[battle][session]")
+{
+    const bool available = GENERATE(false, true);
+    CAPTURE(available);
+    quickBattle();
+    auto & session = game->session;
+    session.armies.at(1).armyType = army_type::imperial;
+    session.regions.front().enemy.keys.front() = 13159;
+    if (available)
+    {
+        card.key = 11100;
+    }
+    CHECK(musterAi(game.get(), 1) == available);
+    CHECK(session.count == (available ? 1 : 0));
 }
 
 TEST_CASE_METHOD(RegionalArmy, "PrepareArmies_Should_StopAtTheNextHumanBeforeOpeningTheArmyEditor", "[battle][session]")

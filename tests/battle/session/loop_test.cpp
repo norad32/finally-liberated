@@ -1,5 +1,9 @@
+#include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_game.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/timing.hpp"
@@ -8,17 +12,40 @@
 #include "fl/io/catalogue.hpp"
 #include "fl/runtime.hpp"
 #include "fl/surface.hpp"
+#include "fl/ui/battle_view.hpp"
 #include "support/two_units.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace
 {
+
+struct Clock : test_support::TwoUnits
+{
+    BattleView * view = session->battleView.get();
+
+    Clock()
+    {
+        game->screen = Screen::Battle;
+        game->x = canvas::width - 1;
+        game->y = canvas::height - 1;
+        session->zoom = 2;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
+    }
+
+    void scheduleActivity()
+    {
+        session->currentPlayer = 1;
+        game->timers.schedule(battle->activityTimer, battle, 20, 0);
+    }
+};
 
 struct Barrage : test_support::TwoUnits
 {
@@ -101,6 +128,136 @@ struct Barrage : test_support::TwoUnits
 };
 
 } // namespace
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_RefreshTheHoverOnlyAfterThirtyTwoMilliseconds", "[battle][loop]")
+{
+    const auto elapsed = GENERATE(31U, 32U, 33U);
+    CAPTURE(elapsed);
+    view->combat_hover = true;
+    view->repaint = true;
+    CHECK(pollOnce(game.get(), elapsed) == (elapsed > 32));
+    CHECK(view->combat_hover == (elapsed <= 32));
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_ShowTheBusyCursorWhileTheShotIsInFlight", "[battle][loop]")
+{
+    battle->activity.awaitImpact();
+    view->combat_hover = true;
+    REQUIRE(pollOnce(game.get(), 33));
+    CHECK(session->cursor == 9);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_DeferPickingUntilTheFirstPaint", "[battle][loop]")
+{
+    const bool combat = GENERATE(false, true);
+    CAPTURE(combat);
+    view->combat_hover = combat;
+    view->repaint = false;
+    view->rejectedOrderHint = !combat;
+    view->skipHover = true;
+    REQUIRE(pollOnce(game.get(), 33));
+    CHECK(view->await_hover);
+    CHECK_FALSE(view->skipHover);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_ServiceOnlyOneReadyTimerAtATime", "[battle][loop]")
+{
+    game->timers.schedule(battle->music, battle, 1000, 0);
+    game->timers.schedule(battle->activityTimer, battle, 200, 0);
+    REQUIRE(pollOnce(game.get(), 1000));
+    CHECK((battle->music.start() == 1000) != (battle->activityTimer.start() == 1000));
+    REQUIRE(pollOnce(game.get(), 1000));
+    CHECK(battle->music.start() == 1000);
+    CHECK(battle->activityTimer.start() == 1000);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_RoundThePlaylistClockToTheNearestSecond", "[battle][loop]")
+{
+    const auto elapsed = GENERATE(499U, 500U, 501U);
+    CAPTURE(elapsed);
+    view->music_delay = 2;
+    game->timers.schedule(battle->music, battle, 100, 0);
+    REQUIRE(pollOnce(game.get(), elapsed));
+    CHECK(view->music_delay == (elapsed < 500 ? 2 : 1));
+}
+
+TEST_CASE_METHOD(Clock, "PollGame_Should_LeaveTheBattleClockRunningUnderThePicker", "[battle][loop]")
+{
+    game->screen = Screen::EndPhase;
+    game->picker.owners.allocate(1);
+    REQUIRE(game->picker.owners);
+    game->timers.schedule(battle->music, battle, 1000, 0);
+    view->music_delay = 2;
+    pollGame(game.get(), 1000);
+    CHECK(view->music_delay == 1);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_LeaveDeploymentPosesAloneDuringBattle", "[battle][loop]")
+{
+    session->painted = false;
+    game->timers.schedule(session->deploy_timer, session, 10, 0);
+    REQUIRE(pollOnce(game.get(), 10));
+    CHECK_FALSE(session->painted);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_ServiceTheCornerMapWithoutAdvancingDeployment", "[battle][loop]")
+{
+    const auto screen = GENERATE(Screen::Deploy, Screen::QuickBattle, Screen::CompanyScreen);
+    CAPTURE(screen);
+    game->screen = screen;
+    session->painted = false;
+    game->timers.schedule(session->corner_map_timer, session, 10, 0);
+    REQUIRE(pollOnce(game.get(), 10));
+    CHECK_FALSE(session->painted);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_LeaveDeploymentTimersPendingOnTheStrategicMap", "[battle][loop]")
+{
+    game->screen = Screen::StrategicMap;
+    game->timers.schedule(session->deploy_timer, session, 10, 0);
+    CHECK_FALSE(pollOnce(game.get(), 33));
+    CHECK(session->deploy_timer.start() == 0);
+    CHECK(game->hover_tick == 33);
+}
+
+TEST_CASE_METHOD(Clock, "PollGame_Should_RefreshHoverWithoutAScheduledAnimation", "[battle][loop]")
+{
+    pollGame(game.get(), 33);
+    CHECK(game->hover_tick == 33);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_StopAtAComputerHandoverDuringReview", "[battle][loop]")
+{
+    scheduleActivity();
+    session->review = 1;
+    battle->activity.handOver();
+    REQUIRE(pollOnce(game.get(), 33));
+    CHECK(battle->activity.idle());
+    CHECK(game->hover_tick == 0);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_OpenTheDefeatPromptAfterTheComputerEndsThePhase", "[battle][loop]")
+{
+    const bool nested = GENERATE(false, true);
+    CAPTURE(nested);
+    scheduleActivity();
+    session->armies.front().moraleScore = 0;
+    if (nested)
+    {
+        game->searchStep = [](BattleGame &) {};
+    }
+    game->events.add(
+        [this](const Event & event)
+        {
+            if (std::holds_alternative<battle_event::BattleDecided>(event))
+            {
+                battle->awaitingAnswer = true;
+            }
+        });
+    REQUIRE(pollOnce(game.get(), 33));
+    CHECK(game->screen == Screen::Vanquished);
+    CHECK(game->hover_tick == 33);
+}
 
 TEST_CASE("PollGame_Should_GiveSameResult_If_FramesAreUneven", "[battle][loop]")
 {
