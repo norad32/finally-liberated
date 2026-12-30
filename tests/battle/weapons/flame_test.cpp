@@ -1,3 +1,4 @@
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
@@ -6,7 +7,10 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 
 namespace
 {
@@ -36,6 +40,28 @@ struct Flame : test_support::Impact
 };
 
 } // namespace
+
+TEST_CASE_METHOD(Flame, "Fire_Should_FollowTheFlameOnlyBeyondFortyPixels", "[battle][weapons]")
+{
+    const auto height = GENERATE(as<int8_t>{}, 7, 8, 9);
+    CAPTURE(height);
+    type.offsets.front().at(2) = height;
+    target->position.y = 11;
+    battle->timing.flameSheet = 0;
+    battle->timing.missiles.front().flight.front() = {.ms = {20}, .count = 1};
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->activity.is(BattleActivity::FollowingShotToTile) == (height == 9));
+}
+
+TEST_CASE_METHOD(Flame, "Fire_Should_TimeTheFlameToTheTargetRatherThanTheFirstTile", "[battle][weapons]")
+{
+    battle->timing.flameSheet = 0;
+    battle->timing.missiles.front().flight.front() = {.ms = {20}, .count = 1};
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->activity.is(BattleActivity::FollowingShotToTile));
+    CHECK(battle->activity.delay() == 50);
+}
 
 TEST_CASE_METHOD(Flame, "Flame_Should_BurnUnitsOnTheWay", "[battle][weapons]")
 {
