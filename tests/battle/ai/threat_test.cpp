@@ -152,6 +152,39 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_OnlyRiskTheBuildingIfItsCoverOffset
     CHECK(takesCover() == (cost < 3));
 }
 
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_WrapTheEnemyWeightAfterTheVisitedBit", "[battle][ai]")
+{
+    const auto cost = GENERATE(as<int16_t>{}, 127, 128, 129, 255, 256, 257, 258, 259);
+    CAPTURE(cost);
+    type.cost = cost;
+    CHECK(takesCover() == ((cost >= 256) && (cost <= 258)));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_SeePastTheRidgeOnlyWhenItsShadowReachesGroundLevel", "[battle][ai]")
+{
+    const auto elevation = GENERATE(as<uint16_t>{}, 0, 16, 32, 48);
+    CAPTURE(elevation);
+    tile(10).flags = elevation;
+    tile(11).flags = 16;
+    CHECK(takesCover() == (elevation != 32));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_SkipEntrenchingAtTheFailedPositionScore", "[battle][ai]")
+{
+    // Only one of the three friendly positions is exposed. Cover and two nearby allies are worth 39.
+    const auto cost = GENERATE(as<int16_t>{}, 11, 12, 14, 15);
+    CAPTURE(cost);
+    type.cost = cost;
+    gun.range = 2;
+    tile(14).terrain = board::difficultTerrain;
+    tile(13).sealed = true;
+    add(foe, 1, {.x = 10, .y = 8}).flags |= unit_flag::done;
+    add(foe, 1, {.x = 10, .y = 7}).flags |= unit_flag::done;
+    REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop);
+    REQUIRE(session->selected == 1);
+    CHECK(target->entrenching == (cost == 11 || cost == 15));
+}
+
 TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AverageOwnTiles", "[battle][ai]")
 {
     // The two friendly positions face 30 and 10 points of enemy fire respectively.
@@ -265,6 +298,22 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_ReconsiderOpenGroundWhenTwoDistantO
     session->quickBattleRegion.objectives.at(1) = {0, 0};
     session->objectiveOwner.at(1) = 1;
     CHECK(takesCover() == (count == 2));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceInlandFromTheNorthernStripWhenHoldingBothObjectives", "[battle][ai]")
+{
+    session->scenario = 0x1400;
+    shooter->flags |= unit_flag::destroyed;
+    target->position.y = 15;
+    target->route.goal = target->position;
+    tile(13).sealed = tile(14).sealed = true;
+    tile(16) = {};
+    tile(15) = {};
+    hold(1);
+    session->quickBattleRegion.objectiveCount = 2;
+    session->quickBattleRegion.objectives.at(1) = {0, 0};
+    session->objectiveOwner.at(1) = 1;
+    expectAdvance(16);
 }
 
 TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreRoutedNeighboursWhenSpacingAFormation", "[battle][ai]")
