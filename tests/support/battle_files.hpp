@@ -75,11 +75,10 @@ private:
         return littleDword(100) + littleDword(width) + littleDword(height) + std::string(bytes, 0);
     }
 
-    void writeControls() const
+public:
+    static std::string deploymentDialog()
     {
-        // The deployment and tactical dialogs share one three-frame button.
-        const auto button = littleDword(7) + littleDword(100) + std::string(8, 0) + littleDword(1) + littleDword(1) +
-                            std::string(14, 0) + littleWord(11) + "bin/key.img";
+        const auto button = control();
         auto brief = std::string(10, 0) + littleWord(19) + littleDword(6) + littleDword(121) + std::string(30, 0);
 
         for (int i = 0; i < 18; i++)
@@ -87,6 +86,19 @@ private:
             brief += button;
         }
 
+        return brief;
+    }
+
+private:
+    static std::string control()
+    {
+        return littleDword(7) + littleDword(100) + std::string(8, 0) + littleDword(1) + littleDword(1) + std::string(14, 0) +
+               littleWord(11) + "bin/key.img";
+    }
+
+    void writeControls() const
+    {
+        const auto button = control();
         auto panel = std::string(10, 0) + littleWord(31) + button + button;
 
         for (int speed = 1; speed <= 5; speed++)
@@ -107,7 +119,7 @@ private:
         }
 
         messages += littleWord(10030) + littleWord(5) + "%s %d";
-        write("spmarine.res", resources({{"NewBrief", brief}}));
+        write("spmarine.res", resources({{"NewBrief", deploymentDialog()}}));
         write("tactical.res", resources({{"MouseMess", messages}, {"Main", panel}}));
         write("char77.fnt", std::string(4, 0));
         write("bin/key.img", image(1, 1, 3));
