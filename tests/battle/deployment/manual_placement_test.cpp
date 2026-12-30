@@ -234,7 +234,7 @@ TEST_CASE_METHOD(Formation, "PlaceSelected_Should_FindTheFirstOpenTile_If_NoSave
     CHECK(sameTile(second->position, Position{0, 1}));
 }
 
-TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheDetachmentInItsArea_If_ThereIsNoRoomToReform", "[battle][deployment]")
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_LeaveTheVehicleOffTheField_If_NoTileFitsIt", "[battle][deployment]")
 {
     heavy.flags = unit_type_flag::vehicle;
     second->unitType = &heavy;
@@ -245,7 +245,7 @@ TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheDetachmentInItsArea_If_
     tile(5, 9).terrain = board::openTerrain;
     tile(15, 9).terrain = board::openTerrain;
     REQUIRE(canPlace(*session, 5, 9));
-    CHECK_FALSE(placeSelected(*session, 5, 9, 0));
-    CHECK(sameTile(leadUnit->position, Position{5, 8}));
-    CHECK(sameTile(second->position, Position{5, 9}));
+    REQUIRE(placeSelected(*session, 5, 9, 0));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
+    CHECK(sameTile(second->position, Position{0, -3}));
 }
