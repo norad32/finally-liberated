@@ -1,4 +1,4 @@
-#include "battle/weapons/launch.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/projectiles.hpp"
@@ -6,7 +6,6 @@
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
-#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 namespace
@@ -17,14 +16,18 @@ struct Flame : test_support::Impact
 {
     Flame()
     {
-        gun.flags = weapon_flag::specialClass | 3U;
+        gun.flags = weapon_flag::specialClass | weapon_flag::ignoresCover | 3U;
         gun.range = 5;
+        type.baseHitChance.front() = 120;
+        session->campaignRegimentCount = 1;
+        session->armies.front().roster.experience.front() = 3;
         shooter->position.facing = board::standing(4);
     }
 
     void fire()
     {
-        weapon::launch(*game, *shooter, target, 0, -1, nullptr);
+        REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+        REQUIRE(battle->shotCount == 1);
 
         for (int i = 0; (i < 1000) && (battle->shotCount != 0); i++)
         {
@@ -32,15 +35,6 @@ struct Flame : test_support::Impact
         }
 
         REQUIRE(battle->shotCount == 0);
-    }
-
-    // Not every flame hits.
-    void fireOften()
-    {
-        for (int i = 0; i < 20; i++)
-        {
-            fire();
-        }
     }
 
     Unit & addFoe(Position position) { return add(foe, 1, position); }
@@ -52,7 +46,7 @@ TEST_CASE_METHOD(Flame, "Flame_Should_BurnUnitsOnTheWay", "[battle][weapons]")
 {
     const Unit & first = addFoe({.x = 10, .y = 11});
     const Unit & friendly = add(type, 0, {.x = 10, .y = 12});
-    fireOften();
+    fire();
     CHECK(first.isDestroyed());
     CHECK(friendly.isDestroyed());
     CHECK(target->isDestroyed());
@@ -63,7 +57,7 @@ TEST_CASE_METHOD(Flame, "Flame_Should_EndAtItsRange", "[battle][weapons]")
 {
     const Unit & last = addFoe({.x = 10, .y = 15});
     const Unit & beyond = addFoe({.x = 10, .y = 16});
-    fireOften();
+    fire();
     CHECK(last.isDestroyed());
     CHECK_FALSE(beyond.isDestroyed());
 }
@@ -74,7 +68,7 @@ TEST_CASE_METHOD(Flame, "Flame_Should_BurnBesideItsTip_If_TwoTilesFromShooter", 
     const Position nearTile{.x = 10, .y = 11};
     const Unit & beside = addFoe(board::adjacent(farTile, 7));
     const Unit & besideShooter = addFoe(board::adjacent(nearTile, 7));
-    fireOften();
+    fire();
     CHECK(beside.isDestroyed());
     CHECK_FALSE(besideShooter.isDestroyed());
 }
@@ -83,7 +77,7 @@ TEST_CASE_METHOD(Flame, "Flame_Should_SpareFlyerInTheAir", "[battle][weapons]")
 {
     target->flags |= unit_flag::flyer;
     target->altitude = 64;
-    fireOften();
+    fire();
     CHECK_FALSE(target->isDestroyed());
 }
 
@@ -91,16 +85,51 @@ TEST_CASE_METHOD(Flame, "Flame_Should_HitLargeUnitOnce_If_ItCoversSeveralTiles",
 {
     makeTitan();
     titan.flags |= unit_type_flag::wide;
-    int most = 0;
+    titan.footprintByFacing.fill(1);
+    fire();
+    CHECK(target->hitsTaken == 1);
+}
 
-    for (int i = 0; i < 20; i++)
+TEST_CASE_METHOD(Flame, "Flame_Should_StrikeEachInfantrySquadMember", "[battle][weapons]")
+{
+    makeSquad();
+    fire();
+    CHECK(squadMembers() == 0);
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_SpendAVoidShieldBeforeDamagingTheHull", "[battle][weapons]")
+{
+    makeTitan();
+    titan.shieldType = shield_type::voidShield;
+    target->shields = 2;
+    fire();
+    REQUIRE(target->shieldsDown == 1);
+    CHECK(target->hitsTaken == 0);
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_StopAtTheLastRowOfTheMap", "[battle][weapons]")
+{
+    shooter->position.y = 17;
+    target->position.y = 19;
+    fire();
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(Flame, "Flame_Should_LeaveHeavyArmourIntact", "[battle][weapons]")
+{
+    for (auto & row : foe.armour)
     {
-        target->hitsTaken = 0;
-        fire();
-        most = std::max(most, target->hitsTaken);
+        row.fill(120);
     }
+    fire();
+    CHECK_FALSE(destroyed());
+}
 
-    CHECK(most == 1);
+TEST_CASE_METHOD(Flame, "Flame_Should_SpareTheUnit_If_TheFlameMisses", "[battle][weapons]")
+{
+    type.baseHitChance.front() = 0;
+    fire();
+    CHECK_FALSE(destroyed());
 }
 
 TEST_CASE_METHOD(Flame, "Flame_Should_LeaveFiresThatGoOut", "[battle][weapons]")
