@@ -4,6 +4,7 @@
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/moving_barrages.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
@@ -169,6 +170,35 @@ TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_RemoveAnExpiredVortexAfte
     REQUIRE(battle->movingBarrageCount == 1);
     advanceMovingBarrages(*game, 1);
     CHECK(battle->movingBarrageCount == 0);
+}
+
+TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_LetTheVortexSettleWithoutStrikingTwice", "[battle][weapons]")
+{
+    makeTitan();
+    touchDown();
+    REQUIRE(target->hitsTaken == 1);
+    advanceMovingBarrages(*game, 10);
+    advanceMovingBarrages(*game, 10);
+    REQUIRE(battle->movingBarrageCount == 1);
+    CHECK(battle->movingBarrages.front().stage == MovingBarrageStage::Dormant);
+    CHECK(target->hitsTaken == 1);
+}
+
+TEST_CASE_METHOD(Vortex, "DispatchActivity_Should_RestartTheVortexAtItsFirstFrame", "[battle][weapons]")
+{
+    battle->timing.vortex.at(1) = {.ms = {10, 20, 30}, .count = 3};
+    battle->movingBarrageCount = 1;
+    auto & vortex = battle->movingBarrages.front();
+    vortex = {.weapon = &gun, .centre = centre, .state = 3, .vortex = true};
+    vortex.action = 1;
+    vortex.stage = MovingBarrageStage::Armed;
+    vortex.frame = 1;
+    vortex.delay = 5;
+    game->now = 1000;
+    battle->activity.activateMovingBarrages(false);
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    REQUIRE(vortex.stage == MovingBarrageStage::Touchdown);
+    CHECK(vortex.frame == 0);
 }
 
 TEST_CASE_METHOD(Vortex, "AdvanceMovingBarrages_Should_StopADriftingVortexAtTheNorthernEdge", "[battle][weapons]")
