@@ -204,6 +204,23 @@ TEST_CASE_METHOD(Simulation, "DispatchActivity_Should_FireAtTheRequestedTileAfte
     CHECK(mover->shotsRemaining == 0);
 }
 
+TEST_CASE("RotateToFire_Should_EncodeTheSelectedWeaponBankInTheSavedActivity", "[battle][simulation]")
+{
+    struct Rotation
+    {
+        int bank;
+        int code;
+    };
+    const auto rotation = GENERATE(Rotation{0, 0x0f}, Rotation{1, 0xf0}, Rotation{2, 0xf00}, Rotation{3, 0xf000});
+    CAPTURE(rotation.bank);
+    BattleActivityState activity;
+    activity.rotateToFire(rotation.bank);
+    REQUIRE(activity.current() == BattleActivity::RotatingToFire);
+    CHECK(activity.code() == rotation.code);
+    CHECK(activity.rotatingWith(rotation.bank));
+    CHECK_FALSE(activity.rotatingWith((rotation.bank + 1) % 4));
+}
+
 TEST_CASE_METHOD(Simulation, "StepBattle_Should_FocusOnTheImpactTileForTenSeconds", "[battle][simulation]")
 {
     const int elapsed = GENERATE(9, 10, 11);

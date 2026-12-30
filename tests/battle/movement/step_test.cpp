@@ -103,6 +103,48 @@ TEST_CASE_METHOD(Advance, "Move_Should_StopBeforeAnUnaffordableStep", "[battle][
     CHECK(shooter->movementPoints == points % 2);
 }
 
+TEST_CASE_METHOD(Advance, "Move_Should_AdjustTheFirstHalfStepOnlyForAnExposedSlope", "[battle][step]")
+{
+    struct Crossing
+    {
+        uint16_t start;
+        uint16_t end;
+        int displacement;
+    };
+    const auto crossing = GENERATE(Crossing{0x80, 0x10, -24},
+                                   Crossing{0x90, 0, -8},
+                                   Crossing{0x80, 0, -8},
+                                   Crossing{0x80, 0x80, -16},
+                                   Crossing{0x80, 0x700, -16},
+                                   Crossing{0x80, 0x780, -8});
+    const bool slopes = GENERATE(false, true);
+    CAPTURE(crossing.start, crossing.end, slopes);
+    session->map.sets.front().kind = slopes ? 1 : 0;
+    tile(10, 10).flags = crossing.start;
+    tile(10, 9).flags = crossing.end;
+    timing->drive.at(1) = timing->drive.front();
+    timing->drive.at(2) = timing->drive.front();
+    move();
+    const auto & vehicle = shooter->squadMembers.back();
+    CHECK(vehicle.endY - vehicle.y == (slopes ? crossing.displacement : -16));
+}
+
+TEST_CASE_METHOD(Advance, "StepBattle_Should_ClimbTheLipOnArrivalAtALevelSlope", "[battle][step]")
+{
+    session->map.sets.front().kind = 1;
+    tile(10, 9).flags = 0x80;
+    timing->drive.at(1) = timing->drive.front();
+    move();
+    const auto & vehicle = shooter->squadMembers.back();
+    const int start = vehicle.y;
+    for (int i = 0; (i < 20) && shooter->position.y == 10; ++i)
+    {
+        tick();
+    }
+    REQUIRE(shooter->position.y == 9);
+    CHECK(vehicle.endY == start - 40);
+}
+
 TEST_CASE_METHOD(Advance, "Move_Should_FinishTurningBeforeRefusingAnUnaffordableStep", "[battle][step]")
 {
     shooter->position.facing = board::standing(2);

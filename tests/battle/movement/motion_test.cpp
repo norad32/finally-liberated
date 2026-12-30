@@ -165,6 +165,23 @@ TEST_CASE_METHOD(Squad, "Move_Should_UseTheSlopePoseOnlyIfAllSquadMembersCanWalk
     CHECK(shooter->squadPose == (available == 2 ? inclined : 16));
 }
 
+TEST_CASE_METHOD(Squad, "StepBattle_Should_WalkAtTheSpeedOfTheUphillOrDownhillPose", "[battle][motion]")
+{
+    const bool uphill = GENERATE(false, true);
+    CAPTURE(uphill);
+    session->map.sets.front().kind = 1;
+    tile(10, 10).flags = 0x80;
+    tile(10, 9).flags = uphill ? 0x10 : 0;
+    timing->drive.at(1).fill({.steps = {{{.ms = 9, .dy = -3}}}, .count = 1});
+    timing->drive.at(2).fill({.steps = {{{.ms = 9, .dy = -1}}}, .count = 1});
+    move(10, 9);
+    const auto & leader = shooter->squadMembers.back();
+    REQUIRE(leader.walking);
+    const int start = leader.y;
+    REQUIRE(stepBattle(*game, 1, view));
+    CHECK(leader.y == start - (uphill ? 3 : 1));
+}
+
 TEST_CASE_METHOD(Squad, "Move_Should_EnterEachTileOnceWhileChainingSteps", "[battle][motion]")
 {
     const int length = GENERATE(1, 2, 3);

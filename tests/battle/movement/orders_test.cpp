@@ -338,6 +338,17 @@ TEST_CASE_METHOD(Orders, "Undo_Should_WorkOnlyOnce", "[battle][orders]")
     CHECK(shooter->movementPoints == 3);
 }
 
+TEST_CASE_METHOD(Orders, "Undo_Should_AnnounceTheTileVacatedByTheReturningVehicle", "[battle][orders]")
+{
+    updateLinesOfSight(*session, *shooter);
+    REQUIRE(advance());
+    stop();
+    REQUIRE(shooter->position.y == 7);
+    recordEvents();
+    undo();
+    CHECK(std::ranges::count(events, Event{battle_event::MoveUndone{.unitIndex = 0, .from = {10, 7}}}) == 1);
+}
+
 TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_ClimbOneStep", "[battle][orders]")
 {
     shooter->flags |= unit_flag::flyer;
