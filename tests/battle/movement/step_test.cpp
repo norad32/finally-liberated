@@ -116,17 +116,21 @@ TEST_CASE_METHOD(Advance, "Move_Should_AdjustTheFirstHalfStepOnlyForAnExposedSlo
                                    Crossing{0x80, 0, -8},
                                    Crossing{0x80, 0x80, -16},
                                    Crossing{0x80, 0x700, -16},
-                                   Crossing{0x80, 0x780, -8});
+                                   Crossing{0x80, 0x780, -8},
+                                   Crossing{0x700, 0, -8},
+                                   Crossing{0x780, 0, -16});
     const bool slopes = GENERATE(false, true);
-    CAPTURE(crossing.start, crossing.end, slopes);
+    const bool covered = GENERATE(false, true);
+    CAPTURE(crossing.start, crossing.end, slopes, covered);
     session->map.sets.front().kind = slopes ? 1 : 0;
     tile(10, 10).flags = crossing.start;
+    tile(10, 10).feature = covered ? 4 : 0;
     tile(10, 9).flags = crossing.end;
     timing->drive.at(1) = timing->drive.front();
     timing->drive.at(2) = timing->drive.front();
     move();
     const auto & vehicle = shooter->squadMembers.back();
-    CHECK(vehicle.endY - vehicle.y == (slopes ? crossing.displacement : -16));
+    CHECK(vehicle.endY - vehicle.y == ((slopes && !covered) ? crossing.displacement : -16));
 }
 
 TEST_CASE_METHOD(Advance, "StepBattle_Should_ClimbTheLipOnArrivalAtALevelSlope", "[battle][step]")
@@ -154,6 +158,17 @@ TEST_CASE_METHOD(Advance, "Move_Should_FinishTurningBeforeRefusingAnUnaffordable
     CHECK(board::facing(shooter->position.facing) == 0);
     CHECK(shooter->position.y == 10);
     CHECK(shooter->movementPoints == 1);
+}
+
+TEST_CASE_METHOD(Advance, "DispatchActivity_Should_StopTurning_If_TheVehicleLosesItsRemainingMovement", "[battle][step]")
+{
+    shooter->position.facing = board::standing(4);
+    move();
+    REQUIRE(shooter->route.rotating);
+    shooter->movementPoints = 0;
+    poll();
+    CHECK(battle->activity.idle());
+    CHECK(shooter->position.y == 10);
 }
 
 TEST_CASE_METHOD(Advance, "Move_Should_CarryTheDragstersShieldToItsNewPosition", "[battle][step]")
@@ -247,6 +262,35 @@ TEST_CASE_METHOD(Flight, "DispatchActivity_Should_WaitForTheClimbBeforeSpendingM
     CHECK(shooter->movementPoints == 7);
     finish();
     CHECK(shooter->position.y == 9);
+}
+
+TEST_CASE_METHOD(Flight, "ChangeAltitude_Should_FinishTheClimbWithoutStartingAHorizontalStep", "[battle][step]")
+{
+    const int elapsed = GENERATE(149, 150, 151, 160);
+    CAPTURE(elapsed);
+    REQUIRE(submit(*game, battle_order::ChangeAltitude{.change = board::elevationStep}));
+    tick();
+    REQUIRE(stepBattle(*game, elapsed, view));
+    poll();
+    CHECK(battle->activity.idle() == (elapsed >= 150));
+    CHECK(shooter->movementPoints == 8);
+    CHECK(sameTile(shooter->position, Position{10, 10}));
+}
+
+TEST_CASE_METHOD(Flight, "Move_Should_ClimbBeforeCrossingAnObstacleOnTheSecondStep", "[battle][step]")
+{
+    tile(10, 8).feature = 48;
+    move(8);
+    for (int i = 0; (i < 40) && (shooter->flightDelta == 0); i++)
+    {
+        tick();
+    }
+    REQUIRE(shooter->flightDelta != 0);
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 7);
+    finish();
+    CHECK(shooter->position.y == 8);
+    CHECK(shooter->movementPoints == 6);
 }
 
 TEST_CASE_METHOD(Flight, "DispatchActivity_Should_AbandonTheStep_If_TheDriveIsLostWhileClimbing", "[battle][step]")
