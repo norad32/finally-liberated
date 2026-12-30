@@ -107,6 +107,11 @@ constexpr int wrongClass = 904;
 constexpr int regimentMessage = 203;
 constexpr unsigned edited = 8U;
 constexpr int resourcePointsThreshold = 50;
+constexpr int emptyArmy = 131;
+constexpr int unspent = 910;
+constexpr int offboardOnly = 911;
+constexpr int emptyRegiment = 913;
+constexpr int tooLargeForRelief = 915;
 
 } // namespace quick_battle_layout
 
@@ -1475,36 +1480,75 @@ void finishArmy(Game * game)
     deployCompanies(game, quickBattleSetup, d, session, armyIndex, first, detachmentCount);
 }
 
-void acceptArmy(Game * game)
+namespace
 {
-    auto * quickBattleSetup = game->quickBattleSetup.get();
-    bool empty = true;
 
-    for (int i = 0; i < 4; i++)
+int armyWarning(const Game & game)
+{
+    const auto & setup = *game.quickBattleSetup;
+    const bool companyScreen = setup.companyScreen.active;
+    const int balance = companyScreen ? game.setup.resourcePoints.at(setup.player) : game.session.resourcePoints;
+    const bool ask = (game.screen != Screen::Unspent) && (balance > quick_battle_layout::resourcePointsThreshold);
+
+    // The Company Screen asks about unspent points before checking the units.
+    if (companyScreen && ask && !game.session.strategicMap)
     {
-        for (int j = 0; j < 4; j++)
+        return quick_battle_layout::unspent;
+    }
+
+    std::array<const DetachmentCard *, board::detachmentSlots> cards{};
+    size_t count = 0;
+
+    for (const Company & company : setup.companies)
+    {
+        for (const auto * card : company.cards)
         {
-            if (quickBattleSetup->companies.at(i).cards.at(j) != nullptr)
+            if (card != nullptr)
             {
-                empty = false;
+                cards.at(count++) = card;
             }
         }
     }
 
-    // The regiment dialog checks the published balance before applying a disband refund.
-    const int balance = quickBattleSetup->companyScreen.active ? game->setup.resourcePoints.at(quickBattleSetup->player)
-                                                               : game->session.resourcePoints;
+    if (count == 0)
+    {
+        return companyScreen ? quick_battle_layout::emptyRegiment : quick_battle_layout::emptyArmy;
+    }
 
-    if (!empty && (balance <= quick_battle_layout::resourcePointsThreshold))
+    if (!game.session.strategicMap)
+    {
+        switch (checkArmy(game.session, setup.player, std::span{cards}.first(count)))
+        {
+            case ArmyComposition::OffboardOnly:
+                return quick_battle_layout::offboardOnly;
+
+            case ArmyComposition::TooLargeForRelief:
+                return quick_battle_layout::tooLargeForRelief;
+
+            case ArmyComposition::Ready:
+                break;
+        }
+    }
+
+    return ask ? quick_battle_layout::unspent : 0;
+}
+
+} // namespace
+
+void acceptArmy(Game * game)
+{
+    auto * quickBattleSetup = game->quickBattleSetup.get();
+    const int key = armyWarning(*game);
+
+    if (key == 0)
     {
         finishArmy(game);
         return;
     }
 
-    const Reader messages = resource(quickBattleSetup->resources.asFile(),
-                                     empty && !quickBattleSetup->companyScreen.active ? "RegStr" : "DetchStr");
-    const int emptyMessage = quickBattleSetup->companyScreen.active ? 913 : 131;
-    const int key = empty ? emptyMessage : 910;
+    const Reader messages =
+        resource(quickBattleSetup->resources.asFile(), key == quick_battle_layout::emptyArmy ? "RegStr" : "DetchStr");
+    const bool warning = key != quick_battle_layout::unspent;
 
     if (!message(messages, key, quickBattleSetup->prompt.data(), sizeof quickBattleSetup->prompt) ||
         !layoutPrompt(game, quickBattleSetup->prompt.data()))
@@ -1512,7 +1556,7 @@ void acceptArmy(Game * game)
         return;
     }
 
-    if (empty)
+    if (warning)
     {
         game->answers.front().rect.x = (canvas::width - game->answers.front().rect.w) / 2;
     }
@@ -1525,7 +1569,7 @@ void acceptArmy(Game * game)
         }
     }
 
-    game->screen = empty ? Screen::EmptyArmy : Screen::Unspent;
+    game->screen = warning ? Screen::EmptyArmy : Screen::Unspent;
     game->focus = 0;
 }
 
@@ -1727,7 +1771,7 @@ void command(Game * game, int id)
     }
     else if ((game->screen == Screen::Unspent) && (id == affirmative))
     {
-        finishArmy(game);
+        acceptArmy(game);
     }
     else if (quickBattleSetup->companyScreen.active)
     {

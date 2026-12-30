@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pressing `Esc` on the turn announcement starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
 - Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
 - Long comments in `epic.ini` can no longer change options such as `UseGrid`. ([#96](https://github.com/norad32/finally-liberated/issues/96))
+- Quick Battle explains why an army of only offboard units or a Relief defender without enough smaller units cannot deploy, and keeps the army editor open. ([#41](https://github.com/norad32/finally-liberated/issues/41))
 
 ## [0.2.0] - 2026-12-29
 
