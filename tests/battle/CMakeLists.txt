@@ -1,3 +1,9 @@
+add_game_tests(battle_tests fl_battle)
+
+if(FL_BUILD_GAME)
+    add_game_tests(battle_session_tests fl_game)
+endif()
+
 add_subdirectory(ai)
 add_subdirectory(board)
 add_subdirectory(combat)

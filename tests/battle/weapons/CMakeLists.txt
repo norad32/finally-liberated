@@ -1,6 +1,6 @@
 if(FL_BUILD_GAME)
     target_sources(
-        game_tests
+        battle_session_tests
         PRIVATE barrage_test.cpp
                 barrage_missile_test.cpp
                 bubble_chukka_test.cpp

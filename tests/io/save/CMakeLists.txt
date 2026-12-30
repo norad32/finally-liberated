@@ -1,0 +1,31 @@
+target_sources(
+    game_tests
+    PRIVATE archive_test.cpp
+            battle_test.cpp
+            battle_detachment_test.cpp
+            battle_header_test.cpp
+            battle_player_test.cpp
+            battle_unit_test.cpp
+            campaign_regiments_test.cpp
+            campaign_regions_test.cpp
+            campaign_test.cpp
+            company_header_test.cpp
+            detachment_header_test.cpp
+            equipment_test.cpp
+            flyer_pose_test.cpp
+            header_test.cpp
+            losses_test.cpp
+            moving_barrages_test.cpp
+            objectives_test.cpp
+            player_header_test.cpp
+            repair_test.cpp
+            roster_test.cpp
+            roster_company_test.cpp
+            roster_detachment_test.cpp
+            save_game_test.cpp
+            selection_test.cpp
+            session_test.cpp
+            squad_pose_test.cpp
+            staging_test.cpp
+            transfer_list_test.cpp
+            unit_header_test.cpp)

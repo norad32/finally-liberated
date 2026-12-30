@@ -36,8 +36,11 @@ Build one program with `--target`, then run it directly. For example:
 
 ```sh
 cmake --build build/components --target battle_tests
-./build/components/tests/battle_tests '[combat]'
+./build/components/tests/battle/battle_tests '[combat]'
 ```
 
-[tests/CMakeLists.txt](../tests/CMakeLists.txt) lists every program and the
-files it covers. `media_tests` and `game_tests` need the full build.
+Each test directory lists its sources in `CMakeLists.txt`. The
+[battle tests](../tests/battle/CMakeLists.txt) run in three programs:
+`battle_tests` for rules, `headless_tests` for whole battles using only the
+rules and `battle_session_tests` for running battles with the game. The last
+of these, `media_tests` and `game_tests` need the full build.
