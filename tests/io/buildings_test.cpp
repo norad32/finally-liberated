@@ -4,6 +4,7 @@
 #include "fl/io/asset.hpp"
 #include "fl/io/reader.hpp"
 #include "support/battle_save.hpp"
+#include "support/building_archive.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -17,14 +18,7 @@ namespace
 
 using std::literals::string_view_literals::operator""sv;
 
-// A synthetic MUK directory with one 60-byte BDG member at offset 77.
-// Its footprint covers just the anchor tile and allows a crossing.
-constexpr auto buildingArchive = "MUK file (C) Holistic Design 1997\x1a\0\0\0\0\0\0"
-                                 "\x01\0\x64\0\0\0\0\0\0\0\0\0\0\0\0\0"
-                                 "WATCHTWR.bdg\0\x4d\0\0\0\x3c\0\0\0"
-                                 "(C) 1996 H.D.I. Version 3.00 Structures\x1a"
-                                 "\x01\0\x01\0\0\0\x01\0\0\0\0\0"
-                                 "\0\0\0\0\x02\0\x01\0"sv;
+using test_support::buildingArchive;
 
 // Both buildings occupy (2, -1), but have different costs and damage.
 constexpr auto first = "WATCHTWR\x02\0\xff\xff"
