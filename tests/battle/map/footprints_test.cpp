@@ -11,6 +11,7 @@
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
 #include "fl/io/save/battle_file.hpp"
+#include "support/allocation_failure.hpp"
 #include "support/building_archive.hpp"
 #include "support/sprite_files.hpp"
 #include <algorithm>
@@ -143,7 +144,7 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_DeepenCratersOfEitherTh
 TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_NeverDeepenACraterPastTheThirdStage", "[battle][map]")
 {
     field->map.city = true;
-    for (int i = 0; i < 11; ++i)
+    for (int i = 0; i < 11; i++)
     {
         blast();
     }
@@ -169,6 +170,19 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_LeaveTheGroundIntactWit
     CHECK(field->map.buildings == 0);
 }
 
+TEST_CASE_METHOD(Bombardment,
+                 "AdvanceProjectiles_Should_LeaveExistingBuildingsIntactIfACraterCannotBeAllocated",
+                 "[battle][map]")
+{
+    tower.x = 8;
+    REQUIRE(restoreBuildings(std::array{tower}, field->map));
+    const test_support::AllocationFailure failure{2 * sizeof(Building)};
+    blast();
+    REQUIRE(failure.triggered());
+    CHECK(findDamageable(field->map, 8, 2) == &object());
+    CHECK(field->map.buildings == 1);
+}
+
 TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_KeepTheCraterWhenItsNextStageIsMissing", "[battle][map]")
 {
     tower.name = {"C_HOLE1"};
@@ -186,7 +200,7 @@ TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_NotDeepenAStageZeroCrat
     CHECK(std::string_view{object().name.data()} == "C_HOLE0");
 }
 
-TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_CrushOccupantsOnlyInBuildingsOrImpassableStructures", "[battle][map]")
+TEST_CASE_METHOD(Bombardment, "AdvanceProjectiles_Should_CrushOccupantsOnlyOnBuildingOrImpassableTerrain", "[battle][map]")
 {
     const auto cost = GENERATE(board::buildingTerrain, board::impassableTerrain, board::roadTerrain);
     CAPTURE(cost);
@@ -277,6 +291,14 @@ TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_RejectAnUnknownFootprint"
 {
     tower.name = {"UNKNOWN"};
     CHECK_FALSE(restoreBuildings(std::array{tower}, field->map));
+}
+
+TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_ReportInsufficientMemory", "[battle][map]")
+{
+    const test_support::AllocationFailure failure;
+    const bool restored = restoreBuildings(std::array{tower}, field->map);
+    REQUIRE(failure.triggered());
+    CHECK_FALSE(restored);
 }
 
 TEST_CASE_METHOD(Bombardment, "RestoreBuildings_Should_RejectATruncatedRecord", "[battle][map]")

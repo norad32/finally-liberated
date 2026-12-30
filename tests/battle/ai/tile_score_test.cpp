@@ -7,6 +7,7 @@
 #include "fl/battle/region.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
+#include "support/allocation_failure.hpp"
 #include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -90,6 +91,18 @@ struct DeploymentChoice
 };
 
 } // namespace
+
+TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_AllowAnotherAttemptAfterRunningOutOfMemory", "[battle][ai]")
+{
+    offer(19, board::openTerrain);
+    const Position before = battlefield->units.front().position;
+    const test_support::AllocationFailure failure;
+    const bool placed = deployArmy(*battlefield, 0);
+    REQUIRE(failure.triggered());
+    CHECK_FALSE(placed);
+    CHECK(sameTile(battlefield->units.front().position, before));
+    CHECK(chosenRow() == 19);
+}
 
 TEST_CASE_METHOD(DeploymentChoice, "DeployArmy_Should_FavourEachCloserBandAroundAnEnemyObjective", "[battle][ai]")
 {

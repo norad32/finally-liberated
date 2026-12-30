@@ -1,4 +1,6 @@
-add_game_tests(battle_tests fl_battle)
+add_game_tests(battle_tests fl_battle ../support/allocation_failure.cpp)
+# Wrap scalar operator new on Linux x86-64 for the low-memory tests.
+target_link_options(battle_tests PRIVATE "LINKER:--wrap=_Znwm")
 
 if(FL_BUILD_GAME)
     add_game_tests(battle_session_tests fl_game)

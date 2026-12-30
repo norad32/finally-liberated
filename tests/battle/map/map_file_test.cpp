@@ -1,6 +1,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/io/reader.hpp"
+#include "support/allocation_failure.hpp"
 #include "support/building_archive.hpp"
 #include "support/private_directory.hpp"
 #include "support/sprite_files.hpp"
@@ -33,7 +34,7 @@ std::string flatMap(uint16_t width, uint16_t height)
     const uint32_t tiles = uint32_t{width} * height;
     bytes += littleWord(50) + littleDword(176 + tiles) + littleWord(width) + littleWord(height);
     bytes += "plain" + std::string(4, 0);
-    for (int i = 1; i < 14; ++i)
+    for (int i = 1; i < 14; i++)
     {
         bytes += "!empty!" + std::string(2, 0);
     }
@@ -132,6 +133,30 @@ TEST_CASE_METHOD(MapFile, "LoadMap_Should_KeepTheCurrentMap_If_AnotherMapCannotL
     REQUIRE_FALSE(load());
     CHECK(map.width == 6);
     CHECK(map.height == 12);
+}
+
+TEST_CASE_METHOD(MapFile, "LoadMap_Should_KeepTheCurrentMapIfTheNewMapRunsOutOfMemory", "[battle][map]")
+{
+    constexpr size_t count = 13;
+    const size_t allocation = GENERATE(count * board::tileArea * sizeof(uint16_t),
+                                       count * sizeof(uint16_t),
+                                       count * sizeof(uint8_t),
+                                       size_t{8} * 12 * sizeof(Tile),
+                                       sizeof(Area));
+    CAPTURE(allocation);
+    REQUIRE(load());
+    const auto * original = map.tiles.data();
+    bytes = flatMap(8, 12);
+    decorate(2, board::roadTerrain);
+    write("mpp/flat.mpp", bytes);
+    write("til/plain.til", tileSet(count));
+    const test_support::AllocationFailure failure{allocation};
+    const bool loaded = loadMap(root.c_str(), "flat.mpp", map);
+    REQUIRE(failure.triggered());
+    CHECK_FALSE(loaded);
+    CHECK(map.tiles.data() == original);
+    CHECK(map.width == 6);
+    CHECK(map.areas == 0);
 }
 
 TEST_CASE_METHOD(MapFile, "LoadMap_Should_RejectAnUnknownSignature", "[battle][map]")
