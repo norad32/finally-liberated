@@ -154,6 +154,33 @@ TEST_CASE_METHOD(MovingBarrages, "Fire_Should_StopANorthboundOvershootAtTheFirst
     CHECK(battle->shots.front().tile.y == -1);
 }
 
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_StopAnOvershootingRokkitAtEitherEndOfTheRow", "[battle][weapons]")
+{
+    const bool east = GENERATE(false, true);
+    CAPTURE(east);
+    session->map.width = 33;
+    session->map.tiles.allocate(size_t{33} * size);
+    REQUIRE(session->map.tiles);
+    battle->timing.missiles.front().key = gun.primary = 1;
+    shooter->position = {.x = east ? 0 : 32, .y = 10, .facing = board::standing(east ? 2 : 6)};
+    target->position = {.x = east ? 32 : 0, .y = 10};
+    game->random.counter = 3;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->shotCount == 1);
+    CHECK(sameTile(battle->shots.front().tile, target->position));
+    CHECK_FALSE(std::get<PulsaShot>(battle->shots.front().data).offMap);
+}
+
+TEST_CASE_METHOD(MovingBarrages, "Fire_Should_LoseARokkitAimedBeyondTheNorthernMargin", "[battle][weapons]")
+{
+    const int row = GENERATE(-2, -1, 0);
+    CAPTURE(row);
+    fire(-12, row + 12);
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().tile.y == (row == -2 ? -1 : row));
+    CHECK(std::get<PulsaShot>(battle->shots.front().data).offMap == (row == -2));
+}
+
 TEST_CASE_METHOD(MovingBarrages, "FireAtLocation_Should_SteerThePulsaRokkitSouthOutOfANorthernField", "[battle][weapons]")
 {
     game->random.counter = 0;
@@ -355,6 +382,47 @@ TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_StopThePushAtImpa
     CHECK(sameTile(target->position, centre));
 }
 
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_PinAVehicleAgainstTheNorthernEdge", "[battle][weapons]")
+{
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.centre = {.x = 10, .y = -3};
+    target->position = {.x = 10, .y = -4};
+    game->random.counter = 0;
+    detonate(barrage);
+    REQUIRE(battle->pushCount == 1);
+    CHECK(sameTile(target->position, {.x = 10, .y = -4}));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_ThrowVehiclesSoonerDuringAContinuingPulse", "[battle][weapons]")
+{
+    const int state = GENERATE(0, 1, 4, 5);
+    CAPTURE(state);
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Touchdown);
+    barrage.state = state;
+    target->position = centre;
+    detonate(barrage);
+    REQUIRE(battle->pushCount == 1);
+    const int pause = (state == 0 || state == 5) ? 850 : 300;
+    advanceMovingBarrages(*game, pause - frameMs - 1);
+    const auto & push = battle->pushes.at(1);
+    REQUIRE_FALSE(push.drop.has_value());
+    advanceMovingBarrages(*game, 1);
+    CHECK_FALSE(push.drop.has_value());
+    advanceMovingBarrages(*game, 1);
+    CHECK(push.drop.has_value());
+}
+
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_TurnAThrownVehicleOneFacingEitherWay", "[battle][weapons]")
+{
+    const auto counter = GENERATE(0U, 2U);
+    CAPTURE(counter);
+    target->position = centre;
+    game->random.counter = counter;
+    detonate(addMovingBarrage(MovingBarrageStage::Touchdown));
+    REQUIRE(battle->pushCount == 1);
+    CHECK(battle->pushes.at(1).flight.angle == (counter == 0 ? 1 : 7));
+}
+
 TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_ThrowASquadFromGroundLevel", "[battle][weapons]")
 {
     foe.flags = unit_type_flag::infantry;
@@ -448,6 +516,20 @@ TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_ResumeAnArmedPulseAtTh
     poll();
     REQUIRE(barrage.stage == MovingBarrageStage::Touchdown);
     CHECK(barrage.frame == (frame == 2 ? 0 : frame + 1));
+}
+
+TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_RestartThePulseAfterADifferentPose", "[battle][weapons]")
+{
+    battle->timing.movingBarrage.front() = {.ms = {10, 20, 30}, .count = 3};
+    MovingBarrage & barrage = addMovingBarrage(MovingBarrageStage::Armed);
+    barrage.action = 4;
+    barrage.frame = 1;
+    barrage.delay = 5;
+    game->now = 1000;
+    battle->activity.activateMovingBarrages(false);
+    poll();
+    REQUIRE(barrage.stage == MovingBarrageStage::Touchdown);
+    CHECK(barrage.frame == 0);
 }
 
 TEST_CASE_METHOD(MovingBarrages, "DispatchActivity_Should_ReturnToTheSelectedUnitAfterTheLastField", "[battle][weapons]")

@@ -78,6 +78,15 @@ TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareSquad_If_ItKeeps
     CHECK_FALSE(destroyed());
 }
 
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveOneRiderInTheFinalPulse", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::cavalry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = finalPulse});
+    CHECK(std::ranges::count(target->squadMemberDelays, 0) == 1);
+}
+
 TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveTheWholeSquadWhenItFalls", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
