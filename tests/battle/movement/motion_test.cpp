@@ -144,6 +144,17 @@ TEST_CASE_METHOD(Squad, "Charge_Should_LeaveEntrenchedPosition", "[battle][motio
     CHECK(shooter->squadMembers.back().walking);
 }
 
+TEST_CASE_METHOD(Squad, "Move_Should_RequireTheSquadToLeaveItsEntrenchmentFirst", "[battle][motion]")
+{
+    timing->idleCount.fill(1);
+    timing->entrenched.front() = {.ms = {100}, .count = 1};
+    shooter->entrenched = true;
+    const battle_order::Move order{.goal = {.x = 10, .y = 9}};
+    CHECK_FALSE(submit(*game, order));
+    REQUIRE(submit(*game, battle_order::Unentrench{}));
+    CHECK(submit(*game, order));
+}
+
 TEST_CASE_METHOD(Squad, "RotateSelected_Should_TurnTheSquadWithoutSpendingMovement", "[battle][motion]")
 {
     const int direction = GENERATE(1, 2, 4, 6, 7);
@@ -286,6 +297,32 @@ TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepTheShotInReserve_If_TheTarg
     CHECK(battle->activity.idle());
     CHECK(shooter->shotsRemaining == 1);
     CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(Squad, "DispatchActivity_Should_CancelThePendingShotWhenReviewBegins", "[battle][motion]")
+{
+    shooter->position.facing = board::standing(3);
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->activity.is(BattleActivity::RotatingToFire));
+    session->review = 1;
+    poll();
+    CHECK(battle->activity.idle());
+    CHECK(shooter->shotsRemaining == 1);
+    CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(Squad, "Fire_Should_WaitForTheLastOctantEvenAfterTheSquadHasStoppedWalking", "[battle][motion]")
+{
+    shooter->position.facing = board::standing(3);
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    for (int i = 0; (i < 100) && shooter->route.active; i++)
+    {
+        REQUIRE(stepBattle(*game, 10, view));
+    }
+    REQUIRE_FALSE(shooter->route.active);
+    REQUIRE(battle->shotCount == 0);
+    poll();
+    CHECK(battle->shotCount == 1);
 }
 
 TEST_CASE_METHOD(Squad, "Fire_Should_NotMoveEntrenchedSquadMembersToFaceTheTarget", "[battle][motion]")

@@ -198,6 +198,9 @@ TEST_CASE_METHOD(RouteMap, "Move_Should_StartOnlyRoutesWithinTheMovementCostLimi
 
 TEST_CASE_METHOD(RouteMap, "Charge_Should_EndWithoutMoving_If_NoApproachIsOpen", "[battle][route_search]")
 {
+    const int distance = GENERATE(2, 3, 4);
+    CAPTURE(distance);
+    target->position.y = shooter->position.y + distance;
     for (int direction = 0; direction < board::directions; direction++)
     {
         const Position neighbour = board::adjacent(shooter->position, direction);

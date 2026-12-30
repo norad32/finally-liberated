@@ -149,6 +149,23 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_DestroyDefender_If_AttackerIsFa
     CHECK((lost(*target) && !lost(*shooter)));
 }
 
+TEST_CASE_METHOD(CloseCombat,
+                 "StepBattle_Should_NotRecordASecondLoss_If_TheDefenderDiesBeforeTheBlow",
+                 "[battle][close-combat]")
+{
+    type.closeAssaultFactor = 20;
+    charge();
+    REQUIRE(battle->activity.is(BattleActivity::CloseCombat));
+    tick(10);
+    target->flags |= unit_flag::destroyed;
+    battle->lossCount = 1;
+    battle->losses.front().tile = target->position;
+    tick(1000);
+    REQUIRE(shooter->engagements == 1);
+    CHECK(battle->lossCount == 1);
+    CHECK_FALSE(battle->losses.front().closeCombatBurst);
+}
+
 TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_DestroyAttacker_If_DefenderIsFarStronger", "[battle][close-combat]")
 {
     foe.closeAssaultFactor = 20;
