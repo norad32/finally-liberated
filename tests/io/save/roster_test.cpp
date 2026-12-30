@@ -5,6 +5,7 @@
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/save_game.hpp"
+#include "support/edited_battle.hpp"
 #include "support/roster_save.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -18,6 +19,7 @@ namespace
 {
 
 using std::literals::string_view_literals::operator""sv;
+using test_support::EditedBattle;
 using test_support::RosterSave;
 
 struct VeteranRegiment : RosterSave
@@ -65,6 +67,56 @@ std::vector<uint8_t> named(char name)
 }
 
 } // namespace
+
+TEST_CASE_METHOD(EditedBattle, "CaptureSave_Should_RejectTruncatedImportedQuickBattleRoster", "[io][save][roster]")
+{
+    game->session.armies.at(1).source = {1, 2};
+    const auto saved = captureSave(*game, 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectQuickBattleRosterWithoutDetachments", "[io][save][roster]")
+{
+    const auto loaded = loadEdited([](auto & saved) { saved.players.at(1).emplace(); });
+    checkFailure(loaded, "army 2: its regiment has no detachments");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectQuickBattleWithoutHumanPlayers", "[io][save][roster]")
+{
+    checkFailure(loadEdited([](auto & saved) { saved.players = {}; }), "no army is played by a human");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectInconsistentCompanyMask", "[io][save][roster]")
+{
+    const auto loaded = loadEdited([](auto & saved) { saved.players.front()->regiment.companyMask = 3; });
+    checkFailure(loaded, "army 1: its regiment has no detachments or damaged ones");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_IdentifyEmptyCardInRoster", "[io][save][roster]")
+{
+    const auto loaded = loadEdited(
+        [this](auto & saved)
+        {
+            cards.front().count = 0;
+            auto & detachment = saved.players.front()->companies.front().detachments.front();
+            detachment.strength = 0;
+            detachment.live = {};
+        });
+    checkFailure(loaded, "unknown detachment 123", LoadFailure::ContentMissing);
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectUnderstrengthQuickBattleRoster", "[io][save][roster]")
+{
+    const auto loaded = loadEdited(
+        [](auto & saved)
+        {
+            auto & detachment = saved.players.at(1)->companies.front().detachments.front();
+            detachment.strength = 0;
+            detachment.live = {};
+        });
+    checkFailure(loaded, "army 2: units of a detachment 0 instead of 1");
+}
 
 TEST_CASE_METHOD(VeteranRegiment,
                  "ReadCampaignRegiment_Should_RestoreNonAdjacentSurvivorsFromSavedRegiment",

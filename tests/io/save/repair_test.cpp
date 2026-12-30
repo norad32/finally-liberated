@@ -5,11 +5,9 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/save.hpp"
-#include "fl/io/save/battle_file.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
-#include "io/save/load_log.hpp"
-#include "io/save/squad_pose.hpp"
+#include "support/infantry_battle.hpp"
 #include "support/quick_battle.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -176,52 +174,36 @@ TEST_CASE_METHOD(Repair, "LoadSlot_Should_NameBothEdges_If_ArmyStandsElsewhere",
     CHECK(mentions(repairs, "army 2: edge 99, "));
 }
 
-namespace
+TEST_CASE_METHOD(test_support::InfantryBattle, "LoadSlot_Should_ReportNothing_If_SquadIsIntact", "[io][save][repair]")
 {
-
-struct SquadRepair
-{
-    static constexpr int infantrySize = 5;
-    Unit unit{};
-    save_io::battle_file::SquadRecord record;
-    save_io::LoadLog log;
-
-    SquadRepair()
-    {
-        unit.squadMemberDelays.fill(1);
-        record = save_io::captureSquadPose(unit);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_ReportNothing_If_RecordIsIntact", "[io][save][repair]")
-{
-    restoreSquadPose(log, record, unit, infantrySize);
-    CHECK(log.repairs().empty());
+    const auto repairs = load();
+    REQUIRE(repairs);
+    CHECK(repairs->empty());
 }
 
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_UseFirstPositions_If_CopiesDiffer", "[io][save][repair]")
+TEST_CASE_METHOD(test_support::InfantryBattle,
+                 "LoadSlot_Should_ReportMismatchedSquadMemberPositions_If_CopiesDiffer",
+                 "[io][save][repair]")
 {
-    record.memberOffsetsX.front() = 7;
-    restoreSquadPose(log, record, unit, infantrySize);
-    CHECK(unit.memberOffsets.front().front() == 7);
-    CHECK(log.repairs() == Repairs{"the two copies of the squad member positions differ"});
+    const auto repairs = load([](auto & battle) { unitOf(battle, 0).squad->memberOffsetsX.front() = 7; });
+    REQUIRE(repairs);
+    CHECK(*repairs == Repairs{"army 1, detachment 1, unit 1: the two copies of the squad member positions differ"});
 }
 
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_CountSquadMembers", "[io][save][repair]")
+TEST_CASE_METHOD(test_support::InfantryBattle, "LoadSlot_Should_CountSurvivingSquadMembers", "[io][save][repair]")
 {
-    record.squadMembers = 0x0ff0;
-    restoreSquadPose(log, record, unit, infantrySize);
+    const auto repairs = load([](auto & battle) { unitOf(battle, 0).squad->squadMembers = 0x0ff0; });
+    REQUIRE(repairs);
+    const auto & unit = game->session.units.front();
     CHECK_FALSE(unit.isAlive(0));
     CHECK(unit.isAlive(1));
-    CHECK(log.repairs() == Repairs{"squad members 5 instead of 3"});
+    CHECK(*repairs == Repairs{"army 1, detachment 1, unit 1: squad members 5 instead of 3"});
 }
 
-TEST_CASE_METHOD(SquadRepair, "RestoreSquadPose_Should_PutSquadOnFoot_If_TransportIsMissing", "[io][save][repair]")
+TEST_CASE_METHOD(test_support::InfantryBattle, "LoadSlot_Should_PutSquadOnFoot_If_TransportLinkIsMissing", "[io][save][repair]")
 {
-    unit.flags |= unit_flag::embarked;
-    restoreSquadPose(log, record, unit, infantrySize);
-    CHECK((unit.flags & unit_flag::embarked) == 0U);
-    CHECK(log.repairs() == Repairs{"transport 0 doesn't carry the squad"});
+    const auto repairs = load([](auto & battle) { unitOf(battle, 0).unit.flags |= unit_flag::embarked; });
+    REQUIRE(repairs);
+    CHECK((game->session.units.front().flags & unit_flag::embarked) == 0U);
+    CHECK(*repairs == Repairs{"army 1, detachment 1, unit 1: transport 0 doesn't carry the squad"});
 }

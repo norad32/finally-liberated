@@ -9,6 +9,7 @@ target_sources(
             campaign_regiments_test.cpp
             campaign_regions_test.cpp
             campaign_test.cpp
+            campaign_turn_test.cpp
             company_header_test.cpp
             detachment_header_test.cpp
             equipment_test.cpp

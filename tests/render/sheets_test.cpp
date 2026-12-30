@@ -2,7 +2,6 @@
 #include "fl/game.hpp"
 #include "support/battle_files.hpp"
 #include "support/sprite_files.hpp"
-#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -54,33 +53,7 @@ TEST_CASE_METHOD(Deployment, "LoadSprites_Should_LoadAllFacingsFromOneSheet", "[
 
 TEST_CASE_METHOD(test_support::BattleFiles, "LoadWalk_Should_KeepTheShortDownhillCycleOfABike", "[render][sheets]")
 {
-    using test_support::Action;
-    using test_support::Step;
-    constexpr std::array<int16_t, 8> dx{0, 1, 2, 1, 0, -1, -2, -1};
-    constexpr std::array<int16_t, 8> dy{-1, -1, 0, 1, 1, 1, 0, -1};
-    constexpr std::array<int16_t, 8> descent{-1, 0, 1, 1, 1, 1, 1, 0};
-    std::vector<Action> bike{{.key = 8, .steps = {{}}}};
-    for (uint32_t d = 0; d < 8; d++)
-    {
-        for (const auto base : {0U, 0x20U, 0x200U, 0x400U})
-        {
-            bike.push_back({.key = base + d, .steps = {{}}});
-        }
-        const Step level{.dx = dx.at(d), .dy = dy.at(d)};
-        const Step horizontal{.dx = dx.at(d)};
-        bike.push_back({.key = 16 + d, .steps = {level}});
-        if (d % 2 != 0)
-        {
-            bike.back().steps.push_back(horizontal);
-        }
-        bike.push_back({.key = 0x4008 + d, .steps = {{.duration = 20, .dx = dx.at(d), .dy = descent.at(d)}}});
-        if ((d == 2) || (d == 6))
-        {
-            bike.back().steps.push_back(horizontal);
-        }
-    }
-    REQUIRE(std::filesystem::create_directory(root / "set"));
-    write("set/set0003.bin", test_support::actionSet(bike));
+    writeBikeSprites();
     auto game = std::make_unique<Game>();
     game->root = root.c_str();
     UnitType type{.key = 3, .flags = 0x80};

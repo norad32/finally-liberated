@@ -68,14 +68,12 @@ public:
         return directory + std::string(12, 0) + littleDword(static_cast<uint32_t>(start + data.size())) + data;
     }
 
-private:
     static std::string image(uint32_t width, uint32_t height, uint32_t frames)
     {
         const auto bytes = size_t{width} * height * frames * 2;
         return littleDword(100) + littleDword(width) + littleDword(height) + std::string(bytes, 0);
     }
 
-public:
     static std::string deploymentDialog()
     {
         const auto button = control();
@@ -89,13 +87,43 @@ public:
         return brief;
     }
 
-private:
     static std::string control()
     {
         return littleDword(7) + littleDword(100) + std::string(8, 0) + littleDword(1) + littleDword(1) + std::string(14, 0) +
                littleWord(11) + "bin/key.img";
     }
 
+    void writeBikeSprites() const
+    {
+        constexpr std::array<int16_t, 8> dx{0, 1, 2, 1, 0, -1, -2, -1};
+        constexpr std::array<int16_t, 8> dy{-1, -1, 0, 1, 1, 1, 0, -1};
+        constexpr std::array<int16_t, 8> descent{-1, 0, 1, 1, 1, 1, 1, 0};
+        std::vector<Action> bike{{.key = 8, .steps = {{}}}};
+        for (uint32_t facing = 0; facing < 8; facing++)
+        {
+            for (const auto base : {0U, 0x20U, 0x200U, 0x400U})
+            {
+                bike.push_back({.key = base + facing, .steps = {{}}});
+            }
+            const Step level{.dx = dx.at(facing), .dy = dy.at(facing)};
+            const Step horizontal{.dx = dx.at(facing)};
+            bike.push_back({.key = 16 + facing, .steps = {level}});
+            if (facing % 2 != 0)
+            {
+                bike.back().steps.push_back(horizontal);
+            }
+            bike.push_back(
+                {.key = 0x4008 + facing, .steps = {{.duration = 20, .dx = dx.at(facing), .dy = descent.at(facing)}}});
+            if ((facing == 2) || (facing == 6))
+            {
+                bike.back().steps.push_back(horizontal);
+            }
+        }
+        REQUIRE(std::filesystem::create_directory(root / "set"));
+        write("set/set0003.bin", actionSet(bike));
+    }
+
+private:
     void writeControls() const
     {
         const auto button = control();
@@ -173,11 +201,13 @@ private:
               archive({
                   {"set0001.bin", unitSheet},
                   {"set0002.bin", unitSheet},
+                  {"set1106.bin", unitSheet},
                   {"set3122.bin", unitSheet},
                   {"set0871.bin", sheet},
                   {"set0892.bin", sheet},
                   {"set0893.bin", sheet},
                   {"set0975.bin", sheet},
+                  {"set0983.bin", actionSet({{.key = 0, .steps = std::vector<Step>(6)}})},
                   {"set0995.bin", sheet},
                   {"set0997.bin", sheet},
                   {"set0999.bin", sheet},

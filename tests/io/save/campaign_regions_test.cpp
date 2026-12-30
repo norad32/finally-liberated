@@ -108,3 +108,27 @@ TEST_CASE_METHOD(StackedSave, "SaveSlot_Should_PreserveAutosave_If_MobileGridIsI
     REQUIRE_FALSE(saveSlot(game.get(), 0, "Battle"));
     CHECK(read("0.dat") == "previous");
 }
+
+TEST_CASE_METHOD(StackedSave, "CaptureSave_Should_RejectMobileRegimentWithoutGarrison", "[io][save][campaign]")
+{
+    region.garrisonData.clear();
+    const auto saved = captureSave(*game, 0, "Campaign");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}
+
+TEST_CASE_METHOD(StackedSave, "CaptureSave_Should_RejectTruncatedGarrison", "[io][save][campaign]")
+{
+    region.garrisonData.pop_back();
+    const auto saved = captureSave(*game, 0, "Campaign");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}
+
+TEST_CASE_METHOD(CampaignSave, "CaptureSave_Should_RejectTruncatedRewardRegiment", "[io][save][campaign]")
+{
+    session.regions.front().rewardRegiment = {1};
+    const auto saved = captureSave(*game, 0, "Campaign");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}

@@ -5,6 +5,7 @@
 #include "fl/session.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -160,6 +161,44 @@ TEST_CASE("CheckSave_Should_RejectSelectionThatDoesNotExist", "[io][save][snapsh
     saved.battle = battle();
     saved.battle->selection.selected = 99;
     CHECK_FALSE(checkSave(saved));
+}
+
+TEST_CASE("CheckSave_Should_RejectUnknownPlayMode", "[io][save][snapshot]")
+{
+    auto saved = quickBattle();
+    saved.playMode = 2;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RejectStrategicSaveMarkedAsABattle", "[io][save][snapshot]")
+{
+    auto saved = campaign();
+    saved.saveSlotRecord.flags = GENERATE(0U, 0x10U);
+    saved.saveSlotRecord.battle = 1;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RequireBattleMarkerForTacticalCampaign", "[io][save][snapshot]")
+{
+    auto saved = campaign();
+    saved.saveSlotRecord.flags = GENERATE(0x04U, 0x14U, 0x44U, 0x54U);
+    saved.saveSlotRecord.battle = 0;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RejectMissingUnitBeforeAirStrike", "[io][save][snapshot]")
+{
+    auto saved = quickBattle();
+    saved.battle->selection.priorSelection = 7;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
 }
 
 TEST_CASE("DecodeSave_Should_SurviveDamageAnywhere", "[io][save][snapshot]")
