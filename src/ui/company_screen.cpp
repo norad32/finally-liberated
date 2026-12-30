@@ -1061,6 +1061,7 @@ void command(Game * game, int id)
     }
     else if (id == quick_battle_ui::done)
     {
+        clickSound(game);
         acceptArmy(game);
     }
     else if (id == company_screen_id::returnArmy)

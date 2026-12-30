@@ -452,10 +452,13 @@ void list(Game * game, const OptionControl * c)
         }
     }
 
-    bevel(surface, bar, 1, focus);
+    const bool slotSelected =
+        !info && (optionalWeapons->focus == optional_weapons_id::weaponSlotButton + optionalWeapons->weaponSlotIndex);
+    // Rebinding the list paints the scroll bar over the shared bottom corner.
+    bevel(surface, slotSelected ? rect : bar, 1, focus);
+    bevel(surface, slotSelected ? bar : rect, 1, focus);
     const int positions = info ? std::max(1, count - optional_weapons_layout::visibleRows + 1) : count;
     scroll_bar::draw(*game, game->setup.scroll, bar, selected, positions, focus);
-    bevel(surface, rect, 1, focus);
 }
 
 /* The two fixed wells have a medium shadow and dark corner joints.
@@ -626,6 +629,7 @@ void activate(Game * game, int id)
     else if ((id >= optional_weapons_id::weaponSlotButton) &&
              (id < optional_weapons_id::weaponSlotButton + optionalWeapons->weaponSlotCount))
     {
+        clickSound(game);
         if (!selectWeaponSlot(game, id - optional_weapons_id::weaponSlotButton))
         {
             unavailable(game);
@@ -635,10 +639,12 @@ void activate(Game * game, int id)
     {
         if (id == quick_battle_ui::done)
         {
+            clickSound(game);
             finishArmy(game);
         }
         else if ((id == optional_weapons_id::next) || (id == optional_weapons_id::previous))
         {
+            clickSound(game);
             optionalWeapons->current += id == optional_weapons_id::next ? 1 : -1;
 
             if (!showUnit(game))

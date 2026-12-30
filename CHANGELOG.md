@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Slasher Gargant fires Gutbuster: Explosion when you select it instead of firing Ball. ([#168](https://github.com/norad32/finally-liberated/issues/168))
+- The Interface Panel highlights only the selected Gutbuster round on both the Slasher Gargant and the Great Gargant. ([#169](https://github.com/norad32/finally-liberated/issues/169))
+- A missed Gutbuster ball and its smoke trail follow the shot to the edge of the battlefield. ([#173](https://github.com/norad32/finally-liberated/issues/173))
+- The Great Gargant's Magnum Kannon and other direct shots fly towards the point of impact at the correct height. ([#186](https://github.com/norad32/finally-liberated/issues/186))
+- Holding `Ctrl` and typing `PALADIN` on the Company Screen reveals the Knight Paladin and Wildboyz Mob. Both can enter battle. ([#180](https://github.com/norad32/finally-liberated/issues/180))
+- The bottom corner of the Warhound weapon list no longer brightens when you select another weapon slot. ([#172](https://github.com/norad32/finally-liberated/issues/172))
+- Quick Battle plays the confirmation click when you finish choosing units, switch weapon slots or units in Optional Weapons, click Done or confirm deployment. Choosing a company commander with `Enter` and declining the package with `Esc` are silent. ([#187](https://github.com/norad32/finally-liberated/issues/187))
+
 ## [0.2.1] - 2026-12-30
 
 ### Fixed

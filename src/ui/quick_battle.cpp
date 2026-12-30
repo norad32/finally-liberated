@@ -1813,7 +1813,7 @@ int defaultCommand(const Game * game)
     }
 
     const int focus = game->quickBattleSetup->focus;
-    return (game->screen != Screen::CompanyCommander) && (focus != 0) ? focus : quick_battle_ui::done;
+    return focus != 0 ? focus : quick_battle_ui::done;
 }
 
 void armyShortcut(Game * game, int key)
@@ -1844,7 +1844,11 @@ void quickBattleKey(Game * game, int key)
 
     if (key == escape)
     {
-        if (prompt || companyCommander)
+        if (game->screen == Screen::Package)
+        {
+            purchase(game, false);
+        }
+        else if (prompt || companyCommander)
         {
             command(game, prompt ? negative : quick_battle_ui::cancel);
         }
@@ -1859,7 +1863,14 @@ void quickBattleKey(Game * game, int key)
     }
     else if (key == '\r')
     {
-        command(game, defaultCommand(game));
+        if (companyCommander)
+        {
+            handlePurchaseCommand(quick_battle_ui::done, game, game->quickBattleSetup.get());
+        }
+        else
+        {
+            command(game, defaultCommand(game));
+        }
     }
     else if (prompt)
     {
