@@ -1,12 +1,16 @@
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/regiment_record.hpp"
 #include "fl/session.hpp"
+#include "support/private_directory.hpp"
 #include <array>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -46,6 +50,28 @@ struct RegionalArmy
         session.map.tiles.allocate(size_t{70} * 78);
         REQUIRE(session.map.tiles);
         session.armies.front().cards.front() = &card;
+    }
+
+    void quickBattle()
+    {
+        prepareMap();
+        auto & session = game->session;
+        session.flags = session_flag::quickBattle;
+        session.regions.front().enemy = enemy;
+        session.armies.at(1).resourcePoints = 500;
+        game->nextUnitId = 31;
+    }
+
+    void blockEdge(int first) const
+    {
+        for (int x = first; x < first + 15; x++)
+        {
+            for (int y = 0; y < 70; y++)
+            {
+                auto & map = game->session.map;
+                map.tiles.at(tileIndex(map, x, y)).sealed = true;
+            }
+        }
     }
 };
 
@@ -169,4 +195,127 @@ TEST_CASE_METHOD(RegionalArmy, "PrepareArmies_Should_RejectAnUnknownComputerArmy
 {
     game->session.armies.at(1).armyType = 99;
     CHECK_FALSE(prepareArmies(*game, 1));
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_AllowAParkedSecondUnitInACampaignStrip", "[battle][session]")
+{
+    prepareMap();
+    auto & session = game->session;
+    session.campaignRegimentCount = 1;
+    session.armies.front().roster.live.front() = regiment_record::unitBit(0);
+    card.count = 2;
+    card.unitTypes.at(1) = &tank;
+    enemy.strength.front() = 2;
+    enemy.strips.front().at(1) = {.x = 0, .y = -2, .facing = 0};
+    REQUIRE(deployArmies(game.get(), &enemy));
+    CHECK(session.units.at(session.count - 1).position.y == -2);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectACounterattackWithNoAttackingForce", "[battle][session]")
+{
+    prepareMap();
+    game->session.flags = session_flag::defence;
+    enemy.detachmentCount = 0;
+    CHECK_FALSE(deployArmies(game.get(), &enemy));
+    CHECK(game->session.count == 0);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectABlockedAttackingEdge", "[battle][session]")
+{
+    const bool defence = GENERATE(false, true);
+    CAPTURE(defence);
+    prepareMap();
+    game->session.flags = defence ? session_flag::defence : 0;
+    blockEdge(0);
+    CHECK_FALSE(deployArmies(game.get(), &enemy));
+    CHECK(game->session.placementProgress == 0);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_UseTheDefendingEdgeOnlyForMobileDefenders", "[battle][session]")
+{
+    const bool mobile = GENERATE(false, true);
+    CAPTURE(mobile);
+    prepareMap();
+    auto & session = game->session;
+    session.regions.front().mobileKind = mobile ? regiment_record::mobile : 0;
+    enemy.strips.front().front() = {.x = 25, .y = 32, .facing = 6};
+    REQUIRE(deployArmies(game.get(), &enemy));
+    REQUIRE(session.count == 2);
+    CHECK((session.units.at(1).position.x >= 55) == mobile);
+    CHECK(session.deploymentAreas.contains(10, 32));
+    CHECK_FALSE(session.deploymentAreas.contains(60, 32));
+}
+
+TEST_CASE_METHOD(RegionalArmy, "DeployArmies_Should_RejectBlockedMobileAndCounterattackDefenders", "[battle][session]")
+{
+    const bool defence = GENERATE(false, true);
+    CAPTURE(defence);
+    prepareMap();
+    auto & session = game->session;
+    if (defence)
+    {
+        session.flags = session_flag::defence;
+        session.campaignRegimentCount = 1;
+        session.campaignRegiments.front().cards.front() = &card;
+        session.campaignRegiments.front().roster.live.front() = regiment_record::unitBit(0);
+    }
+    else
+    {
+        session.regions.front().mobileKind = regiment_record::mobile;
+    }
+    blockEdge(55);
+    CHECK_FALSE(deployArmies(game.get(), &enemy));
+    CHECK(session.count == 2);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_AllocateConsecutiveIdsOnlyToNewUnits", "[battle][session]")
+{
+    quickBattle();
+    auto & session = game->session;
+    session.count = 1;
+    session.units.front().unitType = &tank;
+    session.units.front().id = UnitId{17};
+    card.count = 2;
+    card.unitTypes.at(1) = &tank;
+    session.regions.front().enemy.strength.front() = 2;
+    REQUIRE(musterAi(game.get(), 1));
+    REQUIRE(session.count == 3);
+    CHECK(session.units.front().id == UnitId{17});
+    CHECK(session.units.at(1).id == UnitId{31});
+    CHECK(session.units.at(2).id == UnitId{32});
+    CHECK(game->nextUnitId == 33);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "MusterAi_Should_LeaveIdsUnspentWhenDeploymentFails", "[battle][session]")
+{
+    quickBattle();
+    blockEdge(55);
+    CHECK_FALSE(musterAi(game.get(), 1));
+    CHECK(game->nextUnitId == 31);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "PrepareArmies_Should_StopAtTheNextHumanBeforeOpeningTheArmyEditor", "[battle][session]")
+{
+    const test_support::PrivateDirectory directory;
+    game->root = directory.root.c_str();
+    quickBattle();
+    game->session.armies.at(1).human = true;
+    REQUIRE_FALSE(prepareArmies(*game, 1));
+    CHECK(game->session.viewer == 1);
+    CHECK(game->setup.resourcePoints.at(1) == 500);
+    CHECK(game->session.count == 0);
+}
+
+TEST_CASE_METHOD(RegionalArmy, "PrepareArmies_Should_RequireTheHumanDeploymentBeforeOpeningTheBattle", "[battle][session]")
+{
+    quickBattle();
+    auto & session = game->session;
+    session.viewer = 1;
+    session.count = 1;
+    session.units.front().unitType = &tank;
+    session.units.front().position = {.x = 5, .y = 5};
+    CHECK_FALSE(prepareArmies(*game, 1));
+    REQUIRE(session.count == 2);
+    CHECK(session.viewer == 0);
+    CHECK_FALSE(session.battle);
 }
