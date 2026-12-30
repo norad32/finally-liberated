@@ -1,93 +1,188 @@
-#include "battle/ai/threat.hpp"
-#include "battle/ai/tile_score.hpp"
 #include "fl/battle/army.hpp"
 #include "fl/battle/battlefield.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/region.hpp"
+#include "fl/battle/simulation.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace
 {
 
-// The AI looks at the map as the Ork player.
+// The Orks can stay in the open or move one tile north into a building.
 struct Threat : test_support::TwoUnits
 {
-    std::vector<uint8_t> field = std::vector<uint8_t>(size_t{size} * size);
+    DetachmentCard card{.cost = 100, .count = 1, .unitTypes = {&foe}};
 
     Threat()
     {
         session->flags = session_flag::quickBattle;
+        session->currentPlayer = 1;
+        session->search.routeCosts.allocate(size_t{size} * size);
+        session->search.influence.allocate(size_t{size} * size);
+        REQUIRE(session->search.routeCosts);
+        REQUIRE(session->search.influence);
         session->armies.front().companies = session->armies.at(1).companies = 1;
-        gun.range = 5;
+        session->armies.front().moraleScore = session->armies.at(1).moraleScore = 100;
+        session->armies.at(1).cards.front() = &card;
+        battle->lastUnitIndex = -1;
+        foe.flags = unit_type_flag::infantry;
+        foe.halfMovementRate = 4;
+        target->movementPoints = 4;
+        target->route.goal = target->position;
+        gun.range = 4;
+        std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
+        tile(14) = {};
+        tile(13) = {.terrain = board::buildingTerrain};
+        recordEvents();
     }
 
-    void see(const Unit & unit) { at(unit.position) = board::inLineOfSight; }
-    uint8_t & at(Position position) { return field.at(tileIndex(session->map, position.x, position.y)); }
-    [[nodiscard]] int visible() const { return threatInLineOfSight(*session, 1, field.data()); }
-    [[nodiscard]] int pressure() const { return threatPressure(*session, 1, field.data()); }
+    [[nodiscard]] Tile & tile(int row) const
+    {
+        Tile * ground = mapTile(session->map, 10, row);
+        REQUIRE(ground);
+        return *ground;
+    }
+
+    bool takesCover()
+    {
+        REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop);
+        REQUIRE(session->selected == 1);
+        const bool moving = std::ranges::contains(
+            events, Event{battle_event::RouteTraced{.site = "rank_move:1", .unitIndex = 1, .x = 10, .y = 13}});
+        REQUIRE((moving || target->entrenching));
+        return moving;
+    }
 
     void hold(int owner) const
     {
         session->quickBattleRegion.objectiveCount = 1;
+        session->quickBattleRegion.objectives.front() = {22, 14};
         session->objectiveOwner.front() = owner;
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Threat, "ThreatInLineOfSight_Should_IgnoreHiddenEnemies", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StopTheSouthernSightFanOneRowShortOfMaximumRange", "[battle][ai]")
 {
-    CHECK(visible() == 0);
-    see(*target);
-    CHECK(visible() == 0);
-    see(*shooter);
-    CHECK(visible() == 25);
+    const auto range = GENERATE(as<uint8_t>{}, 3, 4, 5);
+    CAPTURE(range);
+    gun.range = range;
+    CHECK(takesCover() == (range != 4));
 }
 
-TEST_CASE_METHOD(Threat, "ThreatInLineOfSight_Should_NotRiseAfterSecondEnemy", "[battle][ai]")
-{
-    see(*shooter);
-    see(add(type, 0, {.x = 4, .y = 4}));
-    see(add(type, 0, {.x = 6, .y = 4}));
-    CHECK(visible() == 50);
-}
-
-TEST_CASE_METHOD(Threat, "EnemySight_Should_MarkTilesInRangeOfEnemies", "[battle][ai]")
-{
-    enemySight(*session, 1, field.data());
-    CHECK(at({.x = 10, .y = 13}) > 0);
-    CHECK(at({.x = 10, .y = 18}) == 0);
-}
-
-TEST_CASE_METHOD(Threat, "EnemySight_Should_IgnoreDestroyedEnemies", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreDestroyedEnemies", "[battle][ai]")
 {
     shooter->flags |= unit_flag::destroyed;
-    enemySight(*session, 1, field.data());
-    CHECK(std::ranges::count(field, uint8_t{0}) == static_cast<std::ptrdiff_t>(field.size()));
+    CHECK(takesCover());
 }
 
-TEST_CASE_METHOD(Threat, "FieldPressure_Should_AverageOwnTiles", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_IgnoreDisabledEmptyAndBarrageMountsWhenSeekingCover", "[battle][ai]")
 {
-    at(target->position) = 30;
-    at(add(foe, 1, {.x = 4, .y = 4}).position) = 10;
-    CHECK(pressure() == 20);
+    enum class Mount : uint8_t
+    {
+        Disabled,
+        Empty,
+        Barrage,
+    };
+    const auto mount = GENERATE(Mount::Disabled, Mount::Empty, Mount::Barrage);
+    CAPTURE(mount);
+    if (mount == Mount::Disabled)
+    {
+        shooter->flags |= unit_flag::multipleHits;
+        shooter->disabledWeaponSlotsAndDrive = 1;
+    }
+    else if (mount == Mount::Empty)
+    {
+        type.weapons.front() = -2;
+    }
+    else
+    {
+        gun.flags = weapon_flag::indirectClass;
+    }
+    CHECK(takesCover());
 }
 
-TEST_CASE_METHOD(Threat, "FieldPressure_Should_DependOnWhoHoldsObjective", "[battle][ai]")
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_StayInsideTheEnemyGunsMinimumRange", "[battle][ai]")
 {
-    hold(0);
-    CHECK(pressure() == 50);
-    hold(1);
-    CHECK(pressure() == -50);
-    hold(-1);
-    CHECK(pressure() == 0);
+    gun.flags = weapon_flag::minimumRange;
+    gun.range = 12;
+    shooter->position = {.x = 10, .y = 15};
+    CHECK_FALSE(takesCover());
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_OnlyRiskTheBuildingIfItsCoverOffsetsExposure", "[battle][ai]")
+{
+    const auto cost = GENERATE(as<int16_t>{}, 1, 2, 3);
+    CAPTURE(cost);
+    type.cost = cost;
+    CHECK(takesCover() == (cost < 3));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AverageOwnTiles", "[battle][ai]")
+{
+    // The two friendly positions face 30 and 10 points of enemy fire respectively.
+    const auto cost = GENERATE(as<int16_t>{}, 31, 32, 33);
+    CAPTURE(cost);
+    type.cost = cost;
+    const Weapon longGun{.range = 5, .rateOfFire = 1};
+    UnitType heavy = type;
+    heavy.cost = 30;
+    UnitType light = heavy;
+    light.cost = 10;
+    light.weapon.front() = &longGun;
+    add(heavy, 0, {.x = 10, .y = 18});
+    add(light, 0, {.x = 10, .y = 0});
+    add(foe, 1, {.x = 10, .y = 4}).flags |= unit_flag::done;
+    CHECK(takesCover() == (cost <= 32));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_AdvanceUnderFireToRecoverAnEnemyObjective", "[battle][ai]")
+{
+    const int owner = GENERATE(-1, 0, 1);
+    CAPTURE(owner);
+    hold(owner);
+    CHECK(takesCover() == (owner == 0));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_LeaveExposedGroundWhenHoldingAnObjective", "[battle][ai]")
+{
+    const int owner = GENERATE(-1, 0, 1);
+    CAPTURE(owner);
+    shooter->position.y = 18;
+    hold(owner);
+    CHECK(takesCover() == (owner == 1));
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountTheFirstOccupiedCompanyInASparseRoster", "[battle][ai]")
+{
+    const bool restored = GENERATE(false, true);
+    CAPTURE(restored);
+    session->restored = restored;
+    session->armies.front().roster.mask = 8;
+    session->armies.front().company.front() = 3;
+    CHECK(takesCover() == restored);
+}
+
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhenComparingExposure", "[battle][ai]")
+{
+    const int company = GENERATE(0, 1);
+    CAPTURE(company);
+    session->armies.at(1).companies = 2;
+    session->armies.at(1).company.at(1) = static_cast<uint8_t>(company);
+    Unit & ally = add(foe, 1, {.x = 10, .y = 7});
+    ally.detachment = 1;
+    ally.flags |= unit_flag::done;
+    CHECK(takesCover() == (company == 0));
 }
