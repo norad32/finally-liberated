@@ -373,6 +373,29 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RestartSelectionAfterSkippingEve
     CHECK(battle->activity.idle());
 }
 
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReturnToTheDefeatedPlayerForReview", "[battle][phase]")
+{
+    session->currentPlayer = 1;
+    session->selected = 1;
+    shooter->flags |= unit_flag::destroyed;
+    third->flags |= unit_flag::destroyed;
+    passPhase(*game);
+    REQUIRE(session->review == 1);
+    CHECK(session->currentPlayer == 0);
+    CHECK(battle->activity.is(BattleActivity::Handover));
+}
+
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_StopWhenTheReviewClosesTheBattle", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->review = 1;
+    game->root = FL_TEST_DIRECTORY;
+    recordEvents();
+    endPlayerPhase(*game);
+    REQUIRE(std::ranges::count(events, Event{battle_event::ReviewEnded{}}) == 1);
+    CHECK_FALSE(session->battle);
+}
+
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NotDeductObjectivePointsDuringReview", "[battle][phase]")
 {
     session->review = 1;

@@ -559,6 +559,23 @@ TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RequireIndirectFire", "[battle][
     CHECK(shooter->shotsRemaining == 1);
 }
 
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RefuseAnOrderDuringTheOtherPlayersPhase", "[battle][order]")
+{
+    session->viewer = 1;
+    gun.flags = weapon_flag::indirectClass;
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}) == rejected(Rejection::Refused));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RefuseAComputerOrderDuringMovement", "[battle][order]")
+{
+    session->armies.front().human = false;
+    battle->activity.move();
+    gun.flags = weapon_flag::indirectClass;
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}) == rejected(Rejection::Refused));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
 TEST_CASE_METHOD(Orders, "FireAtLocation_Should_TurnTowardsTheChosenTileBeforeFiring", "[battle][order]")
 {
     gun.flags = weapon_flag::indirectClass;

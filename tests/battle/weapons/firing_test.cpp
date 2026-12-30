@@ -158,6 +158,26 @@ TEST_CASE_METHOD(Firing, "Fire_Should_NotSpendAShot_If_TheHumanIsNotTheViewer", 
     CHECK(shooter->shotsRemaining == 1);
 }
 
+TEST_CASE_METHOD(Firing, "Fire_Should_ClearADestroyedTargetEvenWithoutShotsRemaining", "[battle][firing]")
+{
+    shooter->shotsRemaining = 0;
+    target->flags |= unit_flag::destroyed;
+    CHECK_FALSE(submit(*game, battle_order::Fire{.target = 1}));
+    CHECK(shooter->target == -1);
+}
+
+TEST_CASE_METHOD(Firing, "Fire_Should_KeepAMissedShotInFlightDuringAComputerVolley", "[battle][firing]")
+{
+    setOnlyHuman(*session, 1);
+    battle->activity.awaitImpact();
+    battle->shots.front().weapon = &gun;
+    battle->shots.front().flight.remaining = 50;
+    battle->shotCount = 1;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    REQUIRE(battle->shotCount == 2);
+    CHECK(battle->shots.front().flight.remaining == 50);
+}
+
 TEST_CASE_METHOD(Firing, "Fire_Should_KeepAWideVehicleFacingItsVictim", "[battle][firing]")
 {
     const bool computer = GENERATE(false, true);
@@ -425,14 +445,16 @@ TEST_CASE_METHOD(Firing, "StepBattle_Should_LimitBarrageSnapFireToTheLowestAltit
     CHECK(shooter->snapFireShots == (altitude == 2 ? 1 : 0));
 }
 
-TEST_CASE_METHOD(Firing, "StepBattle_Should_HoldSpecialWeaponsAgainstAirborneTargets", "[battle][firing]")
+TEST_CASE_METHOD(Firing, "StepBattle_Should_ReserveSpecialWeaponsForTargetsAtGroundLevel", "[battle][firing]")
 {
+    const int altitude = GENERATE(0, 1, board::elevationStep);
+    CAPTURE(altitude);
     target->flags |= unit_flag::acted | unit_flag::flyer;
-    target->altitude = board::elevationStep;
+    target->altitude = altitude;
     gun.flags = weapon_flag::specialClass | 4U;
     shooter->snapFireShots = 1;
     offerSnapFire();
-    CHECK(shooter->snapFireShots == 1);
+    CHECK(shooter->snapFireShots == (altitude == 0 ? 0 : 1));
 }
 
 TEST_CASE_METHOD(Firing, "ReleaseMisses_Should_KeepOnlyShotsThatHit", "[battle][firing]")
