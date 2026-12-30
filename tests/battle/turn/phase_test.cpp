@@ -1,13 +1,15 @@
-#include "battle/turn/scoring.hpp"
 #include "fl/battle/army.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/region.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
-#include <array>
+#include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <span>
 
@@ -103,14 +105,97 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ChargeEveryAlly_If_TurnEndsInDet
     CHECK(moraleScore(2) == 75);
 }
 
-TEST_CASE_METHOD(ThreeArmies, "ScoreObjectives_Should_KeepObjective_If_TwoAlliesAreEquallyClose", "[battle][phase]")
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_KeepObjective_If_TwoAlliesAreEquallyClose", "[battle][phase]")
 {
     contest(*target);
     shooter->position = {.x = 2, .y = 2};
     third->position = target->position;
-    std::array<int, 2> scores{};
-    scoreObjectives(*session, scores);
-    CHECK(scores.at(1) == 25);
+    session->currentPlayer = 2;
+    passPhase(*game);
+    CHECK(moraleScore(0) == 75);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NeutraliseAnObjectiveWhenOpponentsTie", "[battle][phase]")
+{
+    contest(*shooter);
+    session->objectiveOwner.front() = 0;
+    shooter->position.y = 6;
+    passPhase(*game);
+    CHECK(session->objectiveOwner.front() == -1);
+    CHECK(moraleScore(1) == 100);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_KeepTheLastOwnerBeyondFiveTiles", "[battle][phase]")
+{
+    contest(*shooter);
+    const int distance = GENERATE(4, 5, 6);
+    CAPTURE(distance);
+    session->objectiveOwner.front() = 1;
+    shooter->position.y -= distance;
+    target->position.y = 18;
+    passPhase(*game);
+    CHECK(moraleScore(1) == (distance <= 5 ? 75 : 100));
+    CHECK(session->objectiveOwner.front() == (distance <= 5 ? 0 : 1));
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_KeepScoringAnAbandonedObjective", "[battle][phase]")
+{
+    contest(*shooter);
+    session->objectiveOwner.front() = 0;
+    shooter->position.y = 3;
+    target->position.y = 18;
+    recordEvents();
+    passPhase(*game);
+    CHECK(moraleScore(1) == 75);
+    CHECK(std::ranges::count(events, Event{battle_event::ObjectiveTaken{.objective = 0}}) == 0);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_SkipEmbarkedOrDestroyedUnitsWhenTakingObjectives", "[battle][phase]")
+{
+    const auto flag = GENERATE(unit_flag::destroyed, unit_flag::embarked);
+    CAPTURE(flag);
+    contest(*shooter);
+    shooter->flags |= flag;
+    add(type, 0, {.x = 2, .y = 2});
+    passPhase(*game);
+    CHECK(session->objectiveOwner.front() == 1);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NeverChargeMoreThanTheRemainingMorale", "[battle][phase]")
+{
+    const int morale = GENERATE(24, 25, 26);
+    CAPTURE(morale);
+    contest(*shooter);
+    session->armies.at(1).moraleScore = morale;
+    passPhase(*game);
+    CHECK(moraleScore(1) == (morale == 26 ? 1 : 0));
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReserveAtMostOneShotPerReusableBankForSnapFire", "[battle][phase]")
+{
+    struct Allowance
+    {
+        int left;
+        int reserved;
+    };
+    const auto shots = GENERATE(Allowance{0, 0}, Allowance{0x100, 0}, Allowance{0x1111, 0x1011}, Allowance{0x2122, 0x1011});
+    CAPTURE(shots.left);
+    shooter->shotsRemaining = shots.left;
+    passPhase(*game);
+    CHECK(shooter->snapFireShots == shots.reserved);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ReserveShotsOnlyForTheActivatedDetachment", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->detachmentActivated = 1;
+    session->armies.front().cards.at(1) = &card;
+    Unit & other = add(type, 0, {.x = 6, .y = 10});
+    other.detachment = 1;
+    other.shotsRemaining = 2;
+    passPhase(*game);
+    REQUIRE(shooter->snapFireShots == 1);
+    CHECK(other.snapFireShots == 0);
 }
 
 TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RefreshIncomingArmy", "[battle][phase]")
