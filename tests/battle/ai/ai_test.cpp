@@ -281,6 +281,19 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_WaitForASpotterBeforeFiringOverARid
     CHECK(battle->shotCount == (spotted ? 1 : 0));
 }
 
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstSpottedTarget_If_ASecondIsWorthLess", "[battle][ai]")
+{
+    coverTarget();
+    gun.flags = weapon_flag::indirectClass;
+    shooter->flags = 2U;
+    UnitType light = type;
+    light.cost = 10;
+    add(light, 0, {.x = 10, .y = 9}).flags = 2U;
+    decide();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().target == 0);
+}
+
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseTheSecondWeaponBank_If_TheFirstCannotReach", "[battle][ai]")
 {
     const Weapon longGun{.range = 20, .penetration = 50, .rateOfFire = 1};
@@ -367,6 +380,23 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferAWinningChargeToAnUnlikelySho
     decide();
     CHECK(target->route.charging);
     CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAcrossImpassableGround", "[battle][ai]")
+{
+    timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+    foe.closeAssaultFactor = 10;
+    foe.baseHitChance.front() = 10;
+    target->movementPoints = 8;
+    for (int column = 0; column < size; column++)
+    {
+        Tile * tile = mapTile(session->map, column, 12);
+        REQUIRE(tile);
+        tile->terrain = board::impassableTerrain;
+    }
+    decide();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().target == 0);
 }
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_Entrench_If_InfantryCannotImproveItsPosition", "[battle][ai]")

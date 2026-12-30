@@ -228,6 +228,16 @@ TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountTheFirstOccupiedCompanyInASpar
     CHECK(takesCover() == restored);
 }
 
+TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_UseTheFirstCampaignCompanyRegardlessOfTheQuickBattleRoster", "[battle][ai]")
+{
+    const int company = GENERATE(0, 3);
+    CAPTURE(company);
+    session->flags = 0;
+    session->armies.front().roster.mask = 8;
+    session->armies.front().company.front() = static_cast<uint8_t>(company);
+    CHECK(takesCover() == (company == 3));
+}
+
 TEST_CASE_METHOD(Threat, "GiveAiOrder_Should_CountOnlyTheFirstFriendlyCompanyWhileComparingExposure", "[battle][ai]")
 {
     const int company = GENERATE(0, 1);
