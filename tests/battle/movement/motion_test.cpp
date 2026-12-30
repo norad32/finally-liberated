@@ -52,6 +52,28 @@ struct Squad : test_support::TwoUnits
 
     void poll() { REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue); }
 
+    void walkUntil(const auto & reached)
+    {
+        for (int i = 0; (i < 100) && !reached(); i++)
+        {
+            REQUIRE(stepBattle(*game, 10, view));
+        }
+        REQUIRE(reached());
+    }
+
+    void approachEnemy(bool charging)
+    {
+        if (charging)
+        {
+            REQUIRE(submit(*game, battle_order::Charge{.target = 1}));
+            poll();
+        }
+        else
+        {
+            move(10, 7);
+        }
+    }
+
     void finish()
     {
         for (int i = 0; (i < 400) && !battle->activity.idle(); i++)
@@ -263,6 +285,39 @@ TEST_CASE_METHOD(Squad, "StepBattle_Should_WaitForSlowerSquadMembersAtTheMidpoin
     finish();
     CHECK(std::ranges::contains(events, Event{battle_event::SquadLeaderWaited{.unitIndex = 0}}));
     CHECK(shooter->position.y == 8);
+}
+
+TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepMovingUntilTheLastStepEnds", "[battle][motion]")
+{
+    shooter->movementPoints = 2;
+    move(10, 9);
+    REQUIRE(shooter->movementPoints == 0);
+    poll();
+    REQUIRE(battle->activity.is(BattleActivity::Moving));
+    walkUntil([this] { return shooter->position.y == 9; });
+    poll();
+    CHECK(battle->activity.is(BattleActivity::Moving));
+    finish();
+    CHECK(std::ranges::count(events, Event{battle_event::TileEntered{.unitIndex = 0}}) == 1);
+}
+
+TEST_CASE_METHOD(Squad, "StepBattle_Should_AllowSnapFireBetweenSquadStepsOnlyOutsideACharge", "[battle][motion]")
+{
+    const bool charging = GENERATE(false, true);
+    CAPTURE(charging);
+    shooter->squadMemberDelays = {0, 0, 0, 0, 1};
+    target->position.y = 6;
+    foe.flags = unit_type_flag::vehicle;
+    foe.count = 1;
+    foe.weapon.front() = &gun;
+    foe.weaponsInSlot.front() = 1;
+    foe.baseHitChance.front() = 80;
+    target->shotsRemaining = target->snapFireShots = 1;
+    approachEnemy(charging);
+    const Event arrival = battle_event::TileEntered{.unitIndex = 0};
+    walkUntil([this, &arrival] { return std::ranges::contains(events, arrival); });
+    CHECK(shooter->position.y == 9);
+    CHECK(target->snapFireShots == (charging ? 1 : 0));
 }
 
 TEST_CASE_METHOD(Squad, "Fire_Should_ReleaseTheSquadLeader_If_TheGunFacesItsTarget", "[battle][motion]")
