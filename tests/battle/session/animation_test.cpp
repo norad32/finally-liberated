@@ -247,16 +247,18 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_LeaveTheMarkerInPlace_If_HalfSpeedR
 TEST_CASE_METHOD(Animation, "PollGame_Should_AttachTheMarkerOnlyToAChargingVehicle", "[battle][animation]")
 {
     const auto flags = GENERATE(0U, unit_flag::flyer, unit_flag::squad);
-    CAPTURE(flags);
+    const bool turning = GENERATE(false, true);
+    CAPTURE(flags, turning);
     shooter->flags = flags;
     shooter->route.active = shooter->route.charging = true;
+    shooter->route.rotating = turning;
     session->painted = true;
     battle->markerTime = 440;
     view->charge_origin = shooter->position;
     shooter->squadMembers.back().x = 315;
     tick();
     REQUIRE(battle->markerTime == 450);
-    CHECK(view->marker_dx == (flags == 0U ? 5 : 0));
+    CHECK(view->marker_dx == ((flags == 0U && !turning) ? 5 : 0));
 }
 
 TEST_CASE_METHOD(Animation, "PollGame_Should_StartADepartingMarkerWithoutSpendingTheFirstTick", "[battle][animation]")

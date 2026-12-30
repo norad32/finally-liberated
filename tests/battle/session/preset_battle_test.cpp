@@ -5,6 +5,7 @@
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
+#include "support/allocation_failure.hpp"
 #include "support/briefing.hpp"
 #include "support/regiment.hpp"
 #include "support/sprite_files.hpp"
@@ -119,6 +120,25 @@ TEST_CASE_METHOD(CampaignFiles, "BeginTutorial_Should_UseTheAvailableDetachmentC
     REQUIRE(beginTutorial(game.get()));
     const auto & commanders = game->session.armies.front().roster.detachmentCommanders;
     CHECK(std::string_view{commanders.front().data()} == "Smith");
+}
+
+TEST_CASE_METHOD(CampaignFiles,
+                 "BeginTutorial_Should_StopBeforeDeployment_If_CommanderSelectionRunsOutOfMemory",
+                 "[battle][session]")
+{
+    constexpr uint32_t count = 137;
+    std::string commanders = test_support::littleDword(count);
+    const std::string record = test_support::littleDword(1) + "Smith" + std::string(19, 0);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        commanders += record;
+    }
+    write("dat/dtchldr.dat", commanders);
+    const test_support::AllocationFailure failure{count};
+    const bool started = beginTutorial(game.get());
+    REQUIRE(failure.triggered());
+    CHECK_FALSE(started);
+    CHECK(game->session.count == 0);
 }
 
 TEST_CASE_METHOD(CampaignFiles, "BeginTutorial_Should_RejectMissingBattleFiles", "[battle][session]")
