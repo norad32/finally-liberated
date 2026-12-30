@@ -189,15 +189,20 @@ TEST_CASE_METHOD(Firing, "Fire_Should_KeepAMissedShotInFlightDuringAComputerVoll
 TEST_CASE_METHOD(Firing, "Fire_Should_KeepAWideVehicleFacingItsVictim", "[battle][firing]")
 {
     const bool computer = GENERATE(false, true);
-    CAPTURE(computer);
+    const int facing = GENERATE(2, 4);
+    CAPTURE(computer, facing);
     type.flags = unit_type_flag::vehicle | unit_type_flag::wide;
+    shooter->position.facing = board::standing(facing);
     if (computer)
     {
         session->viewer = 1;
         setOnlyHuman(*session, 1);
-        shooter->position.facing = board::standing(2);
     }
     REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    for (int i = 0; (i < 2) && battle->activity.is(BattleActivity::RotatingToFire); i++)
+    {
+        REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    }
     CHECK(board::facing(shooter->position.facing) == 4);
     CHECK(battle->shotCount == 1);
 }

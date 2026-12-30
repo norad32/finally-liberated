@@ -3,6 +3,7 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/state_hash.hpp"
@@ -234,6 +235,23 @@ TEST_CASE_METHOD(Clock, "PollOnce_Should_StopAtAComputerHandoverDuringReview", "
     REQUIRE(pollOnce(game.get(), 33));
     CHECK(battle->activity.idle());
     CHECK(game->hover_tick == 0);
+}
+
+TEST_CASE_METHOD(Clock, "PollOnce_Should_DelayTheComputerOrder_If_ALateShotDestroysTheSelectedUnit", "[battle][loop]")
+{
+    scheduleActivity();
+    game->timers.schedule(battle->animation, battle, 20, 0);
+    session->selected = 1;
+    timing->idle.fill({.ms = 100});
+    battle->shotCount = 1;
+    Projectile & shot = battle->shots.front();
+    shot = {.weapon = &gun, .target = 1, .tile = target->position, .flight = {.remaining = 1, .sheet = -1}};
+    shot.land(combat::ImpactResult::Penetrated);
+    pollOnce(game.get(), 33);
+    REQUIRE(target->isDestroyed());
+    CHECK(session->currentPlayer == 1);
+    CHECK(battle->activity.is(BattleActivity::UnitDone));
+    CHECK(battle->activity.delay() == 500);
 }
 
 TEST_CASE_METHOD(Clock, "PollOnce_Should_OpenTheDefeatPromptAfterTheComputerEndsThePhase", "[battle][loop]")
