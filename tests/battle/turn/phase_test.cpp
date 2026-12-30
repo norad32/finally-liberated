@@ -1,4 +1,5 @@
 #include "fl/battle/army.hpp"
+#include "fl/battle/battle_activity.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
@@ -12,6 +13,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <span>
+#include <variant>
 
 namespace
 {
@@ -265,4 +267,125 @@ TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueBattle_If_TwoSidesAreLef
     third->flags |= unit_flag::destroyed;
     passPhase(*game);
     CHECK(session->review == 0);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_ContinueWithTheSameArmyWhenOpponentsRunOutOfOrders", "[battle][phase]")
+{
+    const int player = GENERATE(0, 1);
+    CAPTURE(player);
+    game->playMode = 1;
+    session->currentPlayer = session->selected = player;
+    session->detachmentActivated = 1;
+    for (auto & army : session->armies)
+    {
+        army.detachmentFlags.front() = done;
+    }
+    session->armies.at(player).cards.at(1) = &card;
+    Unit & next = add(type, player, {.x = 6, .y = 10});
+    next.detachment = 1;
+    next.shotsRemaining = 1;
+    passPhase(*game);
+    REQUIRE(session->currentPlayer == player);
+    CHECK(session->turn == 1);
+    CHECK(battle->noSelection == (player != 0));
+    if (player == 0)
+    {
+        CHECK(session->selected == session->unitIndex(next));
+    }
+}
+
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_CyclePastTheFirstAvailableUnitAfterAutosave", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->detachmentActivated = 1;
+    session->armies.at(1).detachmentFlags.front() = session->armies.at(2).detachmentFlags.front() = done;
+    session->armies.front().cards.at(1) = &card;
+    for (const int x : {6, 8})
+    {
+        Unit & next = add(type, 0, {.x = x, .y = 10});
+        next.detachment = 1;
+        next.shotsRemaining = 1;
+    }
+    int saved = -1;
+    game->events.add(
+        [&](const Event & event)
+        {
+            if (std::holds_alternative<battle_event::AutosaveDue>(event))
+            {
+                saved = session->selected;
+            }
+        });
+    endPlayerPhase(*game);
+    REQUIRE(saved == 3);
+    CHECK(session->selected == 4);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_HandOverToTheNextDetachment", "[battle][phase]")
+{
+    game->playMode = 1;
+    session->detachmentActivated = 1;
+    endPlayerPhase(*game);
+    CHECK(session->currentPlayer == 1);
+    CHECK(battle->activity.is(BattleActivity::Handover));
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_RestartSelectionAfterSkippingEveryOpponent", "[battle][phase]")
+{
+    target->flags |= unit_flag::destroyed;
+    third->flags |= unit_flag::destroyed;
+    const Unit & second = add(type, 0, {.x = 8, .y = 10});
+    passPhase(*game);
+    REQUIRE(session->currentPlayer == 0);
+    CHECK(session->selected == session->unitIndex(second));
+    CHECK(battle->activity.idle());
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_NotDeductObjectivePointsDuringReview", "[battle][phase]")
+{
+    session->review = 1;
+    contest(*shooter);
+    passPhase(*game);
+    REQUIRE(session->currentPlayer == 1);
+    CHECK(moraleScore(1) == 100);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "AnnouncePhase_Should_SkipTheComputersHandoverDuringReview", "[battle][phase]")
+{
+    session->review = 1;
+    session->currentPlayer = 1;
+    battle->activity.handOver();
+    announcePhase(*game);
+    CHECK(battle->activity.idle());
+    CHECK_FALSE(battle->awaitingStart);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "EndPlayerPhase_Should_WaitForTheVerdictBeforeStartingANewTurn", "[battle][phase]")
+{
+    game->playMode = 1;
+    target->flags |= unit_flag::destroyed;
+    third->flags |= unit_flag::destroyed;
+    game->events.add(
+        [this](const Event & event)
+        {
+            if (std::holds_alternative<battle_event::BattleDecided>(event))
+            {
+                battle->awaitingAnswer = true;
+            }
+        });
+    recordEvents();
+    endPlayerPhase(*game);
+    REQUIRE(battle->awaitingAnswer);
+    CHECK(session->turn == 1);
+    CHECK(std::ranges::count(events, Event{battle_event::AutosaveDue{}}) == 0);
+}
+
+TEST_CASE_METHOD(ThreeArmies, "PassPhase_Should_DeclareADrawWhenBothSidesAreEliminated", "[battle][phase]")
+{
+    game->playMode = 1;
+    shooter->flags |= unit_flag::destroyed;
+    target->flags |= unit_flag::destroyed;
+    third->flags |= unit_flag::destroyed;
+    recordEvents();
+    passPhase(*game);
+    CHECK(std::ranges::count(events, Event{battle_event::BattleDecided{}}) == 1);
 }
