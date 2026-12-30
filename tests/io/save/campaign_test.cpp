@@ -7,9 +7,9 @@
 #include "fl/io/reader.hpp"
 #include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
-#include "fl/io/save/roster_file.hpp"
 #include "fl/session.hpp"
 #include "support/quick_battle.hpp"
+#include "support/regiment.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_message.hpp>
@@ -25,40 +25,12 @@
 namespace
 {
 
-namespace roster_file = save_io::roster_file;
-
+using test_support::regiment;
 using Bytes = std::vector<uint8_t>;
 
 void append(Bytes & bytes, const auto & record)
 {
     bytes.append_range(save_io::encode(record));
-}
-
-// A regiment with one company and one detachment, or an empty one.
-Bytes regiment(int region, bool manned, int actions)
-{
-    Bytes bytes;
-    roster_file::RegimentRecord record;
-    record.companies = record.companyMask = static_cast<uint8_t>(manned);
-    record.region = static_cast<uint8_t>(region);
-    record.actions = static_cast<uint8_t>(actions);
-
-    for (auto & strip : record.places)
-    {
-        strip.fill({.x = 10, .y = 10, .facing = 4});
-    }
-
-    append(bytes, record);
-
-    if (manned)
-    {
-        constexpr uint16_t card = 123;
-        bytes.insert(bytes.end(), {1, 'A', 0});
-        append(bytes, roster_file::CompanyRecord{.detachments = 1, .detachmentSlotMask = 1, .nextSerial = 2});
-        append(bytes, roster_file::DetachmentRecord{.serial = 1, .strength = 1, .live = {0x80, 0, 0}, .card = card});
-    }
-
-    return bytes;
 }
 
 // The player's second regiment attacks region five, where one or two Ork regiments stand.
