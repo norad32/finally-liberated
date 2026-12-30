@@ -16,6 +16,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -208,17 +209,52 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_AlwaysHitNeighbours_If_Bl
 
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitSomeUnitsTwoTilesAway_If_BlastIsLarge", "[battle][area-damage]")
 {
-    int hits = 0;
+    const auto counter = GENERATE(0U, 3U);
+    CAPTURE(counter);
+    game->random.counter = counter;
+    explode({.x = target->position.x, .y = target->position.y - 2});
+    CHECK(destroyed() == (counter == 3));
+}
 
-    for (uint32_t i = 0; i < 40; i++)
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitEachSurvivingSquadMemberAtFullStrength", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays = {1, 0, 1, 0, 1};
+    explode(target->position);
+    CHECK(destroyed());
+    CHECK(battle->lossCount == 3);
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_SpendOneVoidShieldBeforeDamagingTheHull", "[battle][area-damage]")
+{
+    const int shields = GENERATE(0, 1, 2);
+    CAPTURE(shields);
+    target->flags |= unit_flag::titan | unit_flag::multipleHits;
+    foe.flags = 0x70U;
+    foe.hits = 5;
+    target->shields = shields;
+    explode(target->position);
+    CHECK(target->shieldsDown == (shields == 0 ? 0 : 1));
+    CHECK(target->hitsTaken == (shields == 0 ? 1 : 0));
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_OmitFlashesBeyondTheWesternEdge", "[battle][area-damage]")
+{
+    explode({.x = 0, .y = 10});
+    CHECK(battle->blastCount == 3);
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_KeepResolvingHitsWhenTheLastFlashSlotFills", "[battle][area-damage]")
+{
+    battle->blastCount = static_cast<int>(battle->blasts.size()) - 1;
+    for (Blast & blast : battle->blasts)
     {
-        game->random.counter = i;
-        target->flags &= ~unit_flag::destroyed;
-        explode({.x = target->position.x, .y = target->position.y - 2});
-        hits += static_cast<int>(destroyed());
+        blast.remaining = 100;
     }
-
-    CHECK(((hits > 0) && (hits < 40)));
+    explode(target->position);
+    CHECK(std::cmp_equal(battle->blastCount, battle->blasts.size()));
+    CHECK(destroyed());
 }
 
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastIsLarge", "[battle][area-damage]")
