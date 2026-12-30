@@ -16,9 +16,7 @@ include(Catch)
 
 function(add_game_tests target library)
     add_executable(${target} ${ARGN})
-    # Tests may include private headers.
-    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/tests"
-                                                 "${PROJECT_SOURCE_DIR}/src")
+    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE FL_TEST_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(${target} PRIVATE ${library} Catch2::Catch2WithMain)
     catch_discover_tests(${target})
@@ -30,6 +28,7 @@ target_link_libraries(component_tests PRIVATE fl_ui fl_render)
 
 if(FL_BUILD_GAME)
     add_game_tests(game_tests fl_game session_test.cpp)
+    target_include_directories(game_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
     add_subdirectory(battle_view)
     add_subdirectory(media)
 endif()
