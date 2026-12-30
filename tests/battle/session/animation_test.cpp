@@ -202,9 +202,9 @@ TEST_CASE_METHOD(Animation, "PollGame_Should_ReportTicksRelativeToTheInitialCoun
     time = 0;
     duration = 0;
     game->initial_counter = 4;
-    game->observeTick = [](uint32_t now, int elapsed)
+    game->observeTick = [](uint32_t tickTime, int elapsed)
     {
-        time = now;
+        time = tickTime;
         duration = elapsed;
     };
     battle->speed = 3;
