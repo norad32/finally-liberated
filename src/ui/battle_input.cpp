@@ -2610,6 +2610,54 @@ void showBattlePicker(Game * game, Input input, const Battle * battle)
     }
 }
 
+void enterCheat(Game & game, int key)
+{
+    Session & session = game.session;
+    Battle & battle = *session.battle;
+    auto & cheats = battle.cheats;
+    if ((key < 'a') || (key > 'z'))
+    {
+        cheats.letters.clear();
+        return;
+    }
+
+    constexpr size_t history = 20;
+    if (cheats.letters.size() == history)
+    {
+        cheats.letters.erase(0, 1);
+    }
+    cheats.letters += static_cast<char>(key);
+
+    if (cheats.letters.ends_with("eyeofterror"))
+    {
+        cheats.eyeOfTerror = !cheats.eyeOfTerror;
+        if (cheats.eyeOfTerror && !battle.noSelection && (session.selected >= 0) && (session.selected < session.count))
+        {
+            updateLinesOfSight(session, session.units.at(session.selected));
+            session.battleView->repaint = true;
+        }
+    }
+    else if (cheats.letters.ends_with("cleansingfire"))
+    {
+        cheats.cleansingFire = !cheats.cleansingFire;
+    }
+    else if (cheats.letters.ends_with("whitedwarf"))
+    {
+        cheats.whiteDwarf = !cheats.whiteDwarf;
+    }
+    else if (cheats.letters.ends_with("heretic"))
+    {
+        reviewResult(&game);
+        return;
+    }
+    else
+    {
+        return;
+    }
+
+    cheats.letters.clear();
+}
+
 void handleBattleKey(Game * game, Input input, Session * session, const Battle * battle)
 {
     BattleView & view = *session->battleView;
@@ -2860,6 +2908,12 @@ void battleInput(Game * game, Input input)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
+
+    if ((input.type == EventType::Key) && input.controlHeld)
+    {
+        enterCheat(*game, input.key);
+        return;
+    }
 
     if (handleBattleExit(game, input, session, battle))
     {

@@ -6,6 +6,7 @@
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/buffer.hpp"
 #include "fl/io/reader.hpp"
@@ -393,7 +394,8 @@ void updateLinesOfSight(Battlefield & battlefield, Unit & movingUnit)
             continue;
         }
 
-        if (!hasLineOfSight(battlefield.map, movingUnit, other))
+        if (!(battlefield.battle && battlefield.battle->cheats.eyeOfTerror) &&
+            !hasLineOfSight(battlefield.map, movingUnit, other))
         {
             continue;
         }

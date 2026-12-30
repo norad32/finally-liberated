@@ -11,6 +11,7 @@
 #include "fl/battle/line_of_sight.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/pose.hpp"
+#include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapons.hpp"
 #include "fl/io/catalogue.hpp"
@@ -76,6 +77,11 @@ int hitChance(const Battlefield & battlefield, const Unit & attacker, const Unit
     if ((weapon == nullptr) || (tile == nullptr))
     {
         return 0;
+    }
+
+    if ((attacker.armyIndex == 0) && battlefield.battle && battlefield.battle->cheats.cleansingFire)
+    {
+        return board::percent;
     }
 
     const int penalty =

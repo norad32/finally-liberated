@@ -180,6 +180,11 @@ bool combat::shieldHit(BattleGame & game, Unit & unit, const Weapon & weapon, bo
 
 combat::Impact combat::impact(BattleGame & game, const Unit * attacker, Unit & target, const Weapon & weapon, Pixel aim)
 {
+    if ((target.armyIndex == 0) && game.battlefield.battle->cheats.whiteDwarf)
+    {
+        return {.result = ImpactResult::Stopped, .point = aim};
+    }
+
     if ((attacker != nullptr) && game.battlefield.battle->deflectorShields && !target.isTitan())
     {
         const Map & map = game.battlefield.map;
