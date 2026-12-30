@@ -6,7 +6,10 @@
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
 #include <memory>
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_DestroyVehicle_If_ShotPenetrates", "[battle][weapons]")
@@ -55,6 +58,18 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_ShakeDetachmen
 {
     hit(combat::ImpactResult::Stopped);
     CHECK(session->armies.at(1).losses.front() > 0);
+}
+
+TEST_CASE_METHOD(test_support::Impact,
+                 "AdvanceProjectiles_Should_ChargeLossOnlyAboveTheStoppedShotThreshold",
+                 "[battle][weapons]")
+{
+    const auto armour = GENERATE(as<uint8_t>{}, 72, 73, 74);
+    CAPTURE(armour);
+    gun.penetration = 49;
+    foe.armour.fill({armour, armour, armour, armour, armour});
+    hit(combat::ImpactResult::Stopped);
+    CHECK((session->armies.at(1).losses.front() > 0) == (armour < 73));
 }
 
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_WearDownTitan", "[battle][weapons]")

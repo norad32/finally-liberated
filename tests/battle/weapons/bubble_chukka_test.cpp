@@ -79,6 +79,21 @@ TEST_CASE_METHOD(ForceBubble, "Fire_Should_HitShooter_If_ItIsInForceBubble", "[b
     CHECK_FALSE(isInForceBubble(*shooter));
 }
 
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_ForceOnlyTheFirstHitOfABurstInsideAForceBubble", "[battle][weapons]")
+{
+    makeSquad();
+    type.flags = unit_type_flag::vehicle;
+    type.baseHitChance.front() = 0;
+    gun.rateOfFire = 3;
+    game->random.counter = 1;
+    shooter->flags |= unit_flag::inForceBubble;
+    REQUIRE(fire());
+    REQUIRE(battle->shotCount == 1);
+    const auto & shot = battle->shots.front();
+    REQUIRE(shot.target == 0);
+    CHECK(shot.hits == 1);
+}
+
 TEST_CASE_METHOD(ForceBubble, "Fire_Should_HitTargetAgain_If_ForceBubbleIsGone", "[battle][weapons]")
 {
     shooter->flags |= unit_flag::inForceBubble;

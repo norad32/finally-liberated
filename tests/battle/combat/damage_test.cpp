@@ -91,6 +91,15 @@ TEST_CASE_METHOD(Shields, "AdvanceProjectiles_Should_OnlyFailTheKustomForceField
     CHECK(target->shieldsDown == 0);
 }
 
+TEST_CASE_METHOD(Shields, "Fire_Should_InterceptTheShotWithoutSpendingTheKustomForceField", "[battle][damage]")
+{
+    titan.shieldType = shield_type::kustomForceField;
+    REQUIRE(fire(1).result == combat::ImpactResult::Intercepted);
+    finishVolley();
+    CHECK(target->shieldsDown == 0);
+    CHECK(target->hitsTaken == 0);
+}
+
 TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_HitFrontArmour_If_ItHasNoShooter", "[battle][damage]")
 {
     constexpr uint8_t front = 100;
@@ -118,6 +127,27 @@ TEST_CASE_METHOD(Gunnery, "Fire_Should_SkipTheShootersOwnDeflectorField", "[batt
     protect(10);
     protect(11);
     CHECK_FALSE(fire().redirected);
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_SkipAtMostSixShieldedTilesFromTheMuzzle", "[battle][damage]")
+{
+    const int covered = GENERATE(5, 6, 7);
+    CAPTURE(covered);
+    target->position.y = 16;
+    for (int row = 10; row < 10 + covered; ++row)
+    {
+        protect(row);
+    }
+    CHECK(fire().redirected == (covered == 7));
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_StopAfterTheFirstPenetrationAgainstASingleVehicle", "[battle][damage]")
+{
+    foe.flags = unit_type_flag::vehicle;
+    type.weaponsInSlot.front() = 3;
+    const auto & shot = fire();
+    REQUIRE(shot.result == combat::ImpactResult::Penetrated);
+    CHECK(shot.hits == 1);
 }
 
 TEST_CASE_METHOD(Gunnery, "Fire_Should_DeflectDirectFireAtTheFirstShieldInItsPath", "[battle][damage]")
@@ -197,6 +227,15 @@ TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableBothMountsOfTheGutb
     roll(2U | permanent | (2U << 16U));
     CHECK(target->disabledWeaponSlotsAndDrive == 0xcU);
     CHECK(target->markedWeaponSlotsAndDrive == 0xcU);
+}
+
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_SpareTheNeighbourOfAnOrdinaryDamagedMount", "[battle][damage]")
+{
+    gun.key = 1025;
+    target->weaponSlots.at(2) = &gun;
+    roll(2U | permanent | (2U << 16U));
+    CHECK(target->disabledWeaponSlotsAndDrive == 4U);
+    CHECK(target->markedWeaponSlotsAndDrive == 4U);
 }
 
 TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_ShowOnlyTheFirstEightDamagedSystems", "[battle][damage]")
