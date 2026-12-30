@@ -1,11 +1,14 @@
-#include "battle/combat/damage.hpp"
-#include "fl/battle/geometry.hpp"
+#include "fl/battle/battle_order.hpp"
+#include "fl/battle/board.hpp"
+#include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
+#include "fl/battle/map.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
-#include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
-#include "support/battle_feedback.hpp"
 #include "support/impact.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -13,50 +16,125 @@
 namespace
 {
 
-struct Shields : test_support::BattleFeedback
+struct Gunnery : test_support::Impact
 {
-    Weapon gun{};
-
-    Shields()
+    Gunnery()
     {
-        auto & target = game->session.units.front();
-        target.shields = 2;
-        target.flags = unit_flag::multipleHits;
+        shooter->position.facing = board::standing(4);
+        type.baseHitChance.front() = 120;
+        gun.flags = weapon_flag::ignoresCover;
     }
 
-    bool intercept(bool apply = true) { return combat::shieldHit(*game, game->session.units.front(), gun, apply); }
+    void protect(int row)
+    {
+        battle->deflectorShields = true;
+        Tile * tile = mapTile(session->map, 10, row);
+        REQUIRE(tile);
+        tile->feature = 8;
+    }
+
+    const Projectile & fire(uint32_t counter = 0)
+    {
+        game->random.counter = counter;
+        REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+        REQUIRE(battle->shotCount > 0);
+        return battle->shots.front();
+    }
+};
+
+struct Shields : Gunnery
+{
+    Shields()
+    {
+        makeTitan();
+        titan.shieldType = shield_type::voidShield;
+        target->shields = 2;
+    }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(Shields, "ShieldHit_Should_LeaveLastShieldAvailable_If_PreviewingHit", "[battle][damage]")
+TEST_CASE_METHOD(Shields, "Fire_Should_LeaveLastShieldAvailable_If_PreviewingHit", "[battle][damage]")
 {
-    REQUIRE(intercept());
-    REQUIRE(intercept(false));
-    CHECK(intercept());
+    target->shieldsDown = 1;
+    REQUIRE(fire().result == combat::ImpactResult::Intercepted);
+    REQUIRE(target->shieldsDown == 1);
+    advanceProjectiles(*game, 100);
+    CHECK(target->shieldsDown == 2);
 }
 
-TEST_CASE_METHOD(Shields, "ShieldHit_Should_LetNextShotThrough_If_BothShieldsWereSpent", "[battle][damage]")
+TEST_CASE_METHOD(Shields, "Fire_Should_LetNextShotThrough_If_BothShieldsWereSpent", "[battle][damage]")
 {
-    REQUIRE(intercept());
-    REQUIRE(intercept());
-    CHECK_FALSE(intercept());
+    hit(combat::ImpactResult::Intercepted);
+    hit(combat::ImpactResult::Intercepted);
+    REQUIRE(target->shieldsDown == 2);
+    battle->activity.rest();
+    CHECK(fire().result == combat::ImpactResult::Penetrated);
 }
 
-TEST_CASE_METHOD(Shields, "ShieldHit_Should_DropAllShields_If_HitByWeapon1026", "[battle][damage]")
+TEST_CASE_METHOD(Shields, "AdvanceProjectiles_Should_DropAllShields_If_HitByWeapon1026", "[battle][damage]")
 {
     gun.key = 1026;
-    REQUIRE(intercept());
-    CHECK_FALSE(intercept(false));
+    hit(combat::ImpactResult::Intercepted);
+    CHECK(target->shieldsDown == 2);
 }
 
-TEST_CASE_METHOD(test_support::Impact, "Impact_Should_HitFrontArmour_If_ItHasNoShooter", "[battle][damage]")
+TEST_CASE_METHOD(Shields, "AdvanceProjectiles_Should_OnlyFailTheKustomForceFieldOnAZeroRoll", "[battle][damage]")
+{
+    const auto counter = GENERATE(0U, 1U);
+    CAPTURE(counter);
+    titan.shieldType = shield_type::kustomForceField;
+    game->random.counter = counter;
+    recordEvents();
+    hit(combat::ImpactResult::Intercepted);
+    CHECK(std::ranges::count(events, Event{battle_event::ShieldHeld{.unitIndex = 1}}) == (counter == 0 ? 0 : 1));
+    CHECK(target->shieldsDown == 0);
+}
+
+TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_HitFrontArmour_If_ItHasNoShooter", "[battle][damage]")
 {
     constexpr uint8_t front = 100;
     std::ranges::fill(foe.armour, decltype(foe.armour)::value_type{0, 0, front, 0, 0});
     gun.penetration = 1;
     target->position.facing = GENERATE(0, 2, 4, 6);
-    CHECK(combat::impact(*game, nullptr, *target, gun).result == combat::ImpactResult::Stopped);
+    recordEvents();
+    land(shell).area = 10;
+    resolve();
+    CHECK(std::ranges::count(events, Event{battle_event::ArmourHit{.unitIndex = 1}}) == 1);
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_UseFrontArmourOnlyWithinOneFacingOfTheAttacker", "[battle][damage]")
+{
+    const int facing = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
+    CAPTURE(facing);
+    target->position.facing = board::standing(facing);
+    foe.armour.fill({0, 5, 100, 0, 0});
+    const bool front = (facing == 0) || (facing == 1) || (facing == 7);
+    CHECK(fire().result == (front ? combat::ImpactResult::Stopped : combat::ImpactResult::Penetrated));
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_SkipTheShootersOwnDeflectorField", "[battle][damage]")
+{
+    protect(10);
+    protect(11);
+    CHECK_FALSE(fire().redirected);
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_DeflectDirectFireAtTheFirstShieldInItsPath", "[battle][damage]")
+{
+    const auto counter = GENERATE(0U, 8U);
+    CAPTURE(counter);
+    protect(12);
+    const Projectile & shot = fire(counter);
+    REQUIRE(shot.redirected == (counter == 0));
+    CHECK(shot.tile.y == (counter == 0 ? 12 : 14));
+}
+
+TEST_CASE_METHOD(Gunnery, "Fire_Should_NotDeflectShotsAimedAtATitan", "[battle][damage]")
+{
+    makeTitan();
+    protect(12);
+    CHECK_FALSE(fire().redirected);
 }
 
 namespace
@@ -70,7 +148,7 @@ struct Critical : test_support::Impact
     Critical()
     {
         makeTitan();
-        titan.flags |= 0x100U;
+        titan.flags |= unit_type_flag::criticalTable;
         titan.count = 6;
     }
 
@@ -104,6 +182,45 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DisableListedWeapon", "[battle][d
     CHECK(target->disabledWeaponSlotsAndDrive == (1U << 3U));
 }
 
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_IgnoreWeaponSlotsOutsideTheTitanLoadout", "[battle][damage]")
+{
+    const auto slot = GENERATE(255U, 0U, 5U, 6U);
+    CAPTURE(slot);
+    roll(2U | (slot << 16U));
+    CHECK(target->disabledWeaponSlotsAndDrive == (slot < 6 ? 1U << slot : 0U));
+}
+
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DisableBothMountsOfTheGutbuster", "[battle][damage]")
+{
+    gun.key = 1026;
+    target->weaponSlots.at(2) = &gun;
+    roll(2U | permanent | (2U << 16U));
+    CHECK(target->disabledWeaponSlotsAndDrive == 0xcU);
+    CHECK(target->markedWeaponSlotsAndDrive == 0xcU);
+}
+
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_ShowOnlyTheFirstEightDamagedSystems", "[battle][damage]")
+{
+    const auto system = GENERATE(7U, 8U, 9U);
+    const auto kind = GENERATE(1U, 2U);
+    CAPTURE(system, kind);
+    roll(kind | permanent | (1U << 16U) | (system << 24U));
+    CHECK(target->damagedSystems == (system == 7U ? 0x80U : 0U));
+}
+
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_SlowTheDriveAfterARepairableHullHit", "[battle][damage]")
+{
+    roll(3U);
+    CHECK(target->disabledWeaponSlotsAndDrive == drive_flag::damaged);
+}
+
+TEST_CASE_METHOD(Critical, "AdvanceProjectiles_Should_DestroyATitanWhenExtraDamageUsesItsLastHit", "[battle][damage]")
+{
+    target->hitsTaken = 9;
+    roll(0U);
+    CHECK(destroyed());
+}
+
 TEST_CASE_METHOD(Critical, "CriticalHit_Should_DestroyTitan_If_ReactorFails", "[battle][damage]")
 {
     roll(3U | permanent);
@@ -128,16 +245,26 @@ TEST_CASE_METHOD(Critical, "CriticalHit_Should_DoNothingElse_If_TableListsLuckyE
     CHECK(((target->hitsTaken == 1) && (target->disabledWeaponSlotsAndDrive == 0U)));
 }
 
-// The original reads the tile's column and row as pixels.
-TEST_CASE("NextAim_Should_BeDeflectingTile_If_ShotWasDeflected", "[battle][damage]")
+TEST_CASE_METHOD(Gunnery, "Fire_Should_ReadTheDeflectingTileAsPixelsForAKustomKannon", "[battle][damage]")
 {
-    const combat::Impact hit{.result = combat::ImpactResult::Stopped, .point = {.x = 100, .y = 200}};
-    CHECK(hit.nextAim().x == 100);
-    const combat::Impact deflected{
-        .result = combat::ImpactResult::Deflected,
-        .point = {.x = 100, .y = 200},
-        .deflection = TilePosition{.column = 3, .row = 4},
+    struct Aim
+    {
+        uint32_t flags;
+        int row;
+        combat::ImpactResult result;
+        int x;
+        int y;
     };
-    CHECK(deflected.nextAim().x == 3);
-    CHECK(deflected.nextAim().y == 4);
+    const auto aim = GENERATE(Aim{0, 12, combat::ImpactResult::Deflected, 10, 12},
+                              Aim{0, 14, combat::ImpactResult::Deflected, 10, 14},
+                              Aim{weapon_flag::indirectClass, 12, combat::ImpactResult::Stopped, 320, 465},
+                              Aim{weapon_flag::indirectClass, 14, combat::ImpactResult::Deflected, 10, 14});
+    CAPTURE(aim.flags, aim.row);
+    gun.flags = weapon_flag::effectClass | weapon_flag::kustomKannon | aim.flags;
+    foe.armour.fill({0, 5, 100, 100, 100});
+    protect(aim.row);
+    const auto & shot = fire(1);
+    REQUIRE(shot.result == aim.result);
+    CHECK(shot.flight.x + shot.flight.dx == aim.x);
+    CHECK(shot.flight.y + shot.flight.dy == aim.y);
 }
