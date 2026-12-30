@@ -1,8 +1,8 @@
-#include "battle/movement/altitude.hpp"
 #include "battle/movement/orders.hpp"
 #include "battle/movement/route_progress.hpp"
 #include "battle/movement/step.hpp"
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
@@ -288,19 +288,19 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_WorkOnlyOnce", "[battle][orders]")
     CHECK(shooter->movementPoints == 3);
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_ChangeAltitude", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_ClimbOneStep", "[battle][orders]")
 {
     shooter->flags |= unit_flag::flyer;
     shooter->altitude = 2 * board::elevationStep;
-    CHECK(adjustFlight(*game, *shooter, board::elevationStep));
+    REQUIRE(submit(*game, battle_order::ChangeAltitude{.change = board::elevationStep}));
     CHECK(shooter->altitude == 3 * board::elevationStep);
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_LiftMarkerWithFlyer", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_LiftMarkerWithFlyer", "[battle][orders]")
 {
     shooter->flags |= unit_flag::flyer;
     shooter->altitude = 2 * board::elevationStep;
-    REQUIRE(adjustFlight(*game, *shooter, board::elevationStep));
+    REQUIRE(submit(*game, battle_order::ChangeAltitude{.change = board::elevationStep}));
     CHECK(session->battleView->marker_dz == board::elevationStep);
 }
 
@@ -422,16 +422,16 @@ TEST_CASE_METHOD(Orders, "UndoOrder_Should_RefreshHint", "[battle][orders]")
     CHECK(session->battleView->refresh_hint);
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_FlyerWouldTouchGround", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_BeRefused_If_FlyerWouldTouchGround", "[battle][orders]")
 {
     shooter->flags |= unit_flag::flyer;
     shooter->altitude = board::elevationStep;
-    CHECK_FALSE(adjustFlight(*game, *shooter, -board::elevationStep));
+    CHECK_FALSE(submit(*game, battle_order::ChangeAltitude{.change = -board::elevationStep}));
 }
 
-TEST_CASE_METHOD(Orders, "AdjustFlight_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_BeRefused_If_UnitCannotFly", "[battle][orders]")
 {
-    CHECK_FALSE(adjustFlight(*game, *shooter, board::elevationStep));
+    CHECK_FALSE(submit(*game, battle_order::ChangeAltitude{.change = board::elevationStep}));
 }
 
 TEST_CASE_METHOD(test_support::CloseCombat, "ChargeTarget_Should_KeepLastRoute", "[battle][orders]")
