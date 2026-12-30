@@ -5,6 +5,7 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/movement.hpp"
+#include "fl/battle/pose.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
@@ -80,6 +81,47 @@ TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_RotateInPlace", 
     CHECK(shooter->route.rotating);
     CHECK(shooter->route.inPlace);
     CHECK(battle->activity.is(BattleActivity::Moving));
+}
+
+TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_TurnAVehicleOneOctantPerPoll", "[battle][motion]")
+{
+    shooter->position.facing = board::standing(0);
+    rotateSelected(*session, 3);
+    for (int facing = 1; facing <= 3; ++facing)
+    {
+        CAPTURE(facing);
+        REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+        CHECK(board::facing(unitFrame(*shooter)) == facing);
+    }
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    CHECK(battle->activity.idle());
+    CHECK(sameTile(shooter->position, Position{10, 10}));
+}
+
+TEST_CASE_METHOD(Squad, "RotateSelected_Should_WaitForTheLastWalkingSquadMember", "[battle][motion]")
+{
+    rotateSelected(*session, 2);
+    auto & member = shooter->squadMembers.front();
+    member.walking = true;
+    member.goalX = member.x + 4;
+    poll();
+    CHECK(member.goalX == member.x + 4);
+    CHECK(battle->activity.is(BattleActivity::Moving));
+    member.walking = false;
+    finish();
+    CHECK(std::ranges::count(events, Event{battle_event::RotatedInPlace{}}) == 1);
+}
+
+TEST_CASE_METHOD(Squad, "Move_Should_TurnAnArrivedSquadTowardsAnUnaffordableStep", "[battle][motion]")
+{
+    const bool arrived = GENERATE(false, true);
+    CAPTURE(arrived);
+    shooter->movementPoints = 1;
+    shooter->arrived = arrived;
+    CHECK_FALSE(submit(*game, battle_order::Move{.goal = {10, 11}}));
+    CHECK(sameTile(shooter->position, Position{10, 10}));
+    CHECK(board::facing(shooter->position.facing) == (arrived ? 4 : 0));
+    CHECK(shooter->movementPoints == 1);
 }
 
 TEST_CASE_METHOD(Squad, "Charge_Should_LeaveEntrenchedPosition", "[battle][motion]")

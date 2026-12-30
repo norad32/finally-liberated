@@ -170,6 +170,29 @@ TEST_CASE_METHOD(Orders, "Move_Should_MoveWholeDetachment_If_MovingInFormation",
     CHECK_FALSE(stranger.route.active);
 }
 
+TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedMembersBehindWhenMovingInFormation", "[battle][orders]")
+{
+    Unit & wreck = add(type, 0, {.x = 12, .y = 10});
+    wreck.flags |= unit_flag::destroyed;
+    wreck.route.goal = wreck.position;
+    session->moveInFormation = true;
+    REQUIRE(advance());
+    stop();
+    REQUIRE(shooter->position.y == 7);
+    CHECK(sameTile(wreck.position, Position{12, 10}));
+    CHECK(sameTile(wreck.route.goal, wreck.position));
+}
+
+TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingWhenReplacingAnInterruptedTurn", "[battle][orders]")
+{
+    shooter->route.rotating = true;
+    shooter->route.facing = 1;
+    shooter->position.facing = board::standing(2);
+    recordEvents();
+    REQUIRE(advance());
+    CHECK(std::ranges::contains(events, Event{battle_event::MoveOrdered{.facing = 1}}));
+}
+
 namespace
 {
 
@@ -217,6 +240,17 @@ TEST_CASE_METHOD(Queue, "DispatchActivity_Should_Wait_If_UnitAheadIsUnderWay", "
     CHECK_FALSE(shooter->route.active);
     CHECK(shooter->route.count == 1);
     CHECK(shooter->movementPoints == 8);
+}
+
+TEST_CASE_METHOD(Queue, "DispatchActivity_Should_WaitForAnIndependentMoveOnlyUntilItReachesItsGoal", "[battle][orders]")
+{
+    const bool arrived = GENERATE(false, true);
+    CAPTURE(arrived);
+    ahead->route.goal.y = arrived ? 9 : 8;
+    ahead->route.independent = true;
+    ahead->route.active = true;
+    resume();
+    CHECK(isWaiting(*shooter) == !arrived);
 }
 
 TEST_CASE_METHOD(Queue, "DispatchActivity_Should_AbandonAResumedRouteWithoutMovement", "[battle][orders]")
@@ -505,6 +539,45 @@ TEST_CASE_METHOD(Orders, "Undo_Should_BringFlyerBack_If_UnitStandsBelow", "[batt
     shooter->position.y = 6;
     undo();
     CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "Undo_Should_ReturnToGroundOccupiedOnlyByAWreckOrAFlyer", "[battle][orders]")
+{
+    const auto flags = GENERATE(unit_flag::destroyed, unit_flag::flyer);
+    CAPTURE(flags);
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    add(type, 0, {.x = 10, .y = 10}).flags |= flags;
+    undo();
+    CHECK(shooter->position.y == 10);
+}
+
+TEST_CASE_METHOD(Orders, "Undo_Should_LeaveOtherDetachmentsInPlace", "[battle][orders]")
+{
+    Unit & other = add(type, 0, {.x = 14, .y = 10});
+    other.detachment = 1;
+    other.undo = other.undoPoint();
+    other.position.y = 8;
+    shooter->undo = shooter->undoPoint();
+    shooter->position.y = 6;
+    undo();
+    REQUIRE(shooter->position.y == 10);
+    CHECK(other.position.y == 8);
+}
+
+TEST_CASE_METHOD(Orders, "Undo_Should_ReturnOnlyOneFollowerToASharedDiscoveryTile", "[battle][orders]")
+{
+    Unit & first = add(type, 0, {.x = 14, .y = 10});
+    Unit & second = add(type, 0, {.x = 14, .y = 10});
+    shooter->undo = shooter->undoPoint();
+    first.undo = first.undoPoint();
+    second.undo = second.undoPoint();
+    shooter->position.y = 6;
+    first.position.y = 7;
+    second.position.y = 8;
+    undo();
+    REQUIRE(shooter->position.y == 10);
+    CHECK((first.position.y == 10) != (second.position.y == 10));
 }
 
 TEST_CASE_METHOD(Orders, "Undo_Should_RestoreAltitude", "[battle][orders]")

@@ -1,6 +1,7 @@
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
+#include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/simulation.hpp"
@@ -167,6 +168,29 @@ TEST_CASE_METHOD(Rout, "DispatchActivity_Should_ShiftTheDestinationAfterSixBlock
     game->random.counter = 3;
     startMove();
     CHECK(headingFor(48, 1));
+}
+
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StopTheRetreatIfEveryExitRouteIsCutOff", "[battle][rout]")
+{
+    std::ranges::fill(session->map.tiles.view(), Tile{.sealed = true});
+    Tile * start = mapTile(session->map, 30, 30);
+    REQUIRE(start);
+    start->sealed = false;
+    startMove();
+    CHECK(std::ranges::contains(events, Event{battle_event::MotionStopped{.unitIndex = 0}}));
+    REQUIRE(dispatchActivity(*game) == BattleActivityResult::Continue);
+    CHECK(shooter->isActive());
+    CHECK(sameTile(shooter->position, Position{30, 30}));
+    CHECK(shooter->movementPoints == 0);
+}
+
+TEST_CASE_METHOD(Rout, "DispatchActivity_Should_AnimateTheRetreatEvenWhenComputerMovesAreHidden", "[battle][rout]")
+{
+    session->viewer = 1;
+    game->options.watch_ai = 0;
+    startMove();
+    CHECK(std::ranges::contains(events, Event{battle_event::MotionStarted{.unitIndex = 0}}));
+    CHECK(sameTile(shooter->position, Position{30, 30}));
 }
 
 TEST_CASE_METHOD(Rout, "DispatchActivity_Should_StartOnlyOneRoutedUnitAtATime", "[battle][rout]")
