@@ -2,14 +2,18 @@
 #include "fl/battle/battle_game.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/battlefield.hpp"
+#include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
 #include "fl/battle/map.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/state_hash.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
+#include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -75,6 +79,32 @@ struct AiTurn : test_support::TwoUnits
         Tile * ridge = mapTile(session->map, 10, 12);
         REQUIRE(ridge);
         ridge->feature = 0x40;
+    }
+
+    void secondBank(const Weapon & weapon)
+    {
+        foe.count = 2;
+        foe.split = 1;
+        foe.weapon.at(1) = &weapon;
+        foe.weaponsInSlot.at(1) = 1;
+        foe.baseHitChance.at(1) = 80;
+        target->shotsRemaining = 0x11;
+    }
+};
+
+struct AirRaid : AiTurn
+{
+    AirRaid()
+    {
+        session->zoom = 2;
+        session->scenario = 0x1100;
+        foe.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft;
+        target->flags = unit_flag::flyer | unit_flag::strikeCraft;
+        target->movementPoints = 8;
+        target->altitude = board::cruiseAltitude;
+        target->route.goal = target->position;
+        battle->airStrikeUnit = target;
+        recordEvents();
     }
 };
 
@@ -255,16 +285,59 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseTheSecondBankWhenTheFirstCannotR
 {
     const Weapon longGun{.range = 20, .penetration = 50, .rateOfFire = 1};
     gun.range = 3;
-    foe.count = 2;
-    foe.split = 1;
-    foe.weapon.at(1) = &longGun;
-    foe.weaponsInSlot.at(1) = 1;
-    foe.baseHitChance.at(1) = 80;
-    target->shotsRemaining = 0x11;
+    secondBank(longGun);
     decide();
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->shots.front().weapon == &longGun);
     CHECK(target->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseASpottersTargetForTheLaterBankOnlyWithinRange", "[battle][ai]")
+{
+    const auto range = GENERATE(as<uint8_t>{}, 3, 4, 5);
+    CAPTURE(range);
+    const Weapon shell{.flags = weapon_flag::indirectClass, .range = range, .penetration = 50, .rateOfFire = 1};
+    gun.range = 2;
+    secondBank(shell);
+    coverTarget();
+    shooter->flags |= 2U;
+    decide();
+    CHECK(battle->shotCount == (range < 4 ? 0 : 1));
+    CHECK(target->shotsRemaining == (range < 4 ? 0x11 : 1));
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstFiringSolutionWhenTheSecondBankIsShorter", "[battle][ai]")
+{
+    const Weapon shortGun{.range = 3, .penetration = 50, .rateOfFire = 1};
+    secondBank(shortGun);
+    const UnitType cheapTarget{.cost = 10, .flags = unit_type_flag::vehicle};
+    add(cheapTarget, 0, {.x = 10, .y = 16});
+    decide();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().weapon == &gun);
+    CHECK(battle->shots.front().target == 0);
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferTheFirstBankWhenBothCanReach", "[battle][ai]")
+{
+    const Weapon second{.range = 4, .penetration = 100, .rateOfFire = 1};
+    secondBank(second);
+    decide();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().weapon == &gun);
+    CHECK(target->shotsRemaining == 0x10);
+}
+
+TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAnEnemyWithoutACloseCombatPose", "[battle][ai]")
+{
+    timing->closeCombat.front().fill({.ms = {10}, .count = 1});
+    shooter->entrenched = true;
+    foe.closeAssaultFactor = 10;
+    foe.baseHitChance.front() = 10;
+    target->movementPoints = 8;
+    decide();
+    CHECK(battle->shotCount == 1);
+    CHECK_FALSE(target->route.charging);
 }
 
 TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_NotChooseADisabledOrMissingGun", "[battle][ai]")
@@ -343,4 +416,64 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ForgetADetachedFlyerAndContinueOnTh
     decide();
     CHECK(battle->airStrikeUnit == nullptr);
     CHECK(battle->shotCount == 1);
+}
+
+TEST_CASE_METHOD(AirRaid, "GiveAiOrder_Should_LaunchAParkedStrikeCraftAndFireOnEntry", "[battle][ai]")
+{
+    target->position = {.x = 0, .y = -2};
+    target->flags |= unit_flag::destroyed;
+    battle->airStrikeUnit = nullptr;
+    game->random.counter = 0;
+    decide();
+    REQUIRE(std::ranges::contains(events, Event{battle_event::FlyerLaunched{.unitIndex = 1}}));
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().source == 1);
+    CHECK(battle->shots.front().target == 0);
+}
+
+TEST_CASE_METHOD(AirRaid, "GiveAiOrder_Should_RecallStrikeCraftWithoutAPenetrableTarget", "[battle][ai]")
+{
+    type.armour.front().fill(100);
+    decide();
+    CHECK(target->isDestroyed());
+    CHECK(target->position.y == -2);
+    CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(AirRaid, "GiveAiOrder_Should_FlyIntoRangeBeforeAttacking", "[battle][ai]")
+{
+    gun.range = 2;
+    decide();
+    REQUIRE(battle->airStrikeUnit == target);
+    CHECK(staggeredDistance(target->route.goal, shooter->position) <= 2);
+    CHECK(battle->shotCount == 0);
+}
+
+TEST_CASE_METHOD(AirRaid, "GiveAiOrder_Should_RecallStrikeCraftWithNoApproach", "[battle][ai]")
+{
+    gun.range = 2;
+    for (int direction = 0; direction < board::directions; direction++)
+    {
+        const Position next = board::adjacent(target->position, direction);
+        Tile * tile = mapTile(session->map, next.x, next.y);
+        REQUIRE(tile);
+        tile->feature = 0xf0;
+    }
+    decide();
+    CHECK(battle->airStrikeUnit == nullptr);
+    CHECK(target->position.y == -2);
+}
+
+TEST_CASE_METHOD(AirRaid, "GiveAiOrder_Should_UseTheActiveStrikeCraftWhenTheCommittedDetachmentIsSpent", "[battle][ai]")
+{
+    Unit & ground = add(type, 1, {.x = 6, .y = 10});
+    ground.detachment = 1;
+    ground.flags |= unit_flag::done;
+    session->armies.at(1).cards.at(1) = &cheap;
+    commitDetachment();
+    session->selected = session->unitIndex(ground);
+    decide();
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().source == 1);
+    CHECK_FALSE(std::ranges::contains(events, Event{battle_event::FlyerLaunched{.unitIndex = 1}}));
 }
