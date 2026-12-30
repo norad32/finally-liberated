@@ -7,6 +7,7 @@ if(FL_BUILD_GAME)
                 barrage_missile_test.cpp
                 bubble_chukka_test.cpp
                 destruktor_rokkits_test.cpp
+                fire_at_location_test.cpp
                 firing_test.cpp
                 flame_test.cpp
                 kustom_kannon_test.cpp
