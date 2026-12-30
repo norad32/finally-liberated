@@ -99,6 +99,48 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_UnitIsLost", "[battle][or
     CHECK(order(Move{.goal = {.x = 10, .y = 8}}) == rejected(Rejection::WrongUnit));
 }
 
+TEST_CASE_METHOD(Orders, "Submit_Should_RejectComputerOrdersForAnEnemyUnitEvenDuringMovement", "[battle][order]")
+{
+    const BattleOrder issuedOrder = GENERATE(BattleOrder{battle_order::FireAtLocation{.unitIndex = 1}},
+                                             BattleOrder{ChangeAltitude{.unitIndex = 1}},
+                                             BattleOrder{Face{.unitIndex = 1}},
+                                             BattleOrder{battle_order::Unentrench{.unitIndex = 1}},
+                                             BattleOrder{Embark{.unitIndex = 1}},
+                                             BattleOrder{Disembark{.unitIndex = 1}},
+                                             BattleOrder{battle_order::Undo{.unitIndex = 1}},
+                                             BattleOrder{Select{.unitIndex = 1}},
+                                             BattleOrder{battle_order::CycleTarget{.unitIndex = 1}},
+                                             BattleOrder{battle_order::SwitchWeaponSlot{.unitIndex = 1}});
+    CAPTURE(issuedOrder.index());
+    session->armies.front().human = false;
+    battle->activity.move();
+    const uint64_t before = hash();
+    CHECK(order(issuedOrder) == rejected(Rejection::WrongUnit));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_RecordPlayerSettingsDuringTheComputerPhase", "[battle][order]")
+{
+    const BattleOrder setting = GENERATE(BattleOrder{battle_order::SetSpeed{.speed = 3}},
+                                         BattleOrder{battle_order::ShowRange{.mode = 1}},
+                                         BattleOrder{battle_order::SelectBank{.bank = 1}},
+                                         BattleOrder{battle_order::SetFormation{.together = true}});
+    CAPTURE(setting.index());
+    session->armies.front().human = false;
+    OrderLog log;
+    game->orderLog = &log;
+    REQUIRE(order(setting));
+    REQUIRE(log.size() == 1);
+    CHECK(log.front().order.index() == setting.index());
+    CHECK(log.front().hash == hash());
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_ReportNoFlyerForARecallDuringMovement", "[battle][order]")
+{
+    battle->activity.move();
+    CHECK(order(RecallAirStrike{}) == rejected(Rejection::NoFlyer));
+}
+
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "[battle][order]")
 {
     const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {10, 8}}},

@@ -87,6 +87,16 @@ TEST_CASE_METHOD(Patrol, "UpdateRange_Should_RefreshTheFieldOfMovement", "[battl
     CHECK(withinMovement(*session, 6, 0));
 }
 
+TEST_CASE_METHOD(Patrol, "UpdateRange_Should_MarkOnlyAffordableTilesInTheFieldOfMovement", "[battle][range_overlay]")
+{
+    const int points = GENERATE(1, 2, 3);
+    CAPTURE(points);
+    session->battle->rangeOverlay = range_overlay::fieldOfMovement;
+    session->units.front().movementPoints = points;
+    REQUIRE(updateRange(*session));
+    CHECK(((crossing().feature & 1U) != 0U) == (points >= 2));
+}
+
 TEST_CASE_METHOD(Patrol, "WithinMovement_Should_RejectLocationsBeyondTheMap", "[battle][range_overlay]")
 {
     const int column = GENERATE(-1, 9);

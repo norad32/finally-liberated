@@ -79,6 +79,16 @@ TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_LaunchTheStrikeCraftAtCruiseA
     CHECK(craft->altitude == 256);
 }
 
+TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_TryAnotherColumn_If_TheFirstIsBeyondTheMap", "[battle][air_support]")
+{
+    const int width = GENERATE(48, 49);
+    CAPTURE(width);
+    field->map.width = width;
+    game.random.counter = 1;
+    REQUIRE(submit(game, CallAirStrike{}));
+    CHECK(craft->position.x == (width == 48 ? 18 : 48));
+}
+
 TEST_CASE_METHOD(AirSupport, "CallAirStrike_Should_SelectTheStrikeCraft", "[battle][air_support]")
 {
     REQUIRE(submit(game, CallAirStrike{}));
