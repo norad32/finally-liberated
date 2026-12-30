@@ -220,7 +220,7 @@ bool handleDisplayKey(SDL_Window * window, const SDL_KeyboardEvent & key)
     return true;
 }
 
-void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
+void dispatch(Game & game, SDL_Window * window, const SDL_Event & event, bool & pendingFire)
 {
     switch (event.type)
     {
@@ -236,17 +236,38 @@ void dispatch(Game & game, SDL_Window * window, const SDL_Event & event)
 
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            pendingFire = false;
             handleInput(&game,
                         Input{.type = EventType::KeyboardFocus, .key = (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) ? 1 : 0});
             break;
 
         case SDL_EVENT_KEY_DOWN:
+            // A tap fires; holding Ctrl while typing a code must not spend a shot.
+            if ((game.screen == Screen::Battle) && (gameKey(event.key.key) == key_code::keyFire))
+            {
+                if (!event.key.repeat)
+                {
+                    pendingFire = true;
+                }
+                break;
+            }
+
+            pendingFire = false;
             if (!event.key.repeat && !handleDisplayKey(window, event.key))
             {
                 handleInput(&game,
                             Input{.type = EventType::Key,
                                   .key = gameKey(event.key.key),
                                   .controlHeld = (event.key.mod & SDL_KMOD_CTRL) != 0U});
+            }
+
+            break;
+
+        case SDL_EVENT_KEY_UP:
+            if ((gameKey(event.key.key) == key_code::keyFire) && std::exchange(pendingFire, false) &&
+                (game.screen == Screen::Battle))
+            {
+                handleInput(&game, Input{.type = EventType::Key, .key = key_code::keyFire});
             }
 
             break;
@@ -536,6 +557,7 @@ int Display::run(const char * dataRoot, const char * options)
     }
 
     uint32_t previous = game_.now;
+    bool pendingFire = false;
 
     while (!quit_ && (game_.screen != Screen::Closed))
     {
@@ -580,7 +602,7 @@ int Display::run(const char * dataRoot, const char * options)
             return startupOrDisplayFailure;
         }
 
-        dispatch(game_, window_.get(), event);
+        dispatch(game_, window_.get(), event, pendingFire);
     }
 
     return gameClosed;

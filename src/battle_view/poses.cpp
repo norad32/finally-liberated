@@ -6,6 +6,7 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle_view/unit_view.hpp"
 #include "fl/game.hpp"
+#include "fl/ui/battle_view.hpp"
 #include <array>
 #include <cstddef>
 #include <variant>
@@ -128,7 +129,10 @@ void pose(Game & game, const battle_event::RecoilStarted & event)
 
 void pose(Game & game, const battle_event::SquadMemberFell & event)
 {
-    game.session.unitViews.at(event.unitIndex).lossIndices.at(event.squadMember) = event.lossIndex + 1;
+    UnitView & view = game.session.unitViews.at(event.unitIndex);
+    view.lossIndices.at(event.squadMember) = event.lossIndex + 1;
+    view.fallStart.at(event.squadMember) = game.session.battleView->animationTime;
+    view.fallDelay.at(event.squadMember) = game.session.units.at(event.unitIndex).squadMemberDelays.at(event.squadMember);
 }
 
 void pose(Game & game, const battle_event::SystemDamaged & event)

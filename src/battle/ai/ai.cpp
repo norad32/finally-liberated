@@ -269,6 +269,7 @@ void aiOrder(BattleGame & game)
 
         if (best == nullptr)
         {
+            battle->noSelection = true;
             give(game, battle_order::EndPhase{});
             return;
         }

@@ -184,6 +184,8 @@ uint64_t stateHash(const Battlefield & battlefield, const Random & random)
     if (battlefield.battle)
     {
         hash.add(battlefield.battle->activity.code(), battlefield.battle->bank, battlefield.battle->noSelection);
+        const auto & cheats = battlefield.battle->cheats;
+        hash.add(cheats.eyeOfTerror, cheats.cleansingFire, cheats.whiteDwarf);
         addShots(hash, *battlefield.battle);
     }
 

@@ -133,6 +133,8 @@ struct UnitArt
     std::array<std::array<std::array<Pose, game_limits::walkFrames>, record_size::directions>, 3> recoil{};
     using Steps = std::array<Pose, game_limits::walkFrames>;
     using Directions = std::array<Steps, record_size::directions>;
+    Directions squadFall{};
+    Directions entrenchedFall{};
     std::array<Directions, 2> entrenchedRecoil{};
     Directions charge{};
     std::array<Steps, record_size::directions> walk{};

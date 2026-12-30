@@ -350,6 +350,7 @@ public:
             game_->observeTick(now_ - game_->initial_counter, ms);
         }
 
+        view.animationTime += static_cast<uint32_t>(ms);
         view.terrain_dirty |= std::exchange(view.redraw_due, false);
     }
 

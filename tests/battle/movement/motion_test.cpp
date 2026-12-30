@@ -343,6 +343,20 @@ TEST_CASE_METHOD(Squad, "Fire_Should_TurnFromTheLastDisplayedSquadPosition", "[b
     CHECK(shooter->squadMembers.back().y == 337);
 }
 
+TEST_CASE_METHOD(Squad, "Move_Should_ReachTheNextTileAfterTurningToFire", "[battle][motion]")
+{
+    shooter->position.facing = board::standing(3);
+    shooter->squadMemberDelays = {0, 0, 0, 0, 1};
+    type.baseHitChance.front() = 0;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    finish();
+    REQUIRE(shooter->movementPoints >= 2);
+    move(11, 11);
+    finish();
+    CHECK(shooter->position.x == 11);
+    CHECK(shooter->position.y == 11);
+}
+
 TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepTheShotInReserve_If_TheTargetIsLostDuringRotation", "[battle][motion]")
 {
     REQUIRE(submit(*game, battle_order::Fire{.target = 1}));

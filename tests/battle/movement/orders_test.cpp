@@ -688,6 +688,32 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_ArriveAtOnce_If_PlayerCannotSeeTheUni
     CHECK(shooter->position.y == 7);
 }
 
+TEST_CASE_METHOD(WatchedMove, "Move_Should_PauseAnUnseenFlyerAtTheObstacleUntilItHasClimbed", "[battle][orders]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 32;
+    timing->altitude.front().front() = {.ms = 10, .dy = -1};
+    Tile * obstacle = mapTile(session->map, 10, 8);
+    REQUIRE(obstacle);
+    obstacle->feature = 48;
+    REQUIRE(advance());
+    for (int i = 1; i <= 48; i++)
+    {
+        tick();
+        if ((i % 20 == 0) || (i == 48))
+        {
+            poll();
+            CHECK(shooter->position.y == 9);
+            CHECK(shooter->movementPoints == 7);
+        }
+    }
+    tick();
+    poll();
+    CHECK(shooter->position.y == 7);
+    CHECK(shooter->movementPoints == 5);
+}
+
 TEST_CASE_METHOD(WatchedMove, "Move_Should_MoveStepByStep_If_PlayerSeesTheUnit", "[battle][orders]")
 {
     shooter->flags |= 2U;
@@ -900,7 +926,7 @@ TEST_CASE_METHOD(Charge, "Charge_Should_LandBesideTarget_If_UnitIsAlreadyThere",
 
 TEST_CASE_METHOD(Charge, "Charge_Should_FlyOntoTile_If_FlyingUnitBeatsSquad", "[battle][orders]")
 {
-    fly(1);
+    fly(GENERATE(1, 3));
     target->flags |= unit_flag::squad;
     run();
     CHECK(isLost());

@@ -353,6 +353,8 @@ bool startDrive(BattleGame & game, Unit & unit, int d, bool animate)
 
     unit.movementPoints -= cost;
     unit.flags |= unit_flag::inTransit;
+    // A turn to fire can leave the squad set to rotate in place.
+    route.inPlace = false;
     route.active = true;
     route.next = board::adjacent(position, d);
     route.next.facing = board::withFacing(route.charging ? board::charging : board::advancing, d);
@@ -778,7 +780,8 @@ bool routes::followAi(BattleGame & game, Unit & unit)
     {
         started = true;
 
-        if (((unit.flags & unit_flag::waiting) != 0U) || isWatched(game, unit))
+        // A climb starts an animation without reserving the next tile.
+        if (((unit.flags & unit_flag::inTransit) == 0U) || isWatched(game, unit))
         {
             break;
         }
