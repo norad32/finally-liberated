@@ -851,6 +851,12 @@ void activate(Game * game, int command)
 
         game->session.battleView->exposed = game->prompt;
         game->screen = Screen::Battle;
+
+        if (game->session.battleView->leaveAfterError)
+        {
+            game->session.battleView->leaveAfterError = false;
+            battleInput(game, {.type = EventType::Key, .key = key_code::backspace});
+        }
     }
     else
     {

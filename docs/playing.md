@@ -107,7 +107,6 @@ If the game closes straight away, run it from a terminal to see the error.
 ## Known issues
 
 - **Upper-case save names:** if a save slot's file is named `1.DAT`, saving to that save slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
-- **Long lines in the options file:** a line over 255 characters can be misread as an option. Keep comments short.
 - **Missing modes:** network play is unavailable.
 
 For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).

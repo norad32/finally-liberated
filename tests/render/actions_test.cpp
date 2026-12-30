@@ -1,7 +1,16 @@
 #include "support/sprite_files.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 
 using test_support::SpriteFiles;
+
+TEST_CASE_METHOD(SpriteFiles, "LoadPreview_Should_PreferLooseActionSetToArchivedCopy", "[render][actions]")
+{
+    REQUIRE(std::filesystem::create_directory(root / "SET"));
+    write("SET/SET0001.BIN", test_support::actionSet({{.key = 19, .steps = {{.frame = 1}}}}));
+    preview({{.key = 19, .steps = {{.frame = 0}}}});
+    CHECK(pixel(0) == 0x001f);
+}
 
 TEST_CASE_METHOD(SpriteFiles, "LoadPreview_Should_FollowSequentialSteps_If_DirectoryOffsetsAreStale", "[render][actions]")
 {
