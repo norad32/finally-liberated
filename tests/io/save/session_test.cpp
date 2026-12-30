@@ -132,7 +132,7 @@ struct PresetSave : test_support::BattleSave
         return read("0.dat");
     }
 
-    // Whether the options are accepted. The regiments that follow are empty, so no save loads completely.
+    // Empty regiments prevent a full load even with valid options.
     [[nodiscard]] bool reachesEnemyDraw(const std::string & data) const
     {
         write("1.dat", data);

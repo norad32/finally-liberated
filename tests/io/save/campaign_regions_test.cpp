@@ -17,14 +17,12 @@ using test_support::CampaignSave;
 
 // The regional table follows the session, play mode, difficulty and version.
 constexpr size_t regions = 2339;
-// An empty region has names, a place, a scenario and empty lists.
 constexpr size_t scenarioOffset = 89;
 constexpr size_t rewardRegimentOffset = 91;
 constexpr size_t regimentOffset = 97;
 constexpr size_t emptyRegion = 105;
 constexpr size_t stackedRegion = regions + (5 * emptyRegion) + regimentOffset;
 
-// A regiment with one company that has no detachments.
 save_io::SavedRegiment regiment(const char * company)
 {
     save_io::SavedRegiment saved;

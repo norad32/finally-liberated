@@ -25,7 +25,6 @@
 namespace test_support
 {
 
-// The player's second regiment attacks region five, where one or two Ork regiments stand.
 struct CampaignBattle : EditedBattle
 {
     using Bytes = std::vector<uint8_t>;
@@ -72,8 +71,8 @@ struct CampaignBattle : EditedBattle
             region.neighbours.fill(-1);
             region.neighbours.front() = static_cast<int8_t>((i + 1) % map_limits::regionCount);
             append(region);
-            append(uint8_t{0});  // No reward regiment
-            append(uint32_t{0}); // or rewards
+            append(uint8_t{0});
+            append(uint32_t{0});
             const bool both = stacked && (i == target);
             append(static_cast<uint8_t>(both ? 0x82 : 1));
             regions.append_range(regiment(i, defended && (i == target), 1));

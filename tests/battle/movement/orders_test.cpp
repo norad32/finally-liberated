@@ -202,7 +202,6 @@ bool isWaiting(const Unit & unit)
     return (unit.flags & unit_flag::waiting) != 0U;
 }
 
-// A second vehicle stands on the next tile.
 struct Queue : Orders
 {
     Unit * ahead = &add(type, 0, {.x = 10, .y = 9});
@@ -855,7 +854,6 @@ TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_FinishTheRouteAtOnceAfterLosing
 namespace
 {
 
-// The unit charges south while the battle runs.
 struct Charge : Orders
 {
     static constexpr int south = 4;
@@ -871,7 +869,7 @@ struct Charge : Orders
         timing->closeCombat.front().fill({.ms = {10}, .count = 1});
         timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
         timing->altitude.back().at(south) = {.ms = 10, .dy = 1};
-        session->zoom = 2; // The whole map fits, so the view never pans.
+        session->zoom = 2;
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
@@ -1089,8 +1087,8 @@ struct SquadMove : Orders
             timing->walk.at(direction) = {.steps = {{{.ms = 40, .dx = dx.at(direction), .dy = dy.at(direction)}}}, .count = 1};
         }
 
-        shooter->squadMemberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
-        session->zoom = 2;                              // The whole map fits, so the view never pans.
+        shooter->squadMemberDelays = {0, 5, 10, 25, 0};
+        session->zoom = 2;
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
@@ -1117,7 +1115,6 @@ struct SquadMove : Orders
         REQUIRE(isWalking());
     }
 
-    // Returns false if the squad never stops.
     bool finish()
     {
         for (const uint32_t end = now + 20000; now < end;)

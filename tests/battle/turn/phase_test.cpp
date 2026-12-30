@@ -42,7 +42,6 @@ struct ThreeArmies : test_support::TwoUnits
         }
     }
 
-    // Place an objective next to a unit.
     void contest(const Unit & unit) const
     {
         Region & region = session->quickBattleRegion;

@@ -49,7 +49,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
 {
     saveAndExit();
     auto original = read("2.dat");
-    // Mark the unused campaign data in the session header so rebuilding it from defaults would be visible.
+    // Byte 48 belongs to the unused campaign data.
     original.at(48) = 42;
     write("2.dat", original);
     REQUIRE(loadSlot(game.get(), 2));
@@ -346,7 +346,6 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectUnknownBattleType", "[io][s
 namespace
 {
 
-// Saves the battle in the middle of something and loads it again.
 struct Interrupted : QuickBattle
 {
     Unit & unit = game->session.units.front();
@@ -555,7 +554,6 @@ TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SurviveDamagedBytes", "[io][save][
 {
     const auto intact = read("2.dat");
 
-    // Prime steps reach every kind of field without trying all bytes.
     for (size_t offset = 0; offset < intact.size(); offset += offset < battleOffset ? 211 : 3)
     {
         auto damaged = intact;

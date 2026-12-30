@@ -26,7 +26,6 @@ save_io::SavedUnit unit(uint32_t id, uint32_t flags)
     return saved;
 }
 
-// One army with every kind of unit. No game data is needed for any of this.
 save_io::SavedBattle battle()
 {
     save_io::SavedDetachment detachment;
@@ -88,7 +87,6 @@ SaveGame campaign()
     return saved;
 }
 
-// The bytes only stay the same if nothing was lost on the way.
 bool survivesRoundTrip(const SaveGame & saved)
 {
     const auto bytes = encodeSave(saved);
@@ -211,7 +209,6 @@ TEST_CASE("DecodeSave_Should_SurviveDamageAnywhere", "[io][save][snapshot]")
         bytes.at(i) = UINT8_MAX;
         const auto decoded = decodeSave(bytes);
 
-        // Either refused or read without inventing anything.
         REQUIRE((!decoded || (encodeSave(*decoded).size() <= bytes.size())));
     }
 }

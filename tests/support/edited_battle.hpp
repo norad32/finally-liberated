@@ -13,7 +13,6 @@
 namespace test_support
 {
 
-// Edit a complete save so that invalid records reach the loader without passing the save checks.
 struct EditedBattle : QuickBattle
 {
     static save_io::SavedDetachment & detachmentOf(save_io::SavedBattle & battle, int armyIndex)

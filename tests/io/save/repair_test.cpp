@@ -20,7 +20,6 @@
 namespace
 {
 
-// Changes values of a finished save and loads it.
 struct Repair : test_support::QuickBattle
 {
     [[nodiscard]] Repairs loadChanged(auto change) const

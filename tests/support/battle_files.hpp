@@ -15,7 +15,6 @@
 namespace test_support
 {
 
-// Minimal, synthetic resources for entering a Quick Battle through the save loader.
 struct BattleFiles : PrivateDirectory
 {
     BattleFiles()
@@ -167,7 +166,6 @@ private:
 
     void writeSprites() const
     {
-        // Eight facings, with one repeatable drive step per direction.
         static constexpr std::array<int16_t, 8> dx{0, 2, 4, 2, 0, -2, -4, -2};
         static constexpr std::array<int16_t, 8> dy{-2, -1, 0, 1, 2, 1, 0, -1};
         std::vector<Action> vehicle;
@@ -185,7 +183,6 @@ private:
             vehicle.push_back({.key = 0x1000 + i, .steps = {{.dy = 1}}});
         }
 
-        // Reuse the same one-pixel frame for all markers and effects.
         std::vector<Action> effects;
         effects.reserve(7);
 

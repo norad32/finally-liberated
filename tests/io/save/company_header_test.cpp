@@ -43,8 +43,6 @@ struct CompanySave : BattleSave
     {
         auto & session = game->session;
         session.armies.at(1).companies = 2;
-        // Two depleted detachments with different facings in the first
-        // company. The second company has no detachments.
         session.armies.at(1).cards.front() = &card;
         session.armies.at(1).cards.at(1) = &card;
         session.armies.at(1).detachmentFlags.front() = 0x40U;

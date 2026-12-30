@@ -52,7 +52,6 @@ struct ComputerPhase : test_support::TwoUnits
         target->shotsRemaining = 1;
     }
 
-    // The second detachment is cheaper than the first.
     Unit & addDetachment()
     {
         Unit & unit = add(foe, 1, {.x = 12, .y = 14});
@@ -181,7 +180,7 @@ TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_EndPhase_If_EveryDetachmentI
 
 TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][ai]")
 {
-    session->zoom = 2; // The whole map is in view, so the camera stays where it is.
+    session->zoom = 2;
     gun.range = 3;
     target->position = {.x = 10, .y = 18};
     target->movementPoints = 4;

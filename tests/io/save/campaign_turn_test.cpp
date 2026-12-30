@@ -40,7 +40,7 @@ struct StrategicSave : test_support::CampaignBattle
 
     void writeStrategicMap() const
     {
-        // One plane of uncompressed, unclaimed pixels in a 128-byte PCX header.
+        // The zero-filled PCX marks every pixel as unclaimed.
         constexpr int width = 1226;
         constexpr int height = 714;
         auto mask = littleDword(0x0801050a) + littleDword(0) + littleWord(width - 1) + littleWord(height - 1);
