@@ -1,4 +1,4 @@
-#include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/state_hash.hpp"
@@ -14,6 +14,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace
@@ -62,11 +63,11 @@ struct Barrage : test_support::TwoUnits
         game->timers.schedule(battle->animation, battle, 10, 0);
     }
 
-    void fire()
+    [[nodiscard]] bool fire()
     {
         shooter->shotsRemaining = 1;
         battle->bank = weapon_bank::primary;
-        fireSelected(*game, "test");
+        return submit(*game, battle_order::Fire{}).has_value();
     }
 
     void advance(const std::vector<uint32_t> & frames, uint32_t duration)
@@ -80,18 +81,22 @@ struct Barrage : test_support::TwoUnits
         }
     }
 
-    std::vector<uint64_t> play(const std::vector<uint32_t> & frames)
+    auto play(const std::vector<uint32_t> & frames)
     {
-        std::vector<uint64_t> hashes;
+        std::vector<std::pair<bool, uint64_t>> rounds;
 
         for (int order = 0; order < 3; order++)
         {
-            fire();
+            const bool fired = fire();
+            if (order == 0)
+            {
+                REQUIRE(fired);
+            }
             advance(frames, 5000);
-            hashes.push_back(stateHash(*session, game->random));
+            rounds.emplace_back(fired, stateHash(*session, game->random));
         }
 
-        return hashes;
+        return rounds;
     }
 };
 
@@ -122,13 +127,13 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_DialogOpensDuringFlight", "[battle]
     const uint32_t seed = GENERATE(range(0U, 20U));
     Barrage steady{seed};
     Barrage interrupted{seed};
-    interrupted.fire();
+    REQUIRE(interrupted.fire());
     interrupted.advance({10}, 20);
     interrupted.game->screen = Screen::EndPhase;
     interrupted.advance({10}, 3000);
     interrupted.game->screen = Screen::Battle;
     interrupted.advance({10}, 5000);
-    steady.fire();
+    REQUIRE(steady.fire());
     steady.advance({10}, 5000);
     CHECK(stateHash(*interrupted.session, interrupted.game->random) == stateHash(*steady.session, steady.game->random));
 }
@@ -162,8 +167,8 @@ TEST_CASE("PollGame_Should_GiveSameResult_If_CosmeticDrawsAreAdded", "[battle][l
     const uint32_t seed = GENERATE(range(0U, 20U));
     Barrage plain{seed};
     Barrage decorated{seed};
-    plain.fire();
-    decorated.fire();
+    REQUIRE(plain.fire());
+    REQUIRE(decorated.fire());
 
     for (int i = 0; i < 500; i++)
     {

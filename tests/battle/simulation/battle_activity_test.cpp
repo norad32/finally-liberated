@@ -1,5 +1,5 @@
-#include "battle/movement/orders.hpp"
 #include "fl/battle/battle_activity.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/grid.hpp"
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(BattleActivities,
 
 TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_ReturnToIdle_If_VehicleArrives", "[battle][battle-activity]")
 {
-    REQUIRE(issueOrder(*game, 10, 12));
+    REQUIRE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = 12}}));
     REQUIRE(battle->activity.is(BattleActivity::Moving));
     REQUIRE(runUntil(BattleActivity::Idle));
     CHECK(shooter->position.y == 12);
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_LeaveMoving_If_SnapFir
     target->shotsRemaining = target->snapFireShots = 1;
     type.armour.front() = {10, 10, 10, 10, 10};
     shooter->flags |= unit_flag::acted;
-    REQUIRE(issueOrder(*game, 10, 13));
+    REQUIRE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = 13}}));
     bool reacted = false;
 
     for (int i = 0; (i < 500) && !reacted; i++)
@@ -224,7 +224,7 @@ TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_Pause_If_BarrageIsSpen
 TEST_CASE_METHOD(BattleActivities, "BattleActivity_Should_KeepRunningDelay_If_OrderStarts", "[battle][battle-activity]")
 {
     battle->activity.wait(500);
-    REQUIRE(issueOrder(*game, 10, 12));
+    REQUIRE(submit(*game, battle_order::Move{.goal = {.x = 10, .y = 12}}));
     run(10);
     CHECK(((battle->activity.delay() > 0) && (battle->activity.delay() < 500)));
 }
