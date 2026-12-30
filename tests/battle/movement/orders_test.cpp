@@ -2,6 +2,7 @@
 #include "fl/battle/battle_activity.hpp"
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
+#include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
 #include "fl/battle/line_of_sight.hpp"
@@ -16,6 +17,7 @@
 #include "support/two_units.hpp"
 #include <algorithm>
 #include <array>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
@@ -511,6 +513,25 @@ struct WatchedMove : Orders
         // Nobody is left to spot the unit on the way.
         target->flags |= unit_flag::destroyed;
     }
+
+    void infantry()
+    {
+        type.flags = unit_type_flag::infantry;
+        shooter->flags |= unit_flag::squad;
+        timing->walk.front() = {.steps = {{{.ms = 40, .dy = -2}}}, .count = 1};
+        shooter->squadMemberDelays = {0, 5, 10, 25, 0};
+    }
+
+    void ambush()
+    {
+        target->flags = 2U;
+        foe.flags = unit_type_flag::vehicle;
+        foe.count = 1;
+        foe.weapon.front() = &gun;
+        foe.weaponsInSlot.front() = 1;
+        foe.baseHitChance.front() = 80;
+        target->shotsRemaining = target->snapFireShots = 1;
+    }
 };
 
 } // namespace
@@ -526,6 +547,122 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_MoveStepByStep_If_PlayerSeesTheUnit",
     shooter->flags |= 2U;
     REQUIRE(advance());
     CHECK(shooter->position.y > 7);
+}
+
+TEST_CASE_METHOD(WatchedMove, "Move_Should_RefuseAnUnreachableComputerDestination", "[battle][orders]")
+{
+    const int column = GENERATE(-1, 10, 24);
+    CAPTURE(column);
+    for (int direction = 0; direction < board::directions; direction++)
+    {
+        const Position next = board::adjacent(shooter->position, direction);
+        Tile * tile = mapTile(session->map, next.x, next.y);
+        REQUIRE(tile);
+        tile->sealed = true;
+    }
+    CHECK_FALSE(move(column, 7));
+    CHECK(sameTile(shooter->position, Position{10, 10}));
+    CHECK(shooter->movementPoints == 8);
+}
+
+TEST_CASE_METHOD(WatchedMove, "Move_Should_LeaveAnUnseenUnitFacingAnUnaffordableFirstStep", "[battle][orders]")
+{
+    const bool squad = GENERATE(false, true);
+    const int facing = GENERATE(0, 4);
+    CAPTURE(squad, facing);
+    if (squad)
+    {
+        infantry();
+    }
+    shooter->position.facing = board::standing(facing);
+    shooter->movementPoints = 1;
+    REQUIRE(advance());
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->position.facing == board::advancing);
+    CHECK(shooter->movementPoints == 1);
+    CHECK(shooter->route.rotating == (squad && facing != 0));
+}
+
+TEST_CASE_METHOD(WatchedMove, "Move_Should_StopAnUnseenWideVehicleAtItsLastAffordableTile", "[battle][orders]")
+{
+    const int points = GENERATE(3, 4, 5);
+    CAPTURE(points);
+    type.flags |= unit_type_flag::wide;
+    type.footprintByFacing.fill(0x10);
+    type.combinedFootprint = 0x10;
+    shooter->movementPoints = points;
+    REQUIRE(advance());
+    CHECK(shooter->position.y == (points < 4 ? 9 : 8));
+    CHECK(shooter->movementPoints == (points == 4 ? 0 : 1));
+}
+
+TEST_CASE_METHOD(WatchedMove, "Move_Should_AnimateTheArrivalHalfOfTheFirstStepSeenByAnEnemy", "[battle][orders]")
+{
+    const bool squad = GENERATE(false, true);
+    CAPTURE(squad);
+    if (squad)
+    {
+        infantry();
+    }
+    target->flags = 2U;
+    recordEvents();
+    REQUIRE(advance());
+    REQUIRE(shooter->position.y == 9);
+    CHECK(shooter->route.active);
+    CHECK_FALSE(std::ranges::contains(events, Event{battle_event::ArrivedUnseen{.unitIndex = 0}}));
+}
+
+TEST_CASE_METHOD(WatchedMove, "Move_Should_AllowSnapFireBetweenStepsWhenWatchingIsOff", "[battle][orders]")
+{
+    game->options.watch_ai = 0;
+    ambush();
+    REQUIRE(advance());
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().source == 1);
+    CHECK(shooter->position.y == 9);
+    CHECK(shooter->movementPoints == 6);
+    CHECK_FALSE(shooter->route.active);
+}
+
+TEST_CASE_METHOD(WatchedMove, "DispatchActivity_Should_WaitForRecoilBeforeStartingTheComputerRoute", "[battle][orders]")
+{
+    shooter->recoil = 1;
+    REQUIRE(advance());
+    poll();
+    CHECK(shooter->position.y == 10);
+    CHECK(shooter->movementPoints == 8);
+    CHECK(battle->activity.is(BattleActivity::Moving));
+}
+
+TEST_CASE_METHOD(WatchedMove, "DispatchActivity_Should_ResumeAfterRecoilOnlyWithMovementAndAWorkingDrive", "[battle][orders]")
+{
+    const int points = GENERATE(0, 6);
+    const bool damaged = GENERATE(false, true);
+    CAPTURE(points, damaged);
+    shooter->recoil = 1;
+    REQUIRE(advance());
+    shooter->recoil = 0;
+    shooter->movementPoints = points;
+    if (damaged)
+    {
+        shooter->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
+    }
+    poll();
+    CHECK(shooter->position.y == ((points == 0 || damaged) ? 10 : 7));
+    CHECK(sameTile(shooter->position, shooter->route.goal));
+}
+
+TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_FinishTheRouteAtOnceAfterLosingSightOfTheMover", "[battle][orders]")
+{
+    shooter->flags |= 2U;
+    REQUIRE(advance());
+    REQUIRE(shooter->route.active);
+    for (int i = 0; (i < 100) && (shooter->position.y == 10); ++i)
+    {
+        tick();
+    }
+    CHECK(shooter->position.y == 7);
+    CHECK(shooter->movementPoints == 2);
 }
 
 namespace
