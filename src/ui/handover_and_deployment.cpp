@@ -26,7 +26,8 @@ namespace
 
 bool handleExit(Game * game, Input input)
 {
-    if ((input.type == EventType::Quit) || ((input.type == EventType::Key) && (input.key == key_code::escape)))
+    if ((input.type == EventType::Quit) ||
+        ((game->screen == Screen::Briefing) && (input.type == EventType::Key) && (input.key == key_code::escape)))
     {
         endSession(game);
 
@@ -111,7 +112,7 @@ void handleButton(Game * game, Input input, Session * session)
             game->pressed = static_cast<int>(onButton);
         }
 
-        if (((input.type == EventType::Key) && (input.key == key_code::enter)) ||
+        if (((input.type == EventType::Key) && ((input.key == key_code::enter) || (input.key == key_code::escape))) ||
             ((input.type == EventType::Up) && (game->pressed != 0) && onButton))
         {
             battle_sound::confirm(*game);

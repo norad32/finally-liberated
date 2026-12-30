@@ -41,7 +41,8 @@ class Arena
         Battlefield & battlefield = *battlefield_;
         Unit & unit = battlefield.units.at(battlefield.count);
         unit = Unit{};
-        unit.id = UnitId{static_cast<uint32_t>(++battlefield.count)};
+        battlefield.count++;
+        unit.id = UnitId{static_cast<uint32_t>(battlefield.count)};
         unit.unitType = &tank_;
         unit.timing = timing_.get();
         unit.armyIndex = armyIndex;

@@ -29,8 +29,15 @@ add_subdirectory(audio)
 
 if(FL_BUILD_GAME)
     add_subdirectory(media)
-    target_link_libraries(fl_game PRIVATE
-        fl_media fl_ui fl_render fl_audio fl_campaign fl_battle fl_io fl_platform
-    )
+    target_link_libraries(
+        fl_game
+        PRIVATE fl_media
+                fl_ui
+                fl_render
+                fl_audio
+                fl_campaign
+                fl_battle
+                fl_io
+                fl_platform)
     add_subdirectory(app)
 endif()

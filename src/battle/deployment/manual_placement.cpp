@@ -6,6 +6,7 @@
 #include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
@@ -126,7 +127,32 @@ void arrangeFormation(std::span<Unit> units, int facing, int width)
     }
 }
 
-bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const Unit & first)
+void findVacancy(const Battlefield & battlefield, Unit & unit, int facing, std::span<const Position> saved)
+{
+    for (const Position position : saved)
+    {
+        if (canDeployAt(battlefield, unit, position.x, position.y))
+        {
+            unit.position = {.x = position.x, .y = position.y, .facing = board::standing(facing)};
+            return;
+        }
+    }
+
+    const Map & map = battlefield.map;
+    for (int x = 0; x < map.width; x++)
+    {
+        for (int y = -map_limits::rowBias; y < map.height - map_limits::rowBias; y++)
+        {
+            if (canDeployAt(battlefield, unit, x, y))
+            {
+                unit.position = {.x = x, .y = y, .facing = board::standing(facing)};
+                return;
+            }
+        }
+    }
+}
+
+void placeFormation(Battlefield & battlefield, int x, int y, int facing, const Unit & first)
 {
     std::array<Position, record_size::unitsPerCard> saved{};
     int n = 0;
@@ -140,7 +166,7 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const U
         }
 
         saved.at(n) = battlefield.units.at(battlefield.selected + n).position;
-        battlefield.units.at(battlefield.selected + n).position = Position{.x = 0, .y = -3, .facing = 0};
+        battlefield.units.at(battlefield.selected + n).position = {.x = 0, .y = -3, .facing = saved.at(n).facing};
     }
 
     arrangeFormation(std::span{battlefield.units}.subspan(static_cast<size_t>(battlefield.selected), static_cast<size_t>(n)),
@@ -161,46 +187,30 @@ bool placeFormation(Battlefield & battlefield, int x, int y, int facing, const U
 
     for (int i = 0; i < n; i++)
     {
-        if (battlefield.units.at(battlefield.selected + i).position.y >= 0)
+        Unit & unit = battlefield.units.at(battlefield.selected + i);
+        if (unit.position.y >= 0)
         {
             continue;
         }
 
-        for (int j = -1; j < n; j++)
+        const Position previous = saved.at(i);
+        if (canDeployAt(battlefield, unit, previous.x, previous.y))
         {
-            const Position position = saved.at(j < 0 ? i : j);
-
-            if (canDeployAt(battlefield, battlefield.units.at(battlefield.selected + i), position.x, position.y))
-            {
-                battlefield.units.at(battlefield.selected + i).position =
-                    Position{.x = position.x, .y = position.y, .facing = board::standing(facing)};
-                break;
-            }
+            unit.position = {.x = previous.x, .y = previous.y, .facing = board::standing(facing)};
+            continue;
         }
 
-        if (battlefield.units.at(battlefield.selected + i).position.y < 0)
-        {
-            for (int j = 0; j < n; j++)
-            {
-                battlefield.units.at(battlefield.selected + j).position = saved.at(j);
-            }
-
-            return false;
-        }
+        findVacancy(battlefield, unit, facing, std::span{saved}.first(n));
     }
 
     for (int i = 0; i < n; i++)
     {
         placeFlyer(battlefield, battlefield.units.at(battlefield.selected + i));
     }
-
-    return true;
 }
 
 } // namespace
 
-/* Vacate the entire detachment before testing offsets. An unavailable tile falls back to
-   the unit's old position, then the others' positions. */
 bool placeSelected(Battlefield & battlefield, int x, int y, int facing)
 {
     Unit & first = battlefield.units.at(battlefield.selected);
@@ -222,5 +232,6 @@ bool placeSelected(Battlefield & battlefield, int x, int y, int facing)
         return true;
     }
 
-    return placeFormation(battlefield, x, y, facing, first);
+    placeFormation(battlefield, x, y, facing, first);
+    return true;
 }

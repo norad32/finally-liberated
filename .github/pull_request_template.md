@@ -1,40 +1,43 @@
 <!--
-Choose the current release branch as the base, for example release/v0.2.0, not main.
-For a release into main, leave the description blank. The release workflow adds the
-changelog automatically. Keep any issue links outside the release notes. See docs/releasing.md.
-Keep one topic per pull request. The title says what it does,
-for example "Stop Undo from stacking two units".
-Texts in these comments aren't shown, so you can leave them in.
+Choose the current release branch as the base. Only releases go into main.
+For a release, leave the description blank. The workflow fills it in from the
+changelog. Keep issue links outside the release notes. See docs/releasing.md.
+
+Keep each pull request to one topic. Give it a title that says what changes,
+such as "Stop Undo from stacking two units".
+GitHub hides these comments, so you can leave them in.
 -->
 
 ## Why
 
-<!-- The problem this solves. Link its issue, for example #12. -->
+<!-- What problem does this solve? Link the relevant issues, for example #12. -->
 
 ## Changes
 
 <!--
-What players will notice, then how it works. Where should a reviewer look first?
-Mention what is still missing. For visible changes, add pictures from before and after.
+Start with what players will notice, then explain how it works.
+Where should a reviewer start looking? What's still missing?
+If the change is visible, include before and after screenshots.
 -->
 
 ## Original game
 
 <!--
-How the Windows game behaves here, and how you know: played it, manual, or a save.
-Say so if you differ from it on purpose. If this doesn't touch the game, write "Not affected".
+What does the Windows game do in the same situation? Tell us how you checked,
+for example by playing it, reading the manual or loading a save.
+Explain any deliberate differences. If this doesn't affect the game, write "Not affected".
 -->
 
 ## Testing
 
 <!--
-What you played or loaded, and what happened. Attach a save as a ZIP file if it helps.
-If you changed saves, load an older one and one from Windows.
-You don't need to list the automated tests: they run on every pull request.
+What did you play or load, and what happened? Attach a save as a ZIP file if it helps.
+If you changed how saves work, try loading both an older save and one from the original game.
+The automated tests run on every pull request, so you can skip listing them here.
 -->
 
 ## Checklist
 
-- [ ] The pull request description links each issue this resolves
-- [ ] Changes that players notice are in `CHANGELOG.md`
-- [ ] No files from the original game are included
+- [ ] I've linked each issue this resolves in the description.
+- [ ] I've added any changes players will notice to `Unreleased` in `CHANGELOG.md`.
+- [ ] I haven't included any files from the original game.

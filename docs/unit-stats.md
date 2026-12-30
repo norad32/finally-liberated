@@ -8,16 +8,17 @@
 | Cost | Resource points per unit. Detachment costs can differ. |
 | Move | Movement rate shown in the Codex |
 | CAF | Close Assault Factor |
-| Armour | Average front/side/rear ratings |
-| Hits | Structural limits above one |
-| Range | Maximum distance in tiles unless a minimum is also shown |
-| R | Rate of fire. Multiplies the number of shots against infantry, cavalry and bikes, or the area affected by indirect fire. |
+| Armour | Average armour ratings for the front, side and rear, in that order |
+| Hits | Hits the unit can take, shown for values above one |
+| Range | Maximum range in tiles. Some weapons also have a minimum range. |
+| R | Rate of fire. Against infantry, cavalry and bikes, it multiplies the number of shots. For indirect fire, it multiplies the area affected. |
 | Pen | Armour penetration. A dash means the Codex shows no rating. |
 | Hit | Base chance to hit before modifiers |
 
-In the weapon tables, `×` gives the total quantity across all weapon slots. No
-multiplier means one. Knight Paladin and Wildboyz appear in `UNIT.DAT` but
-not in the Codex list.
+On the Lascannon row, `Land Raider ×4` means four across all slots.
+The Predator has no multiplier, so it carries one.
+
+Knight Paladin and Wildboyz appear in `UNIT.DAT` but not in the Codex.
 
 ## Imperials
 
@@ -102,9 +103,6 @@ not in the Codex list.
 
 ### Imperial optional weapons
 
-Deathstrike carries one missile. Warhound has two configurable weapon slots, Reaver
-three and Warlord four. Weapon choices depend on the weapon slot.
-
 | Weapon | Range | R | Pen | Hit | Compatible units |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Barrage missile | 80 | 1 | 75 | 40% | Deathstrike |
@@ -171,8 +169,6 @@ three and Warlord four. Weapon choices depend on the weapon slot.
 | Wildboyz | 15 | 8 | 3 | 5/5/5 | - | - |
 
 ### Ork weapons
-
-The Dragster has no listed weapon. The Gutbuster can fire ball or explosive rounds.
 
 | Weapon | Range | R | Pen | Hit | Equipped units |
 | --- | ---: | ---: | ---: | ---: | --- |

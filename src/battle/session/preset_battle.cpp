@@ -188,6 +188,7 @@ bool beginTutorial(Game * game)
 
 bool beginCampaign(Game * game)
 {
+    game->session.campaignTurn = 0;
     campaign_view::playScene(game, "video/Scene1.smk");
     return beginPreset(game, true);
 }

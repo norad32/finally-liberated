@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
+### Fixed
+
+- During deployment, a unit that cannot fit into its new formation or use a tile vacated by its detachment takes the first free tile it can use in a deployment area. ([#184](https://github.com/norad32/finally-liberated/issues/184))
+- After losing the defence on campaign turn 9, a surviving regiment can attack first and the battle autosave works again. ([#31](https://github.com/norad32/finally-liberated/issues/31))
+- Mobile Ork regiments attack when they meet one of your regiments after campaign turn 9. ([#32](https://github.com/norad32/finally-liberated/issues/32))
+- After a successful defence, destroyed detachments leave free detachment slots and damaged detachments keep their surviving units. ([#33](https://github.com/norad32/finally-liberated/issues/33))
+- Starting a new campaign resets the campaign turn to 0, even after loading a save. ([#42](https://github.com/norad32/finally-liberated/issues/42))
+- On the Regiment Screen in a campaign, click an empty company slot or the add-company button to hire a company commander. ([#34](https://github.com/norad32/finally-liberated/issues/34))
+- The Company Screen shows the Land Raider Squadron preview, and all three Land Raiders can deploy. ([#167](https://github.com/norad32/finally-liberated/issues/167))
+- Pressing `Esc` during Player Handover starts the next player's phase instead of ending the battle. ([#115](https://github.com/norad32/finally-liberated/issues/115))
+- Back, Exit and `Esc` close the battle options and show a warning if the options cannot be saved. ([#116](https://github.com/norad32/finally-liberated/issues/116))
+- Long comments in `epic.ini` can no longer change options such as `UseGrid`. ([#96](https://github.com/norad32/finally-liberated/issues/96))
+- In Quick Battle, the Company Screen or Regiment Screen stays open and explains why an army cannot deploy if it has only strike craft or too few small units to defend in Relief. ([#41](https://github.com/norad32/finally-liberated/issues/41))
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
@@ -111,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loading and saving original save games.
 - Packages for Arch Linux and Ubuntu 26.04, and an AppImage.
 
-[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/norad32/finally-liberated/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/norad32/finally-liberated/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/norad32/finally-liberated/releases/tag/v0.1.0

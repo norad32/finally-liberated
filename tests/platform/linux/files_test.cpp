@@ -78,6 +78,22 @@ TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_IgnoreValuesOutsideOption
     CHECK(options.music == 54);
 }
 
+TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_IgnoreAnOptionAtTheEndOfALongComment", "[platform][profile]")
+{
+    write("epic.ini", "[Options]\r\nUseGrid=0\r\n;" + std::string(254, 'a') + "UseGrid=1\r\n");
+    Options options{};
+    REQUIRE(readOptions((root / "epic.ini").c_str(), &options));
+    CHECK(options.grid == 0);
+}
+
+TEST_CASE_METHOD(PrivateDirectory, "ReadOptions_Should_ReadTheNextLineAfterALongComment", "[platform][profile]")
+{
+    write("epic.ini", "[Options]\n;" + std::string(509, 'a') + "[Other]\nUseGrid=1");
+    Options options{};
+    REQUIRE(readOptions((root / "epic.ini").c_str(), &options));
+    CHECK(options.grid == 1);
+}
+
 TEST_CASE_METHOD(PrivateDirectory, "WriteOptions_Should_PreserveUnrelatedSections", "[platform][profile]")
 {
     constexpr std::string_view unrelated = "[Other]\n; keep this line\nMusicVol=9\n";

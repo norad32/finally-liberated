@@ -3,6 +3,7 @@
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/playback.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/core/input.hpp"
 #include "fl/game.hpp"
@@ -14,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <optional>
 
 namespace
@@ -194,6 +196,53 @@ TEST_CASE("PlayBack_Should_ReportFirstDifference_If_DiceDiffer", "[battle][repla
 
     ReplayBattle copy{8};
     CHECK(playBack(*copy.game, log) == 0);
+}
+
+TEST_CASE("PlayBack_Should_StopBeforeTheFirstOrderThatNeedsAPausedClock", "[battle][replay]")
+{
+    ReplayBattle replay;
+    replay.game->screen = Screen::EndPhase;
+    const OrderLog log{{.step = replay.battle->step + 1, .order = battle_order::SetFormation{.together = true}}};
+    REQUIRE_FALSE(replay.session->moveInFormation);
+    CHECK(playBack(*replay.game, log) == 0);
+    CHECK_FALSE(replay.session->moveInFormation);
+}
+
+TEST_CASE("PlayBack_Should_ReportTheFirstOrderAfterTheBattleHasEnded", "[battle][replay]")
+{
+    OrderLog log;
+    ReplayBattle original;
+    original.game->orderLog = &log;
+    original.order(battle_order::SetFormation{.together = true});
+    REQUIRE(log.size() == 1);
+    auto finished = std::make_unique<Game>();
+    REQUIRE_FALSE(finished->session.battle);
+    CHECK(playBack(*finished, log) == 0);
+    CHECK_FALSE(finished->session.moveInFormation);
+}
+
+TEST_CASE("PlayBack_Should_StopAdvancingTheClockWhenReviewEnds", "[battle][replay]")
+{
+    OrderLog log;
+    ReplayBattle original;
+    original.game->orderLog = &log;
+    original.run(3);
+    original.order(battle_order::SetFormation{.together = true});
+    REQUIRE(log.size() == 1);
+    REQUIRE(log.front().step > 1);
+    test_support::TwoUnits replay;
+    replay.game->root = FL_TEST_DIRECTORY;
+    replay.game->screen = Screen::Battle;
+    replay.game->timers.schedule(replay.battle->animation, replay.battle, 10, 0);
+    replay.session->armyCount = 2;
+    replay.session->currentPlayer = replay.session->viewer = 1;
+    replay.session->review = 1;
+    replay.session->selected = 1;
+    replay.target->detached = true;
+    replay.target->flags |= unit_flag::destroyed;
+    replay.battle->activity.finishUnit(1);
+    CHECK(playBack(*replay.game, log) == 0);
+    CHECK_FALSE(replay.session->battle);
 }
 
 TEST_CASE("OrderLog_Should_LeaveOutOrdersOfTheComputer", "[battle][replay]")

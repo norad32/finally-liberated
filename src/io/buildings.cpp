@@ -23,8 +23,8 @@ bool read(Reader & reader, Map & map)
 
 bool restore(std::span<const BuildingRecord> records, Map & map)
 {
-    map.buildings = static_cast<int>(records.size());
     map.objects.allocate(records.size());
+    map.buildings = static_cast<int>(map.objects.view().size());
 
     if (!records.empty() && !map.objects)
     {

@@ -153,7 +153,7 @@ bool attackRegion(Game * game, int region)
 
     const Region * target = &old->regions.at(region);
 
-    if ((target->enemy.detachmentCount == 0) || (strpbrk(target->map.data(), "/\\:") != nullptr) ||
+    if (((target->enemy.detachmentCount == 0) && target->mobile.empty()) || (strpbrk(target->map.data(), "/\\:") != nullptr) ||
         (strstr(target->map.data(), "..") != nullptr))
     {
         return false;

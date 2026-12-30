@@ -1,11 +1,13 @@
-#include "battle/weapons/firing.hpp"
+#include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/impact.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 namespace
 {
@@ -23,8 +25,9 @@ struct ForceBubble : test_support::Impact
     bool fire()
     {
         battle->shotCount = 0;
+        battle->activity.rest();
         shooter->shotsRemaining = 1;
-        return fireBank(*game, *shooter, *target, 0, false);
+        return submit(*game, battle_order::Fire{.target = 1}).has_value();
     }
 
     [[nodiscard]] static bool isInForceBubble(const Unit & unit) { return (unit.flags & unit_flag::inForceBubble) != 0U; }
@@ -32,25 +35,19 @@ struct ForceBubble : test_support::Impact
 
 } // namespace
 
-TEST_CASE_METHOD(ForceBubble, "FireBank_Should_PutTargetInForceBubble_If_ChukkaFires", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_PutTargetInForceBubble_If_EitherChukkaRollSucceeds", "[battle][weapons]")
 {
     type.weapon.front() = &chukka;
-    int forceBubbles = 0;
-
-    for (int i = 0; i < 200; i++)
-    {
-        target->flags &= ~unit_flag::inForceBubble;
-        REQUIRE(fire());
-        forceBubbles += isInForceBubble(*target) ? 1 : 0;
-    }
-
-    // Two chances of one in four each.
-    CHECK(forceBubbles > 60);
-    CHECK(forceBubbles < 120);
+    // The first roll succeeds at 0, the second at 1 and neither at 3.
+    const auto counter = GENERATE(0U, 1U, 3U);
+    CAPTURE(counter);
+    game->random.counter = counter;
+    REQUIRE(fire());
+    CHECK(isInForceBubble(*target) == (counter != 3U));
     CHECK_FALSE(target->isDestroyed());
 }
 
-TEST_CASE_METHOD(ForceBubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfantry", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_FireNothing_If_ChukkaTargetsInfantry", "[battle][weapons]")
 {
     type.weapon.front() = &chukka;
     makeSquad();
@@ -59,7 +56,19 @@ TEST_CASE_METHOD(ForceBubble, "FireBank_Should_FireNothing_If_ChukkaTargetsInfan
     CHECK(shooter->shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(ForceBubble, "FireBank_Should_HitShooter_If_ItIsInForceBubble", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "AdvanceProjectiles_Should_LeaveTheForceBubbleInPlace_If_TheBeamEnds", "[battle][weapons]")
+{
+    type.weapon.front() = &chukka;
+    game->random.counter = 0;
+    REQUIRE(fire());
+    REQUIRE(isInForceBubble(*target));
+    REQUIRE(battle->shotCount > 0);
+    finishVolley();
+    CHECK(isInForceBubble(*target));
+    CHECK_FALSE(target->isDestroyed());
+}
+
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_HitShooter_If_ItIsInForceBubble", "[battle][weapons]")
 {
     type.baseHitChance.front() = 0;
     shooter->flags |= unit_flag::inForceBubble;
@@ -70,7 +79,22 @@ TEST_CASE_METHOD(ForceBubble, "FireBank_Should_HitShooter_If_ItIsInForceBubble",
     CHECK_FALSE(isInForceBubble(*shooter));
 }
 
-TEST_CASE_METHOD(ForceBubble, "FireBank_Should_HitTargetAgain_If_ForceBubbleIsGone", "[battle][weapons]")
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_ForceOnlyTheFirstHitOfABurstInsideAForceBubble", "[battle][weapons]")
+{
+    makeSquad();
+    type.flags = unit_type_flag::vehicle;
+    type.baseHitChance.front() = 0;
+    gun.rateOfFire = 3;
+    game->random.counter = 1;
+    shooter->flags |= unit_flag::inForceBubble;
+    REQUIRE(fire());
+    REQUIRE(battle->shotCount == 1);
+    const auto & shot = battle->shots.front();
+    REQUIRE(shot.target == 0);
+    CHECK(shot.hits == 1);
+}
+
+TEST_CASE_METHOD(ForceBubble, "Fire_Should_HitTargetAgain_If_ForceBubbleIsGone", "[battle][weapons]")
 {
     shooter->flags |= unit_flag::inForceBubble;
     REQUIRE(fire());
@@ -82,7 +106,7 @@ TEST_CASE_METHOD(ForceBubble, "FireAtLocation_Should_HitOwnTile_If_ShooterIsInFo
 {
     gun.flags = weapon_flag::indirectClass;
     shooter->flags |= unit_flag::inForceBubble;
-    REQUIRE(fireAtLocation(*game, target->position));
+    REQUIRE(submit(*game, battle_order::FireAtLocation{.tile = target->position}));
     REQUIRE(battle->shotCount == 1);
     CHECK(battle->shots.front().tile.x == shooter->position.x);
     CHECK(battle->shots.front().tile.y == shooter->position.y);

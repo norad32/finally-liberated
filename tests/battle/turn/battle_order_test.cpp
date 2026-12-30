@@ -3,6 +3,7 @@
 #include "fl/battle/battle_order.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/simulation.hpp"
 #include "fl/battle/state.hpp"
 #include "fl/battle/state_hash.hpp"
@@ -10,6 +11,7 @@
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
 #include <algorithm>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
@@ -20,6 +22,7 @@ namespace
 {
 
 using battle_order::CallAirStrike;
+using battle_order::ChangeAltitude;
 using battle_order::Charge;
 using battle_order::CycleUnit;
 using battle_order::Disembark;
@@ -57,11 +60,24 @@ TEST_CASE_METHOD(Orders, "Submit_Should_ChangeNothing_If_AnotherOrderIsUnderWay"
 {
     const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {.x = 10, .y = 8}}},
                                              BattleOrder{Fire{.target = 1}},
+                                             BattleOrder{battle_order::FireAtLocation{.tile = {10, 14}}},
                                              BattleOrder{Charge{.target = 1}},
+                                             BattleOrder{ChangeAltitude{.change = 16}},
                                              BattleOrder{Face{.facing = 3}},
+                                             BattleOrder{Entrench{}},
+                                             BattleOrder{battle_order::Unentrench{}},
                                              BattleOrder{MarkUnitDone{}},
+                                             BattleOrder{Embark{.transport = 1}},
+                                             BattleOrder{Disembark{}},
+                                             BattleOrder{battle_order::Undo{}},
+                                             BattleOrder{Select{}},
                                              BattleOrder{CycleUnit{}},
+                                             BattleOrder{battle_order::CycleTarget{}},
+                                             BattleOrder{battle_order::SwitchWeaponSlot{}},
+                                             BattleOrder{CallAirStrike{}},
+                                             BattleOrder{FinishDetachment{}},
                                              BattleOrder{EndPhase{}});
+    CAPTURE(issuedOrder.index());
     shooter->undo.valid = true;
     battle->activity.move();
     const uint64_t before = hash();
@@ -83,11 +99,81 @@ TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_UnitIsLost", "[battle][or
     CHECK(order(Move{.goal = {.x = 10, .y = 8}}) == rejected(Rejection::WrongUnit));
 }
 
+TEST_CASE_METHOD(Orders, "Submit_Should_RejectComputerOrdersForAnEnemyUnitEvenDuringMovement", "[battle][order]")
+{
+    const BattleOrder issuedOrder = GENERATE(BattleOrder{battle_order::FireAtLocation{.unitIndex = 1}},
+                                             BattleOrder{ChangeAltitude{.unitIndex = 1}},
+                                             BattleOrder{Face{.unitIndex = 1}},
+                                             BattleOrder{battle_order::Unentrench{.unitIndex = 1}},
+                                             BattleOrder{Embark{.unitIndex = 1}},
+                                             BattleOrder{Disembark{.unitIndex = 1}},
+                                             BattleOrder{battle_order::Undo{.unitIndex = 1}},
+                                             BattleOrder{Select{.unitIndex = 1}},
+                                             BattleOrder{battle_order::CycleTarget{.unitIndex = 1}},
+                                             BattleOrder{battle_order::SwitchWeaponSlot{.unitIndex = 1}});
+    CAPTURE(issuedOrder.index());
+    session->armies.front().human = false;
+    battle->activity.move();
+    const uint64_t before = hash();
+    CHECK(order(issuedOrder) == rejected(Rejection::WrongUnit));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_RecordPlayerSettingsDuringTheComputerPhase", "[battle][order]")
+{
+    const BattleOrder setting = GENERATE(BattleOrder{battle_order::SetSpeed{.speed = 3}},
+                                         BattleOrder{battle_order::ShowRange{.mode = 1}},
+                                         BattleOrder{battle_order::SelectBank{.bank = 1}},
+                                         BattleOrder{battle_order::SetFormation{.together = true}});
+    CAPTURE(setting.index());
+    session->armies.front().human = false;
+    OrderLog log;
+    game->orderLog = &log;
+    REQUIRE(order(setting));
+    REQUIRE(log.size() == 1);
+    CHECK(log.front().order.index() == setting.index());
+    CHECK(log.front().hash == hash());
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_ReportNoFlyerForARecallDuringMovement", "[battle][order]")
+{
+    battle->activity.move();
+    CHECK(order(RecallAirStrike{}) == rejected(Rejection::NoFlyer));
+}
+
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_BattleIsBeingReviewed", "[battle][order]")
 {
+    const BattleOrder issuedOrder = GENERATE(BattleOrder{Move{.goal = {10, 8}}},
+                                             BattleOrder{Fire{.target = 1}},
+                                             BattleOrder{battle_order::FireAtLocation{.tile = {10, 14}}},
+                                             BattleOrder{Charge{.target = 1}},
+                                             BattleOrder{ChangeAltitude{.change = 16}},
+                                             BattleOrder{Face{.facing = 3}},
+                                             BattleOrder{Entrench{}},
+                                             BattleOrder{battle_order::Unentrench{}},
+                                             BattleOrder{MarkUnitDone{}},
+                                             BattleOrder{Embark{.transport = 1}},
+                                             BattleOrder{Disembark{}},
+                                             BattleOrder{battle_order::Undo{}},
+                                             BattleOrder{CallAirStrike{}},
+                                             BattleOrder{FinishDetachment{}});
+    CAPTURE(issuedOrder.index());
     session->review = 1;
-    CHECK(order(MarkUnitDone{}) == rejected(Rejection::BattleOver));
-    CHECK(order(CycleUnit{}));
+    const auto before = hash();
+    CHECK(order(issuedOrder) == rejected(Rejection::BattleOver));
+    CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Submit_Should_AllowCyclingUnitsDuringReview", "[battle][order]")
+{
+    const int player = GENERATE(0, 1);
+    CAPTURE(player);
+    session->currentPlayer = player;
+    session->review = 1;
+    Unit & next = add(type, 0, {.x = 12, .y = 10});
+    next.movementPoints = target->movementPoints = 4;
+    REQUIRE(order(CycleUnit{}));
+    CHECK(session->selected == session->unitIndex(next));
 }
 
 TEST_CASE_METHOD(Orders, "Submit_Should_RejectOrder_If_ThereIsNoBattle", "[battle][order]")
@@ -111,6 +197,70 @@ TEST_CASE_METHOD(Orders, "Move_Should_KeepFormation_If_Refused", "[battle][order
 {
     CHECK_FALSE(order(Move{.goal = {.x = size, .y = 8}, .inFormation = true}));
     CHECK_FALSE(session->moveInFormation);
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_RequireWholeElevationSteps", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 64;
+    const int change = GENERATE(-17, -15, 0, 15, 17);
+    CAPTURE(change);
+    CHECK(order(ChangeAltitude{.change = change}) == rejected(Rejection::Refused));
+    CHECK(shooter->altitude == 64);
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_AllowTheLastStepBelowCruiseAltitude", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 224;
+    REQUIRE(order(ChangeAltitude{.change = 16}));
+    CHECK(shooter->altitude == 240);
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_RejectClimbsToOrAboveCruiseAltitude", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 240;
+    const int change = GENERATE(16, 32);
+    CAPTURE(change);
+    CHECK(order(ChangeAltitude{.change = change}) == rejected(Rejection::Refused));
+    CHECK(shooter->altitude == 240);
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_StopOneStepAboveARooftop", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 64;
+    Tile * tile = mapTile(session->map, 10, 10);
+    REQUIRE(tile);
+    tile->feature = 32;
+    REQUIRE(order(ChangeAltitude{.change = -16}));
+    CHECK(shooter->altitude == 48);
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_RejectDescentIntoARooftop", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 64;
+    Tile * tile = mapTile(session->map, 10, 10);
+    REQUIRE(tile);
+    tile->feature = 32;
+    const int change = GENERATE(-32, -48);
+    CAPTURE(change);
+    CHECK(order(ChangeAltitude{.change = change}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "ChangeAltitude_Should_RejectAFlyerOutsideTheMap", "[battle][order]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->position.x = size;
+    CHECK(order(ChangeAltitude{.change = 16}) == rejected(Rejection::Refused));
 }
 
 TEST_CASE_METHOD(Orders, "Fire_Should_HitUnit_If_EarlierShotAtTileWasInterrupted", "[battle][order]")
@@ -215,12 +365,45 @@ TEST_CASE_METHOD(Orders, "Embark_Should_PreventUndo", "[battle][order]")
     CHECK(shooter->transportId);
 }
 
+TEST_CASE_METHOD(Orders, "Embark_Should_PreserveUndo_If_TheTransportIsTooFarAway", "[battle][order]")
+{
+    const UnitType vehicle{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
+    add(vehicle, 0, {.x = 10, .y = 12});
+    shooter->flags |= unit_flag::squad;
+    shooter->undo = shooter->undoPoint();
+    shooter->undo.position.y = 9;
+    REQUIRE(order(Embark{.transport = 2}) == rejected(Rejection::TooFar));
+    REQUIRE(order(battle_order::Undo{}));
+    CHECK(shooter->position.y == 9);
+}
+
 TEST_CASE_METHOD(Orders, "Face_Should_BeRefused_If_VehicleIsStillDriving", "[battle][order]")
 {
     shooter->route.active = true;
     const uint64_t before = hash();
     CHECK(order(Face{.facing = 3}) == rejected(Rejection::Busy));
     CHECK(hash() == before);
+}
+
+TEST_CASE_METHOD(Orders, "Face_Should_AllowAWalkingSquadToChangeFacingAfterAnInterruption", "[battle][order]")
+{
+    type.flags = unit_type_flag::infantry;
+    shooter->flags |= unit_flag::squad;
+    shooter->route.active = true;
+    REQUIRE(order(Face{.facing = 7}));
+    CHECK(board::facing(shooter->position.facing) == 7);
+}
+
+TEST_CASE_METHOD(Orders, "OrderLog_Should_IncludeARefusedShotThatChangesTarget", "[battle][order]")
+{
+    OrderLog log;
+    game->orderLog = &log;
+    shooter->shotsRemaining = 0;
+    REQUIRE(shooter->target == -1);
+    REQUIRE(order(Fire{.target = 1}) == rejected(Rejection::Refused));
+    REQUIRE(shooter->target == 1);
+    REQUIRE(log.size() == 1);
+    CHECK(log.front().hash == hash());
 }
 
 TEST_CASE_METHOD(Orders, "SelectBank_Should_BeRefused_If_BankDoesNotExist", "[battle][order]")
@@ -324,4 +507,212 @@ TEST_CASE_METHOD(Orders, "Fire_Should_NotRotateVehicle_If_ComputerGivesTheOrder"
     CHECK(order(Fire{.target = 1}));
     CHECK_FALSE(battle->activity.is(BattleActivity::RotatingToFire));
     CHECK(shooter->shotsRemaining == 0);
+}
+
+TEST_CASE_METHOD(Orders, "SetSpeed_Should_AllowTheSlowestAndFastestSpeedsDuringMovement", "[battle][order]")
+{
+    battle->activity.move();
+    const int speed = GENERATE(1, 2, 4, 5);
+    CAPTURE(speed);
+    REQUIRE(order(battle_order::SetSpeed{.speed = speed}));
+    CHECK(battle->speed == speed);
+}
+
+TEST_CASE_METHOD(Orders, "SetSpeed_Should_KeepTheCurrentSpeedOutsideTheAllowedRange", "[battle][order]")
+{
+    battle->speed = 3;
+    const int speed = GENERATE(0, 6);
+    CAPTURE(speed);
+    CHECK(order(battle_order::SetSpeed{.speed = speed}) == rejected(Rejection::Refused));
+    CHECK(battle->speed == 3);
+}
+
+TEST_CASE_METHOD(Orders, "SetFormation_Should_AllowThePlayerToChangeFormationDuringReview", "[battle][order]")
+{
+    session->review = 1;
+    const bool together = GENERATE(true, false);
+    CAPTURE(together);
+    session->moveInFormation = !together;
+    REQUIRE(order(battle_order::SetFormation{.together = together}));
+    CHECK(session->moveInFormation == together);
+}
+
+TEST_CASE_METHOD(Orders, "Charge_Should_RejectAnUnknownTarget", "[battle][order]")
+{
+    const int index = GENERATE(-1, 2);
+    CAPTURE(index);
+    CHECK(order(Charge{.target = index}) == rejected(Rejection::WrongUnit));
+}
+
+TEST_CASE_METHOD(Orders, "Charge_Should_BreakFormation", "[battle][order]")
+{
+    REQUIRE(order(battle_order::SetFormation{.together = true}));
+    REQUIRE(order(Charge{.target = 1}));
+    CHECK_FALSE(session->moveInFormation);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RejectATileOutsideTheMap", "[battle][order]")
+{
+    gun.flags = weapon_flag::indirectClass;
+    const int x = GENERATE(-1, size);
+    CAPTURE(x);
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = x, .y = 10}}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RequireIndirectFire", "[battle][order]")
+{
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}) == rejected(Rejection::Refused));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RefuseAnOrderDuringTheOtherPlayersPhase", "[battle][order]")
+{
+    session->viewer = 1;
+    gun.flags = weapon_flag::indirectClass;
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}) == rejected(Rejection::Refused));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_RefuseAComputerOrderDuringMovement", "[battle][order]")
+{
+    session->armies.front().human = false;
+    battle->activity.move();
+    gun.flags = weapon_flag::indirectClass;
+    CHECK(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}) == rejected(Rejection::Refused));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_TurnTowardsTheChosenTileBeforeFiring", "[battle][order]")
+{
+    gun.flags = weapon_flag::indirectClass;
+    REQUIRE(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 15}}));
+    CHECK(battle->activity.is(BattleActivity::RotatingToFire));
+    CHECK(shooter->shotsRemaining == 1);
+}
+
+TEST_CASE_METHOD(Orders, "FireAtLocation_Should_FireABarrageAtAnEmptyTile", "[battle][order]")
+{
+    gun.flags = weapon_flag::indirectClass;
+    REQUIRE(order(battle_order::FireAtLocation{.tile = {.x = 10, .y = 5}}));
+    REQUIRE(battle->shotCount == 1);
+    CHECK(battle->shots.front().target == -1);
+}
+
+TEST_CASE_METHOD(Orders, "Fire_Should_RejectAnUnknownComputerTarget", "[battle][order]")
+{
+    session->armies.front().human = false;
+    const int index = GENERATE(-1, 2);
+    CAPTURE(index);
+    CHECK(order(Fire{.target = index}) == rejected(Rejection::WrongUnit));
+}
+
+TEST_CASE_METHOD(Orders, "Select_Should_RejectUnitsFromAFinishedDetachment", "[battle][order]")
+{
+    REQUIRE(order(FinishDetachment{.detachment = 0}));
+    CHECK(order(Select{}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "FinishDetachment_Should_AcceptTheLastDetachment", "[battle][order]")
+{
+    REQUIRE(order(FinishDetachment{.detachment = 15}));
+    CHECK((session->armies.front().detachmentFlags.back() & detachment_flag::done) != 0U);
+}
+
+TEST_CASE_METHOD(Orders, "FinishDetachment_Should_RejectAnIndexPastTheLastDetachment", "[battle][order]")
+{
+    CHECK(order(FinishDetachment{.detachment = 16}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "SwitchWeaponSlot_Should_RequireASecondWeapon", "[battle][order]")
+{
+    type.lastBankStarts = {1, 2};
+    CHECK(order(battle_order::SwitchWeaponSlot{}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "SwitchWeaponSlot_Should_ReturnToTheFirstWeaponAfterTwoChanges", "[battle][order]")
+{
+    type.count = 3;
+    type.lastBankStarts = {1, 3};
+    type.weapon.at(1) = &gun;
+    type.weapon.at(2) = &gun;
+    REQUIRE(order(battle_order::SwitchWeaponSlot{}));
+    REQUIRE((shooter->flags & unit_flag::alternateWeaponSlot) != 0U);
+    REQUIRE(order(battle_order::SwitchWeaponSlot{}));
+    CHECK((shooter->flags & unit_flag::alternateWeaponSlot) == 0U);
+}
+
+TEST_CASE_METHOD(Orders, "StartPhase_Should_RejectASecondStart", "[battle][order]")
+{
+    battle->awaitingStart = true;
+    REQUIRE(order(battle_order::StartPhase{}));
+    CHECK(order(battle_order::StartPhase{}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "StartPhase_Should_LeaveNoSelectionWithoutAvailableUnits", "[battle][order]")
+{
+    battle->awaitingStart = true;
+    shooter->flags |= unit_flag::done;
+    REQUIRE(order(battle_order::StartPhase{}));
+    CHECK(battle->noSelection);
+}
+
+TEST_CASE_METHOD(Orders, "StartPhase_Should_ReleaseOnlyTheReservationOfAnInterruptedTurn", "[battle][order]")
+{
+    const bool driving = GENERATE(false, true);
+    const int runs = GENERATE(0, 1);
+    CAPTURE(driving, runs);
+    battle->awaitingStart = true;
+    target->reserved = true;
+    target->route.rotating = true;
+    target->route.count = runs;
+    target->route.active = driving;
+    REQUIRE(order(battle_order::StartPhase{}));
+    CHECK(target->reserved == (driving || runs == 0));
+}
+
+TEST_CASE_METHOD(Orders, "Entrench_Should_RejectVehicles", "[battle][order]")
+{
+    session->armies.front().human = GENERATE(false, true);
+    CAPTURE(session->armies.front().human);
+    type.flags = unit_type_flag::vehicle;
+    CHECK(order(Entrench{}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "Entrench_Should_RejectAnAlreadyEntrenchedSquad", "[battle][order]")
+{
+    session->armies.front().human = GENERATE(false, true);
+    CAPTURE(session->armies.front().human);
+    type.flags = unit_type_flag::infantry;
+    shooter->entrenched = true;
+    CHECK(order(Entrench{}) == rejected(Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "Entrench_Should_RejectCityGround", "[battle][order]")
+{
+    session->armies.front().human = GENERATE(false, true);
+    CAPTURE(session->armies.front().human);
+    type.flags = unit_type_flag::infantry;
+    session->map.city = true;
+    CHECK(order(Entrench{}) == rejected(Rejection::WrongGround));
+}
+
+TEST_CASE_METHOD(Orders, "Entrench_Should_RequireHalfTheMovementRate", "[battle][order]")
+{
+    const bool human = GENERATE(false, true);
+    CAPTURE(human);
+    session->armies.front().human = human;
+    type.flags = unit_type_flag::infantry;
+    shooter->movementPoints = 7;
+    CHECK(order(Entrench{}) == rejected(human ? Rejection::TooTired : Rejection::Refused));
+}
+
+TEST_CASE_METHOD(Orders, "Disembark_Should_CancelTheTransportUndo", "[battle][order]")
+{
+    const UnitType vehicle{.flags = unit_type_flag::vehicle | unit_type_flag::transport, .transportCapacity = 1};
+    auto & transport = add(vehicle, 0, {.x = 12, .y = 10});
+    shooter->flags |= unit_flag::squad;
+    REQUIRE(order(Embark{.transport = 2}));
+    transport.undo = transport.undoPoint();
+    REQUIRE(order(Disembark{.unitIndex = 2}));
+    CHECK(order(battle_order::Undo{.unitIndex = 2}) == rejected(Rejection::NothingToUndo));
 }

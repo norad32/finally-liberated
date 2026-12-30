@@ -8,9 +8,15 @@ if(NOT fl_release MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+) - [A-Za-z0-9][A-Za-z0-9 .
 endif()
 set(fl_version "${CMAKE_MATCH_1}")
 
-project(finally-liberated VERSION "${fl_version}" LANGUAGES CXX)
+project(
+    finally-liberated
+    VERSION "${fl_version}"
+    LANGUAGES CXX)
 
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.txt)
+set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY CMAKE_CONFIGURE_DEPENDS version.txt)
 configure_file(cmake/templates/version.hpp.in generated/fl/version.hpp @ONLY)
 
 option(FL_LINUX64_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
@@ -26,20 +32,12 @@ add_library(fl_build INTERFACE)
 
 target_compile_features(fl_build INTERFACE cxx_std_23)
 
-target_compile_options(fl_build INTERFACE
-    -Wall
-    -Wextra
-    -Wpedantic
-    -Wshadow
-    -Wno-missing-field-initializers
-)
+target_compile_options(fl_build INTERFACE -Wall -Wextra -Wpedantic -Wshadow
+                                          -Wno-missing-field-initializers)
 
 if(FL_LINUX64_SANITIZE)
-    target_compile_options(fl_build INTERFACE
-        -fsanitize=address,undefined
-        -fno-omit-frame-pointer
-        -fno-sanitize-recover=all
-    )
+    target_compile_options(fl_build INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer
+                                              -fno-sanitize-recover=all)
 
     target_link_options(fl_build INTERFACE -fsanitize=address,undefined)
 endif()

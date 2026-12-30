@@ -1,20 +1,22 @@
-#include "battle/weapons/pulsa_rokkit.hpp"
 #include "fl/battle/board.hpp"
 #include "fl/battle/effects.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/moving_barrages.hpp"
 #include "fl/battle/projectiles.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/two_units.hpp"
 #include <algorithm>
 #include <array>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -33,7 +35,11 @@ struct AreaDamage : test_support::TwoUnits
     void land(Push push)
     {
         push.weapon = &gun;
-        landPush(*game, *target, push);
+        battle->pushes.at(1) = push;
+        battle->pushCount = 1;
+        advanceMovingBarrages(*game, 1);
+        advanceMovingBarrages(*game, 1);
+        REQUIRE(battle->pushCount == 0);
     }
 
     [[nodiscard]] static bool heard(const std::string & site)
@@ -46,13 +52,15 @@ struct AreaDamage : test_support::TwoUnits
 
 } // namespace
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushVehicle_If_FinalMovingBarrageIsNear", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_CrushVehicle_If_FinalMovingBarrageIsNear", "[battle][area-damage]")
 {
     land({.state = finalPulse});
     CHECK(destroyed());
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalMovingBarrageIsNear", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage,
+                 "AdvanceMovingBarrages_Should_CrushWholeSquad_If_FinalMovingBarrageIsNear",
+                 "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
@@ -61,7 +69,7 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_CrushWholeSquad_If_FinalMovingBarr
     CHECK(target->squadMemberDelays == std::array<uint8_t, 5>{});
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareSquad_If_ItKeepsItsFeet", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareSquad_If_ItKeepsItsFeet", "[battle][area-damage]")
 {
     foe.flags = unit_type_flag::infantry;
     target->flags |= unit_flag::squad;
@@ -70,14 +78,41 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareSquad_If_ItKeepsItsFeet", "[b
     CHECK_FALSE(destroyed());
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_SpareVehicle_If_ArmourHolds", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveOneRiderInTheFinalPulse", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::cavalry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = finalPulse});
+    CHECK(std::ranges::count(target->squadMemberDelays, 0) == 1);
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_RemoveTheWholeSquad_If_ItFalls", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = 1, .impactRoll = 1});
+    CHECK(destroyed());
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareInfantryMissedAtTheOuterEdge", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays.fill(1);
+    land({.state = finalPulse, .distance = 3, .hit = 1});
+    CHECK(target->squadMemberDelays == std::array<uint8_t, 5>{1, 1, 1, 1, 1});
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareVehicle_If_ArmourHolds", "[battle][area-damage]")
 {
     std::ranges::for_each(foe.armour, [](auto & row) { row.fill(120); });
     land({.state = 1});
     CHECK_FALSE(destroyed());
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_PlayShieldSound_If_ShieldHolds", "[battle][area-damage]")
 {
     target->flags |= unit_flag::titan | unit_flag::multipleHits;
     foe.flags = 0x70U;
@@ -86,13 +121,68 @@ TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayShieldSound_If_ShieldHolds", "
     CHECK(heard("shield_sound:1"));
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_PlayArmourSound_If_TitanTakesDamage", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_PlayArmourSound_If_TitanTakesDamage", "[battle][area-damage]")
 {
     target->flags |= unit_flag::titan | unit_flag::multipleHits;
     foe.flags = 0x70U;
     foe.hits = 10;
     land({.state = 0});
     CHECK((heard("impact_sound:1") && (target->hitsTaken == 1)));
+}
+
+TEST_CASE_METHOD(AreaDamage,
+                 "AdvanceMovingBarrages_Should_TestArmourOnlyOnTheOuterEdgeOfTheFinalPulse",
+                 "[battle][area-damage]")
+{
+    const int distance = GENERATE(1, 2, 3);
+    CAPTURE(distance);
+    for (auto & row : foe.armour)
+    {
+        row.fill(120);
+    }
+    land({.state = finalPulse, .distance = distance, .hit = 2});
+    CHECK(destroyed() == (distance < 3));
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_MissOnTheFirstTwoFacesAtTheOuterEdge", "[battle][area-damage]")
+{
+    const int hit = GENERATE(0, 1, 2, 4, 5);
+    CAPTURE(hit);
+    land({.state = finalPulse, .distance = 3, .hit = hit});
+    CHECK(destroyed() == ((hit == 2) || (hit == 4)));
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_HitATitanSixTimesInTheFinalPulse", "[battle][area-damage]")
+{
+    target->flags |= unit_flag::titan | unit_flag::multipleHits;
+    foe.flags = 0x70U;
+    foe.hits = 10;
+    land({.state = finalPulse, .distance = 2});
+    CHECK(target->hitsTaken == 6);
+}
+
+TEST_CASE_METHOD(AreaDamage, "AdvanceMovingBarrages_Should_SpareADetachedUnitDuringTheDrop", "[battle][area-damage]")
+{
+    target->detached = true;
+    land({.state = finalPulse});
+    CHECK_FALSE(destroyed());
+}
+
+TEST_CASE_METHOD(AreaDamage,
+                 "AdvanceMovingBarrages_Should_WaitForTheFallingVehicleToLandBeforeCrushingIt",
+                 "[battle][area-damage]")
+{
+    auto & drive = timing->drive.front().front();
+    drive.count = 1;
+    drive.steps.front().ms = 10;
+    battle->pushes.at(1) = {.weapon = &gun, .state = finalPulse, .pause = 850, .flight = {.steps = 2}};
+    battle->pushCount = 1;
+    advanceMovingBarrages(*game, 850);
+    advanceMovingBarrages(*game, 1);
+    advanceMovingBarrages(*game, 20);
+    REQUIRE_FALSE(destroyed());
+    advanceMovingBarrages(*game, 1);
+    CHECK(destroyed());
 }
 
 namespace
@@ -128,17 +218,52 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_AlwaysHitNeighbours_If_Bl
 
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitSomeUnitsTwoTilesAway_If_BlastIsLarge", "[battle][area-damage]")
 {
-    int hits = 0;
+    const auto counter = GENERATE(0U, 3U);
+    CAPTURE(counter);
+    game->random.counter = counter;
+    explode({.x = target->position.x, .y = target->position.y - 2});
+    CHECK(destroyed() == (counter == 3));
+}
 
-    for (uint32_t i = 0; i < 40; i++)
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_HitEachSurvivingSquadMemberAtFullStrength", "[battle][area-damage]")
+{
+    foe.flags = unit_type_flag::infantry;
+    target->flags |= unit_flag::squad;
+    target->squadMemberDelays = {1, 0, 1, 0, 1};
+    explode(target->position);
+    CHECK(destroyed());
+    CHECK(battle->lossCount == 3);
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_SpendOneVoidShieldBeforeDamagingTheHull", "[battle][area-damage]")
+{
+    const int shields = GENERATE(0, 1, 2);
+    CAPTURE(shields);
+    target->flags |= unit_flag::titan | unit_flag::multipleHits;
+    foe.flags = 0x70U;
+    foe.hits = 5;
+    target->shields = shields;
+    explode(target->position);
+    CHECK(target->shieldsDown == (shields == 0 ? 0 : 1));
+    CHECK(target->hitsTaken == (shields == 0 ? 1 : 0));
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_OmitFlashesBeyondTheWesternEdge", "[battle][area-damage]")
+{
+    explode({.x = 0, .y = 10});
+    CHECK(battle->blastCount == 3);
+}
+
+TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_KeepResolvingHits_If_TheLastFlashSlotFills", "[battle][area-damage]")
+{
+    battle->blastCount = static_cast<int>(battle->blasts.size()) - 1;
+    for (Blast & blast : battle->blasts)
     {
-        game->random.counter = i;
-        target->flags &= ~unit_flag::destroyed;
-        explode({.x = target->position.x, .y = target->position.y - 2});
-        hits += static_cast<int>(destroyed());
+        blast.remaining = 100;
     }
-
-    CHECK(((hits > 0) && (hits < 40)));
+    explode(target->position);
+    CHECK(std::cmp_equal(battle->blastCount, battle->blasts.size()));
+    CHECK(destroyed());
 }
 
 TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastIsLarge", "[battle][area-damage]")
@@ -147,7 +272,9 @@ TEST_CASE_METHOD(Gutbuster, "AdvanceProjectiles_Should_ShowFiveFlashes_If_BlastI
     CHECK(battle->blastCount == 5);
 }
 
-TEST_CASE_METHOD(AreaDamage, "LandPush_Should_ReportStoppedMotionBeforeLoss_If_VehicleIsCrushed", "[battle][area-damage]")
+TEST_CASE_METHOD(AreaDamage,
+                 "AdvanceMovingBarrages_Should_ReportStoppedMotionBeforeLoss_If_VehicleIsCrushed",
+                 "[battle][area-damage]")
 {
     recordEvents();
     land({.state = finalPulse});

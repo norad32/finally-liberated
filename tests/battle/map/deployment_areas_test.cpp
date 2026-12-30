@@ -170,10 +170,17 @@ TEST_CASE("DeploymentStrip_Should_CoverWholeMap_If_ArmyHasNoAllies", "[battle][d
 
 TEST_CASE("DeploymentStrip_Should_SplitRows_If_AlliesStartOnSideEdge", "[battle][deployment]")
 {
-    const auto strip = deploymentStrip(east, 1, 2);
+    const auto strip = deploymentStrip(GENERATE(east, west), 1, 2);
     CHECK_FALSE(covers(strip, 0, 34));
     CHECK(covers(strip, 0, 35));
     CHECK(covers(strip, 69, 68));
+}
+
+TEST_CASE("DeploymentStrip_Should_CoverTheWholeMap_If_FourArmiesShareASide", "[battle][deployment]")
+{
+    const auto strip = deploymentStrip(north, 3, 4);
+    CHECK(covers(strip, 0, 0));
+    CHECK(covers(strip, 69, 69));
 }
 
 TEST_CASE("DeploymentStrip_Should_SplitColumns_If_AlliesStartOnTopOrBottomEdge", "[battle][deployment]")

@@ -1,6 +1,8 @@
 #pragma once
 
-#include "fl/io/save/save_game.hpp"
+#include "fl/io/save/battle_file.hpp"
+#include <span>
+#include <vector>
 
 struct Battle;
 struct Session;

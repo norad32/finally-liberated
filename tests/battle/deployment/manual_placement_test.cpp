@@ -1,10 +1,15 @@
+#include "fl/battle/board.hpp"
 #include "fl/battle/deployment.hpp"
 #include "fl/battle/deployment_areas.hpp"
 #include "fl/battle/grid.hpp"
+#include "fl/battle/limits.hpp"
+#include "fl/battle/map.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/deployment.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <span>
 
@@ -34,6 +39,12 @@ TEST_CASE_METHOD(Deployment, "PlaceSelected_Should_MoveUnitBetweenDeploymentArea
 TEST_CASE_METHOD(Muster, "WithinDeploymentAreaLimits_Should_AcceptFlank_If_ShareEqualsLimit", "[battle][deployment]")
 {
     split(25, 75);
+    CHECK(withinDeploymentAreaLimits(*session, 0));
+}
+
+TEST_CASE_METHOD(Muster, "WithinDeploymentAreaLimits_Should_AllowAnArmyWithNoPointCost", "[battle][deployment]")
+{
+    split(0, 0);
     CHECK(withinDeploymentAreaLimits(*session, 0));
 }
 
@@ -99,6 +110,22 @@ struct Column : Deployment
     [[nodiscard]] int spacing() const { return session->units.at(1).position.y - session->units.front().position.y; }
 };
 
+struct Formation : Muster
+{
+    Unit * leadUnit = &session->units.front();
+    Unit * second = &session->units.at(1);
+
+    Formation()
+    {
+        session->deploymentAreas = deploymentAreas(0x1200, 0);
+        session->moveInFormation = true;
+        session->lineFormation = 2;
+        enlist(2, 10);
+        leadUnit->position = {.x = 5, .y = 8};
+        second->position = {.x = 5, .y = 9};
+    }
+};
+
 } // namespace
 
 TEST_CASE_METHOD(Column, "PlaceSelected_Should_KeepInfantryTogether_If_DetachmentMoves", "[battle][deployment]")
@@ -111,4 +138,114 @@ TEST_CASE_METHOD(Column, "PlaceSelected_Should_LeaveGapBetweenLargeVehicles_If_D
 {
     advance(tank);
     CHECK(spacing() == 2);
+}
+
+TEST_CASE_METHOD(Formation, "CanPlace_Should_AllowOverlapOnlyWithAMovingDetachmentMate", "[battle][deployment]")
+{
+    const bool together = GENERATE(false, true);
+    const int detachment = GENERATE(0, 1);
+    CAPTURE(together, detachment);
+    session->moveInFormation = together;
+    second->detachment = detachment;
+    CHECK(canPlace(*session, 5, 9) == (together && (detachment == 0)));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_KeepTheLeadUnitInPlaceOutsideTheDeploymentArea", "[battle][deployment]")
+{
+    const bool together = GENERATE(false, true);
+    CAPTURE(together);
+    session->moveInFormation = together;
+    CHECK_FALSE(placeSelected(*session, 15, 8, 2));
+    CHECK(sameTile(leadUnit->position, Position{5, 8}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_RejectAnOccupiedTileForASingleUnit", "[battle][deployment]")
+{
+    session->moveInFormation = false;
+    CHECK_FALSE(placeSelected(*session, 5, 9, 2));
+    CHECK(sameTile(leadUnit->position, Position{5, 8}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_StopAtTheNextArmyOrDetachment", "[battle][deployment]")
+{
+    const bool enemy = GENERATE(false, true);
+    CAPTURE(enemy);
+    second->armyIndex = enemy ? 1 : 0;
+    second->detachment = enemy ? 0 : 1;
+    REQUIRE(placeSelected(*session, 10, 10, 0));
+    CHECK(sameTile(second->position, Position{5, 9}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_SpaceDiagonalRowsAcrossBothColumnParities", "[battle][deployment]")
+{
+    const int column = GENERATE(8, 9);
+    CAPTURE(column);
+    enlist(4, 10);
+    REQUIRE(placeSelected(*session, column, 10, 1));
+    CHECK(sameTile(second->position, Position{column - 2, 11}));
+    CHECK(sameTile(session->units.at(2).position, Position{column + 2, 11}));
+    CHECK(sameTile(session->units.at(3).position, Position{column, 12}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_UseTheIncomingVehiclesWidthAtARowBreak", "[battle][deployment]")
+{
+    const auto flags = GENERATE(unit_type_flag::vehicle, unit_type_flag::vehicle | unit_type_flag::wide, unit_type_flag::flyer);
+    CAPTURE(flags);
+    heavy.flags = flags;
+    second->unitType = &heavy;
+    session->lineFormation = 1;
+    REQUIRE(placeSelected(*session, 8, 10, 0));
+    CHECK(second->position.x == ((flags & unit_type_flag::wide) != 0U ? 12 : 10));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_PlaceTheLastUnitOfAFullCard", "[battle][deployment]")
+{
+    enlist(board::unitsPerCard, 10);
+    REQUIRE(placeSelected(*session, 10, 30, 2));
+    CHECK(sameTile(session->units.at(15).position, Position{8, 23}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_PreferTheBlockedUnitsOwnTileToAnEarlierVacancy", "[battle][deployment]")
+{
+    tile(10, 11).sealed = true;
+    REQUIRE(placeSelected(*session, 10, 10, 0));
+    CHECK(sameTile(leadUnit->position, Position{10, 10}));
+    CHECK(sameTile(second->position, Position{5, 9}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_UseTheVacatedTile_If_TheLeadUnitTakesTheOnlyOtherOne", "[battle][deployment]")
+{
+    tile(5, 10).sealed = true;
+    REQUIRE(placeSelected(*session, 5, 9, 0));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
+    CHECK(sameTile(second->position, Position{5, 8}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_FindTheFirstOpenTile_If_NoSavedTileFitsTheVehicle", "[battle][deployment]")
+{
+    heavy.flags = unit_type_flag::vehicle;
+    second->unitType = &heavy;
+    tile(5, 8).terrain = board::impassableToVehicles;
+    tile(5, 10).sealed = true;
+    tile(0, 0).sealed = true;
+    REQUIRE(canPlace(*session, 5, 9));
+    REQUIRE(placeSelected(*session, 5, 9, 0));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
+    CHECK(sameTile(second->position, Position{0, 1}));
+}
+
+TEST_CASE_METHOD(Formation, "PlaceSelected_Should_LeaveTheVehicleOffTheField_If_NoTileFitsIt", "[battle][deployment]")
+{
+    heavy.flags = unit_type_flag::vehicle;
+    second->unitType = &heavy;
+    for (Tile & ground : session->map.tiles.view())
+    {
+        ground.terrain = board::impassableToVehicles;
+    }
+    tile(5, 9).terrain = board::openTerrain;
+    tile(15, 9).terrain = board::openTerrain;
+    REQUIRE(canPlace(*session, 5, 9));
+    REQUIRE(placeSelected(*session, 5, 9, 0));
+    CHECK(sameTile(leadUnit->position, Position{5, 9}));
+    CHECK(sameTile(second->position, Position{0, -3}));
 }

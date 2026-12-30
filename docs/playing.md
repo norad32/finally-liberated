@@ -1,40 +1,28 @@
 # Player guide
 
-[Install a package](../README.md#install) or [build the game](building.md) first.
-For rules and controls, see [Game modes](game-modes.md),
-[Keyboard shortcuts](keyboard-shortcuts.md) and [Unit stats](unit-stats.md).
+[Install](../README.md#install) · [Build](building.md) · [Game modes](game-modes.md) · [Keyboard shortcuts](keyboard-shortcuts.md) · [Unit stats](unit-stats.md)
 
 ## Game data
 
-You need the original installation. It must contain `BIN`, `BNK`,
-`CEL`, `DAT`, `MPP`, `VIDEO` and the other original files. Upper and lower
-case don't matter. You don't need the CD, and `MUSIC` is optional.
+Without arguments, `finally-liberated` uses the first installation it finds:
 
-Choose **Finally Liberated** from the Games menu, run `finally-liberated`
-without arguments or open the AppImage. The game uses the first installation
-it recognises in this order:
+1. The working directory, then the executable or AppImage folder.
+2. Your profile's `data` folder.
+3. `finally-liberated/data` under each `XDG_DATA_DIRS` entry (normally `/usr/local/share` and `/usr/share`).
+4. `WH40K Final Liberation` in the GOG Games and GOG Galaxy folders under `WINEPREFIX`, then `~/.wine`, followed by `~/GOG Games`, `~/Games/Heroic` and `~/Games`.
+5. Steam's `Final Liberation Warhammer Epic 40,000` folder. The search covers `STEAMROOT`, native, Flatpak and Snap installs and libraries in `steamapps/libraryfolders.vdf`.
 
-1. The current working directory, then the folder containing the executable or AppImage.
-2. The `data` folder in your Finally Liberated profile.
-3. `finally-liberated/data` in each directory in `XDG_DATA_DIRS`, normally `/usr/local/share` and `/usr/share`.
-4. `WH40K Final Liberation` in the GOG Games and GOG Galaxy folders under `WINEPREFIX`, then `~/.wine`.
-   Next it checks `~/GOG Games`, `~/Games/Heroic` and `~/Games` for the same folder.
-5. Steam's `Final Liberation Warhammer Epic 40,000` folder, including additional
-   libraries listed in `steamapps/libraryfolders.vdf`. The game checks `STEAMROOT`
-   and the usual locations for native, Flatpak and Snap installations.
+The game creates a separate profile for options (`epic.ini`) and saves (`SAV`) in `$XDG_DATA_HOME/finally-liberated`, usually `~/.local/share/finally-liberated`.
 
-It reads the game files in place. Your profile is created under
-`$XDG_DATA_HOME/finally-liberated` (normally `~/.local/share/finally-liberated`).
-It contains `epic.ini` for options and `SAV` for saves. An existing profile is reused.
+### Choose an installation
 
-To choose a particular installation and still use the default profile, set
-`FINALLY_LIBERATED_DATA`. This skips the search:
+To skip the search and keep your usual profile, set `FINALLY_LIBERATED_DATA`:
 
 ```sh
 FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
 ```
 
-For a permanent shortcut, you can instead link the installation to your profile:
+Or create a permanent link in your profile:
 
 ```sh
 profile="${XDG_DATA_HOME:-$HOME/.local/share}/finally-liberated"
@@ -44,15 +32,17 @@ ln -sT "/path/to/Final Liberation" "$profile/data"
 
 ## Command line
 
+Passing `DATA_ROOT` bypasses your profile.
+
 ```text
 finally-liberated [DATA_ROOT [OPTIONS_INI [PRIVATE_SAVE_DIR]]]
 ```
 
 | Argument | Purpose | If omitted |
 | --- | --- | --- |
-| `DATA_ROOT` | Original installation. Overrides `FINALLY_LIBERATED_DATA` and disables the automatic profile. | Automatic detection and default profile |
-| `OPTIONS_INI` | Options file. It must already exist, but can be empty. | With `DATA_ROOT` alone, changes are lost on exit |
-| `PRIVATE_SAVE_DIR` | Folder for saves. It must exist and can't be a symbolic link. | With explicit paths, saving and loading are unavailable |
+| `DATA_ROOT` | Original installation. Overrides `FINALLY_LIBERATED_DATA`. | Default profile and search order |
+| `OPTIONS_INI` | Existing options file. It can be empty. | With `DATA_ROOT` alone, changes last until you quit. |
+| `PRIVATE_SAVE_DIR` | Existing save folder. No symbolic links. | With `DATA_ROOT`, you can't save or load without this path. |
 
 `finally-liberated --version` prints the version.
 
@@ -67,19 +57,13 @@ finally-liberated "/path/to/Final Liberation" "$profile/epic.ini" "$profile/SAV"
 
 ## Saves
 
-Saves are numbered files in the original format, such as `1.dat`.
-Save slot 0 is the autosave.
+Saves use the original format. Slot 0 is the autosave. To import a Windows save:
 
-To continue a game from the Windows version:
-
-1. Copy the file from the original `SAV` folder into your profile's `SAV` folder. Keep the original as a backup.
-2. Name it in lower case with an unused number, for example `1.dat`.
+1. Copy the file from the original `SAV` folder to your profile's `SAV` folder. Keep the original as a backup.
+2. Use a free slot number and a lower-case extension, for example `1.dat`.
 3. Press `L` at the main menu and choose the save slot.
 
 ## Options
-
-Choose options on the Options screen in a campaign or battle. They are
-stored in the `[Options]` section of your options file:
 
 | Key | Default | Option |
 | --- | ---: | --- |
@@ -106,8 +90,7 @@ If the game closes straight away, run it from a terminal to see the error.
 
 ## Known issues
 
-- **Upper-case save names:** if a save slot's file is named `1.DAT`, saving to that save slot creates a second file, `1.dat`. Neither can then be loaded. Rename imported saves to lower case.
-- **Long lines in the options file:** a line over 255 characters can be misread as an option. Keep comments short.
-- **Missing modes:** network play is unavailable.
+For multiplayer, use [hot-seat Quick Battle](game-modes.md#quick-battle).
+Network play isn't available.
 
-For anything else, [report a bug](../CONTRIBUTING.md#report-a-bug).
+[Report a bug](../CONTRIBUTING.md#report-a-bug)

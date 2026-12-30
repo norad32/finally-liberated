@@ -4,7 +4,7 @@
 <br><br>
 
 An open-source C++23 reimplementation of *Final Liberation: Warhammer Epic 40,000* (1997) for Linux.<br>
-Requires the original game files.
+You'll need the original game files.
 
 [![Linux CI](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/ci.yml?style=flat-square&logo=githubactions&logoColor=white&label=Linux%20CI&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/ci.yml)
 [![Workflow checks](https://img.shields.io/github/actions/workflow/status/norad32/finally-liberated/workflows.yml?style=flat-square&logo=githubactions&logoColor=white&label=Workflow%20checks&labelColor=20252b)](https://github.com/norad32/finally-liberated/actions/workflows/workflows.yml)
@@ -19,15 +19,16 @@ Requires the original game files.
 
 ## Install
 
-Download a package and `SHA256SUMS` from
-[Releases](https://github.com/norad32/finally-liberated/releases).
-In the download directory, check that your file reports `OK`:
+Download the package matching your system and the `SHA256SUMS` from the same
+[release](https://github.com/norad32/finally-liberated/releases).
+
+Verify the checksum:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-Then run the command for your system:
+Then install your prefered package:
 
 | System | Command |
 | --- | --- |
@@ -35,18 +36,10 @@ Then run the command for your system:
 | **Ubuntu 26.04** | `sudo apt install ./finally-liberated_*_amd64.deb` |
 | **AppImage** | `chmod +x ./finally-liberated-*-x86_64.AppImage` |
 
-The AppImage includes SDL and the video decoders. It needs a distribution
-at least as recent as Ubuntu 26.04.
-
 ## Play
 
-Choose **Finally Liberated** from the Games menu, run `finally-liberated`
-or open the AppImage. The game looks for your original
-installation in common GOG, Wine and Steam locations. It creates a separate
-folder for saves and options, normally `~/.local/share/finally-liberated`.
-
-If the files are elsewhere, point the game at the folder containing `BIN`, `DAT`
-and `VIDEO`:
+If the game can't find your installation in the usual GOG, Wine or Steam
+folders, specify the folder containing `BIN`, `DAT` and `VIDEO`:
 
 ```sh
 FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
@@ -54,13 +47,9 @@ FINALLY_LIBERATED_DATA="/path/to/Final Liberation" finally-liberated
 
 For the AppImage, replace `finally-liberated` with the path to the file.
 
-The [player guide](docs/playing.md) covers the search order, custom paths,
-original saves, options and troubleshooting.
-
 ## Build from source
 
-You need GCC with C++23 support, CMake 4.5.2 or newer, Ninja, pkg-config,
-SDL 3.4 or newer and the FFmpeg development libraries.
+[Install the build dependencies](docs/building.md#requirements), then run:
 
 ```sh
 git clone https://github.com/norad32/finally-liberated.git
@@ -70,23 +59,19 @@ cmake --build --preset release
 ./build/release/finally-liberated --version
 ```
 
-See [Building](docs/building.md) for distribution packages, debug and
-sanitizer presets, and VS Code tasks.
-
 ## Documentation
 
 | Play | Develop |
 | --- | --- |
 | [Player guide](docs/playing.md) | [Building](docs/building.md) |
-| [Game modes](docs/game-modes.md) | [Testing](docs/testing.md) |
-| [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Architecture](docs/architecture.md) |
-| [Unit stats](docs/unit-stats.md) | [Releasing](docs/releasing.md) |
-| [Changelog](CHANGELOG.md) | [Bugs](docs/bugs.md) |
+| [Keyboard shortcuts](docs/keyboard-shortcuts.md) | [Testing](docs/testing.md) |
+| [Unit stats](docs/unit-stats.md) | [Architecture](docs/architecture.md) |
+| [Changelog](CHANGELOG.md) | [Releasing](docs/releasing.md) |
+
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING](CONTRIBUTING.md)
-for what to include.
+See the [contributing guide](CONTRIBUTING.md) for bug reports and pull requests.
 
 ## License and credits
 

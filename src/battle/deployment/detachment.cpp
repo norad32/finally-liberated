@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <ranges>
+#include <span>
 
 namespace
 {
@@ -51,6 +53,51 @@ void positionUnit(const Regiment::Strip * strip,
 }
 
 } // namespace
+
+ArmyComposition checkArmy(const Battlefield & battlefield, int armyIndex, std::span<const DetachmentCard * const> cards)
+{
+    constexpr unsigned relief = 0x4000U;
+    const auto detachments =
+        cards | std::views::transform(
+                    [](const DetachmentCard * card)
+                    { return card ? std::span{card->unitTypes}.first(card->count) : std::span<const UnitType * const>{}; });
+    int totalCost = 0;
+    bool canDeploy = false;
+
+    for (const UnitType * unitType : detachments | std::views::join)
+    {
+        totalCost += unitType->cost;
+        canDeploy = canDeploy || ((unitType->flags & unit_type_flag::strikeCraft) == 0U);
+    }
+
+    if (!canDeploy)
+    {
+        return ArmyComposition::StrikeCraftOnly;
+    }
+
+    if ((binary::masked(battlefield.scenario, relief) == 0) || !defends(battlefield, armyIndex))
+    {
+        return ArmyComposition::Ready;
+    }
+
+    // The centre must account for at least 15% of the army's cost, with a 25% limit per unit.
+    const int requiredCost = (totalCost * 3) / 20;
+    int centreCost = 0;
+
+    for (const UnitType * unitType : detachments | std::views::join)
+    {
+        if (unitType->cost <= totalCost / 4)
+        {
+            centreCost += unitType->cost;
+            if (centreCost >= requiredCost)
+            {
+                return ArmyComposition::Ready;
+            }
+        }
+    }
+
+    return ArmyComposition::TooLargeForRelief;
+}
 
 void addDetachment(BattleGame & game, int armyIndex, const DetachmentCard & card, int detachment, const Regiment::Strip * strip)
 {

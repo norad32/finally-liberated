@@ -2,9 +2,11 @@
 #include "fl/battle/unit.hpp"
 #include "fl/battle/weapon_slots.hpp"
 #include "fl/buffer.hpp"
+#include "fl/game.hpp"
 #include "fl/io/asset.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/platform/files.hpp"
 #include "fl/render/sprites.hpp"
 #include "fl/text.hpp"
 #include <algorithm>
@@ -29,9 +31,16 @@ constexpr size_t layerOffset = setSignatureBytes + (2 * sizeof(uint16_t));
 constexpr size_t keyBytes = 8;
 constexpr size_t stepBytes = 16;
 
-Reader openSet(File archive, int key)
+Reader openSet(const Game & game, File archive, int key, Asset & loose)
 {
     std::array<char, setNameBytes> name{};
+    text::write(name, "set/set%04d.bin", key);
+
+    if ((game.root != nullptr) && probeAsset(game.root, name.data()))
+    {
+        return readAsset(game.root, name.data(), &loose) ? readerOf(loose.contents()) : Reader{.failed = true};
+    }
+
     text::write(name, "set%04d.bin", key);
     return archiveMember(archive, name.data());
 }
@@ -225,9 +234,10 @@ bool readActionSteps(Game * game, Reader first, int count, int layers, int key, 
 namespace sprite_art
 {
 
-bool readLayers(File set, int key, int & layers)
+bool readLayers(const Game & game, File set, int key, int & layers)
 {
-    Reader header = openSet(set, key);
+    Asset loose;
+    Reader header = openSet(game, set, key, loose);
 
     if (take(&header, layerOffset) == nullptr)
     {
@@ -244,7 +254,8 @@ bool readLayers(File set, int key, int & layers)
 bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
 {
     const int key = unit->unitType->key % keyModulus;
-    Reader reader = openSet(archive, key);
+    Asset loose;
+    Reader reader = openSet(*game, archive, key, loose);
 
     if (take(&reader, setSignatureBytes) == nullptr)
     {
@@ -328,7 +339,8 @@ bool defaultPages(Game * game, File archive, Unit * unit, bool restored)
    facing's first idle frame. */
 bool readActions(Game * game, File archive, int key, unsigned base, unsigned length, const ActionRows & rows)
 {
-    Reader reader = openSet(archive, key);
+    Asset loose;
+    Reader reader = openSet(*game, archive, key, loose);
     const uint8_t * header = take(&reader, setSignatureBytes);
 
     if ((header == nullptr) || (memcmp(header, "(C) 1996 H.D.I. Action Set Version 1.00\x1a", setSignatureBytes) != 0))

@@ -5,6 +5,7 @@
 #include "fl/battle/event.hpp"
 #include "fl/battle/grid.hpp"
 #include "fl/battle/map.hpp"
+#include "fl/battle/projectiles.hpp"
 #include "fl/battle/timing.hpp"
 #include "fl/battle/unit.hpp"
 #include "fl/battle_view/announcements.hpp"
@@ -71,6 +72,15 @@ struct TwoUnits : BattleFeedback
         }
     }
 
+    void finishVolley()
+    {
+        for (int i = 0; (i < 1000) && (battle->shotCount > 0); i++)
+        {
+            advanceProjectiles(*game, 10);
+        }
+        REQUIRE(battle->shotCount == 0);
+    }
+
     void recordEvents()
     {
         game->events.add([this](const Event & event) { events.push_back(event); });
@@ -86,7 +96,8 @@ struct TwoUnits : BattleFeedback
         unit.armyIndex = armyIndex;
         unit.position = position;
         unit.target = -1;
-        unit.id = UnitId{++nextId};
+        nextId++;
+        unit.id = UnitId{nextId};
         return unit;
     }
 };

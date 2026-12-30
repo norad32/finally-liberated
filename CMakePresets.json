@@ -37,12 +37,26 @@
             "cacheVariables": {
                 "FL_LINUX64_SANITIZE": true
             }
+        },
+        {
+            "name": "battle-coverage",
+            "displayName": "Battle coverage with Clang",
+            "inherits": "debug",
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang++",
+                "CMAKE_CXX_FLAGS_DEBUG": "-O0 -fprofile-instr-generate -fcoverage-mapping"
+            }
         }
     ],
     "buildPresets": [
         { "name": "debug", "configurePreset": "debug" },
         { "name": "release", "configurePreset": "release" },
-        { "name": "sanitized", "configurePreset": "sanitized" }
+        { "name": "sanitized", "configurePreset": "sanitized" },
+        {
+            "name": "battle-coverage",
+            "configurePreset": "battle-coverage",
+            "targets": ["battle_tests", "headless_tests", "battle_session_tests"]
+        }
     ],
     "testPresets": [
         {

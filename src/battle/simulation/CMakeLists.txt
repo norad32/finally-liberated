@@ -1,3 +1,1 @@
-target_sources(fl_battle PRIVATE
-    simulation.cpp
-)
+target_sources(fl_battle PRIVATE simulation.cpp)
