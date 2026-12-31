@@ -1,4 +1,5 @@
 #include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "fl/platform/files.hpp"
 #include "support/battle_save.hpp"
 #include "support/quick_battle.hpp"
@@ -62,6 +63,23 @@ TEST_CASE_METHOD(test_support::QuickBattle, "SaveSlot_Should_LeaveOccupiedTempor
     CHECK(read("00000.TMP") == "occupied");
 }
 
+TEST_CASE_METHOD(ManualSlot, "SaveSlot_Should_PreserveSaveSlot_If_TemporaryNameKeepsColliding", "[io][save][save-slot]")
+{
+    write("00000.TMP", "occupied");
+    write("2.dat", "previous");
+    // Replay the first draw on every retry without creating thousands of files.
+    static Random * draws;
+    draws = &game->random;
+    draws->observe = [](const char *, uint32_t before, uint32_t, int) { draws->state = before; };
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    draws->observe = nullptr;
+    draws = nullptr;
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotWritable);
+    CHECK(saved.error().detail.contains("no free name"));
+    CHECK(read("2.dat") == "previous");
+}
+
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_StopAfterFirstDraw_If_SaveDirectoryIsMissing", "[io][save][save-slot]")
 {
     const auto missing = root / "missing";
@@ -99,4 +117,39 @@ TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_LeaveSaveDirectoryEmpty_If_SaveSlo
 {
     REQUIRE_FALSE(loadSlot(game.get(), 1));
     CHECK(std::filesystem::is_empty(root));
+}
+
+TEST_CASE_METHOD(BattleSave, "LoadSlot_Should_ReportMissingSave_If_NoFolderIsSet", "[io][save][save-slot]")
+{
+    game->saves = nullptr;
+    const auto loaded = loadSlot(game.get(), 3);
+    REQUIRE_FALSE(loaded);
+    CHECK(loaded.error().kind == LoadFailure::Missing);
+    CHECK(loaded.error().detail.contains("3.dat"));
+}
+
+TEST_CASE_METHOD(ManualSlot, "SaveSlot_Should_RejectNegativeSaveSlotNumbers", "[io][save][save-slot]")
+{
+    const auto saved = saveSlot(game.get(), -1, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotWritable);
+    CHECK_FALSE(std::filesystem::exists(root / "-1.dat"));
+}
+
+TEST_CASE_METHOD(ManualSlot, "SaveSlot_Should_RejectMissingSaveFolder", "[io][save][save-slot]")
+{
+    game->saves = nullptr;
+    const auto saved = saveSlot(game.get(), 1, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotWritable);
+}
+
+TEST_CASE_METHOD(ManualSlot, "SaveSlot_Should_RemoveTemporaryFile_If_SaveSlotIsADirectory", "[io][save][save-slot]")
+{
+    REQUIRE(std::filesystem::create_directory(root / "2.dat"));
+    const auto saved = saveSlot(game.get(), 2, "Battle");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotWritable);
+    CHECK(std::filesystem::is_directory(root / "2.dat"));
+    CHECK_FALSE(std::filesystem::exists(root / "00000.TMP"));
 }

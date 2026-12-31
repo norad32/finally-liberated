@@ -1,7 +1,10 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "support/battle_save.hpp"
+#include "support/edited_battle.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -11,6 +14,7 @@ namespace
 
 using std::literals::string_view_literals::operator""sv;
 using test_support::BattleSave;
+using test_support::EditedBattle;
 
 struct SparseRosterSave : BattleSave
 {
@@ -39,8 +43,6 @@ struct CompanySave : BattleSave
     {
         auto & session = game->session;
         session.armies.at(1).companies = 2;
-        // Two depleted detachments with different facings in the first
-        // company. The second company has no detachments.
         session.armies.at(1).cards.front() = &card;
         session.armies.at(1).cards.at(1) = &card;
         session.armies.at(1).detachmentFlags.front() = 0x40U;
@@ -62,6 +64,55 @@ struct CompanySave : BattleSave
 };
 
 } // namespace
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectCompanyInWrongSlot", "[io][save][company]")
+{
+    checkDamage([](auto & battle) { battle.players.front().companies.front().company.index = 1; },
+                "company 1: company number 1 instead of 0");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_AcceptCompactIndexForSparseRoster", "[io][save][company]")
+{
+    auto & army = game->session.armies.front();
+    army.roster.mask = 8;
+    army.roster.currentCompany = 3;
+    army.company.front() = 3;
+    REQUIRE(load([](auto & battle) { battle.players.front().companies.front().company.index = 0; }));
+    CHECK(game->session.armies.front().roster.mask == 8);
+    CHECK(game->session.armies.front().company.front() == 0);
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectInvalidCompanyFacing", "[io][save][company]")
+{
+    checkDamage([](auto & battle) { battle.players.front().companies.front().company.facing = 8; }, "company 1: facing 8");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectFifthDetachmentInCompany", "[io][save][company]")
+{
+    checkDamage(
+        [](auto & battle)
+        {
+            auto & company = battle.players.front().companies.front();
+            company.company.detachments = 5;
+            company.detachments.resize(5);
+        },
+        "company 1: detachments 5");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectNonzeroReservedCompanyFields", "[io][save][company]")
+{
+    const int field = GENERATE(1, 2, 3);
+    CAPTURE(field);
+    checkDamage(
+        [field](auto & battle)
+        {
+            auto & company = battle.players.front().companies.front().company;
+            company.unused.back() = field == 1;
+            company.unused2.back() = field == 2;
+            company.unused3 = field == 3;
+        },
+        "company 1: unused values");
+}
 
 TEST_CASE_METHOD(CompanySave, "SaveSlot_Should_UseLastDetachmentFacing_If_CompanyHasMixedFacings", "[io][save][company]")
 {

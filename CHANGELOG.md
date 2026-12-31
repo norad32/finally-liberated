@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
+### Fixed
+
+- The Slasher Gargant fires Gutbuster: Explosion when you select it instead of firing Ball. ([#168](https://github.com/norad32/finally-liberated/issues/168))
+- The Interface Panel highlights only the selected Gutbuster round on both the Slasher Gargant and the Great Gargant. ([#169](https://github.com/norad32/finally-liberated/issues/169))
+- A missed Gutbuster ball and its smoke trail follow the shot to the edge of the battlefield. ([#173](https://github.com/norad32/finally-liberated/issues/173))
+- The Great Gargant's Magnum Kannon and other direct shots fly towards the point of impact at the correct height. ([#186](https://github.com/norad32/finally-liberated/issues/186))
+- Holding `Ctrl` and typing `PALADIN` on the Company Screen reveals the Knight Paladin and Wildboyz Mob. Both can enter battle. ([#180](https://github.com/norad32/finally-liberated/issues/180))
+- The bottom corner of the Warhound weapon list no longer brightens when you select another weapon slot. ([#172](https://github.com/norad32/finally-liberated/issues/172))
+- Quick Battle plays the confirmation click when you finish choosing units, switch weapon slots or units in Optional Weapons, click Done or confirm deployment. Choosing a company commander with `Enter` and declining the package with `Esc` are silent. ([#187](https://github.com/norad32/finally-liberated/issues/187))
+- In Detachment mode, the last computer unit is no longer selected at Player Handover or in the autosave. ([#191](https://github.com/norad32/finally-liberated/issues/191))
+- Squad members fall before coming to rest when hit, including when entrenched. ([#170](https://github.com/norad32/finally-liberated/issues/170))
+- Space Marines moving in formation no longer briefly stand still between steps. ([#171](https://github.com/norad32/finally-liberated/issues/171))
+- Only the squad leader shows the skull symbol when squad members pause between steps. ([#198](https://github.com/norad32/finally-liberated/issues/198))
+- Bikes use their uphill and downhill animations. A squad that turns to fire can move to the next tile instead of spending movement points in place. ([#131](https://github.com/norad32/finally-liberated/issues/131))
+- Computer-controlled Land Speeders finish climbing over an obstacle before moving on, even when out of sight. ([#188](https://github.com/norad32/finally-liberated/issues/188))
+- With Watch AI enabled, footsteps and engines stop when a unit finishes moving out of sight. ([#200](https://github.com/norad32/finally-liberated/issues/200))
+- Fading selection arrows no longer darken a squad at the edge of the Tactical Map. ([#145](https://github.com/norad32/finally-liberated/issues/145))
+- Hold `Ctrl` in battle to type `EYEOFTERROR`, `CLEANSINGFIRE`, `WHITEDWARF` or `HERETIC`. Tap `Ctrl` to fire. ([#181](https://github.com/norad32/finally-liberated/issues/181))
+
 ## [0.2.1] - 2026-12-30
 
 ### Fixed
@@ -127,7 +148,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loading and saving original save games.
 - Packages for Arch Linux and Ubuntu 26.04, and an AppImage.
 
-[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.1...HEAD
+[unreleased]: https://github.com/norad32/finally-liberated/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/norad32/finally-liberated/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/norad32/finally-liberated/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/norad32/finally-liberated/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/norad32/finally-liberated/releases/tag/v0.1.0

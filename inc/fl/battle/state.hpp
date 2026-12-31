@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace game_limits
@@ -40,8 +41,17 @@ inline constexpr int fieldOfFire = 2;
 
 } // namespace range_overlay
 
+struct BattleCheats
+{
+    std::string letters;
+    bool eyeOfTerror{};
+    bool cleansingFire{};
+    bool whiteDwarf{};
+};
+
 struct Battle
 {
+    BattleCheats cheats;
     BattleTiming timing;
     int reviewMovementPoints{};
     int reviewShotsRemaining{};

@@ -1,8 +1,11 @@
+#include "fl/battle/timing.hpp"
 #include "fl/game.hpp"
+#include "support/battle_files.hpp"
 #include "support/sprite_files.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -46,6 +49,26 @@ TEST_CASE_METHOD(Deployment, "LoadSprites_Should_LoadAllFacingsFromOneSheet", "[
 {
     directions(8);
     CHECK(loadSprites(game.get()));
+}
+
+TEST_CASE_METHOD(test_support::BattleFiles, "LoadWalk_Should_KeepTheShortDownhillCycleOfABike", "[render][sheets]")
+{
+    writeBikeSprites();
+    auto game = std::make_unique<Game>();
+    game->root = root.c_str();
+    UnitType type{.key = 3, .flags = 0x80};
+    DetachmentCard card{.count = 1, .unitTypes = {&type}};
+    auto & session = game->session;
+    session.battle = std::make_unique<Battle>();
+    session.armyCount = session.count = 1;
+    session.armies.front().human = true;
+    session.armies.front().cards.front() = &card;
+    session.units.front().unitType = &type;
+    REQUIRE(loadWalk(game.get()));
+    const auto & downhill = walkingSteps(*session.units.front().timing, 0x400b);
+    REQUIRE(downhill.count == 1);
+    CHECK(downhill.steps.front().ms == 20);
+    CHECK(downhill.steps.front().dy == 1);
 }
 
 TEST_CASE_METHOD(Deployment, "LoadSprites_Should_DeployUnit_If_OnlyItsMarkerIsArchived", "[render][sheets]")

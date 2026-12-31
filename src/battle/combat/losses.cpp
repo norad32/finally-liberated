@@ -183,8 +183,6 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
 
     if (squad)
     {
-        target.squadMemberDelays.at(squadMember) = 0;
-
         /* A reused squad member sprite stays hidden until reload. A falling squad leader, by contrast, becomes
            visible immediately. */
         if ((squadMember == board::squadLeader) || hasLineOfSight(battlefield.viewer, target))
@@ -195,6 +193,9 @@ void showLoss(BattleGame & game, Unit & target, int squadMember)
                 .lossIndex = battle->lossCount - 1,
             });
         }
+
+        // The falling sprite still uses this member's delay.
+        target.squadMemberDelays.at(squadMember) = 0;
     }
 
     const int frame = unitFrame(target);

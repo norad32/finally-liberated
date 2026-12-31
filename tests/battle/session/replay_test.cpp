@@ -21,7 +21,6 @@
 namespace
 {
 
-// Two units on each side, against the computer.
 struct ReplayBattle : test_support::TwoUnits
 {
     DetachmentCard card{.cost = 100, .count = 2, .unitTypes = {&foe, &foe}};
@@ -69,7 +68,7 @@ struct ReplayBattle : test_support::TwoUnits
         battle->timing.blast = {.ms = {40}, .count = 1};
         session->armies.front().moraleScore = session->armies.at(1).moraleScore = 2000;
         battle->lastUnitIndex = -1;
-        session->zoom = 2; // The whole map fits, so the view never pans.
+        session->zoom = 2;
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->root = FL_TEST_DIRECTORY;
@@ -89,7 +88,6 @@ struct ReplayBattle : test_support::TwoUnits
         }
     }
 
-    // Some of the orders are rejected.
     void order(const BattleOrder & issuedOrder)
     {
         if (!submit(*game, issuedOrder))
@@ -98,7 +96,6 @@ struct ReplayBattle : test_support::TwoUnits
         }
     }
 
-    // Plays a few turns with simple orders.
     void play()
     {
         for (int i = 0; i < 120; i++)
@@ -221,7 +218,7 @@ TEST_CASE("PlayBack_Should_ReportTheFirstOrderAfterTheBattleHasEnded", "[battle]
     CHECK_FALSE(finished->session.moveInFormation);
 }
 
-TEST_CASE("PlayBack_Should_StopAdvancingTheClockWhenReviewEnds", "[battle][replay]")
+TEST_CASE("PlayBack_Should_StopAdvancingTheClock_If_ReviewEnds", "[battle][replay]")
 {
     OrderLog log;
     ReplayBattle original;

@@ -73,7 +73,7 @@ TEST_CASE_METHOD(CloseCombat, "DispatchActivity_Should_GiveUp_If_TargetIsGone", 
 }
 
 TEST_CASE_METHOD(CloseCombat,
-                 "DispatchActivity_Should_CancelTheAttack_If_TheTargetIsClearedDuringTheTurn",
+                 "DispatchActivity_Should_CancelCloseCombat_If_TheTargetIsClearedDuringRotation",
                  "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_SpendMovement", "[battle][close-com
     CHECK(shooter->movementPoints == 0);
 }
 
-TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForBothCombatantsToTurn", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForBothCombatantsToRotate", "[battle][close-combat]")
 {
     shooter->position.facing = board::standing(0);
     target->position.facing = board::standing(4);
@@ -101,7 +101,7 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForBothCombatantsToTurn", "[bat
     CHECK(board::facing(target->position.facing) != 4);
 }
 
-TEST_CASE_METHOD(CloseCombat, "Charge_Should_LetAnImmobilisedDefenderFightWithoutTurning", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_LetAnImmobilisedDefenderFightWithoutRotating", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
     target->disabledWeaponSlotsAndDrive = drive_flag::destroyed;
@@ -110,7 +110,7 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_LetAnImmobilisedDefenderFightWithou
     CHECK(board::facing(target->position.facing) == 4);
 }
 
-TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipTheTurnForAHiddenDefender", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipRotationForAHiddenDefender", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
     target->flags = 0;
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(CloseCombat, "Charge_Should_SkipTheTurnForAHiddenDefender", "[b
     CHECK(board::facing(target->position.facing) == 0);
 }
 
-TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForAHiddenRoutedDefenderToTurn", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "Charge_Should_WaitForAHiddenRoutedDefenderToRotate", "[battle][close-combat]")
 {
     target->position.facing = board::standing(4);
     target->flags = unit_flag::routed;
@@ -207,7 +207,7 @@ TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_StayQuiet_If_AnimationHasNoMark
         events, [](const Event & event) { return std::holds_alternative<battle_event::CloseCombatHit>(event); }));
 }
 
-TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_UseTheLastWeaponBankUnlessTheSecondWeaponIsRequired", "[battle][close-combat]")
+TEST_CASE_METHOD(CloseCombat, "StepBattle_Should_UseTheLastWeaponBank_If_TheSecondWeaponIsOptional", "[battle][close-combat]")
 {
     const bool second = GENERATE(false, true);
     CAPTURE(second);

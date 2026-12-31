@@ -110,7 +110,9 @@ TEST_CASE_METHOD(RegionalArmy, "DeploymentCards_Should_DoubleTheMinimumAtTheFort
     CHECK(deploymentCards(game.get(), &enemy, 0, indices) == 0);
 }
 
-TEST_CASE_METHOD(RegionalArmy, "DeploymentCards_Should_UseTheOfferedBudgetAboveTheMinimum", "[battle][session]")
+TEST_CASE_METHOD(RegionalArmy,
+                 "DeploymentCards_Should_UseTheOfferedResourcePoints_If_TheyExceedTheMinimum",
+                 "[battle][session]")
 {
     card.cost = 500;
     CHECK(deploymentCards(game.get(), &enemy, 501, indices) == 1);

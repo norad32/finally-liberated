@@ -106,7 +106,7 @@ TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_RotateInPlace", 
     CHECK(battle->activity.is(BattleActivity::Moving));
 }
 
-TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_TurnAVehicleOneOctantPerPoll", "[battle][motion]")
+TEST_CASE_METHOD(test_support::TwoUnits, "RotateSelected_Should_RotateAVehicleOneOctantPerPoll", "[battle][motion]")
 {
     shooter->position.facing = board::standing(0);
     rotateSelected(*session, 3);
@@ -145,7 +145,7 @@ TEST_CASE_METHOD(Squad, "RotateSelected_Should_WaitForTheLastWalkingSquadMember"
     CHECK(std::ranges::count(events, Event{battle_event::RotatedInPlace{}}) == 1);
 }
 
-TEST_CASE_METHOD(Squad, "Move_Should_TurnAnArrivedSquadTowardsAnUnaffordableStep", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "Move_Should_RotateAnArrivedSquadTowardsAnUnaffordableStep", "[battle][motion]")
 {
     const bool arrived = GENERATE(false, true);
     CAPTURE(arrived);
@@ -177,7 +177,7 @@ TEST_CASE_METHOD(Squad, "Move_Should_RequireTheSquadToLeaveItsEntrenchmentFirst"
     CHECK(submit(*game, order));
 }
 
-TEST_CASE_METHOD(Squad, "RotateSelected_Should_TurnTheSquadWithoutSpendingMovement", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "RotateSelected_Should_RotateTheSquadWithoutSpendingMovementPoints", "[battle][motion]")
 {
     const int direction = GENERATE(1, 2, 4, 6, 7);
     CAPTURE(direction);
@@ -331,7 +331,7 @@ TEST_CASE_METHOD(Squad, "Fire_Should_ReleaseTheSquadLeader_If_TheGunFacesItsTarg
     CHECK(shooter->arrived);
 }
 
-TEST_CASE_METHOD(Squad, "Fire_Should_TurnFromTheLastDisplayedSquadPosition", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "Fire_Should_RotateFromTheLastDisplayedSquadPosition", "[battle][motion]")
 {
     const bool walking = GENERATE(false, true);
     CAPTURE(walking);
@@ -341,6 +341,20 @@ TEST_CASE_METHOD(Squad, "Fire_Should_TurnFromTheLastDisplayedSquadPosition", "[b
     REQUIRE(battle->activity.is(BattleActivity::RotatingToFire));
     CHECK(shooter->squadMembers.back().x == 303);
     CHECK(shooter->squadMembers.back().y == 337);
+}
+
+TEST_CASE_METHOD(Squad, "Move_Should_ReachTheNextTileAfterRotatingToFire", "[battle][motion]")
+{
+    shooter->position.facing = board::standing(3);
+    shooter->squadMemberDelays = {0, 0, 0, 0, 1};
+    type.baseHitChance.front() = 0;
+    REQUIRE(submit(*game, battle_order::Fire{.target = 1}));
+    finish();
+    REQUIRE(shooter->movementPoints >= 2);
+    move(11, 11);
+    finish();
+    CHECK(shooter->position.x == 11);
+    CHECK(shooter->position.y == 11);
 }
 
 TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepTheShotInReserve_If_TheTargetIsLostDuringRotation", "[battle][motion]")
@@ -354,7 +368,7 @@ TEST_CASE_METHOD(Squad, "DispatchActivity_Should_KeepTheShotInReserve_If_TheTarg
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(Squad, "DispatchActivity_Should_CancelThePendingShotWhenReviewBegins", "[battle][motion]")
+TEST_CASE_METHOD(Squad, "DispatchActivity_Should_CancelThePendingShot_If_ReviewBegins", "[battle][motion]")
 {
     shooter->position.facing = board::standing(3);
     REQUIRE(submit(*game, battle_order::Fire{.target = 1}));

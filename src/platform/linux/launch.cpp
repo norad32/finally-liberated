@@ -129,12 +129,12 @@ fs::path findInstallation(const LaunchEnvironment & env, const fs::path & dataHo
         }
     }
 
-    std::istringstream dirs{env.dataDirs.empty() ? "/usr/local/share:/usr/share" : env.dataDirs};
-    std::string dir;
+    std::istringstream directories{env.dataDirs.empty() ? "/usr/local/share:/usr/share" : env.dataDirs};
+    std::string directory;
 
-    while (std::getline(dirs, dir, ':'))
+    while (std::getline(directories, directory, ':'))
     {
-        const fs::path folder = fs::path{dir} / "finally-liberated/data";
+        const fs::path folder = fs::path{directory} / "finally-liberated/data";
 
         if (folder.is_absolute() && hasGameFiles(folder))
         {

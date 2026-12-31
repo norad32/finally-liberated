@@ -470,6 +470,12 @@ bool battleTile(const Session * session, int x, int y, int * column, int * row)
     return true;
 }
 
+bool selectedRound(const Unit & unit, int row)
+{
+    const bool alternate = (unit.flags & unit_flag::alternateWeaponSlot) != 0U;
+    return alternate == (row != unit.unitType->lastBankStarts.front());
+}
+
 int panelWeaponRow(Game & game, int y, bool click)
 {
     const Session * session = &game.session;
@@ -513,17 +519,13 @@ int panelWeaponRow(Game & game, int y, bool click)
 
     if (click && ((bank == weapon_bank::oneShot) || (bank != session->battle->bank)))
     {
-        if (bank == weapon_bank::oneShot)
+        if ((bank == weapon_bank::oneShot) && !selectedRound(*unit, row))
         {
-            const bool alternate = (unit->flags & unit_flag::alternateWeaponSlot) != 0U;
-
-            if (alternate == (row == unitType->lastBankStarts.front()))
-            {
-                std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
-            }
+            std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
         }
 
         std::ignore = submit(game, battle_order::SelectBank{.bank = bank});
+        previewWeaponBank(&game, unit);
 
         if (session->battle->rangeOverlay == range_overlay::fieldOfFire)
         {
@@ -1041,6 +1043,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
 void enterBattle(Game * game)
 {
+    game->specialUnits = false;
     Session * session = &game->session;
     session->view.edgeTicks = 0;
     session->view.cursorOnMap = false;
@@ -1502,7 +1505,8 @@ void drawMovementStatus(Session * session,
             continue;
         }
 
-        int ink = bank == session->battle->bank ? palette::light : palette::white;
+        const bool selected = (bank == session->battle->bank) && ((bank != weapon_bank::oneShot) || selectedRound(*unit, i));
+        int ink = selected ? palette::light : palette::white;
 
         if (weapon_bank::value(shotsRemaining, bank) == 0)
         {
@@ -2567,8 +2571,7 @@ void selectWeaponBank(Game & game, Input input)
         return;
     }
 
-    if ((bank == weapon_bank::oneShot) && (battle->bank == bank) &&
-        (unitType->lastBankStarts.at(1) > unitType->lastBankStarts.front() + 1))
+    if ((bank == weapon_bank::oneShot) && (battle->bank == bank) && unitType->hasAlternateWeaponSlot())
     {
         std::ignore = submit(game, battle_order::SwitchWeaponSlot{.unitIndex = session->selected});
     }
@@ -2606,6 +2609,54 @@ void showBattlePicker(Game * game, Input input, const Battle * battle)
 
         openPicker(game, input.key == 's');
     }
+}
+
+void enterCheat(Game & game, int key)
+{
+    Session & session = game.session;
+    Battle & battle = *session.battle;
+    auto & cheats = battle.cheats;
+    if ((key < 'a') || (key > 'z'))
+    {
+        cheats.letters.clear();
+        return;
+    }
+
+    constexpr size_t history = 20;
+    if (cheats.letters.size() == history)
+    {
+        cheats.letters.erase(0, 1);
+    }
+    cheats.letters += static_cast<char>(key);
+
+    if (cheats.letters.ends_with("eyeofterror"))
+    {
+        cheats.eyeOfTerror = !cheats.eyeOfTerror;
+        if (cheats.eyeOfTerror && !battle.noSelection && (session.selected >= 0) && (session.selected < session.count))
+        {
+            updateLinesOfSight(session, session.units.at(session.selected));
+            session.battleView->repaint = true;
+        }
+    }
+    else if (cheats.letters.ends_with("cleansingfire"))
+    {
+        cheats.cleansingFire = !cheats.cleansingFire;
+    }
+    else if (cheats.letters.ends_with("whitedwarf"))
+    {
+        cheats.whiteDwarf = !cheats.whiteDwarf;
+    }
+    else if (cheats.letters.ends_with("heretic"))
+    {
+        reviewResult(&game);
+        return;
+    }
+    else
+    {
+        return;
+    }
+
+    cheats.letters.clear();
 }
 
 void handleBattleKey(Game * game, Input input, Session * session, const Battle * battle)
@@ -2858,6 +2909,12 @@ void battleInput(Game * game, Input input)
 {
     Session * session = &game->session;
     Battle * battle = session->battle.get();
+
+    if ((input.type == EventType::Key) && input.controlHeld)
+    {
+        enterCheat(*game, input.key);
+        return;
+    }
 
     if (handleBattleExit(game, input, session, battle))
     {

@@ -1,9 +1,13 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
+#include "fl/io/save.hpp"
 #include "fl/session.hpp"
 #include "support/battle_save.hpp"
+#include "support/campaign_battle.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -11,6 +15,28 @@ namespace
 {
 
 using std::literals::string_view_literals::operator""sv;
+using test_support::CampaignBattle;
+
+struct Transfers : CampaignBattle
+{
+    Transfers() { REQUIRE(transfer_list::storeCompany(session, 0)); }
+
+    void rejectCompany(auto change) const
+    {
+        checkCampaignDamage([&change](auto & campaign) { change(campaign.transferList.at(0)); }, "transfer list");
+    }
+
+    void rejectLooseDetachment(auto change) const
+    {
+        checkCampaignDamage(
+            [&change](auto & campaign)
+            {
+                auto & detachment = campaign.looseDetachments.emplace_back(campaign.transferList.at(0).detachments.at(0));
+                change(detachment);
+            },
+            "transfer list");
+    }
+};
 
 struct TransferListSave : test_support::BattleSave
 {
@@ -39,6 +65,136 @@ struct TransferListSave : test_support::BattleSave
 };
 
 } // namespace
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RetainTransferredCompanyAndLooseDetachment", "[io][save][transfer-list]")
+{
+    const uint8_t home = GENERATE(39, 255);
+    const auto loaded = loadEdited(
+        [home](auto & saved)
+        {
+            auto & campaign = saved.campaign.value();
+            auto & company = campaign.transferList.at(0);
+            company.company.home = home;
+            campaign.looseDetachments.push_back(company.detachments.at(0));
+        });
+    REQUIRE(loaded);
+    const auto saved = captureSave(*game, 1, "Transfers");
+    REQUIRE(saved);
+    REQUIRE(saved->campaign);
+    CHECK(saved->campaign->transferList.at(0).company.home == home);
+    CHECK(saved->campaign->looseDetachments.at(0).card == 123);
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectUnknownHomeOfTransferredCompany", "[io][save][transfer-list]")
+{
+    rejectCompany([](auto & company) { company.company.home = 40; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectInvalidTransferredCompanyCursor", "[io][save][transfer-list]")
+{
+    rejectCompany([](auto & company) { company.company.currentDetachmentSlot = 4; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectMissingNextSerialInTransferList", "[io][save][transfer-list]")
+{
+    rejectCompany([](auto & company) { company.company.nextSerial = 0; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectUnassignedSerialInTransferList", "[io][save][transfer-list]")
+{
+    const int serial = GENERATE(0, 2);
+    rejectCompany([serial](auto & company) { company.detachments.at(0).serial = serial; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectDuplicateSerialWithinTransferredCompany", "[io][save][transfer-list]")
+{
+    rejectCompany(
+        [](auto & company)
+        {
+            company.company.detachments = 2;
+            company.company.detachmentSlotMask = 3;
+            company.company.nextSerial = 3;
+            company.detachments.push_back(company.detachments.at(0));
+        });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectEmptyDetachmentInTransferredCompany", "[io][save][transfer-list]")
+{
+    rejectCompany(
+        [](auto & company)
+        {
+            auto & detachment = company.detachments.at(0);
+            detachment.strength = 0;
+            detachment.live = {};
+        });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectUnknownExperienceInTransferredCompany", "[io][save][transfer-list]")
+{
+    rejectCompany([](auto & company) { company.detachments.at(0).experience = 3; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectInconsistentDetachmentSlotMaskInTransferList", "[io][save][transfer-list]")
+{
+    rejectCompany([](auto & company) { company.company.detachmentSlotMask = 0; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectEmptyLooseDetachment", "[io][save][transfer-list]")
+{
+    rejectLooseDetachment(
+        [](auto & detachment)
+        {
+            detachment.strength = 0;
+            detachment.live = {};
+        });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectUnknownLooseDetachment", "[io][save][transfer-list]")
+{
+    rejectLooseDetachment([](auto & detachment) { detachment.card = 999; });
+}
+
+TEST_CASE_METHOD(Transfers, "LoadSlot_Should_RejectUnknownExperienceOnLooseDetachment", "[io][save][transfer-list]")
+{
+    rejectLooseDetachment([](auto & detachment) { detachment.experience = 3; });
+}
+
+TEST_CASE_METHOD(CampaignBattle, "LoadSlot_Should_RejectTooManyLooseDetachments", "[io][save][transfer-list]")
+{
+    checkCampaignDamage([](auto & campaign) { campaign.looseDetachments.resize(game_limits::transferListEntries + 1); },
+                        "transfer list");
+}
+
+TEST_CASE_METHOD(Transfers, "CaptureSave_Should_RejectTruncatedTransferRecord", "[io][save][transfer-list]")
+{
+    session.transferList.records.front().bytes.pop_back();
+    const auto saved = captureSave(*game, 1, "Transfers");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}
+
+TEST_CASE_METHOD(Transfers, "CaptureSave_Should_RejectTruncatedCompanyNameInTransferList", "[io][save][transfer-list]")
+{
+    session.transferList.records.front().bytes = {3, 'A', 'B'};
+    const auto saved = captureSave(*game, 1, "Transfers");
+    REQUIRE_FALSE(saved);
+    CHECK(saved.error().kind == SaveFailure::NotLoadable);
+}
+
+TEST_CASE_METHOD(CampaignBattle,
+                 "StoreCompany_Should_LeaveListEmpty_If_ImportedCompanyIsTruncated",
+                 "[io][save][transfer-list]")
+{
+    session.campaignRegiments.at(1).originals.front().bytes.pop_back();
+    CHECK_FALSE(transfer_list::storeCompany(session, 0));
+    CHECK(session.transferList.records.empty());
+}
+
+TEST_CASE_METHOD(CampaignBattle, "StoreCompany_Should_RejectCompanySlotOutsideRegiment", "[io][save][transfer-list]")
+{
+    CHECK_FALSE(transfer_list::storeCompany(session, 4));
+    CHECK(session.transferList.records.empty());
+}
 
 TEST_CASE_METHOD(TransferListSave, "SaveSlot_Should_WriteBothCounts_If_TransferListAreEmpty", "[io][save][transfer-list]")
 {

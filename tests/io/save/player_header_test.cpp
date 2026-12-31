@@ -1,7 +1,9 @@
 #include "fl/battle/army.hpp"
 #include "fl/game.hpp"
 #include "support/battle_save.hpp"
+#include "support/edited_battle.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <string>
 #include <string_view>
 
@@ -9,6 +11,7 @@ namespace
 {
 
 using std::literals::string_view_literals::operator""sv;
+using test_support::EditedBattle;
 
 struct PlayerSave : test_support::BattleSave
 {
@@ -24,6 +27,54 @@ struct PlayerSave : test_support::BattleSave
 };
 
 } // namespace
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectCompanyCountDifferentFromRoster", "[io][save][player]")
+{
+    const unsigned count = GENERATE(0U, 2U, 5U);
+    checkDamage(
+        [count](auto & battle)
+        {
+            auto & army = battle.players.back();
+            army.player.companies = count;
+            army.companies.resize(count);
+        },
+        "army 2: companies");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectWrongArmyNumber", "[io][save][player]")
+{
+    checkDamage([](auto & battle) { battle.players.back().player.armyIndex = 0; }, "army 2: army number 0 instead of 1");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectComputerControllerForHumanArmy", "[io][save][player]")
+{
+    checkDamage([](auto & battle) { battle.players.front().player.controller = 1; }, "army 1: controller 1 instead of 0");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectUnknownArmyType", "[io][save][player]")
+{
+    checkDamage([](auto & battle) { battle.players.front().player.armyType = -1; }, "army 1: army type -1");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectLastHumanArmyDifferentFromSaveSlotHeader", "[io][save][player]")
+{
+    const auto loaded = loadEdited([](auto & saved) { saved.saveSlotRecord.armyType = army_type::ork; });
+    checkFailure(loaded, "army 2: army type");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_KeepOpposingArmiesOnDifferentSides", "[io][save][player]")
+{
+    checkDamage([](auto & battle) { battle.players.front().player.armyType = army_type::imperial; }, "army 2: army type");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_LimitResourcePointsOfFirstHotseatPlayer", "[io][save][player]")
+{
+    const int resourcePoints = GENERATE(-1, 8001);
+    const auto repairs =
+        load([resourcePoints](auto & battle) { battle.players.front().player.resourcePoints = resourcePoints; });
+    REQUIRE(repairs);
+    CHECK(game->session.armies.front().roster.resourcePoints == (resourcePoints < 0 ? 0 : 8000));
+}
 
 TEST_CASE_METHOD(PlayerSave, "SaveSlot_Should_MarkOpponentAsAi_If_PlayingAlone", "[io][save][player]")
 {

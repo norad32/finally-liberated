@@ -44,6 +44,7 @@ Use `Backspace` to correct an army leader's name.
 | `B` / `N` | Previous / next campaign regiment |
 | `Enter` | Activate the highlighted control |
 | `D` | Finish choosing your army |
+| Hold `Ctrl` and type `PALADIN` | Show or hide the Knight Paladin and Wildboyz Mob in the purchase list and Codex |
 | `Esc` | Leave Quick Battle setup, or accept the army in a campaign |
 
 ## Company Screen
@@ -127,10 +128,22 @@ phase, just like `Enter`. During play it opens battle options.
 | `3` again | Switch to an alternate weapon slot if available |
 | `4` | Select the Tertiary weapon bank |
 | `T` | Cycle targets |
-| `Ctrl` | Fire at the selected target |
+| Tap `Ctrl` | Fire at the selected target on release |
 | `Shift+click` enemy | Charge into Close Combat |
 | `Shift+click` terrain | Fire an indirect weapon at a location |
 | `A` | Call an air strike |
+
+### Battle cheats
+
+Hold `Ctrl` while typing a code. Repeat any of the first three codes to
+switch it off. Starting or loading a battle clears the cheats.
+
+| Code | Effect |
+| --- | --- |
+| `EYEOFTERROR` | Reveal enemy units outside line of sight |
+| `CLEANSINGFIRE` | Give Player 1 a 100% chance to hit with weapon fire. Armour and shields still apply. |
+| `WHITEDWARF` | Protect Player 1's units from weapon impacts |
+| `HERETIC` | End the battle immediately and show the results |
 
 ### View
 

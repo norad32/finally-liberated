@@ -98,7 +98,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_AnotherActionIsRunning", "[ba
     CHECK_FALSE(advance());
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_MovementIsSpent", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_BeRefused_If_NoMovementPointsRemain", "[battle][orders]")
 {
     shooter->movementPoints = 0;
     CHECK_FALSE(advance());
@@ -184,7 +184,7 @@ TEST_CASE_METHOD(Orders, "Move_Should_LeaveDestroyedUnitsBehindInFormation", "[b
     CHECK(sameTile(wreck.route.goal, wreck.position));
 }
 
-TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingAfterAnInterruptedTurn", "[battle][orders]")
+TEST_CASE_METHOD(Orders, "Move_Should_UseTheDisplayedFacingAfterAnInterruptedRotation", "[battle][orders]")
 {
     shooter->route.rotating = true;
     shooter->route.facing = 1;
@@ -202,7 +202,6 @@ bool isWaiting(const Unit & unit)
     return (unit.flags & unit_flag::waiting) != 0U;
 }
 
-// A second vehicle stands on the next tile.
 struct Queue : Orders
 {
     Unit * ahead = &add(type, 0, {.x = 10, .y = 9});
@@ -395,7 +394,7 @@ TEST_CASE_METHOD(Queue, "Move_Should_LetRearUnitWait_If_DetachmentMovesInFormati
     CHECK(ahead->route.active);
 }
 
-TEST_CASE_METHOD(Queue, "StepBattle_Should_WaitAfterClosingTheGapToATurningVehicle", "[battle][orders]")
+TEST_CASE_METHOD(Queue, "StepBattle_Should_WaitAfterClosingTheGapToARotatingVehicle", "[battle][orders]")
 {
     session->moveInFormation = true;
     shooter->route = {};
@@ -688,6 +687,32 @@ TEST_CASE_METHOD(WatchedMove, "Move_Should_ArriveAtOnce_If_PlayerCannotSeeTheUni
     CHECK(shooter->position.y == 7);
 }
 
+TEST_CASE_METHOD(WatchedMove, "Move_Should_PauseAnUnseenFlyerAtTheObstacleUntilItHasClimbed", "[battle][orders]")
+{
+    type.flags = unit_type_flag::flyer;
+    shooter->flags |= unit_flag::flyer;
+    shooter->altitude = 32;
+    timing->altitude.front().front() = {.ms = 10, .dy = -1};
+    Tile * obstacle = mapTile(session->map, 10, 8);
+    REQUIRE(obstacle);
+    obstacle->feature = 48;
+    REQUIRE(advance());
+    for (int i = 1; i <= 48; i++)
+    {
+        tick();
+        if ((i % 20 == 0) || (i == 48))
+        {
+            poll();
+            CHECK(shooter->position.y == 9);
+            CHECK(shooter->movementPoints == 7);
+        }
+    }
+    tick();
+    poll();
+    CHECK(shooter->position.y == 7);
+    CHECK(shooter->movementPoints == 5);
+}
+
 TEST_CASE_METHOD(WatchedMove, "Move_Should_MoveStepByStep_If_PlayerSeesTheUnit", "[battle][orders]")
 {
     shooter->flags |= 2U;
@@ -826,10 +851,32 @@ TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_FinishTheRouteAtOnceAfterLosing
     CHECK(shooter->movementPoints == 2);
 }
 
+TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_StopMovementSoundOnce_If_TheMoverFinishesOutOfSight", "[battle][orders]")
+{
+    const bool squad = GENERATE(false, true);
+    CAPTURE(squad);
+    if (squad)
+    {
+        infantry();
+        type.voice = 2;
+    }
+
+    shooter->flags |= 2U;
+    recordEvents();
+    REQUIRE(advance());
+    REQUIRE(std::ranges::contains(events, Event{battle_event::MotionStarted{.unitIndex = 0}}));
+    driveTo(7);
+
+    const auto arrival = std::ranges::find_last(events, Event{battle_event::ArrivedUnseen{.unitIndex = 0}});
+    REQUIRE_FALSE(arrival.empty());
+    const Event stopped = battle_event::MotionStopped{.unitIndex = 0};
+    CHECK(std::ranges::count(events, stopped) == 1);
+    CHECK(std::ranges::contains(arrival, stopped));
+}
+
 namespace
 {
 
-// The unit charges south while the battle runs.
 struct Charge : Orders
 {
     static constexpr int south = 4;
@@ -845,7 +892,7 @@ struct Charge : Orders
         timing->closeCombat.front().fill({.ms = {10}, .count = 1});
         timing->drive.front().at(south) = {.steps = {{{.ms = 10, .dy = 1}}}, .count = 1};
         timing->altitude.back().at(south) = {.ms = 10, .dy = 1};
-        session->zoom = 2; // The whole map fits, so the view never pans.
+        session->zoom = 2;
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
@@ -900,7 +947,7 @@ TEST_CASE_METHOD(Charge, "Charge_Should_LandBesideTarget_If_UnitIsAlreadyThere",
 
 TEST_CASE_METHOD(Charge, "Charge_Should_FlyOntoTile_If_FlyingUnitBeatsSquad", "[battle][orders]")
 {
-    fly(1);
+    fly(GENERATE(1, 3));
     target->flags |= unit_flag::squad;
     run();
     CHECK(isLost());
@@ -1063,8 +1110,8 @@ struct SquadMove : Orders
             timing->walk.at(direction) = {.steps = {{{.ms = 40, .dx = dx.at(direction), .dy = dy.at(direction)}}}, .count = 1};
         }
 
-        shooter->squadMemberDelays = {0, 5, 10, 25, 0}; // The squad leader waits for the others.
-        session->zoom = 2;                              // The whole map fits, so the view never pans.
+        shooter->squadMemberDelays = {0, 5, 10, 25, 0};
+        session->zoom = 2;
         game->x = canvas::width - 1;
         game->y = canvas::height - 1;
         game->screen = Screen::Battle;
@@ -1091,7 +1138,6 @@ struct SquadMove : Orders
         REQUIRE(isWalking());
     }
 
-    // Returns false if the squad never stops.
     bool finish()
     {
         for (const uint32_t end = now + 20000; now < end;)
@@ -1115,7 +1161,7 @@ TEST_CASE_METHOD(SquadMove, "Charge_Should_PayOncePerStep_If_SquadCharges", "[ba
     CHECK(shooter->position.y == 8);
 }
 
-TEST_CASE_METHOD(SquadMove, "Charge_Should_EndCharge_If_LastPointIsSpent", "[battle][orders]")
+TEST_CASE_METHOD(SquadMove, "Charge_Should_EndCharge_If_LastMovementPointIsSpent", "[battle][orders]")
 {
     charge();
     CHECK(finish());
@@ -1292,7 +1338,7 @@ TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepPlannedTile_If_AnotherUnitStan
     CHECK(sameTile(shooter->position, planned));
 }
 
-TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMap_If_TheSquadLeaderTurnsAcrossTheEdge", "[battle][orders]")
+TEST_CASE_METHOD(LastStep, "StepBattle_Should_KeepTheSquadOnTheMap_If_TheSquadLeaderRotatesAcrossTheEdge", "[battle][orders]")
 {
     session->zoom = 2;
     shooter->position.x = 23;

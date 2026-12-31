@@ -132,7 +132,7 @@ TEST_CASE_METHOD(test_support::Impact, "AdvanceProjectiles_Should_RemoveTheDestr
 }
 
 TEST_CASE_METHOD(test_support::Impact,
-                 "AdvanceProjectiles_Should_RecordTheFallenSoldierAtHisLastWalkingPosition",
+                 "AdvanceProjectiles_Should_RecordTheLostSquadMemberAtTheLastWalkingPosition",
                  "[battle][losses]")
 {
     makeSquad();

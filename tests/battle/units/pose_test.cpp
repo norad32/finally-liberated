@@ -51,7 +51,7 @@ TEST_CASE("UnitFrame_Should_KeepFacingWhileDescending", "[battle][pose]")
     CHECK(unitFrame(unit) == 0x1007);
 }
 
-TEST_CASE("UnitFrame_Should_UseTheIntermediateFacing_If_AWalkingSquadTurns", "[battle][pose]")
+TEST_CASE("UnitFrame_Should_UseTheIntermediateFacing_If_AWalkingSquadRotates", "[battle][pose]")
 {
     const Unit unit{
         .position = {.facing = 2},

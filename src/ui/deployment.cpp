@@ -1123,6 +1123,10 @@ void deploymentInput(Game * game, Input input)
     {
         switch (input.key)
         {
+            case key_code::enter:
+                clickSound(game);
+                break;
+
             case 'b':
                 command(game, deployment_id::transport);
                 break;

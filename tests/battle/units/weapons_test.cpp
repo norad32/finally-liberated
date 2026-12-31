@@ -91,7 +91,7 @@ struct WeaponBanks
     Weapon cannon{.range = 8};
     Weapon launcher{.flags = weapon_flag::indirect | weapon_flag::minimumRange, .range = 31};
     Weapon missile{.flags = weapon_flag::antiAir, .range = 42};
-    Weapon rocket{.flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 36};
+    Weapon rocket{.key = weapon_key::pulsaRokkit, .flags = weapon_flag::specialClass | weapon_flag::minimumRange, .range = 36};
     UnitType type{.split = 1, .lastBankStarts = {2, 3}, .count = 4, .weapon = {&cannon, &launcher, &missile, &rocket}};
     Unit unit{.unitType = &type, .shotsRemaining = 0x1122};
 };
@@ -103,6 +103,13 @@ TEST_CASE_METHOD(WeaponBanks, "WeaponBank_Should_RejectOutOfRangeBanks", "[battl
     const int bank = GENERATE(-1, 4);
     CAPTURE(bank);
     CHECK(weaponBank(unit, bank).end == -1);
+}
+
+TEST_CASE_METHOD(WeaponBanks, "WeaponBank_Should_KeepThePulsaMinimum_If_TheSpecialClassIsAbsent", "[battle][weapons]")
+{
+    rocket.flags = weapon_flag::minimumRange | weapon_flag::indirect;
+    rocket.range = 23;
+    CHECK(weaponBank(unit, weapon_bank::tertiary).minimum == 12);
 }
 
 TEST_CASE_METHOD(WeaponBanks, "WeaponBank_Should_ReportNoBank_If_AllShotsAreSpent", "[battle][weapons]")

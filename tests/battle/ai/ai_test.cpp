@@ -26,12 +26,12 @@ namespace
 {
 
 // The AI moves the Orks. Its only gunner has the human's unit in range.
-struct AiTurn : test_support::TwoUnits
+struct ComputerPhase : test_support::TwoUnits
 {
     DetachmentCard cheap{.cost = 100, .count = 1, .unitTypes = {&foe}};
     DetachmentCard expensive{.cost = 200, .count = 1, .unitTypes = {&foe}};
 
-    AiTurn()
+    ComputerPhase()
     {
         session->flags = session_flag::quickBattle;
         session->currentPlayer = 1;
@@ -52,7 +52,6 @@ struct AiTurn : test_support::TwoUnits
         target->shotsRemaining = 1;
     }
 
-    // The second detachment is cheaper than the first.
     Unit & addDetachment()
     {
         Unit & unit = add(foe, 1, {.x = 12, .y = 14});
@@ -103,7 +102,7 @@ struct AiTurn : test_support::TwoUnits
     }
 };
 
-struct AirStrike : AiTurn
+struct AirStrike : ComputerPhase
 {
     AirStrike()
     {
@@ -121,7 +120,7 @@ struct AirStrike : AiTurn
 
 } // namespace
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_FireAtEnemyInRange", "[battle][ai]")
 {
     decide();
     CHECK(battle->shotCount == 1);
@@ -129,7 +128,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireAtEnemyInRange", "[battle][ai]"
     CHECK(target->shotsRemaining == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_CancelTheAttack_If_TheUnitIsDestroyedWhileChoosingOrders", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_CancelTheAttack_If_TheUnitIsDestroyedWhileChoosingOrders", "[battle][ai]")
 {
     const bool charge = GENERATE(false, true);
     CAPTURE(charge);
@@ -149,14 +148,14 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_CancelTheAttack_If_TheUnitIsDestroy
     CHECK(target->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ChooseCheapestDetachment", "[battle][ai]")
 {
     const Unit & second = addDetachment();
     decide();
     CHECK(session->selected == session->unitIndex(second));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ChooseMostExpensiveDetachment_If_InDetachmentMode", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ChooseMostExpensiveDetachment_If_InDetachmentMode", "[battle][ai]")
 {
     game->playMode = 1;
     addDetachment();
@@ -164,7 +163,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ChooseMostExpensiveDetachment_If_In
     CHECK(session->selected == session->unitIndex(*target));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_FinishDetachment_If_ItCanDoNothing", "[battle][ai]")
 {
     target->shotsRemaining = 0;
     decide();
@@ -172,16 +171,16 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FinishDetachment_If_ItCanDoNothing"
     CHECK(session->currentPlayer == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_EndPhase_If_EveryDetachmentIsFinished", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_EndPhase_If_EveryDetachmentIsFinished", "[battle][ai]")
 {
     session->armies.at(1).detachmentFlags.front() = detachment_flag::done;
     decide();
     CHECK(session->currentPlayer == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ApproachEnemy_If_OutOfRange", "[battle][ai]")
 {
-    session->zoom = 2; // The whole map is in view, so the camera stays where it is.
+    session->zoom = 2;
     gun.range = 3;
     target->position = {.x = 10, .y = 18};
     target->movementPoints = 4;
@@ -191,7 +190,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ApproachEnemy_If_OutOfRange", "[bat
     CHECK(staggeredDistance(goal.x, goal.y, shooter->position.x, shooter->position.y) < 8);
 }
 
-TEST_CASE_METHOD(AiTurn, "RecallAirStrike_Should_TakeFlyerOffTheMap", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "RecallAirStrike_Should_TakeFlyerOffTheMap", "[battle][ai]")
 {
     battle->airStrikeUnit = target;
     REQUIRE(submit(*game, battle_order::RecallAirStrike{}));
@@ -201,7 +200,7 @@ TEST_CASE_METHOD(AiTurn, "RecallAirStrike_Should_TakeFlyerOffTheMap", "[battle][
     CHECK(session->viewOf(*target).returning.remaining > 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_LeaveTheBattleUnchangedUntilTheComputerDecides", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "DispatchActivity_Should_LeaveTheBattleUnchangedUntilTheComputerDecides", "[battle][ai]")
 {
     battle->bank = weapon_bank::oneShot;
     const uint64_t before = stateHash(*session, game->random);
@@ -211,7 +210,7 @@ TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_LeaveTheBattleUnchangedUntilTh
     CHECK(stateHash(*session, game->random) == before);
 }
 
-TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_NotStartAnotherOrderDuringTheSearch", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "DispatchActivity_Should_NotStartAnotherOrderDuringTheSearch", "[battle][ai]")
 {
     static int visits{};
     visits = 0;
@@ -226,14 +225,14 @@ TEST_CASE_METHOD(AiTurn, "DispatchActivity_Should_NotStartAnotherOrderDuringTheS
     CHECK(battle->shotCount == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_MarkUnitDone_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_MarkUnitDone_If_ItCanNeitherMoveNorReachAnEnemy", "[battle][ai]")
 {
     session->units.front().flags |= unit_flag::destroyed;
     decide();
     CHECK((target->flags & unit_flag::done) != 0U);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstDetachment_If_CostsMatch", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_KeepTheFirstDetachment_If_CostsMatch", "[battle][ai]")
 {
     game->playMode = GENERATE(0, 1);
     CAPTURE(game->playMode);
@@ -243,7 +242,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstDetachment_If_CostsMatc
     CHECK(session->selected == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheActivatedDetachmentDespiteABetterAlternative", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_KeepTheActivatedDetachmentDespiteABetterAlternative", "[battle][ai]")
 {
     cheap.cost = 300;
     const auto & other = addDetachment();
@@ -253,7 +252,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheActivatedDetachmentDespiteAB
     CHECK(other.shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_SkipUnitsThatCannotAct", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_SkipUnitsThatCannotAct", "[battle][ai]")
 {
     const auto flag = GENERATE(unit_flag::done, unit_flag::embarked);
     CAPTURE(flag);
@@ -265,7 +264,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_SkipUnitsThatCannotAct", "[battle][
     CHECK(target->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_SelectTheFirstOfTwoEquallyGoodGunners", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_SelectTheFirstOfTwoEquallyGoodGunners", "[battle][ai]")
 {
     Unit & other = add(foe, 1, {.x = 10, .y = 6});
     other.shotsRemaining = 1;
@@ -274,7 +273,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_SelectTheFirstOfTwoEquallyGoodGunne
     CHECK(other.shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_HoldOnlyAnUnchangedRepeatOrder", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_HoldOnlyAnUnchangedRepeatOrder", "[battle][ai]")
 {
     const auto shots = GENERATE(1, 2);
     const auto movement = GENERATE(0, 1);
@@ -288,7 +287,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_HoldOnlyAnUnchangedRepeatOrder", "[
     CHECK(battle->shotCount == (repeated ? 0 : 1));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_HoldFire_If_TheVolleyWouldOverflow", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_HoldFire_If_TheVolleyWouldOverflow", "[battle][ai]")
 {
     for (auto & shot : battle->shots)
     {
@@ -301,7 +300,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_HoldFire_If_TheVolleyWouldOverflow"
     CHECK(target->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_WaitForASpotterBeforeFiringOverARidge", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_WaitForASpotterBeforeFiringOverARidge", "[battle][ai]")
 {
     const bool spotted = GENERATE(false, true);
     CAPTURE(spotted);
@@ -312,7 +311,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_WaitForASpotterBeforeFiringOverARid
     CHECK(battle->shotCount == (spotted ? 1 : 0));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstSpottedTarget_If_ASecondIsWorthLess", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_KeepTheFirstSpottedTarget_If_ASecondIsWorthLess", "[battle][ai]")
 {
     coverTarget();
     gun.flags = weapon_flag::indirectClass;
@@ -325,7 +324,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstSpottedTarget_If_ASecon
     CHECK(battle->shots.front().target == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseTheSecondWeaponBank_If_TheFirstCannotReach", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_UseTheSecondWeaponBank_If_TheFirstCannotReach", "[battle][ai]")
 {
     const Weapon longGun{.range = 20, .penetration = 50, .rateOfFire = 1};
     gun.range = 3;
@@ -336,7 +335,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseTheSecondWeaponBank_If_TheFirstC
     CHECK(target->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseASpottersTargetForTheLaterWeaponBankOnlyWithinRange", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_UseASpottersTargetForTheLaterWeaponBankOnlyWithinRange", "[battle][ai]")
 {
     const auto range = GENERATE(as<uint8_t>{}, 3, 4, 5);
     CAPTURE(range);
@@ -350,7 +349,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_UseASpottersTargetForTheLaterWeapon
     CHECK(target->shotsRemaining == (range < 4 ? 0x11 : 1));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstTarget_If_TheSecondWeaponBankHasLessRange", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_KeepTheFirstTarget_If_TheSecondWeaponBankHasLessRange", "[battle][ai]")
 {
     const Weapon shortGun{.range = 3, .penetration = 50, .rateOfFire = 1};
     secondWeaponBank(shortGun);
@@ -362,7 +361,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_KeepTheFirstTarget_If_TheSecondWeap
     CHECK(battle->shots.front().target == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferTheFirstWeaponBank_If_BothCanReach", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_PreferTheFirstWeaponBank_If_BothCanReach", "[battle][ai]")
 {
     const Weapon second{.range = 4, .penetration = 100, .rateOfFire = 1};
     secondWeaponBank(second);
@@ -372,7 +371,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferTheFirstWeaponBank_If_BothCan
     CHECK(target->shotsRemaining == 0x10);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAnEnemyWithoutACloseCombatPose", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_FireInsteadOfChargingAnEnemyWithoutACloseCombatPose", "[battle][ai]")
 {
     const bool loaded = GENERATE(false, true);
     CAPTURE(loaded);
@@ -391,7 +390,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAnEnemyWithout
     CHECK_FALSE(target->route.charging);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_NotChooseADisabledOrMissingGun", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_NotChooseADisabledOrMissingGun", "[battle][ai]")
 {
     const bool disabled = GENERATE(false, true);
     CAPTURE(disabled);
@@ -409,7 +408,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_NotChooseADisabledOrMissingGun", "[
     CHECK(done(0));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferAWinningChargeToAnUnlikelyShot", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_PreferAWinningChargeToAnUnlikelyShot", "[battle][ai]")
 {
     const auto passenger = GENERATE(unit_flag::embarked, unit_flag::destroyed);
     CAPTURE(passenger);
@@ -423,7 +422,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_PreferAWinningChargeToAnUnlikelySho
     CHECK(battle->shotCount == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAcrossImpassableGround", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_FireInsteadOfChargingAcrossImpassableGround", "[battle][ai]")
 {
     timing->closeCombat.front().fill({.ms = {10}, .count = 1});
     foe.closeAssaultFactor = 10;
@@ -440,7 +439,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_FireInsteadOfChargingAcrossImpassab
     CHECK(battle->shots.front().target == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_Entrench_If_InfantryCannotImproveItsPosition", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_Entrench_If_InfantryCannotImproveItsPosition", "[battle][ai]")
 {
     const int points = GENERATE(3, 4, 5);
     CAPTURE(points);
@@ -459,7 +458,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_Entrench_If_InfantryCannotImproveIt
     CHECK(((target->flags & unit_flag::done) != 0U) == (points < 4));
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_EndThePhase_If_NoGroundUnitOrStrikeCraftCanAct", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_EndThePhase_If_NoGroundUnitOrStrikeCraftCanAct", "[battle][ai]")
 {
     commitDetachment();
     target->shotsRemaining = 0;
@@ -467,7 +466,16 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_EndThePhase_If_NoGroundUnitOrStrike
     CHECK(session->currentPlayer == 0);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_RecallASpentFlyerBeforeFiringOnTheGround", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ClearSelectionAtPlayerHandover_If_TheDetachmentIsDone", "[battle][ai]")
+{
+    commitDetachment();
+    target->shotsRemaining = 0;
+    decide();
+    REQUIRE(battle->activity.is(BattleActivity::Handover));
+    CHECK(battle->noSelection);
+}
+
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_RecallStrikeCraftBeforeGroundFire_If_ItHasNoShotsLeft", "[battle][ai]")
 {
     const UnitType strikeCraftType{.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
     auto & flyer = add(strikeCraftType, 1, {.x = 12, .y = 14});
@@ -478,7 +486,7 @@ TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_RecallASpentFlyerBeforeFiringOnTheG
     CHECK(target->shotsRemaining == 1);
 }
 
-TEST_CASE_METHOD(AiTurn, "GiveAiOrder_Should_ForgetADetachedFlyerAndContinueOnTheGround", "[battle][ai]")
+TEST_CASE_METHOD(ComputerPhase, "GiveAiOrder_Should_ForgetADetachedFlyerAndContinueOnTheGround", "[battle][ai]")
 {
     const UnitType strikeCraftType{.flags = unit_type_flag::flyer | unit_type_flag::strikeCraft};
     auto & flyer = add(strikeCraftType, 1, {.x = 12, .y = 14});

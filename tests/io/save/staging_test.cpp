@@ -5,8 +5,10 @@
 #include "fl/battle/grid.hpp"
 #include "fl/battle/phase.hpp"
 #include "fl/battle/state.hpp"
+#include "fl/battle/unit.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/game.hpp"
+#include "fl/io/save.hpp"
 #include "fl/io/save/archive.hpp"
 #include "fl/io/save/save_game.hpp"
 #include "fl/session.hpp"
@@ -47,7 +49,7 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RetainHotseatSaveAfterSourceRemov
 {
     saveAndExit();
     auto original = read("2.dat");
-    // Mark the unused campaign data in the session header so rebuilding it from defaults would be visible.
+    // Byte 48 belongs to the unused campaign data.
     original.at(48) = 42;
     write("2.dat", original);
     REQUIRE(loadSlot(game.get(), 2));
@@ -184,6 +186,40 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AllowResavingAnActiveAirStrike", 
     CHECK(saveSlot(game.get(), 1, "Flight"));
 }
 
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_KeepActiveStrikeCraftSelected_If_BattleIsRunning", "[io][save][staging][flyer]")
+{
+    addActiveAirStrike();
+    REQUIRE(saveSlot(game.get(), 2, "Strike"));
+    REQUIRE(loadSlot(game.get(), 2));
+    const auto & session = game->session;
+    CHECK_FALSE(session.battle->noSelection);
+    CHECK(session.battle->airStrikeUnit == &session.units.at(session.selected));
+    CHECK(session.units.at(session.selected).id == UnitId{23});
+}
+
+TEST_CASE_METHOD(QuickBattle,
+                 "LoadSlot_Should_KeepQuickBattleResourcePoints_If_OnlySaveSlotHeaderRemains",
+                 "[io][save][staging]")
+{
+    const auto saved = captureSave(*game, 2, "Battle");
+    REQUIRE(saved);
+    const auto bytes = save_io::encode(saved->saveSlotRecord);
+    write("2.dat", std::string{bytes.begin(), bytes.end()});
+    game->session.resourcePoints = 1500;
+    REQUIRE_FALSE(loadSlot(game.get(), 2));
+    CHECK(game->session.resourcePoints == 1500);
+}
+
+TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectBattleWithoutDeploymentResources", "[io][save][staging]")
+{
+    saveAndExit();
+    REQUIRE(std::filesystem::remove(root / "spmarine.res"));
+    const auto loaded = loadSlot(game.get(), 2);
+    REQUIRE_FALSE(loaded);
+    CHECK(loaded.error().kind == LoadFailure::ContentMissing);
+    CHECK_FALSE(game->session.battle);
+}
+
 TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_AcceptZoomOutInRestoredBattle", "[io][save][staging]")
 {
     saveAndExit();
@@ -310,7 +346,6 @@ TEST_CASE_METHOD(QuickBattle, "LoadSlot_Should_RejectUnknownBattleType", "[io][s
 namespace
 {
 
-// Saves the battle in the middle of something and loads it again.
 struct Interrupted : QuickBattle
 {
     Unit & unit = game->session.units.front();
@@ -438,6 +473,14 @@ TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SayThatSaveIsTooShort", "[io][save
     CHECK(failure().kind == LoadFailure::TooShort);
 }
 
+TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_KeepResourcePoints_If_SaveSlotHeaderIsTruncated", "[io][save][staging]")
+{
+    game->session.resourcePoints = 1500;
+    write("2.dat", read("2.dat").substr(0, versionOffset));
+    CHECK(failure().kind == LoadFailure::TooShort);
+    CHECK(game->session.resourcePoints == 1500);
+}
+
 TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_NameUnknownVersion", "[io][save][staging]")
 {
     overwrite(versionOffset, 1);
@@ -511,7 +554,6 @@ TEST_CASE_METHOD(BrokenSave, "LoadSlot_Should_SurviveDamagedBytes", "[io][save][
 {
     const auto intact = read("2.dat");
 
-    // Prime steps reach every kind of field without trying all bytes.
     for (size_t offset = 0; offset < intact.size(); offset += offset < battleOffset ? 211 : 3)
     {
         auto damaged = intact;

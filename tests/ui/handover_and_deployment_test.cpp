@@ -1,3 +1,4 @@
+#include "fl/battle/board.hpp"
 #include "fl/battle/event.hpp"
 #include "fl/battle_view/announcements.hpp"
 #include "fl/core/input.hpp"
@@ -26,6 +27,17 @@ struct PlayerHandover : test_support::BattleFeedback
 };
 
 } // namespace
+
+TEST_CASE_METHOD(test_support::BattleFeedback, "DeploymentInput_Should_PlayOneClick_If_EnterIsPressed", "[ui][feedback]")
+{
+    game->screen = Screen::Deploy;
+    game->session.zoom = board::fullZoom;
+    deploymentInput(game.get(), {.type = EventType::Key, .key = key_code::enter});
+    REQUIRE(samples.size() == 2);
+    CHECK(samples.front().key == 1);
+    CHECK(samples.back().key == 2);
+    CHECK(game->screen == Screen::Deploy);
+}
 
 TEST_CASE_METHOD(PlayerHandover,
                  "HandoverAndDeploymentInput_Should_StartSecondPlayersPhase_If_EscapeIsPressed",

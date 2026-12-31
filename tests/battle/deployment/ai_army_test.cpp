@@ -153,7 +153,7 @@ TEST_CASE_METHOD(Workshop, "ArmAiUnit_Should_KeepTheFixedGunAfterFourWarlordWeap
     CHECK(unitWeapon(unit, 4) == &weapons.at(2));
 }
 
-TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_3000ResourcePointsOrFewer", "[battle][ai]")
+TEST_CASE_METHOD(ArmyRequest, "AiArmy_Should_UseRegionalOrks_If_ResourcePointsAreAtMost3000", "[battle][ai]")
 {
     addDetachment(13162);
     addDetachment(13128);

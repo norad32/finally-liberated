@@ -5,6 +5,7 @@
 #include "fl/session.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -25,7 +26,6 @@ save_io::SavedUnit unit(uint32_t id, uint32_t flags)
     return saved;
 }
 
-// One army with every kind of unit. No game data is needed for any of this.
 save_io::SavedBattle battle()
 {
     save_io::SavedDetachment detachment;
@@ -87,7 +87,6 @@ SaveGame campaign()
     return saved;
 }
 
-// The bytes only stay the same if nothing was lost on the way.
 bool survivesRoundTrip(const SaveGame & saved)
 {
     const auto bytes = encodeSave(saved);
@@ -162,6 +161,44 @@ TEST_CASE("CheckSave_Should_RejectSelectionThatDoesNotExist", "[io][save][snapsh
     CHECK_FALSE(checkSave(saved));
 }
 
+TEST_CASE("CheckSave_Should_RejectUnknownPlayMode", "[io][save][snapshot]")
+{
+    auto saved = quickBattle();
+    saved.playMode = 2;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RejectStrategicSaveMarkedAsABattle", "[io][save][snapshot]")
+{
+    auto saved = campaign();
+    saved.saveSlotRecord.flags = GENERATE(0U, 0x10U);
+    saved.saveSlotRecord.battle = 1;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RequireBattleMarkerForTacticalCampaign", "[io][save][snapshot]")
+{
+    auto saved = campaign();
+    saved.saveSlotRecord.flags = GENERATE(0x04U, 0x14U, 0x44U, 0x54U);
+    saved.saveSlotRecord.battle = 0;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
+TEST_CASE("CheckSave_Should_RejectMissingUnitBeforeAirStrike", "[io][save][snapshot]")
+{
+    auto saved = quickBattle();
+    saved.battle->selection.priorSelection = 7;
+    const auto checked = checkSave(saved);
+    REQUIRE_FALSE(checked);
+    CHECK(checked.error().kind == LoadFailure::Damaged);
+}
+
 TEST_CASE("DecodeSave_Should_SurviveDamageAnywhere", "[io][save][snapshot]")
 {
     const auto original = encodeSave(quickBattle());
@@ -172,7 +209,6 @@ TEST_CASE("DecodeSave_Should_SurviveDamageAnywhere", "[io][save][snapshot]")
         bytes.at(i) = UINT8_MAX;
         const auto decoded = decodeSave(bytes);
 
-        // Either refused or read without inventing anything.
         REQUIRE((!decoded || (encodeSave(*decoded).size() <= bytes.size())));
     }
 }

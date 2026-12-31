@@ -29,7 +29,7 @@ void flightTick(Unit & unit, int elapsed)
     const int facing = board::facing(unit.position.facing);
     const MotionStep & step = unit.timing->altitude.at(static_cast<size_t>(unit.flightDelta < 0)).at(facing);
 
-    if (unit.flightDelay != 0)
+    if (unit.flightDelay > 0)
     {
         unit.flightDelay -= elapsed;
     }
@@ -38,6 +38,13 @@ void flightTick(Unit & unit, int elapsed)
     {
         unit.flightDelta += step.dy;
         unit.flightDelay += step.ms;
+    }
+
+    // Zero means normal travel. Keep the completed climb pending until the next order poll,
+    // even when this tick ended exactly on the last frame boundary.
+    if (unit.flightDelay <= 0)
+    {
+        unit.flightDelay = -1;
     }
 }
 
@@ -73,7 +80,7 @@ bool tickIndependent(const BattleGame & game, Unit & unit, int elapsed)
         return true;
     }
 
-    if (unit.flightDelta != 0)
+    if ((unit.flightDelta != 0) || (unit.flightDelay != 0))
     {
         flightTick(unit, elapsed);
         return true;
@@ -299,7 +306,7 @@ PollResult pollRoute(BattleGame & game, Unit & unit)
 {
     const auto isStepping = [&unit] { return (unit.flags & unit_flag::inTransit) != 0U; };
 
-    if (unit.flightDelta != 0)
+    if ((unit.flightDelta != 0) || (unit.route.active && (unit.flightDelay > 0)))
     {
         return PollResult::Busy;
     }
@@ -310,7 +317,8 @@ PollResult pollRoute(BattleGame & game, Unit & unit)
     {
         unit.flightDelay = 0;
 
-        if (routes::beginStep(game, unit))
+        const bool started = routes::isAnimated(game, unit) ? routes::beginStep(game, unit) : routes::followAi(game, unit);
+        if (started)
         {
             return !stepping && isStepping() ? PollResult::StepStarted : PollResult::Busy;
         }
@@ -448,6 +456,8 @@ void pollRoutes(BattleGame & game)
 
     if (selected.route.charging && !selected.route.active)
     {
+        // The landing is complete. An overrun can start before the next movement poll.
+        selected.flightDelay = 0;
         if (routes::reachedContact(game, selected))
         {
             return;

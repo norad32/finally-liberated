@@ -429,7 +429,7 @@ TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_ThrowVehiclesSoon
     CHECK(push.drop.has_value());
 }
 
-TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_TurnAThrownVehicleOneFacingEitherWay", "[battle][weapons]")
+TEST_CASE_METHOD(MovingBarrages, "AdvanceMovingBarrages_Should_RotateAThrownVehicleOneFacingEitherWay", "[battle][weapons]")
 {
     const auto counter = GENERATE(0U, 2U);
     CAPTURE(counter);

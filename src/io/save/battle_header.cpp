@@ -95,7 +95,8 @@ std::optional<BattleHeader> restoreBattleHeader(LoadLog & log, const battle_file
         return std::nullopt;
     }
 
-    if (!log.inRange("action mode", record.detachmentActivated, 0, 1) || !log.expect("unused value", record.unused, 0))
+    if (!log.inRange("detachment activation flag", record.detachmentActivated, 0, 1) ||
+        !log.expect("unused value", record.unused, 0))
     {
         return std::nullopt;
     }

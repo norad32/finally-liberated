@@ -1206,27 +1206,22 @@ void drawExplosions(Game * game, const Session * session, Battle * battle)
     }
 }
 
+void drawDepartingMarkers(Game * game, const Session & session)
+{
+    for (int i = 0; i < session.departures_count; i++)
+    {
+        const auto & departure = session.departures.at(i);
+
+        if ((departure.age >= 0) && (departure.age < sprite_art::departureMs))
+        {
+            marker(game, departure.at, &session.units.at(departure.unitIndex), 2 - (departure.age / board::stepDelayMs), 0);
+        }
+    }
+}
+
 void drawObjectives(Game * game, Session * session, const Battle * battle)
 {
     BattleView & view = *session->battleView;
-
-    if (session->painted && (battle != nullptr))
-    {
-        for (int i = 0; i < session->departures_count; i++)
-        {
-            const int age = session->departures.at(i).age;
-
-            if ((age >= 0) && (age < sprite_art::departureMs))
-            {
-                marker(game,
-                       session->departures.at(i).at,
-                       &session->units.at(session->departures.at(i).unitIndex),
-                       2 - (age / board::stepDelayMs),
-                       0);
-            }
-        }
-    }
-
     const Region * region = battleRegion(*session);
 
     for (unsigned i = 0; i < region->objectiveCount; i++)
@@ -1360,7 +1355,7 @@ void selectAutomaticPose(const Battle * battle,
     }
     else
     {
-        const auto & idle = unit->sheet->squadLeader.idle.at(spriteFacing);
+        const auto & idle = unit->sheet->sequence(k, spriteFacing, false);
         pose = unitView.nextPose.at(k) && (idle.at(1).count != 0) ? &idle.at(1) : &idle.front();
     }
 }
@@ -1550,6 +1545,7 @@ struct MobileView
     int spriteFacing{};
     int n{};
     bool marked{};
+    bool prePanPose{};
 };
 
 struct SquadMemberView
@@ -1566,10 +1562,8 @@ struct SquadMemberView
 void positionWalker(const Game * game, const MobileView & mobile, SquadMemberView & view, bool automatic)
 {
     const Session * session = &game->session;
-    const Battle * battle = session->battle.get();
     const auto * const unit = mobile.unit;
     const UnitView & unitView = session->viewOf(*unit);
-    const auto i = mobile.i;
     const auto spriteFacing = mobile.spriteFacing;
     const auto k = view.k;
     const auto * const art = view.art;
@@ -1581,10 +1575,8 @@ void positionWalker(const Game * game, const MobileView & mobile, SquadMemberVie
     px = squadMember->x - (session->left * board::tilePixels);
     py = squadMember->y - (session->top * board::tilePixels);
 
-    if (battle->rotationPending && (i == session->selected) && unit->route.active)
+    if (mobile.prePanPose)
     {
-        /* The camera repainted the idle squad at its starting positions before the change of
-           direction. */
         pose = &art->idle.at(art->start.at(spriteFacing) + session->battleView->pre_pan_frame.at(k));
     }
     else if (squadMember->walking && (squadMember->frame != 0))
@@ -1593,14 +1585,14 @@ void positionWalker(const Game * game, const MobileView & mobile, SquadMemberVie
         px -= pose->layers.front().dx;
         py -= pose->layers.front().dy;
     }
-    else if (unit->arrived && !unit->route.active && (unitView.poseDelay.at(k) > 0))
+    else if ((squadMember->wait < 0) || (unit->arrived && !unit->route.active && (unitView.poseDelay.at(k) > 0)))
     {
         const int facing = board::facing(squadMember->action);
         pose = &art->idle.at(art->start.at(facing) + unitView.poseFrame.at(k));
     }
     else if (!unitView.nextPose.at(k) && !automatic)
     {
-        pose = unit->sheet->squadLeader.idle.at(board::facing(squadMember->action)).data();
+        pose = &unit->sheet->sequence(k, board::facing(squadMember->action), false).front();
     }
 }
 
@@ -1742,6 +1734,28 @@ void paintSquadMember(Game * game, const MobileView & mobile, SquadMemberView vi
     }
 }
 
+const Pose & squadLossPose(const UnitArt & art, int frame, uint32_t elapsed, int delay)
+{
+    const bool entrenched = binary::masked(frame, board::entrenched) != 0;
+    const int facing = board::facing(frame);
+    for (const Pose & pose : (entrenched ? art.entrenchedFall : art.squadFall).at(facing))
+    {
+        if ((pose.count == 0) || (pose.duration <= 0))
+        {
+            break;
+        }
+
+        const auto duration = static_cast<uint32_t>(pose.duration + delay);
+        if (elapsed < duration)
+        {
+            return pose;
+        }
+        elapsed -= duration;
+    }
+
+    return (entrenched ? art.entrenchedLoss : art.destroyed).at(facing);
+}
+
 void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x, int y)
 {
     const Session * session = &game->session;
@@ -1761,9 +1775,9 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
         if ((battle != nullptr) && (unitView.lossIndices.at(k) != 0))
         {
             const Loss * item = &battle->losses.at(unitView.lossIndices.at(k) - 1);
-            const auto & loss = binary::masked(item->frame, board::entrenched) != 0 ? art->entrenchedLoss : art->destroyed;
+            const uint32_t elapsed = session->battleView->animationTime - unitView.fallStart.at(k);
             paintPose(game,
-                      &loss.at(board::facing(item->frame)),
+                      &squadLossPose(*art, item->frame, elapsed, unitView.fallDelay.at(k)),
                       item->x - (board::tilePixels * session->left),
                       item->y - (board::tilePixels * session->top),
                       -1);
@@ -1771,6 +1785,13 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
         }
 
         if ((hidden && (unit->transferAction == 0)) || unitView.posePending || ((n > 1) && !unit->isAlive(k)))
+        {
+            continue;
+        }
+
+        // The squad leader can start the second half after the other squad members have already polled.
+        const auto & member = unit->squadMembers.at(k);
+        if ((k != board::squadLeader) && unit->route.active && member.walking && (member.frame == 0) && !mobile.prePanPose)
         {
             continue;
         }
@@ -1846,7 +1867,8 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     int spriteFacing = unit->route.rotating ? unit->route.facing : board::facing(position.facing);
 
-    if ((battle != nullptr) && (i == session->selected) && battle->rotationPending)
+    const bool rotationPending = (battle != nullptr) && (i == session->selected) && battle->rotationPending;
+    if (rotationPending)
     {
         spriteFacing = view.panelFacing;
     }
@@ -1887,6 +1909,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
                          .spriteFacing = spriteFacing,
                          .n = n,
                          .marked = marked,
+                         .prePanPose = rotationPending && unit->route.active,
                      },
                      hidden,
                      x,
@@ -1921,8 +1944,12 @@ void drawMobile(Game * game)
         drawMobileUnit(game, i, squadMarker);
     }
 
-    /* On a depth tie the lower run address wins. A squad's attached arrows use later storage
-       than the live units and flyer shadow; let their runs win ties before the marker. */
+    // Live units and flyer shadows win depth ties with the later selection arrows.
+    if (session->painted && (battle != nullptr))
+    {
+        drawDepartingMarkers(game, *session);
+    }
+
     if (squadMarker != nullptr)
     {
         marker(game, squadMarker->position, squadMarker, std::min(battle->markerTime / sprite_art::markerFrameMs, 2), 0);

@@ -19,6 +19,7 @@
 #include <cstring>
 #include <new>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace company_screen_layout
@@ -208,8 +209,9 @@ void collectRosterCards(const Game * game, bool narrow, CompanyScreen * companyS
             narrow ? companyScreen->cards.at(i)
                    : &storage::at(std::span{game->catalogue.detachmentCards, game->catalogue.detachmentCardCount}, i);
 
-        if ((item->key == company_screen_layout::imperialException) || (item->key == company_screen_layout::orkException) ||
-            (item->count == 0))
+        const bool special =
+            (item->key == company_screen_layout::imperialException) || (item->key == company_screen_layout::orkException);
+        if ((special && !game->specialUnits) || (item->count == 0))
         {
             continue;
         }
@@ -1059,6 +1061,7 @@ void command(Game * game, int id)
     }
     else if (id == quick_battle_ui::done)
     {
+        clickSound(game);
         acceptArmy(game);
     }
     else if (id == company_screen_id::returnArmy)
@@ -1168,10 +1171,25 @@ void pressCompanyScreenControl(Game * game, Input input, const CompanyScreen * c
 void companyScreenInput(Game * game, Input input)
 {
     auto * quickBattleSetup = game->quickBattleSetup.get();
-    const CompanyScreen * companyScreen = &quickBattleSetup->companyScreen;
+    CompanyScreen * companyScreen = &quickBattleSetup->companyScreen;
 
     if (input.type == EventType::Key)
     {
+        auto & letters = companyScreen->paladinLetters;
+        if (input.controlHeld)
+        {
+            constexpr std::string_view code = "paladin";
+            letters = input.key == code.at(letters) ? letters + 1 : static_cast<unsigned>(input.key == code.front());
+            if (letters == code.size())
+            {
+                letters = 0;
+                game->specialUnits = !game->specialUnits;
+                refreshCompanyScreen(game);
+            }
+            return;
+        }
+
+        letters = 0;
         switch (input.key)
         {
             case key_code::keyUp:

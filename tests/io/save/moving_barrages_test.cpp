@@ -4,15 +4,19 @@
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
 #include "fl/io/reader.hpp"
+#include "fl/io/save/archive.hpp"
 #include "fl/io/save/moving_barrages.hpp"
+#include "fl/io/save/save_game.hpp"
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <memory>
 #include <new>
 #include <ranges>
 #include <span>
+#include <vector>
 
 namespace
 {
@@ -59,6 +63,29 @@ struct MovingBarrageLoad
     {
         Reader reader{.p = bytes.data(), .left = bytes.size()};
         return save_io::loadMovingBarrages(game.get(), &reader, BattleActivity::MovingBarrages);
+    }
+
+    [[nodiscard]] bool loadRecords(const std::vector<save_io::SavedMovingBarrage> & records) const
+    {
+        std::vector<uint8_t> bytes;
+        save_io::RecordWriter writer{bytes};
+        writer.counted<uint32_t>(records);
+        return load(bytes);
+    }
+};
+
+struct PulsaLoad : MovingBarrageLoad
+{
+    Weapon pulsa{.key = 1052, .flags = weapon_flag::specialClass};
+    save_io::SavedMovingBarrage saved;
+
+    PulsaLoad()
+    {
+        game->catalogue.weapons = &pulsa;
+        game->session.battle->timing.movingBarrage.front().count = 1;
+        saved.movingBarrage = {.page = 988, .marked = 1, .x = 3, .y = 1};
+        saved.motion.emplace().radius = 2;
+        saved.weapon = 1052;
     }
 };
 
@@ -157,4 +184,115 @@ TEST_CASE_METHOD(MovingBarrageLoad,
     bytes.at(12) = 8;
 
     CHECK_FALSE(load(bytes));
+}
+
+TEST_CASE_METHOD(MovingBarrageLoad, "LoadMovingBarrages_Should_RejectHeightAboveFifteen", "[io][save][moving-barrages]")
+{
+    auto bytes = vortexRecord;
+    bytes.at(208) = 16;
+    CHECK_FALSE(load(bytes));
+}
+
+TEST_CASE_METHOD(MovingBarrageLoad, "LoadMovingBarrages_Should_RejectVortexWithoutAnimation", "[io][save][moving-barrages]")
+{
+    game->session.battle->timing.vortex.front().count = 0;
+    CHECK_FALSE(load(vortexRecord));
+}
+
+TEST_CASE_METHOD(MovingBarrageLoad, "LoadMovingBarrages_Should_RejectVortexAfterLastStage", "[io][save][moving-barrages]")
+{
+    auto bytes = vortexRecord;
+    bytes.at(220) = 6;
+    CHECK_FALSE(load(bytes));
+}
+
+TEST_CASE_METHOD(MovingBarrageLoad, "LoadMovingBarrages_Should_RejectVortexWithPulsaWeapon", "[io][save][moving-barrages]")
+{
+    vortex.flags = weapon_flag::specialClass;
+    CHECK_FALSE(load(vortexRecord));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectTooManyBarrages", "[io][save][moving-barrages]")
+{
+    CHECK_FALSE(loadRecords(std::vector(game_limits::maxUnits + 1, saved)));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectUnknownOwner", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.owner = GENERATE(-1, 4);
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectUnmarkedPulsa", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.marked = 0;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectCentreOutsideMap", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.x = 8;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectUnknownWeapon", "[io][save][moving-barrages]")
+{
+    saved.weapon = 999;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectPulsaWithVortexWeapon", "[io][save][moving-barrages]")
+{
+    pulsa.flags = vortex.flags;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectPulsaWithWrongRadius", "[io][save][moving-barrages]")
+{
+    saved.motion->radius = GENERATE(1, 3);
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectPulsaWithInvalidDirection", "[io][save][moving-barrages]")
+{
+    saved.motion->direction = GENERATE(-1, 8);
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectPulsaOutsideStageRange", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.state = GENERATE(-1, 5);
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectPulsaWithoutAnimation", "[io][save][moving-barrages]")
+{
+    game->session.battle->timing.movingBarrage.front().count = 0;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_RejectUnknownSpritePage", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.page = 987;
+    CHECK_FALSE(loadRecords({saved}));
+}
+
+TEST_CASE_METHOD(PulsaLoad,
+                 "LoadMovingBarrages_Should_RequireCurrentPlayerAsOwnerOnlyInWholeRegimentMode",
+                 "[io][save][moving-barrages]")
+{
+    game->playMode = GENERATE(0, 1);
+    saved.movingBarrage.owner = 1;
+    CHECK(loadRecords({saved}) == (game->playMode == 1));
+}
+
+TEST_CASE_METHOD(PulsaLoad, "LoadMovingBarrages_Should_KeepLastPulsaStageAndDirection", "[io][save][moving-barrages]")
+{
+    saved.movingBarrage.state = 4;
+    saved.motion->direction = 7;
+    REQUIRE(loadRecords({saved}));
+    const auto & barrage = game->session.battle->movingBarrages.front();
+    CHECK(barrage.state == 4);
+    CHECK(barrage.direction == 7);
+    CHECK(barrage.stage == MovingBarrageStage::Settling);
 }

@@ -2,10 +2,15 @@
 #include "fl/battle/unit.hpp"
 #include "fl/game.hpp"
 #include "fl/io/catalogue.hpp"
+#include "fl/io/save.hpp"
 #include "fl/render/sprites.hpp"
 #include "support/battle_save.hpp"
+#include "support/edited_battle.hpp"
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -14,6 +19,22 @@ namespace
 {
 
 using std::literals::string_view_literals::operator""sv;
+
+struct SavedTitan : test_support::EditedBattle
+{
+    SavedTitan()
+    {
+        type.flags = 0x70U;
+        type.hits = 4;
+        type.shields = 2;
+        for (auto & unit : game->session.allUnits())
+        {
+            unit.flags |= unit_flag::multipleHits | unit_flag::titan;
+            unit.pages.front() = 1;
+            unit.shields = 2;
+        }
+    }
+};
 
 struct EquipmentSave : test_support::BattleSave
 {
@@ -78,6 +99,150 @@ struct ImpactSave : EquipmentSave
 };
 
 } // namespace
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectWrongShieldCapacity", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).equipment->shields = 3; }, "3 shields");
+}
+
+TEST_CASE_METHOD(SavedTitan, "SaveSlot_Should_KeepRemainingShieldsAndDamageOnResave", "[io][save][equipment]")
+{
+    auto & unit = game->session.units.front();
+    unit.shieldsDown = 1;
+    unit.hitsTaken = 3;
+    saveAndExit();
+    REQUIRE(loadSlot(game.get(), 2));
+    CHECK(unit.shieldsDown == 1);
+    CHECK(unit.hitsTaken == 3);
+    CHECK(resave() == read("2.dat"));
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RestoreFirstActiveDamageLayerForMarkedWeapon", "[io][save][equipment]")
+{
+    type.count = 2;
+    type.weapons = {-2, -2};
+    type.damage.at(1) = 0x03000100;
+    type.damage.at(2) = 0x04010000;
+    type.damage.at(3) = 0x05010100;
+    type.damage.at(4) = 0x06010100;
+    const auto loaded = load([](auto & battle) { unitOf(battle, 0).equipment->markedWeaponSlotsAndDrive = 2; });
+    REQUIRE(loaded);
+    CHECK(game->session.units.front().damagedSystems == (1U << 5));
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_KeepWeaponDamageWithoutMatchingSpriteLayer", "[io][save][equipment]")
+{
+    type.flags |= unit_type_flag::hasOptionalWeapons;
+    type.count = 1;
+    type.weapons.front() = -2;
+    REQUIRE(load([](auto & battle) { unitOf(battle, 0).equipment->markedWeaponSlotsAndDrive = 1; }));
+    const auto & titan = game->session.units.front();
+    CHECK(titan.markedWeaponSlotsAndDrive == 1);
+    CHECK(titan.damagedSystems == 0);
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_IdentifyMissingOptionalWeapon", "[io][save][equipment]")
+{
+    type.flags |= unit_type_flag::hasOptionalWeapons;
+    type.count = 1;
+    type.weapons.front() = -1;
+    const auto loaded = load([](auto & battle) { unitOf(battle, 0).titan->weapons.front() = 999; });
+    checkFailure(loaded, "unknown weapon 999", LoadFailure::ContentMissing);
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectWrongSpritePageForOptionalWarhoundWeapon", "[io][save][equipment]")
+{
+    Weapon gun{.key = 1070, .flags = 0x10000};
+    game->catalogue.weapons = &gun;
+    game->catalogue.weapon_count = 1;
+    type.key = unit_key::warhound;
+    type.flags |= unit_type_flag::hasOptionalWeapons;
+    type.count = 1;
+    type.weapons.front() = -1;
+    checkDamage(
+        [](auto & battle)
+        {
+            auto & titan = unitOf(battle, 0).titan.value();
+            titan.weapons.front() = 1070;
+            titan.pages.at(2) = 3570; // The page for weapon 1045.
+        },
+        "equipment of unit type 1500");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectShieldRollOutsideOneDie", "[io][save][equipment]")
+{
+    type.shields = 0xfe; // Two shields plus one die.
+    const uint8_t shields = GENERATE(2, 9);
+    CAPTURE(shields);
+    checkDamage([shields](auto & battle) { unitOf(battle, 0).equipment->shields = shields; }, "shields for unit type");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_KeepRolledShieldsAtBothLimits", "[io][save][equipment]")
+{
+    type.shields = 0xfe;
+    const auto loaded = load(
+        [](auto & battle)
+        {
+            unitOf(battle, 0).equipment->shields = 3;
+            unitOf(battle, 1).equipment->shields = 8;
+        });
+    REQUIRE(loaded);
+    CHECK(game->session.units.front().shields == 3);
+    CHECK(game->session.units.at(1).shields == 8);
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectMoreLostShieldsThanCapacity", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).equipment->shieldsDown = 3; }, "3 of 2 shields down");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectLethalDamageOnASurvivingTitan", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).equipment->hitsTaken = 4; }, "damage 4 of 4");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectDamageToMissingWeaponSlot", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).equipment->markedWeaponSlotsAndDrive = 1; }, "damaged weapons");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectExcessShotsInPrimaryWeaponBank", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).unit.shotsRemaining = 3; }, "shots 0x3");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectSnapFireInOneShotWeaponBank", "[io][save][equipment]")
+{
+    type.lastBankStarts.front() = 1;
+    checkDamage([](auto & battle) { unitOf(battle, 0).unit.snapFireShots = 0x100; }, "snap fire 0x100");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectShotsInMissingWeaponBank", "[io][save][equipment]")
+{
+    const bool snapFire = GENERATE(false, true);
+    checkDamage(
+        [snapFire](auto & battle)
+        {
+            auto & unit = unitOf(battle, 0).unit;
+            (snapFire ? unit.snapFireShots : unit.shotsRemaining) = 0x10;
+        },
+        "shots");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectChangedWeaponQuantity", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).titan->quantity.front() = 1; }, "weapon counts");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectWeaponBeyondLastTitanWeaponSlot", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).titan->weapons.back() = 1070; }, "weapon 1070");
+}
+
+TEST_CASE_METHOD(SavedTitan, "LoadSlot_Should_RejectTitanSpritePageThatDoesNotFit", "[io][save][equipment]")
+{
+    checkDamage([](auto & battle) { unitOf(battle, 0).titan->pages.back() = 32768; }, "equipment");
+}
 
 TEST_CASE_METHOD(ImpactSave, "SaveSlot_Should_AccumulateHullDamageAfterPenetratingHit", "[battle][combat][save]")
 {

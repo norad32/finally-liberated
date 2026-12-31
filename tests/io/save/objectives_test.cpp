@@ -1,6 +1,8 @@
 #include "fl/game.hpp"
 #include "support/battle_save.hpp"
+#include "support/edited_battle.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <string_view>
 
@@ -8,12 +10,42 @@ namespace
 {
 
 using test_support::BattleSave;
+using test_support::EditedBattle;
 using std::literals::string_view_literals::operator""sv;
 
 // Version 1090, one empty Quick Battle roster and no buildings.
 constexpr size_t objectiveOffset = 6523;
 
 } // namespace
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectExcessObjectivesInQuickBattle", "[io][save][objectives]")
+{
+    checkDamage([](auto & battle) { battle.objectives.resize(map_limits::objectiveSlots + 1); }, "number of objectives");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_IdentifyObjectiveOutsideMap", "[io][save][objectives]")
+{
+    const bool column = GENERATE(false, true);
+    checkDamage(
+        [column](auto & battle)
+        {
+            battle.objectives.resize(2);
+            auto & objective = battle.objectives.back();
+            (column ? objective.x : objective.y) = 128;
+        },
+        column ? "objective 2: column" : "objective 2: row");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectUnknownObjectiveOwner", "[io][save][objectives]")
+{
+    const int owner = GENERATE(-2, 2);
+    checkDamage([owner](auto & battle) { battle.objectives.emplace_back().owner = owner; }, "objective 1: owner");
+}
+
+TEST_CASE_METHOD(EditedBattle, "LoadSlot_Should_RejectNonzeroReservedObjectiveField", "[io][save][objectives]")
+{
+    checkDamage([](auto & battle) { battle.objectives.emplace_back().unused = 1; }, "objective 1: unused value");
+}
 
 TEST_CASE_METHOD(BattleSave, "SaveSlot_Should_WritePlayerCountImmediatelyAfterEmptyObjectiveList", "[io][save][objectives]")
 {

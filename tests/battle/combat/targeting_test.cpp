@@ -95,9 +95,9 @@ struct Gunner : TwoUnits
 
     void decide() { REQUIRE(giveAiOrder(*game) == BattleActivityResult::Stop); }
 
-    void compare(int price, int hits = 90)
+    void compare(int cost, int hits = 90)
     {
-        alternative.cost = static_cast<int16_t>(price);
+        alternative.cost = static_cast<int16_t>(cost);
         alternative.hits = static_cast<uint8_t>(hits);
         add(alternative, 0, {.x = 10, .y = 5}).flags |= unit_flag::multipleHits;
         decide();
@@ -133,10 +133,10 @@ TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CapAccuracyAtOneHundredWhileChoosin
 
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_ScaleCostByHitChance", "[battle][targeting]")
 {
-    const int price = GENERATE(9199, 9200, 9201);
-    CAPTURE(price);
-    compare(price);
-    CHECK(shooter->target == (price > 9200 ? 2 : 1));
+    const int cost = GENERATE(9199, 9200, 9201);
+    CAPTURE(cost);
+    compare(cost);
+    CHECK(shooter->target == (cost > 9200 ? 2 : 1));
 }
 
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CountRemainingShieldsAndHull", "[battle][targeting]")
@@ -145,20 +145,20 @@ TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CountRemainingShieldsAndHull", "[ba
     target->flags = unit_flag::multipleHits;
     target->shields = 3;
     target->shieldsDown = 1;
-    const int price = GENERATE(2299, 2300, 2301);
-    CAPTURE(price);
-    compare(price);
-    CHECK(shooter->target == (price > 2300 ? 2 : 1));
+    const int cost = GENERATE(2299, 2300, 2301);
+    CAPTURE(cost);
+    compare(cost);
+    CHECK(shooter->target == (cost > 2300 ? 2 : 1));
 }
 
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_CountOneSquadMember_If_TargetIsSquad", "[battle][targeting]")
 {
     target->flags = unit_flag::squad;
     target->squadMemberDelays = {1, 1, 0, 0, 1};
-    const int price = GENERATE(3065, 3066, 3067);
-    CAPTURE(price);
-    compare(price);
-    CHECK(shooter->target == (price > 3066 ? 2 : 1));
+    const int cost = GENERATE(3065, 3066, 3067);
+    CAPTURE(cost);
+    compare(cost);
+    CHECK(shooter->target == (cost > 3066 ? 2 : 1));
 }
 
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_IgnoreTitans_If_WeaponLifts", "[battle][targeting]")
@@ -172,12 +172,12 @@ TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_IgnoreTitans_If_WeaponLifts", "[bat
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_DiscountWalkersAndSuperHeaviesForALiftaDroppa", "[battle][targeting]")
 {
     const auto kind = GENERATE(0x40U, 0x60U);
-    const int price = GENERATE(65, 66, 67);
-    CAPTURE(kind, price);
+    const int cost = GENERATE(65, 66, 67);
+    CAPTURE(kind, cost);
     gun.flags = weapon_flag::effectClass | weapon_flag::liftaDroppa;
     foe.flags = kind;
-    compare(price);
-    CHECK(shooter->target == (price > 66 ? 2 : 1));
+    compare(cost);
+    CHECK(shooter->target == (cost > 66 ? 2 : 1));
 }
 
 TEST_CASE_METHOD(Gunner, "GiveAiOrder_Should_ChooseTheCloserEnemy_If_ItsRatingTiesALaterScan", "[battle][targeting]")
@@ -284,11 +284,11 @@ TEST_CASE_METHOD(Tower, "GiveAiOrder_Should_DeclineAShot_If_TheTowerPreviewOverl
 
 TEST_CASE_METHOD(Tower, "GiveAiOrder_Should_RateArmouredTargetsHigher_If_SquadsPowerTheTower", "[battle][targeting]")
 {
-    const int price = GENERATE(1151, 1152, 1153);
-    CAPTURE(price);
+    const int cost = GENERATE(1151, 1152, 1153);
+    CAPTURE(cost);
     support(12);
-    compare(price, 48);
-    CHECK(shooter->target == (price > 1152 ? 14 : 1));
+    compare(cost, 48);
+    CHECK(shooter->target == (cost > 1152 ? 14 : 1));
 }
 
 TEST_CASE_METHOD(TwoUnits, "Select_Should_IgnoreDistantFlyer_If_WeaponIsNotAntiAir", "[battle][targeting]")
