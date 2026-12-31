@@ -1043,6 +1043,7 @@ void prepareBattleUnits(Game * game, Session * session, Battle * b)
 
 void enterBattle(Game * game)
 {
+    game->specialUnits = false;
     Session * session = &game->session;
     session->view.edgeTicks = 0;
     session->view.cursorOnMap = false;
