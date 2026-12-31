@@ -851,6 +851,29 @@ TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_FinishTheRouteAtOnceAfterLosing
     CHECK(shooter->movementPoints == 2);
 }
 
+TEST_CASE_METHOD(WatchedMove, "StepBattle_Should_StopMovementSoundOnce_If_TheMoverFinishesOutOfSight", "[battle][orders]")
+{
+    const bool squad = GENERATE(false, true);
+    CAPTURE(squad);
+    if (squad)
+    {
+        infantry();
+        type.voice = 2;
+    }
+
+    shooter->flags |= 2U;
+    recordEvents();
+    REQUIRE(advance());
+    REQUIRE(std::ranges::contains(events, Event{battle_event::MotionStarted{.unitIndex = 0}}));
+    driveTo(7);
+
+    const auto arrival = std::ranges::find_last(events, Event{battle_event::ArrivedUnseen{.unitIndex = 0}});
+    REQUIRE_FALSE(arrival.empty());
+    const Event stopped = battle_event::MotionStopped{.unitIndex = 0};
+    CHECK(std::ranges::count(events, stopped) == 1);
+    CHECK(std::ranges::contains(arrival, stopped));
+}
+
 namespace
 {
 
