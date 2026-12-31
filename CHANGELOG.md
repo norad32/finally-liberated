@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only the squad leader shows the skull symbol when squad members pause between steps. ([#198](https://github.com/norad32/finally-liberated/issues/198))
 - Bikes use their uphill and downhill animations. A squad that turns to fire can move to the next tile instead of spending movement points in place. ([#131](https://github.com/norad32/finally-liberated/issues/131))
 - Computer-controlled Land Speeders finish climbing over an obstacle before moving on, even when out of sight. ([#188](https://github.com/norad32/finally-liberated/issues/188))
+- With Watch AI enabled, footsteps and engines stop when a unit finishes moving out of sight. ([#200](https://github.com/norad32/finally-liberated/issues/200))
 - Fading selection arrows no longer darken a squad at the edge of the Tactical Map. ([#145](https://github.com/norad32/finally-liberated/issues/145))
 - Hold `Ctrl` in battle to type `EYEOFTERROR`, `CLEANSINGFIRE`, `WHITEDWARF` or `HERETIC`. Tap `Ctrl` to fire. ([#181](https://github.com/norad32/finally-liberated/issues/181))
 

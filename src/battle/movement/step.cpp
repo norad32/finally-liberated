@@ -761,6 +761,7 @@ bool arriveUnseen(BattleGame & game, Unit & unit)
     {
         unit.route.charging = false;
         unit.position.facing = board::standing(board::facing(unit.position.facing));
+        game.events(battle_event::MotionStopped{.unitIndex = battlefield.unitIndex(unit)});
         return false;
     }
 
