@@ -147,6 +147,31 @@ TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_WaitForTheFirstWalkingFrameBefo
     CHECK(draw() == 0x001f);
 }
 
+TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_KeepTheSelectedSquadInItsIdlePoseDuringACameraPan", "[render][sprites]")
+{
+    session.battle->noSelection = false;
+    session.battle->rotationPending = true;
+    session.battleView->pre_pan_frame.fill(1);
+    unit.route.active = true;
+    unit.squadMemberDelays.fill(1);
+    art->idle.at(1) = pixel(red);
+    art->walk.front().front() = pixel(blue);
+    for (int i = 0; i < board::squadMembers; i++)
+    {
+        auto & member = unit.squadMembers.at(i);
+        member.walking = true;
+        member.x = 96 + i;
+        member.y = 96;
+    }
+
+    drawSprites(game.get());
+    const auto & row = game->surface.pixels.at(96);
+    for (int i = 0; i < board::squadMembers; i++)
+    {
+        CHECK(row.at(i) == 0xf800);
+    }
+}
+
 TEST_CASE_METHOD(MapSprites, "DrawSprites_Should_ShowOnlyOneSquadLeader_If_SquadMembersPauseBetweenSteps", "[render][sprites]")
 {
     const bool next = GENERATE(false, true);

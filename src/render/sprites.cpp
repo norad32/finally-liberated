@@ -1545,6 +1545,7 @@ struct MobileView
     int spriteFacing{};
     int n{};
     bool marked{};
+    bool prePanPose{};
 };
 
 struct SquadMemberView
@@ -1561,10 +1562,8 @@ struct SquadMemberView
 void positionWalker(const Game * game, const MobileView & mobile, SquadMemberView & view, bool automatic)
 {
     const Session * session = &game->session;
-    const Battle * battle = session->battle.get();
     const auto * const unit = mobile.unit;
     const UnitView & unitView = session->viewOf(*unit);
-    const auto i = mobile.i;
     const auto spriteFacing = mobile.spriteFacing;
     const auto k = view.k;
     const auto * const art = view.art;
@@ -1576,10 +1575,8 @@ void positionWalker(const Game * game, const MobileView & mobile, SquadMemberVie
     px = squadMember->x - (session->left * board::tilePixels);
     py = squadMember->y - (session->top * board::tilePixels);
 
-    if (battle->rotationPending && (i == session->selected) && unit->route.active)
+    if (mobile.prePanPose)
     {
-        /* The camera repainted the idle squad at its starting positions before the change of
-           direction. */
         pose = &art->idle.at(art->start.at(spriteFacing) + session->battleView->pre_pan_frame.at(k));
     }
     else if (squadMember->walking && (squadMember->frame != 0))
@@ -1794,7 +1791,7 @@ void drawSquadMembers(Game * game, const MobileView & mobile, bool hidden, int x
 
         // The squad leader can start the second half after the other squad members have already polled.
         const auto & member = unit->squadMembers.at(k);
-        if ((k != board::squadLeader) && unit->route.active && member.walking && (member.frame == 0))
+        if ((k != board::squadLeader) && unit->route.active && member.walking && (member.frame == 0) && !mobile.prePanPose)
         {
             continue;
         }
@@ -1870,7 +1867,8 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
 
     int spriteFacing = unit->route.rotating ? unit->route.facing : board::facing(position.facing);
 
-    if ((battle != nullptr) && (i == session->selected) && battle->rotationPending)
+    const bool rotationPending = (battle != nullptr) && (i == session->selected) && battle->rotationPending;
+    if (rotationPending)
     {
         spriteFacing = view.panelFacing;
     }
@@ -1911,6 +1909,7 @@ void drawMobileUnit(Game * game, int i, const Unit *& squadMarker)
                          .spriteFacing = spriteFacing,
                          .n = n,
                          .marked = marked,
+                         .prePanPose = rotationPending && unit->route.active,
                      },
                      hidden,
                      x,
